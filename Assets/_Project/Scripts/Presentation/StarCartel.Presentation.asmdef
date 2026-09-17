@@ -1,0 +1,20 @@
+{
+    "name": "StarCartel.Presentation",
+    "rootNamespace": "StarCartel.Presentation",
+    "references": [
+        "StarCartel.GameCore",
+        "StarCartel.AI",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

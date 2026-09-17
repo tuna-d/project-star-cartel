@@ -1,0 +1,67 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+
+namespace StarCartel.EditorTools
+{
+    /// <summary>
+    /// Faz 0 proje ayarlarini tek tikla uygular: Unity menusu -> Star Cartel -> Proje Ayarlarini Uygula.
+    /// Tekrar calistirmak guvenlidir (idempotent).
+    /// </summary>
+    public static class ProjectSetup
+    {
+        // DIKKAT: Android paket adi Play Store'a ilk yuklemeden sonra DEGISTIRILEMEZ.
+        // Oyunun final adi belli olunca, magazaya yuklemeden once guncelle.
+        private const string AndroidPackageName = "com.tunad.starcartel";
+        private const string CompanyName = "Tunahan Demirel";
+        private const string ProductName = "Star Cartel";
+
+        private const string OldScenePath = "Assets/Scenes/SampleScene.unity";
+        private const string GameScenePath = "Assets/_Project/Scenes/Game.unity";
+
+        [MenuItem("Star Cartel/Proje Ayarlarini Uygula")]
+        public static void Apply()
+        {
+            // Genel
+            PlayerSettings.companyName = CompanyName;
+            PlayerSettings.productName = ProductName;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+
+            // Windows (Standalone): gelistirmede hizli build icin Mono
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, AndroidPackageName);
+
+            // Android: Google Play icin IL2CPP + ARM64 zorunlu
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidPackageName);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+
+            // Versiyon kontrolu dostu editor ayarlari
+            EditorSettings.serializationMode = SerializationMode.ForceText;
+            VersionControlSettings.mode = "Visible Meta Files";
+
+            // SampleScene -> _Project/Scenes/Game.unity (GUID korunur)
+            if (File.Exists(OldScenePath) && !File.Exists(GameScenePath))
+            {
+                string error = AssetDatabase.MoveAsset(OldScenePath, GameScenePath);
+                if (!string.IsNullOrEmpty(error)) Debug.LogWarning("[Star Cartel] Sahne tasinamadi: " + error);
+            }
+            if (AssetDatabase.IsValidFolder("Assets/Scenes") &&
+                AssetDatabase.FindAssets(string.Empty, new[] { "Assets/Scenes" }).Length == 0)
+            {
+                AssetDatabase.DeleteAsset("Assets/Scenes");
+            }
+
+            if (File.Exists(GameScenePath))
+            {
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(GameScenePath, true) };
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Star Cartel] Proje ayarlari uygulandi: " + ProductName + " / " + AndroidPackageName +
+                      " / Android IL2CPP+ARM64 / Windows Mono / Portrait / Game sahnesi build listesinde.");
+        }
+    }
+}
