@@ -187,7 +187,7 @@ namespace StarCartel.GameCore
             var found = table.Find(command.CardId);
             if (found == null) return GameResult.Reject($"Card {command.CardId} is not on your table.");
             var (card, from) = found.Value;
-            if (!card.Definition.IsWildPlanet) return GameResult.Reject($"{card} cannot be moved.");
+            if (!card.Definition.IsWildcardPlanet) return GameResult.Reject($"{card} cannot be moved.");
             if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
             if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
 

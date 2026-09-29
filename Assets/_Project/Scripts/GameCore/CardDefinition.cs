@@ -31,7 +31,7 @@ namespace StarCartel.GameCore
         public bool IsPlanet => Kind == CardKind.Planet || Kind == CardKind.DualPlanet || Kind == CardKind.RoguePlanet;
 
         /// <summary>Dual Planets and Rogue Planets, which their owner may move between Star Systems.</summary>
-        public bool IsWildPlanet => Kind == CardKind.DualPlanet || Kind == CardKind.RoguePlanet;
+        public bool IsWildcardPlanet => Kind == CardKind.DualPlanet || Kind == CardKind.RoguePlanet;
 
         /// <summary>Everything except Planets can be played into a Vault as cash.</summary>
         public bool CanBePlayedAsCash => !IsPlanet;

@@ -34,8 +34,20 @@ _Avoid_: Multi-System Colony, two-color wild
 A wildcard Planet that can be placed in any Star System.
 _Avoid_: Independent Fleet, multi-color wild
 
+**Wildcard Planet**:
+A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn without using a play.
+_Avoid_: Wild, wild property
+
+**Table**:
+The face-up area where a player's placed Planets sit, arranged in Planet Groups.
+_Avoid_: Board, field
+
+**Planet Group**:
+The Planets a player holds together in one Star System. Planets beyond the system's size start a second Planet Group of the same system.
+_Avoid_: Set, stack
+
 **Complete System**:
-A Star System in which a player holds as many Planets as the system's size.
+A Planet Group that holds as many Planets as its Star System's size.
 _Avoid_: Full set, finished system
 
 **Space Station**:

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -33,38 +32,6 @@ namespace StarCartel.Tests
         private static Card InHand(Game game, PlayerId player, CardDefinition definition, int skip = 0) =>
             game.ViewFor(player).Hand.Where(c => c.Definition == definition).Skip(skip).First();
 
-        private static GameResult Accepted(Game game, Command command)
-        {
-            var result = game.Execute(command);
-            Assert.IsTrue(result.Accepted, result.RejectionReason);
-            return result;
-        }
-
-        private static void AssertRejected(Game game, Command command)
-        {
-            var before = Snapshot(game);
-            var result = game.Execute(command);
-
-            Assert.IsFalse(result.Accepted);
-            Assert.IsNotEmpty(result.RejectionReason);
-            Assert.IsEmpty(result.Events);
-            Assert.AreEqual(before, Snapshot(game));
-        }
-
-        private static string Snapshot(Game game)
-        {
-            var view = game.ViewFor(P0);
-            var parts = new List<string> { view.ActivePlayer.ToString(), view.PlaysThisTurn.ToString() };
-            parts.Add(string.Join(",", view.Hand.Select(c => c.InstanceId)));
-            for (var i = 0; i < game.PlayerCount; i++)
-            {
-                var player = new PlayerId(i);
-                parts.Add(string.Join(",", view.Vaults[player].Select(c => c.InstanceId)));
-                parts.Add(string.Join(";", view.Tables[player].Select(g => $"{g.System}:{string.Join(",", g.Cards.Select(c => c.InstanceId))}")));
-            }
-            return string.Join("|", parts);
-        }
-
         // --- Vault ---
 
         [Test]
@@ -73,7 +40,7 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(Money3, Bounty, Regional, Universal);
 
             var played = new[] { InHand(game, P0, Money3), InHand(game, P0, Bounty), InHand(game, P0, Regional) };
-            foreach (var card in played) Accepted(game, new PlayToVault(P0, card.InstanceId));
+            foreach (var card in played) GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
 
             var view = game.ViewFor(P0);
             CollectionAssert.AreEqual(played, view.Vaults[P0]);
@@ -81,10 +48,10 @@ namespace StarCartel.Tests
             Assert.AreEqual(3 + 3 + 1, view.VaultValue(P0));
 
             // Only 3 plays per turn: the Universal Tax Levy waits for P0's next turn.
-            Accepted(game, new EndTurn(P0));
-            Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
             var universal = InHand(game, P0, Universal);
-            Accepted(game, new PlayToVault(P0, universal.InstanceId));
+            GameAssert.Accepted(game, new PlayToVault(P0, universal.InstanceId));
             Assert.AreEqual(3 + 3 + 1 + 3, game.ViewFor(P0).VaultValue(P0));
         }
 
@@ -94,7 +61,7 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(Money3);
             var card = InHand(game, P0, Money3);
 
-            var played = (CardPlayedToVault)Accepted(game, new PlayToVault(P0, card.InstanceId)).Events.Single();
+            var played = (CardPlayedToVault)GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId)).Events.Single();
 
             Assert.AreEqual(P0, played.Player);
             Assert.AreSame(card, played.Card);
@@ -104,9 +71,9 @@ namespace StarCartel.Tests
         public void PlayToVault_PlanetsOfAnyKind_AreRejected()
         {
             var game = GameWhereP0Holds(Lyra, CygnusLyra, Rogue);
-            AssertRejected(game, new PlayToVault(P0, InHand(game, P0, Lyra).InstanceId));
-            AssertRejected(game, new PlayToVault(P0, InHand(game, P0, CygnusLyra).InstanceId));
-            AssertRejected(game, new PlayToVault(P0, InHand(game, P0, Rogue).InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Lyra).InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, CygnusLyra).InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Rogue).InstanceId));
         }
 
         // --- placing Planets ---
@@ -117,7 +84,7 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(Lyra);
             var card = InHand(game, P0, Lyra);
 
-            var placed = (PlanetPlaced)Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Lyra)).Events.Single();
+            var placed = (PlanetPlaced)GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Lyra)).Events.Single();
 
             Assert.AreEqual(P0, placed.Player);
             Assert.AreSame(card, placed.Card);
@@ -133,7 +100,7 @@ namespace StarCartel.Tests
         public void PlacePlanet_IntoAnotherStarSystem_IsRejected()
         {
             var game = GameWhereP0Holds(Lyra);
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Draco));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Draco));
         }
 
         [TestCase(StarSystemId.Cygnus)]
@@ -141,7 +108,7 @@ namespace StarCartel.Tests
         public void PlacePlanet_DualPlanet_GoesIntoEitherOfItsSystems(StarSystemId system)
         {
             var game = GameWhereP0Holds(CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, system));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, system));
             Assert.AreEqual(system, game.ViewFor(P0).Tables[P0].Single().System);
         }
 
@@ -149,14 +116,14 @@ namespace StarCartel.Tests
         public void PlacePlanet_DualPlanetIntoAThirdSystem_IsRejected()
         {
             var game = GameWhereP0Holds(CygnusLyra);
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Orion));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Orion));
         }
 
         [Test]
         public void PlacePlanet_RoguePlanet_GoesIntoAnyStarSystem([Values] StarSystemId system)
         {
             var game = GameWhereP0Holds(Rogue);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, system));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, system));
             Assert.AreEqual(system, game.ViewFor(P0).Tables[P0].Single().System);
         }
 
@@ -164,17 +131,17 @@ namespace StarCartel.Tests
         public void PlacePlanet_NonPlanetCards_AreRejected()
         {
             var game = GameWhereP0Holds(Money3, Bounty, Regional);
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, Money3).InstanceId, StarSystemId.Lyra));
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, Bounty).InstanceId, StarSystemId.Lyra));
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, Regional).InstanceId, StarSystemId.Draco));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Money3).InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Bounty).InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Regional).InstanceId, StarSystemId.Draco));
         }
 
         [Test]
         public void PlacePlanets_UpToTheSystemSize_MakeACompleteSystem()
         {
             var game = GameWhereP0Holds(Lyra, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Lyra));
 
             var group = game.ViewFor(P0).Tables[P0].Single();
             Assert.AreEqual(2, group.Cards.Count);
@@ -185,9 +152,9 @@ namespace StarCartel.Tests
         public void PlacePlanet_BeyondTheSystemSize_StartsASecondGroup()
         {
             var game = GameWhereP0Holds(Lyra, Lyra, Lyra);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
 
             var groups = game.ViewFor(P0).Tables[P0];
             Assert.AreEqual(2, groups.Count);
@@ -205,9 +172,9 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(CygnusLyra);
             var card = InHand(game, P0, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
 
-            var moved = (PlanetMoved)Accepted(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra)).Events.Single();
+            var moved = (PlanetMoved)GameAssert.Accepted(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra)).Events.Single();
 
             Assert.AreEqual(P0, moved.Player);
             Assert.AreSame(card, moved.Card);
@@ -224,10 +191,10 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(Lyra, Rogue);
             var lyra = InHand(game, P0, Lyra);
             var rogue = InHand(game, P0, Rogue);
-            Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
 
-            Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
 
             var group = game.ViewFor(P0).Tables[P0].Single();
             CollectionAssert.AreEqual(new[] { lyra, rogue }, group.Cards);
@@ -239,10 +206,10 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(CygnusLyra);
             var card = InHand(game, P0, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
 
-            AssertRejected(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Draco));
-            AssertRejected(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Draco));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
         }
 
         [Test]
@@ -250,10 +217,10 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(Lyra, CygnusLyra);
             var lyra = InHand(game, P0, Lyra);
-            Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
 
-            AssertRejected(game, new MovePlanet(P0, lyra.InstanceId, StarSystemId.Cygnus));
-            AssertRejected(game, new MovePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Cygnus));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, lyra.InstanceId, StarSystemId.Cygnus));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Cygnus));
         }
 
         [Test]
@@ -261,10 +228,45 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(CygnusLyra);
             var card = InHand(game, P0, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
-            Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P0));
 
-            AssertRejected(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+        }
+
+        [Test]
+        public void MovePlanet_AfterThreePlays_IsStillAllowed()
+        {
+            var game = GameWhereP0Holds(CygnusLyra, Money3, Money3);
+            var card = InHand(game, P0, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+
+            GameAssert.Accepted(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+            Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
+        }
+
+        [Test]
+        public void MovePlanet_OutOfACompleteSystem_RegroupsTheRestSoNoPlanetIsStranded()
+        {
+            var game = GameWhereP0Holds(Lyra, CygnusLyra, Lyra);
+            var first = InHand(game, P0, Lyra, 0);
+            var second = InHand(game, P0, Lyra, 1);
+            var dual = InHand(game, P0, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P0, first.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, second.InstanceId, StarSystemId.Lyra));
+            Assert.AreEqual(2, game.ViewFor(P0).Tables[P0].Count);
+
+            GameAssert.Accepted(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
+
+            var groups = game.ViewFor(P0).Tables[P0];
+            Assert.AreEqual(2, groups.Count);
+            Assert.AreEqual(StarSystemId.Lyra, groups[0].System);
+            CollectionAssert.AreEqual(new[] { first, second }, groups[0].Cards);
+            Assert.IsTrue(groups[0].IsComplete);
+            Assert.AreEqual(StarSystemId.Cygnus, groups[1].System);
         }
 
         // --- play limit and turn rules ---
@@ -274,32 +276,32 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(Money3, Money3, Money3, Money3);
             for (var i = 0; i < CoreInfo.MaxPlaysPerTurn; i++)
-                Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+                GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
             Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
 
-            AssertRejected(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
         }
 
         [Test]
         public void Plays_PlanetsCountTowardsTheLimit()
         {
             var game = GameWhereP0Holds(Lyra, Lyra, Draco, Money3);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra, 0).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
 
-            AssertRejected(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
         }
 
         [Test]
         public void Plays_CounterResetsWhenTheNextTurnStarts()
         {
             var game = GameWhereP0Holds(Money3);
-            Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
-            Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
 
             Assert.AreEqual(0, game.ViewFor(P1).PlaysThisTurn);
-            Accepted(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
+            GameAssert.Accepted(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
             Assert.AreEqual(1, game.ViewFor(P1).PlaysThisTurn);
         }
 
@@ -307,15 +309,15 @@ namespace StarCartel.Tests
         public void Play_OnSomeoneElsesTurn_IsRejected()
         {
             var game = GameWhereP0Holds();
-            AssertRejected(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
         }
 
         [Test]
         public void Play_CardNotInHand_IsRejected()
         {
             var game = GameWhereP0Holds();
-            AssertRejected(game, new PlayToVault(P0, game.ViewFor(P1).Hand[0].InstanceId));
-            AssertRejected(game, new PlacePlanet(P0, 999, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, game.ViewFor(P1).Hand[0].InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, 999, StarSystemId.Lyra));
         }
 
         [Test]
@@ -324,14 +326,14 @@ namespace StarCartel.Tests
             // P0 places one of 7 cards, P1 draws to 7, P0 draws to 8 and must discard 1 at the end of the turn.
             var game = GameWhereP0Holds(Lyra, CygnusLyra);
             var dual = InHand(game, P0, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
-            Accepted(game, new EndTurn(P0));
-            Accepted(game, new EndTurn(P1));
-            Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new EndTurn(P0));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
 
-            AssertRejected(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
-            AssertRejected(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Lyra));
         }
 
         // --- player view ---
@@ -342,8 +344,8 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(Money3, Lyra);
             var money = InHand(game, P0, Money3);
             var lyra = InHand(game, P0, Lyra);
-            Accepted(game, new PlayToVault(P0, money.InstanceId));
-            Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlayToVault(P0, money.InstanceId));
+            GameAssert.Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
 
             var view = game.ViewFor(P1);
 
@@ -358,10 +360,10 @@ namespace StarCartel.Tests
         public void View_IsASnapshotThatLaterPlaysDoNotChange()
         {
             var game = GameWhereP0Holds(Lyra, CygnusLyra);
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
             var before = game.ViewFor(P0);
 
-            Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, CygnusLyra).InstanceId, StarSystemId.Lyra));
 
             Assert.AreEqual(1, before.Tables[P0].Single().Cards.Count);
             Assert.IsFalse(before.Tables[P0].Single().IsComplete);

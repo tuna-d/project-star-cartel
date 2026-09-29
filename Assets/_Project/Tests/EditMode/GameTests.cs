@@ -218,9 +218,9 @@ namespace StarCartel.Tests
             game.Execute(new EndTurn(P0));
             var hand = game.ViewFor(P0).Hand;
 
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, InstanceIds(hand.Take(1))));
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, InstanceIds(hand.Take(3))));
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, new int[0]));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, InstanceIds(hand.Take(1))));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, InstanceIds(hand.Take(3))));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new int[0]));
         }
 
         [Test]
@@ -231,8 +231,8 @@ namespace StarCartel.Tests
             var mine = game.ViewFor(P0).Hand[0].InstanceId;
             var theirs = game.ViewFor(P1).Hand[0].InstanceId;
 
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, new[] { mine, theirs }));
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, new[] { mine, mine }));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new[] { mine, theirs }));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new[] { mine, mine }));
         }
 
         [Test]
@@ -240,7 +240,7 @@ namespace StarCartel.Tests
         {
             var game = NewGame(2);
             var card = game.ViewFor(P0).Hand[0].InstanceId;
-            AssertRejectedWithoutChange(game, new DiscardCards(P0, new[] { card }));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new[] { card }));
         }
 
         [Test]
@@ -248,7 +248,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhereActivePlayerHoldsNine();
             game.Execute(new EndTurn(P0));
-            AssertRejectedWithoutChange(game, new EndTurn(P0));
+            GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
         }
 
         // --- rejections ---
@@ -256,15 +256,15 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_FromNonActivePlayer_IsRejectedWithReason()
         {
-            AssertRejectedWithoutChange(NewGame(3), new EndTurn(P1));
+            GameAssert.RejectedWithoutChange(NewGame(3), new EndTurn(P1));
         }
 
         [Test]
         public void Command_FromUnknownPlayer_IsRejected()
         {
             var game = NewGame(2);
-            AssertRejectedWithoutChange(game, new EndTurn(new PlayerId(5)));
-            AssertRejectedWithoutChange(game, new EndTurn(new PlayerId(-1)));
+            GameAssert.RejectedWithoutChange(game, new EndTurn(new PlayerId(5)));
+            GameAssert.RejectedWithoutChange(game, new EndTurn(new PlayerId(-1)));
         }
 
         [Test]
@@ -273,30 +273,7 @@ namespace StarCartel.Tests
             var game = GameWhereActivePlayerHoldsNine();
             game.Execute(new EndTurn(P0));
             var otherCards = InstanceIds(game.ViewFor(P1).Hand.Take(2));
-            AssertRejectedWithoutChange(game, new DiscardCards(P1, otherCards));
-        }
-
-        private static void AssertRejectedWithoutChange(Game game, Command command)
-        {
-            var before = Snapshot(game);
-            var result = game.Execute(command);
-
-            Assert.IsFalse(result.Accepted);
-            Assert.IsNotEmpty(result.RejectionReason);
-            Assert.IsEmpty(result.Events);
-            Assert.AreEqual(before, Snapshot(game));
-        }
-
-        private static string Snapshot(Game game)
-        {
-            var parts = new List<string> { game.ActivePlayer.ToString(), game.PendingDecision?.ToString() ?? "-" };
-            for (var i = 0; i < game.PlayerCount; i++)
-            {
-                var view = game.ViewFor(new PlayerId(i));
-                parts.Add(string.Join(",", InstanceIds(view.Hand)));
-                parts.Add($"{view.DrawPileSize}/{view.DiscardPileSize}");
-            }
-            return string.Join("|", parts);
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P1, otherCards));
         }
 
         // --- draw pile exhaustion ---

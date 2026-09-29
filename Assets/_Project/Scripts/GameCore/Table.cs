@@ -20,7 +20,7 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// The Planets a player has placed, kept in groups per Star System. A Planet joins the first group of its system
+    /// The Planets a player has placed, kept in Planet Groups per Star System. A Planet joins the first group of its system
     /// that is not complete; once every group of the system is complete, it starts a new one.
     /// </summary>
     internal sealed class Table
@@ -56,11 +56,26 @@ namespace StarCartel.GameCore
             return null;
         }
 
+        /// <summary>
+        /// Removes the card, then regroups the rest of its Star System so no Planets are stranded in a second group
+        /// while an earlier one has room.
+        /// </summary>
         public void Remove(Card card)
         {
-            var group = _groups.First(g => g.Cards.Contains(card));
-            group.Cards.Remove(card);
-            if (group.Cards.Count == 0) _groups.Remove(group);
+            var system = _groups.First(g => g.Cards.Contains(card)).System;
+            var remaining = _groups.Where(g => g.System == system).SelectMany(g => g.Cards).Where(c => c != card).ToList();
+
+            var firstIndex = _groups.FindIndex(g => g.System == system);
+            _groups.RemoveAll(g => g.System == system);
+            var size = StarSystems.Get(system).Size;
+            var regrouped = new List<Group>();
+            for (var i = 0; i < remaining.Count; i += size)
+            {
+                var group = new Group(system);
+                group.Cards.AddRange(remaining.Skip(i).Take(size));
+                regrouped.Add(group);
+            }
+            _groups.InsertRange(firstIndex, regrouped);
         }
 
         public IReadOnlyList<PlanetGroup> Snapshot() =>
