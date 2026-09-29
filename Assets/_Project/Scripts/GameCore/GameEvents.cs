@@ -74,4 +74,46 @@ namespace StarCartel.GameCore
 
         public TurnEnded(PlayerId player) => Player = player;
     }
+
+    public sealed class CardPlayedToVault : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+
+        public CardPlayedToVault(PlayerId player, Card card)
+        {
+            Player = player;
+            Card = card;
+        }
+    }
+
+    public sealed class PlanetPlaced : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+        public StarSystemId System { get; }
+
+        public PlanetPlaced(PlayerId player, Card card, StarSystemId system)
+        {
+            Player = player;
+            Card = card;
+            System = system;
+        }
+    }
+
+    public sealed class PlanetMoved : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+        public StarSystemId From { get; }
+        public StarSystemId To { get; }
+
+        public PlanetMoved(PlayerId player, Card card, StarSystemId from, StarSystemId to)
+        {
+            Player = player;
+            Card = card;
+            From = from;
+            To = to;
+        }
+    }
 }
