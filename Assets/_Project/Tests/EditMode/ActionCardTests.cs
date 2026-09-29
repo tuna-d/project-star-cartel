@@ -12,7 +12,7 @@ namespace StarCartel.Tests
         [Test]
         public void WarpJump_DrawsTheTopTwoCardsAndGoesToTheDiscardPile()
         {
-            var game = GameWhereP0Holds(40, WarpJump);
+            var game = GameWhereP0Holds(WarpJump);
             var warpJump = InHand(game, P0, WarpJump);
 
             var events = GameAssert.Accepted(game, new PlayAction(P0, warpJump.InstanceId)).Events;
@@ -30,14 +30,14 @@ namespace StarCartel.Tests
             CollectionAssert.DoesNotContain(view.Hand, warpJump);
             CollectionAssert.IsSubsetOf(drawn.Cards, view.Hand);
             Assert.AreEqual(1, view.DiscardPileSize);
-            Assert.AreEqual(40 - 12 - CoreInfo.CardsDrawnByWarpJump, view.DrawPileSize);
+            Assert.AreEqual(DefaultDeckSize - 12 - CoreInfo.CardsDrawnByWarpJump, view.DrawPileSize);
             CollectionAssert.IsEmpty(view.Vaults[P0]);
         }
 
         [Test]
         public void WarpJump_UsesOneOfTheTurnsPlays()
         {
-            var game = GameWhereP0Holds(40, WarpJump, WarpJump, WarpJump, Money3);
+            var game = GameWhereP0Holds(WarpJump, WarpJump, WarpJump, Money3);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
             Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
@@ -50,7 +50,7 @@ namespace StarCartel.Tests
         [Test]
         public void WarpJump_AsTheFourthPlay_IsRejected()
         {
-            var game = GameWhereP0Holds(40, Money3, Money3, Money3, WarpJump);
+            var game = GameWhereP0Holds(Money3, Money3, Money3, WarpJump);
             for (var i = 0; i < CoreInfo.MaxPlaysPerTurn; i++)
                 GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
 
@@ -99,7 +99,7 @@ namespace StarCartel.Tests
         [Test]
         public void WarpJump_CanBePlayedIntoTheVaultAsCashInstead()
         {
-            var game = GameWhereP0Holds(40, WarpJump);
+            var game = GameWhereP0Holds(WarpJump);
             var warpJump = InHand(game, P0, WarpJump);
 
             GameAssert.Accepted(game, new PlayToVault(P0, warpJump.InstanceId));
@@ -117,7 +117,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayAction_MoneyOrPlanet_IsRejected()
         {
-            var game = GameWhereP0Holds(40, Money3, Lyra);
+            var game = GameWhereP0Holds(Money3, Lyra);
             GameAssert.RejectedWithoutChange(game, new PlayAction(P0, InHand(game, P0, Money3).InstanceId));
             GameAssert.RejectedWithoutChange(game, new PlayAction(P0, InHand(game, P0, Lyra).InstanceId));
         }
@@ -125,7 +125,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayAction_OnSomeoneElsesTurnOrWithACardNotInHand_IsRejected()
         {
-            var game = GameWhereP0Holds(40, WarpJump);
+            var game = GameWhereP0Holds(WarpJump);
             GameAssert.Accepted(game, new EndTurn(P0));
 
             GameAssert.RejectedWithoutChange(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));

@@ -10,10 +10,8 @@ namespace StarCartel.Tests
         // Lyra, Draco and Phoenix each need two Planets to be complete. P0 can be given up to nine cards by the start of
         // their second turn (see TestGames.GameWhereP0Holds).
 
-        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system)
-        {
-            return GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
-        }
+        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system) =>
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
 
         private static void PassToP0sSecondTurn(Game game)
         {
