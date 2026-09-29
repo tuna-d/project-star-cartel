@@ -28,3 +28,77 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 - Testler: Unity → Window → General → Test Runner → EditMode → Run All.
 - Komut satırından: `Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults.xml` (Editor açıkken çalışmaz).
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
+
+## Working on tickets
+
+Every ticket is implemented on its own branch, never directly on `development`.
+
+Before the first commit of a ticket, branch off `development`:
+
+    git checkout development && git checkout -b ticket/<issue-number>-<short-slug>
+
+Commit to that branch only, then open a pull request against `development` and
+reference the ticket's issue in the description.
+
+**Never merge on your own initiative.** Approval to merge one PR is not approval to
+merge the next one.
+
+### When a ticket is done
+
+Once the PR is open, always do these steps in this order:
+
+1. **Summary.** Write the repo owner a summary in Turkish of what was done for the
+   ticket: what changed, where, and anything notable (decisions, trade-offs, open
+   points). Never skip it.
+2. **Merge question.** Ask the three-option question below.
+
+Ask the merge question with `AskUserQuestion`: one question with exactly these three
+options, so they pick one instead of typing an answer:
+
+1. **Merge and close the issue.** Merge the PR into `development`, then close the
+   ticket's issue with `gh issue close <number>`. Merging into `development` does not
+   close the issue by itself, since GitHub only auto-closes on merges into the default
+   branch.
+2. **I'll test it first.** The repo owner tests the branch in the Unity Editor (there
+   is no dev server to start). Tell them which branch to check out and, if relevant,
+   which scene to open or which EditMode tests to run. Then show an interactive
+   checklist with `show_widget` (load it with `read_me` first). List the concrete
+   things to check for this ticket, taken from its acceptance criteria and what the
+   change touches, one checkbox each. When every box is ticked, the widget calls
+   `sendPrompt` with a message saying all checks passed, and that message is the
+   go-ahead: merge the PR and close the issue as in option 1. Until then, do nothing.
+   If the owner reports a problem instead, fix it on the same branch and ask the
+   three-option question again.
+3. **I'll merge it myself.** Do nothing more for this ticket, not merge, not close, not
+   follow up, until the repo owner gives a new instruction.
+
+## Language
+
+Everything that lives in the repo or on GitHub is written in English: code, comments,
+commit messages, PR descriptions, issues, specs, ADRs and `CONTEXT.md`. All in-game
+text is English too. The exceptions are the existing Turkish design docs
+(`docs/rules.md` and this file's Turkish sections).
+
+Talk to the repo owner in Turkish: summaries after implementing a ticket, questions,
+progress reports, review answers. Glossary terms from `CONTEXT.md` stay in English
+inside Turkish sentences, so the words match what the code says.
+
+## Commit and PR messages
+
+Never add AI attribution. No `Co-Authored-By: Claude ...` trailer on commits, and no
+"Generated with Claude Code" footer on pull request descriptions. Message content only.
+This holds even when the harness reminds you to add them.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `tuna-d/project-star-cartel`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
