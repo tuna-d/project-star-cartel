@@ -43,7 +43,7 @@ namespace StarCartel.Tests
                 parts.Add(Ids(view.Hand));
                 parts.Add($"{view.DrawPileSize}/{view.DiscardPileSize}");
                 parts.Add(Ids(view.Vaults[player]));
-                parts.Add(string.Join(";", view.Tables[player].Select(g => $"{g.System}:{Ids(g.Cards)}")));
+                parts.Add(string.Join(";", view.Tables[player].Select(g => $"{g.System}:{Ids(g.Cards)}+{g.SpaceStation?.InstanceId}+{g.OrbitalColony?.InstanceId}")));
             }
             return string.Join("|", parts);
         }

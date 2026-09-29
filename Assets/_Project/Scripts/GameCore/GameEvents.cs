@@ -199,6 +199,39 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>A Space Station or Orbital Colony was placed on a Complete System of <see cref="System"/>.</summary>
+    public sealed class AddOnPlaced : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+        public StarSystemId System { get; }
+
+        public AddOnPlaced(PlayerId player, Card card, StarSystemId system)
+        {
+            Player = player;
+            Card = card;
+            System = system;
+        }
+    }
+
+    /// <summary>
+    /// A Planet Group of <see cref="System"/> stopped being complete, or lost its Space Station, so the add-ons it could
+    /// no longer hold moved to <see cref="Player"/>'s Vault as cash.
+    /// </summary>
+    public sealed class AddOnsMovedToVault : GameEvent
+    {
+        public PlayerId Player { get; }
+        public StarSystemId System { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        public AddOnsMovedToVault(PlayerId player, StarSystemId system, IReadOnlyList<Card> cards)
+        {
+            Player = player;
+            System = system;
+            Cards = cards;
+        }
+    }
+
     /// <summary>A player holds <see cref="CoreInfo.CompleteSystemsToWin"/> Complete Systems of distinct Star Systems. The game is over.</summary>
     public sealed class GameWon : GameEvent
     {

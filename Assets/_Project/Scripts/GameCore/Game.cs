@@ -108,6 +108,7 @@ namespace StarCartel.GameCore
                 case PlayTaxLevy play: return ExecutePlayTaxLevy(play);
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
+                case PlaceAddOn place: return ExecutePlaceAddOn(place);
                 case PayDebt pay: return ExecutePayDebt(pay);
                 case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
@@ -357,10 +358,15 @@ namespace StarCartel.GameCore
             if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
                 return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
 
+            // Orbital Colonies leave the table first, then Space Stations, then Planets, so no chosen add-on is reported
+            // as moving to the payer's Vault on its way to the creditor.
+            var addOnsMoved = new List<GameEvent>();
+            foreach (var card in chosen.OrderBy(TableRemovalOrder))
+                if (!_vaults[command.Player.Index].Remove(card)) RemoveFromTable(command.Player, card, addOnsMoved);
+
             var receivedDualPlanets = new List<Card>();
             foreach (var card in chosen)
             {
-                if (!_vaults[command.Player.Index].Remove(card)) _tables[command.Player.Index].Remove(card);
                 switch (card.Definition.Kind)
                 {
                     case CardKind.Planet:
@@ -377,6 +383,7 @@ namespace StarCartel.GameCore
 
             PendingDecision = null;
             var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            events.AddRange(addOnsMoved);
             if (receivedDualPlanets.Count > 0 && AnyoneHasWon())
             {
                 // The Planets in the same payment already won the game, so nobody is left to ask: the Dual Planets
@@ -421,11 +428,36 @@ namespace StarCartel.GameCore
             return GameResult.Accept(events);
         }
 
-        /// <summary>The cards a player can pay with: their Vault and every Planet on their table except Rogue Planets.</summary>
+        /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
         private List<Card> PayableCards(PlayerId player) =>
             _vaults[player.Index]
+                .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
                 .ToList();
+
+        private static int TableRemovalOrder(Card card)
+        {
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.OrbitalColony: return 0;
+                case ActionType.SpaceStation: return 1;
+                default: return 2;
+            }
+        }
+
+        /// <summary>
+        /// Takes a Planet or add-on off the player's table. Add-ons its Star System can no longer hold move to the
+        /// player's Vault as cash.
+        /// </summary>
+        private void RemoveFromTable(PlayerId player, Card card, List<GameEvent> events)
+        {
+            var table = _tables[player.Index];
+            var system = table.SystemOf(card);
+            var addOns = table.Remove(card);
+            if (addOns.Count == 0) return;
+            _vaults[player.Index].AddRange(addOns);
+            events.Add(new AddOnsMovedToVault(player, system, addOns));
+        }
 
         /// <summary>
         /// Opens a <see cref="PaymentDecision"/> for the next debt still to be collected. A payer with nothing payable
@@ -461,6 +493,22 @@ namespace StarCartel.GameCore
             return GameResult.Accept(new GameEvent[] { new PlanetPlaced(command.Player, card, command.System) });
         }
 
+        private GameResult ExecutePlaceAddOn(PlaceAddOn command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.IsAddOn) return GameResult.Reject($"{card} is not a Space Station or an Orbital Colony.");
+            if (!_tables[command.Player.Index].CanPlaceAddOn(card, command.System))
+                return GameResult.Reject(card.Definition.ActionType == ActionType.SpaceStation
+                    ? $"A Space Station needs a Complete System of {command.System} without one, and Orion and Phoenix take none."
+                    : $"An Orbital Colony needs a Complete System of {command.System} with a Space Station and no Orbital Colony.");
+
+            _hands[command.Player.Index].Remove(card);
+            _tables[command.Player.Index].PlaceAddOn(card, command.System);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new AddOnPlaced(command.Player, card, command.System) });
+        }
+
         private GameResult ExecuteMovePlanet(MovePlanet command)
         {
             var rejection = CheckIsActingOnOwnTurn(command.Player);
@@ -474,9 +522,10 @@ namespace StarCartel.GameCore
             if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
             if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
 
-            table.Remove(card);
+            var events = new List<GameEvent> { new PlanetMoved(command.Player, card, from, command.System) };
+            RemoveFromTable(command.Player, card, events);
             table.Place(card, command.System);
-            return GameResult.Accept(new GameEvent[] { new PlanetMoved(command.Player, card, from, command.System) });
+            return GameResult.Accept(events);
         }
 
         /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>

@@ -9,18 +9,36 @@ namespace StarCartel.GameCore
         public StarSystemId System { get; }
         public IReadOnlyList<Card> Cards { get; }
 
+        /// <summary>The Space Station on this group, or null.</summary>
+        public Card SpaceStation { get; }
+
+        /// <summary>The Orbital Colony on this group, or null; only a group with a Space Station has one.</summary>
+        public Card OrbitalColony { get; }
+
         /// <summary>The group holds as many Planets as the Star System's size.</summary>
         public bool IsComplete => Cards.Count >= StarSystems.Get(System).Size;
 
-        public PlanetGroup(StarSystemId system, IReadOnlyList<Card> cards)
+        public PlanetGroup(StarSystemId system, IReadOnlyList<Card> cards, Card spaceStation = null, Card orbitalColony = null)
         {
             System = system;
             Cards = cards;
+            SpaceStation = spaceStation;
+            OrbitalColony = orbitalColony;
         }
 
-        /// <summary>The current Tax of a Star System for the owner of <paramref name="groups"/>, by the Planets they hold in it.</summary>
-        public static int Tax(IEnumerable<PlanetGroup> groups, StarSystemId system) =>
-            StarSystems.Get(system).GetTax(groups.Where(g => g.System == system).Sum(g => g.Cards.Count));
+        /// <summary>What this group's add-ons add to the Tax.</summary>
+        public int AddOnTax => (SpaceStation != null ? CoreInfo.SpaceStationTax : 0) + (OrbitalColony != null ? CoreInfo.OrbitalColonyTax : 0);
+
+        /// <summary>
+        /// The current Tax of a Star System for the owner of <paramref name="groups"/>: the Tax table's value for the
+        /// Planets they hold in it, plus the add-ons of their best-equipped Planet Group of that system.
+        /// </summary>
+        public static int Tax(IEnumerable<PlanetGroup> groups, StarSystemId system)
+        {
+            var inSystem = groups.Where(g => g.System == system).ToList();
+            if (inSystem.Count == 0) return 0;
+            return StarSystems.Get(system).GetTax(inSystem.Sum(g => g.Cards.Count)) + inSystem.Max(g => g.AddOnTax);
+        }
     }
 
     /// <summary>
@@ -33,10 +51,14 @@ namespace StarCartel.GameCore
         {
             public readonly StarSystemId System;
             public readonly List<Card> Cards = new List<Card>();
+            public Card SpaceStation;
+            public Card OrbitalColony;
 
             public Group(StarSystemId system) => System = system;
 
             public bool IsComplete => Cards.Count >= StarSystems.Get(System).Size;
+
+            public IEnumerable<Card> AddOns => new[] { SpaceStation, OrbitalColony }.Where(c => c != null);
         }
 
         private readonly List<Group> _groups = new List<Group>();
@@ -52,6 +74,29 @@ namespace StarCartel.GameCore
             group.Cards.Add(card);
         }
 
+        /// <summary>
+        /// The Complete System of <paramref name="system"/> that can take the add-on: for a Space Station one without a
+        /// Space Station, in a Star System that allows add-ons; for an Orbital Colony one with a Space Station and no
+        /// Orbital Colony. Returns whether there is one.
+        /// </summary>
+        public bool CanPlaceAddOn(Card addOn, StarSystemId system) => GroupForAddOn(addOn, system) != null;
+
+        /// <summary>Places the add-on on the first Complete System of <paramref name="system"/> that can take it (see <see cref="CanPlaceAddOn"/>).</summary>
+        public void PlaceAddOn(Card addOn, StarSystemId system)
+        {
+            var group = GroupForAddOn(addOn, system);
+            if (addOn.Definition.ActionType == ActionType.SpaceStation) group.SpaceStation = addOn;
+            else group.OrbitalColony = addOn;
+        }
+
+        private Group GroupForAddOn(Card addOn, StarSystemId system)
+        {
+            var complete = _groups.Where(g => g.System == system && g.IsComplete);
+            if (addOn.Definition.ActionType == ActionType.SpaceStation)
+                return StarSystems.Get(system).AllowsAddOns ? complete.FirstOrDefault(g => g.SpaceStation == null) : null;
+            return complete.FirstOrDefault(g => g.SpaceStation != null && g.OrbitalColony == null);
+        }
+
         /// <summary>The card on this table with the given instance id, and the Star System it is in; null if absent.</summary>
         public (Card card, StarSystemId system)? Find(int cardId)
         {
@@ -61,32 +106,68 @@ namespace StarCartel.GameCore
             return null;
         }
 
-        /// <summary>
-        /// Removes the card, then regroups the rest of its Star System so no Planets are stranded in a second group
-        /// while an earlier one has room.
-        /// </summary>
-        public void Remove(Card card)
-        {
-            var system = _groups.First(g => g.Cards.Contains(card)).System;
-            var remaining = _groups.Where(g => g.System == system).SelectMany(g => g.Cards).Where(c => c != card).ToList();
+        /// <summary>The Star System of the Planet Group holding the card, a Planet or an add-on.</summary>
+        public StarSystemId SystemOf(Card card) => GroupOf(card).System;
 
-            var firstIndex = _groups.FindIndex(g => g.System == system);
+        private Group GroupOf(Card card) =>
+            _groups.First(g => g.Cards.Contains(card) || g.SpaceStation == card || g.OrbitalColony == card);
+
+        /// <summary>
+        /// Removes a Planet or an add-on and returns the add-ons that can no longer stay on the table, for the owner's
+        /// Vault. Removing a Space Station takes its Orbital Colony off with it. Removing a Planet regroups the rest of
+        /// its Star System so no Planets are stranded in a second group while an earlier one has room; the system's
+        /// add-ons then stay on its Complete Systems, as many as there are, and the rest come off.
+        /// </summary>
+        public IReadOnlyList<Card> Remove(Card card) =>
+            card.Definition.IsAddOn ? RemoveAddOn(GroupOf(card), card) : RemovePlanet(GroupOf(card).System, card);
+
+        private static IReadOnlyList<Card> RemoveAddOn(Group group, Card addOn)
+        {
+            if (group.OrbitalColony == addOn)
+            {
+                group.OrbitalColony = null;
+                return new Card[0];
+            }
+            var colony = group.OrbitalColony;
+            group.SpaceStation = null;
+            group.OrbitalColony = null;
+            return colony == null ? new Card[0] : new[] { colony };
+        }
+
+        private IReadOnlyList<Card> RemovePlanet(StarSystemId system, Card planet)
+        {
+            var inSystem = _groups.Where(g => g.System == system).ToList();
+            var remaining = inSystem.SelectMany(g => g.Cards).Where(c => c != planet).ToList();
+            var groupsWithAddOns = new Queue<Group>(inSystem.Where(g => g.SpaceStation != null));
+
+            var firstIndex = _groups.IndexOf(inSystem[0]);
             _groups.RemoveAll(g => g.System == system);
             var size = StarSystems.Get(system).Size;
             var regrouped = new List<Group>();
             for (var i = 0; i < remaining.Count; i += size)
             {
-                var group = new Group(system);
-                group.Cards.AddRange(remaining.Skip(i).Take(size));
-                regrouped.Add(group);
+                var regroup = new Group(system);
+                regroup.Cards.AddRange(remaining.Skip(i).Take(size));
+                if (regroup.IsComplete && groupsWithAddOns.Count > 0)
+                {
+                    var previous = groupsWithAddOns.Dequeue();
+                    regroup.SpaceStation = previous.SpaceStation;
+                    regroup.OrbitalColony = previous.OrbitalColony;
+                }
+                regrouped.Add(regroup);
             }
             _groups.InsertRange(firstIndex, regrouped);
+
+            return groupsWithAddOns.SelectMany(g => g.AddOns).ToArray();
         }
 
         /// <summary>Every Planet on the table.</summary>
         public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
 
-        /// <summary>The current Tax of the Star System, by how many of its Planets are on this table.</summary>
+        /// <summary>Every Space Station and Orbital Colony on the table.</summary>
+        public IEnumerable<Card> AddOns => _groups.SelectMany(g => g.AddOns);
+
+        /// <summary>The current Tax of the Star System, by how many of its Planets are on this table and their add-ons.</summary>
         public int Tax(StarSystemId system) => PlanetGroup.Tax(Snapshot(), system);
 
         /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
@@ -94,6 +175,6 @@ namespace StarCartel.GameCore
             _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
 
         public IReadOnlyList<PlanetGroup> Snapshot() =>
-            _groups.Select(g => new PlanetGroup(g.System, g.Cards.ToArray())).ToArray();
+            _groups.Select(g => new PlanetGroup(g.System, g.Cards.ToArray(), g.SpaceStation, g.OrbitalColony)).ToArray();
     }
 }
