@@ -100,6 +100,28 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>
+    /// A Tax Levy was played, with any Double Tax, and went to the discard pile: it charges <see cref="Amount"/> Crystals,
+    /// the Tax of <see cref="System"/> doubled for each Double Tax. The payments follow.
+    /// </summary>
+    public sealed class TaxLevied : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Levy { get; }
+        public IReadOnlyList<Card> DoubleTaxes { get; }
+        public StarSystemId System { get; }
+        public int Amount { get; }
+
+        public TaxLevied(PlayerId player, Card levy, IReadOnlyList<Card> doubleTaxes, StarSystemId system, int amount)
+        {
+            Player = player;
+            Levy = levy;
+            DoubleTaxes = doubleTaxes;
+            System = system;
+            Amount = amount;
+        }
+    }
+
     /// <summary><see cref="Payer"/> owes <see cref="Creditor"/> <see cref="Amount"/> Crystals; a <see cref="PaymentDecision"/> is now pending.</summary>
     public sealed class PaymentRequired : GameEvent
     {

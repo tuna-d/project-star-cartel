@@ -54,5 +54,8 @@ namespace StarCartel.GameCore
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>
         public int VaultValue(PlayerId player) => Vaults[player].Sum(c => c.Definition.CashValue);
+
+        /// <summary>The current Tax of a Star System for its owner, by the Planets they hold in it.</summary>
+        public int Tax(PlayerId owner, StarSystemId system) => PlanetGroup.Tax(Tables[owner], system);
     }
 }
