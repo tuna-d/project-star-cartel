@@ -54,6 +54,10 @@ _Avoid_: Full set, finished system
 An add-on placed on a Complete System that raises its Tax by 3◆.
 _Avoid_: Satellite Station, House
 
+**Add-on**:
+A Space Station or Orbital Colony placed on a Complete System. When its system stops being complete, it moves to the owner's Vault as cash.
+_Avoid_: Building, improvement
+
 **Orbital Colony**:
 An add-on placed on a Complete System that already has a Space Station, raising its Tax by a further 4◆.
 _Avoid_: Hotel, Colony (on its own)

@@ -33,6 +33,9 @@ namespace StarCartel.GameCore
         /// <summary>Dual Planets and Rogue Planets, which their owner may move between Star Systems.</summary>
         public bool IsWildcardPlanet => Kind == CardKind.DualPlanet || Kind == CardKind.RoguePlanet;
 
+        /// <summary>Space Stations and Orbital Colonies, which are placed on Complete Systems.</summary>
+        public bool IsAddOn => ActionType == GameCore.ActionType.SpaceStation || ActionType == GameCore.ActionType.OrbitalColony;
+
         /// <summary>Everything except Planets can be played into a Vault as cash.</summary>
         public bool CanBePlayedAsCash => !IsPlanet;
 

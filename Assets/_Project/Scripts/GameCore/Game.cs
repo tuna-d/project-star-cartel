@@ -497,11 +497,9 @@ namespace StarCartel.GameCore
         {
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
             if (rejection != null) return rejection;
-            var addOn = card.Definition.ActionType;
-            if (addOn != ActionType.SpaceStation && addOn != ActionType.OrbitalColony)
-                return GameResult.Reject($"{card} is not a Space Station or an Orbital Colony.");
-            if (!_tables[command.Player.Index].CanPlaceAddOn(addOn.Value, command.System))
-                return GameResult.Reject(addOn == ActionType.SpaceStation
+            if (!card.Definition.IsAddOn) return GameResult.Reject($"{card} is not a Space Station or an Orbital Colony.");
+            if (!_tables[command.Player.Index].CanPlaceAddOn(card, command.System))
+                return GameResult.Reject(card.Definition.ActionType == ActionType.SpaceStation
                     ? $"A Space Station needs a Complete System of {command.System} without one, and Orion and Phoenix take none."
                     : $"An Orbital Colony needs a Complete System of {command.System} with a Space Station and no Orbital Colony.");
 
