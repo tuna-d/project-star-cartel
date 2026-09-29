@@ -10,8 +10,8 @@ namespace StarCartel.GameCore
         public const int StartingHandSize = 5;
         public const int CardsDrawnPerTurn = 2;
         public const int CardsDrawnWithEmptyHand = 5;
-        public const int MaxPlaysPerTurn = 3;
         public const int CardsDrawnByWarpJump = 2;
+        public const int MaxPlaysPerTurn = 3;
         public const int MaxHandSizeAtTurnEnd = 7;
         public const int CompleteSystemsToWin = 3;
         public const int MinPlayers = 2;

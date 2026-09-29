@@ -49,11 +49,11 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { "t12", "t13" }, drawn.Cards.Select(c => c.Definition.Id));
 
             var view = game.ViewFor(P0);
-            Assert.AreEqual(7 - 1 + 2, view.Hand.Count);
+            Assert.AreEqual(7 - 1 + CoreInfo.CardsDrawnByWarpJump, view.Hand.Count);
             CollectionAssert.DoesNotContain(view.Hand, warpJump);
             CollectionAssert.IsSubsetOf(drawn.Cards, view.Hand);
             Assert.AreEqual(1, view.DiscardPileSize);
-            Assert.AreEqual(40 - 12 - 2, view.DrawPileSize);
+            Assert.AreEqual(40 - 12 - CoreInfo.CardsDrawnByWarpJump, view.DrawPileSize);
             CollectionAssert.IsEmpty(view.Vaults[P0]);
         }
 
@@ -65,7 +65,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
-            Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, game.ViewFor(P0).PlaysThisTurn);
 
             GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
         }
