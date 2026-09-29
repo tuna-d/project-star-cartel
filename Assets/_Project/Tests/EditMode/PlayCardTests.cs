@@ -1,37 +1,12 @@
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
     public class PlayCardTests
     {
-        private static readonly PlayerId P0 = new PlayerId(0);
-        private static readonly PlayerId P1 = new PlayerId(1);
-
-        private static readonly CardDefinition Money3 = new CardDefinition("money.3", CardKind.Money, 3);
-        private static readonly CardDefinition Bounty = new CardDefinition("action.bounty", CardKind.Action, 3, null, ActionType.Bounty);
-        private static readonly CardDefinition Regional = new CardDefinition("tax.regional.draco-andromeda", CardKind.RegionalTaxLevy, 1, new[] { StarSystemId.Draco, StarSystemId.Andromeda });
-        private static readonly CardDefinition Universal = new CardDefinition("tax.universal", CardKind.UniversalTaxLevy, 3);
-        private static readonly CardDefinition Lyra = new CardDefinition("planet.lyra", CardKind.Planet, 1, new[] { StarSystemId.Lyra });
-        private static readonly CardDefinition Draco = new CardDefinition("planet.draco", CardKind.Planet, 4, new[] { StarSystemId.Draco });
-        private static readonly CardDefinition CygnusLyra = new CardDefinition("dual.cygnus-lyra", CardKind.DualPlanet, 1, new[] { StarSystemId.Cygnus, StarSystemId.Lyra });
-        private static readonly CardDefinition Rogue = new CardDefinition("rogue.planet", CardKind.RoguePlanet, 0);
-
-        // With two players, P0 is dealt deck positions 0, 2, 4, 6, 8 and draws 10 and 11 at the start of the first turn.
-        private static readonly int[] P0Positions = { 0, 2, 4, 6, 8, 10, 11 };
-
-        /// <summary>A two-player game in which P0 opens their first turn holding <paramref name="cards"/> (plus filler Money).</summary>
-        private static Game GameWhereP0Holds(params CardDefinition[] cards)
-        {
-            var deck = Enumerable.Range(0, 40).Select(i => new CardDefinition($"t{i}", CardKind.Money, 1)).ToList();
-            for (var i = 0; i < cards.Length; i++) deck[P0Positions[i]] = cards[i];
-            return Game.Create(2, deck, new Pcg32(1));
-        }
-
-        private static Card InHand(Game game, PlayerId player, CardDefinition definition, int skip = 0) =>
-            game.ViewFor(player).Hand.Where(c => c.Definition == definition).Skip(skip).First();
-
         // --- Vault ---
 
         [Test]
