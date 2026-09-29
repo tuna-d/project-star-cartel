@@ -33,6 +33,8 @@ namespace StarCartel.Tests
         public static readonly CardDefinition DoubleTax = new CardDefinition("action.double-tax", CardKind.Action, 1, null, ActionType.DoubleTax);
         public static readonly CardDefinition SpaceStation = new CardDefinition("action.space-station", CardKind.Action, 3, null, ActionType.SpaceStation);
         public static readonly CardDefinition OrbitalColony = new CardDefinition("action.orbital-colony", CardKind.Action, 4, null, ActionType.OrbitalColony);
+        public static readonly CardDefinition SpySatellite = new CardDefinition("action.spy-satellite", CardKind.Action, 3, null, ActionType.SpySatellite);
+        public static readonly CardDefinition PlanetSwap = new CardDefinition("action.planet-swap", CardKind.Action, 3, null, ActionType.PlanetSwap);
         public static readonly CardDefinition WarpJump = new CardDefinition("action.warp-jump", CardKind.Action, 1, null, ActionType.WarpJump);
 
         /// <summary>

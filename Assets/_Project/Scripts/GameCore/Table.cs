@@ -106,6 +106,9 @@ namespace StarCartel.GameCore
             return null;
         }
 
+        /// <summary>Whether the Planet Group holding the card, a Planet or an add-on, is a Complete System.</summary>
+        public bool IsInCompleteSystem(Card card) => GroupOf(card).IsComplete;
+
         /// <summary>The Star System of the Planet Group holding the card, a Planet or an add-on.</summary>
         public StarSystemId SystemOf(Card card) => GroupOf(card).System;
 

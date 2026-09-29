@@ -35,6 +35,26 @@ namespace StarCartel.GameCore
             }
         }
 
+        /// <summary>
+        /// Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to
+        /// ask, each with the Star System it left.
+        /// </summary>
+        private readonly List<ReceivedPlanet> _planetsToPlace = new List<ReceivedPlanet>();
+
+        private readonly struct ReceivedPlanet
+        {
+            public readonly PlayerId Receiver;
+            public readonly Card Card;
+            public readonly StarSystemId From;
+
+            public ReceivedPlanet(PlayerId receiver, Card card, StarSystemId from)
+            {
+                Receiver = receiver;
+                Card = card;
+                From = from;
+            }
+        }
+
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
@@ -106,6 +126,8 @@ namespace StarCartel.GameCore
                 case PlayToVault play: return ExecutePlayToVault(play);
                 case PlayAction play: return ExecutePlayAction(play);
                 case PlayTaxLevy play: return ExecutePlayTaxLevy(play);
+                case PlaySpySatellite play: return ExecutePlaySpySatellite(play);
+                case PlayPlanetSwap play: return ExecutePlayPlanetSwap(play);
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
                 case PlaceAddOn place: return ExecutePlaceAddOn(place);
@@ -228,9 +250,7 @@ namespace StarCartel.GameCore
             if (rejection != null) return rejection;
 
             // The card goes to the discard pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
-            _hands[command.Player.Index].Remove(card);
-            _discardPile.Add(card);
-            _playsThisTurn++;
+            PlayToDiscardPile(command.Player, card);
 
             var events = new List<GameEvent> { new ActionPlayed(command.Player, card) };
             switch (card.Definition.ActionType)
@@ -263,6 +283,9 @@ namespace StarCartel.GameCore
                     return CheckOpponentTarget(command.Player, command.Target, card);
                 case ActionType.DoubleTax:
                     return GameResult.Reject($"{card} can only be played together with a Tax Levy.");
+                case ActionType.SpySatellite:
+                case ActionType.PlanetSwap:
+                    return GameResult.Reject($"{card} must be played naming the Planets it moves.");
                 default:
                     return GameResult.Reject($"{card} cannot be played as an action.");
             }
@@ -309,12 +332,7 @@ namespace StarCartel.GameCore
             var tax = _tables[command.Player.Index].Tax(command.System);
             if (tax == 0) return GameResult.Reject($"You own no Planets in {command.System}.");
 
-            foreach (var card in doubleTaxes.Prepend(levy))
-            {
-                _hands[command.Player.Index].Remove(card);
-                _discardPile.Add(card);
-                _playsThisTurn++;
-            }
+            foreach (var card in doubleTaxes.Prepend(levy)) PlayToDiscardPile(command.Player, card);
 
             var amount = tax;
             foreach (var _ in doubleTaxes) amount *= 2;
@@ -361,45 +379,20 @@ namespace StarCartel.GameCore
             // Orbital Colonies leave the table first, then Space Stations, then Planets, so no chosen add-on is reported
             // as moving to the payer's Vault on its way to the creditor.
             var addOnsMoved = new List<GameEvent>();
+            var systemsLeft = new Dictionary<Card, StarSystemId>();
             foreach (var card in chosen.OrderBy(TableRemovalOrder))
-                if (!_vaults[command.Player.Index].Remove(card)) RemoveFromTable(command.Player, card, addOnsMoved);
+                if (!_vaults[command.Player.Index].Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
 
-            var receivedDualPlanets = new List<Card>();
             foreach (var card in chosen)
             {
-                switch (card.Definition.Kind)
-                {
-                    case CardKind.Planet:
-                        _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
-                        break;
-                    case CardKind.DualPlanet:
-                        receivedDualPlanets.Add(card);
-                        break;
-                    default:
-                        _vaults[decision.Creditor.Index].Add(card);
-                        break;
-                }
+                if (card.Definition.IsPlanet) HandOver(decision.Creditor, card, systemsLeft[card]);
+                else _vaults[decision.Creditor.Index].Add(card);
             }
 
             PendingDecision = null;
             var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
             events.AddRange(addOnsMoved);
-            if (receivedDualPlanets.Count > 0 && AnyoneHasWon())
-            {
-                // The Planets in the same payment already won the game, so nobody is left to ask: the Dual Planets
-                // go to their first Star System and the game ends with no decision open.
-                foreach (var card in receivedDualPlanets)
-                    _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
-            }
-            else if (receivedDualPlanets.Count > 0)
-            {
-                PendingDecision = new PlacementDecision(decision.Creditor, receivedDualPlanets);
-                events.Add(new PlacementRequired(decision.Creditor, receivedDualPlanets));
-            }
-            else
-            {
-                CollectNextDebt(events);
-            }
+            ContinueResolving(events);
             return GameResult.Accept(events);
         }
 
@@ -424,8 +417,119 @@ namespace StarCartel.GameCore
                 _tables[command.Player.Index].Place(card, system);
                 events.Add(new PlanetPlaced(command.Player, card, system));
             }
-            CollectNextDebt(events);
+            ContinueResolving(events);
             return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlaySpySatellite(PlaySpySatellite command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.SpySatellite) return GameResult.Reject($"{card} is not a Spy Satellite.");
+            rejection = CheckOpponentsMovablePlanet(command.Player, command.PlanetId, out var victim, out var planet);
+            if (rejection != null) return rejection;
+
+            PlayToDiscardPile(command.Player, card);
+            var from = _tables[victim.Index].SystemOf(planet);
+            var events = new List<GameEvent>
+            {
+                new ActionPlayed(command.Player, card),
+                new PlanetStolen(command.Player, victim, planet, from),
+            };
+            RemoveFromTable(victim, planet, events);
+            HandOver(command.Player, planet, from);
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlayPlanetSwap(PlayPlanetSwap command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.PlanetSwap) return GameResult.Reject($"{card} is not a Planet Swap.");
+            rejection = CheckMovablePlanet(command.Player, command.GivenPlanetId, out var given);
+            if (rejection != null) return rejection;
+            rejection = CheckOpponentsMovablePlanet(command.Player, command.TakenPlanetId, out var opponent, out var taken);
+            if (rejection != null) return rejection;
+
+            PlayToDiscardPile(command.Player, card);
+            var givenFrom = _tables[command.Player.Index].SystemOf(given);
+            var takenFrom = _tables[opponent.Index].SystemOf(taken);
+            var events = new List<GameEvent>
+            {
+                new ActionPlayed(command.Player, card),
+                new PlanetsSwapped(command.Player, opponent, given, givenFrom, taken, takenFrom),
+            };
+            RemoveFromTable(command.Player, given, events);
+            RemoveFromTable(opponent, taken, events);
+            HandOver(command.Player, taken, takenFrom);
+            HandOver(opponent, given, givenFrom);
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>
+        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>, outside a Complete
+        /// System; returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet)
+        {
+            foreach (var opponent in OpponentsInSeatOrder(player))
+            {
+                planet = _tables[opponent.Index].Find(planetId)?.card;
+                if (planet == null) continue;
+                owner = opponent;
+                return CheckOutsideCompleteSystem(owner, planet);
+            }
+            owner = default;
+            planet = null;
+            return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
+        }
+
+        /// <summary>Checks that the card is a Planet on the owner's table, outside a Complete System; returns the rejection, or null.</summary>
+        private GameResult CheckMovablePlanet(PlayerId owner, int planetId, out Card planet)
+        {
+            planet = _tables[owner.Index].Find(planetId)?.card;
+            return planet == null
+                ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
+                : CheckOutsideCompleteSystem(owner, planet);
+        }
+
+        private GameResult CheckOutsideCompleteSystem(PlayerId owner, Card planet) =>
+            _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+
+        /// <summary>
+        /// Gives a Planet that left another table to <paramref name="receiver"/>: a Planet joins its Star System at once,
+        /// a Wildcard Planet waits for the receiver to choose one (see <see cref="ContinueResolving"/>).
+        /// </summary>
+        private void HandOver(PlayerId receiver, Card planet, StarSystemId from)
+        {
+            if (planet.Definition.IsWildcardPlanet) _planetsToPlace.Add(new ReceivedPlanet(receiver, planet, from));
+            else _tables[receiver.Index].Place(planet, planet.Definition.Systems[0]);
+        }
+
+        /// <summary>
+        /// Carries on resolving the card being played: opens a <see cref="PlacementDecision"/> for the next player who
+        /// received Wildcard Planets, otherwise collects the next debt. Once someone has won, nobody is left to ask, so
+        /// received Wildcard Planets stay in the Star System they came from and the game ends with no decision open.
+        /// </summary>
+        private void ContinueResolving(List<GameEvent> events)
+        {
+            if (_planetsToPlace.Count > 0 && AnyoneHasWon())
+            {
+                foreach (var received in _planetsToPlace) _tables[received.Receiver.Index].Place(received.Card, received.From);
+                _planetsToPlace.Clear();
+            }
+            if (_planetsToPlace.Count > 0)
+            {
+                var receiver = _planetsToPlace[0].Receiver;
+                var cards = _planetsToPlace.Where(p => p.Receiver == receiver).Select(p => p.Card).ToArray();
+                _planetsToPlace.RemoveAll(p => p.Receiver == receiver);
+                PendingDecision = new PlacementDecision(receiver, cards);
+                events.Add(new PlacementRequired(receiver, cards));
+                return;
+            }
+            CollectNextDebt(events);
         }
 
         /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
@@ -446,17 +550,18 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Takes a Planet or add-on off the player's table. Add-ons its Star System can no longer hold move to the
-        /// player's Vault as cash.
+        /// Takes a Planet or add-on off the player's table and returns the Star System it left. Add-ons its Star System
+        /// can no longer hold move to the player's Vault as cash.
         /// </summary>
-        private void RemoveFromTable(PlayerId player, Card card, List<GameEvent> events)
+        private StarSystemId RemoveFromTable(PlayerId player, Card card, List<GameEvent> events)
         {
             var table = _tables[player.Index];
             var system = table.SystemOf(card);
             var addOns = table.Remove(card);
-            if (addOns.Count == 0) return;
+            if (addOns.Count == 0) return system;
             _vaults[player.Index].AddRange(addOns);
             events.Add(new AddOnsMovedToVault(player, system, addOns));
+            return system;
         }
 
         /// <summary>
@@ -526,6 +631,14 @@ namespace StarCartel.GameCore
             RemoveFromTable(command.Player, card, events);
             table.Place(card, command.System);
             return GameResult.Accept(events);
+        }
+
+        /// <summary>Moves a card played for its effect from the player's hand to the discard pile, using one of the turn's plays.</summary>
+        private void PlayToDiscardPile(PlayerId player, Card card)
+        {
+            _hands[player.Index].Remove(card);
+            _discardPile.Add(card);
+            _playsThisTurn++;
         }
 
         /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>
