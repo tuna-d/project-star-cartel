@@ -22,6 +22,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Lyra = new CardDefinition("planet.lyra", CardKind.Planet, 1, new[] { StarSystemId.Lyra });
         public static readonly CardDefinition Draco = new CardDefinition("planet.draco", CardKind.Planet, 4, new[] { StarSystemId.Draco });
         public static readonly CardDefinition Phoenix = new CardDefinition("planet.phoenix", CardKind.Planet, 2, new[] { StarSystemId.Phoenix });
+        public static readonly CardDefinition Orion = new CardDefinition("planet.orion", CardKind.Planet, 2, new[] { StarSystemId.Orion });
         public static readonly CardDefinition PhoenixOrion = new CardDefinition("dual.phoenix-orion", CardKind.DualPlanet, 2, new[] { StarSystemId.Phoenix, StarSystemId.Orion });
         public static readonly CardDefinition CygnusLyra = new CardDefinition("dual.cygnus-lyra", CardKind.DualPlanet, 1, new[] { StarSystemId.Cygnus, StarSystemId.Lyra });
         public static readonly CardDefinition Rogue = new CardDefinition("rogue.planet", CardKind.RoguePlanet, 0);
@@ -30,6 +31,8 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Bounty = new CardDefinition("action.bounty", CardKind.Action, 3, null, ActionType.Bounty);
         public static readonly CardDefinition GalacticGala = new CardDefinition("action.galactic-gala", CardKind.Action, 2, null, ActionType.GalacticGala);
         public static readonly CardDefinition DoubleTax = new CardDefinition("action.double-tax", CardKind.Action, 1, null, ActionType.DoubleTax);
+        public static readonly CardDefinition SpaceStation = new CardDefinition("action.space-station", CardKind.Action, 3, null, ActionType.SpaceStation);
+        public static readonly CardDefinition OrbitalColony = new CardDefinition("action.orbital-colony", CardKind.Action, 4, null, ActionType.OrbitalColony);
         public static readonly CardDefinition WarpJump = new CardDefinition("action.warp-jump", CardKind.Action, 1, null, ActionType.WarpJump);
 
         /// <summary>

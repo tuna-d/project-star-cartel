@@ -101,6 +101,22 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>
+    /// Places a Space Station or Orbital Colony from the hand on one of the player's Complete Systems of
+    /// <see cref="System"/>. Uses one of the turn's plays.
+    /// </summary>
+    public sealed class PlaceAddOn : Command
+    {
+        public int CardId { get; }
+        public StarSystemId System { get; }
+
+        public PlaceAddOn(PlayerId player, int cardId, StarSystemId system) : base(player)
+        {
+            CardId = cardId;
+            System = system;
+        }
+    }
+
     /// <summary>Moves a Dual Planet or Rogue Planet already on the player's table to another valid Star System. Does not use a play.</summary>
     public sealed class MovePlanet : Command
     {
