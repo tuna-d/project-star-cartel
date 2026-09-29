@@ -130,7 +130,7 @@ namespace StarCartel.GameCore
             for (var offset = 0; offset < PlayerCount; offset++)
             {
                 var index = (actor.Index + offset) % PlayerCount;
-                if (_tables[index].CompleteStarSystemCount() < CoreInfo.CompleteSystemsToWin) continue;
+                if (_tables[index].DistinctCompleteSystemCount() < CoreInfo.CompleteSystemsToWin) continue;
                 Winner = new PlayerId(index);
                 return new GameWon(Winner.Value);
             }
