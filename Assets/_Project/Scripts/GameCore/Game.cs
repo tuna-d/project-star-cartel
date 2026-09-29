@@ -14,6 +14,9 @@ namespace StarCartel.GameCore
         private readonly List<List<Card>> _hands = new List<List<Card>>();
         private readonly List<Card> _drawPile = new List<Card>(); // the top card is the last element
         private readonly List<Card> _discardPile = new List<Card>();
+        private readonly List<List<Card>> _vaults = new List<List<Card>>();
+        private readonly List<Table> _tables = new List<Table>();
+        private int _playsThisTurn;
 
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
@@ -25,7 +28,12 @@ namespace StarCartel.GameCore
         private Game(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
-            for (var i = 0; i < playerCount; i++) _hands.Add(new List<Card>());
+            for (var i = 0; i < playerCount; i++)
+            {
+                _hands.Add(new List<Card>());
+                _vaults.Add(new List<Card>());
+                _tables.Add(new Table());
+            }
             for (var i = orderedDeck.Count - 1; i >= 0; i--) _drawPile.Add(new Card(i, orderedDeck[i]));
 
             var events = new List<GameEvent>();
@@ -65,6 +73,9 @@ namespace StarCartel.GameCore
             {
                 case EndTurn endTurn: return ExecuteEndTurn(endTurn);
                 case DiscardCards discard: return ExecuteDiscard(discard);
+                case PlayToVault play: return ExecutePlayToVault(play);
+                case PlacePlanet place: return ExecutePlacePlanet(place);
+                case MovePlanet move: return ExecuteMovePlanet(move);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
             }
         }
@@ -74,11 +85,18 @@ namespace StarCartel.GameCore
             if (!IsSeated(viewer)) throw new ArgumentOutOfRangeException(nameof(viewer), viewer, "Player is not in this game.");
 
             var opponentHandSizes = new Dictionary<PlayerId, int>();
+            var tables = new Dictionary<PlayerId, IReadOnlyList<PlanetGroup>>();
+            var vaults = new Dictionary<PlayerId, IReadOnlyList<Card>>();
             for (var i = 0; i < PlayerCount; i++)
-                if (i != viewer.Index) opponentHandSizes[new PlayerId(i)] = _hands[i].Count;
+            {
+                var player = new PlayerId(i);
+                if (i != viewer.Index) opponentHandSizes[player] = _hands[i].Count;
+                tables[player] = _tables[i].Snapshot();
+                vaults[player] = _vaults[i].ToArray();
+            }
 
-            return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes,
-                _drawPile.Count, _discardPile.Count, ActivePlayer, PendingDecision);
+            return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
+                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision);
         }
 
         private static void ValidatePlayerCount(int playerCount)
@@ -92,8 +110,8 @@ namespace StarCartel.GameCore
 
         private GameResult ExecuteEndTurn(EndTurn command)
         {
-            if (PendingDecision != null) return GameResult.Reject("A decision is pending.");
-            if (command.Player != ActivePlayer) return GameResult.Reject("It is not your turn.");
+            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            if (rejection != null) return rejection;
 
             var events = new List<GameEvent>();
             var excess = _hands[command.Player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd;
@@ -135,6 +153,69 @@ namespace StarCartel.GameCore
             return GameResult.Accept(events);
         }
 
+        private GameResult ExecutePlayToVault(PlayToVault command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.CanBePlayedAsCash) return GameResult.Reject($"{card} cannot be played as cash.");
+
+            _hands[command.Player.Index].Remove(card);
+            _vaults[command.Player.Index].Add(card);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new CardPlayedToVault(command.Player, card) });
+        }
+
+        private GameResult ExecutePlacePlanet(PlacePlanet command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.IsPlanet) return GameResult.Reject($"{card} is not a Planet.");
+            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+
+            _hands[command.Player.Index].Remove(card);
+            _tables[command.Player.Index].Place(card, command.System);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new PlanetPlaced(command.Player, card, command.System) });
+        }
+
+        private GameResult ExecuteMovePlanet(MovePlanet command)
+        {
+            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            if (rejection != null) return rejection;
+
+            var table = _tables[command.Player.Index];
+            var found = table.Find(command.CardId);
+            if (found == null) return GameResult.Reject($"Card {command.CardId} is not on your table.");
+            var (card, from) = found.Value;
+            if (!card.Definition.IsWildPlanet) return GameResult.Reject($"{card} cannot be moved.");
+            if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
+            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+
+            table.Remove(card);
+            table.Place(card, command.System);
+            return GameResult.Accept(new GameEvent[] { new PlanetMoved(command.Player, card, from, command.System) });
+        }
+
+        /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>
+        private GameResult CheckCanPlay(PlayerId player, int cardId, out Card card)
+        {
+            card = null;
+            var rejection = CheckIsActingOnOwnTurn(player);
+            if (rejection != null) return rejection;
+            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
+                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
+
+            card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == cardId);
+            return card == null ? GameResult.Reject($"Card {cardId} is not in your hand.") : null;
+        }
+
+        private GameResult CheckIsActingOnOwnTurn(PlayerId player)
+        {
+            if (PendingDecision != null) return GameResult.Reject("A decision is pending.");
+            if (player != ActivePlayer) return GameResult.Reject("It is not your turn.");
+            return null;
+        }
+
         private void PassTurn(List<GameEvent> events)
         {
             events.Add(new TurnEnded(ActivePlayer));
@@ -144,6 +225,7 @@ namespace StarCartel.GameCore
 
         private void StartTurn(List<GameEvent> events)
         {
+            _playsThisTurn = 0;
             events.Add(new TurnStarted(ActivePlayer));
             var drawn = TakeCards(CardsToDrawAtTurnStart(_hands[ActivePlayer.Index].Count), events);
             if (drawn.Count == 0) return;

@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace StarCartel.GameCore
+{
+    /// <summary>A snapshot of Planets a player holds together in one Star System.</summary>
+    public sealed class PlanetGroup
+    {
+        public StarSystemId System { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        /// <summary>The group holds as many Planets as the Star System's size.</summary>
+        public bool IsComplete => Cards.Count >= StarSystems.Get(System).Size;
+
+        public PlanetGroup(StarSystemId system, IReadOnlyList<Card> cards)
+        {
+            System = system;
+            Cards = cards;
+        }
+    }
+
+    /// <summary>
+    /// The Planets a player has placed, kept in groups per Star System. A Planet joins the first group of its system
+    /// that is not complete; once every group of the system is complete, it starts a new one.
+    /// </summary>
+    internal sealed class Table
+    {
+        private sealed class Group
+        {
+            public readonly StarSystemId System;
+            public readonly List<Card> Cards = new List<Card>();
+
+            public Group(StarSystemId system) => System = system;
+        }
+
+        private readonly List<Group> _groups = new List<Group>();
+
+        public void Place(Card card, StarSystemId system)
+        {
+            var size = StarSystems.Get(system).Size;
+            var group = _groups.FirstOrDefault(g => g.System == system && g.Cards.Count < size);
+            if (group == null)
+            {
+                group = new Group(system);
+                _groups.Add(group);
+            }
+            group.Cards.Add(card);
+        }
+
+        /// <summary>The card on this table with the given instance id, and the Star System it is in; null if absent.</summary>
+        public (Card card, StarSystemId system)? Find(int cardId)
+        {
+            foreach (var group in _groups)
+                foreach (var card in group.Cards)
+                    if (card.InstanceId == cardId) return (card, group.System);
+            return null;
+        }
+
+        public void Remove(Card card)
+        {
+            var group = _groups.First(g => g.Cards.Contains(card));
+            group.Cards.Remove(card);
+            if (group.Cards.Count == 0) _groups.Remove(group);
+        }
+
+        public IReadOnlyList<PlanetGroup> Snapshot() =>
+            _groups.Select(g => new PlanetGroup(g.System, g.Cards.ToArray())).ToArray();
+    }
+}
