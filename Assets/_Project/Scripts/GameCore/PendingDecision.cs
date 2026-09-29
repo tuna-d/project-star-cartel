@@ -37,7 +37,10 @@ namespace StarCartel.GameCore
         public override string ToString() => $"Payment({Player}->{Creditor},{Amount})";
     }
 
-    /// <summary><see cref="PendingDecision.Player"/> received Dual Planets as payment and must choose a Star System for each.</summary>
+    /// <summary>
+    /// <see cref="PendingDecision.Player"/> received Wildcard Planets, as payment or through a Spy Satellite or Planet
+    /// Swap, and must choose a Star System for each.
+    /// </summary>
     public sealed class PlacementDecision : PendingDecision
     {
         public IReadOnlyList<Card> Cards { get; }

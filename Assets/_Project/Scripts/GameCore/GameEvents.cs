@@ -155,7 +155,7 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary><see cref="Player"/> received Dual Planets and must choose where they go; a <see cref="PlacementDecision"/> is now pending.</summary>
+    /// <summary><see cref="Player"/> received Wildcard Planets and must choose where they go; a <see cref="PlacementDecision"/> is now pending.</summary>
     public sealed class PlacementRequired : GameEvent
     {
         public PlayerId Player { get; }
@@ -168,7 +168,52 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>A Planet was placed on a table, from the hand or as a received Dual Planet.</summary>
+    /// <summary>
+    /// <see cref="Player"/> took <see cref="Card"/> from <see cref="Victim"/>'s <see cref="System"/> with a Spy Satellite.
+    /// A Planet joins the thief's Star System at once; a Wildcard Planet waits for a <see cref="PlacementDecision"/>.
+    /// </summary>
+    public sealed class PlanetStolen : GameEvent
+    {
+        public PlayerId Player { get; }
+        public PlayerId Victim { get; }
+        public Card Card { get; }
+        public StarSystemId System { get; }
+
+        public PlanetStolen(PlayerId player, PlayerId victim, Card card, StarSystemId system)
+        {
+            Player = player;
+            Victim = victim;
+            Card = card;
+            System = system;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Player"/> traded <see cref="Given"/> from their <see cref="GivenFrom"/> for <see cref="Opponent"/>'s
+    /// <see cref="Taken"/> from their <see cref="TakenFrom"/> with a Planet Swap. Planets join their receiver's Star
+    /// System at once; Wildcard Planets wait for a <see cref="PlacementDecision"/>, the player's first.
+    /// </summary>
+    public sealed class PlanetsSwapped : GameEvent
+    {
+        public PlayerId Player { get; }
+        public PlayerId Opponent { get; }
+        public Card Given { get; }
+        public StarSystemId GivenFrom { get; }
+        public Card Taken { get; }
+        public StarSystemId TakenFrom { get; }
+
+        public PlanetsSwapped(PlayerId player, PlayerId opponent, Card given, StarSystemId givenFrom, Card taken, StarSystemId takenFrom)
+        {
+            Player = player;
+            Opponent = opponent;
+            Given = given;
+            GivenFrom = givenFrom;
+            Taken = taken;
+            TakenFrom = takenFrom;
+        }
+    }
+
+    /// <summary>A Planet was placed on a table, from the hand or as a received Wildcard Planet.</summary>
     public sealed class PlanetPlaced : GameEvent
     {
         public PlayerId Player { get; }

@@ -48,6 +48,41 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
+    /// Plays a Spy Satellite from the hand to take <see cref="PlanetId"/>, a Planet an opponent holds in a Star System
+    /// that is not complete, onto the player's table. Uses one of the turn's plays; the card goes to the discard pile.
+    /// </summary>
+    public sealed class PlaySpySatellite : Command
+    {
+        public int CardId { get; }
+        public int PlanetId { get; }
+
+        public PlaySpySatellite(PlayerId player, int cardId, int planetId) : base(player)
+        {
+            CardId = cardId;
+            PlanetId = planetId;
+        }
+    }
+
+    /// <summary>
+    /// Plays a Planet Swap from the hand to trade <see cref="GivenPlanetId"/>, one of the player's Planets, for
+    /// <see cref="TakenPlanetId"/>, an opponent's Planet; neither may be in a Complete System. Uses one of the turn's
+    /// plays; the card goes to the discard pile.
+    /// </summary>
+    public sealed class PlayPlanetSwap : Command
+    {
+        public int CardId { get; }
+        public int GivenPlanetId { get; }
+        public int TakenPlanetId { get; }
+
+        public PlayPlanetSwap(PlayerId player, int cardId, int givenPlanetId, int takenPlanetId) : base(player)
+        {
+            CardId = cardId;
+            GivenPlanetId = givenPlanetId;
+            TakenPlanetId = takenPlanetId;
+        }
+    }
+
+    /// <summary>
     /// Plays a Regional or Universal Tax Levy from the hand, charging the current Tax of <see cref="System"/>: a Regional
     /// Tax Levy names one of its two printed Star Systems and charges every opponent, a Universal Tax Levy names any Star
     /// System and charges the one opponent in <see cref="Target"/>. Each Double Tax in <see cref="DoubleTaxCardIds"/>
@@ -80,7 +115,7 @@ namespace StarCartel.GameCore
         public PayDebt(PlayerId player, IReadOnlyList<int> cardIds) : base(player) => CardIds = cardIds;
     }
 
-    /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Planet, keyed by instance id.</summary>
+    /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Wildcard Planet, keyed by instance id.</summary>
     public sealed class PlaceReceivedPlanets : Command
     {
         public IReadOnlyDictionary<int, StarSystemId> Systems { get; }
