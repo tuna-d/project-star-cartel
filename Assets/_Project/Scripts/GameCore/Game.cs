@@ -22,6 +22,9 @@ namespace StarCartel.GameCore
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
 
+        /// <summary>The player who won, or null while the game is running. Once set, every command is rejected.</summary>
+        public PlayerId? Winner { get; private set; }
+
         /// <summary>Events of the deal and the first turn start, which both happen during creation.</summary>
         public IReadOnlyList<GameEvent> InitialEvents { get; }
 
@@ -67,8 +70,18 @@ namespace StarCartel.GameCore
         public GameResult Execute(Command command)
         {
             if (command == null) throw new ArgumentNullException(nameof(command));
+            if (Winner != null) return GameResult.Reject($"The game is over: {Winner} won.");
             if (!IsSeated(command.Player)) return GameResult.Reject($"{command.Player} is not in this game.");
 
+            var result = Dispatch(command);
+            if (!result.Accepted) return result;
+
+            var won = CheckForWinner(command.Player);
+            return won == null ? result : GameResult.Accept(result.Events.Append(won).ToArray());
+        }
+
+        private GameResult Dispatch(Command command)
+        {
             switch (command)
             {
                 case EndTurn endTurn: return ExecuteEndTurn(endTurn);
@@ -96,7 +109,7 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
-                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision);
+                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision, Winner);
         }
 
         private static void ValidatePlayerCount(int playerCount)
@@ -107,6 +120,22 @@ namespace StarCartel.GameCore
         }
 
         private bool IsSeated(PlayerId player) => player.Index >= 0 && player.Index < PlayerCount;
+
+        /// <summary>
+        /// Runs after every accepted command. Checks every player, not only the one who acted, starting with the acting
+        /// player and going round the table, so the actor wins a tie. Returns the win event, or null.
+        /// </summary>
+        private GameWon CheckForWinner(PlayerId actor)
+        {
+            for (var offset = 0; offset < PlayerCount; offset++)
+            {
+                var index = (actor.Index + offset) % PlayerCount;
+                if (_tables[index].CompleteStarSystemCount() < CoreInfo.CompleteSystemsToWin) continue;
+                Winner = new PlayerId(index);
+                return new GameWon(Winner.Value);
+            }
+            return null;
+        }
 
         private GameResult ExecuteEndTurn(EndTurn command)
         {

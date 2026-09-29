@@ -33,6 +33,7 @@ namespace StarCartel.Tests
             {
                 game.ActivePlayer.ToString(),
                 game.PendingDecision?.ToString() ?? "-",
+                game.Winner?.ToString() ?? "-",
                 game.ViewFor(new PlayerId(0)).PlaysThisTurn.ToString(),
             };
             for (var i = 0; i < game.PlayerCount; i++)

@@ -23,6 +23,9 @@ namespace StarCartel.GameCore
 
         public PendingDecision PendingDecision { get; }
 
+        /// <summary>The player who won, or null while the game is running.</summary>
+        public PlayerId? Winner { get; }
+
         public PlayerView(
             PlayerId viewer,
             IReadOnlyList<Card> hand,
@@ -33,7 +36,8 @@ namespace StarCartel.GameCore
             int discardPileSize,
             PlayerId activePlayer,
             int playsThisTurn,
-            PendingDecision pendingDecision)
+            PendingDecision pendingDecision,
+            PlayerId? winner)
         {
             Viewer = viewer;
             Hand = hand;
@@ -45,6 +49,7 @@ namespace StarCartel.GameCore
             ActivePlayer = activePlayer;
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
+            Winner = winner;
         }
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>

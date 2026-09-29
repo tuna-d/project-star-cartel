@@ -116,4 +116,12 @@ namespace StarCartel.GameCore
             To = to;
         }
     }
+
+    /// <summary>A player holds <see cref="CoreInfo.CompleteSystemsToWin"/> Complete Systems of distinct Star Systems. The game is over.</summary>
+    public sealed class GameWon : GameEvent
+    {
+        public PlayerId Winner { get; }
+
+        public GameWon(PlayerId winner) => Winner = winner;
+    }
 }
