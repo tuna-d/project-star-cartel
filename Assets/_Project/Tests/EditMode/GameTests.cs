@@ -332,6 +332,28 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Draw_DrawPileRunsOutMidDraw_TakesTheLastCardThenReshuffles()
+        {
+            // 17-card deck: one card is left in the draw pile when P1's turn starts after P0 discards 2.
+            var game = NewGame(2, 17);
+            PassTurn(game);
+            PassTurn(game);
+            Assert.AreEqual(1, game.ViewFor(P0).DrawPileSize);
+            game.Execute(new EndTurn(P0));
+            var discarded = InstanceIds(game.ViewFor(P0).Hand.Take(2));
+
+            var result = game.Execute(new DiscardCards(P0, discarded));
+
+            var events = result.Events.ToList();
+            var drawn = events.OfType<CardsDrawn>().Single();
+            Assert.AreEqual("t16", drawn.Cards[0].Definition.Id);
+            CollectionAssert.Contains(discarded, drawn.Cards[1].InstanceId);
+            Assert.AreEqual(2, events.OfType<DrawPileReshuffled>().Single().CardCount);
+            Assert.AreEqual(1, game.ViewFor(P1).DrawPileSize);
+            Assert.AreEqual(0, game.ViewFor(P1).DiscardPileSize);
+        }
+
+        [Test]
         public void Reshuffle_UsesTheGameRandom_DeterministicPerSeed()
         {
             var a = ReshuffleScenario(5).game;

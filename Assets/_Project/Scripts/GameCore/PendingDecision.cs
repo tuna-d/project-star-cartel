@@ -9,7 +9,7 @@ namespace StarCartel.GameCore
         protected PendingDecision(PlayerId player) => Player = player;
     }
 
-    /// <summary>The active player holds more than 7 cards at the end of their turn and must discard <see cref="Count"/> of them.</summary>
+    /// <summary>The active player holds more than <see cref="CoreInfo.MaxHandSizeAtTurnEnd"/> cards at the end of their turn and must discard <see cref="Count"/> of them.</summary>
     public sealed class DiscardDecision : PendingDecision
     {
         public int Count { get; }
