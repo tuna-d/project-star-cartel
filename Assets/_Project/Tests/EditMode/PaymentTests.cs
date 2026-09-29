@@ -8,8 +8,6 @@ namespace StarCartel.Tests
 {
     public class PaymentTests
     {
-        private static readonly CardDefinition PhoenixOrion = new CardDefinition("dual.phoenix-orion", CardKind.DualPlanet, 2, new[] { StarSystemId.Phoenix, StarSystemId.Orion });
-
         // --- arranging ---
 
         /// <summary>Banks a card from the player's hand, or places it on their table (a Rogue Planet goes to Lyra, a Dual Planet to its first Star System).</summary>
@@ -416,17 +414,17 @@ namespace StarCartel.Tests
         // --- winning by receiving a payment ---
 
         /// <summary>
-        /// P0 completes Lyra and Draco and places one Phoenix Planet; P1 places <paramref name="p1Planet"/> in Phoenix;
-        /// P0 then plays a Bounty against P1.
+        /// P0 completes Lyra and Draco and places one Phoenix Planet; P1 places <paramref name="p1Planets"/> (the first
+        /// in Phoenix) and owns nothing else; P0 then plays a Bounty against P1.
         /// </summary>
-        private static Game GameWhereP1OwesP0TheirLastPhoenixPlanet(CardDefinition p1Planet)
+        private static Game GameWhereP1OwesP0TheirLastPhoenixPlanet(params CardDefinition[] p1Planets)
         {
-            var game = GameWhere(new[] { Lyra, Lyra, Draco, Draco, Phoenix, Bounty }, new[] { p1Planet });
+            var game = GameWhere(new[] { Lyra, Lyra, Draco, Draco, Phoenix, Bounty }, p1Planets);
             Play(game, P0, Lyra);
             Play(game, P0, Lyra);
             Play(game, P0, Draco);
             GameAssert.Accepted(game, new EndTurn(P0));
-            Play(game, P1, p1Planet);
+            foreach (var planet in p1Planets) Play(game, P1, planet);
             GameAssert.Accepted(game, new EndTurn(P1));
             Play(game, P0, Draco);
             Play(game, P0, Phoenix);
@@ -458,6 +456,21 @@ namespace StarCartel.Tests
 
             Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
             Assert.AreEqual(P0, game.Winner);
+        }
+
+        [Test]
+        public void WinningByAPaymentThatAlsoHandsOverDualPlanets_LeavesNoDecisionOpen()
+        {
+            // P1's Phoenix and Cygnus/Lyra Planets are worth less than 5, so both must go; the Phoenix one wins.
+            var game = GameWhereP1OwesP0TheirLastPhoenixPlanet(Phoenix, CygnusLyra);
+
+            var events = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, Phoenix), Owned(game, P1, CygnusLyra))).Events;
+
+            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
+            CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
+            Assert.IsNull(game.PendingDecision);
+            Assert.IsNull(game.ViewFor(P0).PendingDecision);
+            CollectionAssert.Contains(TableCards(game, P0).Select(c => c.Definition), CygnusLyra);
         }
     }
 }

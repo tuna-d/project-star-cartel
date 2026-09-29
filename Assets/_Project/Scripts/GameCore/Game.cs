@@ -288,7 +288,7 @@ namespace StarCartel.GameCore
             if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
                 return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
 
-            var receivedWildcards = new List<Card>();
+            var receivedDualPlanets = new List<Card>();
             foreach (var card in chosen)
             {
                 if (!_vaults[command.Player.Index].Remove(card)) _tables[command.Player.Index].Remove(card);
@@ -298,7 +298,7 @@ namespace StarCartel.GameCore
                         _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
                         break;
                     case CardKind.DualPlanet:
-                        receivedWildcards.Add(card);
+                        receivedDualPlanets.Add(card);
                         break;
                     default:
                         _vaults[decision.Creditor.Index].Add(card);
@@ -308,10 +308,17 @@ namespace StarCartel.GameCore
 
             PendingDecision = null;
             var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
-            if (receivedWildcards.Count > 0)
+            if (receivedDualPlanets.Count > 0 && AnyoneHasWon())
             {
-                PendingDecision = new PlacementDecision(decision.Creditor, receivedWildcards);
-                events.Add(new PlacementRequired(decision.Creditor, receivedWildcards));
+                // The Planets in the same payment already won the game, so nobody is left to ask: the Dual Planets
+                // go to their first Star System and the game ends with no decision open.
+                foreach (var card in receivedDualPlanets)
+                    _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
+            }
+            else if (receivedDualPlanets.Count > 0)
+            {
+                PendingDecision = new PlacementDecision(decision.Creditor, receivedDualPlanets);
+                events.Add(new PlacementRequired(decision.Creditor, receivedDualPlanets));
             }
             else
             {
