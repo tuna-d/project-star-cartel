@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace StarCartel.GameCore
 {
     /// <summary>Input the game is waiting for. While one is pending, only the deciding player's answer is accepted.</summary>
@@ -17,5 +20,30 @@ namespace StarCartel.GameCore
         public DiscardDecision(PlayerId player, int count) : base(player) => Count = count;
 
         public override string ToString() => $"Discard({Player},{Count})";
+    }
+
+    /// <summary><see cref="PendingDecision.Player"/> owes <see cref="Creditor"/> <see cref="Amount"/> Crystals and must choose the cards to pay with.</summary>
+    public sealed class PaymentDecision : PendingDecision
+    {
+        public PlayerId Creditor { get; }
+        public int Amount { get; }
+
+        public PaymentDecision(PlayerId payer, PlayerId creditor, int amount) : base(payer)
+        {
+            Creditor = creditor;
+            Amount = amount;
+        }
+
+        public override string ToString() => $"Payment({Player}->{Creditor},{Amount})";
+    }
+
+    /// <summary><see cref="PendingDecision.Player"/> received Dual Planets as payment and must choose a Star System for each.</summary>
+    public sealed class PlacementDecision : PendingDecision
+    {
+        public IReadOnlyList<Card> Cards { get; }
+
+        public PlacementDecision(PlayerId player, IReadOnlyList<Card> cards) : base(player) => Cards = cards;
+
+        public override string ToString() => $"Placement({Player},{string.Join(",", Cards.Select(c => c.InstanceId))})";
     }
 }

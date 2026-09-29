@@ -79,6 +79,9 @@ namespace StarCartel.GameCore
             _groups.InsertRange(firstIndex, regrouped);
         }
 
+        /// <summary>Every Planet on the table.</summary>
+        public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
+
         /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
         public int DistinctCompleteSystemCount() =>
             _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
