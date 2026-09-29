@@ -8,7 +8,7 @@ namespace StarCartel.Tests
         [Test]
         public void GameCoreAssembly_IsReachableFromTests()
         {
-            Assert.AreEqual(110, CoreInfo.TotalCardCount);
+            Assert.AreEqual(106, CoreInfo.TotalCardCount);
         }
 
         [Test]

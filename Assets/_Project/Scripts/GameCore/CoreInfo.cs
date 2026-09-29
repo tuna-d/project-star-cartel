@@ -6,7 +6,7 @@ namespace StarCartel.GameCore
     /// </summary>
     public static class CoreInfo
     {
-        public const int TotalCardCount = 110;
+        public const int TotalCardCount = 106;
         public const int StartingHandSize = 5;
         public const int CardsDrawnPerTurn = 2;
         public const int CardsDrawnWithEmptyHand = 5;
