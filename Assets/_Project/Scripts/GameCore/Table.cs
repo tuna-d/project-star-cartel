@@ -31,14 +31,15 @@ namespace StarCartel.GameCore
             public readonly List<Card> Cards = new List<Card>();
 
             public Group(StarSystemId system) => System = system;
+
+            public bool IsComplete => Cards.Count >= StarSystems.Get(System).Size;
         }
 
         private readonly List<Group> _groups = new List<Group>();
 
         public void Place(Card card, StarSystemId system)
         {
-            var size = StarSystems.Get(system).Size;
-            var group = _groups.FirstOrDefault(g => g.System == system && g.Cards.Count < size);
+            var group = _groups.FirstOrDefault(g => g.System == system && !g.IsComplete);
             if (group == null)
             {
                 group = new Group(system);
@@ -77,6 +78,10 @@ namespace StarCartel.GameCore
             }
             _groups.InsertRange(firstIndex, regrouped);
         }
+
+        /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
+        public int DistinctCompleteSystemCount() =>
+            _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
 
         public IReadOnlyList<PlanetGroup> Snapshot() =>
             _groups.Select(g => new PlanetGroup(g.System, g.Cards.ToArray())).ToArray();
