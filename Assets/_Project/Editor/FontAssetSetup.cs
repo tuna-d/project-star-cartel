@@ -52,7 +52,7 @@ namespace StarCartel.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Star Cartel] TMP font asset'leri hazir: " + string.Join(", ", created.Keys)
+            Debug.Log("[Star Cartel] TMP font asset'leri hazir: " + string.Join(", ", created.Keys));
         }
 
         private static bool AllAssetsExist()
