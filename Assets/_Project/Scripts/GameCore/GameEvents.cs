@@ -100,6 +100,53 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary><see cref="Payer"/> owes <see cref="Creditor"/> <see cref="Amount"/> Crystals; a <see cref="PaymentDecision"/> is now pending.</summary>
+    public sealed class PaymentRequired : GameEvent
+    {
+        public PlayerId Payer { get; }
+        public PlayerId Creditor { get; }
+        public int Amount { get; }
+
+        public PaymentRequired(PlayerId payer, PlayerId creditor, int amount)
+        {
+            Payer = payer;
+            Creditor = creditor;
+            Amount = amount;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Payer"/> handed <see cref="Cards"/> to <see cref="Creditor"/>: cash to the Vault, Planets to the table,
+    /// Dual Planets to a <see cref="PlacementDecision"/>. Empty when the payer had nothing payable.
+    /// </summary>
+    public sealed class PaymentMade : GameEvent
+    {
+        public PlayerId Payer { get; }
+        public PlayerId Creditor { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards)
+        {
+            Payer = payer;
+            Creditor = creditor;
+            Cards = cards;
+        }
+    }
+
+    /// <summary><see cref="Player"/> received Dual Planets and must choose where they go; a <see cref="PlacementDecision"/> is now pending.</summary>
+    public sealed class PlacementRequired : GameEvent
+    {
+        public PlayerId Player { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        public PlacementRequired(PlayerId player, IReadOnlyList<Card> cards)
+        {
+            Player = player;
+            Cards = cards;
+        }
+    }
+
+    /// <summary>A Planet was placed on a table, from the hand or as a received Dual Planet.</summary>
     public sealed class PlanetPlaced : GameEvent
     {
         public PlayerId Player { get; }

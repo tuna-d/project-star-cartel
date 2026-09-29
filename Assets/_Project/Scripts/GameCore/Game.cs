@@ -18,6 +18,23 @@ namespace StarCartel.GameCore
         private readonly List<Table> _tables = new List<Table>();
         private int _playsThisTurn;
 
+        /// <summary>Debts of the action being resolved that are still to be collected, in order.</summary>
+        private readonly Queue<Debt> _debtsToCollect = new Queue<Debt>();
+
+        private readonly struct Debt
+        {
+            public readonly PlayerId Payer;
+            public readonly PlayerId Creditor;
+            public readonly int Amount;
+
+            public Debt(PlayerId payer, PlayerId creditor, int amount)
+            {
+                Payer = payer;
+                Creditor = creditor;
+                Amount = amount;
+            }
+        }
+
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
@@ -90,6 +107,8 @@ namespace StarCartel.GameCore
                 case PlayAction play: return ExecutePlayAction(play);
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
+                case PayDebt pay: return ExecutePayDebt(pay);
+                case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
             }
         }
@@ -131,12 +150,16 @@ namespace StarCartel.GameCore
             for (var offset = 0; offset < PlayerCount; offset++)
             {
                 var index = (actor.Index + offset) % PlayerCount;
-                if (_tables[index].DistinctCompleteSystemCount() < CoreInfo.CompleteSystemsToWin) continue;
+                if (!HasWon(index)) continue;
                 Winner = new PlayerId(index);
                 return new GameWon(Winner.Value);
             }
             return null;
         }
+
+        private bool HasWon(int index) => _tables[index].DistinctCompleteSystemCount() >= CoreInfo.CompleteSystemsToWin;
+
+        private bool AnyoneHasWon() => Enumerable.Range(0, PlayerCount).Any(HasWon);
 
         private GameResult ExecuteEndTurn(EndTurn command)
         {
@@ -199,7 +222,8 @@ namespace StarCartel.GameCore
         {
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
             if (rejection != null) return rejection;
-            if (card.Definition.ActionType != ActionType.WarpJump) return GameResult.Reject($"{card} cannot be played as an action.");
+            rejection = CheckActionTarget(command, card);
+            if (rejection != null) return rejection;
 
             // The card goes to the discard pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
             _hands[command.Player.Index].Remove(card);
@@ -207,8 +231,152 @@ namespace StarCartel.GameCore
             _playsThisTurn++;
 
             var events = new List<GameEvent> { new ActionPlayed(command.Player, card) };
-            Draw(command.Player, CoreInfo.CardsDrawnByWarpJump, events);
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.WarpJump:
+                    Draw(command.Player, CoreInfo.CardsDrawnByWarpJump, events);
+                    break;
+                case ActionType.Bounty:
+                    _debtsToCollect.Enqueue(new Debt(command.Target.Value, command.Player, CoreInfo.BountyAmount));
+                    CollectNextDebt(events);
+                    break;
+                case ActionType.GalacticGala:
+                    for (var offset = 1; offset < PlayerCount; offset++)
+                    {
+                        var payer = new PlayerId((command.Player.Index + offset) % PlayerCount);
+                        _debtsToCollect.Enqueue(new Debt(payer, command.Player, CoreInfo.GalacticGalaAmount));
+                    }
+                    CollectNextDebt(events);
+                    break;
+            }
             return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that the card is a playable action and names a target exactly when it needs one; returns the rejection, or null.</summary>
+        private GameResult CheckActionTarget(PlayAction command, Card card)
+        {
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.WarpJump:
+                case ActionType.GalacticGala:
+                    return command.Target == null ? null : GameResult.Reject($"{card} does not take a target.");
+                case ActionType.Bounty:
+                    if (command.Target == null) return GameResult.Reject($"{card} needs a target player.");
+                    var target = command.Target.Value;
+                    if (!IsSeated(target)) return GameResult.Reject($"{target} is not in this game.");
+                    return target == command.Player ? GameResult.Reject($"You cannot target yourself with {card}.") : null;
+                default:
+                    return GameResult.Reject($"{card} cannot be played as an action.");
+            }
+        }
+
+        private GameResult ExecutePayDebt(PayDebt command)
+        {
+            if (!(PendingDecision is PaymentDecision decision)) return GameResult.Reject("No payment is pending.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            if (command.CardIds == null) return GameResult.Reject("Choose the cards to pay with.");
+
+            var payable = PayableCards(command.Player);
+            var chosen = new List<Card>();
+            foreach (var id in command.CardIds)
+            {
+                var card = payable.FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your Vault or on your table, or cannot be used to pay.");
+                if (chosen.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                chosen.Add(card);
+            }
+            if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
+                return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
+
+            var receivedDualPlanets = new List<Card>();
+            foreach (var card in chosen)
+            {
+                if (!_vaults[command.Player.Index].Remove(card)) _tables[command.Player.Index].Remove(card);
+                switch (card.Definition.Kind)
+                {
+                    case CardKind.Planet:
+                        _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
+                        break;
+                    case CardKind.DualPlanet:
+                        receivedDualPlanets.Add(card);
+                        break;
+                    default:
+                        _vaults[decision.Creditor.Index].Add(card);
+                        break;
+                }
+            }
+
+            PendingDecision = null;
+            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            if (receivedDualPlanets.Count > 0 && AnyoneHasWon())
+            {
+                // The Planets in the same payment already won the game, so nobody is left to ask: the Dual Planets
+                // go to their first Star System and the game ends with no decision open.
+                foreach (var card in receivedDualPlanets)
+                    _tables[decision.Creditor.Index].Place(card, card.Definition.Systems[0]);
+            }
+            else if (receivedDualPlanets.Count > 0)
+            {
+                PendingDecision = new PlacementDecision(decision.Creditor, receivedDualPlanets);
+                events.Add(new PlacementRequired(decision.Creditor, receivedDualPlanets));
+            }
+            else
+            {
+                CollectNextDebt(events);
+            }
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlaceReceivedPlanets(PlaceReceivedPlanets command)
+        {
+            if (!(PendingDecision is PlacementDecision decision)) return GameResult.Reject("No placement is pending.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            if (command.Systems == null || command.Systems.Count != decision.Cards.Count)
+                return GameResult.Reject("Choose a Star System for each received Planet, and only for them.");
+            foreach (var card in decision.Cards)
+            {
+                if (!command.Systems.TryGetValue(card.InstanceId, out var system))
+                    return GameResult.Reject($"Choose a Star System for {card}.");
+                if (!card.Definition.FitsIn(system)) return GameResult.Reject($"{card} does not belong to {system}.");
+            }
+
+            PendingDecision = null;
+            var events = new List<GameEvent>();
+            foreach (var card in decision.Cards)
+            {
+                var system = command.Systems[card.InstanceId];
+                _tables[command.Player.Index].Place(card, system);
+                events.Add(new PlanetPlaced(command.Player, card, system));
+            }
+            CollectNextDebt(events);
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>The cards a player can pay with: their Vault and every Planet on their table except Rogue Planets.</summary>
+        private List<Card> PayableCards(PlayerId player) =>
+            _vaults[player.Index]
+                .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
+                .ToList();
+
+        /// <summary>
+        /// Opens a <see cref="PaymentDecision"/> for the next debt still to be collected. A payer with nothing payable
+        /// pays nothing and is skipped. Stops collecting once someone has won, since the game is then over.
+        /// </summary>
+        private void CollectNextDebt(List<GameEvent> events)
+        {
+            while (_debtsToCollect.Count > 0 && !AnyoneHasWon())
+            {
+                var debt = _debtsToCollect.Dequeue();
+                if (PayableCards(debt.Payer).Count == 0)
+                {
+                    events.Add(new PaymentMade(debt.Payer, debt.Creditor, new Card[0]));
+                    continue;
+                }
+                PendingDecision = new PaymentDecision(debt.Payer, debt.Creditor, debt.Amount);
+                events.Add(new PaymentRequired(debt.Payer, debt.Creditor, debt.Amount));
+                return;
+            }
+            _debtsToCollect.Clear();
         }
 
         private GameResult ExecutePlacePlanet(PlacePlanet command)

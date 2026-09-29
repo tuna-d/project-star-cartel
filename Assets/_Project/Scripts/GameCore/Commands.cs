@@ -31,12 +31,36 @@ namespace StarCartel.GameCore
         public PlayToVault(PlayerId player, int cardId) : base(player) => CardId = cardId;
     }
 
-    /// <summary>Plays an action card from the hand for its effect; the card then goes to the discard pile. Uses one of the turn's plays.</summary>
+    /// <summary>
+    /// Plays an action card from the hand for its effect; the card then goes to the discard pile. Uses one of the turn's
+    /// plays. Actions aimed at one player (Bounty) name them as <see cref="Target"/>; the others take no target.
+    /// </summary>
     public sealed class PlayAction : Command
     {
         public int CardId { get; }
+        public PlayerId? Target { get; }
 
-        public PlayAction(PlayerId player, int cardId) : base(player) => CardId = cardId;
+        public PlayAction(PlayerId player, int cardId, PlayerId? target = null) : base(player)
+        {
+            CardId = cardId;
+            Target = target;
+        }
+    }
+
+    /// <summary>Answer to a <see cref="PaymentDecision"/>: the instance ids of the cards from the payer's Vault and table to pay with.</summary>
+    public sealed class PayDebt : Command
+    {
+        public IReadOnlyList<int> CardIds { get; }
+
+        public PayDebt(PlayerId player, IReadOnlyList<int> cardIds) : base(player) => CardIds = cardIds;
+    }
+
+    /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Planet, keyed by instance id.</summary>
+    public sealed class PlaceReceivedPlanets : Command
+    {
+        public IReadOnlyDictionary<int, StarSystemId> Systems { get; }
+
+        public PlaceReceivedPlanets(PlayerId player, IReadOnlyDictionary<int, StarSystemId> systems) : base(player) => Systems = systems;
     }
 
     /// <summary>Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems. Uses one of the turn's plays.</summary>
