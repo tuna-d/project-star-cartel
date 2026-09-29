@@ -1,37 +1,17 @@
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
     public class WinConditionTests
     {
-        private static readonly PlayerId P0 = new PlayerId(0);
-        private static readonly PlayerId P1 = new PlayerId(1);
+        // Lyra, Draco and Phoenix each need two Planets to be complete. P0 can be given up to nine cards by the start of
+        // their second turn (see TestGames.GameWhereP0Holds).
 
-        // Lyra, Draco and Phoenix each need two Planets to be complete.
-        private static readonly CardDefinition Lyra = new CardDefinition("planet.lyra", CardKind.Planet, 1, new[] { StarSystemId.Lyra });
-        private static readonly CardDefinition Draco = new CardDefinition("planet.draco", CardKind.Planet, 4, new[] { StarSystemId.Draco });
-        private static readonly CardDefinition Phoenix = new CardDefinition("planet.phoenix", CardKind.Planet, 2, new[] { StarSystemId.Phoenix });
-        private static readonly CardDefinition Rogue = new CardDefinition("rogue.planet", CardKind.RoguePlanet, 0);
-
-        // With two players, P0 is dealt deck positions 0, 2, 4, 6, 8, draws 10 and 11 on the first turn and 14 and 15 on
-        // the second, so P0 has been given all nine of these by the start of their second turn.
-        private static readonly int[] P0Positions = { 0, 2, 4, 6, 8, 10, 11, 14, 15 };
-
-        /// <summary>A two-player game in which P0 is given <paramref name="cards"/> (plus filler Money) over their first two turns.</summary>
-        private static Game GameWhereP0Holds(params CardDefinition[] cards)
-        {
-            var deck = Enumerable.Range(0, 40).Select(i => new CardDefinition($"t{i}", CardKind.Money, 1)).ToList();
-            for (var i = 0; i < cards.Length; i++) deck[P0Positions[i]] = cards[i];
-            return Game.Create(2, deck, new Pcg32(1));
-        }
-
-        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system)
-        {
-            var card = game.ViewFor(P0).Hand.First(c => c.Definition == definition);
-            return GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, system));
-        }
+        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system) =>
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
 
         private static void PassToP0sSecondTurn(Game game)
         {
