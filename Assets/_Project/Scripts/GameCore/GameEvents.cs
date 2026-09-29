@@ -87,6 +87,19 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>An action card was played for its effect and went to the discard pile. The events of its effect follow.</summary>
+    public sealed class ActionPlayed : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+
+        public ActionPlayed(PlayerId player, Card card)
+        {
+            Player = player;
+            Card = card;
+        }
+    }
+
     public sealed class PlanetPlaced : GameEvent
     {
         public PlayerId Player { get; }

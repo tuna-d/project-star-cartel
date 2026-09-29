@@ -87,6 +87,7 @@ namespace StarCartel.GameCore
                 case EndTurn endTurn: return ExecuteEndTurn(endTurn);
                 case DiscardCards discard: return ExecuteDiscard(discard);
                 case PlayToVault play: return ExecutePlayToVault(play);
+                case PlayAction play: return ExecutePlayAction(play);
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
@@ -194,6 +195,22 @@ namespace StarCartel.GameCore
             return GameResult.Accept(new GameEvent[] { new CardPlayedToVault(command.Player, card) });
         }
 
+        private GameResult ExecutePlayAction(PlayAction command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.WarpJump) return GameResult.Reject($"{card} cannot be played as an action.");
+
+            // The card goes to the discard pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
+            _hands[command.Player.Index].Remove(card);
+            _discardPile.Add(card);
+            _playsThisTurn++;
+
+            var events = new List<GameEvent> { new ActionPlayed(command.Player, card) };
+            Draw(command.Player, CoreInfo.CardsDrawnByWarpJump, events);
+            return GameResult.Accept(events);
+        }
+
         private GameResult ExecutePlacePlanet(PlacePlanet command)
         {
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
@@ -256,10 +273,16 @@ namespace StarCartel.GameCore
         {
             _playsThisTurn = 0;
             events.Add(new TurnStarted(ActivePlayer));
-            var drawn = TakeCards(CardsToDrawAtTurnStart(_hands[ActivePlayer.Index].Count), events);
+            Draw(ActivePlayer, CardsToDrawAtTurnStart(_hands[ActivePlayer.Index].Count), events);
+        }
+
+        /// <summary>Moves up to <paramref name="count"/> cards into the player's hand (see <see cref="TakeCards"/>).</summary>
+        private void Draw(PlayerId player, int count, List<GameEvent> events)
+        {
+            var drawn = TakeCards(count, events);
             if (drawn.Count == 0) return;
-            _hands[ActivePlayer.Index].AddRange(drawn);
-            events.Add(new CardsDrawn(ActivePlayer, drawn));
+            _hands[player.Index].AddRange(drawn);
+            events.Add(new CardsDrawn(player, drawn));
         }
 
         private void Deal(List<GameEvent> events)
