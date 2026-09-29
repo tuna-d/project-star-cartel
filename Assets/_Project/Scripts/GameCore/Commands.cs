@@ -31,6 +31,14 @@ namespace StarCartel.GameCore
         public PlayToVault(PlayerId player, int cardId) : base(player) => CardId = cardId;
     }
 
+    /// <summary>Plays an action card from the hand for its effect; the card then goes to the discard pile. Uses one of the turn's plays.</summary>
+    public sealed class PlayAction : Command
+    {
+        public int CardId { get; }
+
+        public PlayAction(PlayerId player, int cardId) : base(player) => CardId = cardId;
+    }
+
     /// <summary>Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems. Uses one of the turn's plays.</summary>
     public sealed class PlacePlanet : Command
     {
