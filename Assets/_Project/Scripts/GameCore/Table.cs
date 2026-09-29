@@ -17,6 +17,10 @@ namespace StarCartel.GameCore
             System = system;
             Cards = cards;
         }
+
+        /// <summary>The current Tax of a Star System for the owner of <paramref name="groups"/>, by the Planets they hold in it.</summary>
+        public static int Tax(IEnumerable<PlanetGroup> groups, StarSystemId system) =>
+            StarSystems.Get(system).GetTax(groups.Where(g => g.System == system).Sum(g => g.Cards.Count));
     }
 
     /// <summary>
@@ -83,8 +87,7 @@ namespace StarCartel.GameCore
         public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
 
         /// <summary>The current Tax of the Star System, by how many of its Planets are on this table.</summary>
-        public int Tax(StarSystemId system) =>
-            StarSystems.Get(system).GetTax(_groups.Where(g => g.System == system).Sum(g => g.Cards.Count));
+        public int Tax(StarSystemId system) => PlanetGroup.Tax(Snapshot(), system);
 
         /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
         public int DistinctCompleteSystemCount() =>

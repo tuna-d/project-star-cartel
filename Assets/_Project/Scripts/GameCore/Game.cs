@@ -282,31 +282,26 @@ namespace StarCartel.GameCore
         {
             var rejection = CheckCanPlay(command.Player, command.CardId, out var levy);
             if (rejection != null) return rejection;
+            IEnumerable<PlayerId> payers;
             switch (levy.Definition.Kind)
             {
                 case CardKind.RegionalTaxLevy:
                     if (!levy.Definition.Systems.Contains(command.System))
                         return GameResult.Reject($"{levy} does not name {command.System}.");
                     if (command.Target != null) return GameResult.Reject($"{levy} charges every opponent and takes no target.");
+                    payers = OpponentsInSeatOrder(command.Player);
                     break;
                 case CardKind.UniversalTaxLevy:
                     rejection = CheckOpponentTarget(command.Player, command.Target, levy);
                     if (rejection != null) return rejection;
+                    payers = new[] { command.Target.Value };
                     break;
                 default:
                     return GameResult.Reject($"{levy} is not a Tax Levy.");
             }
 
-            var hand = _hands[command.Player.Index];
-            var doubleTaxes = new List<Card>();
-            foreach (var id in command.DoubleTaxCardIds)
-            {
-                var card = hand.FirstOrDefault(c => c.InstanceId == id);
-                if (card == null) return GameResult.Reject($"Card {id} is not in your hand.");
-                if (card.Definition.ActionType != ActionType.DoubleTax) return GameResult.Reject($"{card} is not a Double Tax.");
-                if (doubleTaxes.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
-                doubleTaxes.Add(card);
-            }
+            rejection = CheckDoubleTaxes(command.Player, command.DoubleTaxCardIds, out var doubleTaxes);
+            if (rejection != null) return rejection;
             if (_playsThisTurn + 1 + doubleTaxes.Count > CoreInfo.MaxPlaysPerTurn)
                 return GameResult.Reject($"The Tax Levy and each Double Tax use a play; you have {CoreInfo.MaxPlaysPerTurn - _playsThisTurn} left.");
 
@@ -315,20 +310,33 @@ namespace StarCartel.GameCore
 
             foreach (var card in doubleTaxes.Prepend(levy))
             {
-                hand.Remove(card);
+                _hands[command.Player.Index].Remove(card);
                 _discardPile.Add(card);
                 _playsThisTurn++;
             }
 
-            var amount = tax << doubleTaxes.Count;
-            var payers = levy.Definition.Kind == CardKind.RegionalTaxLevy
-                ? OpponentsInSeatOrder(command.Player)
-                : new[] { command.Target.Value };
+            var amount = tax;
+            foreach (var _ in doubleTaxes) amount *= 2;
             foreach (var payer in payers) _debtsToCollect.Enqueue(new Debt(payer, command.Player, amount));
 
             var events = new List<GameEvent> { new TaxLevied(command.Player, levy, doubleTaxes, command.System, amount) };
             CollectNextDebt(events);
             return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that every id names a distinct Double Tax in the player's hand; returns the rejection, or null.</summary>
+        private GameResult CheckDoubleTaxes(PlayerId player, IReadOnlyList<int> cardIds, out List<Card> doubleTaxes)
+        {
+            doubleTaxes = new List<Card>();
+            foreach (var id in cardIds)
+            {
+                var card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your hand.");
+                if (card.Definition.ActionType != ActionType.DoubleTax) return GameResult.Reject($"{card} is not a Double Tax.");
+                if (doubleTaxes.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                doubleTaxes.Add(card);
+            }
+            return null;
         }
 
         private GameResult ExecutePayDebt(PayDebt command)
