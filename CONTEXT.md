@@ -1,0 +1,95 @@
+# Star Cartel
+
+A space-themed card game built on Monopoly Deal mechanics: players collect Planets into Star Systems, charge each other Tax, and the first to hold three Complete Systems wins.
+
+## Currency and cards
+
+**Crystal**:
+The game's currency, written `5◆` (text fallback `5 Cr`). There is no "M" multiplier.
+_Avoid_: Kristal, Kr, credits, money unit
+
+**Cash Value**:
+The Crystal amount a card is worth when it sits in a Vault or is used for payment.
+_Avoid_: Price, worth
+
+**Vault**:
+A player's face-up pile of cards played as cash.
+_Avoid_: Bank, Treasury, Hazine
+
+## Star Systems
+
+**Star System**:
+One of the ten sets (Orion, Andromeda, Cassiopeia, Centaurus, Pegasus, Aquila, Cygnus, Draco, Lyra, Phoenix) that Planets belong to, each with its own size and Tax table.
+_Avoid_: Set, color, group
+
+**Planet**:
+A card that belongs to exactly one Star System.
+_Avoid_: Property
+
+**Dual Planet**:
+A wildcard Planet that can be placed in either of the two Star Systems printed on it.
+_Avoid_: Multi-System Colony, two-color wild
+
+**Rogue Planet**:
+A wildcard Planet that can be placed in any Star System.
+_Avoid_: Independent Fleet, multi-color wild
+
+**Complete System**:
+A Star System in which a player holds as many Planets as the system's size.
+_Avoid_: Full set, finished system
+
+**Space Station**:
+An add-on placed on a Complete System that raises its Tax by 3◆.
+_Avoid_: Satellite Station, House
+
+**Orbital Colony**:
+An add-on placed on a Complete System that already has a Space Station, raising its Tax by a further 4◆.
+_Avoid_: Hotel, Colony (on its own)
+
+## Tax
+
+**Tax**:
+The Crystal amount a Star System demands, determined by how many of its Planets the owner holds.
+_Avoid_: Rent, Vergi
+
+**Regional Tax Levy**:
+A card that charges the Tax of one of its two printed Star Systems to every opponent.
+_Avoid_: Regional rent, Bölgesel Vergi Faturası
+
+**Universal Tax Levy**:
+A card that charges the Tax of any Star System the player owns to one chosen opponent.
+_Avoid_: Wild rent, Evrensel Vergi Faturası
+
+**Double Tax**:
+An action played together with a Tax Levy that doubles the amount charged.
+_Avoid_: Double the Rent
+
+## Actions
+
+**System Invasion**:
+An action that takes an opponent's Complete System, including its add-ons.
+_Avoid_: Deal Breaker
+
+**Spy Satellite**:
+An action that steals one Planet from an opponent's Star System that is not complete.
+_Avoid_: Sly Deal, Satellite Espionage
+
+**Planet Swap**:
+An action that trades one of your Planets for an opponent's Planet, both from Star Systems that are not complete.
+_Avoid_: Forced Deal
+
+**Bounty**:
+An action that makes one chosen player pay 5◆.
+_Avoid_: Debt Collector, Forced Tax Collection (it is not a Tax)
+
+**Galactic Gala**:
+An action that makes every other player pay 2◆.
+_Avoid_: It's My Birthday, Galactic Celebration
+
+**Raise Shields**:
+An action that cancels an action played against you; it can itself be cancelled by another Raise Shields.
+_Avoid_: Just Say No, Shields Down
+
+**Warp Jump**:
+An action that draws two cards.
+_Avoid_: Pass Go

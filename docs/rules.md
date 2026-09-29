@@ -16,6 +16,8 @@ Kaynak: claude.ai "portfolio" projesindeki `star-cartel-kurallar-ve-kart-tablosu
 | Vergi faturası | 13 | 10 Bölgesel (5 çift × 2) + 3 Evrensel |
 | Kural kartı | 4 | dijitalde oyun içi kullanılmaz, tutorial ekranına dönüşür |
 
+Oynanan deste **106 karttır** (110 − 4 kural kartı). Kural kartları GameCore'da hiç yoktur; tutorial Presentation katmanının işidir.
+
 ## Yıldız sistemleri
 Vergi = sahip olunan gezegen sayısına göre talep edilen tutar. Nakit değeri = kartın sol üst rozeti (yaygın bilinen orijinal değerler; veri girişinde tekrar doğrula).
 
@@ -33,31 +35,42 @@ Vergi = sahip olunan gezegen sayısına göre talep edilen tutar. Nakit değeri 
 | Phoenix | Utility | #6FA39A | 2 | 2 | 1 | 2 (tam) | — | — |
 
 ## Gezegen wildcard'ları
-**Çoklu Sistem Kolonisi (9)**, iki sistemden birine konur: Orion/Cygnus, Orion/Aquila, Orion/Pegasus, Andromeda/Cassiopeia, Andromeda/Centaurus, Cassiopeia/Centaurus, Draco/Lyra, Lyra/Phoenix, Draco/Phoenix.
-**Bağımsız Filo (2)**: herhangi bir sisteme konur.
-Wildcard nakit değerleri henüz belirlenmedi.
+Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = Orion, Green = Andromeda, Dark Blue = Draco, Utility = Phoenix, Light Blue = Cygnus, Brown = Lyra, Pink = Aquila, Orange = Pegasus, Red = Cassiopeia, Yellow = Centaurus).
+
+**Çoklu Sistem Kolonisi / Dual Planet (9)**, iki sistemden birine konur:
+| Eşleşme | Adet | Nakit |
+|---|---|---|
+| Draco/Andromeda | 1 | 4 |
+| Andromeda/Orion | 1 | 4 |
+| Cygnus/Orion | 1 | 4 |
+| Phoenix/Orion | 1 | 2 |
+| Cygnus/Lyra | 1 | 1 |
+| Aquila/Pegasus | 2 | 2 |
+| Cassiopeia/Centaurus | 2 | 3 |
+
+**Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur. Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
 
 ## Vergi faturaları
-**Bölgesel Vergi Faturası (10 = 5 çift × 2):** Orion/Draco, Andromeda/Lyra, Cassiopeia/Phoenix, Centaurus/Pegasus, Aquila/Cygnus. Karttaki iki sistemden birinin güncel vergisini **tüm rakiplerden** alırsın.
-**Evrensel Vergi Faturası (3):** sahip olduğun herhangi bir sistemin güncel vergisini **seçtiğin tek rakipten** alırsın.
+**Bölgesel Vergi Faturası / Regional Tax Levy (10 = 5 çift × 2, nakit 1):** Draco/Andromeda, Cassiopeia/Centaurus, Aquila/Pegasus, Cygnus/Lyra, Orion/Phoenix. Karttaki iki sistemden birinin güncel vergisini **tüm rakiplerden** alırsın.
+**Evrensel Vergi Faturası / Universal Tax Levy (3, nakit 3):** sahip olduğun herhangi bir sistemin güncel vergisini **seçtiğin tek rakipten** alırsın.
 
 ## Aksiyon kartları
-| Kart (orijinal) | Adet | Etki |
-|---|---|---|
-| Sistem İstilası (Deal Breaker) | 2 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle birlikte al. |
-| Uydu Casusluğu (Sly Deal) | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal. |
-| Gezegen Takası (Forced Deal) | 4 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et. |
-| Zorunlu Vergi Tahsilatı (Debt Collector) | 3 | Seçtiğin bir oyuncudan 5 Kr al. |
-| Galaktik Kutlama (It's My Birthday) | 3 | Diğer tüm oyunculardan 2'şer Kr al. |
-| Çifte Vergi (Double The Rent) | 2 | Aynı turda bir vergi faturasıyla birlikte oynanır, tutarı ikiye katlar (iki tanesi dörde katlar). Tek başına oynanamaz. |
-| Uydu İstasyonu (House) | 3 | Sadece tamamlanmış sisteme; vergiye +3 Kr. |
-| Yörünge Kolonisi (Hotel) | 3 | Sadece Uydu İstasyonu olan tamamlanmış sisteme; vergiye +4 Kr daha. |
-| Kalkanları Kaldır (Just Say No) | 3 | Sana karşı oynanan bir aksiyonu (vergi dahil) iptal et. Karşı Kalkanları Kaldır ile zincirlenebilir. |
-| Warp Sıçraması (Pass Go) | 10 | 2 kart çek. |
+| Kart (orijinal) | Adet | Nakit | Etki |
+|---|---|---|---|
+| Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle birlikte al. |
+| Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal. |
+| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et. |
+| Zorunlu Vergi Tahsilatı (Debt Collector) | 3 | 3 | Seçtiğin bir oyuncudan 5 Kr al. |
+| Galaktik Kutlama (It's My Birthday) | 3 | 2 | Diğer tüm oyunculardan 2'şer Kr al. |
+| Çifte Vergi (Double The Rent) | 2 | 1 | Aynı turda bir vergi faturasıyla birlikte oynanır, tutarı ikiye katlar (iki tanesi dörde katlar). Tek başına oynanamaz. |
+| Uydu İstasyonu (House) | 3 | 3 | Sadece tamamlanmış sisteme (Orion ve Phoenix hariç); vergiye +3 Kr. |
+| Yörünge Kolonisi (Hotel) | 2 | 4 | Sadece Uydu İstasyonu olan tamamlanmış sisteme; vergiye +4 Kr daha. |
+| Kalkanları Kaldır (Just Say No) | 3 | 4 | Sana karşı oynanan bir aksiyonu (vergi dahil) iptal et. Karşı Kalkanları Kaldır ile zincirlenebilir. |
+| Warp Sıçraması (Pass Go) | 10 | 1 | 2 kart çek. |
 
 ## Kurallar
-**Amaç:** İlk 3 tam yıldız sistemini oluşturan kazanır.
-**Kurulum:** 110 kart karıştırılır, herkese 5 kart. Kalanlar çekme destesi. 2-5 oyuncu.
+**Amaç:** İlk 3 **farklı** tam yıldız sistemini oluşturan kazanır. Kontrol her durum değişiminden sonra yapılır; başkasının turunda (ör. ödeme olarak gezegen alarak) üç sisteme ulaşan da anında kazanır.
+**Kurulum:** 106 oynanabilir kart karıştırılır, herkese 5 kart. Kalanlar çekme destesi. 2-5 oyuncu.
 **Tur:**
 1. 2 kart çek. Turuna elinde 0 kartla başlıyorsan 5 kart çek.
 2. En fazla 3 kart oyna (zorunlu değil). Her oynanan kart bu hakka sayılır.
@@ -69,12 +82,15 @@ Wildcard nakit değerleri henüz belirlenmedi.
 - Aksiyon: etkisi uygulanır.
 
 **Ödeme:**
-1. Ödeyen önce hazinesindeki kartlarla öder.
-2. Yetmezse masadaki gezegen kartlarıyla öder.
-3. Hiç varlığı yoksa ödemez; borç birikmez.
-4. Para üstü verilmez; alacaklı fazla ödemeyi de kabul eder.
+1. Ödeyen, hazinesinden ve masasından (gezegenler, istasyon/koloniler) hangi kartlarla ödeyeceğini serbestçe seçer. Rogue Planet ödemede kullanılamaz.
+2. Toplam varlığı borçtan azsa hepsini verir; borç birikmez. Hiç varlığı yoksa ödemez.
+3. Para üstü verilmez; alacaklı fazla ödemeyi de kabul eder.
+4. Alınan gezegenler alacaklının masasına, nakit kartlar hazinesine gider.
+5. Eklentili bir sistem eksik kalırsa istasyon/koloniler sahibinin hazinesine nakit olarak geçer.
 
 **Diğer:**
 - İstasyon/koloni olan sistem Sistem İstilası ile alınırsa eklentiler de geçer.
 - Çekme destesi biterse atma destesi karıştırılıp yeni çekme destesi olur.
 - Konuma gelme/üzerinden geçme mekaniği yoktur.
+- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
+- Burada belirtilmeyen her durumda resmi Monopoly Deal kuralları geçerlidir.
