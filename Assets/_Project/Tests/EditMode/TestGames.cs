@@ -29,6 +29,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Universal = new CardDefinition("tax.universal", CardKind.UniversalTaxLevy, 3);
         public static readonly CardDefinition Bounty = new CardDefinition("action.bounty", CardKind.Action, 3, null, ActionType.Bounty);
         public static readonly CardDefinition GalacticGala = new CardDefinition("action.galactic-gala", CardKind.Action, 2, null, ActionType.GalacticGala);
+        public static readonly CardDefinition DoubleTax = new CardDefinition("action.double-tax", CardKind.Action, 1, null, ActionType.DoubleTax);
         public static readonly CardDefinition WarpJump = new CardDefinition("action.warp-jump", CardKind.Action, 1, null, ActionType.WarpJump);
 
         /// <summary>

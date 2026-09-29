@@ -47,6 +47,31 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>
+    /// Plays a Regional or Universal Tax Levy from the hand, charging the current Tax of <see cref="System"/>: a Regional
+    /// Tax Levy names one of its two printed Star Systems and charges every opponent, a Universal Tax Levy names any Star
+    /// System and charges the one opponent in <see cref="Target"/>. Each Double Tax in <see cref="DoubleTaxCardIds"/>
+    /// doubles the amount. The Tax Levy and every Double Tax each use one of the turn's plays and go to the discard pile.
+    /// </summary>
+    public sealed class PlayTaxLevy : Command
+    {
+        private static readonly int[] NoCards = new int[0];
+
+        public int CardId { get; }
+        public StarSystemId System { get; }
+        public PlayerId? Target { get; }
+        public IReadOnlyList<int> DoubleTaxCardIds { get; }
+
+        public PlayTaxLevy(PlayerId player, int cardId, StarSystemId system, PlayerId? target = null,
+            IReadOnlyList<int> doubleTaxCardIds = null) : base(player)
+        {
+            CardId = cardId;
+            System = system;
+            Target = target;
+            DoubleTaxCardIds = doubleTaxCardIds ?? NoCards;
+        }
+    }
+
     /// <summary>Answer to a <see cref="PaymentDecision"/>: the instance ids of the cards from the payer's Vault and table to pay with.</summary>
     public sealed class PayDebt : Command
     {

@@ -105,6 +105,7 @@ namespace StarCartel.GameCore
                 case DiscardCards discard: return ExecuteDiscard(discard);
                 case PlayToVault play: return ExecutePlayToVault(play);
                 case PlayAction play: return ExecutePlayAction(play);
+                case PlayTaxLevy play: return ExecutePlayTaxLevy(play);
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
                 case PayDebt pay: return ExecutePayDebt(pay);
@@ -241,11 +242,8 @@ namespace StarCartel.GameCore
                     CollectNextDebt(events);
                     break;
                 case ActionType.GalacticGala:
-                    for (var offset = 1; offset < PlayerCount; offset++)
-                    {
-                        var payer = new PlayerId((command.Player.Index + offset) % PlayerCount);
+                    foreach (var payer in OpponentsInSeatOrder(command.Player))
                         _debtsToCollect.Enqueue(new Debt(payer, command.Player, CoreInfo.GalacticGalaAmount));
-                    }
                     CollectNextDebt(events);
                     break;
             }
@@ -261,13 +259,76 @@ namespace StarCartel.GameCore
                 case ActionType.GalacticGala:
                     return command.Target == null ? null : GameResult.Reject($"{card} does not take a target.");
                 case ActionType.Bounty:
-                    if (command.Target == null) return GameResult.Reject($"{card} needs a target player.");
-                    var target = command.Target.Value;
-                    if (!IsSeated(target)) return GameResult.Reject($"{target} is not in this game.");
-                    return target == command.Player ? GameResult.Reject($"You cannot target yourself with {card}.") : null;
+                    return CheckOpponentTarget(command.Player, command.Target, card);
+                case ActionType.DoubleTax:
+                    return GameResult.Reject($"{card} can only be played together with a Tax Levy.");
                 default:
                     return GameResult.Reject($"{card} cannot be played as an action.");
             }
+        }
+
+        /// <summary>Checks that <paramref name="target"/> names a seated player other than <paramref name="player"/>; returns the rejection, or null.</summary>
+        private GameResult CheckOpponentTarget(PlayerId player, PlayerId? target, Card card)
+        {
+            if (target == null) return GameResult.Reject($"{card} needs a target player.");
+            if (!IsSeated(target.Value)) return GameResult.Reject($"{target.Value} is not in this game.");
+            return target.Value == player ? GameResult.Reject($"You cannot target yourself with {card}.") : null;
+        }
+
+        private IEnumerable<PlayerId> OpponentsInSeatOrder(PlayerId player) =>
+            Enumerable.Range(1, PlayerCount - 1).Select(offset => new PlayerId((player.Index + offset) % PlayerCount));
+
+        private GameResult ExecutePlayTaxLevy(PlayTaxLevy command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var levy);
+            if (rejection != null) return rejection;
+            switch (levy.Definition.Kind)
+            {
+                case CardKind.RegionalTaxLevy:
+                    if (!levy.Definition.Systems.Contains(command.System))
+                        return GameResult.Reject($"{levy} does not name {command.System}.");
+                    if (command.Target != null) return GameResult.Reject($"{levy} charges every opponent and takes no target.");
+                    break;
+                case CardKind.UniversalTaxLevy:
+                    rejection = CheckOpponentTarget(command.Player, command.Target, levy);
+                    if (rejection != null) return rejection;
+                    break;
+                default:
+                    return GameResult.Reject($"{levy} is not a Tax Levy.");
+            }
+
+            var hand = _hands[command.Player.Index];
+            var doubleTaxes = new List<Card>();
+            foreach (var id in command.DoubleTaxCardIds)
+            {
+                var card = hand.FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your hand.");
+                if (card.Definition.ActionType != ActionType.DoubleTax) return GameResult.Reject($"{card} is not a Double Tax.");
+                if (doubleTaxes.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                doubleTaxes.Add(card);
+            }
+            if (_playsThisTurn + 1 + doubleTaxes.Count > CoreInfo.MaxPlaysPerTurn)
+                return GameResult.Reject($"The Tax Levy and each Double Tax use a play; you have {CoreInfo.MaxPlaysPerTurn - _playsThisTurn} left.");
+
+            var tax = _tables[command.Player.Index].Tax(command.System);
+            if (tax == 0) return GameResult.Reject($"You own no Planets in {command.System}.");
+
+            foreach (var card in doubleTaxes.Prepend(levy))
+            {
+                hand.Remove(card);
+                _discardPile.Add(card);
+                _playsThisTurn++;
+            }
+
+            var amount = tax << doubleTaxes.Count;
+            var payers = levy.Definition.Kind == CardKind.RegionalTaxLevy
+                ? OpponentsInSeatOrder(command.Player)
+                : new[] { command.Target.Value };
+            foreach (var payer in payers) _debtsToCollect.Enqueue(new Debt(payer, command.Player, amount));
+
+            var events = new List<GameEvent> { new TaxLevied(command.Player, levy, doubleTaxes, command.System, amount) };
+            CollectNextDebt(events);
+            return GameResult.Accept(events);
         }
 
         private GameResult ExecutePayDebt(PayDebt command)
