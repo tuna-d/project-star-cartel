@@ -153,6 +153,26 @@ namespace StarCartel.GameCore
                 _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision, Winner);
         }
 
+        /// <summary>
+        /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons
+        /// included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
+        /// </summary>
+        internal IEnumerable<(string Zone, Card Card)> CardLocations()
+        {
+            for (var i = 0; i < PlayerCount; i++)
+            {
+                var player = new PlayerId(i);
+                foreach (var card in _hands[i]) yield return ($"{player} hand", card);
+                foreach (var card in _vaults[i]) yield return ($"{player} Vault", card);
+                foreach (var card in _tables[i].Cards.Concat(_tables[i].AddOns)) yield return ($"{player} table", card);
+            }
+            foreach (var card in _drawPile) yield return ("draw pile", card);
+            foreach (var card in _discardPile) yield return ("discard pile", card);
+            if (PendingDecision is PlacementDecision placement)
+                foreach (var card in placement.Cards) yield return ($"{placement.Player} placement", card);
+            foreach (var received in _planetsToPlace) yield return ($"{received.Receiver} placement queue", received.Card);
+        }
+
         private static void ValidatePlayerCount(int playerCount)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
