@@ -111,5 +111,23 @@ namespace StarCartel.Tests
             GameAssert.RejectedWithoutChange(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
             Assert.AreEqual(P0, game.Winner);
         }
+
+        [Test]
+        public void CountedCompleteSystems_AreOnePerStarSystem_AndLeaveOutIncompleteGroups()
+        {
+            // Two Complete Lyras count once, and the Draco Planet on its own is no Complete System.
+            var game = GameWhereP0Holds(Lyra, Lyra, Lyra, Lyra, Draco, Phoenix, Phoenix);
+            for (var i = 0; i < 3; i++) Place(game, Lyra, StarSystemId.Lyra);
+            PassToP0sSecondTurn(game);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Draco, StarSystemId.Draco);
+            Place(game, Phoenix, StarSystemId.Phoenix);
+
+            var view = game.ViewFor(P1);
+            Assert.AreEqual(2, view.Tables[P0].Count(g => g.System == StarSystemId.Lyra && g.IsComplete));
+            var counted = view.CountedCompleteSystems(P0);
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra }, counted.Select(g => g.System));
+            Assert.IsNull(game.Winner);
+        }
     }
 }

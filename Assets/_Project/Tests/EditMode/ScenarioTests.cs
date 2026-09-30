@@ -233,5 +233,27 @@ namespace StarCartel.Tests
             var moved = session.Screen.EventsToPlay.OfType<AddOnsMovedToVault>().Single();
             CollectionAssert.AreEqual(new[] { draco.SpaceStation }, moved.Cards);
         }
+
+        [Test]
+        public void OneMoveFromWinning_OpensWithTheWinningPlanetInHand()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            session.PlaybackFinished();
+            var screen = session.Screen;
+            var view = screen.View;
+
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.IsNull(screen.WinnerScreen);
+            Assert.AreEqual(2, view.Tables[P0].Count(g => g.IsComplete));
+            Assert.IsTrue(view.Tables[P0].Any(g => g.AddOns.Any()));
+
+            var draco = view.Hand.First(c => c.Definition.Id == "planet.draco");
+            session.SelectCard(draco.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Place in Draco"));
+            session.PlaybackFinished();
+
+            Assert.AreEqual(P0, session.Screen.WinnerScreen.Winner);
+            Assert.AreEqual(3, session.Screen.WinnerScreen.CompleteSystems.Count);
+        }
     }
 }

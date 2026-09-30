@@ -14,7 +14,8 @@ namespace StarCartel.Interaction
     /// The screen shows the Player View of the player at the screen only. Whenever the player a decision waits on is
     /// someone else, the Handoff Screen hides the game until that player confirms they are at the screen; what happened
     /// meanwhile then plays for them, as they may see it. With open hands (a developer setting) nothing is hidden and
-    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either. A player taking
+    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either, and once the
+    /// events that won it have played the winner screen names the winner and shows their Complete Systems. A player taking
     /// the screen sees what happened this turn since they last had it: the next player sees how the last turn ended, the
     /// active player getting the screen back sees every answer to their action.
     /// <para>
@@ -91,7 +92,7 @@ namespace StarCartel.Interaction
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, bool playOpeningEvents)
         {
             _game = game;
-            _names = playerNames ?? Enumerable.Range(1, game.PlayerCount).Select(n => $"Player {n}").ToArray();
+            _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
             _openHands = openHands;
@@ -600,8 +601,14 @@ namespace StarCartel.Interaction
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 hidden ? null : PanelText(view),
-                _eventsToPlay, _playback, hidden, inputLocked, _rejection);
+                _eventsToPlay, _playback, hidden, inputLocked, _rejection,
+                inputLocked ? null : WinnerScreenFor(view));
         }
+
+        /// <summary>The winner screen once the game is won, with the Complete Systems that won it; null before.</summary>
+        private WinnerScreen WinnerScreenFor(PlayerView view) => _game.Winner is PlayerId winner
+            ? new WinnerScreen(winner, Prompts.For(view, _names), view.CountedCompleteSystems(winner))
+            : null;
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {

@@ -48,6 +48,9 @@ namespace StarCartel.Presentation
         /// <summary>The Cash Value badge colour; values the rules give no colour fall back to the text colour.</summary>
         public static Color ValueColour(int cashValue) => ValueColours.TryGetValue(cashValue, out var colour) ? colour : Text;
 
+        /// <summary><paramref name="colour"/> made see-through to <paramref name="alpha"/>.</summary>
+        public static Color WithAlpha(Color colour, float alpha) => new Color(colour.r, colour.g, colour.b, alpha);
+
         /// <summary>
         /// The colour bands across the top of a card: the card's Star Systems, every Star System for a card that fits
         /// or charges any of them, otherwise the card's <paramref name="themeColour"/>.

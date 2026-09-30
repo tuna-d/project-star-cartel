@@ -54,14 +54,11 @@ namespace StarCartel.EditorTools
                 AssetDatabase.DeleteAsset("Assets/Scenes");
             }
 
-            if (File.Exists(GameScenePath))
-            {
-                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(GameScenePath, true) };
-            }
+            UiSceneSetup.UpdateBuildScenes();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Star Cartel] Proje ayarlari uygulandi: " + ProductName + " / " + AndroidPackageName +
-                      " / Android IL2CPP+ARM64 / Windows Mono / Portrait / Game sahnesi build listesinde.");
+                      " / Android IL2CPP+ARM64 / Windows Mono / Portrait / MainMenu ve Game sahneleri build listesinde.");
         }
     }
 }

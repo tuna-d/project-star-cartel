@@ -153,6 +153,9 @@ namespace StarCartel.Interaction
         /// <summary>Why the last intent was refused by GameCore, or null. Never expected in normal play.</summary>
         public string Rejection { get; }
 
+        /// <summary>The winner screen, once the game is won and the events that won it have played; null before.</summary>
+        public WinnerScreen WinnerScreen { get; }
+
         public ScreenModel(
             PlayerId viewer,
             PlayerView view,
@@ -181,7 +184,8 @@ namespace StarCartel.Interaction
             PlaybackSpeed playback,
             bool showsHandoffScreen,
             bool inputLocked,
-            string rejection)
+            string rejection,
+            WinnerScreen winnerScreen)
         {
             Viewer = viewer;
             View = view;
@@ -211,6 +215,7 @@ namespace StarCartel.Interaction
             ShowsHandoffScreen = showsHandoffScreen;
             InputLocked = inputLocked;
             Rejection = rejection;
+            WinnerScreen = winnerScreen;
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];
@@ -236,6 +241,28 @@ namespace StarCartel.Interaction
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;
+        }
+    }
+
+    /// <summary>What the winner screen shows: who won and the Complete Systems they won with.</summary>
+    public sealed class WinnerScreen
+    {
+        public PlayerId Winner { get; }
+
+        /// <summary>The heading naming the winner, such as "Player 1 wins!".</summary>
+        public string Title { get; }
+
+        /// <summary>
+        /// The winner's Complete Systems with their Planets and add-ons, one per Star System as they count towards
+        /// winning, in the order of their Table: three, unless one play completed more.
+        /// </summary>
+        public IReadOnlyList<PlanetGroup> CompleteSystems { get; }
+
+        public WinnerScreen(PlayerId winner, string title, IReadOnlyList<PlanetGroup> completeSystems)
+        {
+            Winner = winner;
+            Title = title;
+            CompleteSystems = completeSystems;
         }
     }
 }

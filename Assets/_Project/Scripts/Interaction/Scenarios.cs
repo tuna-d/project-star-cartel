@@ -20,6 +20,7 @@ namespace StarCartel.Interaction
         public const string PlanetsToTake = "Planets to take";
         public const string AddOnsAtStake = "Add-ons at stake";
         public const string ShieldChainReady = "Shield Chain ready";
+        public const string OneMoveFromWinning = "One move from winning";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -212,6 +213,29 @@ namespace StarCartel.Interaction
                     ToVault(P2, "money.4"),
                     ToVault(P2, "money.2"),
                     End(P2),
+                }),
+
+            new Scenario(OneMoveFromWinning,
+                "Two players on Player 1's third turn. Player 1 has a Complete Lyra with a Space Station, a Complete " +
+                "Phoenix and a Draco Planet, and holds the second Draco Planet: placing it in Draco wins the game.",
+                2,
+                DeckWhere(2,
+                    new[] { "planet.lyra", "planet.lyra", "action.space-station", "planet.phoenix", "planet.draco", "money.3", "money.2", "planet.phoenix", "planet.draco" },
+                    new[] { "planet.andromeda", "money.4", "action.bounty", "money.1", "planet.orion", "money.2", "planet.cygnus" }),
+                new[]
+                {
+                    Place(P0, "planet.lyra", StarSystemId.Lyra),
+                    Place(P0, "planet.lyra", StarSystemId.Lyra),
+                    AddOn(P0, "action.space-station", StarSystemId.Lyra),
+                    End(P0),
+                    Place(P1, "planet.andromeda", StarSystemId.Andromeda),
+                    ToVault(P1, "money.4"),
+                    End(P1),
+                    Place(P0, "planet.phoenix", StarSystemId.Phoenix),
+                    Place(P0, "planet.phoenix", StarSystemId.Phoenix),
+                    Place(P0, "planet.draco", StarSystemId.Draco),
+                    End(P0),
+                    End(P1),
                 }),
         };
 
