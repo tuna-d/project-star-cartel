@@ -11,12 +11,16 @@ namespace StarCartel.Interaction
     /// only through it. Knows nothing of Unity, timing or platforms.
     /// </summary>
     /// <remarks>
-    /// So far the screen follows the player a decision waits on, without a Handoff Screen. On their turn a player plays
+    /// The screen shows the Player View of the player at the screen only. Whenever the player a decision waits on is
+    /// someone else, the Handoff Screen hides the game until that player confirms they are at the screen; what happened
+    /// meanwhile then plays for them, as they may see it. With open hands (a developer setting) nothing is hidden and
+    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either.
+    /// On their turn a player plays
     /// cards into their Vault and onto their Table and moves Wildcard Planets; at its end they discard down to the hand
     /// limit. A card is played by selecting it, choosing a play from its menu and, when the play needs a Star System,
     /// choosing one and confirming. The events of each accepted command join a queue the screen plays, as the viewer
     /// may see them; every intent but speeding playback up is ignored until the screen reports it has played them all.
-    /// Action plays, the other decision panels and the Handoff Screen build on this.
+    /// Action plays and the other decision panels build on this.
     /// </remarks>
     public sealed class HotSeatSession
     {
@@ -29,6 +33,14 @@ namespace StarCartel.Interaction
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
+        private readonly bool _openHands;
+
+        /// <summary>The player who last confirmed the Handoff Screen, or null before anyone has.</summary>
+        private PlayerId? _atScreen;
+
+        /// <summary>The events of what happened since the Handoff Screen appeared, to play for the next player once they confirm.</summary>
+        private readonly List<GameEvent> _hiddenEvents = new List<GameEvent>();
+
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
         private PlaybackSpeed _playback;
@@ -50,31 +62,41 @@ namespace StarCartel.Interaction
 
         public ScreenModel Screen { get; private set; }
 
-        private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool playOpeningEvents)
+        private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, bool playOpeningEvents)
         {
             _game = game;
             _names = playerNames ?? Enumerable.Range(1, game.PlayerCount).Select(n => $"Player {n}").ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
-            _eventsToPlay = playOpeningEvents ? game.InitialEventsFor(Viewer) : NoEvents;
+            _openHands = openHands;
+            _eventsToPlay = NoEvents;
+            if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
         }
 
         /// <summary>A new game of <paramref name="playerCount"/> players with the deck shuffled by <paramref name="seed"/>; the deal plays first.</summary>
+        /// <remarks>Like every session, it opens on the Handoff Screen, as nobody is at the screen yet, unless <paramref name="openHands"/> is set.</remarks>
         /// <param name="playerNames">One name per seat, or null for "Player 1", "Player 2"…</param>
-        public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null) =>
-            new HotSeatSession(Game.Create(playerCount, seed), playerNames, true);
+        /// <param name="openHands">Never show the Handoff Screen: a developer setting for testing alone.</param>
+        public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
+            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, true);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
-        public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null) =>
-            new HotSeatSession(scenario.CreateGame(), playerNames, false);
+        public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
+            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, false);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
-        public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null) =>
-            new HotSeatSession(game, playerNames, false);
+        public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
+            new HotSeatSession(game, playerNames, openHands, false);
 
-        /// <summary>The player at the screen: the one a decision waits on, or the winner once the game is over.</summary>
+        /// <summary>
+        /// The player the screen is for: the one a decision waits on, or the winner once the game is over. While the
+        /// Handoff Screen is shown, the one it waits for.
+        /// </summary>
         private PlayerId Viewer => _game.Winner ?? _game.PendingDecision?.Player ?? _game.ActivePlayer;
+
+        /// <summary>Whether the Handoff Screen hides the game, because the player a decision waits on is not the one at the screen.</summary>
+        private bool Hidden => !_openHands && _game.Winner == null && _atScreen != Viewer;
 
         /// <summary>The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard, and selected otherwise.</summary>
         public void ClickCard(int cardId)
@@ -165,6 +187,19 @@ namespace StarCartel.Interaction
             if (Screen.CanEndTurn) Submit(new EndTurn(Screen.Viewer));
         }
 
+        /// <summary>
+        /// The player the Handoff Screen names confirms they are at the screen: their Player View is shown and what
+        /// happened while the game was hidden plays for them. Ignored unless <see cref="ScreenModel.ShowsHandoffScreen"/>.
+        /// </summary>
+        public void ConfirmHandoff()
+        {
+            if (!Screen.ShowsHandoffScreen) return;
+            _atScreen = Viewer;
+            Enqueue(_hiddenEvents.Select(e => e.SeenBy(Viewer)).ToArray());
+            _hiddenEvents.Clear();
+            Refresh();
+        }
+
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
         public void PlaybackFinished()
         {
@@ -192,15 +227,25 @@ namespace StarCartel.Interaction
             if (result.Accepted)
             {
                 _chosen.Clear();
-                Enqueue(result.EventsFor(Viewer));
+                Show(result.Events);
             }
             Refresh();
         }
 
         /// <summary>
-        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. While
-        /// events play every intent is ignored, so today the queue is always empty here; the Handoff Screen will let
-        /// events pile up while the game is hidden.
+        /// Hands <paramref name="events"/> to the screen to play as the viewer may see them or, while the Handoff Screen
+        /// hides the game, keeps them for the next player.
+        /// </summary>
+        private void Show(IReadOnlyList<GameEvent> events)
+        {
+            if (Hidden) _hiddenEvents.AddRange(events);
+            else Enqueue(events.Select(e => e.SeenBy(Viewer)).ToArray());
+        }
+
+        /// <summary>
+        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
+        /// intent is ignored while events play and nothing plays while the game is hidden, so for now the queue is
+        /// always empty here.
         /// </summary>
         private void Enqueue(IReadOnlyList<GameEvent> events)
         {
@@ -264,10 +309,11 @@ namespace StarCartel.Interaction
         private void Refresh()
         {
             var viewer = Viewer;
-            var view = _game.ViewFor(viewer);
+            var hidden = Hidden;
+            var view = hidden ? null : _game.ViewFor(viewer);
             var inputLocked = _eventsToPlay.Count > 0;
-            // Only the player a decision waits on has moves, and the screen always shows that player for now.
-            _moves = inputLocked ? null : _game.LegalMoves();
+            // Only the player a decision waits on has moves, and only they see the game.
+            _moves = inputLocked || hidden ? null : _game.LegalMoves();
 
             var discard = _moves?.Discard;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
@@ -284,10 +330,10 @@ namespace StarCartel.Interaction
                 canEndTurn,
                 canConfirm,
                 _step != Step.Idle,
-                Prompt(view),
-                PanelFor(view.PendingDecision),
+                hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
+                hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 discard != null ? $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})" : null,
-                _eventsToPlay, _playback, false, inputLocked, _rejection);
+                _eventsToPlay, _playback, hidden, inputLocked, _rejection);
         }
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)

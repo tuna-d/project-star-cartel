@@ -11,7 +11,7 @@ namespace StarCartel.Tests
         [Test]
         public void Start_ShowsTheFirstPlayerTheirOwnViewOfTheOpeningTurn()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
 
             var screen = session.Screen;
 
@@ -28,7 +28,7 @@ namespace StarCartel.Tests
         [Test]
         public void Start_PlaysTheDealAndFirstDrawAsTheFirstPlayerMaySeeThem()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
 
             var screen = session.Screen;
 
@@ -43,7 +43,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlaybackFinished_UnlocksInputAndClearsTheEvents()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
 
             session.PlaybackFinished();
 
@@ -56,7 +56,7 @@ namespace StarCartel.Tests
         public void OnTheirTurn_EveryCardWithALegalPlayIsSelectable_AndNothingIsHighlighted()
         {
             // With plays left, every card can at least go into the Vault or, for a Planet, onto the Table.
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
             session.PlaybackFinished();
 
             var screen = session.Screen;
@@ -68,7 +68,7 @@ namespace StarCartel.Tests
         [Test]
         public void WhileInputIsLocked_NothingIsSelectableAndTheTurnCannotEnd()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
 
             session.EndTurn();
 
@@ -81,7 +81,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_PassesTheScreenToTheNextPlayer()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
             session.PlaybackFinished();
 
             session.EndTurn();
@@ -100,7 +100,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_PlaysTheTurnChangeWithTheNewPlayersDraw()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
             session.PlaybackFinished();
 
             session.EndTurn();
@@ -117,7 +117,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_AfterTheLastPlayer_ComesBackToTheFirstWithTwoMoreCards()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
             session.PlaybackFinished();
             session.EndTurn();
             session.PlaybackFinished();
@@ -131,7 +131,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_OverTheHandLimit_AsksTheSamePlayerToDiscard()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
             for (var i = 0; i < 2; i++)
             {
                 session.PlaybackFinished();
@@ -151,7 +151,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayerNames_AreUsedInThePrompt()
         {
-            var session = HotSeatSession.Start(2, 7UL, new[] { "Ada", "Grace" });
+            var session = HotSeatSession.Start(2, 7UL, new[] { "Ada", "Grace" }, openHands: true);
 
             Assert.AreEqual("Grace", session.Screen.NameOf(P1));
             StringAssert.StartsWith("Ada", session.Screen.Prompt);
@@ -160,7 +160,7 @@ namespace StarCartel.Tests
         [Test]
         public void Start_WithTheWrongNumberOfNames_Throws()
         {
-            Assert.Throws<System.ArgumentException>(() => HotSeatSession.Start(3, 7UL, new[] { "Ada", "Grace" }));
+            Assert.Throws<System.ArgumentException>(() => HotSeatSession.Start(3, 7UL, new[] { "Ada", "Grace" }, openHands: true));
         }
     }
 }

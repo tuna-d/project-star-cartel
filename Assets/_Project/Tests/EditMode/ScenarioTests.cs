@@ -16,7 +16,7 @@ namespace StarCartel.Tests
         {
             HotSeatSession session = null;
 
-            Assert.DoesNotThrow(() => session = HotSeatSession.Start(scenario));
+            Assert.DoesNotThrow(() => session = HotSeatSession.Start(scenario, openHands: true));
             Assert.AreEqual(scenario.PlayerCount, session.Screen.View.Tables.Count);
         }
 
@@ -42,7 +42,7 @@ namespace StarCartel.Tests
         [Test]
         public void TablesInPlay_OpensOnTheFirstPlayersTurnWithEveryKindOfTableShowing()
         {
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay));
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay), openHands: true);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);
@@ -67,7 +67,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlanetsToPlace_OpensWithEveryKindOfPlanetInHandAndWildcardPlanetsToMove()
         {
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace));
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);
@@ -86,7 +86,7 @@ namespace StarCartel.Tests
         [Test]
         public void OverTheHandLimit_OpensOnTheFirstPlayersDiscard()
         {
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OverTheHandLimit));
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OverTheHandLimit), openHands: true);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);

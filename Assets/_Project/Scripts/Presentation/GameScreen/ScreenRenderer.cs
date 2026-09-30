@@ -12,7 +12,8 @@ namespace StarCartel.Presentation
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the play menu
-    /// and the bar for choosing a Star System, confirming a play or discarding. Redraws everything on each call, holds
+    /// and the bar for choosing a Star System, confirming a play or discarding; or, instead of all that, the Handoff
+    /// Screen. Redraws everything on each call, holds
     /// no rules and reports clicks through its events. The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
@@ -57,6 +58,9 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform overlayArea;
         [SerializeField] private CardZoom zoom;
 
+        [Tooltip("Covers the whole screen while the Handoff Screen hides the game.")]
+        [SerializeField] private RectTransform handoffArea;
+
         /// <summary>A selectable card was clicked, by instance id.</summary>
         public event Action<int> CardClicked;
 
@@ -66,6 +70,9 @@ namespace StarCartel.Presentation
         public event Action<StarSystemId> SystemChosen;
         public event Action Confirmed;
         public event Action Cancelled;
+
+        /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
+        public event Action HandoffConfirmed;
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
 
@@ -77,10 +84,17 @@ namespace StarCartel.Presentation
 
         public void Render(ScreenModel screen)
         {
+            zoom.EndHover();
+            Ui.Clear(handoffArea);
+            if (screen.ShowsHandoffScreen)
+            {
+                ShowHandoff(screen);
+                return;
+            }
+
             var view = screen.View;
             if (view == null) return;
 
-            zoom.EndHover();
             _viewer = screen.Viewer;
             _cards.Clear();
             ShowMiddle(screen, view);
@@ -89,6 +103,39 @@ namespace StarCartel.Presentation
             ShowVault(view, screen.Viewer);
             ShowHand(screen, view);
             ShowOverlay(screen);
+        }
+
+        /// <summary>
+        /// The Handoff Screen: the previous player's hand, Table and Vault are taken down and an opaque panel covering
+        /// everything names the player to take the screen, with the button they confirm on.
+        /// </summary>
+        private void ShowHandoff(ScreenModel screen)
+        {
+            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea }) Ui.Clear(area);
+            _cards.Clear();
+            _handCards.Clear();
+            _opponentPanels.Clear();
+
+            var panel = Ui.Panel("Handoff", handoffArea, CardPalette.Background);
+            panel.raycastTarget = true;
+            Ui.Stretch(panel.rectTransform);
+
+            var name = screen.NameOf(screen.Viewer);
+            var width = handoffArea.rect.width;
+            var top = handoffArea.rect.height / 2f - 170f;
+            var heading = Ui.Text("Heading", panel.transform, boldFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center, "PASS THE SCREEN TO");
+            heading.characterSpacing = 8f;
+            Ui.Place(heading.rectTransform, 0f, top, width, 36f);
+            var title = Ui.Text("Name", panel.transform, headingFont, 72f, CardPalette.Accent, TextAlignmentOptions.Center, name.ToUpperInvariant());
+            Ui.Place(title.rectTransform, 0f, top + 48f, width, 96f);
+            var note = Ui.Text("Note", panel.transform, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center,
+                $"Only {name} should look at the screen now.");
+            Ui.Place(note.rectTransform, 0f, top + 156f, width, 32f);
+
+            const float buttonWidth = 360f;
+            var button = Ui.Button("Confirm", panel.transform, headingFont, 22f, $"I'M {name.ToUpperInvariant()}",
+                CardPalette.Accent, CardPalette.Background, roundedSprite, () => HandoffConfirmed?.Invoke());
+            Ui.Place((RectTransform)button.transform, (width - buttonWidth) / 2f, top + 236f, buttonWidth, 64f);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)

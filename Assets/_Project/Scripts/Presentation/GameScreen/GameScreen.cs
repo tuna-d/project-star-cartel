@@ -25,6 +25,8 @@ namespace StarCartel.Presentation
         [SerializeField] private long seed = 1;
         [Tooltip("Start from a named scenario instead of a shuffled deck; its player count wins over the one above.")]
         [SerializeField, ScenarioName] private string scenario = "";
+        [Tooltip("Never show the Handoff Screen: the screen follows whoever a decision waits on, hands open.")]
+        [SerializeField] private bool openHands;
 
         [Header("Scene")]
         [SerializeField] private ScreenRenderer screenRenderer;
@@ -47,6 +49,7 @@ namespace StarCartel.Presentation
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.Confirmed += () => Act(_session.Confirm);
             screenRenderer.Cancelled += () => Act(_session.Cancel);
+            screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             Show();
         }
 
@@ -62,14 +65,14 @@ namespace StarCartel.Presentation
                 if (named != null)
                 {
                     Debug.Log($"[Star Cartel] Starting scenario \"{named.Name}\": {named.Description}");
-                    return HotSeatSession.Start(named);
+                    return HotSeatSession.Start(named, openHands: openHands);
                 }
                 Debug.LogWarning($"[Star Cartel] No scenario is called \"{scenario}\"; starting a shuffled game instead.");
             }
 
             var gameSeed = randomSeed ? (ulong)DateTime.Now.Ticks : (ulong)seed;
             Debug.Log($"[Star Cartel] Starting a {playerCount}-player game with seed {gameSeed}.");
-            return HotSeatSession.Start(playerCount, gameSeed);
+            return HotSeatSession.Start(playerCount, gameSeed, openHands: openHands);
         }
 
         /// <summary>
