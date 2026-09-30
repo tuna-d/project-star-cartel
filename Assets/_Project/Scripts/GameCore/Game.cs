@@ -536,7 +536,7 @@ namespace StarCartel.GameCore
                 if (chosen.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
                 chosen.Add(card);
             }
-            if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
+            if (!new PaymentChoice(payable, decision.Amount).Accepts(chosen))
                 return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
 
             // Orbital Colonies leave the table first, then Space Stations, then Planets, so no chosen add-on is reported

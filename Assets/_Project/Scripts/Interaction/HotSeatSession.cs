@@ -371,7 +371,7 @@ namespace StarCartel.Interaction
             var canAccept = _moves != null && _moves.Commands.OfType<DeclineShields>().Any();
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
-                || (payment != null && PaysEnough(payment));
+                || (payment != null && payment.Accepts(ChosenCards));
             var choosing = _step == Step.ChoosingTarget;
 
             Screen = new ScreenModel(viewer, view, _names,
@@ -403,15 +403,8 @@ namespace StarCartel.Interaction
             return inHand.Concat(onTable).ToArray();
         }
 
-        /// <summary>
-        /// Whether the chosen cards would be accepted as <paramref name="payment"/>: worth the amount owed, or every card
-        /// the payer can pay with when those are worth less.
-        /// </summary>
-        private bool PaysEnough(PaymentChoice payment) =>
-            _chosen.Count > 0 && (ValueOf(_chosen) >= payment.Amount || _chosen.Count == payment.Cards.Count);
-
-        private int ValueOf(IEnumerable<int> cardIds) =>
-            cardIds.Sum(id => Choosable.First(c => c.InstanceId == id).Definition.CashValue);
+        /// <summary>The cards chosen in the open discard or payment panel.</summary>
+        private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
 
         /// <summary>What the open decision panel asks for, with the progress so far; null without a panel it describes.</summary>
         private string PanelText(PlayerView view)
@@ -423,10 +416,9 @@ namespace StarCartel.Interaction
             {
                 var creditor = _names[((PaymentDecision)view.PendingDecision).Creditor.Index];
                 var owed = $"Pay {creditor} {Crystals.Format(payment.Amount)}";
-                var chosen = $"({Crystals.Format(ValueOf(_chosen))} chosen)";
-                var total = payment.Cards.Sum(c => c.Definition.CashValue);
-                return total < payment.Amount
-                    ? $"{owed}: you only have {Crystals.Format(total)}, pay all of it {chosen}"
+                var chosen = $"({Crystals.Format(ChosenCards.Sum(c => c.Definition.CashValue))} chosen)";
+                return payment.Value < payment.Amount
+                    ? $"{owed}: you only have {Crystals.Format(payment.Value)}, pay all of it {chosen}"
                     : $"{owed} {chosen}";
             }
 

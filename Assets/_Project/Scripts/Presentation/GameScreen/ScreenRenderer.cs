@@ -181,7 +181,7 @@ namespace StarCartel.Presentation
                 }
                 else if (screen.SelectablePlayers.Count > 0)
                 {
-                    panel.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                    Dim(panel.gameObject);
                 }
                 else if (player == view.ActivePlayer)
                 {
@@ -254,7 +254,7 @@ namespace StarCartel.Presentation
                 }
                 else if (screen.SelectableSystems.Count > 0)
                 {
-                    chip.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                    Dim(chip.gameObject);
                 }
 
                 var cards = group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }.Where(c => c != null)).ToList();
@@ -293,7 +293,7 @@ namespace StarCartel.Presentation
         {
             if (screen.Panel != DecisionPanel.Payment) return;
             if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY");
-            else if (!screen.SelectableCards.Contains(card.InstanceId)) view.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+            else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
         }
 
         /// <summary>
@@ -320,7 +320,7 @@ namespace StarCartel.Presentation
                 _handCards[id] = (RectTransform)card.transform;
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
                 else if (chosen) Tag(card.transform, "DISCARD");
-                else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) Dim(card.gameObject);
             }
         }
 
@@ -547,6 +547,9 @@ namespace StarCartel.Presentation
             button.targetGraphic = image;
             button.onClick.AddListener(() => clicked());
         }
+
+        /// <summary>Fades out something that cannot be clicked now.</summary>
+        private static void Dim(GameObject target) => target.AddComponent<CanvasGroup>().alpha = 0.45f;
 
         private static void Highlight(GameObject target, float width, Color colour)
         {
