@@ -126,27 +126,28 @@ namespace StarCartel.Presentation
                 case ActionPlayed action:
                     return Fly(action.Card, screenRenderer.HandOf(action.Player), screenRenderer.Piles);
                 case TaxLevied levy:
-                    return Tween.Together(levy.DoubleTaxes.Prepend(levy.Levy).Select((card, i) => Tween.Sequence(
-                        Tween.Wait(i * Stagger, _clock),
-                        Fly(card, screenRenderer.HandOf(levy.Player), screenRenderer.Piles))));
+                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy),
+                        card => Fly(card, screenRenderer.HandOf(levy.Player), screenRenderer.Piles));
                 case PaymentMade payment:
-                    return Tween.Together(payment.Cards.Select((card, i) => Tween.Sequence(
-                        Tween.Wait(i * Stagger, _clock),
-                        Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)))));
+                    return Staggered(payment.Cards,
+                        card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
                 case PlanetPlaced placed:
                     return Fly(placed.Card, screenRenderer.HandOf(placed.Player), screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:
                     return Pop(moved.Card, screenRenderer.TableOf(moved.Player));
                 case CardsDiscarded discarded:
-                    return Tween.Together(discarded.Cards.Select((card, i) => Tween.Sequence(
-                        Tween.Wait(i * Stagger, _clock),
-                        Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.Piles))));
+                    return Staggered(discarded.Cards,
+                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.Piles));
                 case TurnStarted _:
                     return Tween.Scale(screenRenderer.TurnText, TurnPulseScale, 1f, Tween.MoveDuration, _clock);
                 default:
                     return null;
             }
         }
+
+        /// <summary>The flight of each of <paramref name="cards"/>, each setting off a little after the one before.</summary>
+        private IEnumerator Staggered(IEnumerable<Card> cards, Func<Card, IEnumerator> flight) =>
+            Tween.Together(cards.Select((card, i) => Tween.Sequence(Tween.Wait(i * Stagger, _clock), flight(card))));
 
         /// <summary>Where a card paid by <paramref name="payer"/> leaves from: their Table for a Planet, their Vault otherwise.</summary>
         private RectTransform PaidFrom(PlayerId payer, Card card) =>

@@ -37,6 +37,7 @@ namespace StarCartel.Interaction
         private static readonly PlayerId[] NoPlayers = new PlayerId[0];
         private static readonly Target[] NoTargets = new Target[0];
         private static readonly PlayOption[] NoPlayOptions = new PlayOption[0];
+        private static readonly Card[] NoHandCards = new Card[0];
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -68,7 +69,7 @@ namespace StarCartel.Interaction
         private readonly List<int> _chosen = new List<int>();
 
         // While a Tax Levy waits to be confirmed: the Double Taxes in hand, and how many of them the plays left allow.
-        private IReadOnlyList<Card> _doubleTaxes = new Card[0];
+        private IReadOnlyList<Card> _doubleTaxes = NoHandCards;
         private int _maxDoubleTaxes;
 
         public ScreenModel Screen { get; private set; }
@@ -370,19 +371,22 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>The command the play waiting to be confirmed submits: for a Tax Levy, with the Double Taxes added to it.</summary>
-        private Command CommandToConfirm => _toConfirm.Command is PlayTaxLevy levy
+        private Command CommandToConfirm => LevyToConfirm is PlayTaxLevy levy
             ? new PlayTaxLevy(levy.Player, levy.CardId, levy.System, levy.Target, _chosen.ToArray())
             : _toConfirm.Command;
+
+        /// <summary>The Tax Levy waiting to be confirmed, without the Double Taxes added to it; null unless one is.</summary>
+        private PlayTaxLevy LevyToConfirm => _step == Step.Confirming ? _toConfirm.Command as PlayTaxLevy : null;
 
         /// <summary>How the play waiting to be confirmed reads: for a Tax Levy, whom it charges and how much, by the Double Taxes added.</summary>
         private string Confirmation(PlayerView view)
         {
-            if (!(_toConfirm.Command is PlayTaxLevy levy)) return _toConfirm.Label;
+            if (!(LevyToConfirm is PlayTaxLevy levy)) return _toConfirm.Label;
             var who = levy.Target == null ? "every opponent" : _names[levy.Target.Value.Index];
             var amount = Crystals.Format(view.TaxLevyAmount(levy.Player, levy.System, _chosen.Count));
             var system = StarSystems.Get(levy.System).Name;
             var doubled = _chosen.Count == 0 ? ""
-                : $" {Crystals.Format(view.Tax(levy.Player, levy.System))}, {(_chosen.Count == 1 ? "doubled" : "doubled twice")}";
+                : $" {Crystals.Format(view.Tax(levy.Player, levy.System))}, {(_chosen.Count == 1 ? "doubled" : _chosen.Count == 2 ? "doubled twice" : $"doubled {_chosen.Count} times")}";
             return $"Charge {who} {amount} ({system} Tax{doubled})";
         }
 
@@ -390,7 +394,7 @@ namespace StarCartel.Interaction
         /// While a Tax Levy waits to be confirmed, the Double Taxes that can be added to it or taken off: the ones added,
         /// and the others while the plays left allow more. Null otherwise.
         /// </summary>
-        private IReadOnlyList<Card> DoubleTaxesToChoose => _step == Step.Confirming && _toConfirm.Command is PlayTaxLevy
+        private IReadOnlyList<Card> DoubleTaxesToChoose => LevyToConfirm != null
             ? _doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
             : null;
 
@@ -508,7 +512,7 @@ namespace StarCartel.Interaction
                 case Step.Menu: return $"{name}: choose how to play the card, or cancel.";
                 case Step.ChoosingTarget when _targets.Any(t => t.Player != null): return $"{name}: choose a player, or cancel.";
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
-                case Step.Confirming when _maxDoubleTaxes > 0 && _toConfirm.Command is PlayTaxLevy:
+                case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
                     return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }

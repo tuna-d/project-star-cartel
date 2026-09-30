@@ -11,9 +11,6 @@ namespace StarCartel.Tests
     {
         // Tax tables used here (docs/rules.md): Draco 3 / 8, Andromeda 2 / 4 / 7, Lyra 1 / 2.
 
-        private static readonly CardDefinition Andromeda =
-            new CardDefinition("planet.andromeda", CardKind.Planet, 3, new[] { StarSystemId.Andromeda });
-
         /// <summary>
         /// A session of <paramref name="playerCount"/> players on P0's second turn, with all three plays left: P0 placed
         /// <paramref name="p0Planets"/> on their first turn and now holds <paramref name="p0Cards"/>; each other player
@@ -308,6 +305,28 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
             Assert.AreEqual("Pay Player 1 6 Cr (0 Cr chosen)", screen.PanelText);
+        }
+
+        [Test]
+        public void ARegionalTaxLevy_ChargesEachOpponentInTurn()
+        {
+            var session = TaxReadySession(3, new[] { Draco }, Regional);
+            Play(session, Regional, "Charge every opponent Tax");
+            session.Confirm();
+            session.PlaybackFinished();
+            session.AcceptAction();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual("Pay Player 1 3 Cr (0 Cr chosen)", session.Screen.PanelText);
+
+            session.ClickCard(session.Screen.View.Vaults[P1].First(c => c.Definition == Money3).InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+
+            var screen = session.Screen;
+            Assert.AreEqual(P2, screen.Viewer);
+            Assert.AreEqual("Player 1 played Regional Tax Levy on you: 3 Cr", screen.PanelText);
+            Assert.AreEqual(3, screen.View.VaultValue(P0));
         }
     }
 }
