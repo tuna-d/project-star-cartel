@@ -153,5 +153,57 @@ namespace StarCartel.Tests
             Assert.AreEqual(8, screen.View.VaultValue(P1));
             Assert.AreEqual(6, screen.View.VaultValue(P2));
         }
+
+        [Test]
+        public void PlanetsToTake_OpensWithEveryPlanetActionAndASpaceStationPlayable()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+            var expectedMenus = new Dictionary<ActionType, string>
+            {
+                [ActionType.SpySatellite] = "Steal a Planet",
+                [ActionType.PlanetSwap] = "Swap Planets",
+                [ActionType.SystemInvasion] = "Invade a Complete System",
+                [ActionType.SpaceStation] = "Place on Lyra",
+            };
+            foreach (var expected in expectedMenus)
+            {
+                session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == expected.Key).InstanceId);
+                CollectionAssert.Contains(session.Screen.PlayOptions, expected.Value, expected.Key.ToString());
+            }
+
+            session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.OrbitalColony).InstanceId);
+            Assert.AreEqual(1, session.Screen.PlayOptions.Count, "An Orbital Colony needs a Space Station first.");
+
+            Assert.IsTrue(screen.View.Tables[P0].Single(g => g.System == StarSystemId.Lyra).IsComplete);
+            CollectionAssert.Contains(screen.View.Tables[P1].SelectMany(g => g.Cards).Select(c => c.Definition.Kind), CardKind.DualPlanet);
+            var draco = screen.View.Tables[P2].Single();
+            Assert.IsTrue(draco.IsComplete);
+            Assert.IsNotNull(draco.SpaceStation);
+        }
+
+        [Test]
+        public void AddOnsAtStake_OpensOnAPaymentThatCanMoveASpaceStationToTheVault()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.AddOnsAtStake), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P1, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
+            Assert.AreEqual(1, screen.View.VaultValue(P1));
+            var draco = screen.View.Tables[P1].Single();
+            Assert.IsTrue(draco.IsComplete);
+
+            session.ToggleCard(draco.Cards[0].InstanceId);
+            session.ToggleCard(screen.View.Vaults[P1].Single().InstanceId);
+            session.Confirm();
+
+            var moved = session.Screen.EventsToPlay.OfType<AddOnsMovedToVault>().Single();
+            CollectionAssert.AreEqual(new[] { draco.SpaceStation }, moved.Cards);
+        }
     }
 }

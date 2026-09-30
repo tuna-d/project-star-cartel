@@ -386,5 +386,17 @@ namespace StarCartel.Tests
             Assert.IsNull(Group(game, StarSystemId.Lyra).SpaceStation);
             Assert.AreEqual(1, game.ViewFor(P0).Tax(P0, StarSystemId.Lyra));
         }
+
+        [Test]
+        public void APlanetGroupsAddOns_AreItsSpaceStationThenItsOrbitalColony()
+        {
+            var station = new Card(1, SpaceStation);
+            var colony = new Card(2, OrbitalColony);
+            var planets = new[] { new Card(3, Lyra), new Card(4, Lyra) };
+
+            CollectionAssert.IsEmpty(new PlanetGroup(StarSystemId.Lyra, planets).AddOns);
+            CollectionAssert.AreEqual(new[] { station }, new PlanetGroup(StarSystemId.Lyra, planets, station).AddOns);
+            CollectionAssert.AreEqual(new[] { station, colony }, new PlanetGroup(StarSystemId.Lyra, planets, station, colony).AddOns);
+        }
     }
 }

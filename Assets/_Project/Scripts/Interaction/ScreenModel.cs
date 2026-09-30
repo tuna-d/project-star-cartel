@@ -52,7 +52,10 @@ namespace StarCartel.Interaction
         /// <summary>The play menu of <see cref="SelectedCard"/>, one label per way to play it; empty while no menu is open.</summary>
         public IReadOnlyList<string> PlayOptions { get; }
 
-        /// <summary>The Star Systems to choose from for the play being made; empty unless one is being chosen.</summary>
+        /// <summary>
+        /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
+        /// is being chosen.
+        /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
 
         /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
@@ -66,7 +69,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
-        /// "Pay Player 1 5 Cr (3 Cr chosen)" or "Player 1 played Bounty on you: 5 Cr"; null without a panel.
+        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr" or "Choose a Star System for the
+        /// Phoenix / Orion Dual Planet you received"; null without a panel.
         /// </summary>
         public string PanelText { get; }
 
@@ -76,22 +80,45 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<int> ChosenCards { get; }
 
-        /// <summary>Instance ids of the cards to highlight as the valid targets of a play being chosen.</summary>
+        /// <summary>
+        /// Instance ids of the cards to highlight as the valid targets of the play being made: the Planets a Spy Satellite
+        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take. They are
+        /// also <see cref="SelectableCards"/>; empty unless one is being chosen.
+        /// </summary>
         public IReadOnlyCollection<int> HighlightedCards { get; }
+
+        /// <summary>
+        /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
+        /// they are being chosen.
+        /// </summary>
+        public string TargetText { get; }
+
+        /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
+        public PlayerId? InspectedPlayer { get; }
+
+        /// <summary>
+        /// The received Wildcard Planet whose Star System is being chosen, among <see cref="SelectableSystems"/>, in the
+        /// placement panel; null once each has one, when the placement waits to be confirmed, or without a placement.
+        /// </summary>
+        public Card PlacingCard { get; }
 
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
-        /// cards is chosen, or "Pay" once the chosen cards are a payment GameCore accepts.
+        /// cards is chosen, "Pay" once the chosen cards are a payment GameCore accepts, or "Place" once every received
+        /// Planet has a Star System.
         /// </summary>
         public bool CanConfirm { get; }
 
         /// <summary>Whether the "Accept" button is enabled: the viewer is the target of an action and may let it take effect.</summary>
         public bool CanAcceptAction { get; }
 
-        /// <summary>Whether a play is in progress that the cancel button, or Escape, abandons.</summary>
+        /// <summary>
+        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
+        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table.
+        /// </summary>
         public bool CanCancel { get; }
 
         /// <summary>What the player a decision waits on is asked to do, in English.</summary>
@@ -129,6 +156,9 @@ namespace StarCartel.Interaction
             string confirmation,
             IReadOnlyList<int> chosenCards,
             IReadOnlyCollection<int> highlightedCards,
+            string targetText,
+            PlayerId? inspectedPlayer,
+            Card placingCard,
             bool canEndTurn,
             bool canConfirm,
             bool canAcceptAction,
@@ -153,6 +183,9 @@ namespace StarCartel.Interaction
             Confirmation = confirmation;
             ChosenCards = chosenCards;
             HighlightedCards = highlightedCards;
+            TargetText = targetText;
+            InspectedPlayer = inspectedPlayer;
+            PlacingCard = placingCard;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
