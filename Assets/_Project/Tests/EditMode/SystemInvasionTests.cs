@@ -50,11 +50,13 @@ namespace StarCartel.Tests
             var invasion = InHand(game, P0, SystemInvasion);
             var lyras = GroupOf(game, P1, StarSystemId.Lyra).Cards;
 
-            var events = GameAssert.Accepted(game, new PlaySystemInvasion(P0, invasion.InstanceId, lyras[1].InstanceId)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlaySystemInvasion(P0, invasion.InstanceId, lyras[1].InstanceId)).Events;
 
-            Assert.AreEqual(2, events.Count);
+            Assert.AreEqual(4, events.Count);
             Assert.AreSame(invasion, ((ActionPlayed)events[0]).Card);
-            var invaded = (SystemInvaded)events[1];
+            Assert.AreSame(lyras[1], ((ShieldDecisionRequired)events[1]).Action.Planet);
+            Assert.IsInstanceOf<ActionAccepted>(events[2]);
+            var invaded = (SystemInvaded)events[3];
             Assert.AreEqual(P0, invaded.Player);
             Assert.AreEqual(P1, invaded.Victim);
             Assert.AreEqual(StarSystemId.Lyra, invaded.Group.System);
@@ -90,7 +92,7 @@ namespace StarCartel.Tests
             EndTurn(game, P1);
             var equipped = GroupOf(game, P1, StarSystemId.Lyra);
 
-            var invaded = GameAssert.Accepted(game, Invade(game, equipped.Cards[0])).Events.OfType<SystemInvaded>().Single();
+            var invaded = GameAssert.AcceptedUnshielded(game, Invade(game, equipped.Cards[0])).Events.OfType<SystemInvaded>().Single();
 
             Assert.AreSame(equipped.SpaceStation, invaded.Group.SpaceStation);
             Assert.AreSame(equipped.OrbitalColony, invaded.Group.OrbitalColony);
@@ -111,7 +113,7 @@ namespace StarCartel.Tests
             Place(game, P1, Phoenix, StarSystemId.Phoenix);
             EndTurn(game, P1);
 
-            var events = GameAssert.Accepted(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
 
             CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
             Assert.IsNull(game.PendingDecision);
@@ -139,7 +141,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(equipped.SpaceStation);
             Assert.IsTrue(bare.IsComplete);
 
-            GameAssert.Accepted(game, Invade(game, bare.Cards[1]));
+            GameAssert.AcceptedUnshielded(game, Invade(game, bare.Cards[1]));
 
             var taken = Groups(game, P0).Single();
             CollectionAssert.AreEqual(bare.Cards, taken.Cards);
@@ -161,7 +163,7 @@ namespace StarCartel.Tests
             EndTurn(game, P1);
             var equipped = GroupOf(game, P1, StarSystemId.Lyra);
 
-            GameAssert.Accepted(game, Invade(game, equipped.Cards[0]));
+            GameAssert.AcceptedUnshielded(game, Invade(game, equipped.Cards[0]));
 
             var lyraGroups = Groups(game, P0).Where(g => g.System == StarSystemId.Lyra).ToArray();
             Assert.AreEqual(2, lyraGroups.Length);
@@ -248,7 +250,7 @@ namespace StarCartel.Tests
             var game = GameWhereP0CanInvadeWithTwoCompleteSystems(Phoenix, StarSystemId.Phoenix);
             Assert.IsNull(game.Winner);
 
-            var events = GameAssert.Accepted(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
 
             Assert.IsInstanceOf<SystemInvaded>(events[events.Count - 2]);
             Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
@@ -260,7 +262,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0CanInvadeWithTwoCompleteSystems(Lyra, StarSystemId.Lyra);
 
-            var events = GameAssert.Accepted(game, Invade(game, GroupOf(game, P1, StarSystemId.Lyra).Cards[0])).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Lyra).Cards[0])).Events;
 
             CollectionAssert.IsEmpty(events.OfType<GameWon>());
             Assert.IsNull(game.Winner);

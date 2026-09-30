@@ -49,4 +49,31 @@ namespace StarCartel.GameCore
 
         public override string ToString() => $"Placement({Player},{string.Join(",", Cards.Select(c => c.InstanceId))})";
     }
+
+    /// <summary>
+    /// <see cref="Action"/> was played against its target, who may answer it with a Raise Shields; the player who played
+    /// it may answer that with their own Raise Shields, and so on (the Shield Chain). <see cref="PendingDecision.Player"/> is the one to
+    /// answer now: the target after an even number of <see cref="Shields"/>, the player who played the action after an
+    /// odd number. Declining ends the chain: the action is then cancelled if <see cref="ActionIsCancelled"/>, otherwise
+    /// it takes effect.
+    /// </summary>
+    public sealed class ShieldDecision : PendingDecision
+    {
+        public TargetedAction Action { get; }
+
+        /// <summary>The Raise Shields played in this Shield Chain so far, in order.</summary>
+        public IReadOnlyList<Card> Shields { get; }
+
+        /// <summary>Whether the last Raise Shields cancelled the action, so it stays cancelled if nobody answers.</summary>
+        public bool ActionIsCancelled => Shields.Count % 2 == 1;
+
+        public ShieldDecision(TargetedAction action, IReadOnlyList<Card> shields)
+            : base(shields.Count % 2 == 0 ? action.Target : action.Player)
+        {
+            Action = action;
+            Shields = shields;
+        }
+
+        public override string ToString() => $"Shield({Player},{Action},{string.Join(",", Shields.Select(c => c.InstanceId))})";
+    }
 }

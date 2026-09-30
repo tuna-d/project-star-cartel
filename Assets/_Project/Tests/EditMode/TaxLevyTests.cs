@@ -71,16 +71,18 @@ namespace StarCartel.Tests
             var game = TaxReady(new[] { Draco, Draco }, new[] { Regional }, new[] { Money5, Money3 }, new[] { Money5, Money5 });
             var levy = InHand(game, P0, Regional);
 
-            var events = GameAssert.Accepted(game, new PlayTaxLevy(P0, levy.InstanceId, StarSystemId.Draco)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlayTaxLevy(P0, levy.InstanceId, StarSystemId.Draco)).Events;
 
-            Assert.AreEqual(2, events.Count);
+            Assert.AreEqual(4, events.Count);
             var levied = (TaxLevied)events[0];
             Assert.AreEqual(P0, levied.Player);
             Assert.AreSame(levy, levied.Levy);
             CollectionAssert.IsEmpty(levied.DoubleTaxes);
             Assert.AreEqual(StarSystemId.Draco, levied.System);
             Assert.AreEqual(8, levied.Amount);
-            var first = (PaymentRequired)events[1];
+            Assert.AreEqual(P1, ((ShieldDecisionRequired)events[1]).Player);
+            Assert.IsInstanceOf<ActionAccepted>(events[2]);
+            var first = (PaymentRequired)events[3];
             Assert.AreEqual(P1, first.Payer);
             Assert.AreEqual(P0, first.Creditor);
             Assert.AreEqual(8, first.Amount);
@@ -89,8 +91,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, view.DiscardPileSize);
             CollectionAssert.DoesNotContain(view.Hand, levy);
 
-            var second = (PaymentRequired)GameAssert.Accepted(game, Pay(P1, Vaulted(game, P1, Money5), Vaulted(game, P1, Money3)))
-                .Events.Last();
+            GameAssert.Accepted(game, Pay(P1, Vaulted(game, P1, Money5), Vaulted(game, P1, Money3)));
+            var second = (PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last();
             Assert.AreEqual(P2, second.Payer);
             Assert.AreEqual(8, second.Amount);
 
@@ -115,7 +117,7 @@ namespace StarCartel.Tests
         {
             var game = TaxReady(new[] { Lyra, Lyra }, new[] { Universal }, new[] { Money5 }, new[] { Money5 });
 
-            var events = GameAssert.Accepted(game, Levy(game, Universal, StarSystemId.Lyra, P2)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Levy(game, Universal, StarSystemId.Lyra, P2)).Events;
 
             Assert.AreEqual(2, ((TaxLevied)events[0]).Amount);
             var required = (PaymentRequired)events.Single(e => e is PaymentRequired);
@@ -155,12 +157,12 @@ namespace StarCartel.Tests
             var game = TaxReady(new[] { Draco }, new[] { Regional, DoubleTax }, new[] { Money5 });
             var doubleTax = InHand(game, P0, DoubleTax);
 
-            var events = GameAssert.Accepted(game, Levy(game, Regional, StarSystemId.Draco, doubleTaxes: 1)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Levy(game, Regional, StarSystemId.Draco, doubleTaxes: 1)).Events;
 
             var levied = (TaxLevied)events[0];
             CollectionAssert.AreEqual(new[] { doubleTax }, levied.DoubleTaxes);
             Assert.AreEqual(6, levied.Amount);
-            Assert.AreEqual(6, ((PaymentRequired)events[1]).Amount);
+            Assert.AreEqual(6, events.OfType<PaymentRequired>().Single().Amount);
             var view = game.ViewFor(P0);
             Assert.AreEqual(2, view.PlaysThisTurn);
             Assert.AreEqual(2, view.DiscardPileSize);
@@ -172,10 +174,10 @@ namespace StarCartel.Tests
         {
             var game = TaxReady(new[] { Lyra }, new[] { Universal, DoubleTax, DoubleTax }, new[] { Money5 });
 
-            var events = GameAssert.Accepted(game, Levy(game, Universal, StarSystemId.Lyra, P1, 2)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Levy(game, Universal, StarSystemId.Lyra, P1, 2)).Events;
 
             Assert.AreEqual(4, ((TaxLevied)events[0]).Amount);
-            Assert.AreEqual(4, ((PaymentRequired)events[1]).Amount);
+            Assert.AreEqual(4, events.OfType<PaymentRequired>().Single().Amount);
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, game.ViewFor(P0).PlaysThisTurn);
             Assert.AreEqual(3, game.ViewFor(P0).DiscardPileSize);
         }
@@ -187,7 +189,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
 
             GameAssert.RejectedWithoutChange(game, Levy(game, Universal, StarSystemId.Lyra, P1, 2));
-            GameAssert.Accepted(game, Levy(game, Universal, StarSystemId.Lyra, P1, 1));
+            GameAssert.AcceptedUnshielded(game, Levy(game, Universal, StarSystemId.Lyra, P1, 1));
         }
 
         [Test]
@@ -246,12 +248,13 @@ namespace StarCartel.Tests
             // P1 has nothing payable and is skipped; P2 owns less than the Tax and hands over everything.
             var game = TaxReady(new[] { Draco, Draco }, new[] { Regional }, new CardDefinition[0], new[] { Money3 });
 
-            var events = GameAssert.Accepted(game, Levy(game, Regional, StarSystemId.Draco)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Levy(game, Regional, StarSystemId.Draco)).Events;
 
-            var skipped = (PaymentMade)events[1];
+            var skipped = events.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, skipped.Payer);
             CollectionAssert.IsEmpty(skipped.Cards);
-            Assert.AreEqual(P2, ((PaymentRequired)events[2]).Payer);
+            Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
+            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last()).Payer);
 
             GameAssert.Accepted(game, Pay(P2, Vaulted(game, P2, Money3)));
             Assert.IsNull(game.PendingDecision);

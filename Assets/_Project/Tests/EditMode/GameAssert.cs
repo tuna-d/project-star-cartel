@@ -15,6 +15,23 @@ namespace StarCartel.Tests
             return result;
         }
 
+        /// <summary>
+        /// Executes an action played against other players and lets it through: its first target declines to raise
+        /// shields. Returns the events of both commands.
+        /// </summary>
+        public static GameResult AcceptedUnshielded(Game game, Command command)
+        {
+            var played = Accepted(game, command);
+            return GameResult.Accept(played.Events.Concat(AcceptedDecline(game).Events).ToArray());
+        }
+
+        /// <summary>The player asked for a <see cref="ShieldDecision"/> declines to raise shields.</summary>
+        public static GameResult AcceptedDecline(Game game)
+        {
+            Assert.IsInstanceOf<ShieldDecision>(game.PendingDecision);
+            return Accepted(game, new DeclineShields(game.PendingDecision.Player));
+        }
+
         public static void RejectedWithoutChange(Game game, Command command)
         {
             var before = Snapshot(game);
