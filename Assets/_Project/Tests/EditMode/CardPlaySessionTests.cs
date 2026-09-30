@@ -10,7 +10,7 @@ namespace StarCartel.Tests
     public class CardPlaySessionTests
     {
         private static HotSeatSession SessionWhereP0Holds(params CardDefinition[] cards) =>
-            HotSeatSession.Start(GameWhereP0Holds(cards));
+            HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);
 
         private static int IdOf(HotSeatSession session, CardDefinition definition, int skip = 0) =>
             session.Screen.View.Hand.Where(c => c.Definition == definition).Skip(skip).First().InstanceId;
@@ -240,7 +240,7 @@ namespace StarCartel.Tests
         [Test]
         public void WhileInputIsLocked_CardsCannotBeSelected()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
             var card = session.Screen.View.Hand[0].InstanceId;
 
             session.SelectCard(card);

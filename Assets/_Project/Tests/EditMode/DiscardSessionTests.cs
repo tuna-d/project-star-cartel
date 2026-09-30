@@ -12,7 +12,7 @@ namespace StarCartel.Tests
         /// <summary>A two-player session in which P0 ended their second turn with 9 cards and must discard 2.</summary>
         private static HotSeatSession SessionWhereP0MustDiscardTwo()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
             for (var i = 0; i < 3; i++)
             {
                 session.PlaybackFinished();
@@ -98,7 +98,7 @@ namespace StarCartel.Tests
         [Test]
         public void ToggleCard_IsIgnoredWithoutADiscardAndForCardsNotInHand()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
             session.PlaybackFinished();
 
             session.ToggleCard(Hand(session)[0]);

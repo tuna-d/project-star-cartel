@@ -15,7 +15,7 @@ namespace StarCartel.Tests
         /// <summary>A session where P0 has just put a 3 Cr card in their Vault, whose event is still to play.</summary>
         private static HotSeatSession SessionPlayingAVaultPlay()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds(Money3, Lyra));
+            var session = HotSeatSession.Start(GameWhereP0Holds(Money3, Lyra), openHands: true);
             session.SelectCard(IdOf(session, Money3));
             session.ChoosePlay(0);
             return session;
@@ -73,7 +73,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlaybackFinished_WithNothingPlaying_ChangesNothing()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds(Money3));
+            var session = HotSeatSession.Start(GameWhereP0Holds(Money3), openHands: true);
             session.SelectCard(IdOf(session, Money3));
 
             session.PlaybackFinished();
@@ -102,7 +102,7 @@ namespace StarCartel.Tests
         [Test]
         public void SpeedingUp_WithNothingPlaying_IsIgnored()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds(Money3));
+            var session = HotSeatSession.Start(GameWhereP0Holds(Money3), openHands: true);
 
             session.SpeedUpPlayback();
 
@@ -125,7 +125,7 @@ namespace StarCartel.Tests
         [Test]
         public void TheTurnChange_IsPlayedForTheNextPlayer_WithTheirOwnDrawOnly()
         {
-            var session = HotSeatSession.Start(3, 7UL);
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
             session.PlaybackFinished();
 
             session.EndTurn();

@@ -83,11 +83,12 @@ namespace StarCartel.EditorTools
             hand.offsetMin = new Vector2(Margin, 12f);
             hand.offsetMax = new Vector2(-Margin, 12f + 330f);
 
-            // Over everything else: the play menu and bars, the cards flying while events play, then the zoomed card.
-            // None of them catches clicks itself.
+            // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
+            // the Handoff Screen. None of them catches clicks itself.
             var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
+            var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
@@ -113,6 +114,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("endTurnButton").objectReferenceValue = endTurn;
             r.FindProperty("overlayArea").objectReferenceValue = overlay;
             r.FindProperty("zoom").objectReferenceValue = zoom;
+            r.FindProperty("handoffArea").objectReferenceValue = handoff;
             r.ApplyModifiedPropertiesWithoutUndo();
 
             var player = canvasObject.AddComponent<EventPlayer>();

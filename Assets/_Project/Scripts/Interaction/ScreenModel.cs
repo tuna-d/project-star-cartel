@@ -29,7 +29,7 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class ScreenModel
     {
-        /// <summary>The player at the screen, whose Player View is shown.</summary>
+        /// <summary>The player at the screen, whose Player View is shown; while the Handoff Screen is shown, the player it waits for.</summary>
         public PlayerId Viewer { get; }
 
         /// <summary>The <see cref="Viewer"/>'s Player View; null while the Handoff Screen hides the game.</summary>
