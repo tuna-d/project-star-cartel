@@ -67,7 +67,7 @@ namespace StarCartel.EditorTools
             TopStretch(prompt.rectTransform, 440f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
             TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
-            var strip = NotificationStrip(middle, body, bold);
+            var strip = BuildNotificationStrip(middle, body, bold);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
             var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
@@ -134,7 +134,7 @@ namespace StarCartel.EditorTools
         }
 
         /// <summary>The line saying what just happened, on the middle panel's top row between the turn and End turn, with the speed-up hint.</summary>
-        private static NotificationStrip NotificationStrip(RectTransform middle, TMP_FontAsset body, TMP_FontAsset bold)
+        private static NotificationStrip BuildNotificationStrip(RectTransform middle, TMP_FontAsset body, TMP_FontAsset bold)
         {
             var area = TopStretch(Ui.Rect("Notifications", middle), 700f, 10f, 290f, 40f);
             var line = Ui.Text("Line", area, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);

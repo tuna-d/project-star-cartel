@@ -12,7 +12,8 @@ namespace StarCartel.Presentation
     /// Plays a <see cref="ScreenModel"/>'s events in order over the screen the <see cref="ScreenRenderer"/> has already
     /// drawn in their outcome: each event's line goes to the <see cref="NotificationStrip"/>, and cards arriving in the
     /// viewer's hand, Vault or Table stay hidden until a copy of them has flown there. Then it reports that it has
-    /// finished. Decides nothing; add an event's animation to <see cref="Animate"/>.
+    /// finished. Decides nothing. A later event's animation goes in <see cref="Animate"/>; if it brings cards into
+    /// view, <see cref="Arriving"/> lists them so they stay hidden until then.
     /// </summary>
     public sealed class EventPlayer : MonoBehaviour
     {
@@ -27,6 +28,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The scale of a card that has flown into an opponent's panel, the discard pile or a Planet's new place.</summary>
         private const float SmallScale = 0.3f;
+
+        /// <summary>How much larger than its place a moved Planet starts, before shrinking into it.</summary>
+        private const float PopScale = 1.4f;
+
+        /// <summary>How much larger the turn text starts when a turn starts.</summary>
+        private const float TurnPulseScale = 1.25f;
 
         private static readonly Card[] NoCards = new Card[0];
 
@@ -51,7 +58,7 @@ namespace StarCartel.Presentation
         /// <param name="speedUpKey">The key that speeds playback up, named in the strip while events play.</param>
         public void Play(ScreenModel screen, string speedUpKey, Action finished)
         {
-            if (IsPlaying) Finish();
+            if (IsPlaying) throw new InvalidOperationException("Events are already playing.");
             _viewer = screen.Viewer;
             _names = screen.PlayerNames;
             _events = screen.EventsToPlay;
@@ -125,8 +132,7 @@ namespace StarCartel.Presentation
                         Tween.Wait(i * Stagger, _clock),
                         Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.Piles))));
                 case TurnStarted _:
-                case TurnEnded _:
-                    return Tween.Scale(screenRenderer.TurnText, 1.25f, 1f, Tween.MoveDuration, _clock);
+                    return Tween.Scale(screenRenderer.TurnText, TurnPulseScale, 1f, Tween.MoveDuration, _clock);
                 default:
                     return null;
             }
@@ -157,14 +163,14 @@ namespace StarCartel.Presentation
         {
             var back = screenRenderer.CreateCardBack(flightLayer);
             back.gameObject.SetActive(false);
-            return Flight(back, from, (Centre(to), SmallScale, true), null);
+            return Flight(back, from, Landing.Away(Centre(to)), null);
         }
 
         /// <summary>
         /// <paramref name="ghost"/> flying from the middle of <paramref name="from"/>, at full size when that is the
         /// viewer's hand, to <paramref name="to"/>; <paramref name="landed"/> runs as it lands.
         /// </summary>
-        private IEnumerator Flight(RectTransform ghost, RectTransform from, (Vector3 position, float scale, bool fades) to, Action landed)
+        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed)
         {
             var start = Centre(from);
             var startScale = from == screenRenderer.HandOf(_viewer) ? 1f : SmallScale;
@@ -172,9 +178,9 @@ namespace StarCartel.Presentation
             ghost.position = start;
             var group = ghost.GetComponent<CanvasGroup>();
             yield return Tween.Together(
-                Tween.Move(ghost, start, to.position, Tween.MoveDuration, _clock),
-                Tween.Scale(ghost, startScale, to.scale, Tween.MoveDuration, _clock),
-                to.fades ? Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock) : null);
+                Tween.Move(ghost, start, to.Position, Tween.MoveDuration, _clock),
+                Tween.Scale(ghost, startScale, to.Scale, Tween.MoveDuration, _clock),
+                to.Fades ? Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock) : null);
             landed?.Invoke();
             Destroy(ghost.gameObject);
         }
@@ -182,24 +188,24 @@ namespace StarCartel.Presentation
         /// <summary>A card already in its place growing into view there.</summary>
         private IEnumerator Pop(Card card, RectTransform area)
         {
-            var (position, scale, fades) = Target(card, area);
+            var landing = Target(card, area);
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
-            ghost.position = position;
+            ghost.position = landing.Position;
             var group = ghost.GetComponent<CanvasGroup>();
             yield return Tween.Together(
-                Tween.Scale(ghost, scale * 1.4f, scale, Tween.MoveDuration, _clock),
+                Tween.Scale(ghost, landing.Scale * PopScale, landing.Scale, Tween.MoveDuration, _clock),
                 Tween.Fade(group, 0f, 1f, Tween.MoveDuration, _clock));
             Reveal(card.InstanceId);
             Destroy(ghost.gameObject);
         }
 
         /// <summary>Where a card flying into <paramref name="area"/> lands: onto its drawn copy, or shrinking away into the area's middle.</summary>
-        private (Vector3 position, float scale, bool fades) Target(Card card, RectTransform area)
+        private Landing Target(Card card, RectTransform area)
         {
             var drawn = screenRenderer.FindCard(card.InstanceId);
-            if (drawn == null || !drawn.transform.IsChildOf(area)) return (Centre(area), SmallScale, true);
+            if (drawn == null || !drawn.transform.IsChildOf(area)) return Landing.Away(Centre(area));
             var rect = (RectTransform)drawn.transform;
-            return (Centre(rect), rect.lossyScale.x / flightLayer.lossyScale.x, false);
+            return new Landing(Centre(rect), rect.lossyScale.x / flightLayer.lossyScale.x, false);
         }
 
         /// <summary>The cards an event brings into view on the screen: they stay hidden until they arrive.</summary>
@@ -233,5 +239,23 @@ namespace StarCartel.Presentation
         }
 
         private static Vector3 Centre(RectTransform rect) => rect.TransformPoint(rect.rect.center);
+
+        /// <summary>Where and at what scale a flying card ends, and whether it fades out as it gets there.</summary>
+        private readonly struct Landing
+        {
+            public Vector3 Position { get; }
+            public float Scale { get; }
+            public bool Fades { get; }
+
+            public Landing(Vector3 position, float scale, bool fades)
+            {
+                Position = position;
+                Scale = scale;
+                Fades = fades;
+            }
+
+            /// <summary>Shrinking away into <paramref name="position"/>, where no drawn card waits for it.</summary>
+            public static Landing Away(Vector3 position) => new Landing(position, SmallScale, true);
+        }
     }
 }

@@ -197,7 +197,11 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed.</summary>
+        /// <summary>
+        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. While
+        /// events play every intent is ignored, so today the queue is always empty here; the Handoff Screen will let
+        /// events pile up while the game is hidden.
+        /// </summary>
         private void Enqueue(IReadOnlyList<GameEvent> events)
         {
             if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;

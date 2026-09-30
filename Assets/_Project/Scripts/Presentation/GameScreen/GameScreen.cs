@@ -100,6 +100,8 @@ namespace StarCartel.Presentation
         {
             if (eventPlayer.IsPlaying) return;
             intent();
+            // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             Show();
         }
 

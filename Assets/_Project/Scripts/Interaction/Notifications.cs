@@ -7,6 +7,7 @@ namespace StarCartel.Interaction
     /// <summary>The English line the notification strip shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
+        /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
         public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];
@@ -45,13 +46,9 @@ namespace StarCartel.Interaction
                     var total = payment.Cards.Sum(c => c.Definition.CashValue);
                     return $"{Name(payment.Payer)} paid {Name(payment.Creditor)} {Crystals.Format(total)} with {List(payment.Cards)}.";
                 case ShieldDecisionRequired shield:
-                    return shield.Player == shield.Action.Target
-                        ? $"{Name(shield.Player)} may raise shields against {Name(shield.Action.Player)}'s {CardName(shield.Action.Card)}."
-                        : $"{Name(shield.Player)} may raise shields to restore their {CardName(shield.Action.Card)}.";
+                    return $"{Name(shield.Player)} may raise shields {ShieldAim(shield.Player, shield.Action, names)}.";
                 case ShieldsRaised shields:
-                    return shields.Player == shields.Action.Target
-                        ? $"{Name(shields.Player)} raised shields against {Name(shields.Action.Player)}'s {CardName(shields.Action.Card)}."
-                        : $"{Name(shields.Player)} raised shields to restore their {CardName(shields.Action.Card)}.";
+                    return $"{Name(shields.Player)} raised shields {ShieldAim(shields.Player, shields.Action, names)}.";
                 case ActionAccepted accepted:
                     return $"{Name(accepted.Action.Player)}'s {CardName(accepted.Action.Card)} against {Name(accepted.Action.Target)} goes through.";
                 case ActionCancelled cancelled:
@@ -80,6 +77,12 @@ namespace StarCartel.Interaction
                     return null;
             }
         }
+
+        /// <summary>What <paramref name="player"/>'s Raise Shields is for: against the action as its target, or to restore it as its player.</summary>
+        private static string ShieldAim(PlayerId player, TargetedAction action, IReadOnlyList<string> names) =>
+            player == action.Target
+                ? $"against {names[action.Player.Index]}'s {CardName(action.Card)}"
+                : $"to restore their {CardName(action.Card)}";
 
         /// <summary>A card as a sentence names it: "3 Cr", "a Draco Planet", "Bounty".</summary>
         private static string CardName(Card card)
