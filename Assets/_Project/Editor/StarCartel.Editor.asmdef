@@ -2,7 +2,11 @@
     "name": "StarCartel.Editor",
     "rootNamespace": "StarCartel.EditorTools",
     "references": [
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "StarCartel.GameCore",
+        "StarCartel.Presentation",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"
