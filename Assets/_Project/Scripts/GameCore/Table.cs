@@ -164,6 +164,29 @@ namespace StarCartel.GameCore
             return groupsWithAddOns.SelectMany(g => g.AddOns).ToArray();
         }
 
+        /// <summary>
+        /// Takes the Planet Group holding <paramref name="planet"/> off the table, add-ons included, and returns it. The
+        /// caller makes sure it is a Complete System (see <see cref="IsInCompleteSystem"/>).
+        /// </summary>
+        public PlanetGroup TakeCompleteSystem(Card planet)
+        {
+            var group = GroupOf(planet);
+            _groups.Remove(group);
+            return Snapshot(group);
+        }
+
+        /// <summary>Adds a Complete System taken from another table as a Planet Group of its own, add-ons included.</summary>
+        public void AddCompleteSystem(PlanetGroup completeSystem)
+        {
+            var group = new Group(completeSystem.System)
+            {
+                SpaceStation = completeSystem.SpaceStation,
+                OrbitalColony = completeSystem.OrbitalColony,
+            };
+            group.Cards.AddRange(completeSystem.Cards);
+            _groups.Add(group);
+        }
+
         /// <summary>Every Planet on the table.</summary>
         public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
 
@@ -177,7 +200,9 @@ namespace StarCartel.GameCore
         public int DistinctCompleteSystemCount() =>
             _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
 
-        public IReadOnlyList<PlanetGroup> Snapshot() =>
-            _groups.Select(g => new PlanetGroup(g.System, g.Cards.ToArray(), g.SpaceStation, g.OrbitalColony)).ToArray();
+        public IReadOnlyList<PlanetGroup> Snapshot() => _groups.Select(Snapshot).ToArray();
+
+        private static PlanetGroup Snapshot(Group group) =>
+            new PlanetGroup(group.System, group.Cards.ToArray(), group.SpaceStation, group.OrbitalColony);
     }
 }
