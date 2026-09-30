@@ -213,6 +213,24 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>
+    /// <see cref="Player"/> took <see cref="Victim"/>'s Complete System <see cref="Group"/>, with its add-ons, with a
+    /// System Invasion. It stays one Complete System on the invader's table, Wildcard Planets included.
+    /// </summary>
+    public sealed class SystemInvaded : GameEvent
+    {
+        public PlayerId Player { get; }
+        public PlayerId Victim { get; }
+        public PlanetGroup Group { get; }
+
+        public SystemInvaded(PlayerId player, PlayerId victim, PlanetGroup group)
+        {
+            Player = player;
+            Victim = victim;
+            Group = group;
+        }
+    }
+
     /// <summary>A Planet was placed on a table, from the hand or as a received Wildcard Planet.</summary>
     public sealed class PlanetPlaced : GameEvent
     {

@@ -83,6 +83,23 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
+    /// Plays a System Invasion from the hand to take an opponent's whole Complete System, with its add-ons, onto the
+    /// player's table. <see cref="PlanetId"/> names any Planet of that Complete System. Uses one of the turn's plays; the
+    /// card goes to the discard pile.
+    /// </summary>
+    public sealed class PlaySystemInvasion : Command
+    {
+        public int CardId { get; }
+        public int PlanetId { get; }
+
+        public PlaySystemInvasion(PlayerId player, int cardId, int planetId) : base(player)
+        {
+            CardId = cardId;
+            PlanetId = planetId;
+        }
+    }
+
+    /// <summary>
     /// Plays a Regional or Universal Tax Levy from the hand, charging the current Tax of <see cref="System"/>: a Regional
     /// Tax Levy names one of its two printed Star Systems and charges every opponent, a Universal Tax Levy names any Star
     /// System and charges the one opponent in <see cref="Target"/>. Each Double Tax in <see cref="DoubleTaxCardIds"/>
