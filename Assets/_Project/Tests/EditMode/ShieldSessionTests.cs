@@ -49,8 +49,8 @@ namespace StarCartel.Tests
             Assert.AreEqual("Player 1 played Bounty on you: 5 Cr", screen.PanelText);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
-            Assert.IsEmpty(screen.ShieldChain);
-            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldStatus);
+            Assert.IsEmpty(screen.ShieldPrompt.Chain);
+            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldPrompt.Status);
         }
 
         [Test]
@@ -60,6 +60,7 @@ namespace StarCartel.Tests
 
             Assert.IsFalse(session.Screen.CanRaiseShields);
             Assert.IsTrue(session.Screen.CanAcceptAction);
+            Assert.AreEqual("The Bounty takes effect.", session.Screen.ShieldPrompt.Status);
         }
 
         [Test]
@@ -81,8 +82,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.IsFalse(screen.CanRaiseShields);
-            Assert.IsEmpty(screen.ShieldChain);
-            Assert.IsNull(screen.ShieldStatus);
+            Assert.IsNull(screen.ShieldPrompt);
         }
 
         [Test]
@@ -119,8 +119,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.AreEqual("Player 2 raised shields against your Bounty", screen.PanelText);
-            CollectionAssert.AreEqual(new[] { "Player 2 raised shields: the Bounty is cancelled" }, screen.ShieldChain);
-            Assert.AreEqual("The Bounty is cancelled unless you raise shields.", screen.ShieldStatus);
+            CollectionAssert.AreEqual(new[] { "Player 2 raised shields: the Bounty is cancelled" }, screen.ShieldPrompt.Chain);
+            Assert.AreEqual("The Bounty is cancelled unless you raise shields.", screen.ShieldPrompt.Status);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
         }
@@ -140,8 +140,8 @@ namespace StarCartel.Tests
             {
                 "Player 2 raised shields: the Bounty is cancelled",
                 "Player 1 raised shields: the Bounty is restored",
-            }, screen.ShieldChain);
-            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldStatus);
+            }, screen.ShieldPrompt.Chain);
+            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldPrompt.Status);
             Assert.IsTrue(screen.CanRaiseShields);
         }
 
@@ -191,6 +191,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsFalse(session.Screen.CanRaiseShields);
             Assert.IsTrue(session.Screen.CanAcceptAction);
+            Assert.AreEqual("The Bounty is cancelled.", session.Screen.ShieldPrompt.Status);
         }
 
         // --- actions against several players ---
@@ -219,7 +220,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.AreEqual("Player 1 played Galactic Gala on you: 2 Cr", session.Screen.PanelText);
-            Assert.IsEmpty(session.Screen.ShieldChain);
+            Assert.IsEmpty(session.Screen.ShieldPrompt.Chain);
         }
 
         [Test]
@@ -239,6 +240,36 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void AChainAgainstOneTargetOfGalacticGala_StillAsksTheNextTarget_ThroughTheHandoffScreen()
+        {
+            var game = GameWhere(new[] { GalacticGala, RaiseShields }, new[] { RaiseShields }, Nothing);
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
+            var session = HotSeatSession.Start(game);
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+
+            session.RaiseShields();
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            session.RaiseShields();
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual(2, session.Screen.ShieldPrompt.Chain.Count);
+            session.AcceptAction();
+
+            // Player 2 had nothing to pay with; Player 3 is asked next, with a chain of their own.
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual(P2, session.Screen.Viewer);
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual("Player 1 played Galactic Gala on you: 2 Cr", session.Screen.PanelText);
+            Assert.IsEmpty(session.Screen.ShieldPrompt.Chain);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+        }
+
+        [Test]
         public void ARegionalTaxLevyWithDoubleTax_IsShieldedAsAWhole_ByOneTarget()
         {
             var game = GameWhere(new[] { Draco, Regional, DoubleTax }, new[] { RaiseShields, Money5 }, new[] { Money5 });
@@ -248,7 +279,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game, openHands: true);
 
             Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
-            Assert.AreEqual("The Regional Tax Levy takes effect unless you raise shields.", session.Screen.ShieldStatus);
+            Assert.AreEqual("The Regional Tax Levy takes effect unless you raise shields.", session.Screen.ShieldPrompt.Status);
             Raise(session);
             session.AcceptAction();
 

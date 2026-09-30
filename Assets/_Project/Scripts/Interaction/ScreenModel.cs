@@ -121,17 +121,8 @@ namespace StarCartel.Interaction
         /// <summary>Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields.</summary>
         public bool CanRaiseShields { get; }
 
-        /// <summary>
-        /// The Shield Chain so far, one line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is
-        /// cancelled"; empty outside a Shield Chain or before anyone raised shields.
-        /// </summary>
-        public IReadOnlyList<string> ShieldChain { get; }
-
-        /// <summary>
-        /// Where the action in a Shield Chain stands if the viewer raises no shields, such as "The Bounty is cancelled
-        /// unless you raise shields."; null outside a Shield Chain.
-        /// </summary>
-        public string ShieldStatus { get; }
+        /// <summary>The Shield Chain the viewer is to answer, as the shield prompt shows it; null outside one.</summary>
+        public ShieldPrompt ShieldPrompt { get; }
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
@@ -181,8 +172,7 @@ namespace StarCartel.Interaction
             bool canConfirm,
             bool canAcceptAction,
             bool canRaiseShields,
-            IReadOnlyList<string> shieldChain,
-            string shieldStatus,
+            ShieldPrompt shieldPrompt,
             bool canCancel,
             string prompt,
             DecisionPanel panel,
@@ -211,8 +201,7 @@ namespace StarCartel.Interaction
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
             CanRaiseShields = canRaiseShields;
-            ShieldChain = shieldChain;
-            ShieldStatus = shieldStatus;
+            ShieldPrompt = shieldPrompt;
             CanCancel = canCancel;
             Prompt = prompt;
             Panel = panel;
@@ -225,5 +214,28 @@ namespace StarCartel.Interaction
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];
+    }
+
+    /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
+    public sealed class ShieldPrompt
+    {
+        /// <summary>One line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is cancelled"; empty before anyone raised shields.</summary>
+        public IReadOnlyList<string> Chain { get; }
+
+        /// <summary>
+        /// Where the action stands if the viewer raises no shields, such as "The Bounty is cancelled unless you raise
+        /// shields." or, when they cannot raise any, "The Bounty takes effect."
+        /// </summary>
+        public string Status { get; }
+
+        /// <summary>Whether the action is cancelled as the chain stands.</summary>
+        public bool ActionIsCancelled { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        {
+            Chain = chain;
+            Status = status;
+            ActionIsCancelled = actionIsCancelled;
+        }
     }
 }

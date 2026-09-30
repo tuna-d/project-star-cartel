@@ -19,7 +19,7 @@ namespace StarCartel.Interaction
         public const string TaxesToLevy = "Taxes to levy";
         public const string PlanetsToTake = "Planets to take";
         public const string AddOnsAtStake = "Add-ons at stake";
-        public const string ShieldsReady = "Shields ready";
+        public const string ShieldChainReady = "Shield Chain ready";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -193,7 +193,7 @@ namespace StarCartel.Interaction
                     Accept(P1),
                 }),
 
-            new Scenario(ShieldsReady,
+            new Scenario(ShieldChainReady,
                 "Three players on Player 1's second turn. Player 1 has a Draco Planet (Tax 3 Cr) and holds Bounty, Galactic " +
                 "Gala, a Draco / Andromeda Regional Tax Levy, a Double Tax and Raise Shields. Player 2 holds two Raise " +
                 "Shields and has 8 Cr in their Vault; Player 3 holds none and has 6 Cr.",

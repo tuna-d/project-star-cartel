@@ -187,9 +187,9 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ShieldsReady_OpensWithActionsAgainstPlayersWhoCanRaiseShields()
+        public void ShieldChainReady_OpensWithActionsAgainstPlayersWhoCanRaiseShields()
         {
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldsReady), openHands: true);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady), openHands: true);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);

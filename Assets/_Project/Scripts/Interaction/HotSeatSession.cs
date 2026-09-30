@@ -233,8 +233,7 @@ namespace StarCartel.Interaction
         public void RaiseShields()
         {
             // Every Raise Shields in hand is alike, so the first will do.
-            var raise = _moves?.Commands.OfType<PlayRaiseShields>().FirstOrDefault();
-            if (raise != null) Submit(raise);
+            if (Screen.CanRaiseShields) Submit(_moves.Commands.OfType<PlayRaiseShields>().First());
         }
 
         /// <summary>
@@ -596,8 +595,7 @@ namespace StarCartel.Interaction
                 canConfirm,
                 canAccept,
                 canRaiseShields,
-                shield != null ? ShieldChain(shield) : NoOptions,
-                shield != null ? ShieldStatus(shield) : null,
+                shield != null ? PromptFor(shield, canRaiseShields) : null,
                 _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && _inspected != null),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
@@ -696,22 +694,19 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>One line per Raise Shields in the chain, saying who raised them and what it did to the action.</summary>
-        private IReadOnlyList<string> ShieldChain(ShieldDecision shield)
+        /// <summary>
+        /// The Shield Chain so far, a line per Raise Shields saying who raised it and whether that cancelled or restored
+        /// the action, and where the action stands, offering Raise Shields only when the viewer can raise them.
+        /// </summary>
+        private ShieldPrompt PromptFor(ShieldDecision shield, bool canRaiseShields)
         {
-            var card = Notifications.CardName(shield.Action.Card);
-            // The target raises the first shields, cancelling the action; each after that answers the one before.
-            return shield.Shields.Select((_, i) => i % 2 == 0
-                ? $"{_names[shield.Action.Target.Index]} raised shields: the {card} is cancelled"
-                : $"{_names[shield.Action.Player.Index]} raised shields: the {card} is restored").ToArray();
-        }
-
-        private static string ShieldStatus(ShieldDecision shield)
-        {
-            var card = Notifications.CardName(shield.Action.Card);
-            return shield.ActionIsCancelled
-                ? $"The {card} is cancelled unless you raise shields."
-                : $"The {card} takes effect unless you raise shields.";
+            var action = shield.Action;
+            var card = Notifications.CardName(action.Card);
+            var chain = shield.ShieldsRaisedBy.Select(player =>
+                $"{_names[player.Index]} raised shields: the {card} is {(player == action.Target ? "cancelled" : "restored")}").ToArray();
+            var standing = shield.ActionIsCancelled ? "is cancelled" : "takes effect";
+            var status = canRaiseShields ? $"The {card} {standing} unless you raise shields." : $"The {card} {standing}.";
+            return new ShieldPrompt(chain, status, shield.ActionIsCancelled);
         }
 
         private string Prompt(PlayerView view)

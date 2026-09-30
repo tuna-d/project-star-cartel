@@ -13,7 +13,7 @@ namespace StarCartel.Presentation
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
     /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
-    /// confirming a play, discarding, paying, answering an action in a Shield Chain or placing received Planets; or, instead of all that,
+    /// confirming a play, discarding, paying or placing received Planets, or the shield prompt; or, instead of all that,
     /// the Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The
     /// areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
@@ -527,9 +527,9 @@ namespace StarCartel.Presentation
             const float width = 880f;
             const float lineHeight = 32f;
             var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, CardPalette.Text) };
-            lines.AddRange(screen.ShieldChain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
-            var cancelled = ((ShieldDecision)screen.View.PendingDecision).ActionIsCancelled;
-            lines.Add((screen.ShieldStatus, boldFont, cancelled ? CardPalette.Action : CardPalette.Accent));
+            var prompt = screen.ShieldPrompt;
+            lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
+            lines.Add((prompt.Status, boldFont, prompt.ActionIsCancelled ? CardPalette.Action : CardPalette.Accent));
 
             var height = 20f + lines.Count * lineHeight + Gap + ButtonHeight + 20f;
             var area = overlayArea.rect;
