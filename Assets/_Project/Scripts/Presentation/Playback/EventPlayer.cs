@@ -12,8 +12,8 @@ namespace StarCartel.Presentation
     /// Plays a <see cref="ScreenModel"/>'s events in order over the screen the <see cref="ScreenRenderer"/> has already
     /// drawn in their outcome: each event's line goes to the <see cref="NotificationStrip"/>, and cards arriving in the
     /// viewer's hand, Vault or Table stay hidden until a copy of them has flown there. Then it reports that it has
-    /// finished. Decides nothing. A later event's animation goes in <see cref="Animate"/>; if it brings cards into
-    /// view, <see cref="Arriving"/> lists them so they stay hidden until then.
+    /// finished. Decides nothing. Each event's animation is in <see cref="Animate"/>; the cards it brings into view are
+    /// listed by <see cref="Arriving"/>, so they stay hidden until then.
     /// </summary>
     public sealed class EventPlayer : MonoBehaviour
     {
@@ -45,6 +45,9 @@ namespace StarCartel.Presentation
 
         private readonly PlaybackClock _clock = new PlaybackClock();
         private readonly Dictionary<int, CanvasGroup> _hidden = new Dictionary<int, CanvasGroup>();
+
+        /// <summary>The received Wildcard Planets waiting for a Star System, which settle into it rather than fly from a hand.</summary>
+        private readonly HashSet<int> _received = new HashSet<int>();
         private PlayerId _viewer;
         private IReadOnlyList<string> _names;
         private IReadOnlyList<GameEvent> _events;
@@ -69,6 +72,7 @@ namespace StarCartel.Presentation
             if (!IsPlaying) return;
 
             strip.ShowHint(speedUpKey);
+            foreach (var card in _events.OfType<PlacementRequired>().SelectMany(p => p.Cards)) _received.Add(card.InstanceId);
             foreach (var card in _events.SelectMany(Arriving)) Hide(card.InstanceId);
             _playing = StartCoroutine(PlayAll());
         }
@@ -131,10 +135,27 @@ namespace StarCartel.Presentation
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
+                case PlanetPlaced placed when _received.Remove(placed.Card.InstanceId):
+                    // A received Planet already flew over when it was taken or paid; it only settles into its place.
+                    return Pop(placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetPlaced placed:
                     return Fly(placed.Card, screenRenderer.HandOf(placed.Player), screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:
                     return Pop(moved.Card, screenRenderer.TableOf(moved.Player));
+                case PlanetStolen stolen:
+                    return Fly(stolen.Card, screenRenderer.TableOf(stolen.Victim), screenRenderer.TableOf(stolen.Player));
+                case PlanetsSwapped swapped:
+                    return Tween.Together(
+                        Fly(swapped.Taken, screenRenderer.TableOf(swapped.Opponent), screenRenderer.TableOf(swapped.Player)),
+                        Fly(swapped.Given, screenRenderer.TableOf(swapped.Player), screenRenderer.TableOf(swapped.Opponent)));
+                case SystemInvaded invaded:
+                    return Staggered(CardsOf(invaded.Group),
+                        card => Fly(card, screenRenderer.TableOf(invaded.Victim), screenRenderer.TableOf(invaded.Player)));
+                case AddOnPlaced addOn:
+                    return Fly(addOn.Card, screenRenderer.HandOf(addOn.Player), screenRenderer.TableOf(addOn.Player));
+                case AddOnsMovedToVault addOns:
+                    return Staggered(addOns.Cards,
+                        card => Fly(card, screenRenderer.TableOf(addOns.Player), screenRenderer.VaultOf(addOns.Player)));
                 case CardsDiscarded discarded:
                     return Staggered(discarded.Cards,
                         card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.Piles));
@@ -238,9 +259,18 @@ namespace StarCartel.Presentation
                 case PlanetPlaced placed: return new[] { placed.Card };
                 case PlanetMoved moved: return new[] { moved.Card };
                 case PaymentMade payment: return payment.Cards;
+                case PlanetStolen stolen: return new[] { stolen.Card };
+                case PlanetsSwapped swapped: return new[] { swapped.Taken, swapped.Given };
+                case SystemInvaded invaded: return CardsOf(invaded.Group);
+                case AddOnPlaced addOn: return new[] { addOn.Card };
+                case AddOnsMovedToVault addOns: return addOns.Cards;
                 default: return NoCards;
             }
         }
+
+        /// <summary>A Planet Group's Planets, then its add-ons.</summary>
+        private static IEnumerable<Card> CardsOf(PlanetGroup group) =>
+            group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }.Where(c => c != null));
 
         private void Hide(int cardId)
         {

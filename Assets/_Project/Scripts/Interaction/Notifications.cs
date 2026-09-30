@@ -112,7 +112,7 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>A Planet without an article: "Draco Planet", "Phoenix / Orion Dual Planet", "Rogue Planet".</summary>
-        private static string PlanetName(CardDefinition planet)
+        internal static string PlanetName(CardDefinition planet)
         {
             switch (planet.Kind)
             {

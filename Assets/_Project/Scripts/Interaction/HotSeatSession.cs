@@ -22,10 +22,12 @@ namespace StarCartel.Interaction
     /// at its end they discard down to the hand limit. A card is played by selecting it, choosing a play from its menu
     /// and, when the play needs a Star System or a player, choosing one and confirming. A Tax Levy chooses the Star
     /// System, then the player for a Universal one, and while it waits to be confirmed the Double Taxes in hand can be
-    /// added to it, the amount shown growing with each. The target of an action accepts it, and a payer chooses the
-    /// cards to pay with. The events of each accepted command join a queue the screen plays,
-    /// as the viewer may see them; every intent but speeding playback up is ignored until the screen reports it has
-    /// played them all. The other actions and decision panels build on this.
+    /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
+    /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables; an opponent's Table
+    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. The target of an
+    /// action accepts it, a payer chooses the cards to pay with, and a player who received Wildcard Planets chooses a
+    /// Star System for each. The events of each accepted command join a queue the screen plays, as the viewer may see
+    /// them; every intent but speeding playback up is ignored until the screen reports it has played them all.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -38,6 +40,7 @@ namespace StarCartel.Interaction
         private static readonly Target[] NoTargets = new Target[0];
         private static readonly PlayOption[] NoPlayOptions = new PlayOption[0];
         private static readonly Card[] NoHandCards = new Card[0];
+        private static readonly int[] NoTargetCards = new int[0];
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -64,6 +67,12 @@ namespace StarCartel.Interaction
         private IReadOnlyList<PlayOption> _options = NoPlayOptions;
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
+
+        /// <summary>The opponent whose Table is enlarged, or null.</summary>
+        private PlayerId? _inspected;
+
+        /// <summary>The Star System chosen so far for each received Wildcard Planet, by instance id.</summary>
+        private readonly Dictionary<int, StarSystemId> _placed = new Dictionary<int, StarSystemId>();
 
         /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
@@ -113,11 +122,13 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
-        /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, and selected otherwise.
+        /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, picked as the target of the play being
+        /// made when it is one of <see cref="ScreenModel.HighlightedCards"/>, and selected otherwise.
         /// </summary>
         public void ClickCard(int cardId)
         {
             if (Choosable != null) ToggleCard(cardId);
+            else if (_step == Step.ChoosingTarget) SelectTarget(_targets.FirstOrDefault(t => t.Cards.Contains(cardId)));
             else SelectCard(cardId);
         }
 
@@ -136,7 +147,7 @@ namespace StarCartel.Interaction
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             if (inHand != null)
             {
-                _options = OptionsFor(inHand);
+                _options = OptionsFor(inHand, Screen.View);
                 _step = Step.Menu;
             }
             else
@@ -161,8 +172,21 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>The player picks one of <see cref="ScreenModel.SelectableSystems"/> for the play being made. Ignored otherwise.</summary>
-        public void SelectSystem(StarSystemId system) => SelectTarget(_targets.FirstOrDefault(t => t.System == system));
+        /// <summary>
+        /// The player picks one of <see cref="ScreenModel.SelectableSystems"/> for the play being made, or for the
+        /// <see cref="ScreenModel.PlacingCard"/>. Ignored otherwise.
+        /// </summary>
+        public void SelectSystem(StarSystemId system)
+        {
+            if (Placing is PlanetPlacement placing)
+            {
+                if (!placing.Systems.Contains(system)) return;
+                _placed[placing.Card.InstanceId] = system;
+                Refresh();
+                return;
+            }
+            SelectTarget(_targets.FirstOrDefault(t => t.System == system));
+        }
 
         /// <summary>The player picks one of <see cref="ScreenModel.SelectablePlayers"/> as the target of the play being made. Ignored otherwise.</summary>
         public void SelectPlayer(PlayerId player) => SelectTarget(_targets.FirstOrDefault(t => t.Player == player));
@@ -176,14 +200,16 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player confirms the play waiting for it, the discard once the right cards are chosen, or the payment once
-        /// the chosen cards are enough. Ignored unless <see cref="ScreenModel.CanConfirm"/>.
+        /// the chosen cards are enough, or the placement once every received Planet has a Star System. Ignored unless
+        /// <see cref="ScreenModel.CanConfirm"/>.
         /// </summary>
         public void Confirm()
         {
             if (!Screen.CanConfirm) return;
             if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
-            else Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
+            else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
+            else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_placed)));
         }
 
         /// <summary>The target of an action lets it take effect, raising no shields. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.</summary>
@@ -192,11 +218,35 @@ namespace StarCartel.Interaction
             if (Screen.CanAcceptAction) Submit(new DeclineShields(Screen.Viewer));
         }
 
-        /// <summary>The player abandons the play in progress; nothing is played. Ignored unless <see cref="ScreenModel.CanCancel"/>.</summary>
+        /// <summary>
+        /// The player abandons the play in progress, and nothing is played; or starts choosing Star Systems for the
+        /// received Planets over; or else closes the inspected Table. Ignored unless <see cref="ScreenModel.CanCancel"/>.
+        /// </summary>
         public void Cancel()
         {
             if (!Screen.CanCancel) return;
-            ClearPlay();
+            if (_step != Step.Idle) ClearPlay();
+            else if (_placed.Count > 0) _placed.Clear();
+            else _inspected = null;
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player enlarges an opponent's Table, to look at it closely or click its cards. Ignored for the player at
+        /// the screen, and while the game is hidden or events play.
+        /// </summary>
+        public void InspectPlayer(PlayerId player)
+        {
+            if (Screen.View == null || Screen.InputLocked || player == Screen.Viewer || !Screen.View.Tables.ContainsKey(player)) return;
+            _inspected = player;
+            Refresh();
+        }
+
+        /// <summary>The player closes the enlarged Table. Ignored while none is.</summary>
+        public void CloseInspection()
+        {
+            if (_inspected == null) return;
+            _inspected = null;
             Refresh();
         }
 
@@ -253,11 +303,13 @@ namespace StarCartel.Interaction
         private void Submit(Command command)
         {
             ClearPlay();
+            _inspected = null;
             var result = _game.Execute(command);
             _rejection = result.RejectionReason;
             if (result.Accepted)
             {
                 _chosen.Clear();
+                _placed.Clear();
                 Show(result.Events);
             }
             Refresh();
@@ -296,9 +348,11 @@ namespace StarCartel.Interaction
         /// The menu of a card in hand, from its legal plays: into the Vault, into each Star System it fits, and as an
         /// action. A Rogue Planet fits every Star System, so it offers one entry that goes on to choosing the system; a
         /// Bounty offers one that goes on to choosing the player, and a Tax Levy one that goes on to choosing the Star
-        /// System (and the player, for a Universal Tax Levy). The actions that move Planets come later.
+        /// System (and the player, for a Universal Tax Levy). An add-on offers each Star System whose Complete System can
+        /// take it. A Spy Satellite goes on to choosing the Planet to take, a Planet Swap the Planet to take and then the
+        /// one to give, a System Invasion the Complete System to take, by any of its cards.
         /// </summary>
-        private IReadOnlyList<PlayOption> OptionsFor(Card card)
+        private IReadOnlyList<PlayOption> OptionsFor(Card card, PlayerView view)
         {
             var plays = _moves.PlaysOf(card);
             var options = plays.OfType<PlayToVault>()
@@ -317,6 +371,8 @@ namespace StarCartel.Interaction
                 options.AddRange(placements.OrderBy(t => printed.IndexOf(t.System.Value))
                     .Select(t => new PlayOption(t.Label, t.Command)));
             }
+
+            options.AddRange(plays.OfType<PlaceAddOn>().Select(p => new PlayOption($"Place on {StarSystems.Get(p.System).Name}", p)));
 
             var actions = plays.OfType<PlayAction>().ToList();
             switch (card.Definition.ActionType)
@@ -344,7 +400,44 @@ namespace StarCartel.Interaction
                     : Target.Of(g.Key, g.Single(), "Charge Tax in")).ToArray();
                 options.Add(new PlayOption(universal ? "Charge a player Tax" : "Charge every opponent Tax", systems));
             }
+
+            var steals = plays.OfType<PlaySpySatellite>()
+                .Select(p => Target.Of(new[] { p.PlanetId }, p, $"Steal {TheirPlanet(view, p.PlanetId)}")).ToArray();
+            if (steals.Length > 0) options.Add(new PlayOption("Steal a Planet", steals));
+
+            var swaps = plays.OfType<PlayPlanetSwap>().GroupBy(p => p.TakenPlanetId).Select(taken => Target.Of(new[] { taken.Key },
+                taken.Select(p => Target.Of(new[] { p.GivenPlanetId }, p,
+                    $"Swap your {Notifications.PlanetName(Locate(view, p.GivenPlanetId).Card.Definition)} for {TheirPlanet(view, taken.Key)}"))
+                    .ToArray())).ToArray();
+            if (swaps.Length > 0) options.Add(new PlayOption("Swap Planets", swaps));
+
+            // Naming any Planet of a Complete System takes all of it, so each is offered once, by all of its cards.
+            var invasions = plays.OfType<PlaySystemInvasion>().GroupBy(p => Locate(view, p.PlanetId).Group).Select(g =>
+            {
+                var owner = Locate(view, g.First().PlanetId).Owner;
+                var cards = g.Key.Cards.Concat(new[] { g.Key.SpaceStation, g.Key.OrbitalColony }.Where(c => c != null));
+                return Target.Of(cards.Select(c => c.InstanceId).ToArray(), g.First(),
+                    $"Invade {_names[owner.Index]}'s Complete System {StarSystems.Get(g.Key.System).Name}");
+            }).ToArray();
+            if (invasions.Length > 0) options.Add(new PlayOption("Invade a Complete System", invasions));
             return options;
+        }
+
+        /// <summary>A Planet on an opponent's Table as a sentence names it with its owner, such as "Player 2's Orion Planet".</summary>
+        private string TheirPlanet(PlayerView view, int planetId)
+        {
+            var place = Locate(view, planetId);
+            return $"{_names[place.Owner.Index]}'s {Notifications.PlanetName(place.Card.Definition)}";
+        }
+
+        /// <summary>Whose Table holds the card, a Planet or an add-on, and in which Planet Group.</summary>
+        private static (PlayerId Owner, PlanetGroup Group, Card Card) Locate(PlayerView view, int cardId)
+        {
+            foreach (var table in view.Tables)
+                foreach (var group in table.Value)
+                    foreach (var card in group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }))
+                        if (card != null && card.InstanceId == cardId) return (table.Key, group, card);
+            throw new ArgumentException($"Card {cardId} is on no Table.", nameof(cardId));
         }
 
         /// <summary>
@@ -406,12 +499,18 @@ namespace StarCartel.Interaction
 
         private IEnumerable<MovePlanet> MovesOf(int cardId) => _moves.Commands.OfType<MovePlanet>().Where(m => m.CardId == cardId);
 
-        /// <summary>Goes on to choosing among <paramref name="targets"/>, or straight on when there is only one.</summary>
+        /// <summary>
+        /// Goes on to choosing among <paramref name="targets"/>, or straight on when there is only one. Cards to choose
+        /// that are all on one opponent's Table open it.
+        /// </summary>
         private void ChooseTarget(IReadOnlyList<Target> targets)
         {
             _options = NoPlayOptions;
             _targets = targets;
             _step = Step.ChoosingTarget;
+            var owners = targets.SelectMany(t => t.Cards).Select(id => Locate(Screen.View, id).Owner)
+                .Where(owner => owner != Screen.Viewer).Distinct().ToList();
+            if (owners.Count == 1) _inspected = owners[0];
             if (targets.Count == 1) Pick(targets[0]);
         }
 
@@ -439,24 +538,33 @@ namespace StarCartel.Interaction
             var payment = _moves?.Payment;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
             var canAccept = _moves != null && _moves.Commands.OfType<DeclineShields>().Any();
+            var placing = Placing;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
-                || (payment != null && payment.Accepts(ChosenCards));
+                || (payment != null && payment.Accepts(ChosenCards))
+                || (_moves != null && _moves.Placements.Count > 0 && placing == null);
             var choosing = _step == Step.ChoosingTarget;
+            var targetCards = choosing ? _targets.SelectMany(t => t.Cards).ToArray() : NoTargetCards;
+            var systems = placing != null ? placing.Systems
+                : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
+                : (IReadOnlyCollection<StarSystemId>)NoSystems;
 
             Screen = new ScreenModel(viewer, view, _names,
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
-                choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray() : NoSystems,
+                systems,
                 choosing ? _targets.Where(t => t.Player != null).Select(t => t.Player.Value).ToArray() : NoPlayers,
                 _step == Step.Confirming ? Confirmation(view) : null,
                 _chosen.ToArray(),
-                NoCards,
+                targetCards,
+                targetCards.Length > 0 ? TargetText(view) : null,
+                hidden ? null : _inspected,
+                placing?.Card,
                 canEndTurn,
                 canConfirm,
                 canAccept,
-                _step != Step.Idle,
+                _step != Step.Idle || _placed.Count > 0 || (!hidden && _inspected != null),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 hidden ? null : PanelText(view),
@@ -467,9 +575,10 @@ namespace StarCartel.Interaction
         {
             if (_moves == null) return NoCards;
             if (Choosable != null) return Choosable.Select(c => c.InstanceId).ToArray();
+            if (_step == Step.ChoosingTarget) return _targets.SelectMany(t => t.Cards).ToArray();
             if (PastMenu) return NoCards;
 
-            var inHand = view.Hand.Where(c => OptionsFor(c).Count > 0).Select(c => c.InstanceId);
+            var inHand = view.Hand.Where(c => OptionsFor(c, view).Count > 0).Select(c => c.InstanceId);
             var onTable = _moves.Commands.OfType<MovePlanet>().Select(m => m.CardId).Distinct();
             return inHand.Concat(onTable).ToArray();
         }
@@ -477,9 +586,35 @@ namespace StarCartel.Interaction
         /// <summary>The cards chosen in the open discard or payment panel.</summary>
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
 
+        /// <summary>The received Wildcard Planet waiting for its Star System to be chosen; null once each has one, or without a placement.</summary>
+        private PlanetPlacement Placing => _moves?.Placements.FirstOrDefault(p => !_placed.ContainsKey(p.Card.InstanceId));
+
+        /// <summary>What clicking one of the highlighted cards chooses, for the play being made.</summary>
+        private string TargetText(PlayerView view)
+        {
+            var card = view.Hand.FirstOrDefault(c => c.InstanceId == _selectedCard);
+            if (card?.Definition.ActionType == ActionType.SystemInvasion) return "Choose a Complete System to invade";
+            return _targets.SelectMany(t => t.Cards).All(id => Locate(view, id).Owner == view.Viewer)
+                ? "Choose one of your Planets to give"
+                : "Choose a Planet to take";
+        }
+
         /// <summary>What the open decision panel asks for, with the progress so far; null without a panel it describes.</summary>
         private string PanelText(PlayerView view)
         {
+            if (_moves?.Placements.Count > 0)
+            {
+                var placements = _moves.Placements;
+                if (Placing is PlanetPlacement placing)
+                {
+                    var progress = placements.Count > 1 ? $" ({_placed.Count + 1} of {placements.Count})" : "";
+                    return $"Choose a Star System for the {Notifications.PlanetName(placing.Card.Definition)} you received{progress}";
+                }
+                var each = placements.Select(p =>
+                    $"the {Notifications.PlanetName(p.Card.Definition)} in {StarSystems.Get(_placed[p.Card.InstanceId]).Name}").ToList();
+                return $"Place {string.Join(", ", each.Take(each.Count - 1))}{(each.Count > 1 ? " and " : "")}{each[each.Count - 1]}";
+            }
+
             if (_moves?.Discard is DiscardChoice discard)
                 return $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})";
 
@@ -511,6 +646,9 @@ namespace StarCartel.Interaction
             {
                 case Step.Menu: return $"{name}: choose how to play the card, or cancel.";
                 case Step.ChoosingTarget when _targets.Any(t => t.Player != null): return $"{name}: choose a player, or cancel.";
+                case Step.ChoosingTarget when _targets.Any(t => t.Cards.Count > 0):
+                    var target = TargetText(view);
+                    return $"{name}: {char.ToLowerInvariant(target[0])}{target.Substring(1)}, or cancel.";
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
                 case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
                     return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
@@ -560,21 +698,27 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// A Star System or a player to choose, with the command it leads to and how that play reads to confirm, or the
-        /// targets still to choose after it.
+        /// A Star System, a player or cards on a Table to choose, with the command it leads to and how that play reads to
+        /// confirm, or the targets still to choose after it.
         /// </summary>
         private sealed class Target
         {
             public StarSystemId? System { get; }
             public PlayerId? Player { get; }
+
+            /// <summary>The instance ids of the cards whose click chooses this target; empty for a Star System or a player.</summary>
+            public IReadOnlyCollection<int> Cards { get; }
+
             public Command Command { get; }
             public string Label { get; }
             public IReadOnlyList<Target> Then { get; }
 
-            private Target(StarSystemId? system, PlayerId? player, Command command, string label, IReadOnlyList<Target> then = null)
+            private Target(StarSystemId? system, PlayerId? player, IReadOnlyCollection<int> cards, Command command, string label,
+                IReadOnlyList<Target> then = null)
             {
                 System = system;
                 Player = player;
+                Cards = cards ?? NoTargetCards;
                 Command = command;
                 Label = label;
                 Then = then;
@@ -582,15 +726,23 @@ namespace StarCartel.Interaction
 
             /// <summary>A Star System that leads on to choosing among <paramref name="then"/>.</summary>
             public static Target Of(StarSystemId system, IReadOnlyList<Target> then) =>
-                new Target(system, null, null, null, then);
+                new Target(system, null, null, null, null, then);
 
             /// <summary>A Star System read as <paramref name="verb"/> and its name, such as "Place in Draco".</summary>
             public static Target Of(StarSystemId system, Command command, string verb) =>
-                new Target(system, null, command, $"{verb} {StarSystems.Get(system).Name}");
+                new Target(system, null, null, command, $"{verb} {StarSystems.Get(system).Name}");
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>
             public static Target Of(PlayerId player, Command command, string label) =>
-                new Target(null, player, command, label);
+                new Target(null, player, null, command, label);
+
+            /// <summary>Cards on a Table, the play read as <paramref name="label"/>, such as "Steal Player 2's Orion Planet".</summary>
+            public static Target Of(IReadOnlyCollection<int> cards, Command command, string label) =>
+                new Target(null, null, cards, command, label);
+
+            /// <summary>Cards on a Table that lead on to choosing among <paramref name="then"/>.</summary>
+            public static Target Of(IReadOnlyCollection<int> cards, IReadOnlyList<Target> then) =>
+                new Target(null, null, cards, null, null, then);
         }
     }
 }

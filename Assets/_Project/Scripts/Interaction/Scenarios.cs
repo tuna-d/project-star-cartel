@@ -17,6 +17,8 @@ namespace StarCartel.Interaction
         public const string ActionsToPlay = "Actions to play";
         public const string PaymentDue = "Payment due";
         public const string TaxesToLevy = "Taxes to levy";
+        public const string PlanetsToTake = "Planets to take";
+        public const string AddOnsAtStake = "Add-ons at stake";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -139,6 +141,55 @@ namespace StarCartel.Interaction
                     ToVault(P2, "money.4"),
                     ToVault(P2, "money.2"),
                     End(P2),
+                }),
+
+            new Scenario(PlanetsToTake,
+                "Three players on Player 1's second turn. Player 1 has a Complete Lyra and an Orion Planet and holds Spy " +
+                "Satellite, Planet Swap, System Invasion, a Space Station and an Orbital Colony. Player 2 has an Andromeda " +
+                "Planet and a Phoenix / Orion Dual Planet in Phoenix; Player 3 has a Complete Draco with a Space Station.",
+                3,
+                DeckWhere(3,
+                    new[] { "planet.lyra", "planet.lyra", "planet.orion", "action.spy-satellite", "action.planet-swap", "action.system-invasion", "action.space-station", "action.orbital-colony", "money.1" },
+                    new[] { "planet.andromeda", "dual.phoenix-orion", "money.3", "money.1", "planet.cygnus", "money.2", "planet.pegasus" },
+                    new[] { "planet.draco", "planet.draco", "action.space-station", "money.2", "money.1", "planet.centaurus", "money.4" }),
+                new[]
+                {
+                    Place(P0, "planet.lyra", StarSystemId.Lyra),
+                    Place(P0, "planet.lyra", StarSystemId.Lyra),
+                    Place(P0, "planet.orion", StarSystemId.Orion),
+                    End(P0),
+                    Place(P1, "planet.andromeda", StarSystemId.Andromeda),
+                    Place(P1, "dual.phoenix-orion", StarSystemId.Phoenix),
+                    ToVault(P1, "money.3"),
+                    End(P1),
+                    Place(P2, "planet.draco", StarSystemId.Draco),
+                    Place(P2, "planet.draco", StarSystemId.Draco),
+                    AddOn(P2, "action.space-station", StarSystemId.Draco),
+                    End(P2),
+                }),
+
+            new Scenario(AddOnsAtStake,
+                "Two players. Player 1 played Bounty on Player 2, who accepted it and must now pay 5 Cr from 1 Cr in their " +
+                "Vault and a Complete Draco with a Space Station. Paying with a Draco Planet and the 1 Cr moves the Space " +
+                "Station to their Vault.",
+                2,
+                DeckWhere(2,
+                    new[] { "action.bounty", "money.2", "planet.orion", "money.3", "planet.cygnus", "action.warp-jump", "money.2" },
+                    new[] { "planet.draco", "planet.draco", "money.1", "planet.lyra", "planet.phoenix", "money.2", "planet.pegasus", "action.space-station", "money.4" }),
+                new[]
+                {
+                    End(P0),
+                    Place(P1, "planet.draco", StarSystemId.Draco),
+                    Place(P1, "planet.draco", StarSystemId.Draco),
+                    ToVault(P1, "money.1"),
+                    End(P1),
+                    ToVault(P0, "money.2"),
+                    ToVault(P0, "money.3"),
+                    End(P0),
+                    AddOn(P1, "action.space-station", StarSystemId.Draco),
+                    End(P1),
+                    Action(P0, "action.bounty", P1),
+                    Accept(P1),
                 }),
         };
 
