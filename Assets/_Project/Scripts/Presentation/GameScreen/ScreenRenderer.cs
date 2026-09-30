@@ -88,7 +88,7 @@ namespace StarCartel.Presentation
                 name.fontStyle = FontStyles.UpperCase;
                 Ui.Place(name.rectTransform, 16f, 10f, width - 32f, 30f);
                 var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
-                    $"Hand {view.OpponentHandSizes[player]}    Vault {Prompts.Crystals(view.VaultValue(player))}");
+                    $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
                 Ui.Place(stats.rectTransform, 16f, 42f, width - 32f, 26f);
 
                 var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
@@ -118,7 +118,7 @@ namespace StarCartel.Presentation
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             var colour = group.IsComplete ? CardPalette.Accent : CardPalette.Text;
             var detail = Ui.Text("Detail", chip.transform, bodyFont, 17f, colour, TextAlignmentOptions.Left,
-                $"{group.Cards.Count}/{system.Size}  Tax {Prompts.Crystals(tax)}{addOns}");
+                $"{group.Cards.Count}/{system.Size}  Tax {Crystals.Format(tax)}{addOns}");
             Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
             return chip.rectTransform;
         }
@@ -152,7 +152,7 @@ namespace StarCartel.Presentation
             Ui.Clear(vaultArea);
             var panel = Ui.Panel("Background", vaultArea, CardPalette.Surface, roundedSprite);
             Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
-            AreaLabel(vaultArea, $"VAULT  {Prompts.Crystals(view.VaultValue(owner))}");
+            AreaLabel(vaultArea, $"VAULT  {Crystals.Format(view.VaultValue(owner))}");
 
             var cards = view.Vaults[owner];
             var cardWidth = CardWidth * TableCardScale;

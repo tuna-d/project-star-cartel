@@ -6,9 +6,6 @@ namespace StarCartel.Interaction
     /// <summary>The English text the screen shows to say what the player a decision waits on is asked to do.</summary>
     public static class Prompts
     {
-        /// <summary>A Crystal amount, number first (the text fallback of <c>5◆</c>, whose glyph our fonts lack).</summary>
-        public static string Crystals(int amount) => $"{amount} Cr";
-
         public static string For(PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];
@@ -20,7 +17,7 @@ namespace StarCartel.Interaction
                 case DiscardDecision discard:
                     return $"{Name(discard.Player)}: discard {Cards(discard.Count)} to end your turn.";
                 case PaymentDecision payment:
-                    return $"{Name(payment.Player)}: pay {Name(payment.Creditor)} {Crystals(payment.Amount)}.";
+                    return $"{Name(payment.Player)}: pay {Name(payment.Creditor)} {Crystals.Format(payment.Amount)}.";
                 case ShieldDecision shield when shield.ActionIsCancelled:
                     return $"{Name(shield.Player)}: raise shields to restore your action, or let it be cancelled.";
                 case ShieldDecision shield:

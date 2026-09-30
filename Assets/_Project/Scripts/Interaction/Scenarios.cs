@@ -32,7 +32,7 @@ namespace StarCartel.Interaction
                 {
                     Place(P0, "planet.orion", StarSystemId.Orion),
                     Place(P0, "planet.orion", StarSystemId.Orion),
-                    Bank(P0, "money.5"),
+                    ToVault(P0, "money.5"),
                     End(P0),
                     Place(P1, "planet.lyra", StarSystemId.Lyra),
                     Place(P1, "planet.lyra", StarSystemId.Lyra),
@@ -40,7 +40,7 @@ namespace StarCartel.Interaction
                     End(P1),
                     Place(P2, "planet.phoenix", StarSystemId.Phoenix),
                     Place(P2, "planet.phoenix", StarSystemId.Phoenix),
-                    Bank(P2, "money.10"),
+                    ToVault(P2, "money.10"),
                     End(P2),
                     Place(P0, "dual.phoenix-orion", StarSystemId.Orion),
                     End(P0),
@@ -92,7 +92,7 @@ namespace StarCartel.Interaction
         private static Func<Game, Command> Place(PlayerId player, string cardId, StarSystemId system) =>
             game => new PlacePlanet(player, InHand(game, player, cardId), system);
 
-        private static Func<Game, Command> Bank(PlayerId player, string cardId) =>
+        private static Func<Game, Command> ToVault(PlayerId player, string cardId) =>
             game => new PlayToVault(player, InHand(game, player, cardId));
 
         private static Func<Game, Command> AddOn(PlayerId player, string cardId, StarSystemId system) =>

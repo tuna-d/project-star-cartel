@@ -60,8 +60,8 @@ namespace StarCartel.Presentation
             return distinct;
         }
 
-        /// <summary>A Crystal amount, number first (see <see cref="Prompts.Crystals"/>).</summary>
-        public static string Crystals(int amount) => Prompts.Crystals(amount);
+        /// <summary>A Crystal amount, number first (see <see cref="Interaction.Crystals.Format"/>).</summary>
+        public static string Crystals(int amount) => Interaction.Crystals.Format(amount);
 
         public static CardVisualContent For(CardDefinition definition)
         {
