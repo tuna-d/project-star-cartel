@@ -13,6 +13,16 @@ namespace StarCartel.Interaction
         Placement,
     }
 
+    /// <summary>How fast the screen plays <see cref="ScreenModel.EventsToPlay"/>.</summary>
+    public enum PlaybackSpeed
+    {
+        Normal,
+        Fast,
+
+        /// <summary>Straight to the end: the screen shows the outcome at once.</summary>
+        Skip,
+    }
+
     /// <summary>
     /// Everything the screen shows at one moment, produced by the <see cref="HotSeatSession"/>. The Unity layer only
     /// draws it and plays <see cref="EventsToPlay"/>; it decides nothing. A snapshot: later intents do not change it.
@@ -69,8 +79,14 @@ namespace StarCartel.Interaction
 
         public DecisionPanel Panel { get; }
 
-        /// <summary>Events to play in order, as the <see cref="Viewer"/> may see them; empty once played.</summary>
+        /// <summary>
+        /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
+        /// already shows their outcome. The screen reports when it has played them all.
+        /// </summary>
         public IReadOnlyList<GameEvent> EventsToPlay { get; }
+
+        /// <summary>How fast to play <see cref="EventsToPlay"/>; the player may speed it up while they play.</summary>
+        public PlaybackSpeed Playback { get; }
 
         /// <summary>Whether the Handoff Screen hides the game until the next player confirms they are at the screen.</summary>
         public bool ShowsHandoffScreen { get; }
@@ -99,6 +115,7 @@ namespace StarCartel.Interaction
             DecisionPanel panel,
             string panelText,
             IReadOnlyList<GameEvent> eventsToPlay,
+            PlaybackSpeed playback,
             bool showsHandoffScreen,
             bool inputLocked,
             string rejection)
@@ -120,6 +137,7 @@ namespace StarCartel.Interaction
             Panel = panel;
             PanelText = panelText;
             EventsToPlay = eventsToPlay;
+            Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
             InputLocked = inputLocked;
             Rejection = rejection;

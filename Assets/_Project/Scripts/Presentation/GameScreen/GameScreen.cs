@@ -2,6 +2,7 @@ using System;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -12,7 +13,8 @@ namespace StarCartel.Presentation
 
     /// <summary>
     /// Runs a hot-seat game on the Game scene: starts a <see cref="HotSeatSession"/> from the developer settings, forwards
-    /// the player's input to it as intents and hands every new <see cref="ScreenModel"/> to the <see cref="ScreenRenderer"/>.
+    /// the player's input to it as intents, hands every new <see cref="ScreenModel"/> to the <see cref="ScreenRenderer"/>
+    /// and has the <see cref="EventPlayer"/> play its events, reporting back when they are played.
     /// </summary>
     public sealed class GameScreen : MonoBehaviour
     {
@@ -26,7 +28,12 @@ namespace StarCartel.Presentation
 
         [Header("Scene")]
         [SerializeField] private ScreenRenderer screenRenderer;
+        [SerializeField] private EventPlayer eventPlayer;
         [SerializeField] private Button endTurnButton;
+
+        [Header("Input")]
+        [Tooltip("Plays the events playing faster; pressed again, skips them.")]
+        [SerializeField] private InputAction speedUp = new InputAction("Speed up", InputActionType.Button, "<Keyboard>/space");
 
         private HotSeatSession _session;
         private Vector2Int _drawnForScreenSize;
@@ -42,6 +49,10 @@ namespace StarCartel.Presentation
             screenRenderer.Cancelled += () => Act(_session.Cancel);
             Show();
         }
+
+        private void OnEnable() => speedUp.Enable();
+
+        private void OnDisable() => speedUp.Disable();
 
         private HotSeatSession CreateSession()
         {
@@ -62,31 +73,53 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Cancels the play in progress on the UI Cancel action (Escape), and redraws when the window is resized, since
-        /// the layout depends on the canvas size.
+        /// Speeds up the events playing on the speed-up action (Space), cancels the play in progress on the UI Cancel
+        /// action (Escape), and redraws when the window is resized, since the layout depends on the canvas size.
         /// </summary>
         private void Update()
         {
             if (_session == null) return;
+            if (eventPlayer.IsPlaying)
+            {
+                if (speedUp.WasPressedThisFrame())
+                {
+                    _session.SpeedUpPlayback();
+                    eventPlayer.SetSpeed(_session.Screen.Playback);
+                }
+                return;
+            }
+
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
             if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
                 Act(_session.Cancel);
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
         }
 
+        /// <summary>Passes an intent to the session and shows the outcome; nothing while events play, which the session would ignore anyway.</summary>
         private void Act(Action intent)
         {
+            if (eventPlayer.IsPlaying) return;
             intent();
+            // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             Show();
         }
 
+        /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
         private void Show()
         {
-            // Events are not animated yet, so they count as played as soon as they arrive.
-            if (_session.Screen.InputLocked) _session.PlaybackFinished();
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
-            screenRenderer.Render(_session.Screen);
+            var screen = _session.Screen;
+            screenRenderer.Render(screen);
+            if (screen.InputLocked && !eventPlayer.IsPlaying)
+                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), OnPlaybackFinished);
+        }
+
+        private void OnPlaybackFinished()
+        {
+            _session.PlaybackFinished();
+            Show();
         }
     }
 }

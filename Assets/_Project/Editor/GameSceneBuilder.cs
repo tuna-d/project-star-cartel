@@ -60,13 +60,14 @@ namespace StarCartel.EditorTools
             Ui.Place(piles.rectTransform, 24f, 16f, 200f, 64f);
             var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
             turn.fontStyle = FontStyles.UpperCase;
-            Ui.Place(turn.rectTransform, 240f, 12f, 640f, 40f);
+            Ui.Place(turn.rectTransform, 240f, 12f, 440f, 40f);
             var plays = Ui.Text("Plays", middle, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
             Ui.Place(plays.rectTransform, 240f, 54f, 200f, 30f);
             var prompt = Ui.Text("Prompt", middle, body, 22f, CardPalette.Text, TextAlignmentOptions.Left);
             TopStretch(prompt.rectTransform, 440f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
-            TopStretch(rejection.rectTransform, 900f, 12f, 300f, 30f);
+            TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
+            var strip = BuildNotificationStrip(middle, body, bold);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
             var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
@@ -82,8 +83,10 @@ namespace StarCartel.EditorTools
             hand.offsetMin = new Vector2(Margin, 12f);
             hand.offsetMax = new Vector2(-Margin, 12f + 330f);
 
-            // Over everything else: the play menu and bars, then the zoomed card. Neither catches clicks itself.
+            // Over everything else: the play menu and bars, the cards flying while events play, then the zoomed card.
+            // None of them catches clicks itself.
             var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
+            var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
@@ -112,14 +115,39 @@ namespace StarCartel.EditorTools
             r.FindProperty("zoom").objectReferenceValue = zoom;
             r.ApplyModifiedPropertiesWithoutUndo();
 
+            var player = canvasObject.AddComponent<EventPlayer>();
+            var p = new SerializedObject(player);
+            p.FindProperty("screenRenderer").objectReferenceValue = renderer;
+            p.FindProperty("strip").objectReferenceValue = strip;
+            p.FindProperty("flightLayer").objectReferenceValue = flights;
+            p.ApplyModifiedPropertiesWithoutUndo();
+
             var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();
             var s = new SerializedObject(screen);
             s.FindProperty("screenRenderer").objectReferenceValue = renderer;
+            s.FindProperty("eventPlayer").objectReferenceValue = player;
             s.FindProperty("endTurnButton").objectReferenceValue = endTurn;
             s.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log($"[Star Cartel] Game scene saved to {ScenePath}; enter Play mode to play.");
+        }
+
+        /// <summary>The line saying what just happened, on the middle panel's top row between the turn and End turn, with the speed-up hint.</summary>
+        private static NotificationStrip BuildNotificationStrip(RectTransform middle, TMP_FontAsset body, TMP_FontAsset bold)
+        {
+            var area = TopStretch(Ui.Rect("Notifications", middle), 700f, 10f, 290f, 40f);
+            var line = Ui.Text("Line", area, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
+            Ui.Stretch(line.rectTransform, 0f, 0f, 150f, 0f);
+            var hint = Ui.Text("Hint", area, body, 18f, CardPalette.TextMuted, TextAlignmentOptions.Right);
+            Ui.Stretch(hint.rectTransform);
+
+            var strip = area.gameObject.AddComponent<NotificationStrip>();
+            var n = new SerializedObject(strip);
+            n.FindProperty("line").objectReferenceValue = line;
+            n.FindProperty("hint").objectReferenceValue = hint;
+            n.ApplyModifiedPropertiesWithoutUndo();
+            return strip;
         }
 
         private static Button EndTurnButton(RectTransform parent, TMP_FontAsset font, Sprite rounded)

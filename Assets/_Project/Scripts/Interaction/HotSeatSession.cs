@@ -14,7 +14,9 @@ namespace StarCartel.Interaction
     /// So far the screen follows the player a decision waits on, without a Handoff Screen. On their turn a player plays
     /// cards into their Vault and onto their Table and moves Wildcard Planets; at its end they discard down to the hand
     /// limit. A card is played by selecting it, choosing a play from its menu and, when the play needs a Star System,
-    /// choosing one and confirming. Action plays, the other decision panels and the Handoff Screen build on this.
+    /// choosing one and confirming. The events of each accepted command join a queue the screen plays, as the viewer
+    /// may see them; every intent but speeding playback up is ignored until the screen reports it has played them all.
+    /// Action plays, the other decision panels and the Handoff Screen build on this.
     /// </remarks>
     public sealed class HotSeatSession
     {
@@ -27,7 +29,9 @@ namespace StarCartel.Interaction
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
+        /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+        private PlaybackSpeed _playback;
         private string _rejection;
 
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
@@ -161,10 +165,22 @@ namespace StarCartel.Interaction
             if (Screen.CanEndTurn) Submit(new EndTurn(Screen.Viewer));
         }
 
-        /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input.</summary>
+        /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
         public void PlaybackFinished()
         {
+            if (_eventsToPlay.Count == 0) return;
             _eventsToPlay = NoEvents;
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player asks for the events playing to go faster: at <see cref="PlaybackSpeed.Fast"/> first, then skipped
+        /// to the end. The screen still reports when it has finished. Ignored when nothing plays.
+        /// </summary>
+        public void SpeedUpPlayback()
+        {
+            if (_eventsToPlay.Count == 0 || _playback == PlaybackSpeed.Skip) return;
+            _playback = _playback == PlaybackSpeed.Normal ? PlaybackSpeed.Fast : PlaybackSpeed.Skip;
             Refresh();
         }
 
@@ -176,9 +192,20 @@ namespace StarCartel.Interaction
             if (result.Accepted)
             {
                 _chosen.Clear();
-                _eventsToPlay = result.EventsFor(Viewer);
+                Enqueue(result.EventsFor(Viewer));
             }
             Refresh();
+        }
+
+        /// <summary>
+        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. While
+        /// events play every intent is ignored, so today the queue is always empty here; the Handoff Screen will let
+        /// events pile up while the game is hidden.
+        /// </summary>
+        private void Enqueue(IReadOnlyList<GameEvent> events)
+        {
+            if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
+            _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
         }
 
         /// <summary>
@@ -260,7 +287,7 @@ namespace StarCartel.Interaction
                 Prompt(view),
                 PanelFor(view.PendingDecision),
                 discard != null ? $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})" : null,
-                _eventsToPlay, false, inputLocked, _rejection);
+                _eventsToPlay, _playback, false, inputLocked, _rejection);
         }
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)

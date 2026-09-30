@@ -69,12 +69,20 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
 
+        /// <summary>Every card drawn face up on the screen, by instance id.</summary>
+        private readonly Dictionary<int, CardView> _cards = new Dictionary<int, CardView>();
+
+        private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
+        private PlayerId _viewer;
+
         public void Render(ScreenModel screen)
         {
             var view = screen.View;
             if (view == null) return;
 
             zoom.EndHover();
+            _viewer = screen.Viewer;
+            _cards.Clear();
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
             ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
@@ -97,6 +105,7 @@ namespace StarCartel.Presentation
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
             Ui.Clear(opponentsArea);
+            _opponentPanels.Clear();
             var count = view.Tables.Count;
             var opponents = Enumerable.Range(1, count - 1).Select(i => new PlayerId((screen.Viewer.Index + i) % count)).ToList();
             var width = (opponentsArea.rect.width - Gap * (opponents.Count - 1)) / opponents.Count;
@@ -107,6 +116,7 @@ namespace StarCartel.Presentation
                 var player = opponents[i];
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
                 Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
+                _opponentPanels[player] = panel.rectTransform;
                 if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, CardPalette.Accent);
 
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
@@ -206,8 +216,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed; the
-        /// selected card is raised and outlined, the cards chosen to discard are raised and tagged.
+        /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed, except
+        /// while events play; the selected card is raised and outlined, the cards chosen to discard are raised and tagged.
         /// </summary>
         private void ShowHand(ScreenModel screen, PlayerView view)
         {
@@ -229,7 +239,7 @@ namespace StarCartel.Presentation
                 _handCards[id] = (RectTransform)card.transform;
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
                 else if (chosen) DiscardTag(card.transform);
-                else if (!screen.SelectableCards.Contains(id)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
             }
         }
 
@@ -259,7 +269,55 @@ namespace StarCartel.Presentation
             rect.localScale = new Vector3(scale, scale, 1f);
             view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
             view.gameObject.AddComponent<CardPointer>().Init(zoom, clicked);
+            _cards[card.InstanceId] = view;
             return view;
+        }
+
+        /// <summary>The card drawn face up with instance id <paramref name="cardId"/> in the last render, or null.</summary>
+        public CardView FindCard(int cardId) => _cards.TryGetValue(cardId, out var card) ? card : null;
+
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s hand: the viewer's hand, or the opponent's panel.</summary>
+        public RectTransform HandOf(PlayerId player) => player == _viewer ? handArea : OpponentPanel(player);
+
+        /// <summary>Where cards arrive at for <paramref name="player"/>'s Vault: the viewer's Vault, or the opponent's panel.</summary>
+        public RectTransform VaultOf(PlayerId player) => player == _viewer ? vaultArea : OpponentPanel(player);
+
+        /// <summary>Where cards arrive at for <paramref name="player"/>'s Table: the viewer's Table, or the opponent's panel.</summary>
+        public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : OpponentPanel(player);
+
+        /// <summary>The draw and discard piles' counts, where drawn cards come from and discarded cards go.</summary>
+        public RectTransform Piles => pilesText.rectTransform;
+
+        public RectTransform TurnText => turnText.rectTransform;
+
+        private RectTransform OpponentPanel(PlayerId player) =>
+            _opponentPanels.TryGetValue(player, out var panel) ? panel : opponentsArea;
+
+        /// <summary>A card face that only shows <paramref name="card"/>, centred on its pivot, for animations under <paramref name="parent"/>.</summary>
+        public RectTransform CreateGhost(Card card, Transform parent)
+        {
+            var view = Instantiate(cardPrefab, parent, false);
+            view.name = $"Ghost {card}";
+            view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
+            return Centred((RectTransform)view.transform);
+        }
+
+        /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
+        public RectTransform CreateCardBack(Transform parent)
+        {
+            var back = Ui.Panel("Card back", parent, CardPalette.SurfaceRaised, roundedSprite);
+            Highlight(back.gameObject, 4f, CardPalette.Accent);
+            var mark = Ui.Text("Mark", back.transform, headingFont, 44f, CardPalette.Accent, TextAlignmentOptions.Center, "SC");
+            Ui.Stretch(mark.rectTransform);
+            return Centred(back.rectTransform);
+        }
+
+        private static RectTransform Centred(RectTransform rect)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(CardWidth, CardHeight);
+            rect.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            return rect;
         }
 
         /// <summary>The play menu above the selected card, and the bar above the hand for the step a play or decision is at.</summary>
