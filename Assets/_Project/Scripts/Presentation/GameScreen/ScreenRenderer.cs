@@ -111,7 +111,7 @@ namespace StarCartel.Presentation
         private PlayerId _viewer;
 
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
-        public void Render(ScreenModel screen, bool autoPlaying = false)
+        public void Render(ScreenModel screen, bool autoPlaying)
         {
             zoom.EndHover();
             Ui.Clear(handoffArea);

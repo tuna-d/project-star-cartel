@@ -15,7 +15,7 @@ namespace StarCartel.Tests
     /// Now and then a game runs out of cards: every card sits on a Table or in a Vault, so nobody can draw or play again
     /// and no one can win. The rules have no ending for that yet; such a game ends here without a winner, and must stay rare.
     /// </remarks>
-    public class AutoPlaySessionTests
+    public class AutoPlayerTests
     {
         private const int GameCount = 100;
 
@@ -60,6 +60,22 @@ namespace StarCartel.Tests
 
             Assert.IsFalse(acted);
             Assert.AreSame(winnerScreen, session.Screen);
+        }
+
+        [Test]
+        public void RanOutOfCards_IsFalseWhileThereAreCardsToDrawOrPlay()
+        {
+            var session = HotSeatSession.Start(3, 7UL, openHands: true);
+
+            Assert.IsFalse(AutoPlayer.RanOutOfCards(session.Screen));
+        }
+
+        [Test]
+        public void RanOutOfCards_IsFalseOnTheHandoffScreen_WhichShowsNoView()
+        {
+            var session = HotSeatSession.Start(3, 7UL);
+
+            Assert.IsFalse(AutoPlayer.RanOutOfCards(session.Screen));
         }
 
         [Test]
@@ -169,7 +185,7 @@ namespace StarCartel.Tests
                         continue;
                     }
 
-                    if (before.View != null && RanOutOfCards(before.View)) return new Outcome(null, true, panels, handoffs, intents);
+                    if (AutoPlayer.RanOutOfCards(before)) return new Outcome(null, true, panels, handoffs, intents);
                     panels.Add(before.Panel);
                     if (before.ShowsHandoffScreen) handoffs++;
                     if (!autoPlayer.Step(session)) return Failed("auto-play found nothing to do.");
@@ -183,11 +199,6 @@ namespace StarCartel.Tests
                 return Failed(e.ToString());
             }
         }
-
-        /// <summary>Whether no card is left to draw or play: both piles and every hand are empty.</summary>
-        private static bool RanOutOfCards(PlayerView view) =>
-            view.DrawPileSize == 0 && view.DiscardPileSize == 0 && view.Hand.Count == 0
-            && view.OpponentHandSizes.Values.All(size => size == 0);
 
         private sealed class Outcome
         {

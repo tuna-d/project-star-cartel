@@ -20,8 +20,9 @@ namespace StarCartel.Presentation
     /// <para>
     /// With auto-play on (a developer toggle, from the menu or the auto-play action) an <see cref="AutoPlayer"/> makes an
     /// intent every <see cref="autoPlayInterval"/> seconds while no events play, for whoever a decision waits on, and a
-    /// while after a win it plays again, so it can run unattended for as long as wanted. A move GameCore refuses or a
-    /// screen auto-play finds nothing to do on is logged as an error and turns auto-play off.
+    /// while after a win it plays again, so it can run unattended for as long as wanted; so does a game that has run out
+    /// of cards, with a warning. A move GameCore refuses, an intent the session ignores or a screen auto-play finds
+    /// nothing to do on is logged as an error and turns auto-play off.
     /// </para>
     /// </summary>
     public sealed class GameScreen : MonoBehaviour
@@ -68,7 +69,9 @@ namespace StarCartel.Presentation
         {
             _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
-            _autoPlayer = new AutoPlayer(new Pcg32(GameLaunch.RandomSeed()));
+            var autoPlaySeed = GameLaunch.RandomSeed();
+            Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
+            _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
@@ -163,21 +166,28 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Auto-play's next move: plays again from the winner screen, and otherwise one intent. Turns auto-play off with
-        /// an error when it finds nothing to do or GameCore refuses its move, which would mean the UI is stuck or broken.
+        /// Auto-play's next move: plays again from the winner screen or a game that ran out of cards, and otherwise one
+        /// intent. Turns auto-play off with an error when it finds nothing to do, the session ignores its intent or GameCore
+        /// refuses its move, which would mean the UI is stuck or broken.
         /// </summary>
         private void AutoPlay()
         {
-            if (_session.Screen.WinnerScreen != null)
+            var before = _session.Screen;
+            var outOfCards = AutoPlayer.RanOutOfCards(before);
+            if (before.WinnerScreen != null || outOfCards)
             {
+                if (outOfCards)
+                    Debug.LogWarning("[Star Cartel] The game ran out of cards: every card is on a Table or in a Vault. Auto-play starts a new one.");
                 PlayAgain();
                 return;
             }
 
             var acted = false;
             Act(() => acted = _autoPlayer.Step(_session));
-            var problem = !acted ? $"auto-play found nothing to do; prompt \"{_session.Screen.Prompt}\""
-                : _session.Screen.Rejection != null ? $"GameCore refused auto-play's move: {_session.Screen.Rejection}"
+            var after = _session.Screen;
+            var problem = !acted ? $"auto-play found nothing to do; prompt \"{after.Prompt}\""
+                : ReferenceEquals(before, after) ? $"the session ignored auto-play's intent; prompt \"{after.Prompt}\""
+                : after.Rejection != null && before.Rejection == null ? $"GameCore refused auto-play's move: {after.Rejection}"
                 : null;
             if (problem == null) return;
             Debug.LogError($"[Star Cartel] Auto-play stopped: {problem}");

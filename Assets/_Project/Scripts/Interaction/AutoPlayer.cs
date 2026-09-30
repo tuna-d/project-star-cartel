@@ -21,6 +21,15 @@ namespace StarCartel.Interaction
         /// <summary>One in this many plays of a card that can also be played otherwise puts it in the Vault.</summary>
         private const int VaultOneIn = 10;
 
+        /// <summary>One in this many payments that could be confirmed chooses a card more instead, paying more than owed.</summary>
+        private const int OverpayOneIn = 4;
+
+        /// <summary>One in this many Tax Levies waiting to be confirmed adds a Double Tax, or takes one off, first.</summary>
+        private const int DoubleTaxOneIn = 3;
+
+        /// <summary>One in this many answers in a Shield Chain raises shields, when the player may also accept.</summary>
+        private const int RaiseShieldsOneIn = 2;
+
         private readonly IRandom _random;
 
         public AutoPlayer(IRandom random) => _random = random;
@@ -57,7 +66,7 @@ namespace StarCartel.Interaction
         private bool Choose(HotSeatSession session, ScreenModel screen, bool overchoose)
         {
             var unchosen = screen.SelectableCards.Except(screen.ChosenCards).ToList();
-            if (screen.CanConfirm && (!overchoose || unchosen.Count == 0 || _random.NextInt(4) != 0))
+            if (screen.CanConfirm && (!overchoose || unchosen.Count == 0 || _random.NextInt(OverpayOneIn) != 0))
             {
                 session.Confirm();
                 return true;
@@ -69,7 +78,7 @@ namespace StarCartel.Interaction
 
         private bool AnswerShields(HotSeatSession session, ScreenModel screen)
         {
-            if (screen.CanRaiseShields && (!screen.CanAcceptAction || _random.NextInt(2) == 0)) session.RaiseShields();
+            if (screen.CanRaiseShields && (!screen.CanAcceptAction || _random.NextInt(RaiseShieldsOneIn) == 0)) session.RaiseShields();
             else if (screen.CanAcceptAction) session.AcceptAction();
             else return false;
             return true;
@@ -101,7 +110,7 @@ namespace StarCartel.Interaction
             if (screen.Confirmation != null)
             {
                 // The Double Taxes that can be added to a Tax Levy, or taken off it.
-                if (screen.SelectableCards.Count > 0 && _random.NextInt(3) == 0) session.ClickCard(Pick(screen.SelectableCards));
+                if (screen.SelectableCards.Count > 0 && _random.NextInt(DoubleTaxOneIn) == 0) session.ClickCard(Pick(screen.SelectableCards));
                 else session.Confirm();
             }
             else if (screen.PlayOptions.Count > 0) session.ChoosePlay(ChoosePlay(screen));
@@ -130,7 +139,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// An entry of the open play menu, each as likely, except that putting the card in the Vault is kept rare when it
-        /// can be played otherwise: Vaults never go back to the draw pile, so a game that banks too much runs out of cards.
+        /// can be played otherwise: Vaults never go back to the draw pile, so a game that puts too much in the Vaults runs out of cards (see <see cref="RanOutOfCards"/>).
         /// </summary>
         private int ChoosePlay(ScreenModel screen)
         {
@@ -139,6 +148,18 @@ namespace StarCartel.Interaction
             // The Vault comes first in the menu when the card can go there.
             if (!card.Definition.CanBePlayedAsCash || count == 1) return _random.NextInt(count);
             return _random.NextInt(VaultOneIn) == 0 ? 0 : 1 + _random.NextInt(count - 1);
+        }
+
+        /// <summary>
+        /// Whether the game shown has run out of cards: both piles and every hand are empty, every card sitting on a Table
+        /// or in a Vault, so nobody can draw or play again and nobody can win. The rules have no ending for it yet, and
+        /// auto-play would only end turn after turn; random play gets there now and then. False while no view is shown.
+        /// </summary>
+        public static bool RanOutOfCards(ScreenModel screen)
+        {
+            var view = screen.View;
+            return view != null && view.DrawPileSize == 0 && view.DiscardPileSize == 0 && view.Hand.Count == 0
+                && view.OpponentHandSizes.Values.All(size => size == 0);
         }
 
         private T Pick<T>(IReadOnlyCollection<T> items) => items.ElementAt(_random.NextInt(items.Count));
