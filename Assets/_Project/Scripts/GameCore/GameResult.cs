@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace StarCartel.GameCore
 {
@@ -10,6 +11,9 @@ namespace StarCartel.GameCore
         public bool Accepted { get; }
         public string RejectionReason { get; }
         public IReadOnlyList<GameEvent> Events { get; }
+
+        /// <summary><see cref="Events"/> as <paramref name="viewer"/> may see them (see <see cref="GameEvent.SeenBy"/>).</summary>
+        public IReadOnlyList<GameEvent> EventsFor(PlayerId viewer) => Events.Select(e => e.SeenBy(viewer)).ToArray();
 
         private GameResult(bool accepted, string rejectionReason, IReadOnlyList<GameEvent> events)
         {

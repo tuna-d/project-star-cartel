@@ -3,18 +3,34 @@ using System.Collections.Generic;
 namespace StarCartel.GameCore
 {
     /// <summary>Something that happened in the game. Commands return them in the order they happened.</summary>
-    public abstract class GameEvent { }
+    public abstract class GameEvent
+    {
+        /// <summary>
+        /// This event as <paramref name="viewer"/> may see it: itself, unless it reveals cards in another player's hand,
+        /// in which case a copy without them.
+        /// </summary>
+        public virtual GameEvent SeenBy(PlayerId viewer) => this;
+    }
 
+    /// <summary><see cref="Player"/> was dealt their starting hand.</summary>
     public sealed class CardsDealt : GameEvent
     {
         public PlayerId Player { get; }
+        public int Count { get; }
+
+        /// <summary>The cards dealt, or null in the copy seen by another player (see <see cref="GameEvent.SeenBy"/>).</summary>
         public IReadOnlyList<Card> Cards { get; }
 
-        public CardsDealt(PlayerId player, IReadOnlyList<Card> cards)
+        public CardsDealt(PlayerId player, IReadOnlyList<Card> cards) : this(player, cards.Count, cards) { }
+
+        private CardsDealt(PlayerId player, int count, IReadOnlyList<Card> cards)
         {
             Player = player;
+            Count = count;
             Cards = cards;
         }
+
+        public override GameEvent SeenBy(PlayerId viewer) => viewer == Player ? this : new CardsDealt(Player, Count, null);
     }
 
     public sealed class TurnStarted : GameEvent
@@ -24,16 +40,25 @@ namespace StarCartel.GameCore
         public TurnStarted(PlayerId player) => Player = player;
     }
 
+    /// <summary><see cref="Player"/> drew cards from the draw pile into their hand.</summary>
     public sealed class CardsDrawn : GameEvent
     {
         public PlayerId Player { get; }
+        public int Count { get; }
+
+        /// <summary>The cards drawn, or null in the copy seen by another player (see <see cref="GameEvent.SeenBy"/>).</summary>
         public IReadOnlyList<Card> Cards { get; }
 
-        public CardsDrawn(PlayerId player, IReadOnlyList<Card> cards)
+        public CardsDrawn(PlayerId player, IReadOnlyList<Card> cards) : this(player, cards.Count, cards) { }
+
+        private CardsDrawn(PlayerId player, int count, IReadOnlyList<Card> cards)
         {
             Player = player;
+            Count = count;
             Cards = cards;
         }
+
+        public override GameEvent SeenBy(PlayerId viewer) => viewer == Player ? this : new CardsDrawn(Player, Count, null);
     }
 
     /// <summary>The discard pile was shuffled into a new draw pile because the draw pile ran out.</summary>
