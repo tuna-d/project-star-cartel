@@ -8,7 +8,7 @@ namespace StarCartel.Tests
     /// Plays one seeded game with a <see cref="RandomBot"/> in every seat, through <see cref="Game.Execute"/> only.
     /// Before the first and after every step it checks that exactly <see cref="CoreInfo.TotalCardCount"/> cards exist
     /// and none is in two places; at every step the player who must act gets a legal command from their bot, which the
-    /// game has to accept. A game still running after <see cref="TurnCap"/> turns stops as unfinished: the cap belongs
+    /// game has to accept. An optional check runs before every step too. A game still running after <see cref="TurnCap"/> turns stops as unfinished: the cap belongs
     /// to this test, not to the rules.
     /// </summary>
     internal static class Simulation
@@ -40,7 +40,8 @@ namespace StarCartel.Tests
         public static int PlayerCountFor(ulong seed) =>
             CoreInfo.MinPlayers + (int)(seed % (ulong)(CoreInfo.MaxPlayers - CoreInfo.MinPlayers + 1));
 
-        public static Outcome Play(ulong seed)
+        /// <param name="check">Runs on the game before every step; returns what is wrong, or null.</param>
+        public static Outcome Play(ulong seed, Func<Game, string> check = null)
         {
             var playerCount = PlayerCountFor(seed);
             var turns = 1;
@@ -65,10 +66,16 @@ namespace StarCartel.Tests
                     if (turns > TurnCap) return new Outcome(null, turns, null);
                     if (++step > StepCap) return new Outcome(null, turns, Fail($"more than {StepCap} steps without reaching the turn cap; a turn may never end."));
 
+                    broken = check?.Invoke(game);
+                    if (broken != null) return new Outcome(null, turns, Fail(broken));
+
                     var actor = game.PendingDecision?.Player ?? game.ActivePlayer;
-                    var command = bots[actor.Index].Choose(game.ViewFor(actor));
+                    var moves = game.LegalMoves();
+                    if (moves.Player != actor)
+                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but the legal moves are {moves.Player}'s."));
+                    var command = bots[actor.Index].Choose(moves);
                     if (command == null)
-                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but their bot found no legal command."));
+                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but has no legal move."));
 
                     var result = game.Execute(command);
                     if (!result.Accepted)
@@ -102,7 +109,7 @@ namespace StarCartel.Tests
             return count == CoreInfo.TotalCardCount ? null : $"{count} cards exist instead of {CoreInfo.TotalCardCount}.";
         }
 
-        private static string Describe(object value)
+        public static string Describe(object value)
         {
             switch (value)
             {

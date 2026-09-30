@@ -98,6 +98,20 @@ namespace StarCartel.Tests
             return game;
         }
 
+        /// <summary>A two-player game P0 has won on their second turn with Complete Systems of Lyra, Phoenix and Draco.</summary>
+        public static Game GameWhereP0HasWon()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Phoenix, Phoenix, Draco, Draco);
+            foreach (var planet in new[] { Lyra, Lyra, Phoenix })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var planet in new[] { Phoenix, Draco, Draco })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            NUnit.Framework.Assert.AreEqual(P0, game.Winner);
+            return game;
+        }
+
         /// <summary>The card of <paramref name="definition"/> in the player's hand, skipping the first <paramref name="skip"/> copies.</summary>
         public static Card InHand(Game game, PlayerId player, CardDefinition definition, int skip = 0) =>
             game.ViewFor(player).Hand.Where(c => c.Definition == definition).Skip(skip).First();
