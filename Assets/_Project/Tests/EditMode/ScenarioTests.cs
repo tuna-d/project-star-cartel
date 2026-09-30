@@ -63,5 +63,36 @@ namespace StarCartel.Tests
             Assert.IsTrue(screen.View.Tables[P2].Single().IsComplete);
             Assert.AreEqual(10, screen.View.VaultValue(P2));
         }
+
+        [Test]
+        public void PlanetsToPlace_OpensWithEveryKindOfPlanetInHandAndWildcardPlanetsToMove()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace));
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+
+            var kinds = screen.View.Hand.Select(c => c.Definition.Kind).ToList();
+            CollectionAssert.IsSupersetOf(kinds, new[] { CardKind.Money, CardKind.Planet, CardKind.DualPlanet, CardKind.RoguePlanet, CardKind.Action });
+
+            var table = screen.View.Tables[P0];
+            Assert.AreEqual(CardKind.DualPlanet, table.Single(g => g.System == StarSystemId.Orion).Cards.Single().Definition.Kind);
+            Assert.AreEqual(CardKind.RoguePlanet, table.Single(g => g.System == StarSystemId.Draco).Cards.Single().Definition.Kind);
+            Assert.IsTrue(table.SelectMany(g => g.Cards).All(c => screen.SelectableCards.Contains(c.InstanceId)));
+        }
+
+        [Test]
+        public void OverTheHandLimit_OpensOnTheFirstPlayersDiscard()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OverTheHandLimit));
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Discard, screen.Panel);
+            Assert.AreEqual(2, ((DiscardDecision)screen.View.PendingDecision).Count);
+            Assert.IsFalse(screen.InputLocked);
+        }
     }
 }

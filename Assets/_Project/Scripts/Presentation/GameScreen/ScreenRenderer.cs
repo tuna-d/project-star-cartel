@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
@@ -10,8 +11,9 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
-    /// piles in the middle, the viewer's Table and Vault above their hand along the bottom. Redraws everything on each
-    /// call and holds no rules. The areas are laid out by Star Cartel → Build Game Scene.
+    /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the play menu
+    /// and the bar for choosing a Star System, confirming a play or discarding. Redraws everything on each call, holds
+    /// no rules and reports clicks through its events. The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -21,6 +23,11 @@ namespace StarCartel.Presentation
         private const float ChipWidth = 176f;
         private const float ChipHeight = 56f;
         private const float Gap = 12f;
+        private const float Raised = 28f;
+        private const float MenuWidth = 300f;
+        private const float ButtonHeight = 52f;
+        private const float BarHeight = 68f;
+        private const float BarBottom = 350f;
 
         [Header("Cards")]
         [SerializeField] private CardView cardPrefab;
@@ -46,16 +53,34 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text rejectionText;
         [SerializeField] private Button endTurnButton;
 
+        [Header("Over the table")]
+        [SerializeField] private RectTransform overlayArea;
+        [SerializeField] private CardZoom zoom;
+
+        /// <summary>A selectable card was clicked, by instance id.</summary>
+        public event Action<int> CardClicked;
+
+        /// <summary>An entry of the play menu was clicked, by index.</summary>
+        public event Action<int> PlayChosen;
+
+        public event Action<StarSystemId> SystemChosen;
+        public event Action Confirmed;
+        public event Action Cancelled;
+
+        private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
+
         public void Render(ScreenModel screen)
         {
             var view = screen.View;
             if (view == null) return;
 
+            zoom.EndHover();
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", view, screen.Viewer);
+            ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
             ShowVault(view, screen.Viewer);
             ShowHand(screen, view);
+            ShowOverlay(screen);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -82,7 +107,7 @@ namespace StarCartel.Presentation
                 var player = opponents[i];
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
                 Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
-                if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f);
+                if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, CardPalette.Accent);
 
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
@@ -106,7 +131,7 @@ namespace StarCartel.Presentation
         {
             var system = StarSystems.Get(group.System);
             var chip = Ui.Panel(system.Name, parent, CardPalette.SurfaceRaised, roundedSprite);
-            if (group.IsComplete) Highlight(chip.gameObject, 2f);
+            if (group.IsComplete) Highlight(chip.gameObject, 2f, CardPalette.Accent);
 
             var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
             Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
@@ -123,8 +148,11 @@ namespace StarCartel.Presentation
             return chip.rectTransform;
         }
 
-        /// <summary>The viewer's Planet Groups side by side: a chip above the Planets and add-ons, stacked.</summary>
-        private void ShowTable(RectTransform area, string title, PlayerView view, PlayerId owner)
+        /// <summary>
+        /// The viewer's Planet Groups side by side: a chip above the Planets and add-ons, stacked. Wildcard Planets that
+        /// can move are clickable, and so are the chips of the Star Systems to choose from.
+        /// </summary>
+        private void ShowTable(RectTransform area, string title, ScreenModel screen, PlayerView view, PlayerId owner)
         {
             Ui.Clear(area);
             AreaLabel(area, title.ToUpperInvariant());
@@ -137,13 +165,28 @@ namespace StarCartel.Presentation
             {
                 var group = groups[g];
                 var x = g * columnWidth;
-                Ui.Place(GroupChip(area, group, view.Tax(owner, group.System)), x, 32f, ChipWidth, ChipHeight);
+                var chip = GroupChip(area, group, view.Tax(owner, group.System));
+                Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
+                if (screen.SelectableSystems.Contains(group.System))
+                {
+                    var system = group.System;
+                    Highlight(chip.gameObject, 3f, CardPalette.Accent);
+                    Clickable(chip.GetComponent<Image>(), () => SystemChosen?.Invoke(system));
+                }
+                else if (screen.SelectableSystems.Count > 0)
+                {
+                    chip.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                }
 
                 var cards = group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }.Where(c => c != null)).ToList();
                 var room = area.rect.height - 32f - ChipHeight - 8f - cardHeight;
                 var step = cards.Count > 1 ? Mathf.Min(44f, room / (cards.Count - 1)) : 0f;
                 for (var c = 0; c < cards.Count; c++)
-                    AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step, TableCardScale);
+                {
+                    var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
+                        TableCardScale, ClickFor(screen, cards[c]));
+                    if (screen.SelectedCard == cards[c].InstanceId) Highlight(card.gameObject, 8f, CardPalette.Accent);
+                }
             }
         }
 
@@ -159,10 +202,13 @@ namespace StarCartel.Presentation
             var room = vaultArea.rect.width - 32f - cardWidth;
             var step = cards.Count > 1 ? Mathf.Min(cardWidth + 8f, room / (cards.Count - 1)) : 0f;
             for (var c = 0; c < cards.Count; c++)
-                AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale);
+                AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, null);
         }
 
-        /// <summary>The viewer's hand, centred and overlapping when it is wide; cards without a legal play are dimmed.</summary>
+        /// <summary>
+        /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed; the
+        /// selected card is raised and outlined, the cards chosen to discard are raised and tagged.
+        /// </summary>
         private void ShowHand(ScreenModel screen, PlayerView view)
         {
             Ui.Clear(handArea);
@@ -172,15 +218,39 @@ namespace StarCartel.Presentation
             var width = handArea.rect.width;
             var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
-            var selectable = new HashSet<int>(screen.SelectableCards);
+            _handCards.Clear();
             for (var i = 0; i < hand.Count; i++)
             {
-                var card = AddCard(handArea, hand[i], start + i * step, 36f, 1f);
-                if (!selectable.Contains(hand[i].InstanceId)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                var id = hand[i].InstanceId;
+                var selected = screen.SelectedCard == id;
+                var chosen = screen.ChosenCards.Contains(id);
+                var y = selected || chosen ? 36f - Raised : 36f;
+                var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
+                _handCards[id] = (RectTransform)card.transform;
+                if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
+                else if (chosen) DiscardTag(card.transform);
+                else if (!screen.SelectableCards.Contains(id)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
             }
         }
 
-        private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale)
+        /// <summary>Marks a card chosen to discard with a tag across it, which the card's own frame colour cannot hide.</summary>
+        private void DiscardTag(Transform card)
+        {
+            var tag = Ui.Panel("DiscardTag", card, CardPalette.Action, roundedSprite);
+            Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
+            var label = Ui.Text("Label", tag.transform, headingFont, 22f, CardPalette.Background, TextAlignmentOptions.Center, "DISCARD");
+            Ui.Stretch(label.rectTransform);
+        }
+
+        /// <summary>What clicking <paramref name="card"/> does: report it when it is selectable, otherwise nothing.</summary>
+        private Action ClickFor(ScreenModel screen, Card card)
+        {
+            var id = card.InstanceId;
+            return screen.SelectableCards.Contains(id) ? () => CardClicked?.Invoke(id) : (Action)null;
+        }
+
+        /// <summary>A card that zooms on hover or right click and reports left clicks to <paramref name="clicked"/>, if any.</summary>
+        private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked)
         {
             var view = Instantiate(cardPrefab, parent, false);
             view.name = card.ToString();
@@ -188,7 +258,114 @@ namespace StarCartel.Presentation
             Ui.Place(rect, x, y, CardWidth, CardHeight);
             rect.localScale = new Vector3(scale, scale, 1f);
             view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
+            view.gameObject.AddComponent<CardPointer>().Init(zoom, clicked);
             return view;
+        }
+
+        /// <summary>The play menu above the selected card, and the bar above the hand for the step a play or decision is at.</summary>
+        private void ShowOverlay(ScreenModel screen)
+        {
+            Ui.Clear(overlayArea);
+            if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
+                ShowPlayMenu(screen, card);
+
+            if (screen.Confirmation != null)
+            {
+                ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
+            }
+            else if (screen.SelectableSystems.Count > 0)
+            {
+                var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
+                ShowBar("Choose a Star System", systems.Append(CancelButton()).ToArray());
+            }
+            else if (screen.Panel == DecisionPanel.Discard)
+            {
+                ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+            }
+        }
+
+        /// <summary>One button per play above <paramref name="card"/>, and Cancel.</summary>
+        private void ShowPlayMenu(ScreenModel screen, RectTransform card)
+        {
+            var menu = Ui.Panel("PlayMenu", overlayArea, CardPalette.Surface, roundedSprite);
+            menu.raycastTarget = true;
+            Highlight(menu.gameObject, 2f, CardPalette.Accent);
+            var entries = screen.PlayOptions.Count + 1;
+            var height = 8f + entries * (ButtonHeight + 8f);
+
+            // Centred above the card, kept on screen.
+            var corners = new Vector3[4];
+            card.GetWorldCorners(corners);
+            var area = overlayArea.rect;
+            var topLeft = overlayArea.InverseTransformPoint(corners[1]);
+            var topRight = overlayArea.InverseTransformPoint(corners[2]);
+            var centre = (topLeft.x + topRight.x) / 2f - area.xMin;
+            var x = Mathf.Clamp(centre - MenuWidth / 2f, 8f, area.width - MenuWidth - 8f);
+            var y = Mathf.Max(8f, area.yMax - topLeft.y - height - 12f);
+            Ui.Place(menu.rectTransform, x, y, MenuWidth, height);
+
+            for (var i = 0; i < screen.PlayOptions.Count; i++)
+            {
+                var index = i;
+                var button = Ui.Button(screen.PlayOptions[i], menu.transform, boldFont, 22f, screen.PlayOptions[i],
+                    CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
+                Ui.Place((RectTransform)button.transform, 8f, 8f + i * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
+            }
+            var cancel = CancelButton();
+            cancel.transform.SetParent(menu.transform, false);
+            Ui.Place((RectTransform)cancel.transform, 8f, 8f + screen.PlayOptions.Count * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
+        }
+
+        /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
+        private void ShowBar(string text, params Button[] buttons)
+        {
+            var area = overlayArea.rect;
+            var bar = Ui.Panel("Bar", overlayArea, CardPalette.Surface, roundedSprite);
+            bar.raycastTarget = true;
+            Highlight(bar.gameObject, 2f, CardPalette.Accent);
+
+            var label = Ui.Text("Label", bar.transform, boldFont, 24f, CardPalette.Text, TextAlignmentOptions.Left, text);
+            var labelWidth = label.GetPreferredValues(text).x + 8f;
+            var widths = buttons.Select(b => ((RectTransform)b.transform).sizeDelta.x).ToList();
+            var width = 24f + labelWidth + widths.Sum(w => Gap + w) + 12f;
+            Ui.Place(bar.rectTransform, Mathf.Max(8f, (area.width - width) / 2f), area.height - BarBottom - BarHeight, width, BarHeight);
+            Ui.Place(label.rectTransform, 24f, 0f, labelWidth, BarHeight);
+
+            var x = 24f + labelWidth + Gap;
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].transform.SetParent(bar.transform, false);
+                Ui.Place((RectTransform)buttons[i].transform, x, (BarHeight - ButtonHeight) / 2f, widths[i], ButtonHeight);
+                x += widths[i] + Gap;
+            }
+        }
+
+        private Button Primary(string label, Action clicked, bool interactable = true) =>
+            SizedButton(label, CardPalette.Accent, CardPalette.Background, 170f, clicked, interactable);
+
+        private Button CancelButton() =>
+            SizedButton("CANCEL", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => Cancelled?.Invoke(), true);
+
+        private Button SizedButton(string label, Color colour, Color labelColour, float width, Action clicked, bool interactable)
+        {
+            var button = Ui.Button(label, overlayArea, headingFont, 20f, label, colour, labelColour, roundedSprite, () => clicked(), interactable);
+            ((RectTransform)button.transform).sizeDelta = new Vector2(width, ButtonHeight);
+            return button;
+        }
+
+        /// <summary>A Star System to choose, in the look of a Planet Group chip: a stripe of its colour beside its name.</summary>
+        private Button SystemButton(StarSystemId id)
+        {
+            var system = StarSystems.Get(id);
+            var button = Ui.Button(system.Name, overlayArea, boldFont, 20f, system.Name.ToUpperInvariant(),
+                CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => SystemChosen?.Invoke(id));
+            ((RectTransform)button.transform).sizeDelta = new Vector2(132f, ButtonHeight);
+            var stripe = Ui.Panel("Stripe", button.transform, CardPalette.SystemColour(id)).rectTransform;
+            stripe.anchorMin = stripe.pivot = new Vector2(0f, 0f);
+            stripe.anchorMax = new Vector2(0f, 1f);
+            stripe.offsetMin = Vector2.zero;
+            stripe.offsetMax = new Vector2(8f, 0f);
+            return button;
         }
 
         private void AreaLabel(RectTransform area, string text)
@@ -198,10 +375,18 @@ namespace StarCartel.Presentation
             Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, 26f);
         }
 
-        private static void Highlight(GameObject target, float width)
+        private static void Clickable(Image image, Action clicked)
+        {
+            image.raycastTarget = true;
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => clicked());
+        }
+
+        private static void Highlight(GameObject target, float width, Color colour)
         {
             var outline = target.AddComponent<Outline>();
-            outline.effectColor = CardPalette.Accent;
+            outline.effectColor = colour;
             outline.effectDistance = new Vector2(width, -width);
         }
     }

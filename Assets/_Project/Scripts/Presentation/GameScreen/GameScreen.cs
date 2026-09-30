@@ -1,6 +1,8 @@
 using System;
 using StarCartel.Interaction;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -32,7 +34,12 @@ namespace StarCartel.Presentation
         private void Start()
         {
             _session = CreateSession();
-            endTurnButton.onClick.AddListener(EndTurn);
+            endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
+            screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
+            screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
+            screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
+            screenRenderer.Confirmed += () => Act(_session.Confirm);
+            screenRenderer.Cancelled += () => Act(_session.Cancel);
             Show();
         }
 
@@ -54,15 +61,22 @@ namespace StarCartel.Presentation
             return HotSeatSession.Start(playerCount, gameSeed);
         }
 
-        /// <summary>Redraws when the window is resized, since the layout depends on the canvas size.</summary>
+        /// <summary>
+        /// Cancels the play in progress on the UI Cancel action (Escape), and redraws when the window is resized, since
+        /// the layout depends on the canvas size.
+        /// </summary>
         private void Update()
         {
-            if (_session != null && new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
+            if (_session == null) return;
+            var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
+            if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
+                Act(_session.Cancel);
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
         }
 
-        private void EndTurn()
+        private void Act(Action intent)
         {
-            _session.EndTurn();
+            intent();
             Show();
         }
 

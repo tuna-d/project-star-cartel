@@ -11,18 +11,38 @@ namespace StarCartel.Interaction
     /// only through it. Knows nothing of Unity, timing or platforms.
     /// </summary>
     /// <remarks>
-    /// So far the screen follows the player a decision waits on, without a Handoff Screen, and only ending the turn is
-    /// supported; card play, decision panels and the Handoff Screen build on this.
+    /// So far the screen follows the player a decision waits on, without a Handoff Screen. On their turn a player plays
+    /// cards into their Vault and onto their Table and moves Wildcard Planets; at its end they discard down to the hand
+    /// limit. A card is played by selecting it, choosing a play from its menu and, when the play needs a Star System,
+    /// choosing one and confirming. Action plays, the other decision panels and the Handoff Screen build on this.
     /// </remarks>
     public sealed class HotSeatSession
     {
         private static readonly GameEvent[] NoEvents = new GameEvent[0];
         private static readonly int[] NoCards = new int[0];
+        private static readonly string[] NoOptions = new string[0];
+        private static readonly StarSystemId[] NoSystems = new StarSystemId[0];
+        private static readonly Target[] NoTargets = new Target[0];
+        private static readonly PlayOption[] NoPlayOptions = new PlayOption[0];
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private IReadOnlyList<GameEvent> _eventsToPlay;
         private string _rejection;
+
+        /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
+        private LegalMoves _moves;
+
+        // The play in progress: a card is selected, then its menu is open, a Star System is being chosen or the play
+        // waits to be confirmed.
+        private Step _step;
+        private int? _selectedCard;
+        private IReadOnlyList<PlayOption> _options = NoPlayOptions;
+        private IReadOnlyList<Target> _targets = NoTargets;
+        private Target _toConfirm;
+
+        /// <summary>The cards chosen in the discard panel, in the order chosen.</summary>
+        private readonly List<int> _chosen = new List<int>();
 
         public ScreenModel Screen { get; private set; }
 
@@ -45,10 +65,97 @@ namespace StarCartel.Interaction
         public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null) =>
             new HotSeatSession(scenario.CreateGame(), playerNames, false);
 
+        /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
+        public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null) =>
+            new HotSeatSession(game, playerNames, false);
+
         /// <summary>The player at the screen: the one a decision waits on, or the winner once the game is over.</summary>
         private PlayerId Viewer => _game.Winner ?? _game.PendingDecision?.Player ?? _game.ActivePlayer;
 
-        /// <summary>The player at the screen ends their turn. Ignored unless <see cref="ScreenModel.CanEndTurn"/>.</summary>
+        /// <summary>The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard, and selected otherwise.</summary>
+        public void ClickCard(int cardId)
+        {
+            if (_moves?.Discard != null) ToggleCard(cardId);
+            else SelectCard(cardId);
+        }
+
+        /// <summary>
+        /// The player clicks one of <see cref="ScreenModel.SelectableCards"/> on their turn: a card in hand opens its
+        /// play menu, a Wildcard Planet on their Table starts choosing where to move it. Another card may be selected
+        /// while a menu is open; otherwise ignored.
+        /// </summary>
+        public void SelectCard(int cardId)
+        {
+            if (ChoosingTarget) return;
+            if (Screen.Panel != DecisionPanel.None || !Screen.SelectableCards.Contains(cardId)) return;
+
+            ClearPlay();
+            _selectedCard = cardId;
+            var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
+            if (inHand != null)
+            {
+                _options = OptionsFor(inHand);
+                _step = Step.Menu;
+            }
+            else
+            {
+                ChooseTarget(MovesOf(cardId).Select(m => Target.Of(m.System, m, "Move to")).ToArray());
+            }
+            Refresh();
+        }
+
+        /// <summary>The player chooses entry <paramref name="index"/> of <see cref="ScreenModel.PlayOptions"/>. Ignored without an open menu.</summary>
+        public void ChoosePlay(int index)
+        {
+            if (_step != Step.Menu || index < 0 || index >= _options.Count) return;
+
+            var option = _options[index];
+            if (option.Command != null)
+            {
+                Submit(option.Command);
+                return;
+            }
+            ChooseTarget(option.Targets);
+            Refresh();
+        }
+
+        /// <summary>The player picks one of <see cref="ScreenModel.SelectableSystems"/> for the play being made. Ignored otherwise.</summary>
+        public void SelectSystem(StarSystemId system)
+        {
+            if (_step != Step.ChoosingSystem) return;
+            var target = _targets.FirstOrDefault(t => t.System == system);
+            if (target == null) return;
+
+            _toConfirm = target;
+            _step = Step.Confirming;
+            Refresh();
+        }
+
+        /// <summary>The player confirms the play waiting for it, or the discard once the right cards are chosen. Ignored unless <see cref="ScreenModel.CanConfirm"/>.</summary>
+        public void Confirm()
+        {
+            if (!Screen.CanConfirm) return;
+            if (_step == Step.Confirming) Submit(_toConfirm.Command);
+            else Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
+        }
+
+        /// <summary>The player abandons the play in progress; nothing is played. Ignored unless <see cref="ScreenModel.CanCancel"/>.</summary>
+        public void Cancel()
+        {
+            if (!Screen.CanCancel) return;
+            ClearPlay();
+            Refresh();
+        }
+
+        /// <summary>The player chooses or unchooses a card in hand to discard. Ignored unless a discard is open.</summary>
+        public void ToggleCard(int cardId)
+        {
+            if (_moves?.Discard == null || _moves.Discard.Cards.All(c => c.InstanceId != cardId)) return;
+            if (!_chosen.Remove(cardId)) _chosen.Add(cardId);
+            Refresh();
+        }
+
+        /// <summary>The player at the screen ends their turn, abandoning any play in progress. Ignored unless <see cref="ScreenModel.CanEndTurn"/>.</summary>
         public void EndTurn()
         {
             if (Screen.CanEndTurn) Submit(new EndTurn(Screen.Viewer));
@@ -63,10 +170,68 @@ namespace StarCartel.Interaction
 
         private void Submit(Command command)
         {
+            ClearPlay();
             var result = _game.Execute(command);
             _rejection = result.RejectionReason;
-            if (result.Accepted) _eventsToPlay = result.EventsFor(Viewer);
+            if (result.Accepted)
+            {
+                _chosen.Clear();
+                _eventsToPlay = result.EventsFor(Viewer);
+            }
             Refresh();
+        }
+
+        /// <summary>
+        /// The menu of a card in hand, from its legal plays: into the Vault, and into each Star System it fits. A Rogue
+        /// Planet fits every Star System, so it offers one entry that goes on to choosing the system. Action plays come later.
+        /// </summary>
+        private IReadOnlyList<PlayOption> OptionsFor(Card card)
+        {
+            var plays = _moves.PlaysOf(card);
+            var options = plays.OfType<PlayToVault>()
+                .Select(p => new PlayOption($"Put in Vault ({Crystals.Format(card.Definition.CashValue)})", p))
+                .ToList();
+
+            var placements = plays.OfType<PlacePlanet>().Select(p => Target.Of(p.System, p, "Place in")).ToList();
+            if (card.Definition.Kind == CardKind.RoguePlanet)
+            {
+                if (placements.Count > 0) options.Add(new PlayOption("Place in a Star System", placements));
+            }
+            else
+            {
+                // In the order the Star Systems are printed on the card.
+                var printed = card.Definition.Systems.ToList();
+                options.AddRange(placements.OrderBy(t => printed.IndexOf(t.System))
+                    .Select(t => new PlayOption(t.Label, t.Command)));
+            }
+            return options;
+        }
+
+        /// <summary>Whether the play in progress is past its menu: a Star System is being chosen or the play waits to be confirmed.</summary>
+        private bool ChoosingTarget => _step == Step.ChoosingSystem || _step == Step.Confirming;
+
+        private IEnumerable<MovePlanet> MovesOf(int cardId) => _moves.Commands.OfType<MovePlanet>().Where(m => m.CardId == cardId);
+
+        /// <summary>Goes on to choosing among <paramref name="targets"/>, or straight to confirming when there is only one.</summary>
+        private void ChooseTarget(IReadOnlyList<Target> targets)
+        {
+            _options = NoPlayOptions;
+            _targets = targets;
+            _step = Step.ChoosingSystem;
+            if (targets.Count == 1)
+            {
+                _toConfirm = targets[0];
+                _step = Step.Confirming;
+            }
+        }
+
+        private void ClearPlay()
+        {
+            _step = Step.Idle;
+            _selectedCard = null;
+            _options = NoPlayOptions;
+            _targets = NoTargets;
+            _toConfirm = null;
         }
 
         private void Refresh()
@@ -75,15 +240,49 @@ namespace StarCartel.Interaction
             var view = _game.ViewFor(viewer);
             var inputLocked = _eventsToPlay.Count > 0;
             // Only the player a decision waits on has moves, and the screen always shows that player for now.
-            var moves = inputLocked ? null : _game.LegalMoves();
+            _moves = inputLocked ? null : _game.LegalMoves();
 
-            var selectable = moves == null
-                ? NoCards
-                : view.Hand.Where(c => moves.PlaysOf(c).Count > 0).Select(c => c.InstanceId).ToArray();
-            var canEndTurn = moves != null && moves.Commands.OfType<EndTurn>().Any();
+            var discard = _moves?.Discard;
+            var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
+            var canConfirm = _step == Step.Confirming || (discard != null && _chosen.Count == discard.Count);
 
-            Screen = new ScreenModel(viewer, view, _names, selectable, NoCards, canEndTurn,
-                Prompts.For(view, _names), PanelFor(view.PendingDecision), _eventsToPlay, false, inputLocked, _rejection);
+            Screen = new ScreenModel(viewer, view, _names,
+                SelectableCards(view),
+                _selectedCard,
+                _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
+                _step == Step.ChoosingSystem ? _targets.Select(t => t.System).ToArray() : NoSystems,
+                _step == Step.Confirming ? _toConfirm.Label : null,
+                _chosen.ToArray(),
+                NoCards,
+                canEndTurn,
+                canConfirm,
+                _step != Step.Idle,
+                Prompt(view),
+                PanelFor(view.PendingDecision),
+                discard != null ? $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})" : null,
+                _eventsToPlay, false, inputLocked, _rejection);
+        }
+
+        private IReadOnlyCollection<int> SelectableCards(PlayerView view)
+        {
+            if (_moves == null || ChoosingTarget) return NoCards;
+            if (_moves.Discard != null) return _moves.Discard.Cards.Select(c => c.InstanceId).ToArray();
+
+            var inHand = view.Hand.Where(c => OptionsFor(c).Count > 0).Select(c => c.InstanceId);
+            var onTable = _moves.Commands.OfType<MovePlanet>().Select(m => m.CardId).Distinct();
+            return inHand.Concat(onTable).ToArray();
+        }
+
+        private string Prompt(PlayerView view)
+        {
+            var name = _names[Viewer.Index];
+            switch (_step)
+            {
+                case Step.Menu: return $"{name}: choose how to play the card, or cancel.";
+                case Step.ChoosingSystem: return $"{name}: choose a Star System, or cancel.";
+                case Step.Confirming: return $"{name}: {_toConfirm.Label}? Confirm or cancel.";
+            }
+            return Prompts.For(view, _names);
         }
 
         private static DecisionPanel PanelFor(PendingDecision decision)
@@ -96,6 +295,53 @@ namespace StarCartel.Interaction
                 case PlacementDecision _: return DecisionPanel.Placement;
                 default: return DecisionPanel.None;
             }
+        }
+
+        private enum Step
+        {
+            Idle,
+            Menu,
+            ChoosingSystem,
+            Confirming,
+        }
+
+        /// <summary>One entry of a play menu: a command to submit as it is, or the Star Systems still to choose from.</summary>
+        private sealed class PlayOption
+        {
+            public string Label { get; }
+            public Command Command { get; }
+            public IReadOnlyList<Target> Targets { get; }
+
+            public PlayOption(string label, Command command)
+            {
+                Label = label;
+                Command = command;
+            }
+
+            public PlayOption(string label, IReadOnlyList<Target> targets)
+            {
+                Label = label;
+                Targets = targets;
+            }
+        }
+
+        /// <summary>A Star System to choose, with the command it leads to and how that play reads to confirm.</summary>
+        private sealed class Target
+        {
+            public StarSystemId System { get; }
+            public Command Command { get; }
+            public string Label { get; }
+
+            private Target(StarSystemId system, Command command, string label)
+            {
+                System = system;
+                Command = command;
+                Label = label;
+            }
+
+            /// <summary>A target read as <paramref name="verb"/> and the Star System's name, such as "Place in Draco".</summary>
+            public static Target Of(StarSystemId system, Command command, string verb) =>
+                new Target(system, command, $"{verb} {StarSystems.Get(system).Name}");
         }
     }
 }
