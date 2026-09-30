@@ -132,6 +132,8 @@ namespace StarCartel.Presentation
                 case TaxLevied levy:
                     return Staggered(levy.DoubleTaxes.Prepend(levy.Levy),
                         card => Fly(card, screenRenderer.HandOf(levy.Player), screenRenderer.Piles));
+                case ShieldsRaised shields:
+                    return Fly(shields.Card, screenRenderer.HandOf(shields.Player), screenRenderer.Piles);
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));

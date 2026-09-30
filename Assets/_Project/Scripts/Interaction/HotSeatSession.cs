@@ -25,9 +25,11 @@ namespace StarCartel.Interaction
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
     /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables; an opponent's Table
     /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. The target of an
-    /// action accepts it, a payer chooses the cards to pay with, and a player who received Wildcard Planets chooses a
-    /// Star System for each. The events of each accepted command join a queue the screen plays, as the viewer may see
-    /// them; every intent but speeding playback up is ignored until the screen reports it has played them all.
+    /// action raises shields or accepts it, and so does its player in turn when the Shield Chain comes back to them; an
+    /// action against every opponent asks each target in turn. A payer chooses the cards to pay with, and a player who
+    /// received Wildcard Planets chooses a Star System for each. The events of each accepted command join a queue the
+    /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
+    /// reports it has played them all.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -215,10 +217,24 @@ namespace StarCartel.Interaction
             else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_chosenSystems)));
         }
 
-        /// <summary>The target of an action lets it take effect, raising no shields. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.</summary>
+        /// <summary>
+        /// The player to answer an action raises no shields, ending the Shield Chain: the action takes effect, or stays
+        /// cancelled when they played it. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.
+        /// </summary>
         public void AcceptAction()
         {
             if (Screen.CanAcceptAction) Submit(new DeclineShields(Screen.Viewer));
+        }
+
+        /// <summary>
+        /// The player to answer an action plays a Raise Shields from their hand: the target cancels the action, its
+        /// player restores it. Ignored unless <see cref="ScreenModel.CanRaiseShields"/>.
+        /// </summary>
+        public void RaiseShields()
+        {
+            // Every Raise Shields in hand is alike, so the first will do.
+            var raise = _moves?.Commands.OfType<PlayRaiseShields>().FirstOrDefault();
+            if (raise != null) Submit(raise);
         }
 
         /// <summary>
@@ -551,6 +567,8 @@ namespace StarCartel.Interaction
             var payment = _moves?.Payment;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
             var canAccept = _moves != null && _moves.Commands.OfType<DeclineShields>().Any();
+            var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
+            var shield = hidden ? null : view.PendingDecision as ShieldDecision;
             var placing = Placing;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
@@ -577,6 +595,9 @@ namespace StarCartel.Interaction
                 canEndTurn,
                 canConfirm,
                 canAccept,
+                canRaiseShields,
+                shield != null ? ShieldChain(shield) : NoOptions,
+                shield != null ? ShieldStatus(shield) : null,
                 _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && _inspected != null),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
@@ -646,10 +667,51 @@ namespace StarCartel.Interaction
                 var action = shield.Action;
                 if (shield.Player != action.Target)
                     return $"{_names[action.Target.Index]} raised shields against your {Notifications.CardName(action.Card)}";
-                var amount = action.Amount > 0 ? $": {Crystals.Format(action.Amount)}" : "";
-                return $"{_names[action.Player.Index]} played {Notifications.CardName(action.Card)} on you{amount}";
+                return $"{_names[action.Player.Index]} played {ActionName(action)} on you: {WhatItTakes(view, action)}";
             }
             return null;
+        }
+
+        /// <summary>An action card as played, with the Double Taxes played with it: "Bounty", "Regional Tax Levy with 1 Double Tax".</summary>
+        private static string ActionName(TargetedAction action)
+        {
+            var doubles = action.DoubleTaxes.Count;
+            var name = Notifications.CardName(action.Card);
+            return doubles == 0 ? name : $"{name} with {doubles} Double Tax{(doubles == 1 ? "" : "es")}";
+        }
+
+        /// <summary>What an action takes from its target, who is the viewer: "5 Cr", "they take your Orion Planet"…</summary>
+        private static string WhatItTakes(PlayerView view, TargetedAction action)
+        {
+            if (action.Amount > 0 || action.Planet == null) return Crystals.Format(action.Amount);
+            var planet = Notifications.PlanetName(action.Planet.Definition);
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.SystemInvasion:
+                    return $"they take your Complete System {StarSystems.Get(Locate(view, action.Planet.InstanceId).Group.System).Name}";
+                case ActionType.PlanetSwap:
+                    return $"they take your {planet} for their {Notifications.PlanetName(action.GivenPlanet.Definition)}";
+                default:
+                    return $"they take your {planet}";
+            }
+        }
+
+        /// <summary>One line per Raise Shields in the chain, saying who raised them and what it did to the action.</summary>
+        private IReadOnlyList<string> ShieldChain(ShieldDecision shield)
+        {
+            var card = Notifications.CardName(shield.Action.Card);
+            // The target raises the first shields, cancelling the action; each after that answers the one before.
+            return shield.Shields.Select((_, i) => i % 2 == 0
+                ? $"{_names[shield.Action.Target.Index]} raised shields: the {card} is cancelled"
+                : $"{_names[shield.Action.Player.Index]} raised shields: the {card} is restored").ToArray();
+        }
+
+        private static string ShieldStatus(ShieldDecision shield)
+        {
+            var card = Notifications.CardName(shield.Action.Card);
+            return shield.ActionIsCancelled
+                ? $"The {card} is cancelled unless you raise shields."
+                : $"The {card} takes effect unless you raise shields.";
         }
 
         private string Prompt(PlayerView view)

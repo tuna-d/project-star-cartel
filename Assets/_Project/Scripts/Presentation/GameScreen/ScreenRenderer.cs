@@ -13,7 +13,7 @@ namespace StarCartel.Presentation
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
     /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
-    /// confirming a play, discarding, paying, accepting an action or placing received Planets; or, instead of all that,
+    /// confirming a play, discarding, paying, answering an action in a Shield Chain or placing received Planets; or, instead of all that,
     /// the Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The
     /// areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
@@ -79,8 +79,11 @@ namespace StarCartel.Presentation
         public event Action Confirmed;
         public event Action Cancelled;
 
-        /// <summary>The target of an action let it take effect.</summary>
+        /// <summary>The player to answer an action raised no shields.</summary>
         public event Action ActionAccepted;
+
+        /// <summary>The player to answer an action played a Raise Shields.</summary>
+        public event Action ShieldsRaised;
 
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
@@ -511,7 +514,47 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
             {
-                ShowBar(screen.PanelText, Primary("ACCEPT", () => ActionAccepted?.Invoke()));
+                ShowShieldPrompt(screen);
+            }
+        }
+
+        /// <summary>
+        /// The shield prompt above the hand: the action played, each Raise Shields of the chain so far, where the action
+        /// stands, and the buttons to raise shields (only while the viewer can) or accept.
+        /// </summary>
+        private void ShowShieldPrompt(ScreenModel screen)
+        {
+            const float width = 880f;
+            const float lineHeight = 32f;
+            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, CardPalette.Text) };
+            lines.AddRange(screen.ShieldChain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
+            var cancelled = ((ShieldDecision)screen.View.PendingDecision).ActionIsCancelled;
+            lines.Add((screen.ShieldStatus, boldFont, cancelled ? CardPalette.Action : CardPalette.Accent));
+
+            var height = 20f + lines.Count * lineHeight + Gap + ButtonHeight + 20f;
+            var area = overlayArea.rect;
+            var panel = Ui.Panel("Shield prompt", overlayArea, CardPalette.Surface, roundedSprite);
+            panel.raycastTarget = true;
+            Highlight(panel.gameObject, 2f, CardPalette.Accent);
+            Ui.Place(panel.rectTransform, (area.width - width) / 2f, area.height - BarBottom - height, width, height);
+
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var text = Ui.Text("Line", panel.transform, lines[i].Font, 24f, lines[i].Colour, TextAlignmentOptions.Left, lines[i].Text);
+                Ui.Place(text.rectTransform, 24f, 20f + i * lineHeight, width - 48f, lineHeight);
+            }
+
+            var buttons = new List<Button>();
+            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Action, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
+            buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
+            var x = width - 24f;
+            for (var i = buttons.Count - 1; i >= 0; i--)
+            {
+                var rect = (RectTransform)buttons[i].transform;
+                x -= rect.sizeDelta.x;
+                rect.SetParent(panel.transform, false);
+                Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
+                x -= Gap;
             }
         }
 

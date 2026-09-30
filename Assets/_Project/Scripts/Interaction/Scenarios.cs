@@ -19,6 +19,7 @@ namespace StarCartel.Interaction
         public const string TaxesToLevy = "Taxes to levy";
         public const string PlanetsToTake = "Planets to take";
         public const string AddOnsAtStake = "Add-ons at stake";
+        public const string ShieldsReady = "Shields ready";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -190,6 +191,27 @@ namespace StarCartel.Interaction
                     End(P1),
                     Action(P0, "action.bounty", P1),
                     Accept(P1),
+                }),
+
+            new Scenario(ShieldsReady,
+                "Three players on Player 1's second turn. Player 1 has a Draco Planet (Tax 3 Cr) and holds Bounty, Galactic " +
+                "Gala, a Draco / Andromeda Regional Tax Levy, a Double Tax and Raise Shields. Player 2 holds two Raise " +
+                "Shields and has 8 Cr in their Vault; Player 3 holds none and has 6 Cr.",
+                3,
+                DeckWhere(3,
+                    new[] { "planet.draco", "action.bounty", "action.galactic-gala", "tax.regional.draco-andromeda", "action.double-tax", "action.raise-shields", "money.1", "money.2", "money.1" },
+                    new[] { "action.raise-shields", "action.raise-shields", "money.5", "money.3", "planet.lyra", "money.2", "planet.orion" },
+                    new[] { "money.4", "money.2", "planet.cygnus", "money.1", "planet.aquila", "money.3", "planet.pegasus" }),
+                new[]
+                {
+                    Place(P0, "planet.draco", StarSystemId.Draco),
+                    End(P0),
+                    ToVault(P1, "money.5"),
+                    ToVault(P1, "money.3"),
+                    End(P1),
+                    ToVault(P2, "money.4"),
+                    ToVault(P2, "money.2"),
+                    End(P2),
                 }),
         };
 
