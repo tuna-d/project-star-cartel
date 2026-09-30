@@ -123,3 +123,9 @@ _Avoid_: Game state (for what a player sees)
 **Event filtering**:
 Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
 _Avoid_: Redaction, masking
+
+## Hot-seat play
+
+**Handoff Screen**:
+The screen that hides the game when the player a decision waits on changes, until the next player confirms they are the one at the screen; only then is their Player View shown.
+_Avoid_: Curtain, pass screen, privacy screen
