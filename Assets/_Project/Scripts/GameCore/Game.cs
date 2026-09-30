@@ -496,8 +496,7 @@ namespace StarCartel.GameCore
 
             foreach (var card in doubleTaxes.Prepend(levy)) PlayToDiscardPile(command.Player, card);
 
-            var amount = tax;
-            foreach (var _ in doubleTaxes) amount *= 2;
+            var amount = PlayTaxLevy.Amount(tax, doubleTaxes.Count);
             foreach (var payer in payers)
                 _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, levy, amount, doubleTaxes));
 

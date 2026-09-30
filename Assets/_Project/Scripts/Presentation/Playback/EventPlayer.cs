@@ -125,6 +125,10 @@ namespace StarCartel.Presentation
                     return Fly(toVault.Card, screenRenderer.HandOf(toVault.Player), screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
                     return Fly(action.Card, screenRenderer.HandOf(action.Player), screenRenderer.Piles);
+                case TaxLevied levy:
+                    return Tween.Together(levy.DoubleTaxes.Prepend(levy.Levy).Select((card, i) => Tween.Sequence(
+                        Tween.Wait(i * Stagger, _clock),
+                        Fly(card, screenRenderer.HandOf(levy.Player), screenRenderer.Piles))));
                 case PaymentMade payment:
                     return Tween.Together(payment.Cards.Select((card, i) => Tween.Sequence(
                         Tween.Wait(i * Stagger, _clock),

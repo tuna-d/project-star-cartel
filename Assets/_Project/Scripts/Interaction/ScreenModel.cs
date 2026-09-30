@@ -40,8 +40,9 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
-        /// Wildcard Planets on their Table that can move; during a discard, every card in hand; during a payment, the
-        /// cards of their Vault and Table they can pay with (not Rogue Planets).
+        /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
+        /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
+        /// their Vault and Table they can pay with (not Rogue Planets).
         /// </summary>
         public IReadOnlyCollection<int> SelectableCards { get; }
 
@@ -57,7 +58,10 @@ namespace StarCartel.Interaction
         /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
         public IReadOnlyCollection<PlayerId> SelectablePlayers { get; }
 
-        /// <summary>The play waiting to be confirmed, such as "Place in Draco" or "Charge Player 2 5 Cr"; null unless one is.</summary>
+        /// <summary>
+        /// The play waiting to be confirmed, such as "Place in Draco", "Charge Player 2 5 Cr" or, for a Tax Levy with the
+        /// amount it charges, "Charge every opponent 6 Cr (Draco Tax 3 Cr, doubled)"; null unless one is.
+        /// </summary>
         public string Confirmation { get; }
 
         /// <summary>
@@ -66,7 +70,10 @@ namespace StarCartel.Interaction
         /// </summary>
         public string PanelText { get; }
 
-        /// <summary>Instance ids of the cards chosen in the open decision panel (to discard or to pay with), in the order chosen.</summary>
+        /// <summary>
+        /// Instance ids of the cards chosen in the open decision panel (to discard or to pay with), or of the Double Taxes
+        /// added to the Tax Levy waiting to be confirmed, in the order chosen.
+        /// </summary>
         public IReadOnlyList<int> ChosenCards { get; }
 
         /// <summary>Instance ids of the cards to highlight as the valid targets of a play being chosen.</summary>

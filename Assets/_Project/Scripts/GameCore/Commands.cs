@@ -122,6 +122,9 @@ namespace StarCartel.GameCore
             Target = target;
             DoubleTaxCardIds = doubleTaxCardIds ?? NoCards;
         }
+
+        /// <summary>What a Tax Levy charges for a Star System of Tax <paramref name="tax"/>: doubled for each Double Tax.</summary>
+        public static int Amount(int tax, int doubleTaxes) => tax << doubleTaxes;
     }
 
     /// <summary>Answer to a <see cref="PaymentDecision"/>: the instance ids of the cards from the payer's Vault and table to pay with.</summary>

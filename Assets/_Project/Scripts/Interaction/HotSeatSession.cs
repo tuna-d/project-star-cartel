@@ -20,8 +20,10 @@ namespace StarCartel.Interaction
     /// <para>
     /// On their turn a player plays cards into their Vault, onto their Table or as actions and moves Wildcard Planets;
     /// at its end they discard down to the hand limit. A card is played by selecting it, choosing a play from its menu
-    /// and, when the play needs a Star System or a player, choosing one and confirming. The target of an action accepts
-    /// it, and a payer chooses the cards to pay with. The events of each accepted command join a queue the screen plays,
+    /// and, when the play needs a Star System or a player, choosing one and confirming. A Tax Levy chooses the Star
+    /// System, then the player for a Universal one, and while it waits to be confirmed the Double Taxes in hand can be
+    /// added to it, the amount shown growing with each. The target of an action accepts it, and a payer chooses the
+    /// cards to pay with. The events of each accepted command join a queue the screen plays,
     /// as the viewer may see them; every intent but speeding playback up is ignored until the screen reports it has
     /// played them all. The other actions and decision panels build on this.
     /// </para>
@@ -62,8 +64,12 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
-        /// <summary>The cards chosen in the discard or payment panel, in the order chosen.</summary>
+        /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
+
+        // While a Tax Levy waits to be confirmed: the Double Taxes in hand, and how many of them the plays left allow.
+        private IReadOnlyList<Card> _doubleTaxes = new Card[0];
+        private int _maxDoubleTaxes;
 
         public ScreenModel Screen { get; private set; }
 
@@ -104,7 +110,10 @@ namespace StarCartel.Interaction
         /// <summary>Whether the Handoff Screen hides the game, because the player a decision waits on is not the one at the screen.</summary>
         private bool Hidden => !_openHands && _game.Winner == null && _atScreen != Viewer;
 
-        /// <summary>The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or payment, and selected otherwise.</summary>
+        /// <summary>
+        /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
+        /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, and selected otherwise.
+        /// </summary>
         public void ClickCard(int cardId)
         {
             if (Choosable != null) ToggleCard(cardId);
@@ -160,8 +169,7 @@ namespace StarCartel.Interaction
         private void SelectTarget(Target target)
         {
             if (_step != Step.ChoosingTarget || target == null) return;
-            _toConfirm = target;
-            _step = Step.Confirming;
+            Pick(target);
             Refresh();
         }
 
@@ -172,7 +180,7 @@ namespace StarCartel.Interaction
         public void Confirm()
         {
             if (!Screen.CanConfirm) return;
-            if (_step == Step.Confirming) Submit(_toConfirm.Command);
+            if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
             else Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
         }
@@ -192,8 +200,8 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player chooses or unchooses a card in hand to discard, or a card of their Vault or Table to pay with.
-        /// Ignored unless a discard or payment is open.
+        /// The player chooses or unchooses a card in hand to discard, a card of their Vault or Table to pay with, or a
+        /// Double Tax to add to the Tax Levy waiting to be confirmed. Ignored unless one of those is open.
         /// </summary>
         public void ToggleCard(int cardId)
         {
@@ -286,7 +294,8 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The menu of a card in hand, from its legal plays: into the Vault, into each Star System it fits, and as an
         /// action. A Rogue Planet fits every Star System, so it offers one entry that goes on to choosing the system; a
-        /// Bounty offers one that goes on to choosing the player. Tax Levies and the actions that move Planets come later.
+        /// Bounty offers one that goes on to choosing the player, and a Tax Levy one that goes on to choosing the Star
+        /// System (and the player, for a Universal Tax Levy). The actions that move Planets come later.
         /// </summary>
         private IReadOnlyList<PlayOption> OptionsFor(Card card)
         {
@@ -323,32 +332,89 @@ namespace StarCartel.Interaction
                         actions.Select(p => Target.Of(p.Target.Value, p, $"Charge {_names[p.Target.Value.Index]} {amount}")).ToArray()));
                     break;
             }
+
+            // Double Taxes are added while confirming, so each levy is offered once, without them.
+            var levies = plays.OfType<PlayTaxLevy>().Where(l => l.DoubleTaxCardIds.Count == 0).ToList();
+            if (levies.Count > 0)
+            {
+                var universal = card.Definition.Kind == CardKind.UniversalTaxLevy;
+                var systems = levies.GroupBy(l => l.System).Select(g => universal
+                    ? Target.Of(g.Key, g.Select(l => Target.Of(l.Target.Value, l, _names[l.Target.Value.Index])).ToArray())
+                    : Target.Of(g.Key, g.Single(), "Charge Tax in")).ToArray();
+                options.Add(new PlayOption(universal ? "Charge a player Tax" : "Charge every opponent Tax", systems));
+            }
             return options;
         }
 
-        /// <summary>The cards the open discard or payment panel chooses from, or null without one.</summary>
-        private IReadOnlyList<Card> Choosable => _moves?.Discard?.Cards ?? _moves?.Payment?.Cards;
+        /// <summary>
+        /// Takes <paramref name="target"/> for the play being made: goes on to the targets it leads to, or to confirming.
+        /// A Tax Levy to confirm offers the Double Taxes in hand, as many as the plays left allow.
+        /// </summary>
+        private void Pick(Target target)
+        {
+            if (target.Then != null)
+            {
+                ChooseTarget(target.Then);
+                return;
+            }
+            _toConfirm = target;
+            _step = Step.Confirming;
+            if (target.Command is PlayTaxLevy levy)
+            {
+                var hand = Screen.View.Hand;
+                _doubleTaxes = hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).ToArray();
+                _maxDoubleTaxes = _moves.PlaysOf(hand.First(c => c.InstanceId == levy.CardId)).OfType<PlayTaxLevy>()
+                    .Where(l => l.System == levy.System && l.Target == levy.Target)
+                    .Max(l => l.DoubleTaxCardIds.Count);
+            }
+        }
+
+        /// <summary>The command the play waiting to be confirmed submits: for a Tax Levy, with the Double Taxes added to it.</summary>
+        private Command CommandToConfirm => _toConfirm.Command is PlayTaxLevy levy
+            ? new PlayTaxLevy(levy.Player, levy.CardId, levy.System, levy.Target, _chosen.ToArray())
+            : _toConfirm.Command;
+
+        /// <summary>How the play waiting to be confirmed reads: for a Tax Levy, whom it charges and how much, by the Double Taxes added.</summary>
+        private string Confirmation(PlayerView view)
+        {
+            if (!(_toConfirm.Command is PlayTaxLevy levy)) return _toConfirm.Label;
+            var who = levy.Target == null ? "every opponent" : _names[levy.Target.Value.Index];
+            var amount = Crystals.Format(view.TaxLevyAmount(levy.Player, levy.System, _chosen.Count));
+            var system = StarSystems.Get(levy.System).Name;
+            var doubled = _chosen.Count == 0 ? ""
+                : $" {Crystals.Format(view.Tax(levy.Player, levy.System))}, {(_chosen.Count == 1 ? "doubled" : "doubled twice")}";
+            return $"Charge {who} {amount} ({system} Tax{doubled})";
+        }
+
+        /// <summary>
+        /// While a Tax Levy waits to be confirmed, the Double Taxes that can be added to it or taken off: the ones added,
+        /// and the others while the plays left allow more. Null otherwise.
+        /// </summary>
+        private IReadOnlyList<Card> DoubleTaxesToChoose => _step == Step.Confirming && _toConfirm.Command is PlayTaxLevy
+            ? _doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
+            : null;
+
+        /// <summary>The cards the open discard or payment panel chooses from, or the Double Taxes a Tax Levy can take; null without either.</summary>
+        private IReadOnlyList<Card> Choosable => _moves?.Discard?.Cards ?? _moves?.Payment?.Cards ?? DoubleTaxesToChoose;
 
         /// <summary>Whether the play in progress is past its menu: a target is being chosen or the play waits to be confirmed.</summary>
         private bool PastMenu => _step == Step.ChoosingTarget || _step == Step.Confirming;
 
         private IEnumerable<MovePlanet> MovesOf(int cardId) => _moves.Commands.OfType<MovePlanet>().Where(m => m.CardId == cardId);
 
-        /// <summary>Goes on to choosing among <paramref name="targets"/>, or straight to confirming when there is only one.</summary>
+        /// <summary>Goes on to choosing among <paramref name="targets"/>, or straight on when there is only one.</summary>
         private void ChooseTarget(IReadOnlyList<Target> targets)
         {
             _options = NoPlayOptions;
             _targets = targets;
             _step = Step.ChoosingTarget;
-            if (targets.Count == 1)
-            {
-                _toConfirm = targets[0];
-                _step = Step.Confirming;
-            }
+            if (targets.Count == 1) Pick(targets[0]);
         }
 
         private void ClearPlay()
         {
+            // Double Taxes added to the play go with it; the cards chosen in a discard or payment stay chosen.
+            if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
             _selectedCard = null;
             _options = NoPlayOptions;
@@ -380,7 +446,7 @@ namespace StarCartel.Interaction
                 _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
                 choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray() : NoSystems,
                 choosing ? _targets.Where(t => t.Player != null).Select(t => t.Player.Value).ToArray() : NoPlayers,
-                _step == Step.Confirming ? _toConfirm.Label : null,
+                _step == Step.Confirming ? Confirmation(view) : null,
                 _chosen.ToArray(),
                 NoCards,
                 canEndTurn,
@@ -395,8 +461,9 @@ namespace StarCartel.Interaction
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {
-            if (_moves == null || PastMenu) return NoCards;
+            if (_moves == null) return NoCards;
             if (Choosable != null) return Choosable.Select(c => c.InstanceId).ToArray();
+            if (PastMenu) return NoCards;
 
             var inHand = view.Hand.Where(c => OptionsFor(c).Count > 0).Select(c => c.InstanceId);
             var onTable = _moves.Commands.OfType<MovePlanet>().Select(m => m.CardId).Distinct();
@@ -441,7 +508,9 @@ namespace StarCartel.Interaction
                 case Step.Menu: return $"{name}: choose how to play the card, or cancel.";
                 case Step.ChoosingTarget when _targets.Any(t => t.Player != null): return $"{name}: choose a player, or cancel.";
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
-                case Step.Confirming: return $"{name}: {_toConfirm.Label}? Confirm or cancel.";
+                case Step.Confirming when _maxDoubleTaxes > 0 && _toConfirm.Command is PlayTaxLevy:
+                    return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
+                case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
             return Prompts.For(view, _names);
         }
@@ -486,21 +555,30 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>A Star System or a player to choose, with the command it leads to and how that play reads to confirm.</summary>
+        /// <summary>
+        /// A Star System or a player to choose, with the command it leads to and how that play reads to confirm, or the
+        /// targets still to choose after it.
+        /// </summary>
         private sealed class Target
         {
             public StarSystemId? System { get; }
             public PlayerId? Player { get; }
             public Command Command { get; }
             public string Label { get; }
+            public IReadOnlyList<Target> Then { get; }
 
-            private Target(StarSystemId? system, PlayerId? player, Command command, string label)
+            private Target(StarSystemId? system, PlayerId? player, Command command, string label, IReadOnlyList<Target> then = null)
             {
                 System = system;
                 Player = player;
                 Command = command;
                 Label = label;
+                Then = then;
             }
+
+            /// <summary>A Star System that leads on to choosing among <paramref name="then"/>.</summary>
+            public static Target Of(StarSystemId system, IReadOnlyList<Target> then) =>
+                new Target(system, null, null, null, then);
 
             /// <summary>A Star System read as <paramref name="verb"/> and its name, such as "Place in Draco".</summary>
             public static Target Of(StarSystemId system, Command command, string verb) =>
