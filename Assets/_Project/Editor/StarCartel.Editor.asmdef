@@ -4,6 +4,7 @@
     "references": [
         "Unity.TextMeshPro",
         "StarCartel.GameCore",
+        "StarCartel.Interaction",
         "StarCartel.Presentation",
         "Unity.InputSystem",
         "UnityEngine.UI"

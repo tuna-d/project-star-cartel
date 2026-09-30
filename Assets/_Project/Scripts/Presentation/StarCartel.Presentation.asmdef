@@ -3,6 +3,7 @@
     "rootNamespace": "StarCartel.Presentation",
     "references": [
         "StarCartel.GameCore",
+        "StarCartel.Interaction",
         "StarCartel.AI",
         "Unity.InputSystem",
         "Unity.TextMeshPro",

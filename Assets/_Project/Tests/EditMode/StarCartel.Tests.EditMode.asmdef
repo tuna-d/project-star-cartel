@@ -4,6 +4,7 @@
     "references": [
         "StarCartel.GameCore",
         "StarCartel.AI",
+        "StarCartel.Interaction",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "StarCartel.Presentation",
