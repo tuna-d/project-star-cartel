@@ -187,6 +187,19 @@ namespace StarCartel.GameCore
             _groups.Add(group);
         }
 
+        /// <summary>A table with the same Planet Groups, which changes independently of this one.</summary>
+        public Table Copy()
+        {
+            var copy = new Table();
+            foreach (var group in _groups)
+            {
+                var groupCopy = new Group(group.System) { SpaceStation = group.SpaceStation, OrbitalColony = group.OrbitalColony };
+                groupCopy.Cards.AddRange(group.Cards);
+                copy._groups.Add(groupCopy);
+            }
+            return copy;
+        }
+
         /// <summary>Every Planet on the table.</summary>
         public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
 

@@ -1,4 +1,5 @@
 using System.Linq;
+using NUnit.Framework;
 using StarCartel.GameCore;
 
 namespace StarCartel.Tests
@@ -95,6 +96,20 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
             GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue.InstanceId));
+            return game;
+        }
+
+        /// <summary>A two-player game P0 has won on their second turn with Complete Systems of Lyra, Phoenix and Draco.</summary>
+        public static Game GameWhereP0HasWon()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Phoenix, Phoenix, Draco, Draco);
+            foreach (var planet in new[] { Lyra, Lyra, Phoenix })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var planet in new[] { Phoenix, Draco, Draco })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            Assert.AreEqual(P0, game.Winner);
             return game;
         }
 
