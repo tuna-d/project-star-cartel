@@ -69,8 +69,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
-        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr" or "Choose a Star System for the
-        /// Phoenix / Orion Dual Planet you received"; null without a panel.
+        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr", "Player 2 raised shields against your
+        /// Bounty" or "Choose a Star System for the Phoenix / Orion Dual Planet you received"; null without a panel.
         /// </summary>
         public string PanelText { get; }
 
@@ -112,8 +112,17 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool CanConfirm { get; }
 
-        /// <summary>Whether the "Accept" button is enabled: the viewer is the target of an action and may let it take effect.</summary>
+        /// <summary>
+        /// Whether the "Accept" button is enabled: the viewer is to answer an action in a Shield Chain and may raise no
+        /// shields, letting the action take effect as its target or be cancelled as its player.
+        /// </summary>
         public bool CanAcceptAction { get; }
+
+        /// <summary>Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields.</summary>
+        public bool CanRaiseShields { get; }
+
+        /// <summary>The Shield Chain the viewer is to answer, as the shield prompt shows it; null outside one.</summary>
+        public ShieldPrompt ShieldPrompt { get; }
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
@@ -162,6 +171,8 @@ namespace StarCartel.Interaction
             bool canEndTurn,
             bool canConfirm,
             bool canAcceptAction,
+            bool canRaiseShields,
+            ShieldPrompt shieldPrompt,
             bool canCancel,
             string prompt,
             DecisionPanel panel,
@@ -189,6 +200,8 @@ namespace StarCartel.Interaction
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
+            CanRaiseShields = canRaiseShields;
+            ShieldPrompt = shieldPrompt;
             CanCancel = canCancel;
             Prompt = prompt;
             Panel = panel;
@@ -201,5 +214,28 @@ namespace StarCartel.Interaction
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];
+    }
+
+    /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
+    public sealed class ShieldPrompt
+    {
+        /// <summary>One line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is cancelled"; empty before anyone raised shields.</summary>
+        public IReadOnlyList<string> Chain { get; }
+
+        /// <summary>
+        /// Where the action stands if the viewer raises no shields, such as "The Bounty is cancelled unless you raise
+        /// shields." or, when they cannot raise any, "The Bounty takes effect."
+        /// </summary>
+        public string Status { get; }
+
+        /// <summary>Whether the action is cancelled as the chain stands.</summary>
+        public bool ActionIsCancelled { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        {
+            Chain = chain;
+            Status = status;
+            ActionIsCancelled = actionIsCancelled;
+        }
     }
 }

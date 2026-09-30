@@ -151,7 +151,7 @@ namespace StarCartel.Tests
             var shield = (ShieldDecision)session.Screen.View.PendingDecision;
             Assert.AreEqual(P2, shield.Action.Target);
             Assert.AreSame(lyra, shield.Action.Planet);
-            Assert.AreEqual("Player 1 played Spy Satellite on you", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Spy Satellite on you: they take your Lyra Planet", session.Screen.PanelText);
         }
 
         [Test]

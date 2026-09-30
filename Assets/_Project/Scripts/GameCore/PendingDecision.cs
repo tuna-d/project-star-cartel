@@ -64,15 +64,22 @@ namespace StarCartel.GameCore
         /// <summary>The Raise Shields played in this Shield Chain so far, in order.</summary>
         public IReadOnlyList<Card> Shields { get; }
 
+        /// <summary>The player who raised each of <see cref="Shields"/>: the target first, then the two in turn.</summary>
+        public IReadOnlyList<PlayerId> ShieldsRaisedBy => Shields.Select((_, i) => Answering(Action, i)).ToArray();
+
         /// <summary>Whether the last Raise Shields cancelled the action, so it stays cancelled if nobody answers.</summary>
         public bool ActionIsCancelled => Shields.Count % 2 == 1;
 
         public ShieldDecision(TargetedAction action, IReadOnlyList<Card> shields)
-            : base(shields.Count % 2 == 0 ? action.Target : action.Player)
+            : base(Answering(action, shields.Count))
         {
             Action = action;
             Shields = shields;
         }
+
+        /// <summary>Who answers <paramref name="action"/> after <paramref name="shieldCount"/> Raise Shields: the target after an even number, its player after an odd one.</summary>
+        private static PlayerId Answering(TargetedAction action, int shieldCount) =>
+            shieldCount % 2 == 0 ? action.Target : action.Player;
 
         public override string ToString() => $"Shield({Player},{Action},{string.Join(",", Shields.Select(c => c.InstanceId))})";
     }

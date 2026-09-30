@@ -187,6 +187,34 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ShieldChainReady_OpensWithActionsAgainstPlayersWhoCanRaiseShields()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+            Assert.AreEqual(3, screen.View.Tax(P0, StarSystemId.Draco));
+            var hand = screen.View.Hand.Select(c => c.Definition).ToList();
+            foreach (var action in new[] { ActionType.Bounty, ActionType.GalacticGala, ActionType.DoubleTax, ActionType.RaiseShields })
+                Assert.IsTrue(hand.Any(d => d.ActionType == action), action.ToString());
+            Assert.IsTrue(hand.Any(d => d.Kind == CardKind.RegionalTaxLevy));
+            Assert.AreEqual(8, screen.View.VaultValue(P1));
+            Assert.AreEqual(6, screen.View.VaultValue(P2));
+
+            session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Charge a player 5 Cr"));
+            session.SelectPlayer(P1);
+            session.Confirm();
+            session.PlaybackFinished();
+
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.IsTrue(session.Screen.CanRaiseShields);
+            Assert.AreEqual(2, session.Screen.View.Hand.Count(c => c.Definition.ActionType == ActionType.RaiseShields));
+        }
+
+        [Test]
         public void AddOnsAtStake_OpensOnAPaymentThatCanMoveASpaceStationToTheVault()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.AddOnsAtStake), openHands: true);

@@ -51,6 +51,7 @@ namespace StarCartel.Presentation
             screenRenderer.Confirmed += () => Act(_session.Confirm);
             screenRenderer.Cancelled += () => Act(_session.Cancel);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
+            screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
             screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);

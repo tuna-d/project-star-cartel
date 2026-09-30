@@ -296,7 +296,7 @@ namespace StarCartel.Tests
             session.ClickCard(IdOf(session, DoubleTax));
             session.Confirm();
             session.PlaybackFinished();
-            Assert.AreEqual("Player 1 played Regional Tax Levy on you: 6 Cr", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
 
             session.AcceptAction();
             session.PlaybackFinished();
