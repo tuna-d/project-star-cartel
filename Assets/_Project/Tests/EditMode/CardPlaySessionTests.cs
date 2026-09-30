@@ -67,11 +67,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void AnActionCardsMenu_OffersOnlyTheVaultForNow()
+        public void AnActionCardWithNothingToAimAt_OffersOnlyTheVault()
         {
-            var session = SessionWhereP0Holds(Bounty);
+            var session = SessionWhereP0Holds(SpySatellite);
 
-            session.SelectCard(IdOf(session, Bounty));
+            session.SelectCard(IdOf(session, SpySatellite));
 
             CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions);
         }

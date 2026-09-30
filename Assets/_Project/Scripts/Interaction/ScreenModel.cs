@@ -40,7 +40,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
-        /// Wildcard Planets on their Table that can move; during a discard, every card in hand.
+        /// Wildcard Planets on their Table that can move; during a discard, every card in hand; during a payment, the
+        /// cards of their Vault and Table they can pay with (not Rogue Planets).
         /// </summary>
         public IReadOnlyCollection<int> SelectableCards { get; }
 
@@ -53,13 +54,19 @@ namespace StarCartel.Interaction
         /// <summary>The Star Systems to choose from for the play being made; empty unless one is being chosen.</summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
 
-        /// <summary>The play waiting to be confirmed, such as "Place in Draco"; null unless one is.</summary>
+        /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
+        public IReadOnlyCollection<PlayerId> SelectablePlayers { get; }
+
+        /// <summary>The play waiting to be confirmed, such as "Place in Draco" or "Charge Player 2 5 Cr"; null unless one is.</summary>
         public string Confirmation { get; }
 
-        /// <summary>What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)"; null without a panel.</summary>
+        /// <summary>
+        /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
+        /// "Pay Player 1 5 Cr (3 Cr chosen)" or "Player 1 played Bounty on you: 5 Cr"; null without a panel.
+        /// </summary>
         public string PanelText { get; }
 
-        /// <summary>Instance ids of the cards chosen in the open decision panel (the cards to discard), in the order chosen.</summary>
+        /// <summary>Instance ids of the cards chosen in the open decision panel (to discard or to pay with), in the order chosen.</summary>
         public IReadOnlyList<int> ChosenCards { get; }
 
         /// <summary>Instance ids of the cards to highlight as the valid targets of a play being chosen.</summary>
@@ -68,8 +75,14 @@ namespace StarCartel.Interaction
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
-        /// <summary>Whether the confirm button is enabled: for the <see cref="Confirmation"/>, or "Discard" once the right number of cards is chosen.</summary>
+        /// <summary>
+        /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
+        /// cards is chosen, or "Pay" once the chosen cards are a payment GameCore accepts.
+        /// </summary>
         public bool CanConfirm { get; }
+
+        /// <summary>Whether the "Accept" button is enabled: the viewer is the target of an action and may let it take effect.</summary>
+        public bool CanAcceptAction { get; }
 
         /// <summary>Whether a play is in progress that the cancel button, or Escape, abandons.</summary>
         public bool CanCancel { get; }
@@ -105,11 +118,13 @@ namespace StarCartel.Interaction
             int? selectedCard,
             IReadOnlyList<string> playOptions,
             IReadOnlyCollection<StarSystemId> selectableSystems,
+            IReadOnlyCollection<PlayerId> selectablePlayers,
             string confirmation,
             IReadOnlyList<int> chosenCards,
             IReadOnlyCollection<int> highlightedCards,
             bool canEndTurn,
             bool canConfirm,
+            bool canAcceptAction,
             bool canCancel,
             string prompt,
             DecisionPanel panel,
@@ -127,11 +142,13 @@ namespace StarCartel.Interaction
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
             SelectableSystems = selectableSystems;
+            SelectablePlayers = selectablePlayers;
             Confirmation = confirmation;
             ChosenCards = chosenCards;
             HighlightedCards = highlightedCards;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
+            CanAcceptAction = canAcceptAction;
             CanCancel = canCancel;
             Prompt = prompt;
             Panel = panel;

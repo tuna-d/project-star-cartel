@@ -1,0 +1,224 @@
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    /// <summary>Playing Warp Jump, Bounty and Galactic Gala, and accepting an action played against you, through the <see cref="HotSeatSession"/>.</summary>
+    public class ActionSessionTests
+    {
+        private static HotSeatSession SessionWhereP0Holds(params CardDefinition[] cards) =>
+            HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);
+
+        /// <summary>A three-player session on P0's first turn, P0 holding <paramref name="cards"/>.</summary>
+        private static HotSeatSession ThreePlayerSessionWhereP0Holds(params CardDefinition[] cards) =>
+            HotSeatSession.Start(GameWhere(cards, new CardDefinition[0], new CardDefinition[0]), openHands: true);
+
+        private static int IdOf(HotSeatSession session, CardDefinition definition) =>
+            session.Screen.View.Hand.First(c => c.Definition == definition).InstanceId;
+
+        private static void Play(HotSeatSession session, CardDefinition card, string option)
+        {
+            session.SelectCard(IdOf(session, card));
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf(option));
+        }
+
+        [Test]
+        public void AWarpJumpsMenu_OffersPlayingIt()
+        {
+            var session = SessionWhereP0Holds(WarpJump);
+
+            session.SelectCard(IdOf(session, WarpJump));
+
+            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)", "Draw 2 cards" }, session.Screen.PlayOptions);
+        }
+
+        [Test]
+        public void PlayingWarpJump_DrawsTwoCardsAndUsesAPlay()
+        {
+            var session = SessionWhereP0Holds(WarpJump);
+            var handBefore = session.Screen.View.Hand.Count;
+            var id = IdOf(session, WarpJump);
+
+            Play(session, WarpJump, "Draw 2 cards");
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Rejection);
+            Assert.AreEqual(handBefore - 1 + CoreInfo.CardsDrawnByWarpJump, screen.View.Hand.Count);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            Assert.AreEqual(id, screen.EventsToPlay.OfType<ActionPlayed>().Single().Card.InstanceId);
+            Assert.AreEqual(CoreInfo.CardsDrawnByWarpJump, screen.EventsToPlay.OfType<CardsDrawn>().Single().Count);
+        }
+
+        [Test]
+        public void ABountysMenu_OffersChargingAPlayer()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+
+            session.SelectCard(IdOf(session, Bounty));
+
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Charge a player 5 Cr" }, session.Screen.PlayOptions);
+        }
+
+        [Test]
+        public void ChargingAPlayer_HighlightsEveryOpponentToChooseFrom()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(Bounty);
+
+            Play(session, Bounty, "Charge a player 5 Cr");
+
+            var screen = session.Screen;
+            CollectionAssert.AreEquivalent(new[] { P1, P2 }, screen.SelectablePlayers);
+            Assert.IsEmpty(screen.SelectableSystems);
+            Assert.IsEmpty(screen.PlayOptions);
+            Assert.IsEmpty(screen.SelectableCards);
+            Assert.AreEqual(IdOf(session, Bounty), screen.SelectedCard);
+            Assert.IsFalse(screen.CanConfirm);
+            Assert.IsTrue(screen.CanCancel);
+            StringAssert.Contains("choose a player", screen.Prompt);
+        }
+
+        [Test]
+        public void ChoosingAPlayer_AsksToConfirmTheBounty()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5 Cr");
+
+            session.SelectPlayer(P2);
+
+            var screen = session.Screen;
+            Assert.AreEqual("Charge Player 3 5 Cr", screen.Confirmation);
+            Assert.IsTrue(screen.CanConfirm);
+            Assert.IsEmpty(screen.SelectablePlayers);
+        }
+
+        [Test]
+        public void WithOneOpponent_ABountyGoesStraightToConfirming()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+
+            Play(session, Bounty, "Charge a player 5 Cr");
+
+            Assert.AreEqual("Charge Player 2 5 Cr", session.Screen.Confirmation);
+            Assert.IsEmpty(session.Screen.SelectablePlayers);
+        }
+
+        [Test]
+        public void ConfirmingABounty_PlaysItAgainstTheChosenPlayer()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5 Cr");
+            session.SelectPlayer(P2);
+
+            session.Confirm();
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Rejection);
+            var shield = (ShieldDecision)screen.View.PendingDecision;
+            Assert.AreEqual(P2, shield.Action.Target);
+            Assert.AreEqual(CoreInfo.BountyAmount, shield.Action.Amount);
+            Assert.AreEqual(P2, screen.Viewer);
+            Assert.IsNull(screen.SelectedCard);
+            Assert.IsNull(screen.Confirmation);
+        }
+
+        [Test]
+        public void SelectPlayer_IsIgnoredUnlessChoosingAPlayer_AndForPlayersNotOffered()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(Bounty);
+
+            session.SelectPlayer(P1);
+            Assert.IsNull(session.Screen.Confirmation);
+
+            Play(session, Bounty, "Charge a player 5 Cr");
+            session.SelectPlayer(P0);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.IsNotEmpty(session.Screen.SelectablePlayers);
+        }
+
+        [Test]
+        public void CancellingWhileChoosingAPlayer_PlaysNothing()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5 Cr");
+
+            session.Cancel();
+
+            var screen = session.Screen;
+            Assert.IsEmpty(screen.SelectablePlayers);
+            Assert.IsNull(screen.SelectedCard);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsTrue(screen.View.Hand.Any(c => c.Definition == Bounty));
+        }
+
+        [Test]
+        public void AGalacticGalasMenu_OffersChargingEveryOpponent()
+        {
+            var session = SessionWhereP0Holds(GalacticGala);
+
+            session.SelectCard(IdOf(session, GalacticGala));
+
+            CollectionAssert.AreEqual(new[] { "Put in Vault (2 Cr)", "Charge every opponent 2 Cr" }, session.Screen.PlayOptions);
+        }
+
+        [Test]
+        public void PlayingGalacticGala_AsksTheFirstOpponentFirst()
+        {
+            var session = ThreePlayerSessionWhereP0Holds(GalacticGala);
+
+            Play(session, GalacticGala, "Charge every opponent 2 Cr");
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Rejection);
+            Assert.AreEqual(P1, screen.Viewer);
+            Assert.AreEqual(P1, ((ShieldDecision)screen.View.PendingDecision).Action.Target);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+        }
+
+        [Test]
+        public void TheTargetOfAnAction_SeesWhatWasPlayedOnThem_AndCanAcceptIt()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5 Cr");
+            session.Confirm();
+            session.PlaybackFinished();
+
+            var screen = session.Screen;
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.AreEqual("Player 1 played Bounty on you: 5 Cr", screen.PanelText);
+            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.IsFalse(screen.CanEndTurn);
+            Assert.IsEmpty(screen.SelectableCards);
+        }
+
+        [Test]
+        public void AcceptAction_LetsTheActionTakeEffect()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5 Cr");
+            session.Confirm();
+            session.PlaybackFinished();
+
+            session.AcceptAction();
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Rejection);
+            Assert.IsNotEmpty(screen.EventsToPlay.OfType<ActionAccepted>());
+            Assert.IsFalse(screen.CanAcceptAction);
+        }
+
+        [Test]
+        public void AcceptAction_IsIgnoredWithoutAnActionToAnswer()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+
+            session.AcceptAction();
+
+            Assert.IsFalse(session.Screen.CanAcceptAction);
+            Assert.IsNull(session.Screen.Rejection);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+    }
+}

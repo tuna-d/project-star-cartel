@@ -12,8 +12,8 @@ namespace StarCartel.Presentation
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the play menu
-    /// and the bar for choosing a Star System, confirming a play or discarding; or, instead of all that, the Handoff
-    /// Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The areas are laid
+    /// and the bar for choosing a Star System or a player, confirming a play, discarding, paying or accepting an action;
+    /// or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The areas are laid
     /// out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
@@ -29,6 +29,9 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 52f;
         private const float BarHeight = 68f;
         private const float BarBottom = 350f;
+
+        /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
+        private const float LowBarBottom = 140f;
 
         [Header("Cards")]
         [SerializeField] private CardView cardPrefab;
@@ -68,8 +71,15 @@ namespace StarCartel.Presentation
         public event Action<int> PlayChosen;
 
         public event Action<StarSystemId> SystemChosen;
+
+        /// <summary>A player was chosen as the target of the play being made.</summary>
+        public event Action<PlayerId> PlayerChosen;
+
         public event Action Confirmed;
         public event Action Cancelled;
+
+        /// <summary>The target of an action let it take effect.</summary>
+        public event Action ActionAccepted;
 
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
@@ -100,7 +110,7 @@ namespace StarCartel.Presentation
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
             ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
-            ShowVault(view, screen.Viewer);
+            ShowVault(screen, view, screen.Viewer);
             ShowHand(screen, view);
             ShowOverlay(screen);
         }
@@ -164,7 +174,19 @@ namespace StarCartel.Presentation
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
                 Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
                 _opponentPanels[player] = panel.rectTransform;
-                if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, CardPalette.Accent);
+                if (screen.SelectablePlayers.Contains(player))
+                {
+                    Highlight(panel.gameObject, 4f, CardPalette.Accent);
+                    Clickable(panel, () => PlayerChosen?.Invoke(player));
+                }
+                else if (screen.SelectablePlayers.Count > 0)
+                {
+                    panel.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                }
+                else if (player == view.ActivePlayer)
+                {
+                    Highlight(panel.gameObject, 3f, CardPalette.Accent);
+                }
 
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
@@ -207,7 +229,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The viewer's Planet Groups side by side: a chip above the Planets and add-ons, stacked. Wildcard Planets that
-        /// can move are clickable, and so are the chips of the Star Systems to choose from.
+        /// can move are clickable, and so are the chips of the Star Systems to choose from and the cards to pay with.
         /// </summary>
         private void ShowTable(RectTransform area, string title, ScreenModel screen, PlayerView view, PlayerId owner)
         {
@@ -243,11 +265,12 @@ namespace StarCartel.Presentation
                     var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
                         TableCardScale, ClickFor(screen, cards[c]));
                     if (screen.SelectedCard == cards[c].InstanceId) Highlight(card.gameObject, 8f, CardPalette.Accent);
+                    else MarkForPayment(screen, card, cards[c]);
                 }
             }
         }
 
-        private void ShowVault(PlayerView view, PlayerId owner)
+        private void ShowVault(ScreenModel screen, PlayerView view, PlayerId owner)
         {
             Ui.Clear(vaultArea);
             var panel = Ui.Panel("Background", vaultArea, CardPalette.Surface, roundedSprite);
@@ -259,7 +282,18 @@ namespace StarCartel.Presentation
             var room = vaultArea.rect.width - 32f - cardWidth;
             var step = cards.Count > 1 ? Mathf.Min(cardWidth + 8f, room / (cards.Count - 1)) : 0f;
             for (var c = 0; c < cards.Count; c++)
-                AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, null);
+            {
+                var card = AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, ClickFor(screen, cards[c]));
+                MarkForPayment(screen, card, cards[c]);
+            }
+        }
+
+        /// <summary>While paying, tags a card of the Vault or Table chosen to pay with, and dims one that cannot pay (a Rogue Planet).</summary>
+        private void MarkForPayment(ScreenModel screen, CardView view, Card card)
+        {
+            if (screen.Panel != DecisionPanel.Payment) return;
+            if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY");
+            else if (!screen.SelectableCards.Contains(card.InstanceId)) view.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
         }
 
         /// <summary>
@@ -285,17 +319,17 @@ namespace StarCartel.Presentation
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
-                else if (chosen) DiscardTag(card.transform);
+                else if (chosen) Tag(card.transform, "DISCARD");
                 else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) card.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
             }
         }
 
-        /// <summary>Marks a card chosen to discard with a tag across it, which the card's own frame colour cannot hide.</summary>
-        private void DiscardTag(Transform card)
+        /// <summary>Marks a card chosen to discard or pay with a tag across it, which the card's own frame colour cannot hide.</summary>
+        private void Tag(Transform card, string text)
         {
-            var tag = Ui.Panel("DiscardTag", card, CardPalette.Action, roundedSprite);
+            var tag = Ui.Panel("Tag", card, CardPalette.Action, roundedSprite);
             Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
-            var label = Ui.Text("Label", tag.transform, headingFont, 22f, CardPalette.Background, TextAlignmentOptions.Center, "DISCARD");
+            var label = Ui.Text("Label", tag.transform, headingFont, 22f, CardPalette.Background, TextAlignmentOptions.Center, text);
             Ui.Stretch(label.rectTransform);
         }
 
@@ -383,9 +417,22 @@ namespace StarCartel.Presentation
                 var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
                 ShowBar("Choose a Star System", systems.Append(CancelButton()).ToArray());
             }
+            else if (screen.SelectablePlayers.Count > 0)
+            {
+                var players = screen.SelectablePlayers.OrderBy(p => p.Index).Select(p => PlayerButton(screen, p));
+                ShowBar("Choose a player", players.Append(CancelButton()).ToArray());
+            }
             else if (screen.Panel == DecisionPanel.Discard)
             {
                 ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+            }
+            else if (screen.Panel == DecisionPanel.Payment)
+            {
+                ShowBar(screen.PanelText, LowBarBottom, Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm));
+            }
+            else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
+            {
+                ShowBar(screen.PanelText, Primary("ACCEPT", () => ActionAccepted?.Invoke()));
             }
         }
 
@@ -422,7 +469,10 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
-        private void ShowBar(string text, params Button[] buttons)
+        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottom, buttons);
+
+        /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
+        private void ShowBar(string text, float bottom, params Button[] buttons)
         {
             var area = overlayArea.rect;
             var bar = Ui.Panel("Bar", overlayArea, CardPalette.Surface, roundedSprite);
@@ -433,7 +483,7 @@ namespace StarCartel.Presentation
             var labelWidth = label.GetPreferredValues(text).x + 8f;
             var widths = buttons.Select(b => ((RectTransform)b.transform).sizeDelta.x).ToList();
             var width = 24f + labelWidth + widths.Sum(w => Gap + w) + 12f;
-            Ui.Place(bar.rectTransform, Mathf.Max(8f, (area.width - width) / 2f), area.height - BarBottom - BarHeight, width, BarHeight);
+            Ui.Place(bar.rectTransform, Mathf.Max(8f, (area.width - width) / 2f), area.height - bottom - BarHeight, width, BarHeight);
             Ui.Place(label.rectTransform, 24f, 0f, labelWidth, BarHeight);
 
             var x = 24f + labelWidth + Gap;
@@ -470,6 +520,16 @@ namespace StarCartel.Presentation
             stripe.anchorMax = new Vector2(0f, 1f);
             stripe.offsetMin = Vector2.zero;
             stripe.offsetMax = new Vector2(8f, 0f);
+            return button;
+        }
+
+        /// <summary>A player to choose, by name.</summary>
+        private Button PlayerButton(ScreenModel screen, PlayerId player)
+        {
+            var name = screen.NameOf(player);
+            var button = Ui.Button(name, overlayArea, boldFont, 20f, name.ToUpperInvariant(),
+                CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => PlayerChosen?.Invoke(player));
+            ((RectTransform)button.transform).sizeDelta = new Vector2(160f, ButtonHeight);
             return button;
         }
 

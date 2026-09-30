@@ -123,6 +123,12 @@ namespace StarCartel.Presentation
                     return DrawInto(drawn.Player, drawn.Cards, drawn.Count);
                 case CardPlayedToVault toVault:
                     return Fly(toVault.Card, screenRenderer.HandOf(toVault.Player), screenRenderer.VaultOf(toVault.Player));
+                case ActionPlayed action:
+                    return Fly(action.Card, screenRenderer.HandOf(action.Player), screenRenderer.Piles);
+                case PaymentMade payment:
+                    return Tween.Together(payment.Cards.Select((card, i) => Tween.Sequence(
+                        Tween.Wait(i * Stagger, _clock),
+                        Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)))));
                 case PlanetPlaced placed:
                     return Fly(placed.Card, screenRenderer.HandOf(placed.Player), screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:
@@ -137,6 +143,14 @@ namespace StarCartel.Presentation
                     return null;
             }
         }
+
+        /// <summary>Where a card paid by <paramref name="payer"/> leaves from: their Table for a Planet, their Vault otherwise.</summary>
+        private RectTransform PaidFrom(PlayerId payer, Card card) =>
+            card.Definition.IsPlanet ? screenRenderer.TableOf(payer) : screenRenderer.VaultOf(payer);
+
+        /// <summary>Where a card paid to <paramref name="creditor"/> lands: their Table for a Planet, their Vault otherwise (add-ons included).</summary>
+        private RectTransform PaidTo(PlayerId creditor, Card card) =>
+            card.Definition.IsPlanet ? screenRenderer.TableOf(creditor) : screenRenderer.VaultOf(creditor);
 
         /// <summary>Cards flying from the draw pile into <paramref name="player"/>'s hand; card backs when the viewer may not see them.</summary>
         private IEnumerator DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
@@ -218,6 +232,7 @@ namespace StarCartel.Presentation
                 case CardPlayedToVault toVault: return new[] { toVault.Card };
                 case PlanetPlaced placed: return new[] { placed.Card };
                 case PlanetMoved moved: return new[] { moved.Card };
+                case PaymentMade payment: return payment.Cards;
                 default: return NoCards;
             }
         }
