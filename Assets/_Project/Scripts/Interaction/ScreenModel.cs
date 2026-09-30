@@ -49,7 +49,10 @@ namespace StarCartel.Interaction
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
-        /// <summary>The play menu of <see cref="SelectedCard"/>, one label per way to play it; empty while no menu is open.</summary>
+        /// <summary>
+        /// The play menu of <see cref="SelectedCard"/>, one label per way to play it, putting it in the Vault first when
+        /// it can go there; empty while no menu is open.
+        /// </summary>
         public IReadOnlyList<string> PlayOptions { get; }
 
         /// <summary>

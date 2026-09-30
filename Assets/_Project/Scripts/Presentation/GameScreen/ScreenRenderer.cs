@@ -15,7 +15,8 @@ namespace StarCartel.Presentation
     /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
     /// confirming a play, discarding, paying or placing received Planets, or the shield prompt, or once the game is won
     /// the winner screen; or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules
-    /// and reports clicks through its events. The areas are laid out by Star Cartel → Build Game Scene.
+    /// and reports clicks through its events. While auto-play is on, a badge over everything says so. The areas are laid
+    /// out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -109,16 +110,18 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
         private PlayerId _viewer;
 
-        public void Render(ScreenModel screen)
+        /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
+        public void Render(ScreenModel screen, bool autoPlaying)
         {
             zoom.EndHover();
             Ui.Clear(handoffArea);
-            if (screen.ShowsHandoffScreen)
-            {
-                ShowHandoff(screen);
-                return;
-            }
+            if (screen.ShowsHandoffScreen) ShowHandoff(screen);
+            else ShowGame(screen);
+            if (autoPlaying) ShowAutoPlayBadge();
+        }
 
+        private void ShowGame(ScreenModel screen)
+        {
             var view = screen.View;
             if (view == null) return;
 
@@ -130,6 +133,18 @@ namespace StarCartel.Presentation
             ShowVault(screen, view, screen.Viewer);
             ShowHand(screen, view);
             ShowOverlay(screen);
+        }
+
+        /// <summary>A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.</summary>
+        private void ShowAutoPlayBadge()
+        {
+            const float width = 300f;
+            var badge = Ui.Panel("Auto-play", handoffArea, CardPalette.Accent, roundedSprite);
+            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f, 2f, width, 30f);
+            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center,
+                "AUTO-PLAY ON · A TO STOP");
+            label.raycastTarget = false;
+            Ui.Stretch(label.rectTransform);
         }
 
         /// <summary>

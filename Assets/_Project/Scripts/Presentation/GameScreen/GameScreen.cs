@@ -1,4 +1,5 @@
 using System;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,6 +17,13 @@ namespace StarCartel.Presentation
     /// <see cref="GameSetup"/>, forwards the player's input to it as intents, hands every new <see cref="ScreenModel"/>
     /// to the <see cref="ScreenRenderer"/> and has the <see cref="EventPlayer"/> play its events, reporting back when
     /// they are played. From the winner screen it plays the same setup again or returns to the main menu.
+    /// <para>
+    /// With auto-play on (a developer toggle, from the menu or the auto-play action) an <see cref="AutoPlayer"/> makes an
+    /// intent every <see cref="autoPlayInterval"/> seconds while no events play, for whoever a decision waits on, and a
+    /// while after a win it plays again, so it can run unattended for as long as wanted; so does a game that has run out
+    /// of cards, with a warning. A move GameCore refuses, an intent the session ignores or a screen auto-play finds
+    /// nothing to do on is logged as an error and turns auto-play off.
+    /// </para>
     /// </summary>
     public sealed class GameScreen : MonoBehaviour
     {
@@ -28,6 +36,14 @@ namespace StarCartel.Presentation
         [SerializeField, ScenarioName] private string scenario = "";
         [Tooltip("Never show the Handoff Screen: the screen follows whoever a decision waits on, hands open.")]
         [SerializeField] private bool openHands;
+        [Tooltip("Make random legal moves for every player, through the same clicks, animations and Handoff Screen.")]
+        [SerializeField] private bool autoPlay;
+
+        [Header("Auto-play")]
+        [Tooltip("Seconds between auto-play's intents.")]
+        [SerializeField, Range(0f, 2f)] private float autoPlayInterval = 0.3f;
+        [Tooltip("Seconds the winner screen shows before auto-play starts the next game.")]
+        [SerializeField, Range(0f, 10f)] private float autoPlayRestartDelay = 3f;
 
         [Header("Scene")]
         [SerializeField] private ScreenRenderer screenRenderer;
@@ -37,15 +53,26 @@ namespace StarCartel.Presentation
         [Header("Input")]
         [Tooltip("Plays the events playing faster; pressed again, skips them.")]
         [SerializeField] private InputAction speedUp = new InputAction("Speed up", InputActionType.Button, "<Keyboard>/space");
+        [Tooltip("Turns auto-play on or off.")]
+        [SerializeField] private InputAction toggleAutoPlay = new InputAction("Toggle auto-play", InputActionType.Button, "<Keyboard>/a");
 
         private GameSetup _setup;
         private HotSeatSession _session;
         private Vector2Int _drawnForScreenSize;
+        private AutoPlayer _autoPlayer;
+        private bool _autoPlaying;
+
+        /// <summary>When auto-play makes its next intent, or plays again from the winner screen, in unscaled seconds.</summary>
+        private float _nextAutoPlay;
 
         private void Start()
         {
             _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
+            var autoPlaySeed = GameLaunch.RandomSeed();
+            Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
+            _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
+            _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
@@ -63,19 +90,27 @@ namespace StarCartel.Presentation
             Show();
         }
 
-        private void OnEnable() => speedUp.Enable();
+        private void OnEnable()
+        {
+            speedUp.Enable();
+            toggleAutoPlay.Enable();
+        }
 
-        private void OnDisable() => speedUp.Disable();
+        private void OnDisable()
+        {
+            speedUp.Disable();
+            toggleAutoPlay.Disable();
+        }
 
         private GameSetup SetupFromDeveloperSettings()
         {
             if (!string.IsNullOrEmpty(scenario))
             {
                 var named = Scenarios.Find(scenario);
-                if (named != null) return new GameSetup(named, openHands: openHands);
+                if (named != null) return new GameSetup(named, openHands: openHands, autoPlay: autoPlay);
                 Debug.LogWarning($"[Star Cartel] No scenario is called \"{scenario}\"; starting a shuffled game instead.");
             }
-            return new GameSetup(playerCount, seed: randomSeed ? (ulong?)null : (ulong)seed, openHands: openHands);
+            return new GameSetup(playerCount, seed: randomSeed ? (ulong?)null : (ulong)seed, openHands: openHands, autoPlay: autoPlay);
         }
 
         private static HotSeatSession StartSession(GameSetup setup)
@@ -100,12 +135,19 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Speeds up the events playing on the speed-up action (Space), cancels the play in progress on the UI Cancel
-        /// action (Escape), and redraws when the window is resized, since the layout depends on the canvas size.
+        /// Turns auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space),
+        /// cancels the play in progress on the UI Cancel action (Escape), makes auto-play's next move when it is due, and
+        /// redraws when the window is resized, since the layout depends on the canvas size.
         /// </summary>
         private void Update()
         {
             if (_session == null) return;
+            if (toggleAutoPlay.WasPressedThisFrame())
+            {
+                _autoPlaying = !_autoPlaying;
+                Debug.Log($"[Star Cartel] Auto-play {(_autoPlaying ? "on" : "off")}.");
+                if (!eventPlayer.IsPlaying) Show();
+            }
             if (eventPlayer.IsPlaying)
             {
                 if (speedUp.WasPressedThisFrame())
@@ -119,7 +161,38 @@ namespace StarCartel.Presentation
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
             if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
                 Act(_session.Cancel);
+            else if (_autoPlaying && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
+        }
+
+        /// <summary>
+        /// Auto-play's next move: plays again from the winner screen or a game that ran out of cards, and otherwise one
+        /// intent. Turns auto-play off with an error when it finds nothing to do, the session ignores its intent or GameCore
+        /// refuses its move, which would mean the UI is stuck or broken.
+        /// </summary>
+        private void AutoPlay()
+        {
+            var before = _session.Screen;
+            var outOfCards = AutoPlayer.RanOutOfCards(before);
+            if (before.WinnerScreen != null || outOfCards)
+            {
+                if (outOfCards)
+                    Debug.LogWarning("[Star Cartel] The game ran out of cards: every card is on a Table or in a Vault. Auto-play starts a new one.");
+                PlayAgain();
+                return;
+            }
+
+            var acted = false;
+            Act(() => acted = _autoPlayer.Step(_session));
+            var after = _session.Screen;
+            var problem = !acted ? $"auto-play found nothing to do; prompt \"{after.Prompt}\""
+                : ReferenceEquals(before, after) ? $"the session ignored auto-play's intent; prompt \"{after.Prompt}\""
+                : after.Rejection != null && before.Rejection == null ? $"GameCore refused auto-play's move: {after.Rejection}"
+                : null;
+            if (problem == null) return;
+            Debug.LogError($"[Star Cartel] Auto-play stopped: {problem}");
+            _autoPlaying = false;
+            Show();
         }
 
         /// <summary>Passes an intent to the session and shows the outcome; nothing while events play, which the session would ignore anyway.</summary>
@@ -138,7 +211,9 @@ namespace StarCartel.Presentation
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
-            screenRenderer.Render(screen);
+            screenRenderer.Render(screen, _autoPlaying);
+            // Auto-play waits a moment on each new screen, and longer on the winner screen.
+            _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             if (screen.InputLocked && !eventPlayer.IsPlaying)
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), OnPlaybackFinished);
         }
