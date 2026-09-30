@@ -7,7 +7,7 @@ namespace StarCartel.GameCore
     {
         /// <summary>
         /// This event as <paramref name="viewer"/> may see it: itself, unless it reveals cards in another player's hand,
-        /// in which case a copy without them.
+        /// in which case a copy without them. Every event that carries cards from a hand that stay hidden must override it.
         /// </summary>
         public virtual GameEvent SeenBy(PlayerId viewer) => this;
     }

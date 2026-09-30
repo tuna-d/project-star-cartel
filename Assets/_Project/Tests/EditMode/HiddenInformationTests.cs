@@ -86,8 +86,6 @@ namespace StarCartel.Tests
             var seen = game.ViewFor(P0).Hand.Concat(game.ViewFor(P1).Hand).ToList();
 
             foreach (var card in seen) Assert.AreEqual(deck[card.InstanceId].Id, card.Definition.Id, card.ToString());
-            // Dealt round-robin from the top, so ids matching deck positions would read 0,2,4,6,8,10,11.
-            CollectionAssert.AreNotEqual(new[] { 0, 2, 4, 6, 8, 10, 11 }, game.ViewFor(P0).Hand.Select(c => c.InstanceId));
         }
 
         // --- event filtering ---

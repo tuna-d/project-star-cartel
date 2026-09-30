@@ -118,7 +118,7 @@ _Avoid_: Pass Go
 
 **Player View**:
 What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw and discard pile sizes; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
-_Avoid_: Game state (for what a player sees), snapshot
+_Avoid_: Game state (for what a player sees)
 
 **Event filtering**:
 Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
