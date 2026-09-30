@@ -106,6 +106,10 @@ _Avoid_: It's My Birthday, Galactic Celebration
 An action that cancels an action played against you; it can itself be cancelled by another Raise Shields.
 _Avoid_: Just Say No, Shields Down
 
+**Shield Chain**:
+The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. An action against every opponent gets a separate chain for each target.
+_Avoid_: Just Say No chain, counter-chain
+
 **Warp Jump**:
 An action that draws two cards.
 _Avoid_: Pass Go

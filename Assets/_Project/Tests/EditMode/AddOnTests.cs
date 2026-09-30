@@ -246,7 +246,7 @@ namespace StarCartel.Tests
                 GameAssert.Accepted(game, AddOn(game, OrbitalColony, StarSystemId.Draco));
             }
             GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlayAction(P1, InHand(game, P1, GalacticGala).InstanceId));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P1, InHand(game, P1, GalacticGala).InstanceId));
             return game;
         }
 
@@ -345,7 +345,7 @@ namespace StarCartel.Tests
             Place(game, P0, Lyra, StarSystemId.Lyra);
             GameAssert.Accepted(game, AddOn(game, SpaceStation, StarSystemId.Lyra));
             GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlayAction(P1, InHand(game, P1, GalacticGala).InstanceId));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P1, InHand(game, P1, GalacticGala).InstanceId));
             var groups = game.ViewFor(P0).Tables[P0];
 
             var events = GameAssert.Accepted(game, Pay(groups[0].Cards[0], groups[1].Cards[0])).Events;

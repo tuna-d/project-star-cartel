@@ -42,7 +42,7 @@ namespace StarCartel.Tests
         }
 
         private static GameResult PlayBounty(Game game, PlayerId target) =>
-            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, target));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, target));
 
         /// <summary>The card of <paramref name="definition"/> in the player's Vault or on their table.</summary>
         private static Card Owned(Game game, PlayerId player, CardDefinition definition, int skip = 0)
@@ -66,11 +66,13 @@ namespace StarCartel.Tests
             var game = BountyReady(Money5);
             var bounty = InHand(game, P0, Bounty);
 
-            var events = GameAssert.Accepted(game, new PlayAction(P0, bounty.InstanceId, P1)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, bounty.InstanceId, P1)).Events;
 
-            Assert.AreEqual(2, events.Count);
+            Assert.AreEqual(4, events.Count);
             Assert.AreSame(bounty, ((ActionPlayed)events[0]).Card);
-            var required = (PaymentRequired)events[1];
+            Assert.IsInstanceOf<ShieldDecisionRequired>(events[1]);
+            Assert.IsInstanceOf<ActionAccepted>(events[2]);
+            var required = (PaymentRequired)events[3];
             Assert.AreEqual(P1, required.Payer);
             Assert.AreEqual(P0, required.Creditor);
             Assert.AreEqual(CoreInfo.BountyAmount, required.Amount);
@@ -301,7 +303,7 @@ namespace StarCartel.Tests
             OpponentsPrepare(game, new[] { Money2 }, new[] { Money3 });
             var gala = InHand(game, P0, GalacticGala);
 
-            var events = GameAssert.Accepted(game, new PlayAction(P0, gala.InstanceId)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, gala.InstanceId)).Events;
 
             Assert.AreSame(gala, ((ActionPlayed)events[0]).Card);
             var first = (PaymentRequired)events.Last();
@@ -313,7 +315,8 @@ namespace StarCartel.Tests
             var afterP1 = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, Money2))).Events;
 
             Assert.IsInstanceOf<PaymentMade>(afterP1[0]);
-            var second = (PaymentRequired)afterP1[1];
+            Assert.AreEqual(P2, ((ShieldDecisionRequired)afterP1[1]).Player);
+            var second = (PaymentRequired)GameAssert.Unshielded(game).Events.Last();
             Assert.AreEqual(P2, second.Payer);
             Assert.AreEqual(P0, second.Creditor);
             Assert.AreEqual(CoreInfo.GalacticGalaAmount, second.Amount);
@@ -332,12 +335,13 @@ namespace StarCartel.Tests
             var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new[] { Money2 });
             OpponentsPrepare(game, new CardDefinition[0], new[] { Money2 });
 
-            var events = GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
 
             var skipped = events.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, skipped.Payer);
             CollectionAssert.IsEmpty(skipped.Cards);
-            Assert.AreEqual(P2, ((PaymentRequired)events.Last()).Payer);
+            Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
+            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.Unshielded(game).Events.Last()).Payer);
             Assert.AreEqual(P2, game.PendingDecision.Player);
         }
 
@@ -399,7 +403,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { CygnusLyra }, new[] { Money2 });
             OpponentsPrepare(game, new[] { CygnusLyra }, new[] { Money2 });
-            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
             var dual = Owned(game, P1, CygnusLyra);
             GameAssert.Accepted(game, Pay(P1, dual));
             Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
@@ -407,7 +411,7 @@ namespace StarCartel.Tests
             var events = GameAssert.Accepted(game, new PlaceReceivedPlanets(P0,
                 new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Lyra })).Events;
 
-            Assert.AreEqual(P2, ((PaymentRequired)events.Last()).Payer);
+            Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
             Assert.AreEqual(P2, game.PendingDecision.Player);
         }
 

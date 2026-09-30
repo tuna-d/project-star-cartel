@@ -132,6 +132,24 @@ namespace StarCartel.GameCore
         public PayDebt(PlayerId player, IReadOnlyList<int> cardIds) : base(player) => CardIds = cardIds;
     }
 
+    /// <summary>
+    /// Answer to a <see cref="ShieldDecision"/>: plays a Raise Shields from the hand to cancel the action, or to restore
+    /// it when answering the target's Raise Shields. The card goes to the discard pile. It uses one of the turn's plays
+    /// only when the active player plays it.
+    /// </summary>
+    public sealed class PlayRaiseShields : Command
+    {
+        public int CardId { get; }
+
+        public PlayRaiseShields(PlayerId player, int cardId) : base(player) => CardId = cardId;
+    }
+
+    /// <summary>Answer to a <see cref="ShieldDecision"/>: plays no Raise Shields, which ends the chain.</summary>
+    public sealed class DeclineShields : Command
+    {
+        public DeclineShields(PlayerId player) : base(player) { }
+    }
+
     /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Wildcard Planet, keyed by instance id.</summary>
     public sealed class PlaceReceivedPlanets : Command
     {

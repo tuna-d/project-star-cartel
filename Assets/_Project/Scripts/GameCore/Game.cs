@@ -18,22 +18,8 @@ namespace StarCartel.GameCore
         private readonly List<Table> _tables = new List<Table>();
         private int _playsThisTurn;
 
-        /// <summary>Debts of the action being resolved that are still to be collected, in order.</summary>
-        private readonly Queue<Debt> _debtsToCollect = new Queue<Debt>();
-
-        private readonly struct Debt
-        {
-            public readonly PlayerId Payer;
-            public readonly PlayerId Creditor;
-            public readonly int Amount;
-
-            public Debt(PlayerId payer, PlayerId creditor, int amount)
-            {
-                Payer = payer;
-                Creditor = creditor;
-                Amount = amount;
-            }
-        }
+        /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
+        private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
 
         /// <summary>
         /// Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to
@@ -132,6 +118,8 @@ namespace StarCartel.GameCore
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
                 case PlaceAddOn place: return ExecutePlaceAddOn(place);
+                case PlayRaiseShields raise: return ExecuteRaiseShields(raise);
+                case DeclineShields decline: return ExecuteDeclineShields(decline);
                 case PayDebt pay: return ExecutePayDebt(pay);
                 case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
@@ -260,13 +248,13 @@ namespace StarCartel.GameCore
                     Draw(command.Player, CoreInfo.CardsDrawnByWarpJump, events);
                     break;
                 case ActionType.Bounty:
-                    _debtsToCollect.Enqueue(new Debt(command.Target.Value, command.Player, CoreInfo.BountyAmount));
-                    CollectNextDebt(events);
+                    _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, command.Target.Value, card, CoreInfo.BountyAmount));
+                    ContinueResolving(events);
                     break;
                 case ActionType.GalacticGala:
                     foreach (var payer in OpponentsInSeatOrder(command.Player))
-                        _debtsToCollect.Enqueue(new Debt(payer, command.Player, CoreInfo.GalacticGalaAmount));
-                    CollectNextDebt(events);
+                        _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, card, CoreInfo.GalacticGalaAmount));
+                    ContinueResolving(events);
                     break;
             }
             return GameResult.Accept(events);
@@ -289,6 +277,8 @@ namespace StarCartel.GameCore
                     return GameResult.Reject($"{card} must be played naming the Planets it moves.");
                 case ActionType.SystemInvasion:
                     return GameResult.Reject($"{card} must be played naming the Complete System it takes.");
+                case ActionType.RaiseShields:
+                    return GameResult.Reject($"{card} can only be played in answer to an action played against you.");
                 default:
                     return GameResult.Reject($"{card} cannot be played as an action.");
             }
@@ -339,10 +329,11 @@ namespace StarCartel.GameCore
 
             var amount = tax;
             foreach (var _ in doubleTaxes) amount *= 2;
-            foreach (var payer in payers) _debtsToCollect.Enqueue(new Debt(payer, command.Player, amount));
+            foreach (var payer in payers)
+                _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, levy, amount, doubleTaxes));
 
             var events = new List<GameEvent> { new TaxLevied(command.Player, levy, doubleTaxes, command.System, amount) };
-            CollectNextDebt(events);
+            ContinueResolving(events);
             return GameResult.Accept(events);
         }
 
@@ -432,17 +423,7 @@ namespace StarCartel.GameCore
             rejection = CheckOpponentsMovablePlanet(command.Player, command.PlanetId, out var victim, out var planet);
             if (rejection != null) return rejection;
 
-            PlayToDiscardPile(command.Player, card);
-            var from = _tables[victim.Index].SystemOf(planet);
-            var events = new List<GameEvent>
-            {
-                new ActionPlayed(command.Player, card),
-                new PlanetStolen(command.Player, victim, planet, from),
-            };
-            RemoveFromTable(victim, planet, events);
-            HandOver(command.Player, planet, from);
-            ContinueResolving(events);
-            return GameResult.Accept(events);
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, victim, card, planet));
         }
 
         private GameResult ExecutePlayPlanetSwap(PlayPlanetSwap command)
@@ -455,20 +436,7 @@ namespace StarCartel.GameCore
             rejection = CheckOpponentsMovablePlanet(command.Player, command.TakenPlanetId, out var opponent, out var taken);
             if (rejection != null) return rejection;
 
-            PlayToDiscardPile(command.Player, card);
-            var givenFrom = _tables[command.Player.Index].SystemOf(given);
-            var takenFrom = _tables[opponent.Index].SystemOf(taken);
-            var events = new List<GameEvent>
-            {
-                new ActionPlayed(command.Player, card),
-                new PlanetsSwapped(command.Player, opponent, given, givenFrom, taken, takenFrom),
-            };
-            RemoveFromTable(command.Player, given, events);
-            RemoveFromTable(opponent, taken, events);
-            HandOver(command.Player, taken, takenFrom);
-            HandOver(opponent, given, givenFrom);
-            ContinueResolving(events);
-            return GameResult.Accept(events);
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, opponent, card, taken, given));
         }
 
         private GameResult ExecutePlaySystemInvasion(PlaySystemInvasion command)
@@ -480,14 +448,115 @@ namespace StarCartel.GameCore
             if (rejection != null) return rejection;
             if (!_tables[victim.Index].IsInCompleteSystem(planet)) return GameResult.Reject($"{planet} is not in a Complete System.");
 
-            PlayToDiscardPile(command.Player, card);
-            var completeSystem = _tables[victim.Index].TakeCompleteSystem(planet);
-            _tables[command.Player.Index].AddCompleteSystem(completeSystem);
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, victim, card, planet));
+        }
+
+        /// <summary>Plays the card of an action against one player and asks them for a <see cref="ShieldDecision"/>.</summary>
+        private GameResult PlayAgainst(TargetedAction action)
+        {
+            PlayToDiscardPile(action.Player, action.Card);
+            _actionsToResolve.Enqueue(action);
+            var events = new List<GameEvent> { new ActionPlayed(action.Player, action.Card) };
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecuteRaiseShields(PlayRaiseShields command)
+        {
+            if (!(PendingDecision is ShieldDecision decision)) return GameResult.Reject("No action is waiting for Raise Shields.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            var card = _hands[command.Player.Index].FirstOrDefault(c => c.InstanceId == command.CardId);
+            if (card == null) return GameResult.Reject($"Card {command.CardId} is not in your hand.");
+            if (card.Definition.ActionType != ActionType.RaiseShields) return GameResult.Reject($"{card} is not a Raise Shields.");
+
+            // Answering on someone else's turn uses no play; answering in a chain on your own turn does.
+            if (command.Player != ActivePlayer)
+            {
+                _hands[command.Player.Index].Remove(card);
+                _discardPile.Add(card);
+            }
+            else if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
+            {
+                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
+            }
+            else
+            {
+                PlayToDiscardPile(command.Player, card);
+            }
+
+            var next = new ShieldDecision(decision.Action, decision.Shields.Append(card).ToArray());
+            PendingDecision = next;
             return GameResult.Accept(new GameEvent[]
             {
-                new ActionPlayed(command.Player, card),
-                new SystemInvaded(command.Player, victim, completeSystem),
+                new ShieldsRaised(command.Player, card, decision.Action),
+                new ShieldDecisionRequired(next.Player, next.Action),
             });
+        }
+
+        private GameResult ExecuteDeclineShields(DeclineShields command)
+        {
+            if (!(PendingDecision is ShieldDecision decision)) return GameResult.Reject("No action is waiting for Raise Shields.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+
+            PendingDecision = null;
+            var events = new List<GameEvent>();
+            if (decision.ActionIsCancelled)
+            {
+                events.Add(new ActionCancelled(decision.Action, decision.Shields));
+                ContinueResolving(events);
+            }
+            else
+            {
+                events.Add(new ActionAccepted(decision.Action, decision.Shields));
+                TakeEffect(decision.Action, events);
+            }
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>Carries out an action its target accepted, then carries on resolving (see <see cref="ContinueResolving"/>).</summary>
+        private void TakeEffect(TargetedAction action, List<GameEvent> events)
+        {
+            var target = action.Target;
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.SpySatellite:
+                {
+                    var from = _tables[target.Index].SystemOf(action.Planet);
+                    events.Add(new PlanetStolen(action.Player, target, action.Planet, from));
+                    RemoveFromTable(target, action.Planet, events);
+                    HandOver(action.Player, action.Planet, from);
+                    break;
+                }
+                case ActionType.PlanetSwap:
+                {
+                    var givenFrom = _tables[action.Player.Index].SystemOf(action.GivenPlanet);
+                    var takenFrom = _tables[target.Index].SystemOf(action.Planet);
+                    events.Add(new PlanetsSwapped(action.Player, target, action.GivenPlanet, givenFrom, action.Planet, takenFrom));
+                    RemoveFromTable(action.Player, action.GivenPlanet, events);
+                    RemoveFromTable(target, action.Planet, events);
+                    HandOver(action.Player, action.Planet, takenFrom);
+                    HandOver(target, action.GivenPlanet, givenFrom);
+                    break;
+                }
+                case ActionType.SystemInvasion:
+                {
+                    var completeSystem = _tables[target.Index].TakeCompleteSystem(action.Planet);
+                    _tables[action.Player.Index].AddCompleteSystem(completeSystem);
+                    events.Add(new SystemInvaded(action.Player, target, completeSystem));
+                    break;
+                }
+                default:
+                    // Bounty, Galactic Gala and Tax Levies demand Crystals; a payer with nothing payable pays nothing.
+                    if (PayableCards(target).Count > 0)
+                    {
+                        PendingDecision = new PaymentDecision(target, action.Player, action.Amount);
+                        events.Add(new PaymentRequired(target, action.Player, action.Amount));
+                        return;
+                    }
+                    events.Add(new PaymentMade(target, action.Player, new Card[0]));
+                    break;
+            }
+            ContinueResolving(events);
         }
 
         /// <summary>
@@ -536,8 +605,9 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Carries on resolving the card being played: opens a <see cref="PlacementDecision"/> for the next player who
-        /// received Wildcard Planets, otherwise collects the next debt. Once someone has won, nobody is left to ask, so
-        /// received Wildcard Planets stay in the Star System they came from and the game ends with no decision open.
+        /// received Wildcard Planets, otherwise a <see cref="ShieldDecision"/> for the action's next target. Once someone
+        /// has won, nobody is left to ask, so received Wildcard Planets stay in the Star System they came from, the
+        /// remaining targets are spared and the game ends with no decision open.
         /// </summary>
         private void ContinueResolving(List<GameEvent> events)
         {
@@ -555,7 +625,12 @@ namespace StarCartel.GameCore
                 events.Add(new PlacementRequired(receiver, cards));
                 return;
             }
-            CollectNextDebt(events);
+            if (AnyoneHasWon()) _actionsToResolve.Clear();
+            if (_actionsToResolve.Count == 0) return;
+
+            var decision = new ShieldDecision(_actionsToResolve.Dequeue(), new Card[0]);
+            PendingDecision = decision;
+            events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
         }
 
         /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
@@ -588,27 +663,6 @@ namespace StarCartel.GameCore
             _vaults[player.Index].AddRange(addOns);
             events.Add(new AddOnsMovedToVault(player, system, addOns));
             return system;
-        }
-
-        /// <summary>
-        /// Opens a <see cref="PaymentDecision"/> for the next debt still to be collected. A payer with nothing payable
-        /// pays nothing and is skipped. Stops collecting once someone has won, since the game is then over.
-        /// </summary>
-        private void CollectNextDebt(List<GameEvent> events)
-        {
-            while (_debtsToCollect.Count > 0 && !AnyoneHasWon())
-            {
-                var debt = _debtsToCollect.Dequeue();
-                if (PayableCards(debt.Payer).Count == 0)
-                {
-                    events.Add(new PaymentMade(debt.Payer, debt.Creditor, new Card[0]));
-                    continue;
-                }
-                PendingDecision = new PaymentDecision(debt.Payer, debt.Creditor, debt.Amount);
-                events.Add(new PaymentRequired(debt.Payer, debt.Creditor, debt.Amount));
-                return;
-            }
-            _debtsToCollect.Clear();
         }
 
         private GameResult ExecutePlacePlanet(PlacePlanet command)

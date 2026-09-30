@@ -87,7 +87,10 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>An action card was played for its effect and went to the discard pile. The events of its effect follow.</summary>
+    /// <summary>
+    /// An action card was played for its effect and went to the discard pile. The events of its effect follow; for an
+    /// action played against other players, a <see cref="ShieldDecisionRequired"/> comes first.
+    /// </summary>
     public sealed class ActionPlayed : GameEvent
     {
         public PlayerId Player { get; }
@@ -102,7 +105,8 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// A Tax Levy was played, with any Double Tax, and went to the discard pile: it charges <see cref="Amount"/> Crystals,
-    /// the Tax of <see cref="System"/> doubled for each Double Tax. The payments follow.
+    /// the Tax of <see cref="System"/> doubled for each Double Tax. Each target's <see cref="ShieldDecisionRequired"/>
+    /// and payment follow, target by target.
     /// </summary>
     public sealed class TaxLevied : GameEvent
     {
@@ -152,6 +156,63 @@ namespace StarCartel.GameCore
             Payer = payer;
             Creditor = creditor;
             Cards = cards;
+        }
+    }
+
+    /// <summary><see cref="Player"/> may answer <see cref="Action"/> with a Raise Shields; a <see cref="ShieldDecision"/> is now pending.</summary>
+    public sealed class ShieldDecisionRequired : GameEvent
+    {
+        public PlayerId Player { get; }
+        public TargetedAction Action { get; }
+
+        public ShieldDecisionRequired(PlayerId player, TargetedAction action)
+        {
+            Player = player;
+            Action = action;
+        }
+    }
+
+    /// <summary><see cref="Player"/> played the Raise Shields <see cref="Card"/> against <see cref="Action"/>, or against the target's Raise Shields.</summary>
+    public sealed class ShieldsRaised : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Card { get; }
+        public TargetedAction Action { get; }
+
+        public ShieldsRaised(PlayerId player, Card card, TargetedAction action)
+        {
+            Player = player;
+            Card = card;
+            Action = action;
+        }
+    }
+
+    /// <summary>
+    /// The target let <see cref="Action"/> through, after the Raise Shields chain <see cref="Shields"/> (empty when
+    /// nobody raised any). The events of its effect follow.
+    /// </summary>
+    public sealed class ActionAccepted : GameEvent
+    {
+        public TargetedAction Action { get; }
+        public IReadOnlyList<Card> Shields { get; }
+
+        public ActionAccepted(TargetedAction action, IReadOnlyList<Card> shields)
+        {
+            Action = action;
+            Shields = shields;
+        }
+    }
+
+    /// <summary><see cref="Action"/> was cancelled for its target by the Raise Shields chain <see cref="Shields"/>, with any Double Tax.</summary>
+    public sealed class ActionCancelled : GameEvent
+    {
+        public TargetedAction Action { get; }
+        public IReadOnlyList<Card> Shields { get; }
+
+        public ActionCancelled(TargetedAction action, IReadOnlyList<Card> shields)
+        {
+            Action = action;
+            Shields = shields;
         }
     }
 

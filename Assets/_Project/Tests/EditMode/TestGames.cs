@@ -37,6 +37,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition PlanetSwap = new CardDefinition("action.planet-swap", CardKind.Action, 3, null, ActionType.PlanetSwap);
         public static readonly CardDefinition SystemInvasion = new CardDefinition("action.system-invasion", CardKind.Action, 5, null, ActionType.SystemInvasion);
         public static readonly CardDefinition WarpJump = new CardDefinition("action.warp-jump", CardKind.Action, 1, null, ActionType.WarpJump);
+        public static readonly CardDefinition RaiseShields = new CardDefinition("action.raise-shields", CardKind.Action, 4, null, ActionType.RaiseShields);
 
         /// <summary>
         /// A two-player game with a <see cref="DefaultDeckSize"/>-card deck in which P0 is given <paramref name="cards"/>

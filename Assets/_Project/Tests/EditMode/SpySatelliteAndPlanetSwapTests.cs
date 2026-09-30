@@ -65,11 +65,13 @@ namespace StarCartel.Tests
             var spy = InHand(game, P0, SpySatellite);
             var draco = OnTable(game, P1, Draco);
 
-            var events = GameAssert.Accepted(game, new PlaySpySatellite(P0, spy.InstanceId, draco.InstanceId)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, spy.InstanceId, draco.InstanceId)).Events;
 
-            Assert.AreEqual(2, events.Count);
+            Assert.AreEqual(4, events.Count);
             Assert.AreSame(spy, ((ActionPlayed)events[0]).Card);
-            var stolen = (PlanetStolen)events[1];
+            Assert.AreSame(draco, ((ShieldDecisionRequired)events[1]).Action.Planet);
+            Assert.IsInstanceOf<ActionAccepted>(events[2]);
+            var stolen = (PlanetStolen)events[3];
             Assert.AreEqual(P0, stolen.Player);
             Assert.AreEqual(P1, stolen.Victim);
             Assert.AreSame(draco, stolen.Card);
@@ -102,7 +104,7 @@ namespace StarCartel.Tests
             var extra = groups[1].Cards.Single();
 
             GameAssert.RejectedWithoutChange(game, Spy(game, groups[0].Cards[0]));
-            GameAssert.Accepted(game, Spy(game, extra));
+            GameAssert.AcceptedUnshielded(game, Spy(game, extra));
 
             Assert.IsTrue(game.ViewFor(P1).Tables[P1].Single().IsComplete);
             CollectionAssert.AreEqual(new[] { extra }, TableCards(game, P0));
@@ -137,9 +139,9 @@ namespace StarCartel.Tests
             var game = Ready(Nothing, PhoenixOrion);
             var dual = OnTable(game, P1, PhoenixOrion);
 
-            var events = GameAssert.Accepted(game, Spy(game, dual)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Spy(game, dual)).Events;
 
-            Assert.AreSame(dual, ((PlanetStolen)events[1]).Card);
+            Assert.AreSame(dual, events.OfType<PlanetStolen>().Single().Card);
             var required = (PlacementRequired)events.Last();
             Assert.AreEqual(P0, required.Player);
             CollectionAssert.AreEqual(new[] { dual }, required.Cards);
@@ -162,7 +164,7 @@ namespace StarCartel.Tests
         {
             var game = Ready(Nothing, Rogue);
             var rogue = OnTable(game, P1, Rogue);
-            GameAssert.Accepted(game, Spy(game, rogue));
+            GameAssert.AcceptedUnshielded(game, Spy(game, rogue));
 
             GameAssert.Accepted(game, PlaceReceived(P0, rogue, StarSystemId.Cassiopeia));
 
@@ -183,7 +185,7 @@ namespace StarCartel.Tests
             Place(game, P0, Draco);
             Place(game, P0, Phoenix);
 
-            var events = GameAssert.Accepted(game, Spy(game, OnTable(game, P1, Phoenix))).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Spy(game, OnTable(game, P1, Phoenix))).Events;
 
             Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
             Assert.AreEqual(P0, game.Winner);
@@ -199,12 +201,14 @@ namespace StarCartel.Tests
             var draco = OnTable(game, P0, Draco);
             var phoenix = OnTable(game, P1, Phoenix);
 
-            var events = GameAssert.Accepted(game,
+            var events = GameAssert.AcceptedUnshielded(game,
                 new PlayPlanetSwap(P0, swap.InstanceId, draco.InstanceId, phoenix.InstanceId)).Events;
 
-            Assert.AreEqual(2, events.Count);
+            Assert.AreEqual(4, events.Count);
             Assert.AreSame(swap, ((ActionPlayed)events[0]).Card);
-            var swapped = (PlanetsSwapped)events[1];
+            Assert.IsInstanceOf<ShieldDecisionRequired>(events[1]);
+            Assert.IsInstanceOf<ActionAccepted>(events[2]);
+            var swapped = (PlanetsSwapped)events[3];
             Assert.AreEqual(P0, swapped.Player);
             Assert.AreEqual(P1, swapped.Opponent);
             Assert.AreSame(draco, swapped.Given);
@@ -255,7 +259,7 @@ namespace StarCartel.Tests
             var dual = OnTable(game, P0, PhoenixOrion);
             var draco = OnTable(game, P1, Draco);
 
-            var events = GameAssert.Accepted(game, Swap(game, dual, draco)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, dual, draco)).Events;
 
             var required = (PlacementRequired)events.Last();
             Assert.AreEqual(P1, required.Player);
@@ -281,7 +285,7 @@ namespace StarCartel.Tests
             var dual = OnTable(game, P0, PhoenixOrion);
             var rogue = OnTable(game, P1, Rogue);
 
-            var events = GameAssert.Accepted(game, Swap(game, dual, rogue)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, dual, rogue)).Events;
 
             var required = (PlacementRequired)events.Last();
             Assert.AreEqual(P0, required.Player);
@@ -321,7 +325,7 @@ namespace StarCartel.Tests
             Place(game, P1, Orion);
             GameAssert.Accepted(game, new EndTurn(P1));
 
-            var events = GameAssert.Accepted(game, Swap(game, OnTable(game, P0, Phoenix), OnTable(game, P1, Orion))).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, OnTable(game, P0, Phoenix), OnTable(game, P1, Orion))).Events;
 
             Assert.AreEqual(P1, ((GameWon)events.Last()).Winner);
             Assert.AreEqual(P1, game.Winner);
@@ -347,7 +351,7 @@ namespace StarCartel.Tests
             BankFiller(game, P1);
             GameAssert.Accepted(game, new EndTurn(P1));
 
-            var events = GameAssert.Accepted(game, Swap(game, rogue, OnTable(game, P1, Phoenix))).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, rogue, OnTable(game, P1, Phoenix))).Events;
 
             Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
             CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
