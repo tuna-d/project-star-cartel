@@ -46,6 +46,9 @@ namespace StarCartel.Interaction
         /// <summary>The play waiting to be confirmed, such as "Place in Draco"; null unless one is.</summary>
         public string Confirmation { get; }
 
+        /// <summary>What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)"; null without a panel.</summary>
+        public string PanelText { get; }
+
         /// <summary>Instance ids of the cards chosen in the open decision panel (the cards to discard), in the order chosen.</summary>
         public IReadOnlyList<int> ChosenCards { get; }
 
@@ -94,6 +97,7 @@ namespace StarCartel.Interaction
             bool canCancel,
             string prompt,
             DecisionPanel panel,
+            string panelText,
             IReadOnlyList<GameEvent> eventsToPlay,
             bool showsHandoffScreen,
             bool inputLocked,
@@ -114,6 +118,7 @@ namespace StarCartel.Interaction
             CanCancel = canCancel;
             Prompt = prompt;
             Panel = panel;
+            PanelText = panelText;
             EventsToPlay = eventsToPlay;
             ShowsHandoffScreen = showsHandoffScreen;
             InputLocked = inputLocked;

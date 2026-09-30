@@ -6,8 +6,7 @@ namespace StarCartel.Interaction
     /// <summary>The English text the screen shows to say what the player a decision waits on is asked to do.</summary>
     public static class Prompts
     {
-        /// <param name="chosenToDiscard">How many cards the player has chosen so far when a discard is pending.</param>
-        public static string For(PlayerView view, IReadOnlyList<string> names, int chosenToDiscard = 0)
+        public static string For(PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];
 
@@ -16,7 +15,7 @@ namespace StarCartel.Interaction
             switch (view.PendingDecision)
             {
                 case DiscardDecision discard:
-                    return $"{Name(discard.Player)}: discard {Cards(discard.Count)} to end your turn ({chosenToDiscard} of {discard.Count} chosen).";
+                    return $"{Name(discard.Player)}: discard {Cards(discard.Count)} to end your turn.";
                 case PaymentDecision payment:
                     return $"{Name(payment.Player)}: pay {Name(payment.Creditor)} {Crystals.Format(payment.Amount)}.";
                 case ShieldDecision shield when shield.ActionIsCancelled:

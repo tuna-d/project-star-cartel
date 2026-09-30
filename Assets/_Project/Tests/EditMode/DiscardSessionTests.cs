@@ -35,7 +35,7 @@ namespace StarCartel.Tests
             Assert.IsEmpty(screen.ChosenCards);
             Assert.IsFalse(screen.CanConfirm);
             Assert.IsFalse(screen.CanCancel);
-            StringAssert.Contains("0 of 2", screen.Prompt);
+            Assert.AreEqual("Choose 2 cards to discard (0 of 2)", screen.PanelText);
         }
 
         [Test]
@@ -46,7 +46,7 @@ namespace StarCartel.Tests
 
             session.ToggleCard(card);
             CollectionAssert.AreEqual(new[] { card }, session.Screen.ChosenCards);
-            StringAssert.Contains("1 of 2", session.Screen.Prompt);
+            Assert.AreEqual("Choose 2 cards to discard (1 of 2)", session.Screen.PanelText);
 
             session.ToggleCard(card);
             Assert.IsEmpty(session.Screen.ChosenCards);
@@ -107,6 +107,18 @@ namespace StarCartel.Tests
             session = SessionWhereP0MustDiscardTwo();
             session.ToggleCard(9999);
             Assert.IsEmpty(session.Screen.ChosenCards);
+        }
+
+        [Test]
+        public void ClickCard_DuringADiscard_ChoosesTheCard()
+        {
+            var session = SessionWhereP0MustDiscardTwo();
+            var card = Hand(session)[0];
+
+            session.ClickCard(card);
+
+            CollectionAssert.AreEqual(new[] { card }, session.Screen.ChosenCards);
+            Assert.IsNull(session.Screen.SelectedCard);
         }
 
         [Test]

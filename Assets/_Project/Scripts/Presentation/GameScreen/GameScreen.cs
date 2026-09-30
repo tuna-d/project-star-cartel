@@ -35,7 +35,7 @@ namespace StarCartel.Presentation
         {
             _session = CreateSession();
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
-            screenRenderer.CardClicked += ClickCard;
+            screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.Confirmed += () => Act(_session.Confirm);
@@ -69,16 +69,9 @@ namespace StarCartel.Presentation
         {
             if (_session == null) return;
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
-            if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame() && _session.Screen.CanCancel)
+            if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
                 Act(_session.Cancel);
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
-        }
-
-        /// <summary>A click on a card chooses it to discard while a discard is open, and selects it to play otherwise.</summary>
-        private void ClickCard(int cardId)
-        {
-            if (_session.Screen.Panel == DecisionPanel.Discard) Act(() => _session.ToggleCard(cardId));
-            else Act(() => _session.SelectCard(cardId));
         }
 
         private void Act(Action intent)

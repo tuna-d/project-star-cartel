@@ -80,7 +80,7 @@ namespace StarCartel.Presentation
             ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
             ShowVault(view, screen.Viewer);
             ShowHand(screen, view);
-            ShowOverlay(screen, view);
+            ShowOverlay(screen);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -173,6 +173,10 @@ namespace StarCartel.Presentation
                     Highlight(chip.gameObject, 3f, CardPalette.Accent);
                     Clickable(chip.GetComponent<Image>(), () => SystemChosen?.Invoke(system));
                 }
+                else if (screen.SelectableSystems.Count > 0)
+                {
+                    chip.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+                }
 
                 var cards = group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }.Where(c => c != null)).ToList();
                 var room = area.rect.height - 32f - ChipHeight - 8f - cardHeight;
@@ -259,7 +263,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The play menu above the selected card, and the bar above the hand for the step a play or decision is at.</summary>
-        private void ShowOverlay(ScreenModel screen, PlayerView view)
+        private void ShowOverlay(ScreenModel screen)
         {
             Ui.Clear(overlayArea);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
@@ -267,19 +271,16 @@ namespace StarCartel.Presentation
 
             if (screen.Confirmation != null)
             {
-                ShowBar($"{screen.Confirmation}?",
-                    Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm),
-                    Secondary("CANCEL", () => Cancelled?.Invoke()));
+                ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
             else if (screen.SelectableSystems.Count > 0)
             {
                 var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
-                ShowBar("Choose a Star System", systems.Append(Secondary("CANCEL", () => Cancelled?.Invoke())).ToArray());
+                ShowBar("Choose a Star System", systems.Append(CancelButton()).ToArray());
             }
-            else if (screen.Panel == DecisionPanel.Discard && view.PendingDecision is DiscardDecision discard)
+            else if (screen.Panel == DecisionPanel.Discard)
             {
-                ShowBar($"Choose {discard.Count} cards to discard  ({screen.ChosenCards.Count} of {discard.Count})",
-                    Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+                ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
             }
         }
 
@@ -310,7 +311,7 @@ namespace StarCartel.Presentation
                     CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
                 Ui.Place((RectTransform)button.transform, 8f, 8f + i * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
             }
-            var cancel = Secondary("CANCEL", () => Cancelled?.Invoke());
+            var cancel = CancelButton();
             cancel.transform.SetParent(menu.transform, false);
             Ui.Place((RectTransform)cancel.transform, 8f, 8f + screen.PlayOptions.Count * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
         }
@@ -342,8 +343,8 @@ namespace StarCartel.Presentation
         private Button Primary(string label, Action clicked, bool interactable = true) =>
             SizedButton(label, CardPalette.Accent, CardPalette.Background, 170f, clicked, interactable);
 
-        private Button Secondary(string label, Action clicked) =>
-            SizedButton(label, CardPalette.SurfaceRaised, CardPalette.Text, 150f, clicked, true);
+        private Button CancelButton() =>
+            SizedButton("CANCEL", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => Cancelled?.Invoke(), true);
 
         private Button SizedButton(string label, Color colour, Color labelColour, float width, Action clicked, bool interactable)
         {

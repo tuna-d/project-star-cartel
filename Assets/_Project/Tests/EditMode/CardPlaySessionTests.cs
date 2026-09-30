@@ -36,6 +36,17 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ClickCard_OnTheirTurn_SelectsTheCard()
+        {
+            var session = SessionWhereP0Holds(Money3);
+
+            session.ClickCard(IdOf(session, Money3));
+
+            Assert.AreEqual(IdOf(session, Money3), session.Screen.SelectedCard);
+            Assert.IsNull(session.Screen.PanelText);
+        }
+
+        [Test]
         public void APlanetsMenu_PlacesItInItsStarSystem()
         {
             var session = SessionWhereP0Holds(Lyra);
