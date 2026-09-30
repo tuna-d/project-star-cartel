@@ -11,7 +11,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The MainMenu scene: the players choose how many they are and their names and start the game; the developer
-    /// settings fix the seed, open the hands, or launch one of the named <see cref="Scenarios"/>. It turns the choices
+    /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
     /// </summary>
@@ -35,6 +35,7 @@ namespace StarCartel.Presentation
         private bool _fixedSeed;
         private string _seed = "1";
         private bool _openHands;
+        private bool _autoPlay;
 
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly List<Image> _countButtons = new List<Image>();
@@ -52,6 +53,7 @@ namespace StarCartel.Presentation
                 _fixedSeed = last.Seed != null;
                 if (last.Seed != null) _seed = last.Seed.ToString();
                 _openHands = last.OpenHands;
+                _autoPlay = last.AutoPlay;
             }
             Build();
         }
@@ -124,7 +126,7 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
         }
 
-        /// <summary>The fixed seed and open hands settings, and the scenario launcher with the hovered scenario's description.</summary>
+        /// <summary>The fixed seed, auto-play and open hands settings, and the scenario launcher with the hovered scenario's description.</summary>
         private void BuildDeveloperSettings(RectTransform panel)
         {
             var width = panel.rect.width;
@@ -145,6 +147,9 @@ namespace StarCartel.Presentation
             _seedField.interactable = _fixedSeed;
             _seedField.onValueChanged.AddListener(value => _seed = value);
             Ui.Stretch((RectTransform)_seedField.transform);
+
+            var autoToggle = Toggle(panel, "Auto-play (A in game)", _autoPlay, on => _autoPlay = on);
+            Ui.Place(autoToggle, 536f, 72f, width - 536f - 32f, ButtonHeight);
 
             var handsToggle = Toggle(panel, "Open hands (no Handoff Screen)", _openHands, on => _openHands = on);
             Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, width - 64f, ButtonHeight);
@@ -195,10 +200,10 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay));
         }
 
-        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands));
+        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

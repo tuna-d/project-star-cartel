@@ -22,12 +22,19 @@ namespace StarCartel.Interaction
         /// <summary>Never show the Handoff Screen: a developer setting for testing alone.</summary>
         public bool OpenHands { get; }
 
+        /// <summary>
+        /// Start every game with auto-play on, making random legal moves for every player (see <see cref="AutoPlayer"/>):
+        /// a developer setting for watching long games.
+        /// </summary>
+        public bool AutoPlay { get; }
+
         /// <summary>The named scenario every game of this setup starts from, or null for a shuffled deck.</summary>
         public Scenario Scenario { get; }
 
         /// <param name="playerNames">Names by seat; blank ones and missing ones are defaults, ones beyond the player count ignored.</param>
         /// <param name="seed">Shuffle every game with this seed instead of a new one.</param>
-        public GameSetup(int playerCount, IReadOnlyList<string> playerNames = null, ulong? seed = null, bool openHands = false)
+        public GameSetup(int playerCount, IReadOnlyList<string> playerNames = null, ulong? seed = null, bool openHands = false,
+            bool autoPlay = false)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
@@ -36,11 +43,12 @@ namespace StarCartel.Interaction
             PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames)).ToArray();
             Seed = seed;
             OpenHands = openHands;
+            AutoPlay = autoPlay;
         }
 
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
-        public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false)
-            : this(scenario.PlayerCount, playerNames, null, openHands)
+        public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay)
         {
             Scenario = scenario;
         }

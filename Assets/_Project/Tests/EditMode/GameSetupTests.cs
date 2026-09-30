@@ -106,6 +106,14 @@ namespace StarCartel.Tests
             Assert.AreEqual("Pass the screen to Ada.", again.Screen.Prompt);
         }
 
+        [Test]
+        public void AutoPlay_IsOffByDefault_AndKeptByTheSetupForEveryGame()
+        {
+            Assert.IsFalse(new GameSetup(3).AutoPlay);
+            Assert.IsTrue(new GameSetup(3, autoPlay: true).AutoPlay);
+            Assert.IsTrue(new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), autoPlay: true).AutoPlay);
+        }
+
         /// <summary>The Card Definition ids of the first player's opening hand.</summary>
         private static string[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.Definition.Id).ToArray();
     }
