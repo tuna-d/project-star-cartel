@@ -85,7 +85,7 @@ namespace StarCartel.Interaction
                 : $"to restore their {CardName(action.Card)}";
 
         /// <summary>A card as a sentence names it: "3 Cr", "a Draco Planet", "Bounty".</summary>
-        private static string CardName(Card card)
+        internal static string CardName(Card card)
         {
             var definition = card.Definition;
             if (definition.IsPlanet) return "a " + PlanetName(definition);

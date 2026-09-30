@@ -226,6 +226,27 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APaymentChoice_AcceptsCardsWorthTheAmount_OrEverythingWhenThatIsWorthLess()
+        {
+            Card Card(int id, CardDefinition definition) => new Card(id, definition);
+            var three = Card(1, Money3);
+            var two = Card(2, Money2);
+            var draco = Card(3, Draco);
+
+            var choice = new PaymentChoice(new[] { three, two, draco }, 5);
+            Assert.AreEqual(9, choice.Value);
+            Assert.IsTrue(choice.Accepts(new[] { three, two }));
+            Assert.IsTrue(choice.Accepts(new[] { draco, two }));
+            Assert.IsFalse(choice.Accepts(new[] { draco }));
+            Assert.IsFalse(choice.Accepts(new Card[0]));
+
+            var short_ = new PaymentChoice(new[] { three, two }, 10);
+            Assert.AreEqual(5, short_.Value);
+            Assert.IsFalse(short_.Accepts(new[] { three }));
+            Assert.IsTrue(short_.Accepts(new[] { two, three }));
+        }
+
+        [Test]
         public void LegalMoves_ForADiscardAreTheHandAndTheCount()
         {
             var game = GameWhereP0Holds(WarpJump);

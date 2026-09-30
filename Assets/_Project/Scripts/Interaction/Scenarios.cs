@@ -14,6 +14,8 @@ namespace StarCartel.Interaction
         public const string TablesInPlay = "Tables in play";
         public const string PlanetsToPlace = "Planets to place";
         public const string OverTheHandLimit = "Over the hand limit";
+        public const string ActionsToPlay = "Actions to play";
+        public const string PaymentDue = "Payment due";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -78,6 +80,42 @@ namespace StarCartel.Interaction
                     End(P1),
                     End(P0),
                 }),
+
+            new Scenario(ActionsToPlay,
+                "Three players on Player 1's second turn. Player 1 holds Warp Jump, Bounty and Galactic Gala. Player 2 has " +
+                "3 Cr in their Vault and a Draco Planet and a Rogue Planet in Draco; Player 3 has nothing to pay with.",
+                3,
+                DeckWhere(3,
+                    new[] { "action.warp-jump", "action.bounty", "action.galactic-gala", "money.1", "planet.orion", "money.2", "planet.cygnus", "action.warp-jump", "money.1" },
+                    new[] { "money.3", "planet.draco", "rogue.planet", "money.4", "planet.lyra", "planet.phoenix", "money.2" },
+                    new[] { "planet.aquila", "planet.pegasus", "money.1", "planet.centaurus", "planet.cassiopeia", "money.2", "planet.andromeda" }),
+                new[]
+                {
+                    End(P0),
+                    ToVault(P1, "money.3"),
+                    Place(P1, "planet.draco", StarSystemId.Draco),
+                    Place(P1, "rogue.planet", StarSystemId.Draco),
+                    End(P1),
+                    End(P2),
+                }),
+
+            new Scenario(PaymentDue,
+                "Two players. Player 1 played Bounty on Player 2, who accepted it and must now pay 5 Cr from 3 Cr in their " +
+                "Vault and a Draco Planet (4 Cr) and a Rogue Planet in Draco.",
+                2,
+                DeckWhere(2,
+                    new[] { "action.bounty", "money.1", "planet.orion", "money.2", "planet.cygnus", "action.warp-jump", "money.1" },
+                    new[] { "money.3", "planet.draco", "rogue.planet", "money.4", "planet.lyra", "planet.phoenix", "money.2" }),
+                new[]
+                {
+                    End(P0),
+                    ToVault(P1, "money.3"),
+                    Place(P1, "planet.draco", StarSystemId.Draco),
+                    Place(P1, "rogue.planet", StarSystemId.Draco),
+                    End(P1),
+                    Action(P0, "action.bounty", P1),
+                    Accept(P1),
+                }),
         };
 
         /// <summary>The scenario called <paramref name="name"/>, or null.</summary>
@@ -127,6 +165,12 @@ namespace StarCartel.Interaction
 
         private static Func<Game, Command> AddOn(PlayerId player, string cardId, StarSystemId system) =>
             game => new PlaceAddOn(player, InHand(game, player, cardId), system);
+
+        private static Func<Game, Command> Action(PlayerId player, string cardId, PlayerId? target = null) =>
+            game => new PlayAction(player, InHand(game, player, cardId), target);
+
+        /// <summary>The player an action was played against lets it take effect.</summary>
+        private static Func<Game, Command> Accept(PlayerId player) => game => new DeclineShields(player);
 
         private static Func<Game, Command> End(PlayerId player) => game => new EndTurn(player);
 

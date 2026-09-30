@@ -83,11 +83,21 @@ namespace StarCartel.GameCore
 
         public int Amount { get; }
 
+        /// <summary>The Crystals all of <see cref="Cards"/> are worth together; less than <see cref="Amount"/> when the payer is short.</summary>
+        public int Value => Cards.Sum(c => c.Definition.CashValue);
+
         public PaymentChoice(IReadOnlyList<Card> cards, int amount)
         {
             Cards = cards;
             Amount = amount;
         }
+
+        /// <summary>
+        /// Whether paying with <paramref name="chosen"/>, distinct cards among <see cref="Cards"/>, settles the payment:
+        /// they are worth at least <see cref="Amount"/>, or they are all of <see cref="Cards"/>.
+        /// </summary>
+        public bool Accepts(IReadOnlyCollection<Card> chosen) =>
+            chosen.Sum(c => c.Definition.CashValue) >= Amount || chosen.Count == Cards.Count;
     }
 
     /// <summary>A discard to choose (answered with <see cref="DiscardCards"/>): exactly <see cref="Count"/> of <see cref="Cards"/>.</summary>

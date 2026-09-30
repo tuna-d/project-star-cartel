@@ -94,5 +94,43 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, ((DiscardDecision)screen.View.PendingDecision).Count);
             Assert.IsFalse(screen.InputLocked);
         }
+
+        [Test]
+        public void ActionsToPlay_OpensOnTheFirstPlayersTurnWithEveryActionPlayable()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+            foreach (var action in new[] { ActionType.WarpJump, ActionType.Bounty, ActionType.GalacticGala })
+            {
+                var card = screen.View.Hand.First(c => c.Definition.ActionType == action);
+                Assert.Contains(card.InstanceId, screen.SelectableCards.ToList(), action.ToString());
+            }
+
+            Assert.AreEqual(3, screen.View.VaultValue(P1));
+            var draco = screen.View.Tables[P1].Single();
+            Assert.AreEqual(StarSystemId.Draco, draco.System);
+            CollectionAssert.AreEquivalent(new[] { CardKind.Planet, CardKind.RoguePlanet }, draco.Cards.Select(c => c.Definition.Kind));
+            Assert.IsEmpty(screen.View.Vaults[P2]);
+            Assert.IsEmpty(screen.View.Tables[P2]);
+        }
+
+        [Test]
+        public void PaymentDue_OpensOnTheSecondPlayersPaymentPanel()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P1, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
+            Assert.AreEqual("Pay Player 1 5 Cr (0 Cr chosen)", screen.PanelText);
+            var rogue = screen.View.Tables[P1].Single().Cards.Single(c => c.Definition.Kind == CardKind.RoguePlanet);
+            Assert.IsFalse(screen.SelectableCards.Contains(rogue.InstanceId));
+            Assert.AreEqual(2, screen.SelectableCards.Count);
+            Assert.IsFalse(screen.InputLocked);
+        }
     }
 }
