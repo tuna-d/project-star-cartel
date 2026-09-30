@@ -64,6 +64,22 @@ namespace StarCartel.Presentation
             return tmp;
         }
 
+        /// <summary>A rounded button with a centred label; <paramref name="clicked"/> runs on click while it is interactable.</summary>
+        public static Button Button(string name, Transform parent, TMP_FontAsset font, float fontSize, string label,
+            Color colour, Color labelColour, Sprite sprite, UnityEngine.Events.UnityAction clicked, bool interactable = true)
+        {
+            var image = Panel(name, parent, colour, sprite);
+            image.raycastTarget = true;
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.interactable = interactable;
+            if (clicked != null) button.onClick.AddListener(clicked);
+
+            var text = Text("Label", image.transform, font, fontSize, labelColour, TextAlignmentOptions.Center, label);
+            Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
+            return button;
+        }
+
         /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
         public static void Clear(Transform parent)
         {

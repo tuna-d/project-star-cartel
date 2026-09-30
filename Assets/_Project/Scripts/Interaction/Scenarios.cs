@@ -12,6 +12,8 @@ namespace StarCartel.Interaction
     public static class Scenarios
     {
         public const string TablesInPlay = "Tables in play";
+        public const string PlanetsToPlace = "Planets to place";
+        public const string OverTheHandLimit = "Over the hand limit";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -47,6 +49,34 @@ namespace StarCartel.Interaction
                     AddOn(P1, "action.orbital-colony", StarSystemId.Lyra),
                     End(P1),
                     End(P2),
+                }),
+
+            new Scenario(PlanetsToPlace,
+                "Two players on Player 1's second turn. Player 1 holds a Planet, a Dual Planet, a Rogue Planet, Money and " +
+                "an action card, and has a Dual Planet in Orion and a Rogue Planet in Draco to move.",
+                2,
+                DeckWhere(2,
+                    new[] { "dual.phoenix-orion", "rogue.planet", "planet.andromeda", "money.3", "action.bounty", "rogue.planet", "dual.cygnus-lyra", "planet.orion", "money.2" },
+                    new string[0]),
+                new[]
+                {
+                    Place(P0, "dual.phoenix-orion", StarSystemId.Orion),
+                    Place(P0, "rogue.planet", StarSystemId.Draco),
+                    End(P0),
+                    End(P1),
+                }),
+
+            new Scenario(OverTheHandLimit,
+                "Two players. Player 1 ends their second turn without playing and must discard 2 of their 9 cards.",
+                2,
+                DeckWhere(2,
+                    new[] { "planet.lyra", "money.5", "action.warp-jump", "dual.aquila-pegasus", "tax.universal", "money.1", "rogue.planet", "action.raise-shields", "planet.draco" },
+                    new string[0]),
+                new[]
+                {
+                    End(P0),
+                    End(P1),
+                    End(P0),
                 }),
         };
 

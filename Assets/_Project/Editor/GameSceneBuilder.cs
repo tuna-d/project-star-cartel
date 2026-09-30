@@ -82,6 +82,14 @@ namespace StarCartel.EditorTools
             hand.offsetMin = new Vector2(Margin, 12f);
             hand.offsetMax = new Vector2(-Margin, 12f + 330f);
 
+            // Over everything else: the play menu and bars, then the zoomed card. Neither catches clicks itself.
+            var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
+            var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
+            var z = new SerializedObject(zoom);
+            z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
+            z.FindProperty("library").objectReferenceValue = library;
+            z.ApplyModifiedPropertiesWithoutUndo();
+
             var renderer = canvasObject.AddComponent<ScreenRenderer>();
             var r = new SerializedObject(renderer);
             r.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
@@ -100,6 +108,8 @@ namespace StarCartel.EditorTools
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
             r.FindProperty("endTurnButton").objectReferenceValue = endTurn;
+            r.FindProperty("overlayArea").objectReferenceValue = overlay;
+            r.FindProperty("zoom").objectReferenceValue = zoom;
             r.ApplyModifiedPropertiesWithoutUndo();
 
             var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();

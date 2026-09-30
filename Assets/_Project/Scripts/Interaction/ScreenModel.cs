@@ -28,14 +28,38 @@ namespace StarCartel.Interaction
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
-        /// <summary>Instance ids of the cards the viewer may click now: cards in hand with a legal play.</summary>
+        /// <summary>
+        /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
+        /// Wildcard Planets on their Table that can move; during a discard, every card in hand.
+        /// </summary>
         public IReadOnlyCollection<int> SelectableCards { get; }
+
+        /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
+        public int? SelectedCard { get; }
+
+        /// <summary>The play menu of <see cref="SelectedCard"/>, one label per way to play it; empty while no menu is open.</summary>
+        public IReadOnlyList<string> PlayOptions { get; }
+
+        /// <summary>The Star Systems to choose from for the play being made; empty unless one is being chosen.</summary>
+        public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
+
+        /// <summary>The play waiting to be confirmed, such as "Place in Draco"; null unless one is.</summary>
+        public string Confirmation { get; }
+
+        /// <summary>Instance ids of the cards chosen in the open decision panel (the cards to discard), in the order chosen.</summary>
+        public IReadOnlyList<int> ChosenCards { get; }
 
         /// <summary>Instance ids of the cards to highlight as the valid targets of a play being chosen.</summary>
         public IReadOnlyCollection<int> HighlightedCards { get; }
 
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
+
+        /// <summary>Whether the confirm button is enabled: for the <see cref="Confirmation"/>, or "Discard" once the right number of cards is chosen.</summary>
+        public bool CanConfirm { get; }
+
+        /// <summary>Whether a play is in progress that the cancel button, or Escape, abandons.</summary>
+        public bool CanCancel { get; }
 
         /// <summary>What the player a decision waits on is asked to do, in English.</summary>
         public string Prompt { get; }
@@ -59,8 +83,15 @@ namespace StarCartel.Interaction
             PlayerView view,
             IReadOnlyList<string> playerNames,
             IReadOnlyCollection<int> selectableCards,
+            int? selectedCard,
+            IReadOnlyList<string> playOptions,
+            IReadOnlyCollection<StarSystemId> selectableSystems,
+            string confirmation,
+            IReadOnlyList<int> chosenCards,
             IReadOnlyCollection<int> highlightedCards,
             bool canEndTurn,
+            bool canConfirm,
+            bool canCancel,
             string prompt,
             DecisionPanel panel,
             IReadOnlyList<GameEvent> eventsToPlay,
@@ -72,8 +103,15 @@ namespace StarCartel.Interaction
             View = view;
             PlayerNames = playerNames;
             SelectableCards = selectableCards;
+            SelectedCard = selectedCard;
+            PlayOptions = playOptions;
+            SelectableSystems = selectableSystems;
+            Confirmation = confirmation;
+            ChosenCards = chosenCards;
             HighlightedCards = highlightedCards;
             CanEndTurn = canEndTurn;
+            CanConfirm = canConfirm;
+            CanCancel = canCancel;
             Prompt = prompt;
             Panel = panel;
             EventsToPlay = eventsToPlay;
