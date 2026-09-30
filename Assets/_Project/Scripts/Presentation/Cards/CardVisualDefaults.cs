@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using UnityEngine;
 
 namespace StarCartel.Presentation
@@ -59,8 +60,8 @@ namespace StarCartel.Presentation
             return distinct;
         }
 
-        /// <summary>A Crystal amount, number first (the text fallback of <c>5◆</c>, whose glyph our fonts lack).</summary>
-        public static string Crystals(int amount) => $"{amount} Cr";
+        /// <summary>A Crystal amount, number first (see <see cref="Prompts.Crystals"/>).</summary>
+        public static string Crystals(int amount) => Prompts.Crystals(amount);
 
         public static CardVisualContent For(CardDefinition definition)
         {

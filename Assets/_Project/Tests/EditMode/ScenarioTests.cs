@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    public class ScenarioTests
+    {
+        private static IEnumerable<Scenario> AllScenarios => Scenarios.All;
+
+        [TestCaseSource(nameof(AllScenarios))]
+        public void EveryScenario_StartsASessionWithItsScriptAccepted(Scenario scenario)
+        {
+            var session = HotSeatSession.Start(scenario);
+
+            Assert.AreEqual(scenario.PlayerCount, session.Screen.View.Tables.Count);
+            Assert.IsNull(session.Screen.Rejection);
+        }
+
+        [TestCaseSource(nameof(AllScenarios))]
+        public void EveryScenario_UsesOnlyCardsOfTheRealDeck(Scenario scenario)
+        {
+            var deck = DeckFactory.CreateDeck().GroupBy(d => d.Id).ToDictionary(g => g.Key, g => g.Count());
+
+            foreach (var copies in scenario.Deck.GroupBy(d => d.Id))
+                Assert.LessOrEqual(copies.Count(), deck[copies.Key], copies.Key);
+        }
+
+        [Test]
+        public void Scenarios_HaveDistinctNames()
+        {
+            var names = Scenarios.All.Select(s => s.Name).ToList();
+
+            CollectionAssert.AllItemsAreUnique(names);
+            Assert.AreSame(Scenarios.All[0], Scenarios.Find(names[0]));
+            Assert.IsNull(Scenarios.Find("No such scenario"));
+        }
+
+        [Test]
+        public void TablesInPlay_OpensOnTheFirstPlayersTurnWithEveryKindOfTableShowing()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay));
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+
+            var orion = screen.View.Tables[P0].Single();
+            Assert.AreEqual(StarSystemId.Orion, orion.System);
+            Assert.AreEqual(3, orion.Cards.Count);
+            Assert.IsTrue(orion.Cards.Any(c => c.Definition.Kind == CardKind.DualPlanet));
+            Assert.AreEqual(5, screen.View.VaultValue(P0));
+
+            var lyra = screen.View.Tables[P1].Single();
+            Assert.IsTrue(lyra.IsComplete);
+            Assert.IsNotNull(lyra.SpaceStation);
+            Assert.IsNotNull(lyra.OrbitalColony);
+
+            Assert.IsTrue(screen.View.Tables[P2].Single().IsComplete);
+            Assert.AreEqual(10, screen.View.VaultValue(P2));
+        }
+    }
+}

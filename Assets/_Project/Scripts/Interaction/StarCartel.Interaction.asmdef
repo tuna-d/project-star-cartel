@@ -1,0 +1,16 @@
+{
+    "name": "StarCartel.Interaction",
+    "rootNamespace": "StarCartel.Interaction",
+    "references": [
+        "StarCartel.GameCore"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
