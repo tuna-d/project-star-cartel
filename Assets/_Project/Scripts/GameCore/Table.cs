@@ -42,6 +42,13 @@ namespace StarCartel.GameCore
             if (inSystem.Count == 0) return 0;
             return StarSystems.Get(system).GetTax(inSystem.Sum(g => g.Cards.Count)) + inSystem.Max(g => g.AddOnTax);
         }
+
+        /// <summary>
+        /// The Complete Systems among <paramref name="groups"/> that count towards winning: the first of each Star System,
+        /// since a second Complete System of the same system does not count.
+        /// </summary>
+        public static IReadOnlyList<PlanetGroup> CountedCompleteSystems(IEnumerable<PlanetGroup> groups) =>
+            groups.Where(g => g.IsComplete).GroupBy(g => g.System).Select(g => g.First()).ToArray();
     }
 
     /// <summary>
@@ -213,8 +220,7 @@ namespace StarCartel.GameCore
         public int Tax(StarSystemId system) => PlanetGroup.Tax(Snapshot(), system);
 
         /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
-        public int DistinctCompleteSystemCount() =>
-            _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
+        public int DistinctCompleteSystemCount() => PlanetGroup.CountedCompleteSystems(Snapshot()).Count;
 
         public IReadOnlyList<PlanetGroup> Snapshot() => _groups.Select(Snapshot).ToArray();
 

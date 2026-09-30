@@ -54,7 +54,7 @@ namespace StarCartel.EditorTools
                 AssetDatabase.DeleteAsset("Assets/Scenes");
             }
 
-            MainMenuSceneBuilder.UpdateBuildScenes();
+            UiSceneSetup.UpdateBuildScenes();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Star Cartel] Proje ayarlari uygulandi: " + ProductName + " / " + AndroidPackageName +

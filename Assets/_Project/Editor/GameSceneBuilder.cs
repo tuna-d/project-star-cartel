@@ -28,7 +28,7 @@ namespace StarCartel.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var canvasObject = MainMenuSceneBuilder.CreateUiScene();
+            var canvasObject = UiSceneSetup.CreateUiScene();
             var canvas = canvasObject.transform;
 
             var rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
@@ -117,7 +117,7 @@ namespace StarCartel.EditorTools
             s.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            MainMenuSceneBuilder.UpdateBuildScenes();
+            UiSceneSetup.UpdateBuildScenes();
             Debug.Log($"[Star Cartel] Game scene saved to {ScenePath}; enter Play mode to play.");
         }
 

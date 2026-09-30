@@ -92,7 +92,7 @@ namespace StarCartel.Interaction
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, bool playOpeningEvents)
         {
             _game = game;
-            _names = playerNames ?? Enumerable.Range(1, game.PlayerCount).Select(n => $"Player {n}").ToArray();
+            _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
             _openHands = openHands;
@@ -605,13 +605,10 @@ namespace StarCartel.Interaction
                 inputLocked ? null : WinnerScreenFor(view));
         }
 
-        /// <summary>The winner screen once the game is won, with one Complete System per Star System of the winner's Table; null before.</summary>
-        private WinnerScreen WinnerScreenFor(PlayerView view)
-        {
-            if (!(_game.Winner is PlayerId winner)) return null;
-            var completeSystems = view.Tables[winner].Where(g => g.IsComplete).GroupBy(g => g.System).Select(g => g.First()).ToArray();
-            return new WinnerScreen(winner, Prompts.For(view, _names), completeSystems);
-        }
+        /// <summary>The winner screen once the game is won, with the Complete Systems that won it; null before.</summary>
+        private WinnerScreen WinnerScreenFor(PlayerView view) => _game.Winner is PlayerId winner
+            ? new WinnerScreen(winner, Prompts.For(view, _names), view.CountedCompleteSystems(winner))
+            : null;
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {

@@ -138,7 +138,9 @@ namespace StarCartel.Presentation
             Ui.Place(seedToggle, 32f, 72f, 220f, ButtonHeight);
             var seedRow = Ui.Rect("Seed", panel);
             Ui.Place(seedRow, 264f, 74f, 240f, FieldHeight);
-            _seedField = InputField(seedRow, "Seed", _seed, TMP_InputField.ContentType.IntegerNumber);
+            // Digits only, and too few of them to overflow a ulong, so any seed entered parses.
+            _seedField = InputField(seedRow, "Seed", _seed, TMP_InputField.ContentType.Custom);
+            _seedField.characterValidation = TMP_InputField.CharacterValidation.Digit;
             _seedField.characterLimit = 19;
             _seedField.interactable = _fixedSeed;
             _seedField.onValueChanged.AddListener(value => _seed = value);
@@ -185,6 +187,7 @@ namespace StarCartel.Presentation
             ulong? seed = null;
             if (_fixedSeed)
             {
+                // Only an empty seed field fails to parse.
                 if (!ulong.TryParse(_seed, out var parsed))
                 {
                     _seedField.Select();
@@ -257,7 +260,7 @@ namespace StarCartel.Presentation
             field.pointSize = 24f;
             field.caretColor = CardPalette.Accent;
             field.customCaretColor = true;
-            field.selectionColor = new Color(CardPalette.Accent.r, CardPalette.Accent.g, CardPalette.Accent.b, 0.35f);
+            field.selectionColor = CardPalette.WithAlpha(CardPalette.Accent, 0.35f);
             field.contentType = contentType;
             field.lineType = TMP_InputField.LineType.SingleLine;
             field.text = value ?? "";

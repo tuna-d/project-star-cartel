@@ -538,7 +538,7 @@ namespace StarCartel.Presentation
             var winner = screen.WinnerScreen;
 
             var area = overlayArea.rect;
-            var panel = Ui.Panel("Winner", overlayArea, new Color(CardPalette.Background.r, CardPalette.Background.g, CardPalette.Background.b, 0.94f));
+            var panel = Ui.Panel("Winner", overlayArea, CardPalette.WithAlpha(CardPalette.Background, 0.94f));
             panel.raycastTarget = true;
             Ui.Stretch(panel.rectTransform);
             var root = panel.rectTransform;
