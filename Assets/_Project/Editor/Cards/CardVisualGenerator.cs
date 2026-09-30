@@ -47,9 +47,9 @@ namespace StarCartel.EditorTools
                 {
                     visual.Initialise(definition.Id, visual.ThemeColour);
                     visual.Edit(
-                        Keep(visual.DisplayName, defaults.DisplayName),
-                        Keep(visual.RuleText, defaults.RuleText),
-                        Keep(visual.FullRuleText, defaults.FullRuleText));
+                        CardVisualDefaults.OrDefault(visual.DisplayName, defaults.DisplayName),
+                        CardVisualDefaults.OrDefault(visual.RuleText, defaults.RuleText),
+                        CardVisualDefaults.OrDefault(visual.FullRuleText, defaults.FullRuleText));
                     EditorUtility.SetDirty(visual);
                 }
                 visuals.Add(visual);
@@ -68,8 +68,6 @@ namespace StarCartel.EditorTools
             AssetDatabase.SaveAssets();
             return library;
         }
-
-        private static string Keep(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
         private static void WarnAboutStaleVisuals(string folder, HashSet<string> ids)
         {

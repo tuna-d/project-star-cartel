@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: action.space-station
   displayName: Space Station
   themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
-  ruleText: +3 Cr Tax on a Complete System.
+  ruleText: +3 Cr Tax on a Complete System, not Orion or Phoenix.
   fullRuleText: Place on one of your Complete Systems to raise its Tax by 3 Cr. Not
     on Orion or Phoenix. Or play into your Vault as cash.
   icon: {fileID: 0}

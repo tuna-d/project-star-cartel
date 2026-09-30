@@ -171,16 +171,16 @@ namespace StarCartel.Presentation
                         "Steal one Planet from an opponent's Star System that is not complete.");
                 case ActionType.PlanetSwap:
                     return Action("Planet Swap",
-                        "Swap one of your Planets for an opponent's.",
+                        "Swap Planets with an opponent, none from a Complete System.",
                         "Trade one of your Planets for one of an opponent's Planets. Neither may come from a Complete System.");
                 case ActionType.Bounty:
                     return Action("Bounty",
-                        $"One player pays you {Crystals(5)}.",
-                        $"Choose a player. They pay you {Crystals(5)}.");
+                        $"One player pays you {Crystals(CoreInfo.BountyAmount)}.",
+                        $"Choose a player. They pay you {Crystals(CoreInfo.BountyAmount)}.");
                 case ActionType.GalacticGala:
                     return Action("Galactic Gala",
-                        $"Every player pays you {Crystals(2)}.",
-                        $"Every other player pays you {Crystals(2)}.");
+                        $"Every other player pays you {Crystals(CoreInfo.GalacticGalaAmount)}.",
+                        $"Every other player pays you {Crystals(CoreInfo.GalacticGalaAmount)}.");
                 case ActionType.DoubleTax:
                     return Action("Double Tax",
                         "Play with a Tax Levy to double it.",
@@ -188,25 +188,39 @@ namespace StarCartel.Presentation
                         "Can't be played on its own.");
                 case ActionType.SpaceStation:
                     return Action("Space Station",
-                        $"+{Crystals(3)} Tax on a Complete System.",
-                        $"Place on one of your Complete Systems to raise its Tax by {Crystals(3)}. Not on Orion or Phoenix.");
+                        $"+{Crystals(CoreInfo.SpaceStationTax)} Tax on a Complete System, not {SystemsWithoutAddOns()}.",
+                        $"Place on one of your Complete Systems to raise its Tax by {Crystals(CoreInfo.SpaceStationTax)}. " +
+                        $"Not on {SystemsWithoutAddOns()}.");
                 case ActionType.OrbitalColony:
                     return Action("Orbital Colony",
-                        $"+{Crystals(4)} Tax on a system with a Space Station.",
-                        $"Place on one of your Complete Systems that has a Space Station to raise its Tax by a further {Crystals(4)}.");
+                        $"+{Crystals(CoreInfo.OrbitalColonyTax)} Tax on a system with a Space Station.",
+                        $"Place on one of your Complete Systems that has a Space Station to raise its Tax by a further {Crystals(CoreInfo.OrbitalColonyTax)}.");
                 case ActionType.RaiseShields:
                     return Action("Raise Shields",
                         "Cancel an action played against you.",
-                        "Cancel an action played against you, Tax Levies included. Another Raise Shields cancels this one " +
-                        "and restores the action. Played on someone else's turn, it doesn't use one of your plays.");
+                        "Cancel an action played against you, Tax Levies included (with their Double Tax). Another Raise " +
+                        "Shields cancels this one and restores the action. Played on someone else's turn it doesn't use one " +
+                        "of your plays; played on your own turn it does.");
                 case ActionType.WarpJump:
                     return Action("Warp Jump",
-                        "Draw 2 cards.",
-                        "Draw 2 cards.");
+                        $"Draw {CoreInfo.CardsDrawnByWarpJump} cards.",
+                        $"Draw {CoreInfo.CardsDrawnByWarpJump} cards.");
                 default:
                     throw new ArgumentOutOfRangeException(nameof(definition), definition.ActionType, null);
             }
         }
+
+        /// <summary>The Star Systems add-ons can't be placed on, e.g. "Orion or Phoenix".</summary>
+        private static string SystemsWithoutAddOns()
+        {
+            var names = new List<string>();
+            foreach (var system in StarSystems.All)
+                if (!system.AllowsAddOns) names.Add(system.Name);
+            return string.Join(" or ", names);
+        }
+
+        /// <summary>The edited text, or the default when it was left empty.</summary>
+        public static string OrDefault(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
         private static CardVisualContent Action(string name, string ruleText, string fullRuleText) =>
             new CardVisualContent(name, ruleText, fullRuleText + OrAsCash, CardPalette.Action, "Action");

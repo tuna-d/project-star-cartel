@@ -44,20 +44,18 @@ namespace StarCartel.Presentation
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
             cashValue.text = definition.CashValue.ToString();
 
-            displayName.text = Pick(visual != null ? visual.DisplayName : null, defaults.DisplayName);
+            displayName.text = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
             ruleText.text = zoomed
-                ? Pick(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
-                : Pick(visual != null ? visual.RuleText : null, defaults.RuleText);
+                ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
+                : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText);
             categoryLabel.text = defaults.CategoryLabel;
 
             var sprite = visual != null ? visual.Icon : null;
             icon.sprite = sprite;
             icon.gameObject.SetActive(sprite != null);
 
-            if (taxTables != null) ShowTaxTables(definition);
+            if (zoomed && taxTables != null) ShowTaxTables(definition);
         }
-
-        private static string Pick(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
         private void ShowBands(IReadOnlyList<Color> colours)
         {
@@ -75,8 +73,7 @@ namespace StarCartel.Presentation
         {
             Clear(taxTables);
             var systems = CardVisualDefaults.TaxTableSystems(definition);
-            taxTables.gameObject.SetActive(zoomed && systems.Count > 0);
-            if (!zoomed) return;
+            taxTables.gameObject.SetActive(systems.Count > 0);
 
             foreach (var id in systems)
             {

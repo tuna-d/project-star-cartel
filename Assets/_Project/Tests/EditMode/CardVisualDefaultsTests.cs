@@ -49,6 +49,17 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ActionRuleTexts_QuoteTheAmountsAndSystemsFromGameCore()
+        {
+            StringAssert.Contains(CardVisualDefaults.Crystals(CoreInfo.BountyAmount), CardVisualDefaults.For(Bounty).RuleText);
+            StringAssert.Contains($"Every other player pays you {CardVisualDefaults.Crystals(CoreInfo.GalacticGalaAmount)}", CardVisualDefaults.For(GalacticGala).RuleText);
+            StringAssert.Contains(CardVisualDefaults.Crystals(CoreInfo.SpaceStationTax), CardVisualDefaults.For(SpaceStation).RuleText);
+            StringAssert.Contains("not Orion or Phoenix", CardVisualDefaults.For(SpaceStation).RuleText);
+            StringAssert.Contains(CardVisualDefaults.Crystals(CoreInfo.OrbitalColonyTax), CardVisualDefaults.For(OrbitalColony).RuleText);
+            StringAssert.Contains($"Draw {CoreInfo.CardsDrawnByWarpJump} cards", CardVisualDefaults.For(WarpJump).RuleText);
+        }
+
+        [Test]
         public void Planet_IsNamedAfterItsStarSystemOnly_AndThemedInItsColour()
         {
             var content = CardVisualDefaults.For(Orion);

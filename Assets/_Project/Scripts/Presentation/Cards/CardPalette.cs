@@ -69,7 +69,8 @@ namespace StarCartel.Presentation
 
         public static Color Hex(string hex)
         {
-            ColorUtility.TryParseHtmlString(hex, out var colour);
+            if (!ColorUtility.TryParseHtmlString(hex, out var colour))
+                throw new System.ArgumentException($"Not a colour: {hex}", nameof(hex));
             return colour;
         }
     }

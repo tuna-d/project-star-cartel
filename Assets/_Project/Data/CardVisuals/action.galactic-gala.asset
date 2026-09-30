@@ -15,6 +15,6 @@ MonoBehaviour:
   cardId: action.galactic-gala
   displayName: Galactic Gala
   themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
-  ruleText: Every player pays you 2 Cr.
+  ruleText: Every other player pays you 2 Cr.
   fullRuleText: Every other player pays you 2 Cr. Or play into your Vault as cash.
   icon: {fileID: 0}

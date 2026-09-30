@@ -16,7 +16,8 @@ MonoBehaviour:
   displayName: Raise Shields
   themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
   ruleText: Cancel an action played against you.
-  fullRuleText: Cancel an action played against you, Tax Levies included. Another
-    Raise Shields cancels this one and restores the action. Played on someone else's
-    turn, it doesn't use one of your plays. Or play into your Vault as cash.
+  fullRuleText: Cancel an action played against you, Tax Levies included (with their
+    Double Tax). Another Raise Shields cancels this one and restores the action.
+    Played on someone else's turn it doesn't use one of your plays; played on your
+    own turn it does. Or play into your Vault as cash.
   icon: {fileID: 0}

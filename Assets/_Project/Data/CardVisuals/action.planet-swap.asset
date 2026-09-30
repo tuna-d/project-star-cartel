@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: action.planet-swap
   displayName: Planet Swap
   themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
-  ruleText: Swap one of your Planets for an opponent's.
+  ruleText: Swap Planets with an opponent, none from a Complete System.
   fullRuleText: Trade one of your Planets for one of an opponent's Planets. Neither
     may come from a Complete System. Or play into your Vault as cash.
   icon: {fileID: 0}

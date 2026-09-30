@@ -36,11 +36,11 @@ namespace StarCartel.Presentation
             themeColour = colour;
         }
 
-        public void Edit(string name, string shortText, string fullText)
+        public void Edit(string newDisplayName, string newRuleText, string newFullRuleText)
         {
-            displayName = name;
-            ruleText = shortText;
-            fullRuleText = fullText;
+            displayName = newDisplayName;
+            ruleText = newRuleText;
+            fullRuleText = newFullRuleText;
         }
     }
 }
