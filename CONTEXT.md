@@ -1,0 +1,125 @@
+# Star Cartel
+
+A space-themed card game built on Monopoly Deal mechanics: players collect Planets into Star Systems, charge each other Tax, and the first to hold three Complete Systems wins.
+
+## Currency and cards
+
+**Crystal**:
+The game's currency, written `5◆` (text fallback `5 Cr`). There is no "M" multiplier.
+_Avoid_: Kristal, Kr, credits, money unit
+
+**Cash Value**:
+The Crystal amount a card is worth when it sits in a Vault or is used for payment.
+_Avoid_: Price, worth
+
+**Vault**:
+A player's face-up pile of cards played as cash.
+_Avoid_: Bank, Treasury, Hazine
+
+## Star Systems
+
+**Star System**:
+One of the ten sets (Orion, Andromeda, Cassiopeia, Centaurus, Pegasus, Aquila, Cygnus, Draco, Lyra, Phoenix) that Planets belong to, each with its own size and Tax table.
+_Avoid_: Set, color, group
+
+**Planet**:
+A card that belongs to exactly one Star System.
+_Avoid_: Property
+
+**Dual Planet**:
+A wildcard Planet that can be placed in either of the two Star Systems printed on it.
+_Avoid_: Multi-System Colony, two-color wild
+
+**Rogue Planet**:
+A wildcard Planet that can be placed in any Star System.
+_Avoid_: Independent Fleet, multi-color wild
+
+**Wildcard Planet**:
+A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn without using a play.
+_Avoid_: Wild, wild property
+
+**Table**:
+The face-up area where a player's placed Planets sit, arranged in Planet Groups.
+_Avoid_: Board, field
+
+**Planet Group**:
+The Planets a player holds together in one Star System. Planets beyond the system's size start a second Planet Group of the same system.
+_Avoid_: Set, stack
+
+**Complete System**:
+A Planet Group that holds as many Planets as its Star System's size.
+_Avoid_: Full set, finished system
+
+**Space Station**:
+An add-on placed on a Complete System that raises its Tax by 3◆.
+_Avoid_: Satellite Station, House
+
+**Add-on**:
+A Space Station or Orbital Colony placed on a Complete System. When its system stops being complete, it moves to the owner's Vault as cash.
+_Avoid_: Building, improvement
+
+**Orbital Colony**:
+An add-on placed on a Complete System that already has a Space Station, raising its Tax by a further 4◆.
+_Avoid_: Hotel, Colony (on its own)
+
+## Tax
+
+**Tax**:
+The Crystal amount a Star System demands, determined by how many of its Planets the owner holds.
+_Avoid_: Rent, Vergi
+
+**Regional Tax Levy**:
+A card that charges the Tax of one of its two printed Star Systems to every opponent.
+_Avoid_: Regional rent, Bölgesel Vergi Faturası
+
+**Universal Tax Levy**:
+A card that charges the Tax of any Star System the player owns to one chosen opponent.
+_Avoid_: Wild rent, Evrensel Vergi Faturası
+
+**Double Tax**:
+An action played together with a Tax Levy that doubles the amount charged.
+_Avoid_: Double the Rent
+
+## Actions
+
+**System Invasion**:
+An action that takes an opponent's Complete System, including its add-ons.
+_Avoid_: Deal Breaker
+
+**Spy Satellite**:
+An action that steals one Planet from an opponent's Star System that is not complete.
+_Avoid_: Sly Deal, Satellite Espionage
+
+**Planet Swap**:
+An action that trades one of your Planets for an opponent's Planet, both from Star Systems that are not complete.
+_Avoid_: Forced Deal
+
+**Bounty**:
+An action that makes one chosen player pay 5◆.
+_Avoid_: Debt Collector, Forced Tax Collection (it is not a Tax)
+
+**Galactic Gala**:
+An action that makes every other player pay 2◆.
+_Avoid_: It's My Birthday, Galactic Celebration
+
+**Raise Shields**:
+An action that cancels an action played against you; it can itself be cancelled by another Raise Shields.
+_Avoid_: Just Say No, Shields Down
+
+**Shield Chain**:
+The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. An action against every opponent gets a separate chain for each target.
+_Avoid_: Just Say No chain, counter-chain
+
+**Warp Jump**:
+An action that draws two cards.
+_Avoid_: Pass Go
+
+## Hidden information
+
+**Player View**:
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw and discard pile sizes; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
+_Avoid_: Game state (for what a player sees)
+
+**Event filtering**:
+Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
+_Avoid_: Redaction, masking

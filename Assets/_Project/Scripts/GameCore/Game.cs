@@ -1,0 +1,841 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace StarCartel.GameCore
+{
+    /// <summary>
+    /// The rules engine (ADR-0001): players submit <see cref="Command"/>s to <see cref="Execute"/>, which returns the
+    /// resulting <see cref="GameEvent"/>s, or a rejection that leaves the state untouched.
+    /// </summary>
+    public sealed class Game
+    {
+        private readonly IRandom _random;
+        private readonly List<List<Card>> _hands = new List<List<Card>>();
+        private readonly List<Card> _drawPile = new List<Card>(); // the top card is the last element
+        private readonly List<Card> _discardPile = new List<Card>();
+        private readonly List<List<Card>> _vaults = new List<List<Card>>();
+        private readonly List<Table> _tables = new List<Table>();
+        private int _playsThisTurn;
+
+        /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
+        private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
+
+        /// <summary>
+        /// Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to
+        /// ask, each with the Star System it left.
+        /// </summary>
+        private readonly List<ReceivedPlanet> _planetsToPlace = new List<ReceivedPlanet>();
+
+        private readonly struct ReceivedPlanet
+        {
+            public readonly PlayerId Receiver;
+            public readonly Card Card;
+            public readonly StarSystemId From;
+
+            public ReceivedPlanet(PlayerId receiver, Card card, StarSystemId from)
+            {
+                Receiver = receiver;
+                Card = card;
+                From = from;
+            }
+        }
+
+        public int PlayerCount => _hands.Count;
+        public PlayerId ActivePlayer { get; private set; }
+        public PendingDecision PendingDecision { get; private set; }
+
+        /// <summary>The player who won, or null while the game is running. Once set, every command is rejected.</summary>
+        public PlayerId? Winner { get; private set; }
+
+        /// <summary>Events of the deal and the first turn start, which both happen during creation.</summary>
+        public IReadOnlyList<GameEvent> InitialEvents { get; }
+
+        /// <summary><see cref="InitialEvents"/> as <paramref name="viewer"/> may see them (see <see cref="GameEvent.SeenBy"/>).</summary>
+        public IReadOnlyList<GameEvent> InitialEventsFor(PlayerId viewer) => InitialEvents.Select(e => e.SeenBy(viewer)).ToArray();
+
+        /// <param name="orderedDeck">The draw pile, index 0 on top.</param>
+        private Game(int playerCount, IReadOnlyList<Card> orderedDeck, IRandom random)
+        {
+            _random = random ?? throw new ArgumentNullException(nameof(random));
+            for (var i = 0; i < playerCount; i++)
+            {
+                _hands.Add(new List<Card>());
+                _vaults.Add(new List<Card>());
+                _tables.Add(new Table());
+            }
+            for (var i = orderedDeck.Count - 1; i >= 0; i--) _drawPile.Add(orderedDeck[i]);
+
+            var events = new List<GameEvent>();
+            Deal(events);
+            ActivePlayer = new PlayerId(0);
+            StartTurn(events);
+            InitialEvents = events;
+        }
+
+        /// <summary>Creates a game with the full deck, shuffled by a random source seeded with <paramref name="seed"/>.</summary>
+        public static Game Create(int playerCount, ulong seed)
+        {
+            ValidatePlayerCount(playerCount);
+            var random = new Pcg32(seed);
+            // Ids are handed out before the shuffle, so a card's id says nothing about where it lay in the draw pile.
+            var deck = DeckFactory.CreateDeck().Select((definition, i) => new Card(i, definition)).ToList();
+            deck.Shuffle(random);
+            return new Game(playerCount, deck, random);
+        }
+
+        /// <summary>
+        /// Creates a game from an explicitly ordered deck (index 0 is the top of the draw pile), each card's id being its
+        /// index. Intended for tests.
+        /// </summary>
+        public static Game Create(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random)
+        {
+            ValidatePlayerCount(playerCount);
+            if (orderedDeck == null) throw new ArgumentNullException(nameof(orderedDeck));
+            return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random);
+        }
+
+        public static int CardsToDrawAtTurnStart(int handSize) =>
+            handSize == 0 ? CoreInfo.CardsDrawnWithEmptyHand : CoreInfo.CardsDrawnPerTurn;
+
+        public GameResult Execute(Command command)
+        {
+            if (command == null) throw new ArgumentNullException(nameof(command));
+            if (Winner != null) return GameResult.Reject($"The game is over: {Winner} won.");
+            if (!IsSeated(command.Player)) return GameResult.Reject($"{command.Player} is not in this game.");
+
+            var result = Dispatch(command);
+            if (!result.Accepted) return result;
+
+            var won = CheckForWinner(command.Player);
+            return won == null ? result : GameResult.Accept(result.Events.Append(won).ToArray());
+        }
+
+        private GameResult Dispatch(Command command)
+        {
+            switch (command)
+            {
+                case EndTurn endTurn: return ExecuteEndTurn(endTurn);
+                case DiscardCards discard: return ExecuteDiscard(discard);
+                case PlayToVault play: return ExecutePlayToVault(play);
+                case PlayAction play: return ExecutePlayAction(play);
+                case PlayTaxLevy play: return ExecutePlayTaxLevy(play);
+                case PlaySpySatellite play: return ExecutePlaySpySatellite(play);
+                case PlayPlanetSwap play: return ExecutePlayPlanetSwap(play);
+                case PlaySystemInvasion play: return ExecutePlaySystemInvasion(play);
+                case PlacePlanet place: return ExecutePlacePlanet(place);
+                case MovePlanet move: return ExecuteMovePlanet(move);
+                case PlaceAddOn place: return ExecutePlaceAddOn(place);
+                case PlayRaiseShields raise: return ExecutePlayRaiseShields(raise);
+                case DeclineShields decline: return ExecuteDeclineShields(decline);
+                case PayDebt pay: return ExecutePayDebt(pay);
+                case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
+                default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
+            }
+        }
+
+        public PlayerView ViewFor(PlayerId viewer)
+        {
+            if (!IsSeated(viewer)) throw new ArgumentOutOfRangeException(nameof(viewer), viewer, "Player is not in this game.");
+
+            var opponentHandSizes = new Dictionary<PlayerId, int>();
+            var tables = new Dictionary<PlayerId, IReadOnlyList<PlanetGroup>>();
+            var vaults = new Dictionary<PlayerId, IReadOnlyList<Card>>();
+            for (var i = 0; i < PlayerCount; i++)
+            {
+                var player = new PlayerId(i);
+                if (i != viewer.Index) opponentHandSizes[player] = _hands[i].Count;
+                tables[player] = _tables[i].Snapshot();
+                vaults[player] = _vaults[i].ToArray();
+            }
+
+            return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
+                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision, Winner);
+        }
+
+        /// <summary>
+        /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons
+        /// included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
+        /// </summary>
+        internal IEnumerable<(string Zone, Card Card)> CardLocations()
+        {
+            for (var i = 0; i < PlayerCount; i++)
+            {
+                var player = new PlayerId(i);
+                foreach (var card in _hands[i]) yield return ($"{player} hand", card);
+                foreach (var card in _vaults[i]) yield return ($"{player} Vault", card);
+                foreach (var card in _tables[i].Cards.Concat(_tables[i].AddOns)) yield return ($"{player} table", card);
+            }
+            foreach (var card in _drawPile) yield return ("draw pile", card);
+            foreach (var card in _discardPile) yield return ("discard pile", card);
+            if (PendingDecision is PlacementDecision placement)
+                foreach (var card in placement.Cards) yield return ($"{placement.Player} placement", card);
+            foreach (var received in _planetsToPlace) yield return ($"{received.Receiver} placement queue", received.Card);
+        }
+
+        private static void ValidatePlayerCount(int playerCount)
+        {
+            if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
+                throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
+                    $"A game needs {CoreInfo.MinPlayers}-{CoreInfo.MaxPlayers} players.");
+        }
+
+        private bool IsSeated(PlayerId player) => player.Index >= 0 && player.Index < PlayerCount;
+
+        /// <summary>
+        /// Runs after every accepted command. Checks every player, not only the one who acted, starting with the acting
+        /// player and going round the table, so the actor wins a tie. Returns the win event, or null.
+        /// </summary>
+        private GameWon CheckForWinner(PlayerId actor)
+        {
+            for (var offset = 0; offset < PlayerCount; offset++)
+            {
+                var index = (actor.Index + offset) % PlayerCount;
+                if (!HasWon(index)) continue;
+                Winner = new PlayerId(index);
+                return new GameWon(Winner.Value);
+            }
+            return null;
+        }
+
+        private bool HasWon(int index) => _tables[index].DistinctCompleteSystemCount() >= CoreInfo.CompleteSystemsToWin;
+
+        private bool AnyoneHasWon() => Enumerable.Range(0, PlayerCount).Any(HasWon);
+
+        private GameResult ExecuteEndTurn(EndTurn command)
+        {
+            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            if (rejection != null) return rejection;
+
+            var events = new List<GameEvent>();
+            var excess = _hands[command.Player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd;
+            if (excess > 0)
+            {
+                PendingDecision = new DiscardDecision(command.Player, excess);
+                events.Add(new DiscardRequired(command.Player, excess));
+            }
+            else
+            {
+                PassTurn(events);
+            }
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecuteDiscard(DiscardCards command)
+        {
+            if (!(PendingDecision is DiscardDecision decision)) return GameResult.Reject("No discard is pending.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            if (command.CardIds == null || command.CardIds.Count != decision.Count)
+                return GameResult.Reject($"You must discard exactly {decision.Count} cards.");
+
+            var hand = _hands[command.Player.Index];
+            var chosen = new List<Card>();
+            foreach (var id in command.CardIds)
+            {
+                var card = hand.FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your hand.");
+                if (chosen.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                chosen.Add(card);
+            }
+
+            foreach (var card in chosen) hand.Remove(card);
+            _discardPile.AddRange(chosen);
+            PendingDecision = null;
+
+            var events = new List<GameEvent> { new CardsDiscarded(command.Player, chosen) };
+            PassTurn(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlayToVault(PlayToVault command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.CanBePlayedAsCash) return GameResult.Reject($"{card} cannot be played as cash.");
+
+            _hands[command.Player.Index].Remove(card);
+            _vaults[command.Player.Index].Add(card);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new CardPlayedToVault(command.Player, card) });
+        }
+
+        private GameResult ExecutePlayAction(PlayAction command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            rejection = CheckActionTarget(command, card);
+            if (rejection != null) return rejection;
+
+            // The card goes to the discard pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
+            PlayToDiscardPile(command.Player, card);
+
+            var events = new List<GameEvent> { new ActionPlayed(command.Player, card) };
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.WarpJump:
+                    Draw(command.Player, CoreInfo.CardsDrawnByWarpJump, events);
+                    break;
+                case ActionType.Bounty:
+                    _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, command.Target.Value, card, CoreInfo.BountyAmount));
+                    ContinueResolving(events);
+                    break;
+                case ActionType.GalacticGala:
+                    foreach (var payer in OpponentsInSeatOrder(command.Player))
+                        _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, card, CoreInfo.GalacticGalaAmount));
+                    ContinueResolving(events);
+                    break;
+            }
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that the card is a playable action and names a target exactly when it needs one; returns the rejection, or null.</summary>
+        private GameResult CheckActionTarget(PlayAction command, Card card)
+        {
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.WarpJump:
+                case ActionType.GalacticGala:
+                    return command.Target == null ? null : GameResult.Reject($"{card} does not take a target.");
+                case ActionType.Bounty:
+                    return CheckOpponentTarget(command.Player, command.Target, card);
+                case ActionType.DoubleTax:
+                    return GameResult.Reject($"{card} can only be played together with a Tax Levy.");
+                case ActionType.SpySatellite:
+                case ActionType.PlanetSwap:
+                    return GameResult.Reject($"{card} must be played naming the Planets it moves.");
+                case ActionType.SystemInvasion:
+                    return GameResult.Reject($"{card} must be played naming the Complete System it takes.");
+                case ActionType.RaiseShields:
+                    return GameResult.Reject($"{card} can only be played in answer to an action played against you.");
+                default:
+                    return GameResult.Reject($"{card} cannot be played as an action.");
+            }
+        }
+
+        /// <summary>Checks that <paramref name="target"/> names a seated player other than <paramref name="player"/>; returns the rejection, or null.</summary>
+        private GameResult CheckOpponentTarget(PlayerId player, PlayerId? target, Card card)
+        {
+            if (target == null) return GameResult.Reject($"{card} needs a target player.");
+            if (!IsSeated(target.Value)) return GameResult.Reject($"{target.Value} is not in this game.");
+            return target.Value == player ? GameResult.Reject($"You cannot target yourself with {card}.") : null;
+        }
+
+        private IEnumerable<PlayerId> OpponentsInSeatOrder(PlayerId player) =>
+            Enumerable.Range(1, PlayerCount - 1).Select(offset => new PlayerId((player.Index + offset) % PlayerCount));
+
+        private GameResult ExecutePlayTaxLevy(PlayTaxLevy command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var levy);
+            if (rejection != null) return rejection;
+            IEnumerable<PlayerId> payers;
+            switch (levy.Definition.Kind)
+            {
+                case CardKind.RegionalTaxLevy:
+                    if (!levy.Definition.Systems.Contains(command.System))
+                        return GameResult.Reject($"{levy} does not name {command.System}.");
+                    if (command.Target != null) return GameResult.Reject($"{levy} charges every opponent and takes no target.");
+                    payers = OpponentsInSeatOrder(command.Player);
+                    break;
+                case CardKind.UniversalTaxLevy:
+                    rejection = CheckOpponentTarget(command.Player, command.Target, levy);
+                    if (rejection != null) return rejection;
+                    payers = new[] { command.Target.Value };
+                    break;
+                default:
+                    return GameResult.Reject($"{levy} is not a Tax Levy.");
+            }
+
+            rejection = CheckDoubleTaxes(command.Player, command.DoubleTaxCardIds, out var doubleTaxes);
+            if (rejection != null) return rejection;
+            if (_playsThisTurn + 1 + doubleTaxes.Count > CoreInfo.MaxPlaysPerTurn)
+                return GameResult.Reject($"The Tax Levy and each Double Tax use a play; you have {CoreInfo.MaxPlaysPerTurn - _playsThisTurn} left.");
+
+            var tax = _tables[command.Player.Index].Tax(command.System);
+            if (tax == 0) return GameResult.Reject($"You own no Planets in {command.System}.");
+
+            foreach (var card in doubleTaxes.Prepend(levy)) PlayToDiscardPile(command.Player, card);
+
+            var amount = tax;
+            foreach (var _ in doubleTaxes) amount *= 2;
+            foreach (var payer in payers)
+                _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, levy, amount, doubleTaxes));
+
+            var events = new List<GameEvent> { new TaxLevied(command.Player, levy, doubleTaxes, command.System, amount) };
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that every id names a distinct Double Tax in the player's hand; returns the rejection, or null.</summary>
+        private GameResult CheckDoubleTaxes(PlayerId player, IReadOnlyList<int> cardIds, out List<Card> doubleTaxes)
+        {
+            doubleTaxes = new List<Card>();
+            foreach (var id in cardIds)
+            {
+                var card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your hand.");
+                if (card.Definition.ActionType != ActionType.DoubleTax) return GameResult.Reject($"{card} is not a Double Tax.");
+                if (doubleTaxes.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                doubleTaxes.Add(card);
+            }
+            return null;
+        }
+
+        private GameResult ExecutePayDebt(PayDebt command)
+        {
+            if (!(PendingDecision is PaymentDecision decision)) return GameResult.Reject("No payment is pending.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            if (command.CardIds == null) return GameResult.Reject("Choose the cards to pay with.");
+
+            var payable = PayableCards(command.Player);
+            var chosen = new List<Card>();
+            foreach (var id in command.CardIds)
+            {
+                var card = payable.FirstOrDefault(c => c.InstanceId == id);
+                if (card == null) return GameResult.Reject($"Card {id} is not in your Vault or on your table, or cannot be used to pay.");
+                if (chosen.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
+                chosen.Add(card);
+            }
+            if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
+                return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
+
+            // Orbital Colonies leave the table first, then Space Stations, then Planets, so no chosen add-on is reported
+            // as moving to the payer's Vault on its way to the creditor.
+            var addOnsMoved = new List<GameEvent>();
+            var systemsLeft = new Dictionary<Card, StarSystemId>();
+            foreach (var card in chosen.OrderBy(TableRemovalOrder))
+                if (!_vaults[command.Player.Index].Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
+
+            foreach (var card in chosen)
+            {
+                if (card.Definition.IsPlanet) HandOver(decision.Creditor, card, systemsLeft[card]);
+                else _vaults[decision.Creditor.Index].Add(card);
+            }
+
+            PendingDecision = null;
+            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            events.AddRange(addOnsMoved);
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlaceReceivedPlanets(PlaceReceivedPlanets command)
+        {
+            if (!(PendingDecision is PlacementDecision decision)) return GameResult.Reject("No placement is pending.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            if (command.Systems == null || command.Systems.Count != decision.Cards.Count)
+                return GameResult.Reject("Choose a Star System for each received Planet, and only for them.");
+            foreach (var card in decision.Cards)
+            {
+                if (!command.Systems.TryGetValue(card.InstanceId, out var system))
+                    return GameResult.Reject($"Choose a Star System for {card}.");
+                if (!card.Definition.FitsIn(system)) return GameResult.Reject($"{card} does not belong to {system}.");
+            }
+
+            PendingDecision = null;
+            var events = new List<GameEvent>();
+            foreach (var card in decision.Cards)
+            {
+                var system = command.Systems[card.InstanceId];
+                _tables[command.Player.Index].Place(card, system);
+                events.Add(new PlanetPlaced(command.Player, card, system));
+            }
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlaySpySatellite(PlaySpySatellite command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.SpySatellite) return GameResult.Reject($"{card} is not a Spy Satellite.");
+            rejection = CheckOpponentsMovablePlanet(command.Player, command.PlanetId, out var victim, out var planet);
+            if (rejection != null) return rejection;
+
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, victim, card, planet));
+        }
+
+        private GameResult ExecutePlayPlanetSwap(PlayPlanetSwap command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.PlanetSwap) return GameResult.Reject($"{card} is not a Planet Swap.");
+            rejection = CheckMovablePlanet(command.Player, command.GivenPlanetId, out var given);
+            if (rejection != null) return rejection;
+            rejection = CheckOpponentsMovablePlanet(command.Player, command.TakenPlanetId, out var opponent, out var taken);
+            if (rejection != null) return rejection;
+
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, opponent, card, taken, given));
+        }
+
+        private GameResult ExecutePlaySystemInvasion(PlaySystemInvasion command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (card.Definition.ActionType != ActionType.SystemInvasion) return GameResult.Reject($"{card} is not a System Invasion.");
+            rejection = CheckOnOpponentsTable(command.Player, command.PlanetId, out var victim, out var planet);
+            if (rejection != null) return rejection;
+            if (!_tables[victim.Index].IsInCompleteSystem(planet)) return GameResult.Reject($"{planet} is not in a Complete System.");
+
+            return PlayAgainst(TargetedAction.AgainstPlanet(command.Player, victim, card, planet));
+        }
+
+        /// <summary>Plays the card of an action against one player and asks them for a <see cref="ShieldDecision"/>.</summary>
+        private GameResult PlayAgainst(TargetedAction action)
+        {
+            PlayToDiscardPile(action.Player, action.Card);
+            _actionsToResolve.Enqueue(action);
+            var events = new List<GameEvent> { new ActionPlayed(action.Player, action.Card) };
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
+        private GameResult ExecutePlayRaiseShields(PlayRaiseShields command)
+        {
+            var rejection = CheckShieldDecision(command.Player, out var decision);
+            if (rejection != null) return rejection;
+            var card = _hands[command.Player.Index].FirstOrDefault(c => c.InstanceId == command.CardId);
+            if (card == null) return GameResult.Reject($"Card {command.CardId} is not in your hand.");
+            if (card.Definition.ActionType != ActionType.RaiseShields) return GameResult.Reject($"{card} is not a Raise Shields.");
+
+            // Answering on someone else's turn uses no play; answering in a chain on your own turn does.
+            if (command.Player != ActivePlayer)
+            {
+                DiscardFromHand(command.Player, card);
+            }
+            else if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
+            {
+                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
+            }
+            else
+            {
+                PlayToDiscardPile(command.Player, card);
+            }
+
+            var next = new ShieldDecision(decision.Action, decision.Shields.Append(card).ToArray());
+            PendingDecision = next;
+            return GameResult.Accept(new GameEvent[]
+            {
+                new ShieldsRaised(command.Player, card, decision.Action),
+                new ShieldDecisionRequired(next.Player, next.Action),
+            });
+        }
+
+        private GameResult ExecuteDeclineShields(DeclineShields command)
+        {
+            var rejection = CheckShieldDecision(command.Player, out var decision);
+            if (rejection != null) return rejection;
+
+            PendingDecision = null;
+            var events = new List<GameEvent>();
+            if (decision.ActionIsCancelled)
+            {
+                events.Add(new ActionCancelled(decision.Action, decision.Shields));
+                ContinueResolving(events);
+            }
+            else
+            {
+                events.Add(new ActionAccepted(decision.Action, decision.Shields));
+                TakeEffect(decision.Action, events);
+            }
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that a <see cref="ShieldDecision"/> is pending and is the player's to answer; returns the rejection, or null.</summary>
+        private GameResult CheckShieldDecision(PlayerId player, out ShieldDecision decision)
+        {
+            decision = PendingDecision as ShieldDecision;
+            if (decision == null) return GameResult.Reject("No action is waiting for Raise Shields.");
+            return player == decision.Player ? null : GameResult.Reject("It is not your decision.");
+        }
+
+        /// <summary>Carries out an action its target accepted, then carries on resolving (see <see cref="ContinueResolving"/>).</summary>
+        private void TakeEffect(TargetedAction action, List<GameEvent> events)
+        {
+            var target = action.Target;
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.SpySatellite:
+                {
+                    var from = _tables[target.Index].SystemOf(action.Planet);
+                    events.Add(new PlanetStolen(action.Player, target, action.Planet, from));
+                    RemoveFromTable(target, action.Planet, events);
+                    HandOver(action.Player, action.Planet, from);
+                    break;
+                }
+                case ActionType.PlanetSwap:
+                {
+                    var givenFrom = _tables[action.Player.Index].SystemOf(action.GivenPlanet);
+                    var takenFrom = _tables[target.Index].SystemOf(action.Planet);
+                    events.Add(new PlanetsSwapped(action.Player, target, action.GivenPlanet, givenFrom, action.Planet, takenFrom));
+                    RemoveFromTable(action.Player, action.GivenPlanet, events);
+                    RemoveFromTable(target, action.Planet, events);
+                    HandOver(action.Player, action.Planet, takenFrom);
+                    HandOver(target, action.GivenPlanet, givenFrom);
+                    break;
+                }
+                case ActionType.SystemInvasion:
+                {
+                    var completeSystem = _tables[target.Index].TakeCompleteSystem(action.Planet);
+                    _tables[action.Player.Index].AddCompleteSystem(completeSystem);
+                    events.Add(new SystemInvaded(action.Player, target, completeSystem));
+                    break;
+                }
+                default:
+                    // Bounty, Galactic Gala and Tax Levies demand Crystals; a payer with nothing payable pays nothing.
+                    if (PayableCards(target).Count > 0)
+                    {
+                        PendingDecision = new PaymentDecision(target, action.Player, action.Amount);
+                        events.Add(new PaymentRequired(target, action.Player, action.Amount));
+                        return;
+                    }
+                    events.Add(new PaymentMade(target, action.Player, new Card[0]));
+                    break;
+            }
+            ContinueResolving(events);
+        }
+
+        /// <summary>
+        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>, outside a Complete
+        /// System; returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet) =>
+            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckOutsideCompleteSystem(owner, planet);
+
+        /// <summary>Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>; returns the rejection, or null.</summary>
+        private GameResult CheckOnOpponentsTable(PlayerId player, int planetId, out PlayerId owner, out Card planet)
+        {
+            foreach (var opponent in OpponentsInSeatOrder(player))
+            {
+                planet = _tables[opponent.Index].Find(planetId)?.card;
+                if (planet == null) continue;
+                owner = opponent;
+                return null;
+            }
+            owner = default;
+            planet = null;
+            return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
+        }
+
+        /// <summary>Checks that the card is a Planet on the owner's table, outside a Complete System; returns the rejection, or null.</summary>
+        private GameResult CheckMovablePlanet(PlayerId owner, int planetId, out Card planet)
+        {
+            planet = _tables[owner.Index].Find(planetId)?.card;
+            return planet == null
+                ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
+                : CheckOutsideCompleteSystem(owner, planet);
+        }
+
+        private GameResult CheckOutsideCompleteSystem(PlayerId owner, Card planet) =>
+            _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+
+        /// <summary>
+        /// Gives a Planet that left another table to <paramref name="receiver"/>: a Planet joins its Star System at once,
+        /// a Wildcard Planet waits for the receiver to choose one (see <see cref="ContinueResolving"/>).
+        /// </summary>
+        private void HandOver(PlayerId receiver, Card planet, StarSystemId from)
+        {
+            if (planet.Definition.IsWildcardPlanet) _planetsToPlace.Add(new ReceivedPlanet(receiver, planet, from));
+            else _tables[receiver.Index].Place(planet, planet.Definition.Systems[0]);
+        }
+
+        /// <summary>
+        /// Carries on resolving the card being played: opens a <see cref="PlacementDecision"/> for the next player who
+        /// received Wildcard Planets, otherwise a <see cref="ShieldDecision"/> for the action's next target. Once someone
+        /// has won, nobody is left to ask, so received Wildcard Planets stay in the Star System they came from, the
+        /// remaining targets are spared and the game ends with no decision open.
+        /// </summary>
+        private void ContinueResolving(List<GameEvent> events)
+        {
+            if (_planetsToPlace.Count > 0 && AnyoneHasWon())
+            {
+                foreach (var received in _planetsToPlace) _tables[received.Receiver.Index].Place(received.Card, received.From);
+                _planetsToPlace.Clear();
+            }
+            if (_planetsToPlace.Count > 0)
+            {
+                var receiver = _planetsToPlace[0].Receiver;
+                var cards = _planetsToPlace.Where(p => p.Receiver == receiver).Select(p => p.Card).ToArray();
+                _planetsToPlace.RemoveAll(p => p.Receiver == receiver);
+                PendingDecision = new PlacementDecision(receiver, cards);
+                events.Add(new PlacementRequired(receiver, cards));
+                return;
+            }
+            if (AnyoneHasWon()) _actionsToResolve.Clear();
+            if (_actionsToResolve.Count == 0) return;
+
+            var decision = new ShieldDecision(_actionsToResolve.Dequeue(), new Card[0]);
+            PendingDecision = decision;
+            events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
+        }
+
+        /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
+        private List<Card> PayableCards(PlayerId player) =>
+            _vaults[player.Index]
+                .Concat(_tables[player.Index].AddOns)
+                .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
+                .ToList();
+
+        private static int TableRemovalOrder(Card card)
+        {
+            switch (card.Definition.ActionType)
+            {
+                case ActionType.OrbitalColony: return 0;
+                case ActionType.SpaceStation: return 1;
+                default: return 2;
+            }
+        }
+
+        /// <summary>
+        /// Takes a Planet or add-on off the player's table and returns the Star System it left. Add-ons its Star System
+        /// can no longer hold move to the player's Vault as cash.
+        /// </summary>
+        private StarSystemId RemoveFromTable(PlayerId player, Card card, List<GameEvent> events)
+        {
+            var table = _tables[player.Index];
+            var system = table.SystemOf(card);
+            var addOns = table.Remove(card);
+            if (addOns.Count == 0) return system;
+            _vaults[player.Index].AddRange(addOns);
+            events.Add(new AddOnsMovedToVault(player, system, addOns));
+            return system;
+        }
+
+        private GameResult ExecutePlacePlanet(PlacePlanet command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.IsPlanet) return GameResult.Reject($"{card} is not a Planet.");
+            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+
+            _hands[command.Player.Index].Remove(card);
+            _tables[command.Player.Index].Place(card, command.System);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new PlanetPlaced(command.Player, card, command.System) });
+        }
+
+        private GameResult ExecutePlaceAddOn(PlaceAddOn command)
+        {
+            var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
+            if (rejection != null) return rejection;
+            if (!card.Definition.IsAddOn) return GameResult.Reject($"{card} is not a Space Station or an Orbital Colony.");
+            if (!_tables[command.Player.Index].CanPlaceAddOn(card, command.System))
+                return GameResult.Reject(card.Definition.ActionType == ActionType.SpaceStation
+                    ? $"A Space Station needs a Complete System of {command.System} without one, and Orion and Phoenix take none."
+                    : $"An Orbital Colony needs a Complete System of {command.System} with a Space Station and no Orbital Colony.");
+
+            _hands[command.Player.Index].Remove(card);
+            _tables[command.Player.Index].PlaceAddOn(card, command.System);
+            _playsThisTurn++;
+            return GameResult.Accept(new GameEvent[] { new AddOnPlaced(command.Player, card, command.System) });
+        }
+
+        private GameResult ExecuteMovePlanet(MovePlanet command)
+        {
+            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            if (rejection != null) return rejection;
+
+            var table = _tables[command.Player.Index];
+            var found = table.Find(command.CardId);
+            if (found == null) return GameResult.Reject($"Card {command.CardId} is not on your table.");
+            var (card, from) = found.Value;
+            if (!card.Definition.IsWildcardPlanet) return GameResult.Reject($"{card} cannot be moved.");
+            if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
+            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+
+            var events = new List<GameEvent> { new PlanetMoved(command.Player, card, from, command.System) };
+            RemoveFromTable(command.Player, card, events);
+            table.Place(card, command.System);
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>Moves a card played for its effect from the player's hand to the discard pile, using one of the turn's plays.</summary>
+        private void PlayToDiscardPile(PlayerId player, Card card)
+        {
+            DiscardFromHand(player, card);
+            _playsThisTurn++;
+        }
+
+        private void DiscardFromHand(PlayerId player, Card card)
+        {
+            _hands[player.Index].Remove(card);
+            _discardPile.Add(card);
+        }
+
+        /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>
+        private GameResult CheckCanPlay(PlayerId player, int cardId, out Card card)
+        {
+            card = null;
+            var rejection = CheckIsActingOnOwnTurn(player);
+            if (rejection != null) return rejection;
+            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
+                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
+
+            card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == cardId);
+            return card == null ? GameResult.Reject($"Card {cardId} is not in your hand.") : null;
+        }
+
+        private GameResult CheckIsActingOnOwnTurn(PlayerId player)
+        {
+            if (PendingDecision != null) return GameResult.Reject("A decision is pending.");
+            if (player != ActivePlayer) return GameResult.Reject("It is not your turn.");
+            return null;
+        }
+
+        private void PassTurn(List<GameEvent> events)
+        {
+            events.Add(new TurnEnded(ActivePlayer));
+            ActivePlayer = new PlayerId((ActivePlayer.Index + 1) % PlayerCount);
+            StartTurn(events);
+        }
+
+        private void StartTurn(List<GameEvent> events)
+        {
+            _playsThisTurn = 0;
+            events.Add(new TurnStarted(ActivePlayer));
+            Draw(ActivePlayer, CardsToDrawAtTurnStart(_hands[ActivePlayer.Index].Count), events);
+        }
+
+        /// <summary>Moves up to <paramref name="count"/> cards into the player's hand (see <see cref="TakeCards"/>).</summary>
+        private void Draw(PlayerId player, int count, List<GameEvent> events)
+        {
+            var drawn = TakeCards(count, events);
+            if (drawn.Count == 0) return;
+            _hands[player.Index].AddRange(drawn);
+            events.Add(new CardsDrawn(player, drawn));
+        }
+
+        private void Deal(List<GameEvent> events)
+        {
+            for (var round = 0; round < CoreInfo.StartingHandSize; round++)
+                for (var i = 0; i < PlayerCount; i++)
+                    _hands[i].AddRange(TakeCards(1, events));
+
+            for (var i = 0; i < PlayerCount; i++)
+                events.Add(new CardsDealt(new PlayerId(i), _hands[i].ToArray()));
+        }
+
+        /// <summary>
+        /// Takes up to <paramref name="count"/> cards from the top of the draw pile. When the draw pile runs out, the
+        /// discard pile is shuffled into a new one; when both are empty, returns as many cards as there were.
+        /// </summary>
+        private List<Card> TakeCards(int count, List<GameEvent> events)
+        {
+            var taken = new List<Card>();
+            while (taken.Count < count)
+            {
+                if (_drawPile.Count == 0 && _discardPile.Count > 0)
+                {
+                    events.Add(new DrawPileReshuffled(_discardPile.Count));
+                    _discardPile.Shuffle(_random);
+                    _drawPile.AddRange(_discardPile);
+                    _discardPile.Clear();
+                }
+                if (_drawPile.Count == 0) break;
+
+                taken.Add(_drawPile[_drawPile.Count - 1]);
+                _drawPile.RemoveAt(_drawPile.Count - 1);
+            }
+            return taken;
+        }
+    }
+}

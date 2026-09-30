@@ -1,0 +1,130 @@
+using System;
+using System.Linq;
+using StarCartel.GameCore;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// Plays one seeded game with a <see cref="RandomBot"/> in every seat, through <see cref="Game.Execute"/> only.
+    /// Before the first and after every step it checks that exactly <see cref="CoreInfo.TotalCardCount"/> cards exist
+    /// and none is in two places; at every step the player who must act gets a legal command from their bot, which the
+    /// game has to accept. A game still running after <see cref="TurnCap"/> turns stops as unfinished: the cap belongs
+    /// to this test, not to the rules.
+    /// </summary>
+    internal static class Simulation
+    {
+        public const int TurnCap = 2000;
+
+        /// <summary>Guards against a game that never reaches the turn cap because a turn never ends; far more steps than any real game takes.</summary>
+        private const int StepCap = TurnCap * 100;
+
+        public sealed class Outcome
+        {
+            public PlayerId? Winner { get; }
+
+            /// <summary>The turns started, the first one included.</summary>
+            public int Turns { get; }
+
+            /// <summary>What broke, starting with the seed; null when the game kept every invariant.</summary>
+            public string Failure { get; }
+
+            public Outcome(PlayerId? winner, int turns, string failure)
+            {
+                Winner = winner;
+                Turns = turns;
+                Failure = failure;
+            }
+        }
+
+        /// <summary>The number of players the game for <paramref name="seed"/> has, so the seed alone replays it.</summary>
+        public static int PlayerCountFor(ulong seed) =>
+            CoreInfo.MinPlayers + (int)(seed % (ulong)(CoreInfo.MaxPlayers - CoreInfo.MinPlayers + 1));
+
+        public static Outcome Play(ulong seed)
+        {
+            var playerCount = PlayerCountFor(seed);
+            var turns = 1;
+            var step = 0;
+            Command last = null;
+            string Fail(string what) =>
+                $"Seed {seed} ({playerCount} players), turn {turns}, step {step}, after {Describe(last)}: {what}";
+
+            try
+            {
+                var game = Game.Create(playerCount, seed);
+                // Each bot gets its own stream, apart from the one the game shuffles with.
+                var bots = Enumerable.Range(0, playerCount)
+                    .Select(i => new RandomBot(new Pcg32(seed, 1000UL + (ulong)i)))
+                    .ToArray();
+
+                var broken = CheckCards(game);
+                if (broken != null) return new Outcome(null, turns, Fail(broken));
+
+                while (game.Winner == null)
+                {
+                    if (turns > TurnCap) return new Outcome(null, turns, null);
+                    if (++step > StepCap) return new Outcome(null, turns, Fail($"more than {StepCap} steps without reaching the turn cap; a turn may never end."));
+
+                    var actor = game.PendingDecision?.Player ?? game.ActivePlayer;
+                    var command = bots[actor.Index].Choose(game.ViewFor(actor));
+                    if (command == null)
+                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but their bot found no legal command."));
+
+                    var result = game.Execute(command);
+                    if (!result.Accepted)
+                        return new Outcome(null, turns, Fail($"{Describe(command)} was rejected: {result.RejectionReason}"));
+                    last = command;
+                    turns += result.Events.OfType<TurnStarted>().Count();
+
+                    broken = CheckCards(game);
+                    if (broken != null) return new Outcome(null, turns, Fail(broken));
+                }
+                return new Outcome(game.Winner, turns, null);
+            }
+            catch (Exception e)
+            {
+                return new Outcome(null, turns, Fail(e.ToString()));
+            }
+        }
+
+        /// <summary>Returns what is wrong with where the cards are, or null.</summary>
+        private static string CheckCards(Game game)
+        {
+            // Runs after every step of thousands of games, so it counts into an array rather than grouping.
+            var seen = new string[CoreInfo.TotalCardCount];
+            var count = 0;
+            foreach (var (zone, card) in game.CardLocations())
+            {
+                count++;
+                if (seen[card.InstanceId] != null) return $"card {card} is in {seen[card.InstanceId]} and {zone}.";
+                seen[card.InstanceId] = zone;
+            }
+            return count == CoreInfo.TotalCardCount ? null : $"{count} cards exist instead of {CoreInfo.TotalCardCount}.";
+        }
+
+        private static string Describe(object value)
+        {
+            switch (value)
+            {
+                case null: return "-";
+                case PendingDecision decision: return decision.ToString();
+                case Command command:
+                    var properties = command.GetType().GetProperties()
+                        .Select(p => $"{p.Name}={Format(p.GetValue(command))}");
+                    return $"{command.GetType().Name}({string.Join(", ", properties)})";
+                default: return value.ToString();
+            }
+        }
+
+        private static string Format(object value)
+        {
+            switch (value)
+            {
+                case null: return "-";
+                case string text: return text;
+                case System.Collections.IEnumerable items: return "[" + string.Join(",", items.Cast<object>()) + "]";
+                default: return value.ToString();
+            }
+        }
+    }
+}

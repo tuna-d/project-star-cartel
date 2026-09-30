@@ -1,0 +1,115 @@
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    public class WinConditionTests
+    {
+        // Lyra, Draco and Phoenix each need two Planets to be complete. P0 can be given up to nine cards by the start of
+        // their second turn (see TestGames.GameWhereP0Holds).
+
+        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system) =>
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
+
+        private static void PassToP0sSecondTurn(Game game)
+        {
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+        }
+
+        /// <summary>P0 has completed Lyra and Draco and placed one Phoenix Planet, with the second still in hand and one play left.</summary>
+        private static Game GameOnePlayFromP0sWin()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Draco, Draco, Phoenix, Phoenix);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Draco, StarSystemId.Draco);
+            PassToP0sSecondTurn(game);
+            Place(game, Draco, StarSystemId.Draco);
+            Place(game, Phoenix, StarSystemId.Phoenix);
+            return game;
+        }
+
+        [Test]
+        public void ThreeCompleteSystems_OfDistinctStarSystems_WinImmediately()
+        {
+            var game = GameOnePlayFromP0sWin();
+            Assert.IsNull(game.Winner);
+
+            var result = Place(game, Phoenix, StarSystemId.Phoenix);
+
+            var won = (GameWon)result.Events.Last();
+            Assert.AreEqual(P0, won.Winner);
+            Assert.AreEqual(1, result.Events.OfType<GameWon>().Count());
+            Assert.AreEqual(P0, game.Winner);
+            Assert.AreEqual(P0, game.ViewFor(P1).Winner);
+        }
+
+        [Test]
+        public void TwoCompleteSystems_OfTheSameStarSystem_CountAsOne()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Lyra, Lyra, Draco, Draco);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Lyra, StarSystemId.Lyra);
+            PassToP0sSecondTurn(game);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Draco, StarSystemId.Draco);
+
+            var result = Place(game, Draco, StarSystemId.Draco);
+
+            Assert.AreEqual(3, game.ViewFor(P0).Tables[P0].Count(g => g.IsComplete));
+            CollectionAssert.IsEmpty(result.Events.OfType<GameWon>());
+            Assert.IsNull(game.Winner);
+            GameAssert.Accepted(game, new EndTurn(P0));
+        }
+
+        /// <summary>P0 completes Draco and Phoenix, holds one Lyra and parks a Rogue Planet in Orion, all plays used.</summary>
+        private static (Game game, Card rogue) GameOneMoveFromP0sWin()
+        {
+            var game = GameWhereP0Holds(Lyra, Draco, Draco, Phoenix, Phoenix, Rogue);
+            Place(game, Lyra, StarSystemId.Lyra);
+            Place(game, Draco, StarSystemId.Draco);
+            Place(game, Draco, StarSystemId.Draco);
+            PassToP0sSecondTurn(game);
+            Place(game, Phoenix, StarSystemId.Phoenix);
+            Place(game, Phoenix, StarSystemId.Phoenix);
+            var rogue = game.ViewFor(P0).Hand.First(c => c.Definition == Rogue);
+            Place(game, Rogue, StarSystemId.Orion);
+            return (game, rogue);
+        }
+
+        [Test]
+        public void MovingAWildcardPlanet_ThatCompletesTheThirdSystem_WinsWithoutAPlayOrTurnEnd()
+        {
+            var (game, rogue) = GameOneMoveFromP0sWin();
+            Assert.IsNull(game.Winner);
+
+            var result = GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
+
+            Assert.IsInstanceOf<PlanetMoved>(result.Events.First());
+            Assert.AreEqual(P0, ((GameWon)result.Events.Last()).Winner);
+            Assert.AreEqual(P0, game.Winner);
+        }
+
+        [Test]
+        public void AfterAWin_EveryCommandIsRejected()
+        {
+            var (game, rogue) = GameOneMoveFromP0sWin();
+            GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
+            var money = game.ViewFor(P0).Hand[0]; // filler Money: every Planet has been placed
+
+            // Moving the Rogue Planet back and ending the turn would both be accepted in a game still running.
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
+            GameAssert.RejectedWithoutChange(game, new EndTurn(P1));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, money.InstanceId));
+            GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, money.InstanceId, StarSystemId.Lyra));
+            GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new[] { money.InstanceId }));
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
+            Assert.AreEqual(P0, game.Winner);
+        }
+    }
+}

@@ -6,10 +6,15 @@ namespace StarCartel.GameCore
     /// </summary>
     public static class CoreInfo
     {
-        public const int TotalCardCount = 110;
+        public const int TotalCardCount = 106;
         public const int StartingHandSize = 5;
         public const int CardsDrawnPerTurn = 2;
         public const int CardsDrawnWithEmptyHand = 5;
+        public const int CardsDrawnByWarpJump = 2;
+        public const int BountyAmount = 5;
+        public const int GalacticGalaAmount = 2;
+        public const int SpaceStationTax = 3;
+        public const int OrbitalColonyTax = 4;
         public const int MaxPlaysPerTurn = 3;
         public const int MaxHandSizeAtTurnEnd = 7;
         public const int CompleteSystemsToWin = 3;

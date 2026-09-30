@@ -1,7 +1,9 @@
 {
     "name": "StarCartel.Editor",
     "rootNamespace": "StarCartel.EditorTools",
-    "references": [],
+    "references": [
+        "Unity.TextMeshPro"
+    ],
     "includePlatforms": [
         "Editor"
     ],
