@@ -118,7 +118,7 @@ namespace StarCartel.GameCore
                 case PlacePlanet place: return ExecutePlacePlanet(place);
                 case MovePlanet move: return ExecuteMovePlanet(move);
                 case PlaceAddOn place: return ExecutePlaceAddOn(place);
-                case PlayRaiseShields raise: return ExecuteRaiseShields(raise);
+                case PlayRaiseShields raise: return ExecutePlayRaiseShields(raise);
                 case DeclineShields decline: return ExecuteDeclineShields(decline);
                 case PayDebt pay: return ExecutePayDebt(pay);
                 case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
@@ -461,10 +461,10 @@ namespace StarCartel.GameCore
             return GameResult.Accept(events);
         }
 
-        private GameResult ExecuteRaiseShields(PlayRaiseShields command)
+        private GameResult ExecutePlayRaiseShields(PlayRaiseShields command)
         {
-            if (!(PendingDecision is ShieldDecision decision)) return GameResult.Reject("No action is waiting for Raise Shields.");
-            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            var rejection = CheckShieldDecision(command.Player, out var decision);
+            if (rejection != null) return rejection;
             var card = _hands[command.Player.Index].FirstOrDefault(c => c.InstanceId == command.CardId);
             if (card == null) return GameResult.Reject($"Card {command.CardId} is not in your hand.");
             if (card.Definition.ActionType != ActionType.RaiseShields) return GameResult.Reject($"{card} is not a Raise Shields.");
@@ -472,8 +472,7 @@ namespace StarCartel.GameCore
             // Answering on someone else's turn uses no play; answering in a chain on your own turn does.
             if (command.Player != ActivePlayer)
             {
-                _hands[command.Player.Index].Remove(card);
-                _discardPile.Add(card);
+                DiscardFromHand(command.Player, card);
             }
             else if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
             {
@@ -495,8 +494,8 @@ namespace StarCartel.GameCore
 
         private GameResult ExecuteDeclineShields(DeclineShields command)
         {
-            if (!(PendingDecision is ShieldDecision decision)) return GameResult.Reject("No action is waiting for Raise Shields.");
-            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+            var rejection = CheckShieldDecision(command.Player, out var decision);
+            if (rejection != null) return rejection;
 
             PendingDecision = null;
             var events = new List<GameEvent>();
@@ -511,6 +510,14 @@ namespace StarCartel.GameCore
                 TakeEffect(decision.Action, events);
             }
             return GameResult.Accept(events);
+        }
+
+        /// <summary>Checks that a <see cref="ShieldDecision"/> is pending and is the player's to answer; returns the rejection, or null.</summary>
+        private GameResult CheckShieldDecision(PlayerId player, out ShieldDecision decision)
+        {
+            decision = PendingDecision as ShieldDecision;
+            if (decision == null) return GameResult.Reject("No action is waiting for Raise Shields.");
+            return player == decision.Player ? null : GameResult.Reject("It is not your decision.");
         }
 
         /// <summary>Carries out an action its target accepted, then carries on resolving (see <see cref="ContinueResolving"/>).</summary>
@@ -716,9 +723,14 @@ namespace StarCartel.GameCore
         /// <summary>Moves a card played for its effect from the player's hand to the discard pile, using one of the turn's plays.</summary>
         private void PlayToDiscardPile(PlayerId player, Card card)
         {
+            DiscardFromHand(player, card);
+            _playsThisTurn++;
+        }
+
+        private void DiscardFromHand(PlayerId player, Card card)
+        {
             _hands[player.Index].Remove(card);
             _discardPile.Add(card);
-            _playsThisTurn++;
         }
 
         /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>

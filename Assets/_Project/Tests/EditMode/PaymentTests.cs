@@ -316,7 +316,7 @@ namespace StarCartel.Tests
 
             Assert.IsInstanceOf<PaymentMade>(afterP1[0]);
             Assert.AreEqual(P2, ((ShieldDecisionRequired)afterP1[1]).Player);
-            var second = (PaymentRequired)GameAssert.Unshielded(game).Events.Last();
+            var second = (PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last();
             Assert.AreEqual(P2, second.Payer);
             Assert.AreEqual(P0, second.Creditor);
             Assert.AreEqual(CoreInfo.GalacticGalaAmount, second.Amount);
@@ -341,7 +341,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, skipped.Payer);
             CollectionAssert.IsEmpty(skipped.Cards);
             Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
-            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.Unshielded(game).Events.Last()).Payer);
+            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last()).Payer);
             Assert.AreEqual(P2, game.PendingDecision.Player);
         }
 

@@ -104,7 +104,7 @@ namespace StarCartel.Tests
         // --- the chain ---
 
         [Test]
-        public void RaisingShields_CancelsTheAction_OnceTheAttackerDeclinesToAnswer()
+        public void RaisingShields_CancelsTheAction_OnceTheActingPlayerDeclinesToAnswer()
         {
             var game = Ready(new[] { Bounty }, new[] { Money5, RaiseShields });
             GameAssert.Accepted(game, PlayBounty(game, P1));
@@ -135,7 +135,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheAttackersRaiseShields_RestoresTheAction_AndTheChainGoesOnUntilSomeoneDeclines()
+        public void TheActingPlayersRaiseShields_RestoresTheAction_AndTheChainGoesOnUntilSomeoneDeclines()
         {
             var game = Ready(new[] { Bounty, RaiseShields }, new[] { Money5, RaiseShields, RaiseShields });
             GameAssert.Accepted(game, PlayBounty(game, P1));

@@ -88,8 +88,9 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// An action card was played for its effect and went to the discard pile. The events of its effect follow; for an
-    /// action played against other players, a <see cref="ShieldDecisionRequired"/> comes first.
+    /// An action card other than a Tax Levy (see <see cref="TaxLevied"/>) was played for its effect and went to the
+    /// discard pile. The events of its effect follow; for an action played against other players, a
+    /// <see cref="ShieldDecisionRequired"/> comes first.
     /// </summary>
     public sealed class ActionPlayed : GameEvent
     {
@@ -188,7 +189,7 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// The target let <see cref="Action"/> through, after the Raise Shields chain <see cref="Shields"/> (empty when
+    /// The target let <see cref="Action"/> through, after the Shield Chain <see cref="Shields"/> (empty when
     /// nobody raised any). The events of its effect follow.
     /// </summary>
     public sealed class ActionAccepted : GameEvent
@@ -203,7 +204,10 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary><see cref="Action"/> was cancelled for its target by the Raise Shields chain <see cref="Shields"/>, with any Double Tax.</summary>
+    /// <summary>
+    /// <see cref="Action"/> was cancelled for its target by the Shield Chain <see cref="Shields"/>; a Tax Levy's Double
+    /// Taxes are cancelled with it.
+    /// </summary>
     public sealed class ActionCancelled : GameEvent
     {
         public TargetedAction Action { get; }

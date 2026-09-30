@@ -92,7 +92,7 @@ namespace StarCartel.Tests
             CollectionAssert.DoesNotContain(view.Hand, levy);
 
             GameAssert.Accepted(game, Pay(P1, Vaulted(game, P1, Money5), Vaulted(game, P1, Money3)));
-            var second = (PaymentRequired)GameAssert.Unshielded(game).Events.Last();
+            var second = (PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last();
             Assert.AreEqual(P2, second.Payer);
             Assert.AreEqual(8, second.Amount);
 
@@ -254,7 +254,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, skipped.Payer);
             CollectionAssert.IsEmpty(skipped.Cards);
             Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
-            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.Unshielded(game).Events.Last()).Payer);
+            Assert.AreEqual(P2, ((PaymentRequired)GameAssert.AcceptedDecline(game).Events.Last()).Payer);
 
             GameAssert.Accepted(game, Pay(P2, Vaulted(game, P2, Money3)));
             Assert.IsNull(game.PendingDecision);

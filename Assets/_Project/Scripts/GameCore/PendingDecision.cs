@@ -52,7 +52,7 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// <see cref="Action"/> was played against its target, who may answer it with a Raise Shields; the player who played
-    /// it may answer that with their own Raise Shields, and so on. <see cref="PendingDecision.Player"/> is the one to
+    /// it may answer that with their own Raise Shields, and so on (the Shield Chain). <see cref="PendingDecision.Player"/> is the one to
     /// answer now: the target after an even number of <see cref="Shields"/>, the player who played the action after an
     /// odd number. Declining ends the chain: the action is then cancelled if <see cref="ActionIsCancelled"/>, otherwise
     /// it takes effect.
@@ -61,7 +61,7 @@ namespace StarCartel.GameCore
     {
         public TargetedAction Action { get; }
 
-        /// <summary>The Raise Shields played in this chain so far, in order.</summary>
+        /// <summary>The Raise Shields played in this Shield Chain so far, in order.</summary>
         public IReadOnlyList<Card> Shields { get; }
 
         /// <summary>Whether the last Raise Shields cancelled the action, so it stays cancelled if nobody answers.</summary>

@@ -22,11 +22,11 @@ namespace StarCartel.Tests
         public static GameResult AcceptedUnshielded(Game game, Command command)
         {
             var played = Accepted(game, command);
-            return GameResult.Accept(played.Events.Concat(Unshielded(game).Events).ToArray());
+            return GameResult.Accept(played.Events.Concat(AcceptedDecline(game).Events).ToArray());
         }
 
         /// <summary>The player asked for a <see cref="ShieldDecision"/> declines to raise shields.</summary>
-        public static GameResult Unshielded(Game game)
+        public static GameResult AcceptedDecline(Game game)
         {
             Assert.IsInstanceOf<ShieldDecision>(game.PendingDecision);
             return Accepted(game, new DeclineShields(game.PendingDecision.Player));
