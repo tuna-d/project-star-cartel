@@ -5,7 +5,9 @@
         "StarCartel.GameCore",
         "StarCartel.AI",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "StarCartel.Presentation",
+        "StarCartel.Editor"
     ],
     "includePlatforms": [
         "Editor"
