@@ -1,4 +1,5 @@
 using System.Linq;
+using NUnit.Framework;
 using StarCartel.GameCore;
 
 namespace StarCartel.Tests
@@ -108,7 +109,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             foreach (var planet in new[] { Phoenix, Draco, Draco })
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
-            NUnit.Framework.Assert.AreEqual(P0, game.Winner);
+            Assert.AreEqual(P0, game.Winner);
             return game;
         }
 

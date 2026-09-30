@@ -8,8 +8,8 @@ namespace StarCartel.Tests
     /// Plays one seeded game with a <see cref="RandomBot"/> in every seat, through <see cref="Game.Execute"/> only.
     /// Before the first and after every step it checks that exactly <see cref="CoreInfo.TotalCardCount"/> cards exist
     /// and none is in two places; at every step the player who must act gets a legal command from their bot, which the
-    /// game has to accept. An optional check runs before every step too. A game still running after <see cref="TurnCap"/> turns stops as unfinished: the cap belongs
-    /// to this test, not to the rules.
+    /// game has to accept; an optional check runs before every step too. A game still running after
+    /// <see cref="TurnCap"/> turns stops as unfinished: the cap belongs to this test, not to the rules.
     /// </summary>
     internal static class Simulation
     {

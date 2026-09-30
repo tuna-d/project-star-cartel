@@ -35,10 +35,12 @@ namespace StarCartel.Tests
         private int[] JustEnough(PaymentChoice payment)
         {
             var chosen = new List<Card>();
+            var paid = 0;
             foreach (var card in Shuffled(payment.Cards))
             {
-                if (chosen.Sum(c => c.Definition.CashValue) >= payment.Amount) break;
+                if (paid >= payment.Amount) break;
                 chosen.Add(card);
+                paid += card.Definition.CashValue;
             }
             return Ids(chosen);
         }

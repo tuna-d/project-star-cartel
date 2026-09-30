@@ -141,18 +141,18 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Lyra).InstanceId, StarSystemId.Lyra));
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Orion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P1));
-            var lyra = game.ViewFor(P0).Tables[P1].Single(g => g.System == StarSystemId.Lyra).Cards[0].InstanceId;
+            var lyras = game.ViewFor(P0).Tables[P1].Single(g => g.System == StarSystemId.Lyra).Cards.Select(c => c.InstanceId);
             var orion = game.ViewFor(P0).Tables[P1].Single(g => g.System == StarSystemId.Orion).Cards.Single().InstanceId;
             var phoenix = game.ViewFor(P0).Tables[P0].Single().Cards.Single().InstanceId;
 
             var moves = game.LegalMoves();
 
-            // Lyra is a Complete System: only System Invasion takes it.
+            // Lyra is a Complete System: only System Invasion takes it, naming any of its Planets.
             Assert.AreEqual(orion, moves.PlaysOf(InHand(game, P0, SpySatellite)).OfType<PlaySpySatellite>().Single().PlanetId);
             var swap = moves.PlaysOf(InHand(game, P0, PlanetSwap)).OfType<PlayPlanetSwap>().Single();
             Assert.AreEqual(phoenix, swap.GivenPlanetId);
             Assert.AreEqual(orion, swap.TakenPlanetId);
-            Assert.AreEqual(lyra, moves.PlaysOf(InHand(game, P0, SystemInvasion)).OfType<PlaySystemInvasion>().Single().PlanetId);
+            CollectionAssert.AreEquivalent(lyras, moves.PlaysOf(InHand(game, P0, SystemInvasion)).OfType<PlaySystemInvasion>().Select(p => p.PlanetId));
         }
 
         [Test]

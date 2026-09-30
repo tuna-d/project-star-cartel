@@ -173,11 +173,11 @@ namespace StarCartel.GameCore
                         placement.Cards.Select(c => new PlanetPlacement(c, SystemsFor(c.Definition).ToArray())).ToArray());
                 case ShieldDecision _:
                     // On their own turn a Raise Shields uses one of the player's plays.
-                    var shields = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
+                    var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
                         ? _hands[player.Index].Where(c => c.Definition.ActionType == ActionType.RaiseShields)
                             .Select(c => (c, (Command)new PlayRaiseShields(player, c.InstanceId))).ToArray()
                         : new (Card, Command)[0];
-                    return GameCore.LegalMoves.OfCommands(player, shields, new Command[] { new DeclineShields(player) });
+                    return GameCore.LegalMoves.OfCommands(player, raiseShieldsPlays, new Command[] { new DeclineShields(player) });
                 default:
                     return GameCore.LegalMoves.OfCommands(player, CardPlays(player), TableMoves(player));
             }
@@ -241,8 +241,9 @@ namespace StarCartel.GameCore
                     return MovablePlanets(player).SelectMany(given =>
                         opponentsMovablePlanets.Select(taken => new PlayPlanetSwap(player, id, given.InstanceId, taken.InstanceId)));
                 case ActionType.SystemInvasion:
+                    // Naming any Planet of a Complete System takes all of it.
                     return opponents.SelectMany(p => _tables[p.Index].Snapshot()).Where(g => g.IsComplete)
-                        .Select(g => new PlaySystemInvasion(player, id, g.Cards[0].InstanceId));
+                        .SelectMany(g => g.Cards).Select(planet => new PlaySystemInvasion(player, id, planet.InstanceId));
                 case ActionType.SpaceStation:
                 case ActionType.OrbitalColony:
                     return AllSystems.Where(s => table.CanPlaceAddOn(card, s)).Select(s => new PlaceAddOn(player, id, s));
@@ -254,7 +255,7 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// A Tax Levy for each Star System the player has Tax in and each target, with as many Double Taxes from the hand
-        /// as the plays left allow (none, one, two ...).
+        /// as the plays left allow (none, one, two ...). Double Taxes are alike, so each count names the first ones in hand.
         /// </summary>
         private IEnumerable<Command> TaxLevies(PlayerId player, Card levy, IEnumerable<StarSystemId> systems, IEnumerable<PlayerId?> targets)
         {

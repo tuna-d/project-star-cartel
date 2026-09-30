@@ -13,6 +13,7 @@ namespace StarCartel.GameCore
     {
         private static readonly Command[] NoCommands = new Command[0];
         private static readonly PlanetPlacement[] NoPlacements = new PlanetPlacement[0];
+        private static readonly (Card, Command)[] NoPlays = new (Card, Command)[0];
 
         private readonly IReadOnlyDictionary<int, IReadOnlyList<Command>> _playsByCard;
 
@@ -22,6 +23,7 @@ namespace StarCartel.GameCore
         /// <summary>
         /// Every command the player may submit as it is. On their turn: ending it, each move of a Wildcard Planet on their
         /// table and every play of every card in hand. In a Shield Chain: each Raise Shields they may play, and declining.
+        /// A Tax Levy is listed once for each number of Double Taxes, naming the first ones in hand; any others are alike.
         /// </summary>
         public IReadOnlyList<Command> Commands { get; }
 
@@ -54,20 +56,20 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Command> PlaysOf(Card card) =>
             _playsByCard.TryGetValue(card.InstanceId, out var plays) ? plays : NoCommands;
 
-        internal static LegalMoves None { get; } = new LegalMoves(null, new (Card, Command)[0], NoCommands, null, null, null);
+        internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null, null);
 
         /// <summary>Moves given as commands: the plays of cards in hand, and the commands that play no card.</summary>
         internal static LegalMoves OfCommands(PlayerId player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands) =>
             new LegalMoves(player, plays, otherCommands, null, null, null);
 
         internal static LegalMoves OfPayment(PlayerId player, PaymentChoice payment) =>
-            new LegalMoves(player, new (Card, Command)[0], NoCommands, payment, null, null);
+            new LegalMoves(player, NoPlays, NoCommands, payment, null, null);
 
         internal static LegalMoves OfDiscard(PlayerId player, DiscardChoice discard) =>
-            new LegalMoves(player, new (Card, Command)[0], NoCommands, null, discard, null);
+            new LegalMoves(player, NoPlays, NoCommands, null, discard, null);
 
         internal static LegalMoves OfPlacements(PlayerId player, IReadOnlyList<PlanetPlacement> placements) =>
-            new LegalMoves(player, new (Card, Command)[0], NoCommands, null, null, placements);
+            new LegalMoves(player, NoPlays, NoCommands, null, null, placements);
     }
 
     /// <summary>
