@@ -286,8 +286,9 @@ namespace StarCartel.GameCore
                     return GameResult.Reject($"{card} can only be played together with a Tax Levy.");
                 case ActionType.SpySatellite:
                 case ActionType.PlanetSwap:
-                case ActionType.SystemInvasion:
                     return GameResult.Reject($"{card} must be played naming the Planets it moves.");
+                case ActionType.SystemInvasion:
+                    return GameResult.Reject($"{card} must be played naming the Complete System it takes.");
                 default:
                     return GameResult.Reject($"{card} cannot be played as an action.");
             }
@@ -475,8 +476,8 @@ namespace StarCartel.GameCore
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
             if (rejection != null) return rejection;
             if (card.Definition.ActionType != ActionType.SystemInvasion) return GameResult.Reject($"{card} is not a System Invasion.");
-            var planet = FindOnOpponentsTable(command.Player, command.PlanetId, out var victim);
-            if (planet == null) return GameResult.Reject($"Card {command.PlanetId} is not on an opponent's table.");
+            rejection = CheckOnOpponentsTable(command.Player, command.PlanetId, out var victim, out var planet);
+            if (rejection != null) return rejection;
             if (!_tables[victim.Index].IsInCompleteSystem(planet)) return GameResult.Reject($"{planet} is not in a Complete System.");
 
             PlayToDiscardPile(command.Player, card);
@@ -493,26 +494,22 @@ namespace StarCartel.GameCore
         /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>, outside a Complete
         /// System; returns the rejection, or null.
         /// </summary>
-        private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet)
-        {
-            planet = FindOnOpponentsTable(player, planetId, out owner);
-            return planet == null
-                ? GameResult.Reject($"Card {planetId} is not on an opponent's table.")
-                : CheckOutsideCompleteSystem(owner, planet);
-        }
+        private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet) =>
+            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckOutsideCompleteSystem(owner, planet);
 
-        /// <summary>The Planet with the given instance id on the table of an opponent of <paramref name="player"/>, and its owner; null if absent.</summary>
-        private Card FindOnOpponentsTable(PlayerId player, int planetId, out PlayerId owner)
+        /// <summary>Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>; returns the rejection, or null.</summary>
+        private GameResult CheckOnOpponentsTable(PlayerId player, int planetId, out PlayerId owner, out Card planet)
         {
             foreach (var opponent in OpponentsInSeatOrder(player))
             {
-                var planet = _tables[opponent.Index].Find(planetId)?.card;
+                planet = _tables[opponent.Index].Find(planetId)?.card;
                 if (planet == null) continue;
                 owner = opponent;
-                return planet;
+                return null;
             }
             owner = default;
-            return null;
+            planet = null;
+            return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
         }
 
         /// <summary>Checks that the card is a Planet on the owner's table, outside a Complete System; returns the rejection, or null.</summary>

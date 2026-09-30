@@ -10,9 +10,6 @@ namespace StarCartel.Tests
     {
         // Lyra, Draco and Phoenix each need two Planets to be complete. Lyra's Tax is 1 / 2.
 
-        private static readonly CardDefinition SystemInvasion =
-            new CardDefinition("action.system-invasion", CardKind.Action, 5, null, ActionType.SystemInvasion);
-
         // --- arranging ---
 
         /// <summary>Plays a card from the player's hand onto their table: a Planet into, or an add-on onto, <paramref name="system"/>.</summary>

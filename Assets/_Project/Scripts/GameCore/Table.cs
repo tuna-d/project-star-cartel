@@ -164,7 +164,10 @@ namespace StarCartel.GameCore
             return groupsWithAddOns.SelectMany(g => g.AddOns).ToArray();
         }
 
-        /// <summary>Takes the Complete System holding <paramref name="planet"/> off the table, add-ons included, and returns it.</summary>
+        /// <summary>
+        /// Takes the Planet Group holding <paramref name="planet"/> off the table, add-ons included, and returns it. The
+        /// caller makes sure it is a Complete System (see <see cref="IsInCompleteSystem"/>).
+        /// </summary>
         public PlanetGroup TakeCompleteSystem(Card planet)
         {
             var group = GroupOf(planet);
