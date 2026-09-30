@@ -83,6 +83,21 @@ namespace StarCartel.Tests
             return dealt.Concat(new[] { firstDraw, firstDraw + 1, secondDraw, secondDraw + 1 }).ToArray();
         }
 
+        /// <summary>
+        /// A two-player game in which P0 has just stolen <paramref name="rogue"/>, a Rogue Planet P1 placed in Draco, with
+        /// a Spy Satellite: a <see cref="PlacementDecision"/> for it is pending.
+        /// </summary>
+        public static Game GameWhereP0MustPlaceAStolenRoguePlanet(out Card rogue)
+        {
+            var game = GameWhere(new[] { SpySatellite }, new[] { Rogue });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
+            GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue.InstanceId));
+            return game;
+        }
+
         /// <summary>The card of <paramref name="definition"/> in the player's hand, skipping the first <paramref name="skip"/> copies.</summary>
         public static Card InHand(Game game, PlayerId player, CardDefinition definition, int skip = 0) =>
             game.ViewFor(player).Hand.Where(c => c.Definition == definition).Skip(skip).First();

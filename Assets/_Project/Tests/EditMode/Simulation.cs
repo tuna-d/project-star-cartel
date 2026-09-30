@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Tests
@@ -16,7 +15,7 @@ namespace StarCartel.Tests
     {
         public const int TurnCap = 2000;
 
-        /// <summary>Guards against a turn that never ends; far more steps than any real game takes.</summary>
+        /// <summary>Guards against a game that never reaches the turn cap because a turn never ends; far more steps than any real game takes.</summary>
         private const int StepCap = TurnCap * 100;
 
         public sealed class Outcome
@@ -64,12 +63,12 @@ namespace StarCartel.Tests
                 while (game.Winner == null)
                 {
                     if (turns > TurnCap) return new Outcome(null, turns, null);
-                    if (++step > StepCap) return new Outcome(null, turns, Fail($"more than {StepCap} steps; a turn does not end."));
+                    if (++step > StepCap) return new Outcome(null, turns, Fail($"more than {StepCap} steps without reaching the turn cap; a turn may never end."));
 
                     var actor = game.PendingDecision?.Player ?? game.ActivePlayer;
                     var command = bots[actor.Index].Choose(game.ViewFor(actor));
                     if (command == null)
-                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but has no legal command."));
+                        return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but their bot found no legal command."));
 
                     var result = game.Execute(command);
                     if (!result.Accepted)

@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 
-namespace StarCartel.AI
+namespace StarCartel.Tests
 {
     /// <summary>
     /// A bot that picks a random legal command, seeing only its <see cref="PlayerView"/> and the pending decision in it.
-    /// It plays no strategy; the simulation test uses it to drive whole games through every rule.
+    /// It plays no strategy; the simulation test uses it to drive whole games through every rule. It lives with the
+    /// tests: it copies the legality checks it needs, which a real AI opponent would get from GameCore.
     /// </summary>
-    public sealed class RandomBot
+    internal sealed class RandomBot
     {
         private static readonly StarSystemId[] AllSystems = StarSystems.All.Select(s => s.Id).ToArray();
 
@@ -25,18 +26,18 @@ namespace StarCartel.AI
 
         /// <summary>
         /// The legal commands the viewer may give now: on their turn, ending it and every play of every card; for a
-        /// decision they must answer, each kind of answer (a payment, a discard or a placement is one random valid
-        /// choice). Empty when the viewer has nothing to decide.
+        /// decision they must answer, each kind of answer (a discard or a placement is one random valid choice, a
+        /// payment either just enough or everything payable). Empty when the viewer has nothing to decide.
         /// </summary>
         public IReadOnlyList<Command> Options(PlayerView view)
         {
             var decision = view.PendingDecision;
             if (decision != null)
-                return decision.Player == view.Viewer ? Answers(view, decision) : new Command[0];
+                return decision.Player == view.Viewer ? DecisionOptions(view, decision) : new Command[0];
             return view.ActivePlayer == view.Viewer ? TurnOptions(view) : new Command[0];
         }
 
-        private List<Command> Answers(PlayerView view, PendingDecision decision)
+        private List<Command> DecisionOptions(PlayerView view, PendingDecision decision)
         {
             var me = view.Viewer;
             switch (decision)
@@ -44,7 +45,11 @@ namespace StarCartel.AI
                 case DiscardDecision discard:
                     return new List<Command> { new DiscardCards(me, Shuffled(view.Hand).Take(discard.Count).Select(c => c.InstanceId).ToArray()) };
                 case PaymentDecision payment:
-                    return new List<Command> { new PayDebt(me, PaymentFor(view, payment.Amount)) };
+                    return new List<Command>
+                    {
+                        new PayDebt(me, PaymentFor(view, payment.Amount)),
+                        new PayDebt(me, PayableCards(view).Select(c => c.InstanceId).ToArray()),
+                    };
                 case PlacementDecision placement:
                     return new List<Command>
                     {
@@ -65,19 +70,24 @@ namespace StarCartel.AI
         /// <summary>Payable cards in random order until they cover <paramref name="amount"/>, or all of them if they cannot.</summary>
         private int[] PaymentFor(PlayerView view, int amount)
         {
-            var me = view.Viewer;
-            var payable = view.Vaults[me]
-                .Concat(view.Tables[me].SelectMany(g => new[] { g.SpaceStation, g.OrbitalColony }.Where(c => c != null)))
-                .Concat(view.Tables[me].SelectMany(g => g.Cards).Where(c => c.Definition.Kind != CardKind.RoguePlanet));
             var chosen = new List<int>();
             var paid = 0;
-            foreach (var card in Shuffled(payable))
+            foreach (var card in Shuffled(PayableCards(view)))
             {
                 if (paid >= amount) break;
                 chosen.Add(card.InstanceId);
                 paid += card.Definition.CashValue;
             }
             return chosen.ToArray();
+        }
+
+        /// <summary>The viewer's Vault, add-ons and Planets except Rogue Planets, as the payment rules allow.</summary>
+        private static IEnumerable<Card> PayableCards(PlayerView view)
+        {
+            var table = view.Tables[view.Viewer];
+            return view.Vaults[view.Viewer]
+                .Concat(table.SelectMany(g => new[] { g.SpaceStation, g.OrbitalColony }.Where(c => c != null)))
+                .Concat(table.SelectMany(g => g.Cards).Where(c => c.Definition.Kind != CardKind.RoguePlanet));
         }
 
         private static List<Command> TurnOptions(PlayerView view)

@@ -1,6 +1,5 @@
 using System.Linq;
 using NUnit.Framework;
-using StarCartel.AI;
 using StarCartel.GameCore;
 using static StarCartel.Tests.TestGames;
 
@@ -178,17 +177,12 @@ namespace StarCartel.Tests
         [Test]
         public void Choose_PlacesReceivedWildcardPlanetsWhereTheGameAccepts()
         {
-            var game = GameWhere(new[] { SpySatellite }, new[] { Rogue });
-            GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, StarSystemId.Draco));
-            GameAssert.Accepted(game, new EndTurn(P1));
-            var rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single().InstanceId;
-            GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue));
+            var game = GameWhereP0MustPlaceAStolenRoguePlanet(out var rogue);
             Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
 
             GameAssert.Accepted(game, Bot().Choose(game.ViewFor(P0)));
 
-            Assert.AreEqual(rogue, game.ViewFor(P0).Tables[P0].Single().Cards.Single().InstanceId);
+            Assert.AreSame(rogue, game.ViewFor(P0).Tables[P0].Single().Cards.Single());
         }
     }
 }
