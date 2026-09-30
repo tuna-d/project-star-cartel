@@ -298,7 +298,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed, except
-        /// while events play; the selected card is raised and outlined, the cards chosen to discard are raised and tagged.
+        /// while events play; the selected card is raised and outlined, the cards chosen to discard or the Double Taxes
+        /// added to a Tax Levy are raised and tagged.
         /// </summary>
         private void ShowHand(ScreenModel screen, PlayerView view)
         {
@@ -319,7 +320,7 @@ namespace StarCartel.Presentation
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
-                else if (chosen) Tag(card.transform, "DISCARD");
+                else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) Dim(card.gameObject);
             }
         }

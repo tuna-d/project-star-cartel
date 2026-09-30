@@ -132,5 +132,26 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, screen.SelectableCards.Count);
             Assert.IsFalse(screen.InputLocked);
         }
+
+        [Test]
+        public void TaxesToLevy_OpensOnTheFirstPlayersTurnWithBothTaxLeviesPlayableAndTwoDoubleTaxes()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.IsFalse(screen.InputLocked);
+            Assert.AreEqual(3, screen.View.Tax(P0, StarSystemId.Draco));
+            Assert.AreEqual(4, screen.View.Tax(P0, StarSystemId.Andromeda));
+            foreach (var kind in new[] { CardKind.RegionalTaxLevy, CardKind.UniversalTaxLevy })
+            {
+                var levy = screen.View.Hand.First(c => c.Definition.Kind == kind);
+                Assert.Contains(levy.InstanceId, screen.SelectableCards.ToList(), kind.ToString());
+            }
+            Assert.AreEqual(2, screen.View.Hand.Count(c => c.Definition.ActionType == ActionType.DoubleTax));
+            Assert.AreEqual(8, screen.View.VaultValue(P1));
+            Assert.AreEqual(6, screen.View.VaultValue(P2));
+        }
     }
 }

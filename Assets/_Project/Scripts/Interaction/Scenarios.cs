@@ -16,6 +16,7 @@ namespace StarCartel.Interaction
         public const string OverTheHandLimit = "Over the hand limit";
         public const string ActionsToPlay = "Actions to play";
         public const string PaymentDue = "Payment due";
+        public const string TaxesToLevy = "Taxes to levy";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
@@ -115,6 +116,29 @@ namespace StarCartel.Interaction
                     End(P1),
                     Action(P0, "action.bounty", P1),
                     Accept(P1),
+                }),
+
+            new Scenario(TaxesToLevy,
+                "Three players on Player 1's second turn. Player 1 has a Draco Planet (Tax 3 Cr) and two Andromeda Planets " +
+                "(Tax 4 Cr) and holds a Draco / Andromeda Regional Tax Levy, a Universal Tax Levy and two Double Taxes. " +
+                "Player 2 has 8 Cr in their Vault, Player 3 has 6 Cr.",
+                3,
+                DeckWhere(3,
+                    new[] { "planet.draco", "planet.andromeda", "planet.andromeda", "tax.regional.draco-andromeda", "tax.universal", "action.double-tax", "action.double-tax", "money.1", "money.2" },
+                    new[] { "money.5", "money.3", "planet.lyra", "money.1", "planet.phoenix", "money.2", "planet.orion" },
+                    new[] { "money.4", "money.2", "planet.cygnus", "money.1", "planet.aquila", "money.3", "planet.pegasus" }),
+                new[]
+                {
+                    Place(P0, "planet.draco", StarSystemId.Draco),
+                    Place(P0, "planet.andromeda", StarSystemId.Andromeda),
+                    Place(P0, "planet.andromeda", StarSystemId.Andromeda),
+                    End(P0),
+                    ToVault(P1, "money.5"),
+                    ToVault(P1, "money.3"),
+                    End(P1),
+                    ToVault(P2, "money.4"),
+                    ToVault(P2, "money.2"),
+                    End(P2),
                 }),
         };
 

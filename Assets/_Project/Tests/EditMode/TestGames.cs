@@ -21,6 +21,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Money3 = new CardDefinition("money.3", CardKind.Money, 3);
         public static readonly CardDefinition Money5 = new CardDefinition("money.5", CardKind.Money, 5);
         public static readonly CardDefinition Lyra = new CardDefinition("planet.lyra", CardKind.Planet, 1, new[] { StarSystemId.Lyra });
+        public static readonly CardDefinition Andromeda = new CardDefinition("planet.andromeda", CardKind.Planet, 3, new[] { StarSystemId.Andromeda });
         public static readonly CardDefinition Draco = new CardDefinition("planet.draco", CardKind.Planet, 4, new[] { StarSystemId.Draco });
         public static readonly CardDefinition Phoenix = new CardDefinition("planet.phoenix", CardKind.Planet, 2, new[] { StarSystemId.Phoenix });
         public static readonly CardDefinition Orion = new CardDefinition("planet.orion", CardKind.Planet, 2, new[] { StarSystemId.Orion });
