@@ -51,7 +51,11 @@ namespace StarCartel.GameCore
         /// <summary>Events of the deal and the first turn start, which both happen during creation.</summary>
         public IReadOnlyList<GameEvent> InitialEvents { get; }
 
-        private Game(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random)
+        /// <summary><see cref="InitialEvents"/> as <paramref name="viewer"/> may see them (see <see cref="GameEvent.SeenBy"/>).</summary>
+        public IReadOnlyList<GameEvent> InitialEventsFor(PlayerId viewer) => InitialEvents.Select(e => e.SeenBy(viewer)).ToArray();
+
+        /// <param name="orderedDeck">The draw pile, index 0 on top.</param>
+        private Game(int playerCount, IReadOnlyList<Card> orderedDeck, IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
             for (var i = 0; i < playerCount; i++)
@@ -60,7 +64,7 @@ namespace StarCartel.GameCore
                 _vaults.Add(new List<Card>());
                 _tables.Add(new Table());
             }
-            for (var i = orderedDeck.Count - 1; i >= 0; i--) _drawPile.Add(new Card(i, orderedDeck[i]));
+            for (var i = orderedDeck.Count - 1; i >= 0; i--) _drawPile.Add(orderedDeck[i]);
 
             var events = new List<GameEvent>();
             Deal(events);
@@ -74,17 +78,21 @@ namespace StarCartel.GameCore
         {
             ValidatePlayerCount(playerCount);
             var random = new Pcg32(seed);
-            var deck = DeckFactory.CreateDeck().ToList();
+            // Ids are handed out before the shuffle, so a card's id says nothing about where it lay in the draw pile.
+            var deck = DeckFactory.CreateDeck().Select((definition, i) => new Card(i, definition)).ToList();
             deck.Shuffle(random);
             return new Game(playerCount, deck, random);
         }
 
-        /// <summary>Creates a game from an explicitly ordered deck (index 0 is the top of the draw pile). Intended for tests.</summary>
+        /// <summary>
+        /// Creates a game from an explicitly ordered deck (index 0 is the top of the draw pile), each card's id being its
+        /// index. Intended for tests.
+        /// </summary>
         public static Game Create(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random)
         {
             ValidatePlayerCount(playerCount);
             if (orderedDeck == null) throw new ArgumentNullException(nameof(orderedDeck));
-            return new Game(playerCount, orderedDeck, random);
+            return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random);
         }
 
         public static int CardsToDrawAtTurnStart(int handSize) =>
