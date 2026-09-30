@@ -15,12 +15,13 @@ namespace StarCartel.Interaction
     /// someone else, the Handoff Screen hides the game until that player confirms they are at the screen; what happened
     /// meanwhile then plays for them, as they may see it. With open hands (a developer setting) nothing is hidden and
     /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either.
-    /// On their turn a player plays
-    /// cards into their Vault and onto their Table and moves Wildcard Planets; at its end they discard down to the hand
-    /// limit. A card is played by selecting it, choosing a play from its menu and, when the play needs a Star System,
-    /// choosing one and confirming. The events of each accepted command join a queue the screen plays, as the viewer
-    /// may see them; every intent but speeding playback up is ignored until the screen reports it has played them all.
-    /// Action plays and the other decision panels build on this.
+    /// <para>
+    /// On their turn a player plays cards into their Vault and onto their Table and moves Wildcard Planets; at its end
+    /// they discard down to the hand limit. A card is played by selecting it, choosing a play from its menu and, when
+    /// the play needs a Star System, choosing one and confirming. The events of each accepted command join a queue the
+    /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
+    /// reports it has played them all. Action plays and the other decision panels build on this.
+    /// </para>
     /// </remarks>
     public sealed class HotSeatSession
     {
@@ -195,7 +196,7 @@ namespace StarCartel.Interaction
         {
             if (!Screen.ShowsHandoffScreen) return;
             _atScreen = Viewer;
-            Enqueue(_hiddenEvents.Select(e => e.SeenBy(Viewer)).ToArray());
+            Enqueue(SeenByViewer(_hiddenEvents));
             _hiddenEvents.Clear();
             Refresh();
         }
@@ -239,8 +240,10 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             if (Hidden) _hiddenEvents.AddRange(events);
-            else Enqueue(events.Select(e => e.SeenBy(Viewer)).ToArray());
+            else Enqueue(SeenByViewer(events));
         }
+
+        private IReadOnlyList<GameEvent> SeenByViewer(IEnumerable<GameEvent> events) => events.Select(e => e.SeenBy(Viewer)).ToArray();
 
         /// <summary>
         /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every

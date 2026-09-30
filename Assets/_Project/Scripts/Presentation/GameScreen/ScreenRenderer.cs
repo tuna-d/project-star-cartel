@@ -13,8 +13,8 @@ namespace StarCartel.Presentation
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the play menu
     /// and the bar for choosing a Star System, confirming a play or discarding; or, instead of all that, the Handoff
-    /// Screen. Redraws everything on each call, holds
-    /// no rules and reports clicks through its events. The areas are laid out by Star Cartel → Build Game Scene.
+    /// Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The areas are laid
+    /// out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
