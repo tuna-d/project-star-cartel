@@ -26,6 +26,9 @@ namespace StarCartel.GameCore
             OrbitalColony = orbitalColony;
         }
 
+        /// <summary>The group's add-ons: its Space Station, then its Orbital Colony, when it has them.</summary>
+        public IEnumerable<Card> AddOns => new[] { SpaceStation, OrbitalColony }.Where(c => c != null);
+
         /// <summary>What this group's add-ons add to the Tax.</summary>
         public int AddOnTax => (SpaceStation != null ? CoreInfo.SpaceStationTax : 0) + (OrbitalColony != null ? CoreInfo.OrbitalColonyTax : 0);
 

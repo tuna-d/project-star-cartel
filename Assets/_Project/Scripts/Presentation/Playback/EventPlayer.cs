@@ -270,7 +270,7 @@ namespace StarCartel.Presentation
 
         /// <summary>A Planet Group's Planets, then its add-ons.</summary>
         private static IEnumerable<Card> CardsOf(PlanetGroup group) =>
-            group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }.Where(c => c != null));
+            group.Cards.Concat(group.AddOns);
 
         private void Hide(int cardId)
         {

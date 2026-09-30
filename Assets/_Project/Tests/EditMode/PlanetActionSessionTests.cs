@@ -227,6 +227,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void CancellingThePlay_ClosesTheTableItOpened_ButNotOneThePlayerOpened()
+        {
+            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra, Orion }, SpySatellite);
+            Play(session, SpySatellite, "Steal a Planet");
+            Assert.IsNull(session.Screen.InspectedPlayer);
+
+            session.InspectPlayer(P2);
+            session.Cancel();
+            Assert.AreEqual(P2, session.Screen.InspectedPlayer, "The player opened this Table themselves.");
+
+            var opened = Ready(Nothing, Nothing, new[] { Lyra, Orion }, SpySatellite);
+            Play(opened, SpySatellite, "Steal a Planet");
+            opened.Cancel();
+            Assert.IsNull(opened.Screen.InspectedPlayer);
+        }
+
+        [Test]
         public void ChoosingAPlanet_OnSeveralOpponentsTables_LeavesTheInspectionAsItIs()
         {
             var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite);

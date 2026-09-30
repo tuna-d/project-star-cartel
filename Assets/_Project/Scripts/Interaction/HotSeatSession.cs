@@ -71,8 +71,11 @@ namespace StarCartel.Interaction
         /// <summary>The opponent whose Table is enlarged, or null.</summary>
         private PlayerId? _inspected;
 
+        /// <summary>Whether the play in progress opened <see cref="_inspected"/> by itself, so cancelling it closes the Table again.</summary>
+        private bool _inspectedByPlay;
+
         /// <summary>The Star System chosen so far for each received Wildcard Planet, by instance id.</summary>
-        private readonly Dictionary<int, StarSystemId> _placed = new Dictionary<int, StarSystemId>();
+        private readonly Dictionary<int, StarSystemId> _chosenSystems = new Dictionary<int, StarSystemId>();
 
         /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
@@ -181,7 +184,7 @@ namespace StarCartel.Interaction
             if (Placing is PlanetPlacement placing)
             {
                 if (!placing.Systems.Contains(system)) return;
-                _placed[placing.Card.InstanceId] = system;
+                _chosenSystems[placing.Card.InstanceId] = system;
                 Refresh();
                 return;
             }
@@ -209,7 +212,7 @@ namespace StarCartel.Interaction
             if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
             else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
-            else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_placed)));
+            else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_chosenSystems)));
         }
 
         /// <summary>The target of an action lets it take effect, raising no shields. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.</summary>
@@ -225,8 +228,12 @@ namespace StarCartel.Interaction
         public void Cancel()
         {
             if (!Screen.CanCancel) return;
-            if (_step != Step.Idle) ClearPlay();
-            else if (_placed.Count > 0) _placed.Clear();
+            if (_step != Step.Idle)
+            {
+                if (_inspectedByPlay) _inspected = null;
+                ClearPlay();
+            }
+            else if (_chosenSystems.Count > 0) _chosenSystems.Clear();
             else _inspected = null;
             Refresh();
         }
@@ -239,6 +246,7 @@ namespace StarCartel.Interaction
         {
             if (Screen.View == null || Screen.InputLocked || player == Screen.Viewer || !Screen.View.Tables.ContainsKey(player)) return;
             _inspected = player;
+            _inspectedByPlay = false;
             Refresh();
         }
 
@@ -309,7 +317,7 @@ namespace StarCartel.Interaction
             if (result.Accepted)
             {
                 _chosen.Clear();
-                _placed.Clear();
+                _chosenSystems.Clear();
                 Show(result.Events);
             }
             Refresh();
@@ -415,7 +423,7 @@ namespace StarCartel.Interaction
             var invasions = plays.OfType<PlaySystemInvasion>().GroupBy(p => Locate(view, p.PlanetId).Group).Select(g =>
             {
                 var owner = Locate(view, g.First().PlanetId).Owner;
-                var cards = g.Key.Cards.Concat(new[] { g.Key.SpaceStation, g.Key.OrbitalColony }.Where(c => c != null));
+                var cards = g.Key.Cards.Concat(g.Key.AddOns);
                 return Target.Of(cards.Select(c => c.InstanceId).ToArray(), g.First(),
                     $"Invade {_names[owner.Index]}'s Complete System {StarSystems.Get(g.Key.System).Name}");
             }).ToArray();
@@ -435,8 +443,8 @@ namespace StarCartel.Interaction
         {
             foreach (var table in view.Tables)
                 foreach (var group in table.Value)
-                    foreach (var card in group.Cards.Concat(new[] { group.SpaceStation, group.OrbitalColony }))
-                        if (card != null && card.InstanceId == cardId) return (table.Key, group, card);
+                    foreach (var card in group.Cards.Concat(group.AddOns))
+                        if (card.InstanceId == cardId) return (table.Key, group, card);
             throw new ArgumentException($"Card {cardId} is on no Table.", nameof(cardId));
         }
 
@@ -510,7 +518,11 @@ namespace StarCartel.Interaction
             _step = Step.ChoosingTarget;
             var owners = targets.SelectMany(t => t.Cards).Select(id => Locate(Screen.View, id).Owner)
                 .Where(owner => owner != Screen.Viewer).Distinct().ToList();
-            if (owners.Count == 1) _inspected = owners[0];
+            if (owners.Count == 1 && _inspected != owners[0])
+            {
+                _inspected = owners[0];
+                _inspectedByPlay = true;
+            }
             if (targets.Count == 1) Pick(targets[0]);
         }
 
@@ -519,6 +531,7 @@ namespace StarCartel.Interaction
             // Double Taxes added to the play go with it; the cards chosen in a discard or payment stay chosen.
             if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
+            _inspectedByPlay = false;
             _selectedCard = null;
             _options = NoPlayOptions;
             _targets = NoTargets;
@@ -564,7 +577,7 @@ namespace StarCartel.Interaction
                 canEndTurn,
                 canConfirm,
                 canAccept,
-                _step != Step.Idle || _placed.Count > 0 || (!hidden && _inspected != null),
+                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && _inspected != null),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 hidden ? null : PanelText(view),
@@ -587,7 +600,7 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
 
         /// <summary>The received Wildcard Planet waiting for its Star System to be chosen; null once each has one, or without a placement.</summary>
-        private PlanetPlacement Placing => _moves?.Placements.FirstOrDefault(p => !_placed.ContainsKey(p.Card.InstanceId));
+        private PlanetPlacement Placing => _moves?.Placements.FirstOrDefault(p => !_chosenSystems.ContainsKey(p.Card.InstanceId));
 
         /// <summary>What clicking one of the highlighted cards chooses, for the play being made.</summary>
         private string TargetText(PlayerView view)
@@ -607,11 +620,11 @@ namespace StarCartel.Interaction
                 var placements = _moves.Placements;
                 if (Placing is PlanetPlacement placing)
                 {
-                    var progress = placements.Count > 1 ? $" ({_placed.Count + 1} of {placements.Count})" : "";
+                    var progress = placements.Count > 1 ? $" ({_chosenSystems.Count + 1} of {placements.Count})" : "";
                     return $"Choose a Star System for the {Notifications.PlanetName(placing.Card.Definition)} you received{progress}";
                 }
                 var each = placements.Select(p =>
-                    $"the {Notifications.PlanetName(p.Card.Definition)} in {StarSystems.Get(_placed[p.Card.InstanceId]).Name}").ToList();
+                    $"the {Notifications.PlanetName(p.Card.Definition)} in {StarSystems.Get(_chosenSystems[p.Card.InstanceId]).Name}").ToList();
                 return $"Place {string.Join(", ", each.Take(each.Count - 1))}{(each.Count > 1 ? " and " : "")}{each[each.Count - 1]}";
             }
 

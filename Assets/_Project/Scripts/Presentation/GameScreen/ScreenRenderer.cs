@@ -93,9 +93,6 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
 
-        /// <summary>Where the inspected opponent's Table is drawn in the last render, or null while none is.</summary>
-        private RectTransform _inspectedTable;
-        private PlayerId? _inspected;
 
         /// <summary>Every card drawn face up on the screen, by instance id.</summary>
         private readonly Dictionary<int, CardView> _cards = new Dictionary<int, CardView>();
@@ -136,7 +133,6 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
-            _inspectedTable = null;
 
             var panel = Ui.Panel("Handoff", handoffArea, CardPalette.Background);
             panel.raycastTarget = true;
@@ -293,7 +289,7 @@ namespace StarCartel.Presentation
 
         /// <summary>The Planets and add-ons of <paramref name="groups"/>, each group's Planets before its add-ons.</summary>
         private static IEnumerable<Card> TableCards(IEnumerable<PlanetGroup> groups) =>
-            groups.SelectMany(g => g.Cards.Concat(new[] { g.SpaceStation, g.OrbitalColony }.Where(c => c != null)));
+            groups.SelectMany(g => g.Cards.Concat(g.AddOns));
 
         /// <summary>
         /// The inspected opponent's Table, enlarged over the opponents' panels and the middle, with a button for each
@@ -301,16 +297,14 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowInspectedTable(ScreenModel screen)
         {
-            _inspectedTable = null;
-            _inspected = screen.InspectedPlayer;
-            if (!(_inspected is PlayerId owner)) return;
+            if (!(screen.InspectedPlayer is PlayerId owner)) return;
 
-            var top = TopEdge(opponentsArea);
-            var bottom = TopEdge(tableArea) - Gap;
+            var top = TopLeft(opponentsArea).y;
+            var bottom = TopLeft(tableArea).y - Gap;
             var panel = Ui.Panel("Inspected table", overlayArea, CardPalette.Surface, roundedSprite);
             panel.raycastTarget = true;
             Highlight(panel.gameObject, 2f, CardPalette.Accent);
-            Ui.Place(panel.rectTransform, LeftEdge(opponentsArea), top, opponentsArea.rect.width, bottom - top);
+            Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, opponentsArea.rect.width, bottom - top);
 
             var width = opponentsArea.rect.width;
             var close = SizedButton("CLOSE", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => InspectionClosed?.Invoke(), true);
@@ -330,23 +324,15 @@ namespace StarCartel.Presentation
             var table = Ui.Rect("Table", panel.transform);
             Ui.Place(table, 20f, 16f, width - 40f, bottom - top - 24f);
             ShowTable(table, $"{screen.NameOf(owner)}'s Table", screen, screen.View, owner);
-            _inspectedTable = table;
         }
 
-        /// <summary>How far down <paramref name="area"/>'s top edge is from the overlay's.</summary>
-        private float TopEdge(RectTransform area)
+        /// <summary>Where <paramref name="area"/>'s top-left corner is in the overlay, measured right and down from the overlay's.</summary>
+        private Vector2 TopLeft(RectTransform area)
         {
             var corners = new Vector3[4];
             area.GetWorldCorners(corners);
-            return overlayArea.rect.yMax - overlayArea.InverseTransformPoint(corners[1]).y;
-        }
-
-        /// <summary>How far right <paramref name="area"/>'s left edge is from the overlay's.</summary>
-        private float LeftEdge(RectTransform area)
-        {
-            var corners = new Vector3[4];
-            area.GetWorldCorners(corners);
-            return overlayArea.InverseTransformPoint(corners[1]).x - overlayArea.rect.xMin;
+            var corner = overlayArea.InverseTransformPoint(corners[1]);
+            return new Vector2(corner.x - overlayArea.rect.xMin, overlayArea.rect.yMax - corner.y);
         }
 
         private void ShowVault(ScreenModel screen, PlayerView view, PlayerId owner)
@@ -363,7 +349,8 @@ namespace StarCartel.Presentation
             for (var c = 0; c < cards.Count; c++)
             {
                 var card = AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, ClickFor(screen, cards[c]));
-                MarkForPayment(screen, card, cards[c]);
+                if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                else MarkForPayment(screen, card, cards[c]);
             }
         }
 
@@ -443,12 +430,8 @@ namespace StarCartel.Presentation
         /// <summary>Where cards arrive at for <paramref name="player"/>'s Vault: the viewer's Vault, or the opponent's panel.</summary>
         public RectTransform VaultOf(PlayerId player) => player == _viewer ? vaultArea : OpponentPanel(player);
 
-        /// <summary>
-        /// Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, the opponent's
-        /// Table while it is enlarged, or else their panel.
-        /// </summary>
-        public RectTransform TableOf(PlayerId player) =>
-            player == _viewer ? tableArea : player == _inspected && _inspectedTable != null ? _inspectedTable : OpponentPanel(player);
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or the opponent's panel.</summary>
+        public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : OpponentPanel(player);
 
         /// <summary>The draw and discard piles' counts, where drawn cards come from and discarded cards go.</summary>
         public RectTransform Piles => pilesText.rectTransform;
