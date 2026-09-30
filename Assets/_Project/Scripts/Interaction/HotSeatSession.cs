@@ -14,7 +14,8 @@ namespace StarCartel.Interaction
     /// The screen shows the Player View of the player at the screen only. Whenever the player a decision waits on is
     /// someone else, the Handoff Screen hides the game until that player confirms they are at the screen; what happened
     /// meanwhile then plays for them, as they may see it. With open hands (a developer setting) nothing is hidden and
-    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either. A player taking
+    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either, and once the
+    /// events that won it have played the winner screen names the winner and shows their Complete Systems. A player taking
     /// the screen sees what happened this turn since they last had it: the next player sees how the last turn ended, the
     /// active player getting the screen back sees every answer to their action.
     /// <para>
@@ -600,7 +601,16 @@ namespace StarCartel.Interaction
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 hidden ? null : PanelText(view),
-                _eventsToPlay, _playback, hidden, inputLocked, _rejection);
+                _eventsToPlay, _playback, hidden, inputLocked, _rejection,
+                inputLocked ? null : WinnerScreenFor(view));
+        }
+
+        /// <summary>The winner screen once the game is won, with one Complete System per Star System of the winner's Table; null before.</summary>
+        private WinnerScreen WinnerScreenFor(PlayerView view)
+        {
+            if (!(_game.Winner is PlayerId winner)) return null;
+            var completeSystems = view.Tables[winner].Where(g => g.IsComplete).GroupBy(g => g.System).Select(g => g.First()).ToArray();
+            return new WinnerScreen(winner, Prompts.For(view, _names), completeSystems);
         }
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)

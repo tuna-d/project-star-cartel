@@ -13,9 +13,9 @@ namespace StarCartel.Presentation
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
     /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
-    /// confirming a play, discarding, paying or placing received Planets, or the shield prompt; or, instead of all that,
-    /// the Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events. The
-    /// areas are laid out by Star Cartel → Build Game Scene.
+    /// confirming a play, discarding, paying or placing received Planets, or the shield prompt, or once the game is won
+    /// the winner screen; or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules
+    /// and reports clicks through its events. The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -93,6 +93,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The enlarged Table was closed.</summary>
         public event Action InspectionClosed;
+
+        /// <summary>"Play again" was clicked on the winner screen.</summary>
+        public event Action PlayAgainChosen;
+
+        /// <summary>"Main menu" was clicked on the winner screen.</summary>
+        public event Action MainMenuChosen;
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
 
@@ -516,6 +522,57 @@ namespace StarCartel.Presentation
             {
                 ShowShieldPrompt(screen);
             }
+
+            if (screen.WinnerScreen != null) ShowWinner(screen);
+        }
+
+        /// <summary>
+        /// The winner screen over the whole table: the winner's name, their Complete Systems side by side, each a chip
+        /// above its Planets and add-ons, and the buttons to play again or return to the main menu.
+        /// </summary>
+        private void ShowWinner(ScreenModel screen)
+        {
+            const float scale = 0.8f;
+            const float columnWidth = CardWidth * scale + 72f;
+            const float step = 56f;
+            var winner = screen.WinnerScreen;
+
+            var area = overlayArea.rect;
+            var panel = Ui.Panel("Winner", overlayArea, new Color(CardPalette.Background.r, CardPalette.Background.g, CardPalette.Background.b, 0.94f));
+            panel.raycastTarget = true;
+            Ui.Stretch(panel.rectTransform);
+            var root = panel.rectTransform;
+
+            var heading = Ui.Text("Heading", root, boldFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center, "GAME OVER");
+            heading.characterSpacing = 8f;
+            Ui.Place(heading.rectTransform, 0f, 70f, area.width, 36f);
+            var title = Ui.Text("Title", root, headingFont, 72f, CardPalette.Accent, TextAlignmentOptions.Center, winner.Title.ToUpperInvariant());
+            Ui.Place(title.rectTransform, 0f, 112f, area.width, 96f);
+            var note = Ui.Text("Note", root, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center,
+                $"with {winner.CompleteSystems.Count} Complete Systems");
+            Ui.Place(note.rectTransform, 0f, 212f, area.width, 32f);
+
+            var systems = winner.CompleteSystems;
+            var left = (area.width - systems.Count * columnWidth + Gap) / 2f;
+            for (var g = 0; g < systems.Count; g++)
+            {
+                var group = systems[g];
+                var x = left + g * columnWidth;
+                var chip = GroupChip(root, group, screen.View.Tax(winner.Winner, group.System));
+                Ui.Place(chip, x + (columnWidth - Gap - ChipWidth) / 2f, 280f, ChipWidth, ChipHeight);
+
+                var cards = TableCards(new[] { group }).ToList();
+                for (var c = 0; c < cards.Count; c++)
+                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, 280f + ChipHeight + 12f + c * step, scale, null);
+            }
+
+            const float buttonWidth = 300f;
+            var playAgain = Ui.Button("PlayAgain", root, headingFont, 22f, "PLAY AGAIN", CardPalette.Accent, CardPalette.Background,
+                roundedSprite, () => PlayAgainChosen?.Invoke());
+            Ui.Place((RectTransform)playAgain.transform, area.width / 2f - buttonWidth - Gap, area.height - 150f, buttonWidth, 64f);
+            var mainMenu = Ui.Button("MainMenu", root, headingFont, 22f, "MAIN MENU", CardPalette.SurfaceRaised, CardPalette.Text,
+                roundedSprite, () => MainMenuChosen?.Invoke());
+            Ui.Place((RectTransform)mainMenu.transform, area.width / 2f + Gap, area.height - 150f, buttonWidth, 64f);
         }
 
         /// <summary>
