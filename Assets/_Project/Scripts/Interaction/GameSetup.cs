@@ -19,7 +19,7 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class GameSetup
     {
-        /// <summary>The themed names AI Players get until the player enters their own, in the order of the AI seats.</summary>
+        /// <summary>The themed names AI Players get until the Human Player enters others, in the order of the AI seats.</summary>
         public static readonly IReadOnlyList<string> AINames = new[] { "Vex", "Nyra", "Korr", "Zael", "Orrin" };
 
         public int PlayerCount { get; }
@@ -55,7 +55,7 @@ namespace StarCartel.Interaction
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
                     $"A game has {CoreInfo.MinPlayers} to {CoreInfo.MaxPlayers} players.");
             PlayerCount = playerCount;
-            Seats = Enumerable.Range(0, playerCount).Select(seat => seats != null && seat < seats.Count ? seats[seat] : DefaultSeat(seat)).ToArray();
+            Seats = Enumerable.Range(0, playerCount).Select(seat => At(seats, seat) ?? DefaultSeat(seat)).ToArray();
             var defaults = DefaultNames(Seats);
             PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames, defaults)).ToArray();
             Seed = seed;
@@ -83,8 +83,8 @@ namespace StarCartel.Interaction
         /// </summary>
         public static IReadOnlyList<string> DefaultNames(IReadOnlyList<SeatKind> seats)
         {
-            var ais = 0;
-            return seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? AINames[ais++] : DefaultName(seat)).ToArray();
+            var aiSeatsSoFar = 0;
+            return seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? AINames[aiSeatsSoFar++] : DefaultName(seat)).ToArray();
         }
 
         /// <summary>The seed a shuffled game shuffles with: the fixed <see cref="Seed"/>, or else <paramref name="randomSeed"/>.</summary>
@@ -98,8 +98,14 @@ namespace StarCartel.Interaction
 
         private static string NameFor(int seat, IReadOnlyList<string> names, IReadOnlyList<string> defaults)
         {
-            var name = names != null && seat < names.Count ? names[seat]?.Trim() : null;
+            var name = At(names, seat)?.Trim();
             return string.IsNullOrEmpty(name) ? defaults[seat] : name;
         }
+
+        /// <summary>The menu's choice for <paramref name="seat"/>, or null when it made none.</summary>
+        private static string At(IReadOnlyList<string> choices, int seat) => choices != null && seat < choices.Count ? choices[seat] : null;
+
+        private static SeatKind? At(IReadOnlyList<SeatKind> choices, int seat) =>
+            choices != null && seat < choices.Count ? choices[seat] : (SeatKind?)null;
     }
 }

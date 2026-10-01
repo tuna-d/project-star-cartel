@@ -176,12 +176,10 @@ namespace StarCartel.Presentation
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
             if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
                 Act(_session.Cancel);
-            else if (_session.Screen.AIStepDue)
-            {
-                if (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep) Act(_session.StepAI);
-            }
-            else if (_autoPlaying && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
-            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
+            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+                Act(_session.StepAI);
+            else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
         }
 
         /// <summary>
@@ -219,6 +217,14 @@ namespace StarCartel.Presentation
             // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             Show();
+        }
+
+        /// <summary>Draws the screen again for a new window size, keeping the AI Player's pause where it was.</summary>
+        private void Redraw()
+        {
+            var nextAIStep = _nextAIStep;
+            Show();
+            _nextAIStep = nextAIStep;
         }
 
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>

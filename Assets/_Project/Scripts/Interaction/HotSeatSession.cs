@@ -126,7 +126,8 @@ namespace StarCartel.Interaction
             _policies = seats.Select((kind, seat) => kind == SeatKind.AIPlayer
                 ? new RandomPolicy(new Pcg32(aiSeed, AIStream + (ulong)seat))
                 : (IPolicy)null).ToArray();
-            var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null).Select(seat => new PlayerId(seat)).ToList();
+            var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null)
+                .Select(seat => new PlayerId(seat)).ToList();
             _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;
             if (humans.Count == 1) _atScreen = humans[0];
             _openHands = openHands;
