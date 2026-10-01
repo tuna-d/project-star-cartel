@@ -14,6 +14,10 @@ namespace StarCartel.Presentation
     /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
+    /// <para>
+    /// A release build has no developer settings (see <see cref="DeveloperTools"/>): the players panel stands alone and
+    /// every game is shuffled anew with the Handoff Screen on.
+    /// </para>
     /// </summary>
     public sealed class MainMenuScreen : MonoBehaviour
     {
@@ -84,10 +88,21 @@ namespace StarCartel.Presentation
             const float panelHeight = 700f;
             const float playersWidth = 640f;
             const float developerWidth = 820f;
-            var left = (width - playersWidth - Gap * 3f - developerWidth) / 2f;
-            BuildPlayers(Panel("Players", left, panelTop, playersWidth, panelHeight));
-            BuildDeveloperSettings(Panel("Developer settings", left + playersWidth + Gap * 3f, panelTop, developerWidth, panelHeight));
+            if (DeveloperTools.Available)
+            {
+                var left = (width - playersWidth - Gap * 3f - developerWidth) / 2f;
+                BuildPlayers(Panel("Players", left, panelTop, playersWidth, panelHeight));
+                BuildDeveloperSettings(Panel("Developer settings", left + playersWidth + Gap * 3f, panelTop, developerWidth, panelHeight));
+            }
+            else
+            {
+                BuildPlayers(Panel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
+            }
             ShowPlayerCount();
+
+            const float quitWidth = 160f;
+            var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
+            Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
         }
 
         /// <summary>The player count buttons, a name field per seat (only the seats in play shown), and Start game.</summary>
@@ -189,6 +204,13 @@ namespace StarCartel.Presentation
 
         private void StartGame()
         {
+            // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
+            if (!DeveloperTools.Available)
+            {
+                GameLaunch.StartGame(new GameSetup(_playerCount, _names));
+                return;
+            }
+
             ulong? seed = null;
             if (_fixedSeed)
             {
