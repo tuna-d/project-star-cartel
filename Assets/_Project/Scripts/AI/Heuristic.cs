@@ -14,6 +14,9 @@ namespace StarCartel.AI
         /// <summary>A player who holds three Complete Systems has won; nothing else comes close.</summary>
         public const double Win = 1000;
 
+        /// <summary>A move a policy scores at least this leads to a win; nothing else comes close.</summary>
+        public const double Winning = Win / 2;
+
         private const double CompleteSystem = 20;
 
         /// <summary>How sharply a Star System's worth grows as it fills up: each Planet is worth more than the last.</summary>

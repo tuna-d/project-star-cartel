@@ -28,6 +28,7 @@ namespace StarCartel.Tests
         /// </summary>
         private const int HardGameCount = 200;
 
+        /// <summary>Hard's games in the regular run: enough to time its decisions, too few to measure its strength.</summary>
         private const int HardSampleGameCount = 2;
 
         /// <summary>Hard's tournament takes about a quarter of an hour, far beyond the test runner's usual time limit.</summary>

@@ -29,9 +29,6 @@ namespace StarCartel.AI
         /// </summary>
         public const int PlayOutTurns = 2;
 
-        /// <summary>A move Normal scores at least this wins the game; nothing else comes close (see <see cref="Heuristic.Win"/>).</summary>
-        private const double Winning = Heuristic.Win / 2;
-
         /// <summary>The play-out policy every seat of a possible game plays with; Normal keeps no state, so one serves all.</summary>
         private static readonly NormalPolicy PlayOutPolicy = new NormalPolicy();
 
@@ -54,21 +51,21 @@ namespace StarCartel.AI
         {
             var ranked = NormalPolicy.Rank(view, moves, Heuristic.LeaderShare);
             if (ranked == null) return null;
-            if (ranked.Count == 1 || ranked[0].Score >= Winning)
+            if (ranked.Count == 1 || ranked[0].Score >= Heuristic.Winning)
                 return new AIDecision(ranked[0].Command, ranked.Take(NormalPolicy.CandidateCount).ToArray());
 
             var searched = ranked.Take(MovesSearched).Select(m => m.Command).ToArray();
             var totals = new double[searched.Length];
-            for (var s = 0; s < _samples; s++)
+            for (var sample = 0; sample < _samples; sample++)
             {
                 // One seed per possible game: every move is played out from the same deal with the same draws after it.
                 var seed = ((ulong)_random.NextUInt() << 32) | _random.NextUInt();
-                for (var m = 0; m < searched.Length; m++)
-                    totals[m] += PlayOut(Game.Determinize(view, new Pcg32(seed)), view.Viewer, searched[m]);
+                for (var i = 0; i < searched.Length; i++)
+                    totals[i] += PlayOut(Game.Determinize(view, new Pcg32(seed)), view.Viewer, searched[i]);
             }
 
             // A stable sort: among moves scored alike, the one Normal ranked higher wins.
-            var scored = searched.Select((c, m) => new ScoredMove(c, totals[m] / _samples))
+            var scored = searched.Select((command, i) => new ScoredMove(command, totals[i] / _samples))
                 .OrderByDescending(m => m.Score).ToArray();
             return new AIDecision(scored[0].Command, scored);
         }
@@ -76,7 +73,7 @@ namespace StarCartel.AI
         /// <summary>
         /// How well <paramref name="move"/> turns out for <paramref name="me"/> in <paramref name="possible"/>: the move is
         /// played, then Normal plays every seat until the game ends or <see cref="PlayOutTurns"/> more turns have passed.
-        /// A game that ended counts <see cref="Heuristic.Win"/> won, as much lost, and nothing Tied; otherwise the
+        /// A game that ended counts <see cref="Heuristic.Win"/> won, as much lost, and nothing for a Tie; otherwise the
         /// <see cref="Heuristic"/> judges <paramref name="me"/>'s Player View each time a turn starts, and the play-out
         /// scores the average, which steadies it against the luck of a single moment.
         /// </summary>
