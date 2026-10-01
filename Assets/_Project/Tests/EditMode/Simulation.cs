@@ -6,7 +6,8 @@ using StarCartel.GameCore;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// Plays one seeded game with a <see cref="RandomPolicy"/> in every seat, through <see cref="Game.Execute"/> only.
+    /// Plays one seeded game with a policy in every seat (the <see cref="RandomPolicy"/> unless told otherwise), through
+    /// <see cref="Game.Execute"/> only.
     /// Before the first and after every step it checks that exactly <see cref="CoreInfo.TotalCardCount"/> cards exist
     /// and none is in two places; at every step the player who must act gets a legal command from their policy, decided
     /// from their Player View, which the game has to accept; an optional check runs before every step too. Every game
@@ -44,8 +45,12 @@ namespace StarCartel.Tests
             CoreInfo.MinPlayers + (int)(seed % (ulong)(CoreInfo.MaxPlayers - CoreInfo.MinPlayers + 1));
 
         /// <param name="check">Runs on the game before every step; returns what is wrong, or null.</param>
-        public static Outcome Play(ulong seed, Func<Game, string> check = null)
+        /// <param name="policyFor">The policy of each seat, made from the seat and its own random stream; the Random policy by default.</param>
+        /// <param name="onCommand">Runs on every command the game accepted.</param>
+        public static Outcome Play(ulong seed, Func<Game, string> check = null, Func<int, IRandom, IPolicy> policyFor = null,
+            Action<Command> onCommand = null)
         {
+            policyFor = policyFor ?? ((seat, random) => new RandomPolicy(random));
             var playerCount = PlayerCountFor(seed);
             var turns = 1;
             var step = 0;
@@ -58,7 +63,7 @@ namespace StarCartel.Tests
                 var game = Game.Create(playerCount, seed);
                 // Each policy gets its own stream, apart from the one the game shuffles with.
                 var policies = Enumerable.Range(0, playerCount)
-                    .Select(i => new RandomPolicy(new Pcg32(seed, 1000UL + (ulong)i)))
+                    .Select(i => policyFor(i, new Pcg32(seed, 1000UL + (ulong)i)))
                     .ToArray();
 
                 var broken = CheckCards(game);
@@ -84,6 +89,7 @@ namespace StarCartel.Tests
                     if (!result.Accepted)
                         return new Outcome(null, turns, Fail($"{Describe(command)} was rejected: {result.RejectionReason}"));
                     last = command;
+                    onCommand?.Invoke(command);
                     turns += result.Events.OfType<TurnStarted>().Count();
 
                     broken = CheckCards(game);

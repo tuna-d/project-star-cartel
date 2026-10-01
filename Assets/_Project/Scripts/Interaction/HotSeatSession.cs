@@ -50,9 +50,6 @@ namespace StarCartel.Interaction
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
 
-        /// <summary>The random streams of the AI Players start here, one per seat, apart from the one the deck shuffles with.</summary>
-        private const ulong AIStream = 100UL;
-
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private readonly bool _openHands;
@@ -122,10 +119,8 @@ namespace StarCartel.Interaction
             seats = seats ?? Enumerable.Repeat(SeatKind.HumanPlayer, game.PlayerCount).ToArray();
             if (seats.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} seats, got {seats.Count}.", nameof(seats));
-            // Until the Normal Difficulty replaces it, every AI Player plays the Random policy.
-            _policies = seats.Select((kind, seat) => kind == SeatKind.AIPlayer
-                ? new RandomPolicy(new Pcg32(aiSeed, AIStream + (ulong)seat))
-                : (IPolicy)null).ToArray();
+            // Every AI Player plays Normal, which uses no randomness; aiSeed waits for the Difficulties that do.
+            _policies = seats.Select(kind => kind == SeatKind.AIPlayer ? new NormalPolicy() : (IPolicy)null).ToArray();
             var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null)
                 .Select(seat => new PlayerId(seat)).ToList();
             _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;

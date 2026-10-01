@@ -16,7 +16,11 @@ namespace StarCartel.Tests
         private const int SampleGameCount = 20;
         private const int LongGameCount = 1000;
 
+        /// <summary>How long a Normal decision may take on average on a PC.</summary>
+        private const double NormalDecisionBudgetMs = 5;
+
         private static readonly Tournament.Contender RandomContender = new Tournament.Contender("Random", r => new RandomPolicy(r));
+        private static readonly Tournament.Contender NormalContender = new Tournament.Contender("Normal", r => new NormalPolicy());
 
         [TestCase(2)]
         [TestCase(3)]
@@ -36,6 +40,47 @@ namespace StarCartel.Tests
         public void RandomVsRandom_EveryGameEndsWithAResult(int playerCount)
         {
             EveryGameEndsWithAResult(Tournament.Play(RandomContender, RandomContender, playerCount, LongGameCount));
+        }
+
+        [Test]
+        public void NormalVsRandom_SampleOfTwoPlayerGames_NormalWinsMostAndDecidesInTime()
+        {
+            var report = Tournament.Play(NormalContender, RandomContender, 2, SampleGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.GreaterOrEqual(report.First.Wins, SampleGameCount * 8 / 10);
+            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
+        }
+
+        [Explicit("Long tournament: run the Tournament category on purpose.")]
+        [Category(Tournament.Category)]
+        [Test]
+        public void NormalVsRandom_TwoPlayers_NormalWinsAtLeastNineGamesInTen()
+        {
+            var report = Tournament.Play(NormalContender, RandomContender, 2, LongGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.GreaterOrEqual(report.First.Wins, LongGameCount * 9 / 10);
+            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
+        }
+
+        /// <summary>
+        /// Normal in one seat against the Random policy in all the others wins clearly more than its 1/n share of the
+        /// games: at least <paramref name="minimumShare"/>, set from measurement (98%, 94% and 88% of 1000 games for 3,
+        /// 4 and 5 players).
+        /// </summary>
+        [Explicit("Long tournament: run the Tournament category on purpose.")]
+        [Category(Tournament.Category)]
+        [TestCase(3, 0.9)]
+        [TestCase(4, 0.85)]
+        [TestCase(5, 0.8)]
+        public void NormalVsRandom_ManyPlayers_NormalWinsClearlyMoreThanItsShare(int playerCount, double minimumShare)
+        {
+            var report = Tournament.Play(NormalContender, RandomContender, playerCount, LongGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.GreaterOrEqual(report.First.Wins, LongGameCount * minimumShare);
+            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
         }
 
         [Test]
