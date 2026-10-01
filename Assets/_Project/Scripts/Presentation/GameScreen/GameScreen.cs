@@ -18,7 +18,7 @@ namespace StarCartel.Presentation
     /// to the <see cref="ScreenRenderer"/> and has the <see cref="EventPlayer"/> play its events, reporting back when
     /// they are played. From the winner screen it plays the same setup again or returns to the main menu.
     /// <para>
-    /// With auto-play on (a developer toggle, from the menu or the auto-play action) an <see cref="AutoPlayer"/> makes an
+    /// With auto-play on (a developer toggle, from the menu or the auto-play action, which a release build leaves out) an <see cref="AutoPlayer"/> makes an
     /// intent every <see cref="autoPlayInterval"/> seconds while no events play, for whoever a decision waits on, and a
     /// while after a win it plays again, so it can run unattended for as long as wanted; so does a game that has run out
     /// of cards, with a warning. A move GameCore refuses, an intent the session ignores or a screen auto-play finds
@@ -142,7 +142,7 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
-            if (toggleAutoPlay.WasPressedThisFrame())
+            if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
                 Debug.Log($"[Star Cartel] Auto-play {(_autoPlaying ? "on" : "off")}.");
