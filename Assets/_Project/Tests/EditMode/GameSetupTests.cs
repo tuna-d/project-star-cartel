@@ -215,6 +215,33 @@ namespace StarCartel.Tests
             Assert.IsTrue(new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), autoPlay: true).AutoPlay);
         }
 
+        [Test]
+        public void AIPlayersOnly_MakesEverySeatAnAIPlayer_KeepingTheirDifficulties_AndStartsInTheSpectatorView()
+        {
+            var setup = new GameSetup(3, seats: FiveHumans, difficulties: new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Easy },
+                aiPlayersOnly: true);
+
+            Assert.IsTrue(setup.AIPlayersOnly);
+            CollectionAssert.AreEqual(new[] { SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }, setup.Seats);
+            CollectionAssert.AreEqual(new[] { "Vex", "Nyra", "Korr" }, setup.PlayerNames);
+            var screen = setup.Start(7UL).Screen;
+            Assert.IsTrue(screen.IsSpectatorView);
+            Assert.IsFalse(screen.ShowsHandoffScreen);
+            CollectionAssert.AreEqual(new Difficulty?[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Easy }, screen.Difficulties);
+        }
+
+        [Test]
+        public void TheDeveloperSettingsForAIPlayers_AreOffByDefault_AndKeptByTheSetup()
+        {
+            Assert.IsFalse(new GameSetup(3).AIPlayersOnly);
+            Assert.IsFalse(new GameSetup(3).AIReasoning);
+            Assert.IsTrue(new GameSetup(3, aiReasoning: true).AIReasoning);
+            var scenario = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), aiPlayersOnly: true, aiReasoning: true);
+            Assert.IsTrue(scenario.AIPlayersOnly);
+            Assert.IsTrue(scenario.AIReasoning);
+            CollectionAssert.AreEqual(new[] { SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }, scenario.Seats);
+        }
+
         /// <summary>The Card Definition ids of the first player's opening hand.</summary>
         private static string[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.Definition.Id).ToArray();
     }

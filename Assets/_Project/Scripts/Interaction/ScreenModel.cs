@@ -175,6 +175,18 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool AIStepDue { get; }
 
+        /// <summary>
+        /// Every player's hand, by player, in the Spectator View of a game with no Human Player; null otherwise, when only
+        /// the <see cref="Viewer"/>'s hand is open.
+        /// </summary>
+        public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> Hands { get; }
+
+        /// <summary>
+        /// Whether the screen shows the Spectator View: the game has no Human Player, every hand is open in
+        /// <see cref="Hands"/>, the <see cref="Viewer"/> is the player whose turn it is and every event plays as it happened.
+        /// </summary>
+        public bool IsSpectatorView => Hands != null;
+
         public ScreenModel(
             PlayerId viewer,
             PlayerView view,
@@ -208,7 +220,8 @@ namespace StarCartel.Interaction
             string rejection,
             WinnerScreen winnerScreen,
             PlayerId? waitingOnAI,
-            bool aiStepDue)
+            bool aiStepDue,
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands)
         {
             Viewer = viewer;
             View = view;
@@ -243,6 +256,7 @@ namespace StarCartel.Interaction
             WinnerScreen = winnerScreen;
             WaitingOnAI = waitingOnAI;
             AIStepDue = aiStepDue;
+            Hands = hands;
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];

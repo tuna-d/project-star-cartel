@@ -17,7 +17,9 @@ namespace StarCartel.Interaction
     /// confirms they are at the screen; what happened meanwhile then plays for them, as they may see it. With one Human
     /// Player it never shows. While a decision waits on an AI Player the screen keeps the view of the Human Player at the
     /// screen and input is locked; once the events playing are played an AI step is due, and the "step AI" intent (which
-    /// the Unity layer sends after a pause of its own) has the AI Player decide and plays their command like any other.
+    /// the Unity layer sends after a pause of its own) has the AI Player decide and plays their command like any other,
+    /// exposing what they weighed through <see cref="AIDecided"/>. A game with no Human Player shows the Spectator View:
+    /// every hand open, the screen following the player whose turn it is and every event playing as it happened.
     /// With open hands (a developer setting) nothing is hidden and the screen follows the Human Player a decision waits
     /// on. Once the game is won nothing is hidden either, and once the events that won it have played the winner screen
     /// names the winner and shows their Complete Systems. A player taking the screen sees what happened since they last
@@ -115,6 +117,12 @@ namespace StarCartel.Interaction
 
         public ScreenModel Screen { get; private set; }
 
+        /// <summary>
+        /// An AI Player decided, on the "step AI" intent, just before their command is submitted: what they chose and the
+        /// moves they weighed, for the "AI reasoning" developer setting.
+        /// </summary>
+        public event Action<AIReasoning> AIDecided;
+
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
             IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents)
         {
@@ -179,12 +187,16 @@ namespace StarCartel.Interaction
         /// <summary>The AI Player a decision waits on; null when it waits on a Human Player, or once the game is over.</summary>
         private PlayerId? WaitingOnAI => _game.Outcome == null && IsAI(Decider) ? Decider : (PlayerId?)null;
 
+        /// <summary>Whether the screen shows the Spectator View, in a game with no Human Player.</summary>
+        private bool Spectating => _firstHuman == null;
+
         /// <summary>
         /// The player the screen is for: the Human Player a decision waits on; while it waits on an AI Player, the Human
-        /// Player at the screen, or the first one before anyone is (the AI Player in a game of AI Players only); the first
-        /// winner once the game is over. While the Handoff Screen is shown, the one it waits for.
+        /// Player at the screen, or the first one before anyone is; in the Spectator View, the player whose turn it is; the
+        /// first winner once the game is over. While the Handoff Screen is shown, the one it waits for.
         /// </summary>
-        private PlayerId Viewer => _game.Outcome?.Winners[0] ?? (WaitingOnAI != null ? _atScreen ?? _firstHuman ?? Decider : Decider);
+        private PlayerId Viewer => _game.Outcome?.Winners[0]
+            ?? (Spectating ? _game.ActivePlayer : WaitingOnAI != null ? _atScreen ?? _firstHuman.Value : Decider);
 
         /// <summary>
         /// Whether the Handoff Screen hides the game, because the screen is for a Human Player other than the one at it.
@@ -400,7 +412,10 @@ namespace StarCartel.Interaction
         {
             if (!Screen.AIStepDue) return;
             var player = Decider;
-            Submit(_policies[player.Index].Decide(_game.ViewFor(player), _game.LegalMoves()).Command);
+            var view = _game.ViewFor(player);
+            var decision = _policies[player.Index].Decide(view, _game.LegalMoves());
+            AIDecided?.Invoke(new AIReasoning(player, _difficulties[player.Index].Value, decision, view, _names));
+            Submit(decision.Command);
         }
 
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
@@ -453,7 +468,9 @@ namespace StarCartel.Interaction
             if (!hidden) Enqueue(SeenByViewer(events));
         }
 
-        private IReadOnlyList<GameEvent> SeenByViewer(IEnumerable<GameEvent> events) => events.Select(e => e.SeenBy(Viewer)).ToArray();
+        /// <summary><paramref name="events"/> as the viewer may see them; in the Spectator View, as they happened.</summary>
+        private IReadOnlyList<GameEvent> SeenByViewer(IEnumerable<GameEvent> events) =>
+            Spectating ? events.ToArray() : events.Select(e => e.SeenBy(Viewer)).ToArray();
 
         /// <summary>
         /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
@@ -711,7 +728,9 @@ namespace StarCartel.Interaction
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
-                waitingOnAI != null && !hidden && !playing);
+                waitingOnAI != null && !hidden && !playing,
+                Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
+                    .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
         }
 
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>

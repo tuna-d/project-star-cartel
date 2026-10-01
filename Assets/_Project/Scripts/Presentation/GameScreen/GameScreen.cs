@@ -19,7 +19,9 @@ namespace StarCartel.Presentation
     /// they are played. From the winner screen it plays the same setup again or returns to the main menu.
     /// <para>
     /// While a decision waits on an AI Player it waits <see cref="aiStepDelay"/> seconds, so the player can follow the
-    /// AI Player's moves, then sends the session the "step AI" intent; the speed-up action sends it at once.
+    /// AI Player's moves, then sends the session the "step AI" intent; the speed-up action sends it at once. With "AI
+    /// reasoning" on (a developer setting, left out of a release build) each AI decision is logged to the Console: who
+    /// decided, the move chosen and the best few moves weighed, with their scores.
     /// </para>
     /// <para>
     /// With auto-play on (a developer toggle, from the menu or the auto-play action; a release build has neither) an
@@ -43,6 +45,10 @@ namespace StarCartel.Presentation
         [SerializeField] private bool openHands;
         [Tooltip("Make random legal moves for every player, through the same clicks, animations and Handoff Screen.")]
         [SerializeField] private bool autoPlay;
+        [Tooltip("Make every seat an AI Player and watch them play in the Spectator View, every hand open.")]
+        [SerializeField] private bool aiPlayersOnly;
+        [Tooltip("Log each AI decision's chosen move and best few candidates, with their scores, to the Console.")]
+        [SerializeField] private bool aiReasoning;
 
         [Header("AI Players")]
         [Tooltip("Seconds to wait before each AI step, once the events before it have played.")]
@@ -121,23 +127,31 @@ namespace StarCartel.Presentation
             if (!string.IsNullOrEmpty(scenario))
             {
                 var named = Scenarios.Find(scenario);
-                if (named != null) return new GameSetup(named, openHands: openHands, autoPlay: autoPlay);
+                if (named != null)
+                    return new GameSetup(named, openHands: openHands, autoPlay: autoPlay, aiPlayersOnly: aiPlayersOnly, aiReasoning: aiReasoning);
                 Debug.LogWarning($"[Star Cartel] No scenario is called \"{scenario}\"; starting a shuffled game instead.");
             }
-            return new GameSetup(playerCount, seed: randomSeed ? (ulong?)null : (ulong)seed, openHands: openHands, autoPlay: autoPlay);
+            return new GameSetup(playerCount, seed: randomSeed ? (ulong?)null : (ulong)seed, openHands: openHands, autoPlay: autoPlay,
+                aiPlayersOnly: aiPlayersOnly, aiReasoning: aiReasoning);
         }
 
         private static HotSeatSession StartSession(GameSetup setup)
         {
+            HotSeatSession session;
             if (setup.Scenario != null)
             {
                 Debug.Log($"[Star Cartel] Starting scenario \"{setup.Scenario.Name}\": {setup.Scenario.Description}");
-                return setup.Start(0UL);
+                session = setup.Start(0UL);
             }
-
-            var seed = setup.SeedFor(GameLaunch.RandomSeed());
-            Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
-            return setup.Start(seed);
+            else
+            {
+                var seed = setup.SeedFor(GameLaunch.RandomSeed());
+                Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
+                session = setup.Start(seed);
+            }
+            if (setup.AIReasoning && DeveloperTools.Available)
+                session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            return session;
         }
 
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
