@@ -232,6 +232,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ASeededGameOfAHardAgainstANormalAIPlayer_Finishes()
+        {
+            var outcome = PlayToTheEnd(HotSeatSession.Start(2, 9UL, seats: new[] { AI, AI },
+                difficulties: new[] { Difficulty.Hard, Difficulty.Normal }), 9UL);
+
+            Assert.IsNull(outcome.Failure, outcome.Failure);
+        }
+
+        [Test]
         public void TheHandoffScreen_StillShowsBetweenTwoHumanPlayers_AcrossAnAITurn()
         {
             // With this seed the AI Player plays no action on P2, so P2 takes the screen when their turn starts.

@@ -19,9 +19,25 @@ namespace StarCartel.Tests
         /// <summary>How long a Normal or Easy decision may take on a PC.</summary>
         private const double DecisionBudgetMs = 5;
 
+        /// <summary>How long a Hard decision may take on a PC.</summary>
+        private const double HardDecisionBudgetMs = 1000;
+
+        /// <summary>
+        /// Hard's tournament against Normal is shorter than the others, as every Hard decision plays out many possible
+        /// games. Over 1000 games Hard won 61% of them; over these, the first of them, 65%.
+        /// </summary>
+        private const int HardGameCount = 200;
+
+        /// <summary>Hard's games in the regular run: enough to time its decisions, too few to measure its strength.</summary>
+        private const int HardSampleGameCount = 2;
+
+        /// <summary>Hard's tournament takes about a quarter of an hour, far beyond the test runner's usual time limit.</summary>
+        private const int HardTournamentTimeoutMs = 60 * 60 * 1000;
+
         private static readonly Tournament.Contender RandomContender = new Tournament.Contender("Random", r => new RandomPolicy(r));
         private static readonly Tournament.Contender NormalContender = new Tournament.Contender("Normal", r => new NormalPolicy());
         private static readonly Tournament.Contender EasyContender = new Tournament.Contender("Easy", r => new EasyPolicy(r));
+        private static readonly Tournament.Contender HardContender = new Tournament.Contender("Hard", r => new HardPolicy(r));
 
         [TestCase(2)]
         [TestCase(3)]
@@ -108,6 +124,29 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void HardVsNormal_SampleOfTwoPlayerGames_EveryGameEndsWithAResult_AndHardDecidesInTime()
+        {
+            var report = Tournament.Play(HardContender, NormalContender, 2, HardSampleGameCount);
+
+            EveryGameEndsWithAResult(report);
+            DecidesInTime(report.First, HardDecisionBudgetMs);
+        }
+
+        [Explicit("Long tournament: run the Tournament category on purpose.")]
+        [Category(Tournament.Category)]
+        [Timeout(HardTournamentTimeoutMs)]
+        [Test]
+        public void HardVsNormal_TwoPlayers_HardWinsAtLeast60Percent_AndDecidesInTime()
+        {
+            var report = Tournament.Play(HardContender, NormalContender, 2, HardGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.GreaterOrEqual(report.First.Wins, HardGameCount * 0.6);
+            DecidesInTime(report.First, HardDecisionBudgetMs);
+            DecidesInTime(report.Second);
+        }
+
+        [Test]
         public void Play_RotatesTheFirstPolicyThroughEverySeat()
         {
             var firstSeats = new List<int>();
@@ -144,12 +183,12 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// A policy decides within <see cref="DecisionBudgetMs"/>: 99% of its decisions do, which leaves out the rare
-        /// pauses of the runtime itself (the slowest decision is reported).
+        /// A policy decides within <paramref name="budgetMs"/>, <see cref="DecisionBudgetMs"/> unless told otherwise: 99%
+        /// of its decisions do, which leaves out the rare pauses of the runtime itself (the slowest decision is reported).
         /// </summary>
-        private static void DecidesInTime(Tournament.Standing standing)
+        private static void DecidesInTime(Tournament.Standing standing, double budgetMs = DecisionBudgetMs)
         {
-            Assert.Less(standing.DecisionMsAtPercentile(99), DecisionBudgetMs, standing.ToString());
+            Assert.Less(standing.DecisionMsAtPercentile(99), budgetMs, standing.ToString());
         }
 
         private static void EveryGameEndsWithAResult(Tournament.Report report)

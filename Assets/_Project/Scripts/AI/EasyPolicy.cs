@@ -23,9 +23,6 @@ namespace StarCartel.AI
         /// </summary>
         private static readonly int[] RankWeights = { 6, 3, 1 };
 
-        /// <summary>A move scoring at least this leads to a win; nothing else comes close (see <see cref="Heuristic.Win"/>).</summary>
-        private const double Winning = Heuristic.Win / 2;
-
         private readonly IRandom _random;
 
         public EasyPolicy(IRandom random) => _random = random ?? throw new ArgumentNullException(nameof(random));
@@ -39,7 +36,7 @@ namespace StarCartel.AI
             if (raise != null) return new AIDecision(raise.Command, new[] { raise });
 
             var best = ranked.Take(ChoiceCount).ToList();
-            if (best[0].Score >= Winning) return new AIDecision(best[0].Command, best);
+            if (best[0].Score >= Heuristic.Winning) return new AIDecision(best[0].Command, best);
 
             var chosen = best[Weighted(RankWeights.Take(best.Count).ToArray())];
             var candidates = new List<ScoredMove> { chosen };
