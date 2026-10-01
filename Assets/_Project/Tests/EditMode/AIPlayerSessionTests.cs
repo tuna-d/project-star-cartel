@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using static StarCartel.Tests.TestGames;
@@ -181,6 +182,53 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, view.ActivePlayer);
             Assert.Greater(view.Vaults[P0].Count, vault, "P0 should have been paid.");
             Assert.IsTrue(session.Screen.CanEndTurn);
+        }
+
+        [TestCase(Difficulty.Easy, true)]
+        [TestCase(Difficulty.Normal, false)]
+        public void AnAIPlayer_DecidesAtItsDifficulty_EasyRaisingShieldsAtTheFirstChance(Difficulty difficulty, bool raises)
+        {
+            // A small Galactic Gala P1 could pay: Normal keeps its Raise Shields, Easy spends it.
+            var game = GameWhere(new[] { GalacticGala }, new[] { Money5, Money3, RaiseShields });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money5).InstanceId));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
+            var session = HotSeatSession.Start(game, Names.Take(2).ToArray(), seats: new[] { Human, AI },
+                difficulties: new[] { Difficulty.Normal, difficulty });
+
+            session.StepAI();
+
+            Assert.AreEqual(raises, session.Screen.EventsToPlay.OfType<ShieldsRaised>().Any());
+        }
+
+        [Test]
+        public void TheScreen_ShowsEachAIPlayersDifficulty_AndNoneForAHumanPlayer()
+        {
+            var session = HotSeatSession.Start(3, 7UL, Names, seats: new[] { Human, AI, AI },
+                difficulties: new[] { Difficulty.Easy, Difficulty.Easy, Difficulty.Normal });
+
+            CollectionAssert.AreEqual(new Difficulty?[] { null, Difficulty.Easy, Difficulty.Normal }, session.Screen.Difficulties);
+            Assert.AreEqual(Difficulty.Easy, session.Screen.DifficultyOf(P1));
+            Assert.IsNull(session.Screen.DifficultyOf(P0));
+        }
+
+        [Test]
+        public void ByDefault_AIPlayersPlayNormal()
+        {
+            var session = HotSeatSession.Start(2, 7UL, seats: new[] { Human, AI });
+
+            Assert.AreEqual(Difficulty.Normal, session.Screen.DifficultyOf(P1));
+        }
+
+        [Test]
+        public void ASeededGameOfEasyAgainstNormalAIPlayers_Finishes()
+        {
+            var outcome = PlayToTheEnd(HotSeatSession.Start(4, 9UL, seats: new[] { AI, AI, AI, AI },
+                difficulties: new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Easy, Difficulty.Normal }), 9UL);
+
+            Assert.IsNull(outcome.Failure, outcome.Failure);
         }
 
         [Test]

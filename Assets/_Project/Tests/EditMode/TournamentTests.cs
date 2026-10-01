@@ -16,11 +16,12 @@ namespace StarCartel.Tests
         private const int SampleGameCount = 20;
         private const int LongGameCount = 1000;
 
-        /// <summary>How long a Normal decision may take on a PC.</summary>
-        private const double NormalDecisionBudgetMs = 5;
+        /// <summary>How long a Normal or Easy decision may take on a PC.</summary>
+        private const double DecisionBudgetMs = 5;
 
         private static readonly Tournament.Contender RandomContender = new Tournament.Contender("Random", r => new RandomPolicy(r));
         private static readonly Tournament.Contender NormalContender = new Tournament.Contender("Normal", r => new NormalPolicy());
+        private static readonly Tournament.Contender EasyContender = new Tournament.Contender("Easy", r => new EasyPolicy(r));
 
         [TestCase(2)]
         [TestCase(3)]
@@ -84,6 +85,29 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void NormalVsEasy_SampleOfTwoPlayerGames_NormalWinsMore_AndEasyDecidesInTime()
+        {
+            var report = Tournament.Play(NormalContender, EasyContender, 2, SampleGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.Greater(report.First.Wins, report.Second.Wins);
+            DecidesInTime(report.Second);
+        }
+
+        [Explicit("Long tournament: run the Tournament category on purpose.")]
+        [Category(Tournament.Category)]
+        [Test]
+        public void NormalVsEasy_TwoPlayers_NormalWinsAtLeast65Percent()
+        {
+            var report = Tournament.Play(NormalContender, EasyContender, 2, LongGameCount);
+
+            EveryGameEndsWithAResult(report);
+            Assert.GreaterOrEqual(report.First.Wins, LongGameCount * 0.65);
+            DecidesInTime(report.First);
+            DecidesInTime(report.Second);
+        }
+
+        [Test]
         public void Play_RotatesTheFirstPolicyThroughEverySeat()
         {
             var firstSeats = new List<int>();
@@ -120,12 +144,12 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Normal decides within <see cref="NormalDecisionBudgetMs"/>: 99% of its decisions do, which leaves out the rare
+        /// A policy decides within <see cref="DecisionBudgetMs"/>: 99% of its decisions do, which leaves out the rare
         /// pauses of the runtime itself (the slowest decision is reported).
         /// </summary>
-        private static void DecidesInTime(Tournament.Standing normal)
+        private static void DecidesInTime(Tournament.Standing standing)
         {
-            Assert.Less(normal.DecisionMsAtPercentile(99), NormalDecisionBudgetMs, normal.ToString());
+            Assert.Less(standing.DecisionMsAtPercentile(99), DecisionBudgetMs, standing.ToString());
         }
 
         private static void EveryGameEndsWithAResult(Tournament.Report report)

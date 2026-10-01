@@ -22,11 +22,25 @@ namespace StarCartel.AI
 
         public AIDecision Decide(PlayerView view, LegalMoves moves)
         {
+            var ranked = Rank(view, moves, Heuristic.LeaderShare);
+            if (ranked == null) return null;
+            var candidates = ranked.Take(CandidateCount).ToArray();
+            return new AIDecision(candidates[0].Command, candidates);
+        }
+
+        /// <summary>
+        /// The moves Normal weighs for <paramref name="moves"/>, each scored by where it leads, best first; among moves
+        /// scored alike, the one listed first. Null when there is no move.
+        /// </summary>
+        /// <param name="leaderShare">How much of the opponents' threat comes from the strongest of them (see <see cref="Heuristic.Score"/>).</param>
+        /// <exception cref="ArgumentException"><paramref name="view"/> is another player's.</exception>
+        internal static IReadOnlyList<ScoredMove> Rank(PlayerView view, LegalMoves moves, double leaderShare)
+        {
             if (moves.Player == null) return null;
             var me = moves.Player.Value;
             if (view.Viewer != me) throw new ArgumentException($"The decision is {me}'s, but the view is {view.Viewer}'s.", nameof(view));
 
-            var lookahead = new Lookahead(view);
+            var lookahead = new Lookahead(view, leaderShare);
             List<ScoredMove> scored;
             if (moves.Payment != null) scored = Payments(lookahead, moves.Payment, ((PaymentDecision)view.PendingDecision).Creditor);
             else if (moves.Discard != null) scored = Discards(lookahead, moves.Discard);
@@ -35,8 +49,7 @@ namespace StarCartel.AI
             if (scored.Count == 0) return null;
 
             // A stable sort: among moves scored alike, the one listed first wins.
-            var ranked = scored.OrderByDescending(m => m.Score).Take(CandidateCount).ToArray();
-            return new AIDecision(ranked[0].Command, ranked);
+            return scored.OrderByDescending(m => m.Score).ToArray();
         }
 
         /// <summary>

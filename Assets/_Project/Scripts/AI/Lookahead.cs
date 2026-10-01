@@ -30,6 +30,7 @@ namespace StarCartel.AI
             FullDeck.Values.Where(d => d.Definition.ActionType == ActionType.RaiseShields).Sum(d => d.Copies);
 
         private readonly PlayerView _view;
+        private readonly double _leaderShare;
         private readonly int _unseenCards;
         private readonly int _unseenShields;
 
@@ -42,9 +43,11 @@ namespace StarCartel.AI
         /// <summary>What a card drawn now is expected to be worth in hand.</summary>
         public double DrawValue { get; }
 
-        public Lookahead(PlayerView view)
+        /// <param name="leaderShare">How much of the opponents' threat comes from the strongest of them (see <see cref="Heuristic.Score"/>).</param>
+        public Lookahead(PlayerView view, double leaderShare)
         {
             _view = view;
+            _leaderShare = leaderShare;
             Root = Position.Of(view);
 
             // Counting cards: the unseen ones are the full deck less every card the view shows.
@@ -75,7 +78,7 @@ namespace StarCartel.AI
                 .Concat(view.DiscardPile)
                 .Concat(view.Hand);
 
-        public double Score(Position position) => Heuristic.Score(position);
+        public double Score(Position position) => Heuristic.Score(position, _leaderShare);
 
         /// <summary>
         /// The score of a position reached on the viewer's turn, judged as if the turn ended there: a hand beyond seven
