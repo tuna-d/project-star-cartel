@@ -173,7 +173,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhereP0HasWon());
 
             Assert.IsFalse(session.Screen.ShowsHandoffScreen);
-            Assert.AreEqual(P0, session.Screen.View.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, session.Screen.View.Outcome.Winners);
         }
 
         [Test]

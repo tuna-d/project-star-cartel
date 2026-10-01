@@ -187,8 +187,8 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Spy(game, OnTable(game, P1, Phoenix))).Events;
 
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         // --- Planet Swap ---
@@ -327,8 +327,8 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Swap(game, OnTable(game, P0, Phoenix), OnTable(game, P1, Orion))).Events;
 
-            Assert.AreEqual(P1, ((GameWon)events.Last()).Winner);
-            Assert.AreEqual(P1, game.Winner);
+            CollectionAssert.AreEqual(new[] { P1 }, ((GameEnded)events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P1 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -353,7 +353,7 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Swap(game, rogue, OnTable(game, P1, Phoenix))).Events;
 
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
             CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
             Assert.IsNull(game.PendingDecision);
             var group = game.ViewFor(P1).Tables[P1].Single();

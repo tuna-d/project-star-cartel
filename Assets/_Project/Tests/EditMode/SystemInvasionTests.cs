@@ -75,7 +75,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, view.Tax(P0, StarSystemId.Lyra));
             Assert.AreEqual(0, view.Tax(P1, StarSystemId.Lyra));
             Assert.IsNull(game.PendingDecision);
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
         }
 
         [Test]
@@ -248,13 +248,13 @@ namespace StarCartel.Tests
         public void SystemInvasion_TakingAThirdDistinctCompleteSystem_WinsImmediately()
         {
             var game = GameWhereP0CanInvadeWithTwoCompleteSystems(Phoenix, StarSystemId.Phoenix);
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
 
             var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
 
             Assert.IsInstanceOf<SystemInvaded>(events[events.Count - 2]);
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -264,8 +264,8 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Lyra).Cards[0])).Events;
 
-            CollectionAssert.IsEmpty(events.OfType<GameWon>());
-            Assert.IsNull(game.Winner);
+            CollectionAssert.IsEmpty(events.OfType<GameEnded>());
+            Assert.IsNull(game.Outcome);
             Assert.AreEqual(2, Groups(game, P0).Count(g => g.System == StarSystemId.Lyra && g.IsComplete));
         }
     }

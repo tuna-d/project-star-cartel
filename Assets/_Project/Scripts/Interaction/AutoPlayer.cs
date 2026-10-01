@@ -139,7 +139,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// An entry of the open play menu, each as likely, except that putting the card in the Vault is kept rare when it
-        /// can be played otherwise: Vaults never go back to the draw pile, so a game that puts too much in the Vaults runs out of cards (see <see cref="RanOutOfCards"/>).
+        /// can be played otherwise: Vaults never go back to the draw pile, so a game that puts too much in the Vaults ends
+        /// by Deck Exhaustion before anyone completes three Star Systems.
         /// </summary>
         private int ChoosePlay(ScreenModel screen)
         {
@@ -148,18 +149,6 @@ namespace StarCartel.Interaction
             // The Vault comes first in the menu when the card can go there.
             if (!card.Definition.CanBePlayedAsCash || count == 1) return _random.NextInt(count);
             return _random.NextInt(VaultOneIn) == 0 ? 0 : 1 + _random.NextInt(count - 1);
-        }
-
-        /// <summary>
-        /// Whether the game shown has run out of cards: both piles and every hand are empty, every card sitting on a Table
-        /// or in a Vault, so nobody can draw or play again and nobody can win. The rules have no ending for it yet, and
-        /// auto-play would only end turn after turn; random play gets there now and then. False while no view is shown.
-        /// </summary>
-        public static bool RanOutOfCards(ScreenModel screen)
-        {
-            var view = screen.View;
-            return view != null && view.DrawPileSize == 0 && view.DiscardPileSize == 0 && view.Hand.Count == 0
-                && view.OpponentHandSizes.Values.All(size => size == 0);
         }
 
         private T Pick<T>(IReadOnlyCollection<T> items) => items.ElementAt(_random.NextInt(items.Count));

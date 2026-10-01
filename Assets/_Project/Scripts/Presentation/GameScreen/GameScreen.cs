@@ -85,6 +85,7 @@ namespace StarCartel.Presentation
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
+            screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
             screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
@@ -168,18 +169,15 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Auto-play's next move: plays again from the winner screen or a game that ran out of cards, and otherwise one
-        /// intent. Turns auto-play off with an error when it finds nothing to do, the session ignores its intent or GameCore
-        /// refuses its move, which would mean the UI is stuck or broken.
+        /// Auto-play's next move: plays again from the winner screen, and otherwise one intent. Turns auto-play off with an
+        /// error when it finds nothing to do, the session ignores its intent or GameCore refuses its move, which would mean
+        /// the UI is stuck or broken.
         /// </summary>
         private void AutoPlay()
         {
             var before = _session.Screen;
-            var outOfCards = AutoPlayer.RanOutOfCards(before);
-            if (before.WinnerScreen != null || outOfCards)
+            if (before.WinnerScreen != null)
             {
-                if (outOfCards)
-                    Debug.LogWarning("[Star Cartel] The game ran out of cards: every card is on a Table or in a Vault. Auto-play starts a new one.");
                 PlayAgain();
                 return;
             }

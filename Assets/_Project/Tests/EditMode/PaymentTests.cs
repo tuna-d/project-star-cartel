@@ -443,8 +443,8 @@ namespace StarCartel.Tests
 
             var events = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, Phoenix))).Events;
 
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -453,13 +453,13 @@ namespace StarCartel.Tests
             var game = GameWhereP1OwesP0TheirLastPhoenixPlanet(PhoenixOrion);
             var dual = Owned(game, P1, PhoenixOrion);
             GameAssert.Accepted(game, Pay(P1, dual));
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
 
             var events = GameAssert.Accepted(game, new PlaceReceivedPlanets(P0,
                 new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Phoenix })).Events;
 
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -470,7 +470,7 @@ namespace StarCartel.Tests
 
             var events = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, Phoenix), Owned(game, P1, CygnusLyra))).Events;
 
-            Assert.AreEqual(P0, ((GameWon)events.Last()).Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
             CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
             Assert.IsNull(game.PendingDecision);
             Assert.IsNull(game.ViewFor(P0).PendingDecision);

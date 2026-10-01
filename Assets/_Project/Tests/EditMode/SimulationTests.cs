@@ -38,20 +38,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThousandsOfSeededGames_KeepEveryInvariant()
+        public void ThousandsOfSeededGames_KeepEveryInvariant_AndEndWithAResult()
         {
             var failures = new List<string>();
-            var won = 0;
+            var exhausted = 0;
+            var ties = 0;
             var turns = 0L;
             for (var seed = 1UL; seed <= GameCount; seed++)
             {
                 var outcome = Simulation.Play(seed);
                 turns += outcome.Turns;
                 if (outcome.Failure != null) failures.Add(outcome.Failure);
-                else if (outcome.Winner != null) won++;
+                else if (outcome.Result.Ending == GameEnding.DeckExhaustion) exhausted++;
+                if (outcome.Result?.IsTie == true) ties++;
             }
 
-            TestContext.WriteLine($"{GameCount} games: {won} won, {GameCount - won - failures.Count} unfinished, {failures.Count} failed; {turns / GameCount} turns on average.");
+            TestContext.WriteLine($"{GameCount} games: {GameCount - exhausted - failures.Count} won with three Complete Systems, " +
+                $"{exhausted} ended by Deck Exhaustion ({ties} Ties), {failures.Count} failed; {turns / GameCount} turns on average.");
             Assert.IsEmpty(failures, string.Join("\n", failures.Take(20)));
         }
 
@@ -64,6 +67,8 @@ namespace StarCartel.Tests
             var outcome = Simulation.Play(seed);
 
             if (outcome.Failure != null) Assert.Fail(outcome.Failure);
+            Assert.IsNotNull(outcome.Result);
+            CollectionAssert.IsNotEmpty(outcome.Result.Winners);
         }
     }
 }
