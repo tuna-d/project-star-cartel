@@ -16,7 +16,8 @@ namespace StarCartel.Presentation
     /// player or a card on a Table, confirming a play, discarding, paying or placing received Planets, or the shield
     /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws
     /// everything on each call, holds no rules and reports clicks through its events. While auto-play is on, a badge over
-    /// everything says so. The areas are laid out by Star Cartel → Build Game Scene.
+    /// everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
+    /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -31,6 +32,12 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 52f;
         private const float BarHeight = 68f;
         private const float BarBottom = 350f;
+
+        /// <summary>How small an opponent's open hand is drawn in their panel, in the Spectator View.</summary>
+        private const float OpenHandScale = 0.22f;
+
+        /// <summary>Where an opponent's open hand starts in their panel, as a share of its width.</summary>
+        private const float OpenHandLeft = 0.5f;
 
         /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
         private const float LowBarBottom = 140f;
@@ -120,7 +127,9 @@ namespace StarCartel.Presentation
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);
-            if (autoPlaying) ShowAutoPlayBadge();
+            var badges = 0;
+            if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
+            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
         }
 
         private void ShowGame(ScreenModel screen)
@@ -138,14 +147,16 @@ namespace StarCartel.Presentation
             ShowOverlay(screen);
         }
 
-        /// <summary>A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.</summary>
-        private void ShowAutoPlayBadge()
+        /// <summary>
+        /// A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.
+        /// Badges sit side by side, <paramref name="index"/> counting from the first.
+        /// </summary>
+        private void ShowBadge(string text, int index)
         {
-            const float width = 300f;
-            var badge = Ui.Panel("Auto-play", handoffArea, CardPalette.Accent, roundedSprite);
-            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f, 2f, width, 30f);
-            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center,
-                "AUTO-PLAY ON · A TO STOP");
+            const float width = 360f;
+            var badge = Ui.Panel(text, handoffArea, CardPalette.Accent, roundedSprite);
+            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f + index * (width + Gap), 2f, width, 30f);
+            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center, text);
             label.raycastTarget = false;
             Ui.Stretch(label.rectTransform);
         }
@@ -227,14 +238,17 @@ namespace StarCartel.Presentation
                     Clickable(panel, () => PlayerInspected?.Invoke(player));
                 }
 
+                // In the Spectator View the open hand takes the right half beside the name and stats.
+                var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
                 var difficulty = screen.DifficultyOf(player);
                 if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
-                Ui.Place(name.rectTransform, 16f, 10f, width - 32f, 30f);
+                Ui.Place(name.rectTransform, 16f, 10f, textWidth, 30f);
                 var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                     $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
-                Ui.Place(stats.rectTransform, 16f, 42f, width - 32f, 26f);
+                Ui.Place(stats.rectTransform, 16f, 42f, textWidth, 26f);
+                if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
 
                 var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
                 var groups = view.Tables[player];
@@ -244,6 +258,19 @@ namespace StarCartel.Presentation
                     Ui.Place(chip, 16f + g % perRow * (ChipWidth + 8f), 78f + g / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
                 }
             }
+        }
+
+        /// <summary>
+        /// An opponent's hand in the Spectator View: small cards overlapping in the top right of their panel, beside their
+        /// name and stats; each zooms on hover.
+        /// </summary>
+        private void ShowOpenHand(RectTransform panel, IReadOnlyList<Card> hand, float panelWidth)
+        {
+            const float cardWidth = CardWidth * OpenHandScale;
+            var left = panelWidth * OpenHandLeft;
+            var room = panelWidth - 16f - left;
+            var step = hand.Count > 1 ? Mathf.Min(cardWidth + 4f, (room - cardWidth) / (hand.Count - 1)) : 0f;
+            for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 8f, OpenHandScale, null);
         }
 
         /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>

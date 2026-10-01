@@ -13,7 +13,8 @@ namespace StarCartel.Presentation
     /// <summary>
     /// The MainMenu scene: the players choose how many seats the game has, whether each is a Human Player or an AI Player
     /// (and an AI Player's Difficulty) and its name, and start the game; the developer
-    /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
+    /// settings fix the seed, open the hands, turn auto-play on, make every seat an AI Player, log the AI Players'
+    /// reasoning, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
     /// <para>
@@ -45,6 +46,8 @@ namespace StarCartel.Presentation
         private string _seed = "1";
         private bool _openHands;
         private bool _autoPlay;
+        private bool _aiPlayersOnly;
+        private bool _logAIReasoning;
 
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
@@ -71,6 +74,8 @@ namespace StarCartel.Presentation
                 if (last.Seed != null) _seed = last.Seed.ToString();
                 _openHands = last.OpenHands;
                 _autoPlay = last.AutoPlay;
+                _aiPlayersOnly = last.AIPlayersOnly;
+                _logAIReasoning = last.LogAIReasoning;
             }
             Build();
         }
@@ -102,7 +107,7 @@ namespace StarCartel.Presentation
             Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
 
             const float panelTop = 260f;
-            const float panelHeight = 700f;
+            const float panelHeight = 760f;
             const float playersWidth = 640f;
             const float developerWidth = 820f;
             if (DeveloperTools.Available)
@@ -184,7 +189,10 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
         }
 
-        /// <summary>The fixed seed, auto-play and open hands settings, and the scenario launcher with the hovered scenario's description.</summary>
+        /// <summary>
+        /// The fixed seed, auto-play, open hands, AI Players only and AI reasoning settings, and the scenario launcher with
+        /// the hovered scenario's description.
+        /// </summary>
         private void BuildDeveloperSettings(RectTransform panel)
         {
             var width = panel.rect.width;
@@ -210,9 +218,16 @@ namespace StarCartel.Presentation
             Ui.Place(autoToggle, 536f, 72f, width - 536f - 32f, ButtonHeight);
 
             var handsToggle = Toggle(panel, "Open hands (no Handoff Screen)", _openHands, on => _openHands = on);
-            Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, width - 64f, ButtonHeight);
+            Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, 480f, ButtonHeight);
 
-            Label(panel, "SCENARIOS", 32f, 216f);
+            var reasoningToggle = Toggle(panel, "AI reasoning (Console)", _logAIReasoning, on => _logAIReasoning = on);
+            Ui.Place(reasoningToggle, 536f, 72f + ButtonHeight + Gap, width - 536f - 32f, ButtonHeight);
+
+            var aiOnlyToggle = Toggle(panel, "AI Players only (Spectator View, every hand open)", _aiPlayersOnly, on => _aiPlayersOnly = on);
+            Ui.Place(aiOnlyToggle, 32f, 72f + 2f * (ButtonHeight + Gap), width - 64f, ButtonHeight);
+
+            const float scenariosTop = 284f;
+            Label(panel, "SCENARIOS", 32f, scenariosTop);
             var scenarios = Scenarios.All;
             const int columns = 2;
             var buttonWidth = (width - 64f - Gap) / columns;
@@ -220,12 +235,12 @@ namespace StarCartel.Presentation
             {
                 var scenario = scenarios[i];
                 var button = Button(panel, scenario.Name, CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () => StartScenario(scenario));
-                Ui.Place((RectTransform)button.transform, 32f + i % columns * (buttonWidth + Gap), 256f + i / columns * (48f + 8f), buttonWidth, 48f);
+                Ui.Place((RectTransform)button.transform, 32f + i % columns * (buttonWidth + Gap), scenariosTop + 40f + i / columns * (48f + 8f), buttonWidth, 48f);
                 OnHover(button.gameObject, () => _scenarioText.text = scenario.Description);
             }
 
             var rows = (scenarios.Count + columns - 1) / columns;
-            var descriptionTop = 256f + rows * (48f + 8f) + Gap;
+            var descriptionTop = scenariosTop + 40f + rows * (48f + 8f) + Gap;
             _scenarioText = Ui.Text("Description", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.TopLeft,
                 "Hover over a scenario to read what it sets up; click it to start it with the seats on the left.");
             _scenarioText.textWrappingMode = TextWrappingModes.Normal;
@@ -283,11 +298,11 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
         }
 
         private void StartScenario(Scenario scenario) =>
-            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties));
+            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

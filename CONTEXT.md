@@ -159,5 +159,5 @@ The screen that hides the game when a decision waits on a Human Player other tha
 _Avoid_: Curtain, pass screen, privacy screen
 
 **Spectator View**:
-What the screen shows in a game with no Human Player: every hand open, for watching AI Players play each other.
+What the screen shows in a game with no Human Player: every hand open and every card drawn shown, following the player whose turn it is, for watching AI Players play each other. The "AI Players only" developer setting starts such a game.
 _Avoid_: Open hands (the developer setting that skips the Handoff Screen in a game with Human Players), god mode

@@ -25,7 +25,10 @@ namespace StarCartel.Interaction
 
         public int PlayerCount { get; }
 
-        /// <summary>Each seat's kind; by default the first seat is a Human Player and every other an AI Player.</summary>
+        /// <summary>
+        /// Each seat's kind; by default the first seat is a Human Player and every other an AI Player, and with
+        /// <see cref="AIPlayersOnly"/> every seat is an AI Player.
+        /// </summary>
         public IReadOnlyList<SeatKind> Seats { get; }
 
         /// <summary>
@@ -48,6 +51,18 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool AutoPlay { get; }
 
+        /// <summary>
+        /// Make every seat an AI Player, whatever the seats chosen, so the game plays itself in the Spectator View: a
+        /// developer setting for watching AI Players play each other.
+        /// </summary>
+        public bool AIPlayersOnly { get; }
+
+        /// <summary>
+        /// Log each AI decision, with the best few moves weighed and their scores, to the Unity Console (see
+        /// <see cref="HotSeatSession.AIDecided"/>): a developer setting for tuning AI Players.
+        /// </summary>
+        public bool LogAIReasoning { get; }
+
         /// <summary>The named scenario every game of this setup starts from, or null for a shuffled deck.</summary>
         public Scenario Scenario { get; }
 
@@ -57,25 +72,29 @@ namespace StarCartel.Interaction
         /// <param name="difficulties">Difficulties by seat; missing ones are defaults, ones beyond the player count ignored.</param>
         public GameSetup(int playerCount = CoreInfo.MinPlayers, IReadOnlyList<string> playerNames = null, ulong? seed = null,
             bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null,
-            IReadOnlyList<Difficulty> difficulties = null)
+            IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false, bool logAIReasoning = false)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
                     $"A game has {CoreInfo.MinPlayers} to {CoreInfo.MaxPlayers} players.");
             PlayerCount = playerCount;
-            Seats = Enumerable.Range(0, playerCount).Select(seat => At(seats, seat) ?? DefaultSeat(seat)).ToArray();
+            Seats = Enumerable.Range(0, playerCount)
+                .Select(seat => aiPlayersOnly ? SeatKind.AIPlayer : At(seats, seat) ?? DefaultSeat(seat)).ToArray();
             Difficulties = Enumerable.Range(0, playerCount).Select(seat => At(difficulties, seat) ?? AI.Difficulties.Default).ToArray();
             var defaults = DefaultNames(Seats);
             PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames, defaults)).ToArray();
             Seed = seed;
             OpenHands = openHands;
             AutoPlay = autoPlay;
+            AIPlayersOnly = aiPlayersOnly;
+            LogAIReasoning = logAIReasoning;
         }
 
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
         public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false,
-            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null)
-            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties)
+            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false,
+            bool logAIReasoning = false)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties, aiPlayersOnly, logAIReasoning)
         {
             Scenario = scenario;
         }
