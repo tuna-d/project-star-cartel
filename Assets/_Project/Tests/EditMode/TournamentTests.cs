@@ -16,7 +16,7 @@ namespace StarCartel.Tests
         private const int SampleGameCount = 20;
         private const int LongGameCount = 1000;
 
-        private static readonly Tournament.Contender Random = new Tournament.Contender("Random", r => new RandomPolicy(r));
+        private static readonly Tournament.Contender RandomContender = new Tournament.Contender("Random", r => new RandomPolicy(r));
 
         [TestCase(2)]
         [TestCase(3)]
@@ -24,7 +24,7 @@ namespace StarCartel.Tests
         [TestCase(5)]
         public void RandomVsRandom_SampleOfSeeds_EveryGameEndsWithAResult(int playerCount)
         {
-            EveryGameEndsWithAResult(Tournament.Play(Random, Random, playerCount, SampleGameCount));
+            EveryGameEndsWithAResult(Tournament.Play(RandomContender, RandomContender, playerCount, SampleGameCount));
         }
 
         [Explicit("Long tournament: run the Tournament category on purpose.")]
@@ -35,7 +35,7 @@ namespace StarCartel.Tests
         [TestCase(5)]
         public void RandomVsRandom_EveryGameEndsWithAResult(int playerCount)
         {
-            EveryGameEndsWithAResult(Tournament.Play(Random, Random, playerCount, LongGameCount));
+            EveryGameEndsWithAResult(Tournament.Play(RandomContender, RandomContender, playerCount, LongGameCount));
         }
 
         [Test]
@@ -55,8 +55,8 @@ namespace StarCartel.Tests
         [Test]
         public void Play_IsTheSameForTheSameSeeds()
         {
-            var once = Tournament.Play(Random, Random, 3, 10, firstSeed: 50);
-            var again = Tournament.Play(Random, Random, 3, 10, firstSeed: 50);
+            var once = Tournament.Play(RandomContender, RandomContender, 3, 10, firstSeed: 50);
+            var again = Tournament.Play(RandomContender, RandomContender, 3, 10, firstSeed: 50);
 
             Assert.AreEqual(Results(once), Results(again));
         }
@@ -64,7 +64,7 @@ namespace StarCartel.Tests
         [Test]
         public void Play_TimesEveryDecisionOfEachPolicy()
         {
-            var report = Tournament.Play(Random, Random, 2, 5);
+            var report = Tournament.Play(RandomContender, RandomContender, 2, 5);
 
             foreach (var standing in new[] { report.First, report.Second })
             {
@@ -85,12 +85,12 @@ namespace StarCartel.Tests
             $"{report.First.Wins}/{report.First.Ties} {report.Second.Wins}/{report.Second.Ties} {report.TiedGames}";
 
         /// <summary>Plays as <see cref="_policy"/>, noting the seat of every decision it makes.</summary>
-        private sealed class SeatRecorder : IAIPlayer
+        private sealed class SeatRecorder : IPolicy
         {
-            private readonly IAIPlayer _policy;
+            private readonly IPolicy _policy;
             private readonly ICollection<int> _seats;
 
-            public SeatRecorder(IAIPlayer policy, ICollection<int> seats)
+            public SeatRecorder(IPolicy policy, ICollection<int> seats)
             {
                 _policy = policy;
                 _seats = seats;

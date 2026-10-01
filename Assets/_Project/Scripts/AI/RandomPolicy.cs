@@ -10,7 +10,7 @@ namespace StarCartel.AI
     /// tournaments use it to drive whole games through every rule and as the opponent to measure the other policies by.
     /// Its only candidate is the move it picked, scored 0.
     /// </summary>
-    public sealed class RandomPolicy : IAIPlayer
+    public sealed class RandomPolicy : IPolicy
     {
         private readonly IRandom _random;
 

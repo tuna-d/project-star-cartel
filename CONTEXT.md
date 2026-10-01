@@ -148,6 +148,10 @@ _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play wi
 How well an AI Player plays: Easy, Normal or Hard.
 _Avoid_: Level, skill
 
+**Policy**:
+How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
+_Avoid_: Strategy, brain
+
 ## Hot-seat play
 
 **Handoff Screen**:

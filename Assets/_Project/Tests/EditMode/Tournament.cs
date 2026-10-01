@@ -23,9 +23,9 @@ namespace StarCartel.Tests
         public sealed class Contender
         {
             public string Name { get; }
-            public Func<IRandom, IAIPlayer> Create { get; }
+            public Func<IRandom, IPolicy> Create { get; }
 
-            public Contender(string name, Func<IRandom, IAIPlayer> create)
+            public Contender(string name, Func<IRandom, IPolicy> create)
             {
                 Name = name;
                 Create = create;
@@ -121,7 +121,7 @@ namespace StarCartel.Tests
         /// Plays one game, seat <c>i</c> deciding by <c>players[i]</c> and timed into <c>standings[i]</c>. Returns how it
         /// ended, or null with <paramref name="failure"/> saying why it did not.
         /// </summary>
-        private static GameOutcome PlayGame(ulong seed, IReadOnlyList<IAIPlayer> players, IReadOnlyList<Standing> standings, out string failure)
+        private static GameOutcome PlayGame(ulong seed, IReadOnlyList<IPolicy> players, IReadOnlyList<Standing> standings, out string failure)
         {
             var turns = 1;
             try

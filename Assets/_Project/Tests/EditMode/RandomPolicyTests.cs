@@ -14,7 +14,7 @@ namespace StarCartel.Tests
         private static RandomPolicy Policy(ulong seed = 1) => new RandomPolicy(new Pcg32(seed));
 
         /// <summary>The policy's decision for the player the game waits on, from that player's Player View.</summary>
-        private static AIDecision Decide(IAIPlayer policy, Game game)
+        private static AIDecision Decide(IPolicy policy, Game game)
         {
             var moves = game.LegalMoves();
             return policy.Decide(game.ViewFor(moves.Player ?? P0), moves);
