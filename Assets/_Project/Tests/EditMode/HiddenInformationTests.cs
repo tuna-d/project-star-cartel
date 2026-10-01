@@ -41,6 +41,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlayerView_ShowsTheDiscardPilesCardsToEveryPlayer_InTheOrderTheyWereDiscarded()
+        {
+            var game = GameWhereP0Holds(WarpJump, Bounty);
+            var warpJump = InHand(game, P0, WarpJump);
+            var bounty = InHand(game, P0, Bounty);
+            GameAssert.Accepted(game, new PlayAction(P0, warpJump.InstanceId));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P0, bounty.InstanceId, P1));
+
+            foreach (var viewer in new[] { P0, P1 })
+            {
+                var view = game.ViewFor(viewer);
+                CollectionAssert.AreEqual(new[] { warpJump, bounty }, view.DiscardPile);
+                Assert.AreEqual(2, view.DiscardPileSize);
+            }
+        }
+
+        [Test]
         public void PlayerView_ShowsTheTurnAndThePlaysLeft()
         {
             var game = GameWhereP0Holds(Money3);

@@ -5,7 +5,8 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What one player may see: their own hand, but only the sizes of the other hands and of the draw pile. Every
-    /// player's table (add-ons included) and Vault, the discard pile size, the turn and the pending decision are public.
+    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn and the pending
+    /// decision are public.
     /// A snapshot: later commands do not change it.
     /// </summary>
     public sealed class PlayerView
@@ -16,7 +17,11 @@ namespace StarCartel.GameCore
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> Tables { get; }
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> Vaults { get; }
         public int DrawPileSize { get; }
-        public int DiscardPileSize { get; }
+
+        /// <summary>The discard pile's cards in the order they were discarded, the top card last.</summary>
+        public IReadOnlyList<Card> DiscardPile { get; }
+
+        public int DiscardPileSize => DiscardPile.Count;
         public PlayerId ActivePlayer { get; }
 
         /// <summary>Cards the active player has played this turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>.</summary>
@@ -27,8 +32,8 @@ namespace StarCartel.GameCore
 
         public PendingDecision PendingDecision { get; }
 
-        /// <summary>The player who won, or null while the game is running.</summary>
-        public PlayerId? Winner { get; }
+        /// <summary>How the game ended and who won, or null while it is running.</summary>
+        public GameOutcome Outcome { get; }
 
         public PlayerView(
             PlayerId viewer,
@@ -37,11 +42,11 @@ namespace StarCartel.GameCore
             IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> tables,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> vaults,
             int drawPileSize,
-            int discardPileSize,
+            IReadOnlyList<Card> discardPile,
             PlayerId activePlayer,
             int playsThisTurn,
             PendingDecision pendingDecision,
-            PlayerId? winner)
+            GameOutcome outcome)
         {
             Viewer = viewer;
             Hand = hand;
@@ -49,11 +54,11 @@ namespace StarCartel.GameCore
             Tables = tables;
             Vaults = vaults;
             DrawPileSize = drawPileSize;
-            DiscardPileSize = discardPileSize;
+            DiscardPile = discardPile;
             ActivePlayer = activePlayer;
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
-            Winner = winner;
+            Outcome = outcome;
         }
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>

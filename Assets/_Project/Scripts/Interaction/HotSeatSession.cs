@@ -77,6 +77,9 @@ namespace StarCartel.Interaction
         /// <summary>Whether the play in progress opened <see cref="_inspected"/> by itself, so cancelling it closes the Table again.</summary>
         private bool _inspectedByPlay;
 
+        /// <summary>Whether the player is looking at the discard pile's cards. Never at the same time as an enlarged Table.</summary>
+        private bool _discardPileOpen;
+
         /// <summary>The Star System chosen so far for each received Wildcard Planet, by instance id.</summary>
         private readonly Dictionary<int, StarSystemId> _chosenSystems = new Dictionary<int, StarSystemId>();
 
@@ -118,13 +121,13 @@ namespace StarCartel.Interaction
             new HotSeatSession(game, playerNames, openHands, false);
 
         /// <summary>
-        /// The player the screen is for: the one a decision waits on, or the winner once the game is over. While the
-        /// Handoff Screen is shown, the one it waits for.
+        /// The player the screen is for: the one a decision waits on, or the first winner once the game is over. While
+        /// the Handoff Screen is shown, the one it waits for.
         /// </summary>
-        private PlayerId Viewer => _game.Winner ?? _game.PendingDecision?.Player ?? _game.ActivePlayer;
+        private PlayerId Viewer => _game.Outcome?.Winners[0] ?? _game.PendingDecision?.Player ?? _game.ActivePlayer;
 
         /// <summary>Whether the Handoff Screen hides the game, because the player a decision waits on is not the one at the screen.</summary>
-        private bool Hidden => !_openHands && _game.Winner == null && _atScreen != Viewer;
+        private bool Hidden => !_openHands && _game.Outcome == null && _atScreen != Viewer;
 
         /// <summary>
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
@@ -239,7 +242,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player abandons the play in progress, and nothing is played; or starts choosing Star Systems for the
-        /// received Planets over; or else closes the inspected Table. Ignored unless <see cref="ScreenModel.CanCancel"/>.
+        /// received Planets over; or else closes the inspected Table or the discard pile. Ignored unless
+        /// <see cref="ScreenModel.CanCancel"/>.
         /// </summary>
         public void Cancel()
         {
@@ -250,7 +254,7 @@ namespace StarCartel.Interaction
                 ClearPlay();
             }
             else if (_chosenSystems.Count > 0) _chosenSystems.Clear();
-            else _inspected = null;
+            else CloseInspected();
             Refresh();
         }
 
@@ -263,15 +267,35 @@ namespace StarCartel.Interaction
             if (Screen.View == null || Screen.InputLocked || player == Screen.Viewer || !Screen.View.Tables.ContainsKey(player)) return;
             _inspected = player;
             _inspectedByPlay = false;
+            _discardPileOpen = false;
             Refresh();
         }
 
-        /// <summary>The player closes the enlarged Table. Ignored while none is.</summary>
+        /// <summary>
+        /// The player looks at the discard pile's cards, which are face up, closing any enlarged Table. Ignored while the
+        /// game is hidden or events play.
+        /// </summary>
+        public void InspectDiscardPile()
+        {
+            if (Screen.View == null || Screen.InputLocked) return;
+            _inspected = null;
+            _inspectedByPlay = false;
+            _discardPileOpen = true;
+            Refresh();
+        }
+
+        /// <summary>The player closes the enlarged Table or the discard pile. Ignored while neither is open.</summary>
         public void CloseInspection()
         {
-            if (_inspected == null) return;
-            _inspected = null;
+            if (_inspected == null && !_discardPileOpen) return;
+            CloseInspected();
             Refresh();
+        }
+
+        private void CloseInspected()
+        {
+            _inspected = null;
+            _discardPileOpen = false;
         }
 
         /// <summary>
@@ -327,7 +351,7 @@ namespace StarCartel.Interaction
         private void Submit(Command command)
         {
             ClearPlay();
-            _inspected = null;
+            CloseInspected();
             var result = _game.Execute(command);
             _rejection = result.RejectionReason;
             if (result.Accepted)
@@ -538,6 +562,7 @@ namespace StarCartel.Interaction
             {
                 _inspected = owners[0];
                 _inspectedByPlay = true;
+                _discardPileOpen = false;
             }
             if (targets.Count == 1) Pick(targets[0]);
         }
@@ -591,13 +616,14 @@ namespace StarCartel.Interaction
                 targetCards,
                 targetCards.Length > 0 ? TargetText(view) : null,
                 hidden ? null : _inspected,
+                !hidden && _discardPileOpen ? view.DiscardPile : null,
                 placing?.Card,
                 canEndTurn,
                 canConfirm,
                 canAccept,
                 canRaiseShields,
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
-                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && _inspected != null),
+                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && (_inspected != null || _discardPileOpen)),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
                 hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
                 hidden ? null : PanelText(view),
@@ -605,10 +631,28 @@ namespace StarCartel.Interaction
                 inputLocked ? null : WinnerScreenFor(view));
         }
 
-        /// <summary>The winner screen once the game is won, with the Complete Systems that won it; null before.</summary>
-        private WinnerScreen WinnerScreenFor(PlayerView view) => _game.Winner is PlayerId winner
-            ? new WinnerScreen(winner, Prompts.For(view, _names), view.CountedCompleteSystems(winner))
-            : null;
+        /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>
+        private WinnerScreen WinnerScreenFor(PlayerView view)
+        {
+            // Once the game is over, nothing is hidden.
+            var outcome = _game.Outcome;
+            if (outcome == null) return null;
+            var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
+            return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
+                WinnerNote(view, outcome, completeSystems), completeSystems);
+        }
+
+        /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>
+        private static string WinnerNote(PlayerView view, GameOutcome outcome,
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems)
+        {
+            var winner = outcome.Winners[0];
+            var systems = completeSystems[winner].Count;
+            var count = systems == 1 ? "1 Complete System" : $"{systems} Complete Systems";
+            if (outcome.Ending == GameEnding.ThreeCompleteSystems) return $"with {count}";
+            // Every winner of a Tie holds as many Complete Systems and as much in the Vault.
+            return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
+        }
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {

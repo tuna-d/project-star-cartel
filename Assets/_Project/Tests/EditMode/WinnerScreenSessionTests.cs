@@ -62,15 +62,17 @@ namespace StarCartel.Tests
 
             PlaceInDraco(session, lastDraco);
 
-            Assert.IsTrue(session.Screen.EventsToPlay.OfType<GameWon>().Any());
+            Assert.IsTrue(session.Screen.EventsToPlay.OfType<GameEnded>().Any());
             Assert.IsNull(session.Screen.WinnerScreen);
 
             session.PlaybackFinished();
 
             var winner = session.Screen.WinnerScreen;
             Assert.IsNotNull(winner);
-            Assert.AreEqual(P0, winner.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, winner.Winners);
+            Assert.AreEqual(GameEnding.ThreeCompleteSystems, winner.Ending);
             Assert.AreEqual("Ada wins!", winner.Title);
+            Assert.AreEqual("with 3 Complete Systems", winner.Note);
             Assert.IsFalse(session.Screen.ShowsHandoffScreen);
         }
 
@@ -81,7 +83,7 @@ namespace StarCartel.Tests
             PlaceInDraco(session, lastDraco);
             session.PlaybackFinished();
 
-            var systems = session.Screen.WinnerScreen.CompleteSystems;
+            var systems = session.Screen.WinnerScreen.CompleteSystems[P0];
             CollectionAssert.AreEquivalent(new[] { StarSystemId.Lyra, StarSystemId.Phoenix, StarSystemId.Draco }, systems.Select(g => g.System));
             Assert.IsTrue(systems.All(g => g.IsComplete));
             CollectionAssert.Contains(systems.Single(g => g.System == StarSystemId.Draco).Cards, lastDraco);
@@ -93,7 +95,7 @@ namespace StarCartel.Tests
             // Two Complete Phoenixes count once towards winning, so only one is shown.
             var won = HotSeatSession.Start(GameWhereP0HasWonWithTwoCompletePhoenixes(), Names);
 
-            var systems = won.Screen.WinnerScreen.CompleteSystems.Select(g => g.System).ToList();
+            var systems = won.Screen.WinnerScreen.CompleteSystems[P0].Select(g => g.System).ToList();
             CollectionAssert.AreEquivalent(new[] { StarSystemId.Lyra, StarSystemId.Phoenix, StarSystemId.Draco }, systems);
         }
 
@@ -134,9 +136,49 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);
-            Assert.AreEqual(P0, screen.WinnerScreen.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, screen.WinnerScreen.Winners);
             Assert.AreEqual("Ada wins!", screen.WinnerScreen.Title);
-            Assert.AreEqual(3, screen.WinnerScreen.CompleteSystems.Count);
+            Assert.AreEqual(3, screen.WinnerScreen.CompleteSystems[P0].Count);
+        }
+
+        [Test]
+        public void AGameEndedByDeckExhaustion_SaysTheCardsRanOut_AndWhatTheWinnerHeld()
+        {
+            // Both complete one Star System; Grace has 15 Cr in the Vault to Ada's 5 Cr.
+            var game = GameOfTwelveCards(
+                new[] { Lyra, Lyra, Money1, Money1, Money1, Money1, Money1 },
+                new[] { Draco, Draco, Money5, Money5, Money5 });
+            PlayEveryCardOut(game);
+
+            var session = HotSeatSession.Start(game, Names);
+
+            var screen = session.Screen;
+            Assert.IsFalse(screen.ShowsHandoffScreen);
+            Assert.AreEqual(P1, screen.Viewer);
+            Assert.AreEqual(GameEnding.DeckExhaustion, screen.WinnerScreen.Ending);
+            CollectionAssert.AreEqual(new[] { P1 }, screen.WinnerScreen.Winners);
+            Assert.AreEqual("Grace wins!", screen.WinnerScreen.Title);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 15 Cr in the Vault", screen.WinnerScreen.Note);
+            CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, screen.WinnerScreen.CompleteSystems[P1].Select(g => g.System));
+            Assert.AreEqual("Grace wins!", screen.Prompt);
+        }
+
+        [Test]
+        public void ATie_NamesEveryWinner_WithTheirCompleteSystems()
+        {
+            // Both complete one Star System with 9 Cr in the Vault.
+            var game = GameOfTwelveCards(
+                new[] { Lyra, Lyra, Money5, Money1, Money1, Money1, Money1 },
+                new[] { Draco, Draco, Money5, Money3, Money1 });
+            PlayEveryCardOut(game);
+
+            var winner = HotSeatSession.Start(game, Names).Screen.WinnerScreen;
+
+            CollectionAssert.AreEqual(new[] { P0, P1 }, winner.Winners);
+            Assert.AreEqual("Ada and Grace tie!", winner.Title);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 9 Cr in the Vault each", winner.Note);
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra }, winner.CompleteSystems[P0].Select(g => g.System));
+            CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, winner.CompleteSystems[P1].Select(g => g.System));
         }
 
         /// <summary>A two-player game P0 has won with two Complete Phoenixes, a Complete Lyra and a Complete Draco.</summary>
@@ -151,10 +193,10 @@ namespace StarCartel.Tests
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
             GameAssert.Accepted(game, new EndTurn(P0));
             PassP1sTurn(game);
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
             for (var i = 0; i < 2; i++)
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
             Assert.AreEqual(2, game.ViewFor(P0).Tables[P0].Count(g => g.System == StarSystemId.Phoenix && g.IsComplete));
             return game;
         }

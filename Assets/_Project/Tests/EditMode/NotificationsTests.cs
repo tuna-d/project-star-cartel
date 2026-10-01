@@ -127,7 +127,16 @@ namespace StarCartel.Tests
         public void TheReshuffleAndTheWin_AreAnnounced()
         {
             Assert.AreEqual("The discard pile was shuffled into a new draw pile of 12 cards.", Describe(new DrawPileReshuffled(12)));
-            Assert.AreEqual("Linus wins!", Describe(new GameWon(P2)));
+            Assert.AreEqual("Linus wins!", Describe(new GameEnded(new GameOutcome(new[] { P2 }, GameEnding.ThreeCompleteSystems))));
+        }
+
+        [Test]
+        public void ADeckExhaustion_SaysTheCardsRanOut_AndNamesEveryWinnerOfATie()
+        {
+            Assert.AreEqual("The cards ran out. Grace wins!", Describe(new GameEnded(new GameOutcome(new[] { P1 }, GameEnding.DeckExhaustion))));
+            Assert.AreEqual("The cards ran out. Ada and Linus tie!", Describe(new GameEnded(new GameOutcome(new[] { P0, P2 }, GameEnding.DeckExhaustion))));
+            Assert.AreEqual("The cards ran out. Ada, Grace and Linus tie!",
+                Describe(new GameEnded(new GameOutcome(new[] { P0, P1, P2 }, GameEnding.DeckExhaustion))));
         }
     }
 }

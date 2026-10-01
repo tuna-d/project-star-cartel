@@ -114,18 +114,46 @@ _Avoid_: Just Say No chain, counter-chain
 An action that draws two cards.
 _Avoid_: Pass Go
 
+## End of game
+
+**Deck Exhaustion**:
+The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
+_Avoid_: Stalemate, deck-out, running out
+
+**Tie**:
+The result of a Deck Exhaustion in which several players share the most Complete Systems and the highest Vault value; they all win together.
+_Avoid_: Draw (that is drawing cards), stalemate
+
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw and discard pile sizes; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
 
 **Event filtering**:
 Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
 _Avoid_: Redaction, masking
 
+## Players
+
+**Human Player**:
+A player whose decisions are made by a person at the screen.
+_Avoid_: User, local player
+
+**AI Player**:
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty.
+_Avoid_: Bot, CPU, NPC (the "random bot" of the tests and auto-play are developer tools, not AI Players)
+
+**Difficulty**:
+How well an AI Player plays: Easy, Normal or Hard.
+_Avoid_: Level, skill
+
 ## Hot-seat play
 
 **Handoff Screen**:
 The screen that hides the game when the player a decision waits on changes, until the next player confirms they are the one at the screen; only then is their Player View shown.
 _Avoid_: Curtain, pass screen, privacy screen
+
+**Spectator View**:
+What the screen shows in a game with no Human Player: every hand open, for watching AI Players play each other.
+_Avoid_: Open hands (the developer setting that skips the Handoff Screen in a game with Human Players), god mode

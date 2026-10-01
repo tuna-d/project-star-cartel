@@ -71,8 +71,10 @@ namespace StarCartel.Interaction
                     return $"{Name(addOn.Player)} placed {CardName(addOn.Card)} on {System(addOn.System)}.";
                 case AddOnsMovedToVault addOns:
                     return $"{Name(addOns.Player)}'s {List(addOns.Cards)} on {System(addOns.System)} moved to their Vault.";
-                case GameWon won:
-                    return $"{Name(won.Winner)} wins!";
+                case GameEnded ended when ended.Outcome.Ending == GameEnding.DeckExhaustion:
+                    return $"The cards ran out. {Prompts.Result(ended.Outcome, names)}";
+                case GameEnded ended:
+                    return Prompts.Result(ended.Outcome, names);
                 default:
                     return null;
             }

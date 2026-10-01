@@ -45,8 +45,8 @@ namespace StarCartel.GameCore
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
 
-        /// <summary>The player who won, or null while the game is running. Once set, every command is rejected.</summary>
-        public PlayerId? Winner { get; private set; }
+        /// <summary>How the game ended and who won, or null while it is running. Once set, every command is rejected.</summary>
+        public GameOutcome Outcome { get; private set; }
 
         /// <summary>Events of the deal and the first turn start, which both happen during creation.</summary>
         public IReadOnlyList<GameEvent> InitialEvents { get; }
@@ -101,14 +101,14 @@ namespace StarCartel.GameCore
         public GameResult Execute(Command command)
         {
             if (command == null) throw new ArgumentNullException(nameof(command));
-            if (Winner != null) return GameResult.Reject($"The game is over: {Winner} won.");
+            if (Outcome != null) return GameResult.Reject($"The game is over ({Outcome}).");
             if (!IsSeated(command.Player)) return GameResult.Reject($"{command.Player} is not in this game.");
 
             var result = Dispatch(command);
             if (!result.Accepted) return result;
 
-            var won = CheckForWinner(command.Player);
-            return won == null ? result : GameResult.Accept(result.Events.Append(won).ToArray());
+            var ended = CheckForWinner(command.Player) ?? CheckForDeckExhaustion();
+            return ended == null ? result : GameResult.Accept(result.Events.Append(ended).ToArray());
         }
 
         private GameResult Dispatch(Command command)
@@ -150,7 +150,7 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
-                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision, Winner);
+                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, Outcome);
         }
 
         /// <summary>
@@ -160,7 +160,7 @@ namespace StarCartel.GameCore
         /// </summary>
         public LegalMoves LegalMoves()
         {
-            if (Winner != null) return GameCore.LegalMoves.None;
+            if (Outcome != null) return GameCore.LegalMoves.None;
             var player = PendingDecision?.Player ?? ActivePlayer;
             switch (PendingDecision)
             {
@@ -290,7 +290,7 @@ namespace StarCartel.GameCore
             _planetsToPlace.AddRange(original._planetsToPlace);
             ActivePlayer = original.ActivePlayer;
             PendingDecision = original.PendingDecision;
-            Winner = original.Winner;
+            Outcome = original.Outcome;
             InitialEvents = original.InitialEvents;
         }
 
@@ -325,18 +325,41 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Runs after every accepted command. Checks every player, not only the one who acted, starting with the acting
-        /// player and going round the table, so the actor wins a tie. Returns the win event, or null.
+        /// player and going round the table, so the actor wins a tie. Returns the game-ending event, or null.
         /// </summary>
-        private GameWon CheckForWinner(PlayerId actor)
+        private GameEnded CheckForWinner(PlayerId actor)
         {
             for (var offset = 0; offset < PlayerCount; offset++)
             {
                 var index = (actor.Index + offset) % PlayerCount;
-                if (!HasWon(index)) continue;
-                Winner = new PlayerId(index);
-                return new GameWon(Winner.Value);
+                if (HasWon(index)) return End(new[] { new PlayerId(index) }, GameEnding.ThreeCompleteSystems);
             }
             return null;
+        }
+
+        /// <summary>
+        /// Runs after every accepted command nobody won with. Once the draw pile, the discard pile and every hand are
+        /// empty and no decision waits, nobody can draw or play again: the most Complete Systems win, then the highest
+        /// Vault value, and players level on both share a Tie. Returns the game-ending event, or null.
+        /// </summary>
+        private GameEnded CheckForDeckExhaustion()
+        {
+            if (_drawPile.Count > 0 || _discardPile.Count > 0 || PendingDecision != null || _hands.Any(h => h.Count > 0))
+                return null;
+
+            var standings = Enumerable.Range(0, PlayerCount)
+                .Select(i => (Player: new PlayerId(i), Systems: _tables[i].DistinctCompleteSystemCount(),
+                    Vault: _vaults[i].Sum(c => c.Definition.CashValue)))
+                .ToList();
+            var best = standings.OrderByDescending(s => s.Systems).ThenByDescending(s => s.Vault).First();
+            var winners = standings.Where(s => s.Systems == best.Systems && s.Vault == best.Vault).Select(s => s.Player);
+            return End(winners.ToArray(), GameEnding.DeckExhaustion);
+        }
+
+        private GameEnded End(IReadOnlyList<PlayerId> winners, GameEnding ending)
+        {
+            Outcome = new GameOutcome(winners, ending);
+            return new GameEnded(Outcome);
         }
 
         private bool HasWon(int index) => _tables[index].DistinctCompleteSystemCount() >= CoreInfo.CompleteSystemsToWin;
