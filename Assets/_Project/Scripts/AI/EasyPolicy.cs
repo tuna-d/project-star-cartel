@@ -21,7 +21,7 @@ namespace StarCartel.AI
         /// How often it plays its best, second best and third best move, out of ten. Set by tournament so that Normal
         /// wins about three 2-player games in four against it.
         /// </summary>
-        private static readonly double[] RankWeights = { 6, 3, 1 };
+        private static readonly int[] RankWeights = { 6, 3, 1 };
 
         /// <summary>A move scoring at least this leads to a win; nothing else comes close (see <see cref="Heuristic.Win"/>).</summary>
         private const double Winning = Heuristic.Win / 2;
@@ -32,7 +32,7 @@ namespace StarCartel.AI
 
         public AIDecision Decide(PlayerView view, LegalMoves moves)
         {
-            var ranked = NormalPolicy.Rank(view, moves, 0);
+            var ranked = NormalPolicy.Rank(view, moves, Heuristic.NoLeaderShare);
             if (ranked == null) return null;
 
             var raise = ranked.FirstOrDefault(m => m.Command is PlayRaiseShields);
@@ -48,9 +48,9 @@ namespace StarCartel.AI
         }
 
         /// <summary>An index into <paramref name="weights"/>, each chosen as often as its weight.</summary>
-        private int Weighted(IReadOnlyList<double> weights)
+        private int Weighted(IReadOnlyList<int> weights)
         {
-            var point = _random.NextUInt() / 4294967296.0 * weights.Sum();
+            var point = _random.NextInt(weights.Sum());
             for (var i = 0; i < weights.Count - 1; i++)
             {
                 point -= weights[i];

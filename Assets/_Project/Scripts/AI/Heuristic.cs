@@ -34,6 +34,9 @@ namespace StarCartel.AI
         /// <summary>How much of the threat comes from the strongest opponent for Normal; the rest from all of them on average.</summary>
         public const double LeaderShare = 0.5;
 
+        /// <summary>A leader share for Easy, which ignores who is about to win: the threat is the opponents' average strength.</summary>
+        public const double NoLeaderShare = 0;
+
         /// <summary>What one hidden card in an opponent's hand is guessed to be worth.</summary>
         private const double OpponentHandCard = 1.5;
 

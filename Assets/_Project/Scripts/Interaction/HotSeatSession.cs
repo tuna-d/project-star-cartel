@@ -51,7 +51,7 @@ namespace StarCartel.Interaction
         private static readonly int[] NoTargetCards = new int[0];
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
-        private const ulong AIStreams = 1000UL;
+        private const ulong AIStreamBase = 1000UL;
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -131,7 +131,7 @@ namespace StarCartel.Interaction
             _difficulties = seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? difficulties[seat] : (Difficulty?)null).ToArray();
             // Each AI Player gets its own random stream, apart from the one the game shuffles with.
             _policies = _difficulties.Select((difficulty, seat) => difficulty == null ? null
-                : Difficulties.PolicyFor(difficulty.Value, new Pcg32(aiSeed, AIStreams + (ulong)seat))).ToArray();
+                : Difficulties.PolicyFor(difficulty.Value, new Pcg32(aiSeed, AIStreamBase + (ulong)seat))).ToArray();
             var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null)
                 .Select(seat => new PlayerId(seat)).ToList();
             _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;

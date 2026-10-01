@@ -105,6 +105,8 @@ namespace StarCartel.Tests
 
             CollectionAssert.IsSubsetOf(chosen.Distinct(), best);
             Assert.Greater(chosen.Distinct().Count(), 1);
+            // The best move is played most often, about six times in ten.
+            Assert.AreEqual(best[0], chosen.GroupBy(c => c).OrderByDescending(g => g.Count()).First().Key);
         }
 
         [Test]

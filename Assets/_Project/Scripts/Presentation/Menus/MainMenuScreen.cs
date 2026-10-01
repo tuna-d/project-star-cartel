@@ -162,7 +162,8 @@ namespace StarCartel.Presentation
 
                 var difficulty = Button(row, "Difficulty", CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () =>
                 {
-                    _difficulties[index] = _difficulties[index] == Difficulty.Easy ? Difficulty.Normal : Difficulty.Easy;
+                    var all = (Difficulty[])System.Enum.GetValues(typeof(Difficulty));
+                    _difficulties[index] = all[(System.Array.IndexOf(all, _difficulties[index]) + 1) % all.Length];
                     ShowSeats();
                 });
                 Ui.Place((RectTransform)difficulty.transform, SeatKindWidth + Gap, 0f, DifficultyWidth, FieldHeight);
