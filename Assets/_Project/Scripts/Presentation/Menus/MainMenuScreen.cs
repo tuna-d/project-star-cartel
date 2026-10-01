@@ -204,6 +204,7 @@ namespace StarCartel.Presentation
 
         private void StartGame()
         {
+            // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
                 GameLaunch.StartGame(new GameSetup(_playerCount, _names));

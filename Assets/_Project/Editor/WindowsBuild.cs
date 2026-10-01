@@ -20,9 +20,9 @@ namespace StarCartel.EditorTools
     /// </summary>
     public static class WindowsBuild
     {
-        public const string Version = "0.2";
-        public const string OutputFolder = "Builds/Windows";
-        public const string OutputPath = OutputFolder + "/StarCartel.exe";
+        private const string Version = "0.2";
+        private const string OutputFolder = "Builds/Windows";
+        private const string OutputPath = OutputFolder + "/StarCartel.exe";
 
         [MenuItem("Star Cartel/Build Windows", priority = 40)]
         public static void BuildRelease() => BuildFromMenu(development: false);
@@ -52,7 +52,7 @@ namespace StarCartel.EditorTools
             Directory.CreateDirectory(OutputFolder);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { MainMenuSceneBuilder.ScenePath, GameSceneBuilder.ScenePath },
+                scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
                 locationPathName = OutputPath,
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,
