@@ -103,13 +103,7 @@ namespace StarCartel.GameCore
         /// </summary>
         private static List<Card> UnseenCards(PlayerView view)
         {
-            var shown = view.Hand
-                .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
-                .Concat(view.Vaults.Values.SelectMany(vault => vault))
-                .Concat(view.DiscardPile)
-                .Concat((view.PendingDecision as PlacementDecision)?.Cards ?? Enumerable.Empty<Card>())
-                .Concat(view.PlanetsToPlace.Select(p => p.Card))
-                .ToList();
+            var shown = view.ShownCards.ToList();
 
             var unseenDefinitions = DeckFactory.CreateDeck().ToList();
             foreach (var card in shown)
@@ -121,9 +115,9 @@ namespace StarCartel.GameCore
             var shownIds = new HashSet<int>(shown.Select(c => c.InstanceId));
             var unseenIds = Enumerable.Range(0, CoreInfo.TotalCardCount).Where(id => !shownIds.Contains(id)).ToList();
 
-            var hidden = view.OpponentHandSizes.Values.Sum() + view.DrawPileSize;
-            if (unseenIds.Count != unseenDefinitions.Count || unseenIds.Count != hidden)
-                throw new ArgumentException($"The view hides {hidden} cards, but {unseenDefinitions.Count} of the full deck are not shown.", nameof(view));
+            var unseenCount = view.OpponentHandSizes.Values.Sum() + view.DrawPileSize;
+            if (unseenIds.Count != unseenDefinitions.Count || unseenIds.Count != unseenCount)
+                throw new ArgumentException($"The view hides {unseenCount} cards, but {unseenDefinitions.Count} of the full deck are not shown.", nameof(view));
             return unseenIds.Select((id, i) => new Card(id, unseenDefinitions[i])).ToList();
         }
 
@@ -332,7 +326,8 @@ namespace StarCartel.GameCore
         {
             _random = random;
             var next = 0;
-            for (var i = 0; i < view.Tables.Count; i++)
+            var playerCount = view.OpponentHandSizes.Count + 1;
+            for (var i = 0; i < playerCount; i++)
             {
                 var player = new PlayerId(i);
                 var hand = player == view.Viewer ? view.Hand : unseen.Skip(next).Take(view.OpponentHandSizes[player]).ToArray();

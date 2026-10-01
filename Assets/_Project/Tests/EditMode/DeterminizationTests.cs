@@ -30,18 +30,24 @@ namespace StarCartel.Tests
         [Test]
         public void PossibleGame_ShowsItsViewerTheSameViewItWasBuiltFrom()
         {
-            CheckDecisionPoints((game, view, possible) =>
+            var situations = CheckDecisionPoints(EveryPlayer, (game, view, possible) =>
             {
                 var expected = Describe(view);
                 var actual = Describe(possible.ViewFor(view.Viewer));
                 return expected == actual ? null : $"the possible game shows\n{actual}\ninstead of\n{expected}";
             });
+
+            CollectionAssert.IsSubsetOf(new[]
+            {
+                "turn", nameof(DiscardDecision), nameof(PaymentDecision), nameof(PlacementDecision), nameof(ShieldDecision),
+                "actions to resolve", "planets to place",
+            }, situations);
         }
 
         [Test]
         public void PossibleGame_DealsExactlyTheCardsTheViewDoesNotShow_IntoTheOpponentsHandsAndTheDrawPile()
         {
-            CheckDecisionPoints((game, view, possible) =>
+            CheckDecisionPoints(EveryPlayer, (game, view, possible) =>
             {
                 var shown = new HashSet<int>(Shown(view).Select(c => c.InstanceId));
                 var unseen = game.CardLocations().Select(l => l.Card).Where(c => !shown.Contains(c.InstanceId)).ToList();
@@ -64,7 +70,7 @@ namespace StarCartel.Tests
         [Test]
         public void PossibleGame_ListsTheViewerTheSameLegalMovesAsTheRealGame()
         {
-            CheckDecisionPoints((game, view, possible) =>
+            CheckDecisionPoints(PlayerToAct, (game, view, possible) =>
             {
                 var expected = Describe(game.LegalMoves());
                 var actual = Describe(possible.LegalMoves());
@@ -76,9 +82,14 @@ namespace StarCartel.Tests
         public void PossibleGame_PlaysOnToAResult()
         {
             var checks = 0;
-            CheckDecisionPoints((game, view, possible) =>
-                checks++ % ChecksBetweenPlayOuts == 0 ? PlayOut(possible, (ulong)checks) : null);
-            Assert.Greater(checks, GameCount);
+            var playOuts = 0;
+            CheckDecisionPoints(PlayerToAct, (game, view, possible) =>
+            {
+                if (checks++ % ChecksBetweenPlayOuts != 0) return null;
+                playOuts++;
+                return PlayOut(possible, (ulong)checks);
+            });
+            Assert.GreaterOrEqual(playOuts, GameCount);
         }
 
         // --- seeds ---
@@ -123,14 +134,7 @@ namespace StarCartel.Tests
         [Test]
         public void PossibleGame_AsksTheNextReceiverToPlaceTheirWildcardPlanetToo()
         {
-            var game = FullDeckGameWhere(new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra });
-            var given = InHand(game, P0, PhoenixOrion);
-            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
-            GameAssert.Accepted(game, new EndTurn(P0));
-            var taken = InHand(game, P1, CygnusLyra);
-            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
-            GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
+            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(FullDeckGameWhere, out var given, out var taken);
             var possible = Game.Determinize(game.ViewFor(P0), new Pcg32(1));
 
             GameAssert.Accepted(possible, new PlaceReceivedPlanets(P0, new Dictionary<int, StarSystemId> { [taken.InstanceId] = StarSystemId.Lyra }));
@@ -150,13 +154,19 @@ namespace StarCartel.Tests
 
         // --- helpers ---
 
+        private static IEnumerable<PlayerId> PlayerToAct(Game game) => new[] { game.PendingDecision?.Player ?? game.ActivePlayer };
+
+        private static IEnumerable<PlayerId> EveryPlayer(Game game) => Enumerable.Range(0, game.PlayerCount).Select(i => new PlayerId(i));
+
         /// <summary>
         /// Plays <see cref="GameCount"/> seeded games and every <see cref="StepsBetweenChecks"/> steps builds a possible
-        /// game from the Player View of the player to act, then runs <paramref name="check"/> on the real game, that view
-        /// and the possible game; it returns what is wrong, or null.
+        /// game from the Player View of each of the <paramref name="viewers"/>, then runs <paramref name="check"/> on the
+        /// real game, that view and the possible game; it returns what is wrong, or null. Returns the situations checked:
+        /// "turn" or the pending decision's type, "actions to resolve" and "planets to place".
         /// </summary>
-        private static void CheckDecisionPoints(Func<Game, PlayerView, Game, string> check)
+        private static HashSet<string> CheckDecisionPoints(Func<Game, IEnumerable<PlayerId>> viewers, Func<Game, PlayerView, Game, string> check)
         {
+            var situations = new HashSet<string>();
             var failures = new List<string>();
             for (var seed = 1UL; seed <= GameCount; seed++)
             {
@@ -165,13 +175,21 @@ namespace StarCartel.Tests
                 var outcome = Simulation.Play(seed, game =>
                 {
                     if (step++ % StepsBetweenChecks != 0) return null;
-                    var view = game.ViewFor(game.PendingDecision?.Player ?? game.ActivePlayer);
-                    var problem = check(game, view, Game.Determinize(view, new Pcg32(possibleSeed++)));
-                    return problem == null ? null : $"{view.Viewer}'s possible game: {problem}";
+                    foreach (var viewer in viewers(game))
+                    {
+                        var view = game.ViewFor(viewer);
+                        situations.Add(view.PendingDecision?.GetType().Name ?? "turn");
+                        if (view.ActionsToResolve.Count > 0) situations.Add("actions to resolve");
+                        if (view.PlanetsToPlace.Count > 0) situations.Add("planets to place");
+                        var problem = check(game, view, Game.Determinize(view, new Pcg32(possibleSeed++)));
+                        if (problem != null) return $"{viewer}'s possible game: {problem}";
+                    }
+                    return null;
                 });
                 if (outcome.Failure != null) failures.Add(outcome.Failure);
             }
             Assert.IsEmpty(failures, string.Join("\n\n", failures));
+            return situations;
         }
 
         /// <summary>Random policies play the game to its end; returns what went wrong, or null.</summary>
@@ -191,7 +209,11 @@ namespace StarCartel.Tests
             return null;
         }
 
-        /// <summary>Every card the view shows: the viewer's hand, the tables, the Vaults, the discard pile and received Wildcard Planets.</summary>
+        /// <summary>
+        /// Every card the view shows: the viewer's hand, the tables, the Vaults, the discard pile and received Wildcard
+        /// Planets. Restates ADR-0003 on purpose rather than calling <see cref="PlayerView.ShownCards"/>, so a zone that
+        /// one leaves out fails the test.
+        /// </summary>
         private static IEnumerable<Card> Shown(PlayerView view) =>
             view.Hand
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))

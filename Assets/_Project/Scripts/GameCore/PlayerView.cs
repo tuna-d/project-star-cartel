@@ -75,6 +75,18 @@ namespace StarCartel.GameCore
             Outcome = outcome;
         }
 
+        /// <summary>
+        /// Every card the view shows: the viewer's hand, every table (add-ons included), every Vault, the discard pile and
+        /// the received Wildcard Planets waiting to be placed. The rest of the deck is unseen.
+        /// </summary>
+        public IEnumerable<Card> ShownCards =>
+            Hand
+                .Concat(Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(Vaults.Values.SelectMany(vault => vault))
+                .Concat(DiscardPile)
+                .Concat((PendingDecision as PlacementDecision)?.Cards ?? new Card[0])
+                .Concat(PlanetsToPlace.Select(p => p.Card));
+
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>
         public int VaultValue(PlayerId player) => Vaults[player].Sum(c => c.Definition.CashValue);
 

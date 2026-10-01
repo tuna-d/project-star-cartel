@@ -99,14 +99,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayerView_ShowsReceivedWildcardPlanetsWaitingForTheirReceiversTurnToPlaceThem()
         {
-            var game = GameWhere(new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra });
-            var given = InHand(game, P0, PhoenixOrion);
-            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
-            GameAssert.Accepted(game, new EndTurn(P0));
-            var taken = InHand(game, P1, CygnusLyra);
-            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
-            GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
+            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(GameWhere, out var given, out _);
 
             var view = game.ViewFor(P0);
 

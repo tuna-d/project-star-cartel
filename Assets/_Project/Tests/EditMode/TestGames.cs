@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -121,6 +122,26 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
             GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue.InstanceId));
+            return game;
+        }
+
+        /// <summary>
+        /// A two-player game made by <paramref name="gameWhere"/> (<see cref="GameWhere(CardDefinition[][])"/> or
+        /// <see cref="FullDeckGameWhere"/>) in which P0 has swapped <paramref name="given"/>, their Phoenix-Orion Dual
+        /// Planet in Phoenix, for <paramref name="taken"/>, P1's Cygnus-Lyra Dual Planet in Cygnus: P0 is asked to place
+        /// the one they received, and P1's waits for them.
+        /// </summary>
+        public static Game GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(Func<CardDefinition[][], Game> gameWhere,
+            out Card given, out Card taken)
+        {
+            var game = gameWhere(new[] { new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra } });
+            given = InHand(game, P0, PhoenixOrion);
+            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            taken = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
             return game;
         }
 
