@@ -74,6 +74,30 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// As <see cref="GameWhere(CardDefinition[][])"/>, with the full deck instead of filler Money: each chosen card
+        /// takes the place of a copy in the deck factory's deck (by Card Definition id), whose other cards follow in its
+        /// order.
+        /// For what needs a game of the real deck, such as <see cref="Game.Determinize"/>.
+        /// </summary>
+        public static Game FullDeckGameWhere(params CardDefinition[][] hands)
+        {
+            var rest = DeckFactory.CreateDeck().ToList();
+            var deck = new CardDefinition[rest.Count];
+            for (var p = 0; p < hands.Length; p++)
+            {
+                var positions = Positions(hands.Length, p);
+                for (var i = 0; i < hands[p].Length; i++)
+                {
+                    rest.Remove(rest.First(c => c.Id == hands[p][i].Id));
+                    deck[positions[i]] = hands[p][i];
+                }
+            }
+            for (int i = 0, next = 0; i < deck.Length; i++)
+                if (deck[i] == null) deck[i] = rest[next++];
+            return Game.Create(hands.Length, deck, new Pcg32(1));
+        }
+
+        /// <summary>
         /// The deck positions a player receives: five dealt round-robin, then two drawn at the start of each of their
         /// first two turns (every player draws two per turn in seat order).
         /// </summary>

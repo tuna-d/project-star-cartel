@@ -21,25 +21,8 @@ namespace StarCartel.GameCore
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
 
-        /// <summary>
-        /// Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to
-        /// ask, each with the Star System it left.
-        /// </summary>
+        /// <summary>Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to ask.</summary>
         private readonly List<ReceivedPlanet> _planetsToPlace = new List<ReceivedPlanet>();
-
-        private readonly struct ReceivedPlanet
-        {
-            public readonly PlayerId Receiver;
-            public readonly Card Card;
-            public readonly StarSystemId From;
-
-            public ReceivedPlanet(PlayerId receiver, Card card, StarSystemId from)
-            {
-                Receiver = receiver;
-                Card = card;
-                From = from;
-            }
-        }
 
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
@@ -93,6 +76,55 @@ namespace StarCartel.GameCore
             ValidatePlayerCount(playerCount);
             if (orderedDeck == null) throw new ArgumentNullException(nameof(orderedDeck));
             return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random);
+        }
+
+        /// <summary>
+        /// Builds a possible game from what <paramref name="view"/> shows and nothing else (ADR-0003): everything the view
+        /// shows is as it is, and the cards it does not show, the full deck minus every card it shows, are dealt at
+        /// random into the opponents' hands, as many as each holds, and the draw pile. The game plays on from there,
+        /// drawing randomness from <paramref name="random"/>, which deals first. Since the view is the only input, the
+        /// possible game cannot leak hidden information. The view must come from a game of the full deck, in any order.
+        /// </summary>
+        /// <exception cref="ArgumentException">The view shows cards the full deck cannot account for.</exception>
+        public static Game Determinize(PlayerView view, IRandom random)
+        {
+            if (view == null) throw new ArgumentNullException(nameof(view));
+            if (random == null) throw new ArgumentNullException(nameof(random));
+
+            var unseen = UnseenCards(view);
+            unseen.Shuffle(random);
+            return new Game(view, unseen, random);
+        }
+
+        /// <summary>
+        /// The full deck minus every card <paramref name="view"/> shows. A card's id says nothing about its definition
+        /// (see <see cref="Create(int, ulong)"/>), so the ids no shown card has go to the definitions no shown card has,
+        /// both in deck factory order.
+        /// </summary>
+        private static List<Card> UnseenCards(PlayerView view)
+        {
+            var shown = view.Hand
+                .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(view.Vaults.Values.SelectMany(vault => vault))
+                .Concat(view.DiscardPile)
+                .Concat((view.PendingDecision as PlacementDecision)?.Cards ?? Enumerable.Empty<Card>())
+                .Concat(view.PlanetsToPlace.Select(p => p.Card))
+                .ToList();
+
+            var unseenDefinitions = DeckFactory.CreateDeck().ToList();
+            foreach (var card in shown)
+            {
+                var index = unseenDefinitions.FindIndex(d => d.Id == card.Definition.Id);
+                if (index < 0) throw new ArgumentException($"{card} is not a card of the full deck, or more copies of it are shown than it has.", nameof(view));
+                unseenDefinitions.RemoveAt(index);
+            }
+            var shownIds = new HashSet<int>(shown.Select(c => c.InstanceId));
+            var unseenIds = Enumerable.Range(0, CoreInfo.TotalCardCount).Where(id => !shownIds.Contains(id)).ToList();
+
+            var hidden = view.OpponentHandSizes.Values.Sum() + view.DrawPileSize;
+            if (unseenIds.Count != unseenDefinitions.Count || unseenIds.Count != hidden)
+                throw new ArgumentException($"The view hides {hidden} cards, but {unseenDefinitions.Count} of the full deck are not shown.", nameof(view));
+            return unseenIds.Select((id, i) => new Card(id, unseenDefinitions[i])).ToList();
         }
 
         public static int CardsToDrawAtTurnStart(int handSize) =>
@@ -150,7 +182,8 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
-                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, Outcome);
+                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(),
+                _planetsToPlace.ToArray(), Outcome);
         }
 
         /// <summary>
@@ -292,6 +325,31 @@ namespace StarCartel.GameCore
             PendingDecision = original.PendingDecision;
             Outcome = original.Outcome;
             InitialEvents = original.InitialEvents;
+        }
+
+        /// <summary>A game where <paramref name="view"/> shows it and the <paramref name="unseen"/> cards are dealt, in order, into the opponents' hands and then the draw pile.</summary>
+        private Game(PlayerView view, IReadOnlyList<Card> unseen, IRandom random)
+        {
+            _random = random;
+            var next = 0;
+            for (var i = 0; i < view.Tables.Count; i++)
+            {
+                var player = new PlayerId(i);
+                var hand = player == view.Viewer ? view.Hand : unseen.Skip(next).Take(view.OpponentHandSizes[player]).ToArray();
+                if (player != view.Viewer) next += hand.Count;
+                _hands.Add(new List<Card>(hand));
+                _vaults.Add(new List<Card>(view.Vaults[player]));
+                _tables.Add(Table.FromSnapshot(view.Tables[player]));
+            }
+            _drawPile.AddRange(unseen.Skip(next));
+            _discardPile.AddRange(view.DiscardPile);
+            _playsThisTurn = view.PlaysThisTurn;
+            foreach (var action in view.ActionsToResolve) _actionsToResolve.Enqueue(action);
+            _planetsToPlace.AddRange(view.PlanetsToPlace);
+            ActivePlayer = view.ActivePlayer;
+            PendingDecision = view.PendingDecision;
+            Outcome = view.Outcome;
+            InitialEvents = new GameEvent[0];
         }
 
         /// <summary>

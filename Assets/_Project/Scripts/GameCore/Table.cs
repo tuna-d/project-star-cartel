@@ -186,14 +186,16 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>Adds a Complete System taken from another table as a Planet Group of its own, add-ons included.</summary>
-        public void AddCompleteSystem(PlanetGroup completeSystem)
+        public void AddCompleteSystem(PlanetGroup completeSystem) => AddGroup(completeSystem);
+
+        private void AddGroup(PlanetGroup planetGroup)
         {
-            var group = new Group(completeSystem.System)
+            var group = new Group(planetGroup.System)
             {
-                SpaceStation = completeSystem.SpaceStation,
-                OrbitalColony = completeSystem.OrbitalColony,
+                SpaceStation = planetGroup.SpaceStation,
+                OrbitalColony = planetGroup.OrbitalColony,
             };
-            group.Cards.AddRange(completeSystem.Cards);
+            group.Cards.AddRange(planetGroup.Cards);
             _groups.Add(group);
         }
 
@@ -208,6 +210,14 @@ namespace StarCartel.GameCore
                 copy._groups.Add(groupCopy);
             }
             return copy;
+        }
+
+        /// <summary>A table with the Planet Groups of a <see cref="Snapshot()"/>, in the same order.</summary>
+        public static Table FromSnapshot(IEnumerable<PlanetGroup> groups)
+        {
+            var table = new Table();
+            foreach (var group in groups) table.AddGroup(group);
+            return table;
         }
 
         /// <summary>Every Planet on the table.</summary>

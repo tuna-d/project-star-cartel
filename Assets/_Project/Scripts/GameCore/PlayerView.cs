@@ -5,8 +5,9 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What one player may see: their own hand, but only the sizes of the other hands and of the draw pile. Every
-    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn and the pending
-    /// decision are public.
+    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn, the pending
+    /// decision and what is still to be resolved after it are public. Hidden cards are the only thing it leaves out, so
+    /// a possible game can be built from it alone (see <see cref="Game.Determinize"/>).
     /// A snapshot: later commands do not change it.
     /// </summary>
     public sealed class PlayerView
@@ -32,6 +33,15 @@ namespace StarCartel.GameCore
 
         public PendingDecision PendingDecision { get; }
 
+        /// <summary>
+        /// The actions still to be put to their targets after the pending decision, in order: the rest of the targets of a
+        /// Galactic Gala or a Regional Tax Levy.
+        /// </summary>
+        public IReadOnlyList<TargetedAction> ActionsToResolve { get; }
+
+        /// <summary>The received Wildcard Planets whose receivers are asked to place them after the pending decision, in order.</summary>
+        public IReadOnlyList<ReceivedPlanet> PlanetsToPlace { get; }
+
         /// <summary>How the game ended and who won, or null while it is running.</summary>
         public GameOutcome Outcome { get; }
 
@@ -46,6 +56,8 @@ namespace StarCartel.GameCore
             PlayerId activePlayer,
             int playsThisTurn,
             PendingDecision pendingDecision,
+            IReadOnlyList<TargetedAction> actionsToResolve,
+            IReadOnlyList<ReceivedPlanet> planetsToPlace,
             GameOutcome outcome)
         {
             Viewer = viewer;
@@ -58,6 +70,8 @@ namespace StarCartel.GameCore
             ActivePlayer = activePlayer;
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
+            ActionsToResolve = actionsToResolve;
+            PlanetsToPlace = planetsToPlace;
             Outcome = outcome;
         }
 

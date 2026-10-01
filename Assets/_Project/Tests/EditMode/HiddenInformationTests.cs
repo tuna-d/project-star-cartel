@@ -82,6 +82,42 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlayerView_ShowsTheActionsStillToPutToTheirTargets()
+        {
+            var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
+            var gala = InHand(game, P0, GalacticGala);
+            GameAssert.Accepted(game, new PlayAction(P0, gala.InstanceId));
+
+            var view = game.ViewFor(P2);
+
+            Assert.AreEqual(P1, view.PendingDecision.Player);
+            var rest = view.ActionsToResolve.Single();
+            Assert.AreSame(gala, rest.Card);
+            Assert.AreEqual(P2, rest.Target);
+        }
+
+        [Test]
+        public void PlayerView_ShowsReceivedWildcardPlanetsWaitingForTheirReceiversTurnToPlaceThem()
+        {
+            var game = GameWhere(new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra });
+            var given = InHand(game, P0, PhoenixOrion);
+            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var taken = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
+
+            var view = game.ViewFor(P0);
+
+            Assert.AreEqual(P0, view.PendingDecision.Player);
+            var waiting = view.PlanetsToPlace.Single();
+            Assert.AreEqual(P1, waiting.Receiver);
+            Assert.AreSame(given, waiting.Card);
+            Assert.AreEqual(StarSystemId.Phoenix, waiting.From);
+        }
+
+        [Test]
         public void PlayerView_IsASnapshotThatLaterCommandsDoNotChange()
         {
             var game = GameWhereP0Holds(Money3);

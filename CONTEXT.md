@@ -127,8 +127,12 @@ _Avoid_: Draw (that is drawing cards), stalemate
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets, received Wildcard Planets waiting to be placed). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
+
+**Determinization**:
+Building a possible game from a Player View alone: everything the view shows stays as it is, and the unseen cards (the full deck minus every card the view shows) are dealt at random into the other players' hands, as many as each holds, and the draw pile. The Hard AI Player plays its candidate moves forward in many of them. Since the view is the only input, it cannot leak hidden information.
+_Avoid_: Sampling, guessing the hands
 
 **Event filtering**:
 Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
