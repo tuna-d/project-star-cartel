@@ -7,11 +7,13 @@ namespace StarCartel.AI
     /// <summary>
     /// What the Normal policy knows of the game, taken from one Player View, in a form it can change to try a move out:
     /// each player's Planets and add-ons by Star System, their Vault, and the viewer's hand. A copy shares each player's
-    /// <see cref="Seat"/> until it edits it, so trying a move out copies only the players it touches.
+    /// <see cref="Holdings"/> until it edits it, so trying a move out copies only the players it touches.
+    /// It estimates where a move leads and is no rules engine: each Star System's Planet Groups are merged into one, and
+    /// the outcome of a move is what the Normal policy expects, not what <see cref="Game"/> decides.
     /// </summary>
     internal sealed class Position
     {
-        private readonly Seat[] _seats;
+        private readonly Holdings[] _seats;
 
         /// <summary>Which seats this position may change in place, because no other position shares them.</summary>
         private readonly bool[] _owned;
@@ -25,9 +27,7 @@ namespace StarCartel.AI
         /// </summary>
         public double HandFactor { get; }
 
-        public int PlayerCount => _seats.Length;
-
-        private Position(PlayerId me, double handFactor, Seat[] seats, bool owned)
+        private Position(PlayerId me, double handFactor, Holdings[] seats, bool owned)
         {
             Me = me;
             HandFactor = handFactor;
@@ -37,11 +37,11 @@ namespace StarCartel.AI
 
         public static Position Of(PlayerView view)
         {
-            var seats = new Seat[view.Tables.Count];
+            var seats = new Holdings[view.Tables.Count];
             for (var i = 0; i < seats.Length; i++)
             {
                 var player = new PlayerId(i);
-                var seat = new Seat(view.Vaults[player], player == view.Viewer ? view.Hand : null,
+                var seat = new Holdings(view.Vaults[player], player == view.Viewer ? view.Hand : null,
                     player == view.Viewer ? view.Hand.Count : view.OpponentHandSizes[player]);
                 foreach (var group in view.Tables[player])
                 {
@@ -55,13 +55,13 @@ namespace StarCartel.AI
         }
 
         /// <summary>A position that starts the same as this one and changes independently of it.</summary>
-        public Position Copy() => new Position(Me, HandFactor, (Seat[])_seats.Clone(), false);
+        public Position Copy() => new Position(Me, HandFactor, (Holdings[])_seats.Clone(), false);
 
         /// <summary>A player's seat, to read only.</summary>
-        public Seat this[PlayerId player] => _seats[player.Index];
+        public Holdings this[PlayerId player] => _seats[player.Index];
 
         /// <summary>A player's seat, to change.</summary>
-        public Seat Edit(PlayerId player)
+        public Holdings Edit(PlayerId player)
         {
             var i = player.Index;
             if (!_owned[i])
@@ -88,8 +88,8 @@ namespace StarCartel.AI
         }
     }
 
-    /// <summary>One player's holdings in a <see cref="Position"/>: their Planets and add-ons by Star System, Vault and hand.</summary>
-    internal sealed class Seat
+    /// <summary>What one player holds in a <see cref="Position"/>: their Planets and add-ons by Star System, Vault and hand.</summary>
+    internal sealed class Holdings
     {
         public static readonly int SystemCount = StarSystems.All.Count;
 
@@ -109,14 +109,14 @@ namespace StarCartel.AI
         /// <summary>What the cards a move tried out draws are expected to be worth in hand.</summary>
         public double DrawnValue { get; set; }
 
-        public Seat(IEnumerable<Card> vault, IEnumerable<Card> hand, int handSize)
+        public Holdings(IEnumerable<Card> vault, IEnumerable<Card> hand, int handSize)
         {
             Vault = new List<Card>(vault);
             Hand = hand == null ? null : new List<Card>(hand);
             HandSize = handSize;
         }
 
-        private Seat(Seat other)
+        private Holdings(Holdings other)
         {
             for (var s = 0; s < SystemCount; s++)
             {
@@ -129,7 +129,7 @@ namespace StarCartel.AI
             DrawnValue = other.DrawnValue;
         }
 
-        public Seat Copy() => new Seat(this);
+        public Holdings Copy() => new Holdings(this);
 
         public IReadOnlyList<Card> PlanetsIn(int system) => (IReadOnlyList<Card>)_planets[system] ?? NoCards;
 
@@ -185,7 +185,17 @@ namespace StarCartel.AI
             if (card.Definition.IsAddOn)
             {
                 for (var s = 0; s < SystemCount; s++)
-                    if (_addOns[s] != null && _addOns[s].Remove(card)) return;
+                {
+                    if (_addOns[s] == null || !_addOns[s].Remove(card)) continue;
+                    // An Orbital Colony needs a Space Station under it, so it leaves for the Vault with the last one.
+                    if (card.Definition.ActionType == ActionType.SpaceStation
+                        && !_addOns[s].Any(a => a.Definition.ActionType == ActionType.SpaceStation))
+                    {
+                        Vault.AddRange(_addOns[s]);
+                        _addOns[s] = null;
+                    }
+                    return;
+                }
                 return;
             }
             RemovePlanet(card);
@@ -222,18 +232,6 @@ namespace StarCartel.AI
                 if (_planets[s] != null) cards.AddRange(_planets[s].Where(c => c.Definition.Kind != CardKind.RoguePlanet));
             }
             return cards;
-        }
-
-        /// <summary>The current Tax of a Star System for this player.</summary>
-        public int Tax(int system)
-        {
-            var count = PlanetsIn(system).Count;
-            if (count == 0) return 0;
-            // Only the best-equipped Complete System's add-ons count: at most one Space Station and one Orbital Colony.
-            var addOns = AddOnsIn(system);
-            var station = addOns.Any(a => a.Definition.ActionType == ActionType.SpaceStation) ? CoreInfo.SpaceStationTax : 0;
-            var colony = addOns.Any(a => a.Definition.ActionType == ActionType.OrbitalColony) ? CoreInfo.OrbitalColonyTax : 0;
-            return StarSystems.All[system].GetTax(count) + station + colony;
         }
 
         public int VaultValue()

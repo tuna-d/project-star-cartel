@@ -40,8 +40,8 @@ namespace StarCartel.AI
         }
 
         /// <summary>
-        /// The cheapest payments by two measures, each card's own worth to the payer and cash before the table, scored by
-        /// where they lead with the cards in the creditor's hands.
+        /// The cheapest payments by two measures, how much each card alone weakens the payer and cash before the table,
+        /// and paying with everything, scored by where they lead with the cards in the creditor's hands.
         /// </summary>
         private static List<ScoredMove> Payments(Lookahead lookahead, PaymentChoice payment, PlayerId creditor)
         {
@@ -50,6 +50,7 @@ namespace StarCartel.AI
             {
                 lookahead.ChoosePayment(lookahead.Root, me, payment.Amount, false),
                 lookahead.ChoosePayment(lookahead.Root, me, payment.Amount, true),
+                payment.Cards,
             };
             return Distinct(choices).Select(cards =>
             {

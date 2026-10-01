@@ -16,6 +16,9 @@ namespace StarCartel.AI
         /// <summary>A Wildcard Planet move must gain at least this much, so moving Planets back and forth never pays.</summary>
         private const double MoveCost = 0.01;
 
+        /// <summary>What paying with a card off the table costs when cash goes first: more than any Vault could hold.</summary>
+        private const double TableCardCostWhenCashFirst = 1000;
+
         /// <summary>How often an opponent's Raise Shields gets through when the viewer holds one to answer it with.</summary>
         private const double ShieldThroughOwnShield = 0.5;
 
@@ -31,7 +34,7 @@ namespace StarCartel.AI
         private readonly int _unseenShields;
 
         /// <summary>The payment each player would make of each amount, from a seat no move has changed yet.</summary>
-        private readonly Dictionary<(Seat, int), IReadOnlyList<Card>> _payments = new Dictionary<(Seat, int), IReadOnlyList<Card>>();
+        private readonly Dictionary<(Holdings, int), IReadOnlyList<Card>> _payments = new Dictionary<(Holdings, int), IReadOnlyList<Card>>();
 
         public Position Root { get; }
         public PlayerId Me => Root.Me;
@@ -330,7 +333,7 @@ namespace StarCartel.AI
                 var inVault = position[payer].Vault.Contains(card);
                 if (cashFirst && !inVault)
                 {
-                    costs[i] = 100 + card.Definition.CashValue;
+                    costs[i] = TableCardCostWhenCashFirst + card.Definition.CashValue;
                     continue;
                 }
                 var without = position.Copy();
@@ -341,7 +344,7 @@ namespace StarCartel.AI
         }
 
         /// <summary>
-        /// The cards worth at least <paramref name="amount"/> together whose costs add up to the least, overpaying as
+        /// The cards whose Cash Values add up to at least <paramref name="amount"/> and whose costs add up to the least, overpaying as
         /// little as possible among equals (a knapsack over the Crystals paid, capped at the amount).
         /// </summary>
         private static IReadOnlyList<Card> Cheapest(IReadOnlyList<Card> cards, double[] costs, int amount)

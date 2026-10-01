@@ -5,7 +5,7 @@ namespace StarCartel.AI
 {
     /// <summary>
     /// The Normal policy's hand-written judgement of a <see cref="Position"/> (ADR-0003): how close each player is to
-    /// three Complete Systems, what their Vault and add-ons are worth, what the viewer's hand is worth (Raise Shields
+    /// three Complete Systems, how much their Vault and add-ons count, how useful the viewer's hand is (Raise Shields
     /// above all) and how much the opponents threaten, the one closest to winning most. Higher is better for the viewer.
     /// </summary>
     internal static class Heuristic
@@ -18,13 +18,13 @@ namespace StarCartel.AI
         /// <summary>How sharply a Star System's worth grows as it fills up: each Planet is worth more than the last.</summary>
         private const double ProgressExponent = 1.6;
 
-        /// <summary>Extra worth of holding one Complete System short of winning.</summary>
+        /// <summary>What holding one Complete System short of winning adds.</summary>
         private const double OneShortOfWinning = 12;
 
         /// <summary>Planets beyond a Complete System only start another one.</summary>
         private const double ExtraPlanet = 1;
 
-        /// <summary>How much an add-on's Tax is worth on top of its Cash Value.</summary>
+        /// <summary>How much an add-on's Tax counts on top of its Cash Value.</summary>
         private const double AddOnTaxWeight = 0.5;
 
         /// <summary>How much an opponent's strength counts against the viewer's.</summary>
@@ -36,7 +36,7 @@ namespace StarCartel.AI
         /// <summary>What one hidden card in an opponent's hand is guessed to be worth.</summary>
         private const double OpponentHandCard = 1.5;
 
-        // Crystals in the Vault: the first few protect the table from payments and are worth the most.
+        // Crystals in the Vault: the first few protect the table from payments and count the most.
         private const int ScarceCash = 8;
         private const int AmpleCash = 20;
         private const double ScarceCashWeight = 1.3;
@@ -44,7 +44,7 @@ namespace StarCartel.AI
 
         private static readonly double[][] Progress = BuildProgress();
 
-        /// <summary>The worth of a Star System with <c>n</c> Planets that is not complete, by size: Progress[size][n].</summary>
+        /// <summary>How much a Star System with <c>n</c> Planets that is not complete counts, by size: Progress[size][n].</summary>
         private static double[][] BuildProgress()
         {
             var table = new double[6][];
@@ -73,13 +73,13 @@ namespace StarCartel.AI
             return mine - OpponentWeight * threat;
         }
 
-        /// <summary>How strong a player is: <see cref="Win"/> once they have won, otherwise the worth of what they hold.</summary>
+        /// <summary>How strong a player is: <see cref="Win"/> once they have won, otherwise how much what they hold counts.</summary>
         public static double Strength(Position position, PlayerId player)
         {
             var seat = position[player];
             double value = 0;
             var completes = 0;
-            for (var s = 0; s < Seat.SystemCount; s++)
+            for (var s = 0; s < Holdings.SystemCount; s++)
             {
                 var planets = seat.PlanetsIn(s).Count;
                 if (planets == 0) continue;
@@ -90,7 +90,7 @@ namespace StarCartel.AI
                     value += CompleteSystem + (planets - size) * ExtraPlanet;
                 }
                 else value += Progress[size][planets];
-                foreach (var addOn in seat.AddOnsIn(s)) value += AddOnWorth(addOn);
+                foreach (var addOn in seat.AddOnsIn(s)) value += AddOnStrength(addOn);
             }
             if (completes >= CoreInfo.CompleteSystemsToWin) return Win;
             if (completes == CoreInfo.CompleteSystemsToWin - 1) value += OneShortOfWinning;
@@ -105,7 +105,7 @@ namespace StarCartel.AI
             return value;
         }
 
-        /// <summary>What <paramref name="crystals"/> in a Vault are worth.</summary>
+        /// <summary>How much <paramref name="crystals"/> in a Vault count.</summary>
         public static double Cash(int crystals)
         {
             var scarce = Math.Min(crystals, ScarceCash);
@@ -114,13 +114,13 @@ namespace StarCartel.AI
             return scarce * ScarceCashWeight + plain + surplus * SurplusCashWeight;
         }
 
-        public static int AddOnTax(Card addOn) =>
+        private static int AddOnTax(Card addOn) =>
             addOn.Definition.ActionType == ActionType.SpaceStation ? CoreInfo.SpaceStationTax : CoreInfo.OrbitalColonyTax;
 
-        private static double AddOnWorth(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * AddOnTax(addOn);
+        private static double AddOnStrength(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * AddOnTax(addOn);
 
         /// <summary>
-        /// What a card is worth kept in the viewer's hand, for what it can do later: Raise Shields and System Invasion
+        /// How much a card counts kept in the viewer's hand, for what it can do later: Raise Shields and System Invasion
         /// most, then cards worth playing for their effect, then Money, which is better in the Vault.
         /// </summary>
         public static double InHand(CardDefinition card)

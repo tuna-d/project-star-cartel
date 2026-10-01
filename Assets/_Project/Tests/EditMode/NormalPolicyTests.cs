@@ -73,7 +73,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money5, Money3, RaiseShields });
             GameAssert.Accepted(game, new EndTurn(P0));
-            Bank(game, P1, Money5, Money3);
+            IntoVault(game, P1, Money5, Money3);
             GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
 
@@ -88,9 +88,9 @@ namespace StarCartel.Tests
             // A Bounty of 5 from a Vault of 1, 2 and 3 and a Complete System of Lyra: the 2 and the 3 pay it exactly.
             var game = GameWhere(new[] { Bounty }, new[] { Money1, Money2, Money3, Lyra, Lyra });
             GameAssert.Accepted(game, new EndTurn(P0));
-            Bank(game, P1, Money1, Money2, Money3);
+            IntoVault(game, P1, Money1, Money2, Money3);
             GameAssert.Accepted(game, new EndTurn(P1));
-            // P0 banks two cards so they need not discard.
+            // P0 plays two cards into their Vault so they need not discard.
             foreach (var card in game.ViewFor(P0).Hand.Where(c => c.Definition != Bounty).Take(2).ToList())
                 GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -130,12 +130,39 @@ namespace StarCartel.Tests
             var game = GameWhere(new[] { Draco, Andromeda, Andromeda, Regional }, new[] { Money5, Money5, Money3 });
             Place(game, P0, Draco, Andromeda, Andromeda);
             GameAssert.Accepted(game, new EndTurn(P0));
-            Bank(game, P1, Money5, Money5, Money3);
+            IntoVault(game, P1, Money5, Money5, Money3);
             GameAssert.Accepted(game, new EndTurn(P1));
 
             var levy = (PlayTaxLevy)Decide(game).Command;
 
             Assert.AreEqual(StarSystemId.Andromeda, levy.System);
+        }
+
+        [Test]
+        public void Decide_DiscardsItsLeastValuableCard()
+        {
+            // After the Warp Jump P0 holds eight cards; the two drawn are Money worth 1, the least useful of them.
+            var game = GameWhereP0Holds(WarpJump, RaiseShields, SystemInvasion, Bounty, Money5, Lyra, Andromeda);
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
+            var hand = game.ViewFor(P0).Hand;
+
+            var discard = (DiscardCards)Decide(game).Command;
+
+            var discarded = hand.Single(c => c.InstanceId == discard.CardIds.Single()).Definition;
+            Assert.AreEqual(CardKind.Money, discarded.Kind);
+            Assert.AreEqual(1, discarded.CashValue);
+        }
+
+        [Test]
+        public void Decide_DependsOnlyOnThePlayerView()
+        {
+            // The games differ only in P1's hidden hand, so P0 sees the same in both.
+            var shielded = GameWhere(new[] { Bounty, Lyra, Money3 }, new[] { RaiseShields, RaiseShields });
+            var unshielded = GameWhere(new[] { Bounty, Lyra, Money3 }, new[] { Money1, Money2 });
+
+            CollectionAssert.AreEqual(Described(Decide(shielded)), Described(Decide(unshielded)));
         }
 
         [Test]
@@ -202,13 +229,16 @@ namespace StarCartel.Tests
             return commands;
         }
 
+        private static List<string> Described(AIDecision decision) =>
+            decision.Candidates.Select(c => $"{c.Score:0.######} {Simulation.Describe(c.Command)}").ToList();
+
         private static void Place(Game game, PlayerId player, params CardDefinition[] planets)
         {
             foreach (var planet in planets)
                 GameAssert.Accepted(game, new PlacePlanet(player, InHand(game, player, planet).InstanceId, planet.Systems[0]));
         }
 
-        private static void Bank(Game game, PlayerId player, params CardDefinition[] cards)
+        private static void IntoVault(Game game, PlayerId player, params CardDefinition[] cards)
         {
             foreach (var card in cards)
                 GameAssert.Accepted(game, new PlayToVault(player, InHand(game, player, card).InstanceId));

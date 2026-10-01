@@ -16,7 +16,7 @@ namespace StarCartel.Tests
         private const int SampleGameCount = 20;
         private const int LongGameCount = 1000;
 
-        /// <summary>How long a Normal decision may take on average on a PC.</summary>
+        /// <summary>How long a Normal decision may take on a PC.</summary>
         private const double NormalDecisionBudgetMs = 5;
 
         private static readonly Tournament.Contender RandomContender = new Tournament.Contender("Random", r => new RandomPolicy(r));
@@ -49,7 +49,7 @@ namespace StarCartel.Tests
 
             EveryGameEndsWithAResult(report);
             Assert.GreaterOrEqual(report.First.Wins, SampleGameCount * 8 / 10);
-            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
+            DecidesInTime(report.First);
         }
 
         [Explicit("Long tournament: run the Tournament category on purpose.")]
@@ -61,7 +61,7 @@ namespace StarCartel.Tests
 
             EveryGameEndsWithAResult(report);
             Assert.GreaterOrEqual(report.First.Wins, LongGameCount * 9 / 10);
-            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
+            DecidesInTime(report.First);
         }
 
         /// <summary>
@@ -80,7 +80,7 @@ namespace StarCartel.Tests
 
             EveryGameEndsWithAResult(report);
             Assert.GreaterOrEqual(report.First.Wins, LongGameCount * minimumShare);
-            Assert.Less(report.First.AverageDecisionMs, NormalDecisionBudgetMs);
+            DecidesInTime(report.First);
         }
 
         [Test]
@@ -117,6 +117,15 @@ namespace StarCartel.Tests
                 Assert.GreaterOrEqual(standing.MaxDecisionMs, standing.AverageDecisionMs);
                 Assert.GreaterOrEqual(standing.AverageDecisionMs, 0);
             }
+        }
+
+        /// <summary>
+        /// Normal decides within <see cref="NormalDecisionBudgetMs"/>: 99% of its decisions do, which leaves out the rare
+        /// pauses of the runtime itself (the slowest decision is reported).
+        /// </summary>
+        private static void DecidesInTime(Tournament.Standing normal)
+        {
+            Assert.Less(normal.DecisionMsAtPercentile(99), NormalDecisionBudgetMs, normal.ToString());
         }
 
         private static void EveryGameEndsWithAResult(Tournament.Report report)

@@ -134,7 +134,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// A new game of <paramref name="playerCount"/> players with the deck shuffled by <paramref name="seed"/>, which
-        /// the AI Players decide with too; the deal plays first.
+        /// seeds the AI Players' randomness too; the deal plays first.
         /// </summary>
         /// <remarks>
         /// With several Human Players it opens on the Handoff Screen, as nobody is at the screen yet, unless
@@ -148,13 +148,13 @@ namespace StarCartel.Interaction
             new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, seed, true);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
-        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false,
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
             new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, aiSeed, false);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
-        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
             new HotSeatSession(game, playerNames, openHands, seats, aiSeed, false);
