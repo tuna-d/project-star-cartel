@@ -8,6 +8,7 @@ namespace StarCartel.AI
     {
         Easy,
         Normal,
+        Hard,
     }
 
     public static class Difficulties
@@ -22,6 +23,7 @@ namespace StarCartel.AI
             {
                 case Difficulty.Easy: return new EasyPolicy(random);
                 case Difficulty.Normal: return new NormalPolicy();
+                case Difficulty.Hard: return new HardPolicy(random);
                 default: throw new ArgumentOutOfRangeException(nameof(difficulty), difficulty, null);
             }
         }

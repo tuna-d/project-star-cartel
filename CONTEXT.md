@@ -149,7 +149,7 @@ A player whose decisions are made by the computer from its own Player View only,
 _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:
-How well an AI Player plays: Easy, Normal or Hard. Chosen for each AI seat in the main menu, Normal by default, and shown next to the AI Player's name in the game. Easy is Normal with noise: it plays one of its best few moves, ignores who is about to win and spends Raise Shields at the first chance.
+How well an AI Player plays: Easy, Normal or Hard. Chosen for each AI seat in the main menu, Normal by default, and shown next to the AI Player's name in the game. Easy is Normal with noise: it plays one of its best few moves, ignores who is about to win and spends Raise Shields at the first chance. Hard searches: it plays Normal's best few moves forward in many possible games, with Normal playing every seat, and picks the one that does best on average.
 _Avoid_: Level, skill
 
 **Policy**:
