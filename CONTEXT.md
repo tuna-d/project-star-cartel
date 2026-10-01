@@ -142,7 +142,7 @@ _Avoid_: User, local player
 
 **AI Player**:
 A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty.
-_Avoid_: Bot, CPU, NPC (the "random bot" of the tests and auto-play are developer tools, not AI Players)
+_Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:
 How well an AI Player plays: Easy, Normal or Hard.

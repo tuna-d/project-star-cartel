@@ -1,16 +1,17 @@
 using System;
 using System.Linq;
+using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// Plays one seeded game with a <see cref="RandomBot"/> in every seat, through <see cref="Game.Execute"/> only.
+    /// Plays one seeded game with a <see cref="RandomPolicy"/> in every seat, through <see cref="Game.Execute"/> only.
     /// Before the first and after every step it checks that exactly <see cref="CoreInfo.TotalCardCount"/> cards exist
-    /// and none is in two places; at every step the player who must act gets a legal command from their bot, which the
-    /// game has to accept; an optional check runs before every step too. Every game must end with a result, by three
-    /// Complete Systems or by Deck Exhaustion: one still running after <see cref="TurnCap"/> turns fails. The cap belongs
-    /// to this test, not to the rules.
+    /// and none is in two places; at every step the player who must act gets a legal command from their policy, decided
+    /// from their Player View, which the game has to accept; an optional check runs before every step too. Every game
+    /// must end with a result, by three Complete Systems or by Deck Exhaustion: one still running after
+    /// <see cref="TurnCap"/> turns fails. The cap belongs to this test, not to the rules.
     /// </summary>
     internal static class Simulation
     {
@@ -55,9 +56,9 @@ namespace StarCartel.Tests
             try
             {
                 var game = Game.Create(playerCount, seed);
-                // Each bot gets its own stream, apart from the one the game shuffles with.
-                var bots = Enumerable.Range(0, playerCount)
-                    .Select(i => new RandomBot(new Pcg32(seed, 1000UL + (ulong)i)))
+                // Each policy gets its own stream, apart from the one the game shuffles with.
+                var policies = Enumerable.Range(0, playerCount)
+                    .Select(i => new RandomPolicy(new Pcg32(seed, 1000UL + (ulong)i)))
                     .ToArray();
 
                 var broken = CheckCards(game);
@@ -75,7 +76,7 @@ namespace StarCartel.Tests
                     var moves = game.LegalMoves();
                     if (moves.Player != actor)
                         return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but the legal moves are {moves.Player}'s."));
-                    var command = bots[actor.Index].Choose(moves);
+                    var command = policies[actor.Index].Decide(game.ViewFor(actor), moves)?.Command;
                     if (command == null)
                         return new Outcome(null, turns, Fail($"{actor} must act ({Describe(game.PendingDecision)}) but has no legal move."));
 
