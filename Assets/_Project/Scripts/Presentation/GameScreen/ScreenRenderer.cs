@@ -14,9 +14,9 @@ namespace StarCartel.Presentation
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
     /// opponent's Table enlarged or the discard pile's cards, the play menu and the bar for choosing a Star System, a
     /// player or a card on a Table, confirming a play, discarding, paying or placing received Planets, or the shield
-    /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules
-    /// and reports clicks through its events. While auto-play is on, a badge over everything says so. The areas are laid
-    /// out by Star Cartel → Build Game Scene.
+    /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws
+    /// everything on each call, holds no rules and reports clicks through its events. While auto-play is on, a badge over
+    /// everything says so. The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -188,7 +188,6 @@ namespace StarCartel.Presentation
             turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
             playsText.text = $"Plays left {view.PlaysLeft}";
             pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
-            MakePilesClickable();
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             endTurnButton.interactable = screen.CanEndTurn;
@@ -354,10 +353,9 @@ namespace StarCartel.Presentation
             ShowTable(table, $"{screen.NameOf(owner)}'s Table", screen, screen.View, owner);
         }
 
-        /// <summary>Clicking the piles' counts opens the discard pile. The text stays in the scene between renders, so it is set up once.</summary>
-        private void MakePilesClickable()
+        /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
+        private void Awake()
         {
-            if (pilesText.GetComponent<Button>() != null) return;
             pilesText.raycastTarget = true;
             var button = pilesText.gameObject.AddComponent<Button>();
             button.targetGraphic = pilesText;

@@ -169,8 +169,9 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Auto-play's next move: plays again from the winner screen, and otherwise one intent. Turns auto-play off with an error when it finds nothing to do, the session ignores its intent or GameCore
-        /// refuses its move, which would mean the UI is stuck or broken.
+        /// Auto-play's next move: plays again from the winner screen, and otherwise one intent. Turns auto-play off with an
+        /// error when it finds nothing to do, the session ignores its intent or GameCore refuses its move, which would mean
+        /// the UI is stuck or broken.
         /// </summary>
         private void AutoPlay()
         {
