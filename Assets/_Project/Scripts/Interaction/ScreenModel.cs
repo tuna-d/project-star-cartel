@@ -150,7 +150,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether the Handoff Screen hides the game until the next player confirms they are at the screen.</summary>
         public bool ShowsHandoffScreen { get; }
 
-        /// <summary>Whether intents are ignored, because events are still playing.</summary>
+        /// <summary>Whether intents are ignored, because events are still playing or a decision waits on an AI Player.</summary>
         public bool InputLocked { get; }
 
         /// <summary>Why the last intent was refused by GameCore, or null. Never expected in normal play.</summary>
@@ -161,6 +161,15 @@ namespace StarCartel.Interaction
 
         /// <summary>The winner screen, once the game is over and the events that ended it have played; null before.</summary>
         public WinnerScreen WinnerScreen { get; }
+
+        /// <summary>The AI Player a decision waits on, whom the <see cref="Prompt"/> names; null when it waits on a Human Player or the game is over.</summary>
+        public PlayerId? WaitingOnAI { get; }
+
+        /// <summary>
+        /// Whether the session waits for the "step AI" intent: a decision waits on an AI Player and no events play. The
+        /// Unity layer sends it after a short pause, so the player can follow the AI Player's moves.
+        /// </summary>
+        public bool AIStepDue { get; }
 
         public ScreenModel(
             PlayerId viewer,
@@ -192,7 +201,9 @@ namespace StarCartel.Interaction
             bool showsHandoffScreen,
             bool inputLocked,
             string rejection,
-            WinnerScreen winnerScreen)
+            WinnerScreen winnerScreen,
+            PlayerId? waitingOnAI,
+            bool aiStepDue)
         {
             Viewer = viewer;
             View = view;
@@ -224,6 +235,8 @@ namespace StarCartel.Interaction
             InputLocked = inputLocked;
             Rejection = rejection;
             WinnerScreen = winnerScreen;
+            WaitingOnAI = waitingOnAI;
+            AIStepDue = aiStepDue;
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];

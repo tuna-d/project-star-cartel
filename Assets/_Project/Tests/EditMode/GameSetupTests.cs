@@ -10,18 +10,59 @@ namespace StarCartel.Tests
     /// <summary>Setting up a game from the main menu, and playing it again from the winner screen.</summary>
     public class GameSetupTests
     {
-        [Test]
-        public void DefaultNames_ArePlayer1ToPlayerN()
-        {
-            var setup = new GameSetup(4);
+        private static readonly SeatKind[] FiveHumans = Enumerable.Repeat(SeatKind.HumanPlayer, CoreInfo.MaxPlayers).ToArray();
 
-            CollectionAssert.AreEqual(new[] { "Player 1", "Player 2", "Player 3", "Player 4" }, setup.PlayerNames);
+        [Test]
+        public void ByDefault_TwoPlayers_TheFirstAHumanPlayerAndTheSecondAnAIPlayer()
+        {
+            var setup = new GameSetup();
+
+            Assert.AreEqual(2, setup.PlayerCount);
+            CollectionAssert.AreEqual(new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer }, setup.Seats);
+            CollectionAssert.AreEqual(new[] { "Player 1", "Vex" }, setup.PlayerNames);
+        }
+
+        [Test]
+        public void ByDefault_EverySeatAfterTheFirstIsAnAIPlayer_WithThemedNamesInOrder()
+        {
+            var setup = new GameSetup(5);
+
+            CollectionAssert.AreEqual(new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer },
+                setup.Seats);
+            CollectionAssert.AreEqual(new[] { "Player 1", "Vex", "Nyra", "Korr", "Zael" }, setup.PlayerNames);
+        }
+
+        [Test]
+        public void DefaultNames_ArePlayer1ToPlayerNForHumanPlayers_AndThemedForAIPlayers()
+        {
+            var seats = new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.HumanPlayer };
+
+            CollectionAssert.AreEqual(new[] { "Vex", "Player 2", "Nyra", "Player 4" }, new GameSetup(4, seats: seats).PlayerNames);
+            CollectionAssert.AreEqual(new[] { "Vex", "Player 2", "Nyra", "Player 4", "Korr" }, GameSetup.DefaultNames(seats.Append(SeatKind.AIPlayer).ToArray()));
+        }
+
+        [Test]
+        public void AIPlayersNames_CanBeChanged()
+        {
+            var setup = new GameSetup(2, new[] { "Ada", "Grace" });
+
+            CollectionAssert.AreEqual(new[] { "Ada", "Grace" }, setup.PlayerNames);
+            Assert.AreEqual(SeatKind.AIPlayer, setup.Seats[1]);
+        }
+
+        [Test]
+        public void SeatsBeyondThePlayerCount_AreIgnored_AndMissingOnesAreDefaults()
+        {
+            // The menu keeps a seat kind per seat, whatever the player count.
+            CollectionAssert.AreEqual(new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer }, new GameSetup(2, seats: FiveHumans).Seats);
+            CollectionAssert.AreEqual(new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer },
+                new GameSetup(3, seats: new[] { SeatKind.HumanPlayer }).Seats);
         }
 
         [Test]
         public void BlankNames_FallBackToTheDefault_AndNamesAreTrimmed()
         {
-            var setup = new GameSetup(3, new[] { "  Ada ", "", null });
+            var setup = new GameSetup(3, new[] { "  Ada ", "", null }, seats: FiveHumans);
 
             CollectionAssert.AreEqual(new[] { "Ada", "Player 2", "Player 3" }, setup.PlayerNames);
         }
@@ -31,7 +72,7 @@ namespace StarCartel.Tests
         {
             // The menu keeps a name field per seat, whatever the player count.
             Assert.AreEqual(new[] { "Ada", "Grace" }, new GameSetup(2, new[] { "Ada", "Grace", "Linus", "Ken", "Barbara" }).PlayerNames);
-            Assert.AreEqual(new[] { "Ada", "Player 2", "Player 3" }, new GameSetup(3, new[] { "Ada" }).PlayerNames);
+            Assert.AreEqual(new[] { "Ada", "Player 2", "Player 3" }, new GameSetup(3, new[] { "Ada" }, seats: FiveHumans).PlayerNames);
         }
 
         [TestCase(1)]
@@ -42,14 +83,26 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Start_BeginsAGameWithThePlayersNames_OnTheHandoffScreen()
+        public void Start_BeginsAGameOfHumanPlayersWithTheirNames_OnTheHandoffScreen()
         {
-            var session = new GameSetup(3, new[] { "Ada", "Grace", "Linus" }).Start(7UL);
+            var session = new GameSetup(3, new[] { "Ada", "Grace", "Linus" }, seats: FiveHumans).Start(7UL);
 
             var screen = session.Screen;
             Assert.IsTrue(screen.ShowsHandoffScreen);
             CollectionAssert.AreEqual(new[] { "Ada", "Grace", "Linus" }, screen.PlayerNames);
             Assert.AreEqual("Pass the screen to Ada.", screen.Prompt);
+        }
+
+        [Test]
+        public void Start_WithOneHumanPlayer_BeginsWithoutTheHandoffScreen_AndAIPlayersTakeTheirSeats()
+        {
+            var session = new GameSetup(3).Start(7UL);
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+
+            Assert.IsFalse(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual(new PlayerId(1), session.Screen.WaitingOnAI);
         }
 
         [Test]
@@ -84,26 +137,37 @@ namespace StarCartel.Tests
         public void AScenario_SetsThePlayerCount_AndOpensOnItsSituation()
         {
             var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
-            var setup = new GameSetup(scenario, new[] { "Ada", "Grace", "Linus", "Ken", "Barbara" }, openHands: true);
+            var setup = new GameSetup(scenario, new[] { "Ada", "Grace", "Linus", "Ken", "Barbara" }, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.AIPlayer });
 
             Assert.AreEqual(3, setup.PlayerCount);
             Assert.AreSame(scenario, setup.Scenario);
             var screen = setup.Start(7UL).Screen;
             CollectionAssert.AreEqual(new[] { "Ada", "Grace", "Linus" }, screen.PlayerNames);
             Assert.AreEqual(1, screen.View.Tables[P0].Count);
+            CollectionAssert.AreEqual(new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.AIPlayer }, setup.Seats);
         }
 
         [Test]
-        public void PlayingAgain_StartsANewGameWithTheSamePlayers()
+        public void PlayingAgain_StartsANewGameWithTheSameSeats()
         {
             // "Play again" on the winner screen starts the same setup over.
-            var setup = new GameSetup(3, new[] { "Ada", "Grace", "Linus" });
+            var setup = new GameSetup(3, new[] { "Ada", "Grace", "Linus" }, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.AIPlayer });
             var first = setup.Start(7UL);
 
             var again = setup.Start(8UL);
 
             CollectionAssert.AreEqual(first.Screen.PlayerNames, again.Screen.PlayerNames);
             Assert.AreEqual("Pass the screen to Ada.", again.Screen.Prompt);
+            again.ConfirmHandoff();
+            again.PlaybackFinished();
+            again.EndTurn();
+            Assert.AreEqual("Pass the screen to Grace.", again.Screen.Prompt);
+            again.ConfirmHandoff();
+            again.PlaybackFinished();
+            again.EndTurn();
+            again.PlaybackFinished();
+            Assert.AreEqual(new PlayerId(2), again.Screen.WaitingOnAI);
         }
 
         [Test]

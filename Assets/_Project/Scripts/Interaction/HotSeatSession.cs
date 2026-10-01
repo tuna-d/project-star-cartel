@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
@@ -11,13 +12,17 @@ namespace StarCartel.Interaction
     /// only through it. Knows nothing of Unity, timing or platforms.
     /// </summary>
     /// <remarks>
-    /// The screen shows the Player View of the player at the screen only. Whenever the player a decision waits on is
-    /// someone else, the Handoff Screen hides the game until that player confirms they are at the screen; what happened
-    /// meanwhile then plays for them, as they may see it. With open hands (a developer setting) nothing is hidden and
-    /// the screen follows the player a decision waits on. Once the game is won nothing is hidden either, and once the
-    /// events that won it have played the winner screen names the winner and shows their Complete Systems. A player taking
-    /// the screen sees what happened this turn since they last had it: the next player sees how the last turn ended, the
-    /// active player getting the screen back sees every answer to their action.
+    /// Every seat is a Human Player or an AI Player. The screen shows the Player View of the Human Player at the screen
+    /// only. Whenever a decision waits on another Human Player, the Handoff Screen hides the game until that player
+    /// confirms they are at the screen; what happened meanwhile then plays for them, as they may see it. With one Human
+    /// Player it never shows. While a decision waits on an AI Player the screen keeps the view of the Human Player at the
+    /// screen and input is locked; once the events playing are played an AI step is due, and the "step AI" intent (which
+    /// the Unity layer sends after a pause of its own) has the AI Player decide and plays their command like any other.
+    /// With open hands (a developer setting) nothing is hidden and the screen follows the Human Player a decision waits
+    /// on. Once the game is won nothing is hidden either, and once the events that won it have played the winner screen
+    /// names the winner and shows their Complete Systems. A player taking the screen sees what happened since they last
+    /// had it and the last Human Player's turn ended: the next player sees how the last turn ended and every AI Player's
+    /// turn since, the active player getting the screen back sees every answer to their action.
     /// <para>
     /// On their turn a player plays cards into their Vault, onto their Table or as actions and moves Wildcard Planets;
     /// at its end they discard down to the hand limit. A card is played by selecting it, choosing a play from its menu
@@ -45,14 +50,29 @@ namespace StarCartel.Interaction
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
 
+        /// <summary>The random streams of the AI Players start here, one per seat, apart from the one the deck shuffles with.</summary>
+        private const ulong AIStream = 100UL;
+
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private readonly bool _openHands;
 
-        /// <summary>The player who last confirmed the Handoff Screen, or null before anyone has.</summary>
+        /// <summary>The policy each seat's AI Player decides with; null for a Human Player.</summary>
+        private readonly IPolicy[] _policies;
+
+        /// <summary>The Human Player in the first such seat, who takes the screen when an AI Player moves before anyone has it; null without one.</summary>
+        private readonly PlayerId? _firstHuman;
+
+        /// <summary>
+        /// The Human Player at the screen: who last confirmed the Handoff Screen or, with open hands, whose view was last
+        /// shown; the only Human Player from the start. Null before anyone has the screen.
+        /// </summary>
         private PlayerId? _atScreen;
 
-        /// <summary>For each player, the events of this turn since they last had the screen, to play once they confirm the Handoff Screen.</summary>
+        /// <summary>
+        /// For each player, the events since they last had the screen and the last Human Player's turn ended, to play once
+        /// they confirm the Handoff Screen.
+        /// </summary>
         private readonly List<GameEvent>[] _unseenEvents;
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
@@ -92,12 +112,23 @@ namespace StarCartel.Interaction
 
         public ScreenModel Screen { get; private set; }
 
-        private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, bool playOpeningEvents)
+        private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
+            ulong aiSeed, bool playOpeningEvents)
         {
             _game = game;
             _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
+            seats = seats ?? Enumerable.Repeat(SeatKind.HumanPlayer, game.PlayerCount).ToArray();
+            if (seats.Count != game.PlayerCount)
+                throw new ArgumentException($"Expected {game.PlayerCount} seats, got {seats.Count}.", nameof(seats));
+            // Until the Normal Difficulty replaces it, every AI Player plays the Random policy.
+            _policies = seats.Select((kind, seat) => kind == SeatKind.AIPlayer
+                ? new RandomPolicy(new Pcg32(aiSeed, AIStream + (ulong)seat))
+                : (IPolicy)null).ToArray();
+            var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null).Select(seat => new PlayerId(seat)).ToList();
+            _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;
+            if (humans.Count == 1) _atScreen = humans[0];
             _openHands = openHands;
             _unseenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
             _eventsToPlay = NoEvents;
@@ -105,29 +136,53 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>A new game of <paramref name="playerCount"/> players with the deck shuffled by <paramref name="seed"/>; the deal plays first.</summary>
-        /// <remarks>Like every session, it opens on the Handoff Screen, as nobody is at the screen yet, unless <paramref name="openHands"/> is set.</remarks>
+        /// <summary>
+        /// A new game of <paramref name="playerCount"/> players with the deck shuffled by <paramref name="seed"/>, which
+        /// the AI Players decide with too; the deal plays first.
+        /// </summary>
+        /// <remarks>
+        /// With several Human Players it opens on the Handoff Screen, as nobody is at the screen yet, unless
+        /// <paramref name="openHands"/> is set.
+        /// </remarks>
         /// <param name="playerNames">One name per seat, or null for "Player 1", "Player 2"…</param>
         /// <param name="openHands">Never show the Handoff Screen: a developer setting for testing alone.</param>
-        public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
-            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, true);
+        /// <param name="seats">Each seat's kind, or null for Human Players only.</param>
+        public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false,
+            IReadOnlyList<SeatKind> seats = null) =>
+            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, seed, true);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
-        public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
-            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, false);
+        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false,
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
+            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, aiSeed, false);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
-        public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false) =>
-            new HotSeatSession(game, playerNames, openHands, false);
+        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
+            new HotSeatSession(game, playerNames, openHands, seats, aiSeed, false);
+
+        /// <summary>The player a decision waits on.</summary>
+        private PlayerId Decider => _game.PendingDecision?.Player ?? _game.ActivePlayer;
+
+        private bool IsAI(PlayerId player) => _policies[player.Index] != null;
+
+        /// <summary>The AI Player a decision waits on; null when it waits on a Human Player, or once the game is over.</summary>
+        private PlayerId? WaitingOnAI => _game.Outcome == null && IsAI(Decider) ? Decider : (PlayerId?)null;
 
         /// <summary>
-        /// The player the screen is for: the one a decision waits on, or the first winner once the game is over. While
-        /// the Handoff Screen is shown, the one it waits for.
+        /// The player the screen is for: the Human Player a decision waits on; while it waits on an AI Player, the Human
+        /// Player at the screen, or the first one before anyone is (the AI Player in a game of AI Players only); the first
+        /// winner once the game is over. While the Handoff Screen is shown, the one it waits for.
         /// </summary>
-        private PlayerId Viewer => _game.Outcome?.Winners[0] ?? _game.PendingDecision?.Player ?? _game.ActivePlayer;
+        private PlayerId Viewer => _game.Outcome?.Winners[0] ?? (WaitingOnAI != null ? _atScreen ?? _firstHuman ?? Decider : Decider);
 
-        /// <summary>Whether the Handoff Screen hides the game, because the player a decision waits on is not the one at the screen.</summary>
-        private bool Hidden => !_openHands && _game.Outcome == null && _atScreen != Viewer;
+        /// <summary>
+        /// Whether the Handoff Screen hides the game, because the screen is for a Human Player other than the one at it.
+        /// Never in a game of AI Players only.
+        /// </summary>
+        private bool Hidden => !_openHands && _game.Outcome == null && _firstHuman != null && _atScreen != Viewer;
 
         /// <summary>
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
@@ -329,6 +384,17 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
+        /// <summary>
+        /// The AI Player a decision waits on decides from their Player View, and their command is submitted; its events
+        /// then play like any other. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
+        /// </summary>
+        public void StepAI()
+        {
+            if (!Screen.AIStepDue) return;
+            var player = Decider;
+            Submit(_policies[player.Index].Decide(_game.ViewFor(player), _game.LegalMoves()).Command);
+        }
+
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
         public void PlaybackFinished()
         {
@@ -366,11 +432,11 @@ namespace StarCartel.Interaction
         /// <summary>
         /// Hands <paramref name="events"/> to the screen to play as the viewer may see them, and keeps them for every
         /// player not looking at the screen (everyone while the Handoff Screen hides the game) until they take it. What
-        /// players missed in an earlier turn is dropped when a turn starts.
+        /// players missed before is dropped when a Human Player's turn ends, so the AI Players' turns since are kept.
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
-            if (events.OfType<TurnStarted>().Any())
+            if (events.OfType<TurnEnded>().Any(e => !IsAI(e.Player)))
                 foreach (var unseen in _unseenEvents) unseen.Clear();
 
             var hidden = Hidden;
@@ -583,17 +649,22 @@ namespace StarCartel.Interaction
         {
             var viewer = Viewer;
             var hidden = Hidden;
+            if (!hidden && !IsAI(viewer)) _atScreen = viewer;
             var view = hidden ? null : _game.ViewFor(viewer);
-            var inputLocked = _eventsToPlay.Count > 0;
-            // Only the player a decision waits on has moves, and only they see the game.
+            var waitingOnAI = WaitingOnAI;
+            var playing = _eventsToPlay.Count > 0;
+            var inputLocked = playing || waitingOnAI != null;
+            // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : _game.LegalMoves();
+            // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
+            var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
 
             var discard = _moves?.Discard;
             var payment = _moves?.Payment;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
             var canAccept = _moves != null && _moves.Commands.OfType<DeclineShields>().Any();
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
-            var shield = hidden ? null : view.PendingDecision as ShieldDecision;
+            var shield = decision as ShieldDecision;
             var placing = Placing;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
@@ -624,11 +695,15 @@ namespace StarCartel.Interaction
                 canRaiseShields,
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
                 _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && (_inspected != null || _discardPileOpen)),
-                hidden ? $"Pass the screen to {_names[viewer.Index]}." : Prompt(view),
-                hidden ? DecisionPanel.None : PanelFor(view.PendingDecision),
-                hidden ? null : PanelText(view),
+                hidden ? $"Pass the screen to {_names[viewer.Index]}."
+                    : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
+                    : Prompt(view),
+                PanelFor(decision),
+                decision == null ? null : PanelText(view),
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
-                inputLocked ? null : WinnerScreenFor(view));
+                playing ? null : WinnerScreenFor(view),
+                waitingOnAI,
+                waitingOnAI != null && !hidden && !playing);
         }
 
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>

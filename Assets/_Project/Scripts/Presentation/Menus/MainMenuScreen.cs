@@ -10,7 +10,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The MainMenu scene: the players choose how many they are and their names and start the game; the developer
+    /// The MainMenu scene: the players choose how many seats the game has, whether each is a Human Player or an AI Player
+    /// and its name, and start the game; the developer
     /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
@@ -35,15 +36,20 @@ namespace StarCartel.Presentation
         [Tooltip("Where the menu is built, stretched over the canvas.")]
         [SerializeField] private RectTransform root;
 
-        private int _playerCount = 3;
+        private const float SeatKindWidth = 120f;
+
+        private int _playerCount = CoreInfo.MinPlayers;
         private bool _fixedSeed;
         private string _seed = "1";
         private bool _openHands;
         private bool _autoPlay;
 
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
+        private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
         private readonly List<Image> _countButtons = new List<Image>();
         private readonly List<GameObject> _nameRows = new List<GameObject>();
+        private readonly List<TMP_Text> _seatKindLabels = new List<TMP_Text>();
+        private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
@@ -54,6 +60,7 @@ namespace StarCartel.Presentation
             {
                 _playerCount = last.PlayerCount;
                 for (var i = 0; i < last.PlayerNames.Count; i++) _names[i] = last.PlayerNames[i];
+                for (var i = 0; i < last.Seats.Count; i++) _seats[i] = last.Seats[i];
                 _fixedSeed = last.Seed != null;
                 if (last.Seed != null) _seed = last.Seed.ToString();
                 _openHands = last.OpenHands;
@@ -75,6 +82,8 @@ namespace StarCartel.Presentation
             Ui.Clear(root);
             _countButtons.Clear();
             _nameRows.Clear();
+            _seatKindLabels.Clear();
+            _namePlaceholders.Clear();
             Ui.Stretch(Ui.Panel("Background", root, CardPalette.Background).rectTransform);
             var width = root.rect.width;
 
@@ -105,7 +114,10 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
         }
 
-        /// <summary>The player count buttons, a name field per seat (only the seats in play shown), and Start game.</summary>
+        /// <summary>
+        /// The player count buttons, a row per seat (only the seats in play shown) with a button switching it between
+        /// Human Player and AI Player and its name field, and Start game.
+        /// </summary>
         private void BuildPlayers(RectTransform panel)
         {
             var width = panel.rect.width;
@@ -124,18 +136,31 @@ namespace StarCartel.Presentation
                 _countButtons.Add((Image)button.targetGraphic);
             }
 
-            Label(panel, "NAMES", 32f, 156f);
+            Label(panel, "SEATS", 32f, 156f);
             for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
             {
                 var index = seat;
                 var row = Ui.Rect($"Seat {seat + 1}", panel);
                 Ui.Place(row, 32f, 196f + seat * (FieldHeight + Gap), width - 64f, FieldHeight);
-                var field = InputField(row, GameSetup.DefaultName(seat), _names[seat], TMP_InputField.ContentType.Standard);
+
+                var kind = Button(row, "Kind", CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () =>
+                {
+                    _seats[index] = _seats[index] == SeatKind.HumanPlayer ? SeatKind.AIPlayer : SeatKind.HumanPlayer;
+                    ShowSeats();
+                });
+                Ui.Place((RectTransform)kind.transform, 0f, 0f, SeatKindWidth, FieldHeight);
+                _seatKindLabels.Add(kind.GetComponentInChildren<TMP_Text>());
+
+                var nameArea = Ui.Rect("Name", row);
+                Ui.Stretch(nameArea, SeatKindWidth + Gap, 0f, 0f, 0f);
+                var field = InputField(nameArea, "", _names[seat], TMP_InputField.ContentType.Standard);
                 field.characterLimit = 16;
                 field.onValueChanged.AddListener(value => _names[index] = value);
                 Ui.Stretch((RectTransform)field.transform);
+                _namePlaceholders.Add((TMP_Text)field.placeholder);
                 _nameRows.Add(row.gameObject);
             }
+            ShowSeats();
 
             var start = Button(panel, "START GAME", CardPalette.Accent, CardPalette.Background, headingFont, StartGame);
             Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
@@ -184,7 +209,7 @@ namespace StarCartel.Presentation
             var rows = (scenarios.Count + columns - 1) / columns;
             var descriptionTop = 256f + rows * (48f + 8f) + Gap;
             _scenarioText = Ui.Text("Description", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.TopLeft,
-                "Hover over a scenario to read what it sets up; click it to start it with the names on the left.");
+                "Hover over a scenario to read what it sets up; click it to start it with the seats on the left.");
             _scenarioText.textWrappingMode = TextWrappingModes.Normal;
             _scenarioText.overflowMode = TextOverflowModes.Truncate;
             Ui.Place(_scenarioText.rectTransform, 32f, descriptionTop, width - 64f, panel.rect.height - descriptionTop - 24f);
@@ -202,12 +227,23 @@ namespace StarCartel.Presentation
             for (var seat = 0; seat < _nameRows.Count; seat++) _nameRows[seat].SetActive(seat < _playerCount);
         }
 
+        /// <summary>Shows each seat's kind on its button, and the default name its kind gives it in its empty name field.</summary>
+        private void ShowSeats()
+        {
+            var defaults = GameSetup.DefaultNames(_seats);
+            for (var seat = 0; seat < _seatKindLabels.Count; seat++)
+            {
+                _seatKindLabels[seat].text = _seats[seat] == SeatKind.HumanPlayer ? "HUMAN" : "AI";
+                _namePlaceholders[seat].text = defaults[seat];
+            }
+        }
+
         private void StartGame()
         {
             // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
-                GameLaunch.StartGame(new GameSetup(_playerCount, _names));
+                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats));
                 return;
             }
 
@@ -222,10 +258,10 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats));
         }
 
-        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay));
+        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

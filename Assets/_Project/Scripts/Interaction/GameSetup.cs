@@ -5,15 +5,29 @@ using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
+    /// <summary>Who makes a seat's decisions: a person at the screen, or the computer.</summary>
+    public enum SeatKind
+    {
+        HumanPlayer,
+        AIPlayer,
+    }
+
     /// <summary>
-    /// A game as the main menu sets it up: the players and the developer settings. It can start any number of games, so
-    /// "Play again" on the winner screen starts the same setup over with the same players.
+    /// A game as the main menu sets it up: the seats, each a Human Player or an AI Player with a name, and the developer
+    /// settings. It can start any number of games, so "Play again" on the winner screen starts the same setup over with
+    /// the same seats.
     /// </summary>
     public sealed class GameSetup
     {
+        /// <summary>The themed names AI Players get until the player enters their own, in the order of the AI seats.</summary>
+        public static readonly IReadOnlyList<string> AINames = new[] { "Vex", "Nyra", "Korr", "Zael", "Orrin" };
+
         public int PlayerCount { get; }
 
-        /// <summary>One name per seat, with blank names replaced by "Player 1", "Player 2"…</summary>
+        /// <summary>Each seat's kind; by default the first seat is a Human Player and every other an AI Player.</summary>
+        public IReadOnlyList<SeatKind> Seats { get; }
+
+        /// <summary>One name per seat, with blank names replaced by the defaults (see <see cref="DefaultNames"/>).</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
         /// <summary>The seed every game of this setup shuffles with, or null to shuffle each one anew.</summary>
@@ -33,41 +47,59 @@ namespace StarCartel.Interaction
 
         /// <param name="playerNames">Names by seat; blank ones and missing ones are defaults, ones beyond the player count ignored.</param>
         /// <param name="seed">Shuffle every game with this seed instead of a new one.</param>
-        public GameSetup(int playerCount, IReadOnlyList<string> playerNames = null, ulong? seed = null, bool openHands = false,
-            bool autoPlay = false)
+        /// <param name="seats">Kinds by seat; missing ones are defaults, ones beyond the player count ignored.</param>
+        public GameSetup(int playerCount = CoreInfo.MinPlayers, IReadOnlyList<string> playerNames = null, ulong? seed = null,
+            bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
                     $"A game has {CoreInfo.MinPlayers} to {CoreInfo.MaxPlayers} players.");
             PlayerCount = playerCount;
-            PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames)).ToArray();
+            Seats = Enumerable.Range(0, playerCount).Select(seat => seats != null && seat < seats.Count ? seats[seat] : DefaultSeat(seat)).ToArray();
+            var defaults = DefaultNames(Seats);
+            PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames, defaults)).ToArray();
             Seed = seed;
             OpenHands = openHands;
             AutoPlay = autoPlay;
         }
 
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
-        public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false)
-            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay)
+        public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false,
+            IReadOnlyList<SeatKind> seats = null)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats)
         {
             Scenario = scenario;
         }
 
+        /// <summary>The kind of the seat <paramref name="seat"/> (from 0) until the player chooses: a Human Player first, AI Players after.</summary>
+        public static SeatKind DefaultSeat(int seat) => seat == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer;
+
         /// <summary>The name "Player 1", "Player 2"… of the seat <paramref name="seat"/> (from 0) until a player enters their own.</summary>
         public static string DefaultName(int seat) => $"Player {seat + 1}";
+
+        /// <summary>
+        /// The name of each of <paramref name="seats"/> until the player enters their own: "Player 1", "Player 2"… by seat
+        /// for a Human Player, the <see cref="AINames"/> in turn for the AI Players.
+        /// </summary>
+        public static IReadOnlyList<string> DefaultNames(IReadOnlyList<SeatKind> seats)
+        {
+            var ais = 0;
+            return seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? AINames[ais++] : DefaultName(seat)).ToArray();
+        }
 
         /// <summary>The seed a shuffled game shuffles with: the fixed <see cref="Seed"/>, or else <paramref name="randomSeed"/>.</summary>
         public ulong SeedFor(ulong randomSeed) => Seed ?? randomSeed;
 
         /// <summary>A new game of this setup; a shuffled one uses <see cref="SeedFor"/> <paramref name="randomSeed"/>.</summary>
+        /// <remarks>The AI Players of a scenario decide with <paramref name="randomSeed"/>, as its deck is never shuffled.</remarks>
         public HotSeatSession Start(ulong randomSeed) => Scenario != null
-            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands)
-            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands);
+            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed)
+            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats);
 
-        private static string NameFor(int seat, IReadOnlyList<string> names)
+        private static string NameFor(int seat, IReadOnlyList<string> names, IReadOnlyList<string> defaults)
         {
             var name = names != null && seat < names.Count ? names[seat]?.Trim() : null;
-            return string.IsNullOrEmpty(name) ? DefaultName(seat) : name;
+            return string.IsNullOrEmpty(name) ? defaults[seat] : name;
         }
     }
 }

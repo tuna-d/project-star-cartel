@@ -2,7 +2,8 @@
     "name": "StarCartel.Interaction",
     "rootNamespace": "StarCartel.Interaction",
     "references": [
-        "StarCartel.GameCore"
+        "StarCartel.GameCore",
+        "StarCartel.AI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -155,7 +155,7 @@ _Avoid_: Strategy, brain
 ## Hot-seat play
 
 **Handoff Screen**:
-The screen that hides the game when the player a decision waits on changes, until the next player confirms they are the one at the screen; only then is their Player View shown.
+The screen that hides the game when a decision waits on a Human Player other than the one at the screen, until that player confirms they are the one at the screen; only then is their Player View shown. It never shows for an AI Player, nor in a game with one Human Player.
 _Avoid_: Curtain, pass screen, privacy screen
 
 **Spectator View**:
