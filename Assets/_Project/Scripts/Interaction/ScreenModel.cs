@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
@@ -37,6 +38,9 @@ namespace StarCartel.Interaction
 
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
+
+        /// <summary>Every AI Player's Difficulty, shown next to their name, in seat order; null for a Human Player.</summary>
+        public IReadOnlyList<Difficulty?> Difficulties { get; }
 
         /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
@@ -175,6 +179,7 @@ namespace StarCartel.Interaction
             PlayerId viewer,
             PlayerView view,
             IReadOnlyList<string> playerNames,
+            IReadOnlyList<Difficulty?> difficulties,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<string> playOptions,
@@ -208,6 +213,7 @@ namespace StarCartel.Interaction
             Viewer = viewer;
             View = view;
             PlayerNames = playerNames;
+            Difficulties = difficulties;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
@@ -240,6 +246,9 @@ namespace StarCartel.Interaction
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];
+
+        /// <summary>The Difficulty of <paramref name="player"/> if they are an AI Player; null for a Human Player.</summary>
+        public Difficulty? DifficultyOf(PlayerId player) => Difficulties[player.Index];
     }
 
     /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>

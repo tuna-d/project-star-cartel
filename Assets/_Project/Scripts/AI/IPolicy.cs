@@ -27,7 +27,7 @@ namespace StarCartel.AI
     {
         public Command Command { get; }
 
-        /// <summary>The best moves the policy weighed, best first; the first one is <see cref="Command"/>.</summary>
+        /// <summary>The best moves the policy weighed: <see cref="Command"/> first, the others best first.</summary>
         public IReadOnlyList<ScoredMove> Candidates { get; }
 
         public AIDecision(Command command, IReadOnlyList<ScoredMove> candidates)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
@@ -11,7 +12,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The MainMenu scene: the players choose how many seats the game has, whether each is a Human Player or an AI Player
-    /// and its name, and start the game; the developer
+    /// (and an AI Player's Difficulty) and its name, and start the game; the developer
     /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
@@ -37,6 +38,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform root;
 
         private const float SeatKindWidth = 120f;
+        private const float DifficultyWidth = 130f;
 
         private int _playerCount = CoreInfo.MinPlayers;
         private bool _fixedSeed;
@@ -46,9 +48,12 @@ namespace StarCartel.Presentation
 
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
+        private readonly Difficulty[] _difficulties = Enumerable.Repeat(Difficulties.Default, CoreInfo.MaxPlayers).ToArray();
         private readonly List<Image> _countButtons = new List<Image>();
         private readonly List<GameObject> _nameRows = new List<GameObject>();
         private readonly List<TMP_Text> _seatKindLabels = new List<TMP_Text>();
+        private readonly List<Button> _difficultyButtons = new List<Button>();
+        private readonly List<RectTransform> _nameAreas = new List<RectTransform>();
         private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
@@ -61,6 +66,7 @@ namespace StarCartel.Presentation
                 _playerCount = last.PlayerCount;
                 for (var i = 0; i < last.PlayerNames.Count; i++) _names[i] = last.PlayerNames[i];
                 for (var i = 0; i < last.Seats.Count; i++) _seats[i] = last.Seats[i];
+                for (var i = 0; i < last.Difficulties.Count; i++) _difficulties[i] = last.Difficulties[i];
                 _fixedSeed = last.Seed != null;
                 if (last.Seed != null) _seed = last.Seed.ToString();
                 _openHands = last.OpenHands;
@@ -83,6 +89,8 @@ namespace StarCartel.Presentation
             _countButtons.Clear();
             _nameRows.Clear();
             _seatKindLabels.Clear();
+            _difficultyButtons.Clear();
+            _nameAreas.Clear();
             _namePlaceholders.Clear();
             Ui.Stretch(Ui.Panel("Background", root, CardPalette.Background).rectTransform);
             var width = root.rect.width;
@@ -116,7 +124,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The player count buttons, a row per seat (only the seats in play shown) with a button switching it between
-        /// Human Player and AI Player and its name field, and Start game.
+        /// Human Player and AI Player, for an AI Player a button switching its Difficulty, and its name field, and Start
+        /// game.
         /// </summary>
         private void BuildPlayers(RectTransform panel)
         {
@@ -151,8 +160,16 @@ namespace StarCartel.Presentation
                 Ui.Place((RectTransform)kind.transform, 0f, 0f, SeatKindWidth, FieldHeight);
                 _seatKindLabels.Add(kind.GetComponentInChildren<TMP_Text>());
 
+                var difficulty = Button(row, "Difficulty", CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () =>
+                {
+                    _difficulties[index] = _difficulties[index] == Difficulty.Easy ? Difficulty.Normal : Difficulty.Easy;
+                    ShowSeats();
+                });
+                Ui.Place((RectTransform)difficulty.transform, SeatKindWidth + Gap, 0f, DifficultyWidth, FieldHeight);
+                _difficultyButtons.Add(difficulty);
+
                 var nameArea = Ui.Rect("Name", row);
-                Ui.Stretch(nameArea, SeatKindWidth + Gap, 0f, 0f, 0f);
+                _nameAreas.Add(nameArea);
                 var field = InputField(nameArea, "", _names[seat], TMP_InputField.ContentType.Standard);
                 field.characterLimit = 16;
                 field.onValueChanged.AddListener(value => _names[index] = value);
@@ -227,13 +244,20 @@ namespace StarCartel.Presentation
             for (var seat = 0; seat < _nameRows.Count; seat++) _nameRows[seat].SetActive(seat < _playerCount);
         }
 
-        /// <summary>Shows each seat's kind on its button, and the default name its kind gives it in its empty name field.</summary>
+        /// <summary>
+        /// Shows each seat's kind on its button, an AI Player's Difficulty on the button beside it (the name field taking
+        /// its place for a Human Player), and the default name its kind gives it in its empty name field.
+        /// </summary>
         private void ShowSeats()
         {
             var defaults = GameSetup.DefaultNames(_seats);
             for (var seat = 0; seat < _seatKindLabels.Count; seat++)
             {
-                _seatKindLabels[seat].text = _seats[seat] == SeatKind.HumanPlayer ? "HUMAN" : "AI";
+                var ai = _seats[seat] == SeatKind.AIPlayer;
+                _seatKindLabels[seat].text = ai ? "AI" : "HUMAN";
+                _difficultyButtons[seat].gameObject.SetActive(ai);
+                _difficultyButtons[seat].GetComponentInChildren<TMP_Text>().text = _difficulties[seat].ToString().ToUpperInvariant();
+                Ui.Stretch(_nameAreas[seat], SeatKindWidth + Gap + (ai ? DifficultyWidth + Gap : 0f), 0f, 0f, 0f);
                 _namePlaceholders[seat].text = defaults[seat];
             }
         }
@@ -243,7 +267,7 @@ namespace StarCartel.Presentation
             // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
-                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats));
+                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties));
                 return;
             }
 
@@ -258,10 +282,11 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties));
         }
 
-        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats));
+        private void StartScenario(Scenario scenario) =>
+            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

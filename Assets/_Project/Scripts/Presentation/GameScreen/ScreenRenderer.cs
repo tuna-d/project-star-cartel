@@ -132,7 +132,7 @@ namespace StarCartel.Presentation
             _cards.Clear();
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
+            ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view, screen.Viewer);
             ShowHand(screen, view);
             ShowOverlay(screen);
@@ -229,6 +229,8 @@ namespace StarCartel.Presentation
 
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
+                var difficulty = screen.DifficultyOf(player);
+                if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
                 Ui.Place(name.rectTransform, 16f, 10f, width - 32f, 30f);
                 var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                     $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
@@ -350,7 +352,7 @@ namespace StarCartel.Presentation
 
             var table = Ui.Rect("Table", panel.transform);
             Ui.Place(table, 20f, 16f, width - 40f, bottom - top - 24f);
-            ShowTable(table, $"{screen.NameOf(owner)}'s Table", screen, screen.View, owner);
+            ShowTable(table, TableTitle(screen, owner), screen, screen.View, owner);
         }
 
         /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
@@ -823,6 +825,13 @@ namespace StarCartel.Presentation
                 CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => PlayerChosen?.Invoke(player));
             ((RectTransform)button.transform).sizeDelta = new Vector2(160f, ButtonHeight);
             return button;
+        }
+
+        /// <summary>The title of a player's Table: their name, and an AI Player's Difficulty.</summary>
+        private static string TableTitle(ScreenModel screen, PlayerId owner)
+        {
+            var difficulty = screen.DifficultyOf(owner);
+            return $"{screen.NameOf(owner)}'s Table" + (difficulty == null ? "" : $"  ·  {difficulty}");
         }
 
         private void AreaLabel(RectTransform area, string text)

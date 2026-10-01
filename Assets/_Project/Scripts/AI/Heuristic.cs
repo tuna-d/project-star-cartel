@@ -4,9 +4,10 @@ using StarCartel.GameCore;
 namespace StarCartel.AI
 {
     /// <summary>
-    /// The Normal policy's hand-written judgement of a <see cref="Position"/> (ADR-0003): how close each player is to
-    /// three Complete Systems, how much their Vault and add-ons count, how useful the viewer's hand is (Raise Shields
-    /// above all) and how much the opponents threaten, the one closest to winning most. Higher is better for the viewer.
+    /// The Normal and Easy policies' hand-written judgement of a <see cref="Position"/> (ADR-0003): how close each player
+    /// is to three Complete Systems, how much their Vault and add-ons count, how useful the viewer's hand is (Raise Shields
+    /// above all) and how much the opponents threaten, for Normal the one closest to winning most. Higher is better for
+    /// the viewer.
     /// </summary>
     internal static class Heuristic
     {
@@ -30,8 +31,8 @@ namespace StarCartel.AI
         /// <summary>How much an opponent's strength counts against the viewer's.</summary>
         private const double OpponentWeight = 0.8;
 
-        /// <summary>How much of the threat comes from the strongest opponent; the rest from all of them on average.</summary>
-        private const double LeaderShare = 0.5;
+        /// <summary>How much of the threat comes from the strongest opponent for Normal; the rest from all of them on average.</summary>
+        public const double LeaderShare = 0.5;
 
         /// <summary>What one hidden card in an opponent's hand is guessed to be worth.</summary>
         private const double OpponentHandCard = 1.5;
@@ -57,7 +58,10 @@ namespace StarCartel.AI
         }
 
         /// <summary>How good <paramref name="position"/> is for its viewer: their strength less the opponents' threat.</summary>
-        public static double Score(Position position)
+        /// <param name="leaderShare">
+        /// How much of the threat comes from the strongest opponent, from 0 to 1; the rest from all of them on average.
+        /// </param>
+        public static double Score(Position position, double leaderShare)
         {
             var mine = Strength(position, position.Me);
             double strongest = 0, total = 0;
@@ -69,7 +73,7 @@ namespace StarCartel.AI
                 total += strength;
                 count++;
             }
-            var threat = count == 0 ? 0 : LeaderShare * strongest + (1 - LeaderShare) * total / count;
+            var threat = count == 0 ? 0 : leaderShare * strongest + (1 - leaderShare) * total / count;
             return mine - OpponentWeight * threat;
         }
 

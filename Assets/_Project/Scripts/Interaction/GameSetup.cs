@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
@@ -13,9 +14,9 @@ namespace StarCartel.Interaction
     }
 
     /// <summary>
-    /// A game as the main menu sets it up: the seats, each a Human Player or an AI Player with a name, and the developer
-    /// settings. It can start any number of games, so "Play again" on the winner screen starts the same setup over with
-    /// the same seats.
+    /// A game as the main menu sets it up: the seats, each a Human Player or an AI Player with a name, each AI Player's
+    /// Difficulty, and the developer settings. It can start any number of games, so "Play again" on the winner screen
+    /// starts the same setup over with the same seats.
     /// </summary>
     public sealed class GameSetup
     {
@@ -26,6 +27,11 @@ namespace StarCartel.Interaction
 
         /// <summary>Each seat's kind; by default the first seat is a Human Player and every other an AI Player.</summary>
         public IReadOnlyList<SeatKind> Seats { get; }
+
+        /// <summary>
+        /// Each seat's Difficulty, which only an AI Player's seat uses; by default <see cref="AI.Difficulties.Default"/>.
+        /// </summary>
+        public IReadOnlyList<Difficulty> Difficulties { get; }
 
         /// <summary>One name per seat, with blank names replaced by the defaults (see <see cref="DefaultNames"/>).</summary>
         public IReadOnlyList<string> PlayerNames { get; }
@@ -48,14 +54,17 @@ namespace StarCartel.Interaction
         /// <param name="playerNames">Names by seat; blank ones and missing ones are defaults, ones beyond the player count ignored.</param>
         /// <param name="seed">Shuffle every game with this seed instead of a new one.</param>
         /// <param name="seats">Kinds by seat; missing ones are defaults, ones beyond the player count ignored.</param>
+        /// <param name="difficulties">Difficulties by seat; missing ones are defaults, ones beyond the player count ignored.</param>
         public GameSetup(int playerCount = CoreInfo.MinPlayers, IReadOnlyList<string> playerNames = null, ulong? seed = null,
-            bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null)
+            bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null,
+            IReadOnlyList<Difficulty> difficulties = null)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
                     $"A game has {CoreInfo.MinPlayers} to {CoreInfo.MaxPlayers} players.");
             PlayerCount = playerCount;
             Seats = Enumerable.Range(0, playerCount).Select(seat => At(seats, seat) ?? DefaultSeat(seat)).ToArray();
+            Difficulties = Enumerable.Range(0, playerCount).Select(seat => At(difficulties, seat) ?? AI.Difficulties.Default).ToArray();
             var defaults = DefaultNames(Seats);
             PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames, defaults)).ToArray();
             Seed = seed;
@@ -65,8 +74,8 @@ namespace StarCartel.Interaction
 
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
         public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false,
-            IReadOnlyList<SeatKind> seats = null)
-            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats)
+            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties)
         {
             Scenario = scenario;
         }
@@ -93,8 +102,8 @@ namespace StarCartel.Interaction
         /// <summary>A new game of this setup; a shuffled one uses <see cref="SeedFor"/> <paramref name="randomSeed"/>.</summary>
         /// <remarks>The AI Players of a scenario decide with <paramref name="randomSeed"/>, as its deck is never shuffled.</remarks>
         public HotSeatSession Start(ulong randomSeed) => Scenario != null
-            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed)
-            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats);
+            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed, Difficulties)
+            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats, Difficulties);
 
         private static string NameFor(int seat, IReadOnlyList<string> names, IReadOnlyList<string> defaults)
         {
@@ -105,7 +114,7 @@ namespace StarCartel.Interaction
         /// <summary>The menu's choice for <paramref name="seat"/>, or null when it made none.</summary>
         private static string At(IReadOnlyList<string> choices, int seat) => choices != null && seat < choices.Count ? choices[seat] : null;
 
-        private static SeatKind? At(IReadOnlyList<SeatKind> choices, int seat) =>
-            choices != null && seat < choices.Count ? choices[seat] : (SeatKind?)null;
+        private static T? At<T>(IReadOnlyList<T> choices, int seat) where T : struct =>
+            choices != null && seat < choices.Count ? choices[seat] : (T?)null;
     }
 }

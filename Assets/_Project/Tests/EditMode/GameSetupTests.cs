@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using static StarCartel.Tests.TestGames;
@@ -168,6 +169,42 @@ namespace StarCartel.Tests
             again.EndTurn();
             again.PlaybackFinished();
             Assert.AreEqual(new PlayerId(2), again.Screen.WaitingOnAI);
+        }
+
+        [Test]
+        public void ByDefault_EveryAIPlayerPlaysNormal()
+        {
+            CollectionAssert.AreEqual(new[] { Difficulty.Normal, Difficulty.Normal, Difficulty.Normal }, new GameSetup(3).Difficulties);
+        }
+
+        [Test]
+        public void DifficultiesBeyondThePlayerCount_AreIgnored_AndMissingOnesAreNormal()
+        {
+            // The menu keeps a Difficulty per seat, whatever the player count.
+            var easy = Enumerable.Repeat(Difficulty.Easy, CoreInfo.MaxPlayers).ToArray();
+            CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Easy }, new GameSetup(2, difficulties: easy).Difficulties);
+            CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Normal },
+                new GameSetup(3, difficulties: new[] { Difficulty.Easy }).Difficulties);
+        }
+
+        [Test]
+        public void PlayingAgain_KeepsEachAIPlayersDifficulty()
+        {
+            var setup = new GameSetup(3, difficulties: new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal });
+            var expected = new Difficulty?[] { null, Difficulty.Easy, Difficulty.Normal };
+
+            CollectionAssert.AreEqual(expected, setup.Start(7UL).Screen.Difficulties);
+            CollectionAssert.AreEqual(expected, setup.Start(8UL).Screen.Difficulties);
+        }
+
+        [Test]
+        public void AScenario_KeepsEachAIPlayersDifficulty()
+        {
+            var setup = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer },
+                difficulties: new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal });
+
+            CollectionAssert.AreEqual(new Difficulty?[] { null, Difficulty.Easy, Difficulty.Normal }, setup.Start(7UL).Screen.Difficulties);
         }
 
         [Test]

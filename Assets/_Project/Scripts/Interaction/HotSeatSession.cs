@@ -50,12 +50,18 @@ namespace StarCartel.Interaction
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
 
+        /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
+        private const ulong AIStreams = 1000UL;
+
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private readonly bool _openHands;
 
         /// <summary>The policy each seat's AI Player decides with; null for a Human Player.</summary>
         private readonly IPolicy[] _policies;
+
+        /// <summary>Each seat's AI Player's Difficulty; null for a Human Player.</summary>
+        private readonly Difficulty?[] _difficulties;
 
         /// <summary>The Human Player in the first such seat, who takes the screen when an AI Player moves before anyone has it; null without one.</summary>
         private readonly PlayerId? _firstHuman;
@@ -110,7 +116,7 @@ namespace StarCartel.Interaction
         public ScreenModel Screen { get; private set; }
 
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
-            ulong aiSeed, bool playOpeningEvents)
+            IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents)
         {
             _game = game;
             _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
@@ -119,8 +125,13 @@ namespace StarCartel.Interaction
             seats = seats ?? Enumerable.Repeat(SeatKind.HumanPlayer, game.PlayerCount).ToArray();
             if (seats.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} seats, got {seats.Count}.", nameof(seats));
-            // Every AI Player plays Normal, which uses no randomness; aiSeed waits for the Difficulties that do.
-            _policies = seats.Select(kind => kind == SeatKind.AIPlayer ? new NormalPolicy() : (IPolicy)null).ToArray();
+            difficulties = difficulties ?? Enumerable.Repeat(Difficulties.Default, game.PlayerCount).ToArray();
+            if (difficulties.Count != game.PlayerCount)
+                throw new ArgumentException($"Expected {game.PlayerCount} Difficulties, got {difficulties.Count}.", nameof(difficulties));
+            _difficulties = seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? difficulties[seat] : (Difficulty?)null).ToArray();
+            // Each AI Player gets its own random stream, apart from the one the game shuffles with.
+            _policies = _difficulties.Select((difficulty, seat) => difficulty == null ? null
+                : Difficulties.PolicyFor(difficulty.Value, new Pcg32(aiSeed, AIStreams + (ulong)seat))).ToArray();
             var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null)
                 .Select(seat => new PlayerId(seat)).ToList();
             _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;
@@ -143,21 +154,22 @@ namespace StarCartel.Interaction
         /// <param name="playerNames">One name per seat, or null for "Player 1", "Player 2"…</param>
         /// <param name="openHands">Never show the Handoff Screen: a developer setting for testing alone.</param>
         /// <param name="seats">Each seat's kind, or null for Human Players only.</param>
+        /// <param name="difficulties">Each seat's Difficulty, which only an AI Player's seat uses; null for Normal in every seat.</param>
         public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null) =>
-            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, seed, true);
+            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null) =>
+            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, difficulties, seed, true);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
-            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, aiSeed, false);
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null) =>
+            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, difficulties, aiSeed, false);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
-            new HotSeatSession(game, playerNames, openHands, seats, aiSeed, false);
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null) =>
+            new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, false);
 
         /// <summary>The player a decision waits on.</summary>
         private PlayerId Decider => _game.PendingDecision?.Player ?? _game.ActivePlayer;
@@ -672,7 +684,7 @@ namespace StarCartel.Interaction
                 : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
 
-            Screen = new ScreenModel(viewer, view, _names,
+            Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
