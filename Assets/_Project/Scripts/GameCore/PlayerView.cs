@@ -5,8 +5,9 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What one player may see: their own hand, but only the sizes of the other hands and of the draw pile. Every
-    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn and the pending
-    /// decision are public.
+    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn, the pending
+    /// decision and what is still to be resolved after it are public. Hidden cards are the only thing it leaves out, so
+    /// a possible game can be built from it alone (see <see cref="Game.Determinize"/>).
     /// A snapshot: later commands do not change it.
     /// </summary>
     public sealed class PlayerView
@@ -32,6 +33,15 @@ namespace StarCartel.GameCore
 
         public PendingDecision PendingDecision { get; }
 
+        /// <summary>
+        /// The actions still to be put to their targets after the pending decision, in order: the rest of the targets of a
+        /// Galactic Gala or a Regional Tax Levy.
+        /// </summary>
+        public IReadOnlyList<TargetedAction> ActionsToResolve { get; }
+
+        /// <summary>The received Wildcard Planets whose receivers are asked to place them after the pending decision, in order.</summary>
+        public IReadOnlyList<ReceivedPlanet> PlanetsToPlace { get; }
+
         /// <summary>How the game ended and who won, or null while it is running.</summary>
         public GameOutcome Outcome { get; }
 
@@ -46,6 +56,8 @@ namespace StarCartel.GameCore
             PlayerId activePlayer,
             int playsThisTurn,
             PendingDecision pendingDecision,
+            IReadOnlyList<TargetedAction> actionsToResolve,
+            IReadOnlyList<ReceivedPlanet> planetsToPlace,
             GameOutcome outcome)
         {
             Viewer = viewer;
@@ -58,8 +70,22 @@ namespace StarCartel.GameCore
             ActivePlayer = activePlayer;
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
+            ActionsToResolve = actionsToResolve;
+            PlanetsToPlace = planetsToPlace;
             Outcome = outcome;
         }
+
+        /// <summary>
+        /// Every card the view shows: the viewer's hand, every table (add-ons included), every Vault, the discard pile and
+        /// the received Wildcard Planets waiting to be placed. The rest of the deck is unseen.
+        /// </summary>
+        public IEnumerable<Card> ShownCards =>
+            Hand
+                .Concat(Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(Vaults.Values.SelectMany(vault => vault))
+                .Concat(DiscardPile)
+                .Concat((PendingDecision as PlacementDecision)?.Cards ?? new Card[0])
+                .Concat(PlanetsToPlace.Select(p => p.Card));
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>
         public int VaultValue(PlayerId player) => Vaults[player].Sum(c => c.Definition.CashValue);

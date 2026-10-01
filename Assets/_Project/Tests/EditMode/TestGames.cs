@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -74,6 +75,30 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// As <see cref="GameWhere(CardDefinition[][])"/>, with the full deck instead of filler Money: each chosen card
+        /// takes the place of a copy in the deck factory's deck (by Card Definition id), whose other cards follow in its
+        /// order.
+        /// For what needs a game of the real deck, such as <see cref="Game.Determinize"/>.
+        /// </summary>
+        public static Game FullDeckGameWhere(params CardDefinition[][] hands)
+        {
+            var rest = DeckFactory.CreateDeck().ToList();
+            var deck = new CardDefinition[rest.Count];
+            for (var p = 0; p < hands.Length; p++)
+            {
+                var positions = Positions(hands.Length, p);
+                for (var i = 0; i < hands[p].Length; i++)
+                {
+                    rest.Remove(rest.First(c => c.Id == hands[p][i].Id));
+                    deck[positions[i]] = hands[p][i];
+                }
+            }
+            for (int i = 0, next = 0; i < deck.Length; i++)
+                if (deck[i] == null) deck[i] = rest[next++];
+            return Game.Create(hands.Length, deck, new Pcg32(1));
+        }
+
+        /// <summary>
         /// The deck positions a player receives: five dealt round-robin, then two drawn at the start of each of their
         /// first two turns (every player draws two per turn in seat order).
         /// </summary>
@@ -97,6 +122,26 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
             GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue.InstanceId));
+            return game;
+        }
+
+        /// <summary>
+        /// A two-player game made by <paramref name="gameWhere"/> (<see cref="GameWhere(CardDefinition[][])"/> or
+        /// <see cref="FullDeckGameWhere"/>) in which P0 has swapped <paramref name="given"/>, their Phoenix-Orion Dual
+        /// Planet in Phoenix, for <paramref name="taken"/>, P1's Cygnus-Lyra Dual Planet in Cygnus: P0 is asked to place
+        /// the one they received, and P1's waits for them.
+        /// </summary>
+        public static Game GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(Func<CardDefinition[][], Game> gameWhere,
+            out Card given, out Card taken)
+        {
+            var game = gameWhere(new[] { new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra } });
+            given = InHand(game, P0, PhoenixOrion);
+            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            taken = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
             return game;
         }
 

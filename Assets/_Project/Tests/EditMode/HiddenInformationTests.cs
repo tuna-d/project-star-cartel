@@ -82,6 +82,35 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlayerView_ShowsTheActionsStillToPutToTheirTargets()
+        {
+            var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
+            var gala = InHand(game, P0, GalacticGala);
+            GameAssert.Accepted(game, new PlayAction(P0, gala.InstanceId));
+
+            var view = game.ViewFor(P2);
+
+            Assert.AreEqual(P1, view.PendingDecision.Player);
+            var rest = view.ActionsToResolve.Single();
+            Assert.AreSame(gala, rest.Card);
+            Assert.AreEqual(P2, rest.Target);
+        }
+
+        [Test]
+        public void PlayerView_ShowsReceivedWildcardPlanetsWaitingForTheirReceiversTurnToPlaceThem()
+        {
+            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(GameWhere, out var given, out _);
+
+            var view = game.ViewFor(P0);
+
+            Assert.AreEqual(P0, view.PendingDecision.Player);
+            var waiting = view.PlanetsToPlace.Single();
+            Assert.AreEqual(P1, waiting.Receiver);
+            Assert.AreSame(given, waiting.Card);
+            Assert.AreEqual(StarSystemId.Phoenix, waiting.From);
+        }
+
+        [Test]
         public void PlayerView_IsASnapshotThatLaterCommandsDoNotChange()
         {
             var game = GameWhereP0Holds(Money3);
