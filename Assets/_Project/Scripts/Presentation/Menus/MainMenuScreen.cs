@@ -47,7 +47,7 @@ namespace StarCartel.Presentation
         private bool _openHands;
         private bool _autoPlay;
         private bool _aiPlayersOnly;
-        private bool _aiReasoning;
+        private bool _logAIReasoning;
 
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
@@ -75,7 +75,7 @@ namespace StarCartel.Presentation
                 _openHands = last.OpenHands;
                 _autoPlay = last.AutoPlay;
                 _aiPlayersOnly = last.AIPlayersOnly;
-                _aiReasoning = last.AIReasoning;
+                _logAIReasoning = last.LogAIReasoning;
             }
             Build();
         }
@@ -220,7 +220,7 @@ namespace StarCartel.Presentation
             var handsToggle = Toggle(panel, "Open hands (no Handoff Screen)", _openHands, on => _openHands = on);
             Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, 480f, ButtonHeight);
 
-            var reasoningToggle = Toggle(panel, "AI reasoning (Console)", _aiReasoning, on => _aiReasoning = on);
+            var reasoningToggle = Toggle(panel, "AI reasoning (Console)", _logAIReasoning, on => _logAIReasoning = on);
             Ui.Place(reasoningToggle, 536f, 72f + ButtonHeight + Gap, width - 536f - 32f, ButtonHeight);
 
             var aiOnlyToggle = Toggle(panel, "AI Players only (Spectator View, every hand open)", _aiPlayersOnly, on => _aiPlayersOnly = on);
@@ -298,11 +298,11 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _aiReasoning));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
         }
 
         private void StartScenario(Scenario scenario) =>
-            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _aiReasoning));
+            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

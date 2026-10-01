@@ -239,7 +239,7 @@ namespace StarCartel.Presentation
                 }
 
                 // In the Spectator View the open hand takes the right half beside the name and stats.
-                var textWidth = screen.Hands != null ? width * OpenHandLeft - 24f : width - 32f;
+                var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
                 var difficulty = screen.DifficultyOf(player);
@@ -248,7 +248,7 @@ namespace StarCartel.Presentation
                 var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                     $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
                 Ui.Place(stats.rectTransform, 16f, 42f, textWidth, 26f);
-                if (screen.Hands != null) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
+                if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
 
                 var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
                 var groups = view.Tables[player];

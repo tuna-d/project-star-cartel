@@ -234,11 +234,11 @@ namespace StarCartel.Tests
         public void TheDeveloperSettingsForAIPlayers_AreOffByDefault_AndKeptByTheSetup()
         {
             Assert.IsFalse(new GameSetup(3).AIPlayersOnly);
-            Assert.IsFalse(new GameSetup(3).AIReasoning);
-            Assert.IsTrue(new GameSetup(3, aiReasoning: true).AIReasoning);
-            var scenario = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), aiPlayersOnly: true, aiReasoning: true);
+            Assert.IsFalse(new GameSetup(3).LogAIReasoning);
+            Assert.IsTrue(new GameSetup(3, logAIReasoning: true).LogAIReasoning);
+            var scenario = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), aiPlayersOnly: true, logAIReasoning: true);
             Assert.IsTrue(scenario.AIPlayersOnly);
-            Assert.IsTrue(scenario.AIReasoning);
+            Assert.IsTrue(scenario.LogAIReasoning);
             CollectionAssert.AreEqual(new[] { SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }, scenario.Seats);
         }
 

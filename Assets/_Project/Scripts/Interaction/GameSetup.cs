@@ -61,7 +61,7 @@ namespace StarCartel.Interaction
         /// Log each AI decision, with the best few moves weighed and their scores, to the Unity Console (see
         /// <see cref="HotSeatSession.AIDecided"/>): a developer setting for tuning AI Players.
         /// </summary>
-        public bool AIReasoning { get; }
+        public bool LogAIReasoning { get; }
 
         /// <summary>The named scenario every game of this setup starts from, or null for a shuffled deck.</summary>
         public Scenario Scenario { get; }
@@ -72,7 +72,7 @@ namespace StarCartel.Interaction
         /// <param name="difficulties">Difficulties by seat; missing ones are defaults, ones beyond the player count ignored.</param>
         public GameSetup(int playerCount = CoreInfo.MinPlayers, IReadOnlyList<string> playerNames = null, ulong? seed = null,
             bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null,
-            IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false, bool aiReasoning = false)
+            IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false, bool logAIReasoning = false)
         {
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
@@ -87,14 +87,14 @@ namespace StarCartel.Interaction
             OpenHands = openHands;
             AutoPlay = autoPlay;
             AIPlayersOnly = aiPlayersOnly;
-            AIReasoning = aiReasoning;
+            LogAIReasoning = logAIReasoning;
         }
 
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
         public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false,
             IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false,
-            bool aiReasoning = false)
-            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties, aiPlayersOnly, aiReasoning)
+            bool logAIReasoning = false)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties, aiPlayersOnly, logAIReasoning)
         {
             Scenario = scenario;
         }

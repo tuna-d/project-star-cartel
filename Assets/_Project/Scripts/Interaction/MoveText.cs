@@ -16,14 +16,14 @@ namespace StarCartel.Interaction
             string Name(PlayerId player) => names[player.Index];
             string Card(int id) => CardIn(view, id) is Card card ? Notifications.CardName(card) : $"card {id}";
             string Planet(int id) => CardIn(view, id) is Card card ? Notifications.PlanetName(card.Definition) : $"card {id}";
-            string Owner(int id) => Name(view.Tables.First(t => t.Value.Any(g => g.Cards.Any(c => c.InstanceId == id))).Key);
+            string Owner(int id) => Name(OnTable(view, id).Owner);
 
             switch (command)
             {
                 case EndTurn _:
                     return "end the turn";
                 case DiscardCards discard:
-                    return $"discard {List(discard.CardIds.Select(Card))}";
+                    return $"discard {Notifications.Phrases(discard.CardIds.Select(Card))}";
                 case PlayToVault toVault:
                     return $"put {Card(toVault.CardId)} in the Vault";
                 case PlayAction action when action.Target != null:
@@ -35,21 +35,20 @@ namespace StarCartel.Interaction
                 case PlayPlanetSwap swap:
                     return $"swap their {Planet(swap.GivenPlanetId)} for {Owner(swap.TakenPlanetId)}'s {Planet(swap.TakenPlanetId)}";
                 case PlaySystemInvasion invasion:
-                    var group = view.Tables.SelectMany(t => t.Value).First(g => g.Cards.Any(c => c.InstanceId == invasion.PlanetId));
-                    return $"invade {Owner(invasion.PlanetId)}'s Complete System {System(group.System)}";
+                    return $"invade {Owner(invasion.PlanetId)}'s Complete System {System(OnTable(view, invasion.PlanetId).Group.System)}";
                 case PlayTaxLevy levy:
                     var doubles = levy.DoubleTaxCardIds.Count;
                     var with = doubles == 0 ? "" : doubles == 1 ? " and 1 Double Tax" : $" and {doubles} Double Taxes";
                     var whom = levy.Target == null ? "every opponent" : Name(levy.Target.Value);
                     return $"levy {System(levy.System)} Tax on {whom} with {Card(levy.CardId)}{with}";
                 case PayDebt pay:
-                    return pay.CardIds.Count == 0 ? "pay with nothing" : $"pay with {List(pay.CardIds.Select(Card))}";
+                    return pay.CardIds.Count == 0 ? "pay with nothing" : $"pay with {Notifications.Phrases(pay.CardIds.Select(Card))}";
                 case PlayRaiseShields _:
                     return "raise shields";
                 case DeclineShields _:
                     return "raise no shields";
                 case PlaceReceivedPlanets placement:
-                    return $"place {List(placement.Systems.Select(p => $"{Card(p.Key)} in {System(p.Value)}"))}";
+                    return $"place {Notifications.Phrases(placement.Systems.Select(p => $"{Card(p.Key)} in {System(p.Value)}"))}";
                 case PlacePlanet place:
                     return $"place {Card(place.CardId)} in {System(place.System)}";
                 case PlaceAddOn addOn:
@@ -72,13 +71,15 @@ namespace StarCartel.Interaction
                 .FirstOrDefault(c => c.InstanceId == id);
         }
 
-        /// <summary>Phrases one after another: "a", "a and b", "a, b and c".</summary>
-        private static string List(IEnumerable<string> phrases)
+        /// <summary>Whose Table holds the Planet with instance id <paramref name="id"/>, and in which Planet Group.</summary>
+        private static (PlayerId Owner, PlanetGroup Group) OnTable(PlayerView view, int id)
         {
-            var all = phrases.ToList();
-            return all.Count == 1 ? all[0] : $"{string.Join(", ", all.Take(all.Count - 1))} and {all[all.Count - 1]}";
+            foreach (var table in view.Tables)
+                foreach (var group in table.Value)
+                    if (group.Cards.Any(c => c.InstanceId == id)) return (table.Key, group);
+            throw new System.ArgumentException($"Card {id} is on no Table.", nameof(id));
         }
 
-        private static string System(StarSystemId id) => StarSystems.Get(id).Name;
+        private static string System(StarSystemId id) => Notifications.System(id);
     }
 }

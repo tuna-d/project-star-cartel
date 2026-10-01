@@ -48,7 +48,7 @@ namespace StarCartel.Presentation
         [Tooltip("Make every seat an AI Player and watch them play in the Spectator View, every hand open.")]
         [SerializeField] private bool aiPlayersOnly;
         [Tooltip("Log each AI decision's chosen move and best few candidates, with their scores, to the Console.")]
-        [SerializeField] private bool aiReasoning;
+        [SerializeField] private bool logAIReasoning;
 
         [Header("AI Players")]
         [Tooltip("Seconds to wait before each AI step, once the events before it have played.")]
@@ -128,11 +128,11 @@ namespace StarCartel.Presentation
             {
                 var named = Scenarios.Find(scenario);
                 if (named != null)
-                    return new GameSetup(named, openHands: openHands, autoPlay: autoPlay, aiPlayersOnly: aiPlayersOnly, aiReasoning: aiReasoning);
+                    return new GameSetup(named, openHands: openHands, autoPlay: autoPlay, aiPlayersOnly: aiPlayersOnly, logAIReasoning: logAIReasoning);
                 Debug.LogWarning($"[Star Cartel] No scenario is called \"{scenario}\"; starting a shuffled game instead.");
             }
             return new GameSetup(playerCount, seed: randomSeed ? (ulong?)null : (ulong)seed, openHands: openHands, autoPlay: autoPlay,
-                aiPlayersOnly: aiPlayersOnly, aiReasoning: aiReasoning);
+                aiPlayersOnly: aiPlayersOnly, logAIReasoning: logAIReasoning);
         }
 
         private static HotSeatSession StartSession(GameSetup setup)
@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
                 Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
-            if (setup.AIReasoning && DeveloperTools.Available)
+            if (setup.LogAIReasoning && DeveloperTools.Available)
                 session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             return session;
         }

@@ -128,9 +128,37 @@ namespace StarCartel.Tests
             Assert.AreEqual("Vex (Normal) decided: place a Draco Planet in Draco", lines[0]);
             Assert.AreEqual(reasoning.Candidates.Count + 1, lines.Length, "One line per candidate under the decision.");
             StringAssert.StartsWith("  1. place a Draco Planet in Draco: ", lines[1]);
-            for (var i = 0; i < reasoning.Candidates.Count; i++)
+            StringAssert.EndsWith($": {reasoning.Candidates[0].Score:0.##} (chosen)", lines[1]);
+            for (var i = 1; i < reasoning.Candidates.Count; i++)
                 StringAssert.EndsWith($": {reasoning.Candidates[i].Score:0.##}", lines[i + 1]);
         }
+
+        [Test]
+        public void TheReasoning_ListsCandidatesBestFirst_MarkingTheChosenOne_EvenWhenEasyChoosesAnother()
+        {
+            var session = AIPlayersOnlyAt(Difficulty.Easy, 2, 3UL);
+            var decisions = new List<AIReasoning>();
+            session.AIDecided += decisions.Add;
+
+            for (var step = 0; step < 400 && session.Screen.WinnerScreen == null; step++)
+            {
+                if (session.Screen.AIStepDue) session.StepAI();
+                else session.PlaybackFinished();
+            }
+
+            var notBest = decisions.FirstOrDefault(d => d.Candidates.Any(c => c.Score > d.Candidates[0].Score));
+            Assert.IsNotNull(notBest, "Easy should sometimes choose a move other than its best.");
+            var lines = notBest.Describe().Split('\n').Skip(1).ToList();
+            var scores = notBest.Candidates.Select(c => c.Score).OrderByDescending(s => s).ToList();
+            for (var i = 0; i < lines.Count; i++) StringAssert.StartsWith($"  {i + 1}. ", lines[i]);
+            for (var i = 0; i < lines.Count; i++) StringAssert.Contains($": {scores[i]:0.##}", lines[i]);
+            Assert.AreEqual(1, lines.Count(l => l.EndsWith(" (chosen)")));
+            Assert.IsFalse(lines[0].EndsWith(" (chosen)"), "The best move is listed first, though Easy chose another.");
+        }
+
+        private static HotSeatSession AIPlayersOnlyAt(Difficulty difficulty, int playerCount, ulong seed) =>
+            HotSeatSession.Start(playerCount, seed, seats: Enumerable.Repeat(AI, playerCount).ToArray(),
+                difficulties: Enumerable.Repeat(difficulty, playerCount).ToArray());
 
         [Test]
         public void AScenario_StartedWithAnAIPlayerToMove_LeavesItToTheAIPlayer_WhoReachesWhatItPromises()

@@ -36,13 +36,15 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The decision in English, a line for the move chosen and one per candidate with its score, such as
-        /// "Vex (Normal) decided: place a Draco Planet in Draco" then "  1. place a Draco Planet in Draco: 12.5".
+        /// The decision in English: a line for the move chosen, then one per candidate, best first, with its score and
+        /// the chosen one marked, such as "Vex (Normal) decided: place a Draco Planet in Draco" then
+        /// "  1. place a Draco Planet in Draco: 12.5 (chosen)". Easy does not always choose its best.
         /// </summary>
         public string Describe()
         {
             var lines = new List<string> { $"{_names[Player.Index]} ({Difficulty}) decided: {MoveText.Describe(Chosen, _view, _names)}" };
-            lines.AddRange(Candidates.Select((move, i) => $"  {i + 1}. {MoveText.Describe(move.Command, _view, _names)}: {move.Score:0.##}"));
+            lines.AddRange(Candidates.OrderByDescending(m => m.Score).Select((move, i) =>
+                $"  {i + 1}. {MoveText.Describe(move.Command, _view, _names)}: {move.Score:0.##}{(move.Command == Chosen ? " (chosen)" : "")}"));
             return string.Join("\n", lines);
         }
 
