@@ -50,9 +50,6 @@ namespace StarCartel.Interaction
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
 
-        /// <summary>The random streams of the AI Players start here, one per seat, apart from the one the deck shuffles with.</summary>
-        private const ulong AIStream = 100UL;
-
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private readonly bool _openHands;
@@ -122,10 +119,8 @@ namespace StarCartel.Interaction
             seats = seats ?? Enumerable.Repeat(SeatKind.HumanPlayer, game.PlayerCount).ToArray();
             if (seats.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} seats, got {seats.Count}.", nameof(seats));
-            // Until the Normal Difficulty replaces it, every AI Player plays the Random policy.
-            _policies = seats.Select((kind, seat) => kind == SeatKind.AIPlayer
-                ? new RandomPolicy(new Pcg32(aiSeed, AIStream + (ulong)seat))
-                : (IPolicy)null).ToArray();
+            // Every AI Player plays Normal, which uses no randomness; aiSeed waits for the Difficulties that do.
+            _policies = seats.Select(kind => kind == SeatKind.AIPlayer ? new NormalPolicy() : (IPolicy)null).ToArray();
             var humans = Enumerable.Range(0, game.PlayerCount).Where(seat => _policies[seat] == null)
                 .Select(seat => new PlayerId(seat)).ToList();
             _firstHuman = humans.Count > 0 ? humans[0] : (PlayerId?)null;
@@ -139,7 +134,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// A new game of <paramref name="playerCount"/> players with the deck shuffled by <paramref name="seed"/>, which
-        /// the AI Players decide with too; the deal plays first.
+        /// seeds the AI Players' randomness too; the deal plays first.
         /// </summary>
         /// <remarks>
         /// With several Human Players it opens on the Handoff Screen, as nobody is at the screen yet, unless
@@ -153,13 +148,13 @@ namespace StarCartel.Interaction
             new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, seed, true);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
-        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false,
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
             new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, aiSeed, false);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
-        /// <param name="aiSeed">Seeds the AI Players' decisions.</param>
+        /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0) =>
             new HotSeatSession(game, playerNames, openHands, seats, aiSeed, false);

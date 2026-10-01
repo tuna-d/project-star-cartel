@@ -47,15 +47,30 @@ namespace StarCartel.Tests
             internal long TotalTicks { get; set; }
             internal long MaxTicks { get; set; }
 
+            /// <summary>How long each decision took, in the order made.</summary>
+            internal List<long> Ticks { get; } = new List<long>();
+
             public double AverageDecisionMs => Decisions == 0 ? 0 : Milliseconds(TotalTicks) / Decisions;
             public double MaxDecisionMs => Milliseconds(MaxTicks);
+
+            /// <summary>
+            /// The time <paramref name="percent"/> % of the decisions took at most. Unlike the slowest decision, it leaves
+            /// out the rare pauses of the runtime itself, such as compiling code on first use or collecting garbage.
+            /// </summary>
+            public double DecisionMsAtPercentile(double percent)
+            {
+                if (Ticks.Count == 0) return 0;
+                var sorted = Ticks.OrderBy(t => t).ToList();
+                var index = (int)Math.Ceiling(percent / 100 * sorted.Count) - 1;
+                return Milliseconds(sorted[Math.Max(0, Math.Min(sorted.Count - 1, index))]);
+            }
 
             public Standing(string name) => Name = name;
 
             private static double Milliseconds(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 
             public override string ToString() =>
-                $"{Name}: {Wins} wins, {Ties} Ties, {Decisions} decisions taking {AverageDecisionMs:0.0000} ms on average and {MaxDecisionMs:0.0000} ms at most";
+                $"{Name}: {Wins} wins, {Ties} Ties, {Decisions} decisions taking {AverageDecisionMs:0.0000} ms on average, {DecisionMsAtPercentile(99):0.0000} ms for 99% of them and {MaxDecisionMs:0.0000} ms at most";
         }
 
         public sealed class Report
@@ -147,6 +162,7 @@ namespace StarCartel.Tests
                     standing.Decisions++;
                     standing.TotalTicks += ticks;
                     standing.MaxTicks = Math.Max(standing.MaxTicks, ticks);
+                    standing.Ticks.Add(ticks);
 
                     if (decision?.Command == null)
                     {
