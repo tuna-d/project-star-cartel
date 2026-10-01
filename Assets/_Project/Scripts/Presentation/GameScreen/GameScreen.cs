@@ -18,6 +18,10 @@ namespace StarCartel.Presentation
     /// to the <see cref="ScreenRenderer"/> and has the <see cref="EventPlayer"/> play its events, reporting back when
     /// they are played. From the winner screen it plays the same setup again or returns to the main menu.
     /// <para>
+    /// While a decision waits on an AI Player it waits <see cref="aiStepDelay"/> seconds, so the player can follow the
+    /// AI Player's moves, then sends the session the "step AI" intent; the speed-up action sends it at once.
+    /// </para>
+    /// <para>
     /// With auto-play on (a developer toggle, from the menu or the auto-play action; a release build has neither) an
     /// <see cref="AutoPlayer"/> makes an intent every <see cref="autoPlayInterval"/> seconds while no events play, for
     /// whoever a decision waits on, and a
@@ -40,6 +44,10 @@ namespace StarCartel.Presentation
         [Tooltip("Make random legal moves for every player, through the same clicks, animations and Handoff Screen.")]
         [SerializeField] private bool autoPlay;
 
+        [Header("AI Players")]
+        [Tooltip("Seconds to wait before each AI step, once the events before it have played.")]
+        [SerializeField, Range(0f, 3f)] private float aiStepDelay = 0.6f;
+
         [Header("Auto-play")]
         [Tooltip("Seconds between auto-play's intents.")]
         [SerializeField, Range(0f, 2f)] private float autoPlayInterval = 0.3f;
@@ -52,7 +60,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Button endTurnButton;
 
         [Header("Input")]
-        [Tooltip("Plays the events playing faster; pressed again, skips them.")]
+        [Tooltip("Plays the events playing faster; pressed again, skips them. While an AI Player is due to move, moves at once.")]
         [SerializeField] private InputAction speedUp = new InputAction("Speed up", InputActionType.Button, "<Keyboard>/space");
         [Tooltip("Turns auto-play on or off.")]
         [SerializeField] private InputAction toggleAutoPlay = new InputAction("Toggle auto-play", InputActionType.Button, "<Keyboard>/a");
@@ -65,6 +73,9 @@ namespace StarCartel.Presentation
 
         /// <summary>When auto-play makes its next intent, or plays again from the winner screen, in unscaled seconds.</summary>
         private float _nextAutoPlay;
+
+        /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
+        private float _nextAIStep;
 
         private void Start()
         {
@@ -139,8 +150,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Turns auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space),
-        /// cancels the play in progress on the UI Cancel action (Escape), makes auto-play's next move when it is due, and
-        /// redraws when the window is resized, since the layout depends on the canvas size.
+        /// cancels the play in progress on the UI Cancel action (Escape), steps the AI Player a decision waits on when
+        /// their pause is over or on the speed-up action, makes auto-play's next move when it is due, and redraws when the
+        /// window is resized, since the layout depends on the canvas size.
         /// </summary>
         private void Update()
         {
@@ -164,8 +176,10 @@ namespace StarCartel.Presentation
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
             if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
                 Act(_session.Cancel);
-            else if (_autoPlaying && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
-            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Show();
+            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+                Act(_session.StepAI);
+            else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
         }
 
         /// <summary>
@@ -205,6 +219,14 @@ namespace StarCartel.Presentation
             Show();
         }
 
+        /// <summary>Draws the screen again for a new window size, keeping the AI Player's pause where it was.</summary>
+        private void Redraw()
+        {
+            var nextAIStep = _nextAIStep;
+            Show();
+            _nextAIStep = nextAIStep;
+        }
+
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
         private void Show()
         {
@@ -214,7 +236,8 @@ namespace StarCartel.Presentation
             screenRenderer.Render(screen, _autoPlaying);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
-            if (screen.InputLocked && !eventPlayer.IsPlaying)
+            _nextAIStep = Time.unscaledTime + aiStepDelay;
+            if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), OnPlaybackFinished);
         }
 
