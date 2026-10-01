@@ -6,4 +6,4 @@ We chose this over a heuristic at every Difficulty because a heuristic alone has
 
 Every AI Player decides from its own Player View only and never sees another hand or the draw pile's order. To make card counting possible without the AI keeping its own memory, the discard pile's cards are part of the Player View (the pile is face up), so the unseen cards are always the full deck minus everything the view shows. Hard's possible games are built by GameCore from a Player View alone, so a determinization cannot leak hidden information by construction.
 
-Strength is checked by seeded tournament tests (Normal beats the random bot, Hard beats Normal) with a time budget per decision.
+Strength is checked by seeded tournament tests (Normal beats the Random policy, Hard beats Normal) with a time budget per decision.
