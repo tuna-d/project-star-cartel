@@ -1,0 +1,305 @@
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// The MainMenu scene: the players choose how many they are and their names and start the game; the developer
+    /// settings fix the seed, open the hands, turn auto-play on, or launch one of the named <see cref="Scenarios"/>. It turns the choices
+    /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
+    /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
+    /// <para>
+    /// A release build has no developer settings (see <see cref="DeveloperTools"/>): the players panel stands alone and
+    /// every game is shuffled anew with the Handoff Screen on.
+    /// </para>
+    /// </summary>
+    public sealed class MainMenuScreen : MonoBehaviour
+    {
+        private const float ButtonHeight = 56f;
+        private const float Gap = 12f;
+        private const float FieldHeight = 52f;
+
+        [Header("Style")]
+        [SerializeField] private TMP_FontAsset headingFont;
+        [SerializeField] private TMP_FontAsset bodyFont;
+        [SerializeField] private TMP_FontAsset boldFont;
+        [SerializeField] private Sprite roundedSprite;
+
+        [Header("Areas")]
+        [Tooltip("Where the menu is built, stretched over the canvas.")]
+        [SerializeField] private RectTransform root;
+
+        private int _playerCount = 3;
+        private bool _fixedSeed;
+        private string _seed = "1";
+        private bool _openHands;
+        private bool _autoPlay;
+
+        private readonly string[] _names = new string[CoreInfo.MaxPlayers];
+        private readonly List<Image> _countButtons = new List<Image>();
+        private readonly List<GameObject> _nameRows = new List<GameObject>();
+        private TMP_InputField _seedField;
+        private TMP_Text _scenarioText;
+        private Vector2Int _builtForScreenSize;
+
+        private void Start()
+        {
+            if (GameLaunch.Setup is GameSetup last)
+            {
+                _playerCount = last.PlayerCount;
+                for (var i = 0; i < last.PlayerNames.Count; i++) _names[i] = last.PlayerNames[i];
+                _fixedSeed = last.Seed != null;
+                if (last.Seed != null) _seed = last.Seed.ToString();
+                _openHands = last.OpenHands;
+                _autoPlay = last.AutoPlay;
+            }
+            Build();
+        }
+
+        /// <summary>Builds the menu again when the window is resized, since the layout depends on the canvas size.</summary>
+        private void Update()
+        {
+            if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
+        }
+
+        private void Build()
+        {
+            _builtForScreenSize = new Vector2Int(Screen.width, Screen.height);
+            Canvas.ForceUpdateCanvases();
+            Ui.Clear(root);
+            _countButtons.Clear();
+            _nameRows.Clear();
+            Ui.Stretch(Ui.Panel("Background", root, CardPalette.Background).rectTransform);
+            var width = root.rect.width;
+
+            var title = Ui.Text("Title", root, headingFont, 88f, CardPalette.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
+            Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
+            var tagline = Ui.Text("Tagline", root, bodyFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center,
+                "Collect three Complete Systems to rule the galaxy.");
+            Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
+
+            const float panelTop = 260f;
+            const float panelHeight = 700f;
+            const float playersWidth = 640f;
+            const float developerWidth = 820f;
+            if (DeveloperTools.Available)
+            {
+                var left = (width - playersWidth - Gap * 3f - developerWidth) / 2f;
+                BuildPlayers(Panel("Players", left, panelTop, playersWidth, panelHeight));
+                BuildDeveloperSettings(Panel("Developer settings", left + playersWidth + Gap * 3f, panelTop, developerWidth, panelHeight));
+            }
+            else
+            {
+                BuildPlayers(Panel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
+            }
+            ShowPlayerCount();
+
+            const float quitWidth = 160f;
+            var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
+            Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+        }
+
+        /// <summary>The player count buttons, a name field per seat (only the seats in play shown), and Start game.</summary>
+        private void BuildPlayers(RectTransform panel)
+        {
+            var width = panel.rect.width;
+            Label(panel, "PLAYERS", 32f, 32f);
+
+            const float countWidth = 120f;
+            for (var count = CoreInfo.MinPlayers; count <= CoreInfo.MaxPlayers; count++)
+            {
+                var chosen = count;
+                var button = Button(panel, count.ToString(), CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () =>
+                {
+                    _playerCount = chosen;
+                    ShowPlayerCount();
+                });
+                Ui.Place((RectTransform)button.transform, 32f + (count - CoreInfo.MinPlayers) * (countWidth + Gap), 72f, countWidth, ButtonHeight);
+                _countButtons.Add((Image)button.targetGraphic);
+            }
+
+            Label(panel, "NAMES", 32f, 156f);
+            for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
+            {
+                var index = seat;
+                var row = Ui.Rect($"Seat {seat + 1}", panel);
+                Ui.Place(row, 32f, 196f + seat * (FieldHeight + Gap), width - 64f, FieldHeight);
+                var field = InputField(row, GameSetup.DefaultName(seat), _names[seat], TMP_InputField.ContentType.Standard);
+                field.characterLimit = 16;
+                field.onValueChanged.AddListener(value => _names[index] = value);
+                Ui.Stretch((RectTransform)field.transform);
+                _nameRows.Add(row.gameObject);
+            }
+
+            var start = Button(panel, "START GAME", CardPalette.Accent, CardPalette.Background, headingFont, StartGame);
+            Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
+        }
+
+        /// <summary>The fixed seed, auto-play and open hands settings, and the scenario launcher with the hovered scenario's description.</summary>
+        private void BuildDeveloperSettings(RectTransform panel)
+        {
+            var width = panel.rect.width;
+            Label(panel, "DEVELOPER SETTINGS", 32f, 32f);
+
+            var seedToggle = Toggle(panel, "Fixed seed", _fixedSeed, on =>
+            {
+                _fixedSeed = on;
+                _seedField.interactable = on;
+            });
+            Ui.Place(seedToggle, 32f, 72f, 220f, ButtonHeight);
+            var seedRow = Ui.Rect("Seed", panel);
+            Ui.Place(seedRow, 264f, 74f, 240f, FieldHeight);
+            // Digits only, and too few of them to overflow a ulong, so any seed entered parses.
+            _seedField = InputField(seedRow, "Seed", _seed, TMP_InputField.ContentType.Custom);
+            _seedField.characterValidation = TMP_InputField.CharacterValidation.Digit;
+            _seedField.characterLimit = 19;
+            _seedField.interactable = _fixedSeed;
+            _seedField.onValueChanged.AddListener(value => _seed = value);
+            Ui.Stretch((RectTransform)_seedField.transform);
+
+            var autoToggle = Toggle(panel, "Auto-play (A in game)", _autoPlay, on => _autoPlay = on);
+            Ui.Place(autoToggle, 536f, 72f, width - 536f - 32f, ButtonHeight);
+
+            var handsToggle = Toggle(panel, "Open hands (no Handoff Screen)", _openHands, on => _openHands = on);
+            Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, width - 64f, ButtonHeight);
+
+            Label(panel, "SCENARIOS", 32f, 216f);
+            var scenarios = Scenarios.All;
+            const int columns = 2;
+            var buttonWidth = (width - 64f - Gap) / columns;
+            for (var i = 0; i < scenarios.Count; i++)
+            {
+                var scenario = scenarios[i];
+                var button = Button(panel, scenario.Name, CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () => StartScenario(scenario));
+                Ui.Place((RectTransform)button.transform, 32f + i % columns * (buttonWidth + Gap), 256f + i / columns * (48f + 8f), buttonWidth, 48f);
+                OnHover(button.gameObject, () => _scenarioText.text = scenario.Description);
+            }
+
+            var rows = (scenarios.Count + columns - 1) / columns;
+            var descriptionTop = 256f + rows * (48f + 8f) + Gap;
+            _scenarioText = Ui.Text("Description", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.TopLeft,
+                "Hover over a scenario to read what it sets up; click it to start it with the names on the left.");
+            _scenarioText.textWrappingMode = TextWrappingModes.Normal;
+            _scenarioText.overflowMode = TextOverflowModes.Truncate;
+            Ui.Place(_scenarioText.rectTransform, 32f, descriptionTop, width - 64f, panel.rect.height - descriptionTop - 24f);
+        }
+
+        /// <summary>Highlights the chosen player count and shows a name field per seat in play.</summary>
+        private void ShowPlayerCount()
+        {
+            for (var i = 0; i < _countButtons.Count; i++)
+            {
+                var chosen = i + CoreInfo.MinPlayers == _playerCount;
+                _countButtons[i].color = chosen ? CardPalette.Accent : CardPalette.SurfaceRaised;
+                _countButtons[i].GetComponentInChildren<TMP_Text>().color = chosen ? CardPalette.Background : CardPalette.Text;
+            }
+            for (var seat = 0; seat < _nameRows.Count; seat++) _nameRows[seat].SetActive(seat < _playerCount);
+        }
+
+        private void StartGame()
+        {
+            // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
+            if (!DeveloperTools.Available)
+            {
+                GameLaunch.StartGame(new GameSetup(_playerCount, _names));
+                return;
+            }
+
+            ulong? seed = null;
+            if (_fixedSeed)
+            {
+                // Only an empty seed field fails to parse.
+                if (!ulong.TryParse(_seed, out var parsed))
+                {
+                    _seedField.Select();
+                    return;
+                }
+                seed = parsed;
+            }
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay));
+        }
+
+        private void StartScenario(Scenario scenario) => GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay));
+
+        private RectTransform Panel(string name, float x, float y, float width, float height)
+        {
+            var panel = Ui.Panel(name, root, CardPalette.Surface, roundedSprite);
+            Ui.Place(panel.rectTransform, x, y, width, height);
+            return panel.rectTransform;
+        }
+
+        private void Label(RectTransform parent, string text, float x, float y)
+        {
+            var label = Ui.Text(text, parent, boldFont, 22f, CardPalette.TextMuted, TextAlignmentOptions.Left, text);
+            label.characterSpacing = 6f;
+            Ui.Place(label.rectTransform, x, y, parent.rect.width - 2f * x, 30f);
+        }
+
+        private Button Button(RectTransform parent, string label, Color colour, Color labelColour, TMP_FontAsset font,
+            UnityEngine.Events.UnityAction clicked) =>
+            Ui.Button(label, parent, font, 22f, label, colour, labelColour, roundedSprite, clicked);
+
+        /// <summary>A checkbox with a label; <paramref name="changed"/> runs when it is switched.</summary>
+        private RectTransform Toggle(RectTransform parent, string label, bool on, System.Action<bool> changed)
+        {
+            var rect = Ui.Rect(label, parent);
+            var box = Ui.Panel("Box", rect, CardPalette.SurfaceRaised, roundedSprite);
+            box.raycastTarget = true;
+            Ui.Place(box.rectTransform, 0f, (ButtonHeight - 36f) / 2f, 36f, 36f);
+            var check = Ui.Panel("Check", box.transform, CardPalette.Accent, roundedSprite);
+            Ui.Stretch(check.rectTransform, 7f, 7f, 7f, 7f);
+            var text = Ui.Text("Label", rect, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Left, label);
+            Ui.Stretch(text.rectTransform, 50f, 0f, 0f, 0f);
+
+            var toggle = rect.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = box;
+            toggle.graphic = check;
+            toggle.isOn = on;
+            toggle.onValueChanged.AddListener(value => changed(value));
+            return rect;
+        }
+
+        /// <summary>A text field over <paramref name="parent"/> showing <paramref name="placeholder"/> while empty.</summary>
+        private TMP_InputField InputField(RectTransform parent, string placeholder, string value, TMP_InputField.ContentType contentType)
+        {
+            var background = Ui.Panel("Field", parent, CardPalette.SurfaceRaised, roundedSprite);
+            background.raycastTarget = true;
+            var area = Ui.Stretch(Ui.Rect("Text Area", background.transform, typeof(RectMask2D)), 16f, 6f, 16f, 6f);
+
+            var hint = Ui.Text("Placeholder", area, bodyFont, 24f, CardPalette.TextMuted, TextAlignmentOptions.Left, placeholder);
+            hint.fontStyle = FontStyles.Italic;
+            Ui.Stretch(hint.rectTransform);
+            var text = Ui.Text("Text", area, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Left);
+            Ui.Stretch(text.rectTransform);
+
+            var field = background.gameObject.AddComponent<TMP_InputField>();
+            field.targetGraphic = background;
+            field.textViewport = area;
+            field.textComponent = text;
+            field.placeholder = hint;
+            field.fontAsset = bodyFont;
+            field.pointSize = 24f;
+            field.caretColor = CardPalette.Accent;
+            field.customCaretColor = true;
+            field.selectionColor = CardPalette.WithAlpha(CardPalette.Accent, 0.35f);
+            field.contentType = contentType;
+            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.text = value ?? "";
+            return field;
+        }
+
+        private static void OnHover(GameObject target, System.Action entered)
+        {
+            var trigger = target.AddComponent<EventTrigger>();
+            var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            entry.callback.AddListener(_ => entered());
+            trigger.triggers.Add(entry);
+        }
+    }
+}

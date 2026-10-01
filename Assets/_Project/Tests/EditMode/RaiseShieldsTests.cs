@@ -161,6 +161,20 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void AShieldDecision_NamesWhoRaisedEachShieldOfTheChain()
+        {
+            var game = Ready(new[] { Bounty, RaiseShields }, new[] { Money5, RaiseShields, RaiseShields });
+            GameAssert.Accepted(game, PlayBounty(game, P1));
+            Assert.IsEmpty(((ShieldDecision)game.PendingDecision).ShieldsRaisedBy);
+
+            GameAssert.Accepted(game, Raise(game, P1));
+            GameAssert.Accepted(game, Raise(game, P0));
+            GameAssert.Accepted(game, Raise(game, P1));
+
+            CollectionAssert.AreEqual(new[] { P1, P0, P1 }, ((ShieldDecision)game.PendingDecision).ShieldsRaisedBy);
+        }
+
+        [Test]
         public void ARestoredAction_TakesEffect_WhenTheTargetDeclinesToAnswerAgain()
         {
             var game = Ready(new[] { Bounty, RaiseShields }, new[] { Money5, RaiseShields });

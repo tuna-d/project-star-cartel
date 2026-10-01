@@ -154,6 +154,147 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
+        /// What the player a decision waits on may do now (ADR-0001), so the UI, the AI and the simulation offer only moves
+        /// <see cref="Execute"/> accepts. Every command it lists is accepted; a payment or discard accepts any valid choice
+        /// of the cards it names. Nothing once the game is over.
+        /// </summary>
+        public LegalMoves LegalMoves()
+        {
+            if (Winner != null) return GameCore.LegalMoves.None;
+            var player = PendingDecision?.Player ?? ActivePlayer;
+            switch (PendingDecision)
+            {
+                case DiscardDecision discard:
+                    return GameCore.LegalMoves.OfDiscard(player, new DiscardChoice(_hands[player.Index].ToArray(), discard.Count));
+                case PaymentDecision payment:
+                    return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount));
+                case PlacementDecision placement:
+                    return GameCore.LegalMoves.OfPlacements(player,
+                        placement.Cards.Select(c => new PlanetPlacement(c, SystemsFor(c.Definition).ToArray())).ToArray());
+                case ShieldDecision _:
+                    // On their own turn a Raise Shields uses one of the player's plays.
+                    var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
+                        ? _hands[player.Index].Where(c => c.Definition.ActionType == ActionType.RaiseShields)
+                            .Select(c => (c, (Command)new PlayRaiseShields(player, c.InstanceId))).ToArray()
+                        : new (Card, Command)[0];
+                    return GameCore.LegalMoves.OfCommands(player, raiseShieldsPlays, new Command[] { new DeclineShields(player) });
+                default:
+                    return GameCore.LegalMoves.OfCommands(player, CardPlays(player), TableMoves(player));
+            }
+        }
+
+        private static readonly StarSystemId[] AllSystems = StarSystems.All.Select(s => s.Id).ToArray();
+
+        private static IEnumerable<StarSystemId> SystemsFor(CardDefinition planet) => AllSystems.Where(planet.FitsIn);
+
+        /// <summary>Ending the turn, and moving each Wildcard Planet on the player's table to each other Star System it fits.</summary>
+        private List<Command> TableMoves(PlayerId player)
+        {
+            var moves = new List<Command> { new EndTurn(player) };
+            foreach (var group in _tables[player.Index].Snapshot())
+                foreach (var card in group.Cards.Where(c => c.Definition.IsWildcardPlanet))
+                    moves.AddRange(SystemsFor(card.Definition).Where(s => s != group.System)
+                        .Select(s => new MovePlanet(player, card.InstanceId, s)));
+            return moves;
+        }
+
+        /// <summary>Every play of every card in the player's hand, while they have plays left this turn.</summary>
+        private List<(Card, Command)> CardPlays(PlayerId player)
+        {
+            var plays = new List<(Card, Command)>();
+            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return plays;
+            foreach (var card in _hands[player.Index])
+            {
+                if (card.Definition.CanBePlayedAsCash) plays.Add((card, new PlayToVault(player, card.InstanceId)));
+                plays.AddRange(PlaysForEffect(player, card).Select(play => (card, play)));
+            }
+            return plays;
+        }
+
+        /// <summary>The plays of a card other than putting it in the Vault.</summary>
+        private IEnumerable<Command> PlaysForEffect(PlayerId player, Card card)
+        {
+            var id = card.InstanceId;
+            var definition = card.Definition;
+            var table = _tables[player.Index];
+            var opponents = OpponentsInSeatOrder(player).ToArray();
+            if (definition.IsPlanet) return SystemsFor(definition).Select(s => new PlacePlanet(player, id, s));
+            switch (definition.Kind)
+            {
+                case CardKind.RegionalTaxLevy:
+                    return TaxLevies(player, card, definition.Systems, new PlayerId?[] { null });
+                case CardKind.UniversalTaxLevy:
+                    return TaxLevies(player, card, AllSystems, opponents.Select(p => (PlayerId?)p));
+            }
+
+            var opponentsMovablePlanets = opponents.SelectMany(MovablePlanets);
+            switch (definition.ActionType)
+            {
+                case ActionType.WarpJump:
+                case ActionType.GalacticGala:
+                    return new[] { new PlayAction(player, id) };
+                case ActionType.Bounty:
+                    return opponents.Select(p => new PlayAction(player, id, p));
+                case ActionType.SpySatellite:
+                    return opponentsMovablePlanets.Select(planet => new PlaySpySatellite(player, id, planet.InstanceId));
+                case ActionType.PlanetSwap:
+                    return MovablePlanets(player).SelectMany(given =>
+                        opponentsMovablePlanets.Select(taken => new PlayPlanetSwap(player, id, given.InstanceId, taken.InstanceId)));
+                case ActionType.SystemInvasion:
+                    // Naming any Planet of a Complete System takes all of it.
+                    return opponents.SelectMany(p => _tables[p.Index].Snapshot()).Where(g => g.IsComplete)
+                        .SelectMany(g => g.Cards).Select(planet => new PlaySystemInvasion(player, id, planet.InstanceId));
+                case ActionType.SpaceStation:
+                case ActionType.OrbitalColony:
+                    return AllSystems.Where(s => table.CanPlaceAddOn(card, s)).Select(s => new PlaceAddOn(player, id, s));
+                default:
+                    // Double Tax goes with a Tax Levy, Raise Shields answers an action.
+                    return new Command[0];
+            }
+        }
+
+        /// <summary>
+        /// A Tax Levy for each Star System the player has Tax in and each target, with as many Double Taxes from the hand
+        /// as the plays left allow (none, one, two ...). Double Taxes are alike, so each count names the first ones in hand.
+        /// </summary>
+        private IEnumerable<Command> TaxLevies(PlayerId player, Card levy, IEnumerable<StarSystemId> systems, IEnumerable<PlayerId?> targets)
+        {
+            var doubleTaxes = _hands[player.Index].Where(c => c.Definition.ActionType == ActionType.DoubleTax).Select(c => c.InstanceId).ToArray();
+            var maxDoubleTaxes = Math.Min(doubleTaxes.Length, CoreInfo.MaxPlaysPerTurn - _playsThisTurn - 1);
+            return from system in systems.Where(s => _tables[player.Index].Tax(s) > 0)
+                from target in targets
+                from count in Enumerable.Range(0, maxDoubleTaxes + 1)
+                select new PlayTaxLevy(player, levy.InstanceId, system, target, doubleTaxes.Take(count).ToArray());
+        }
+
+        /// <summary>The Planets on the player's table outside Complete Systems, which Spy Satellite and Planet Swap can move.</summary>
+        private IEnumerable<Card> MovablePlanets(PlayerId player) =>
+            _tables[player.Index].Cards.Where(c => !_tables[player.Index].IsInCompleteSystem(c));
+
+        /// <summary>
+        /// A copy of the game in its current state that plays on independently, drawing randomness from
+        /// <paramref name="random"/>. For the test that tries every legal move.
+        /// </summary>
+        internal Game Copy(IRandom random) => new Game(this, random);
+
+        private Game(Game original, IRandom random)
+        {
+            _random = random ?? throw new ArgumentNullException(nameof(random));
+            foreach (var hand in original._hands) _hands.Add(new List<Card>(hand));
+            foreach (var vault in original._vaults) _vaults.Add(new List<Card>(vault));
+            foreach (var table in original._tables) _tables.Add(table.Copy());
+            _drawPile.AddRange(original._drawPile);
+            _discardPile.AddRange(original._discardPile);
+            _playsThisTurn = original._playsThisTurn;
+            foreach (var action in original._actionsToResolve) _actionsToResolve.Enqueue(action);
+            _planetsToPlace.AddRange(original._planetsToPlace);
+            ActivePlayer = original.ActivePlayer;
+            PendingDecision = original.PendingDecision;
+            Winner = original.Winner;
+            InitialEvents = original.InitialEvents;
+        }
+
+        /// <summary>
         /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons
         /// included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
         /// </summary>
@@ -355,8 +496,7 @@ namespace StarCartel.GameCore
 
             foreach (var card in doubleTaxes.Prepend(levy)) PlayToDiscardPile(command.Player, card);
 
-            var amount = tax;
-            foreach (var _ in doubleTaxes) amount *= 2;
+            var amount = PlayTaxLevy.Amount(tax, doubleTaxes.Count);
             foreach (var payer in payers)
                 _actionsToResolve.Enqueue(TargetedAction.Demand(command.Player, payer, levy, amount, doubleTaxes));
 
@@ -395,7 +535,7 @@ namespace StarCartel.GameCore
                 if (chosen.Contains(card)) return GameResult.Reject($"Card {id} was chosen more than once.");
                 chosen.Add(card);
             }
-            if (chosen.Sum(c => c.Definition.CashValue) < decision.Amount && chosen.Count < payable.Count)
+            if (!new PaymentChoice(payable, decision.Amount).Accepts(chosen))
                 return GameResult.Reject($"Pay at least {decision.Amount}◆, or everything you can pay with.");
 
             // Orbital Colonies leave the table first, then Space Stations, then Planets, so no chosen add-on is reported

@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+
+namespace StarCartel.Interaction
+{
+    /// <summary>The English line the notification strip shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
+    public static class Notifications
+    {
+        /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
+        public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names)
+        {
+            string Name(PlayerId player) => names[player.Index];
+
+            switch (gameEvent)
+            {
+                case CardsDealt dealt:
+                    return $"{Name(dealt.Player)} was dealt {Cards(dealt.Count)}.";
+                case TurnStarted started:
+                    return $"{Name(started.Player)}'s turn.";
+                case CardsDrawn drawn:
+                    return $"{Name(drawn.Player)} drew {Cards(drawn.Count)}.";
+                case DrawPileReshuffled reshuffled:
+                    return $"The discard pile was shuffled into a new draw pile of {Cards(reshuffled.CardCount)}.";
+                case DiscardRequired required:
+                    return $"{Name(required.Player)} must discard {Cards(required.Count)}.";
+                case CardsDiscarded discarded:
+                    return $"{Name(discarded.Player)} discarded {List(discarded.Cards)}.";
+                case TurnEnded ended:
+                    return $"{Name(ended.Player)} ended their turn.";
+                case CardPlayedToVault toVault:
+                    return toVault.Card.Definition.Kind == CardKind.Money
+                        ? $"{Name(toVault.Player)} put {CardName(toVault.Card)} in their Vault."
+                        : $"{Name(toVault.Player)} put {CardName(toVault.Card)} in their Vault as {Crystals.Format(toVault.Card.Definition.CashValue)}.";
+                case ActionPlayed action:
+                    return $"{Name(action.Player)} played {CardName(action.Card)}.";
+                case TaxLevied levy:
+                    var doubles = levy.DoubleTaxes.Count == 0 ? ""
+                        : levy.DoubleTaxes.Count == 1 ? " and 1 Double Tax" : $" and {levy.DoubleTaxes.Count} Double Taxes";
+                    return $"{Name(levy.Player)} levied {Crystals.Format(levy.Amount)} of {System(levy.System)} Tax with {CardName(levy.Levy)}{doubles}.";
+                case PaymentRequired required:
+                    return $"{Name(required.Payer)} owes {Name(required.Creditor)} {Crystals.Format(required.Amount)}.";
+                case PaymentMade payment when payment.Cards.Count == 0:
+                    return $"{Name(payment.Payer)} had nothing to pay {Name(payment.Creditor)} with.";
+                case PaymentMade payment:
+                    var total = payment.Cards.Sum(c => c.Definition.CashValue);
+                    return $"{Name(payment.Payer)} paid {Name(payment.Creditor)} {Crystals.Format(total)} with {List(payment.Cards)}.";
+                case ShieldDecisionRequired shield:
+                    return $"{Name(shield.Player)} may raise shields {ShieldAim(shield.Player, shield.Action, names)}.";
+                case ShieldsRaised shields:
+                    return $"{Name(shields.Player)} raised shields {ShieldAim(shields.Player, shields.Action, names)}.";
+                case ActionAccepted accepted:
+                    return $"{Name(accepted.Action.Player)}'s {CardName(accepted.Action.Card)} against {Name(accepted.Action.Target)} goes through.";
+                case ActionCancelled cancelled:
+                    return $"{Name(cancelled.Action.Player)}'s {CardName(cancelled.Action.Card)} against {Name(cancelled.Action.Target)} was cancelled.";
+                case PlacementRequired placement:
+                    var planets = placement.Cards.Count == 1 ? "1 received Planet" : $"{placement.Cards.Count} received Planets";
+                    return $"{Name(placement.Player)} must choose a Star System for {planets}.";
+                case PlanetStolen stolen:
+                    return $"{Name(stolen.Player)} stole {CardName(stolen.Card)} from {Name(stolen.Victim)}'s {System(stolen.System)}.";
+                case PlanetsSwapped swapped:
+                    return $"{Name(swapped.Player)} swapped their {PlanetName(swapped.Given.Definition)} for " +
+                           $"{Name(swapped.Opponent)}'s {PlanetName(swapped.Taken.Definition)}.";
+                case SystemInvaded invaded:
+                    return $"{Name(invaded.Player)} invaded {Name(invaded.Victim)}'s Complete System {System(invaded.Group.System)}.";
+                case PlanetPlaced placed:
+                    return $"{Name(placed.Player)} placed {CardName(placed.Card)} in {System(placed.System)}.";
+                case PlanetMoved moved:
+                    return $"{Name(moved.Player)} moved {CardName(moved.Card)} from {System(moved.From)} to {System(moved.To)}.";
+                case AddOnPlaced addOn:
+                    return $"{Name(addOn.Player)} placed {CardName(addOn.Card)} on {System(addOn.System)}.";
+                case AddOnsMovedToVault addOns:
+                    return $"{Name(addOns.Player)}'s {List(addOns.Cards)} on {System(addOns.System)} moved to their Vault.";
+                case GameWon won:
+                    return $"{Name(won.Winner)} wins!";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>What <paramref name="player"/>'s Raise Shields is for: against the action as its target, or to restore it as its player.</summary>
+        private static string ShieldAim(PlayerId player, TargetedAction action, IReadOnlyList<string> names) =>
+            player == action.Target
+                ? $"against {names[action.Player.Index]}'s {CardName(action.Card)}"
+                : $"to restore their {CardName(action.Card)}";
+
+        /// <summary>A card as a sentence names it: "3 Cr", "a Draco Planet", "Bounty".</summary>
+        internal static string CardName(Card card)
+        {
+            var definition = card.Definition;
+            if (definition.IsPlanet) return "a " + PlanetName(definition);
+            switch (definition.Kind)
+            {
+                case CardKind.Money: return Crystals.Format(definition.CashValue);
+                case CardKind.RegionalTaxLevy: return "Regional Tax Levy";
+                case CardKind.UniversalTaxLevy: return "Universal Tax Levy";
+            }
+            switch (definition.ActionType)
+            {
+                case ActionType.SystemInvasion: return "System Invasion";
+                case ActionType.SpySatellite: return "Spy Satellite";
+                case ActionType.PlanetSwap: return "Planet Swap";
+                case ActionType.Bounty: return "Bounty";
+                case ActionType.GalacticGala: return "Galactic Gala";
+                case ActionType.DoubleTax: return "Double Tax";
+                case ActionType.SpaceStation: return "Space Station";
+                case ActionType.OrbitalColony: return "Orbital Colony";
+                case ActionType.RaiseShields: return "Raise Shields";
+                case ActionType.WarpJump: return "Warp Jump";
+                default: return definition.ActionType.ToString();
+            }
+        }
+
+        /// <summary>A Planet without an article: "Draco Planet", "Phoenix / Orion Dual Planet", "Rogue Planet".</summary>
+        internal static string PlanetName(CardDefinition planet)
+        {
+            switch (planet.Kind)
+            {
+                case CardKind.DualPlanet: return $"{System(planet.Systems[0])} / {System(planet.Systems[1])} Dual Planet";
+                case CardKind.RoguePlanet: return "Rogue Planet";
+                default: return $"{System(planet.Systems[0])} Planet";
+            }
+        }
+
+        /// <summary>Cards named one after another: "Bounty", "Bounty and 3 Cr", "Bounty, 1 Cr and 3 Cr".</summary>
+        private static string List(IReadOnlyList<Card> cards)
+        {
+            var names = cards.Select(CardName).ToList();
+            return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[names.Count - 1]}";
+        }
+
+        private static string System(StarSystemId id) => StarSystems.Get(id).Name;
+
+        private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
+    }
+}

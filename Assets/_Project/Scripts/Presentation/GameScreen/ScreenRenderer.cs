@@ -1,0 +1,777 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
+    /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
+    /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
+    /// confirming a play, discarding, paying or placing received Planets, or the shield prompt, or once the game is won
+    /// the winner screen; or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules
+    /// and reports clicks through its events. While auto-play is on, a badge over everything says so. The areas are laid
+    /// out by Star Cartel → Build Game Scene.
+    /// </summary>
+    public sealed class ScreenRenderer : MonoBehaviour
+    {
+        private const float CardWidth = 200f;
+        private const float CardHeight = 280f;
+        private const float TableCardScale = 0.5f;
+        private const float ChipWidth = 176f;
+        private const float ChipHeight = 56f;
+        private const float Gap = 12f;
+        private const float Raised = 28f;
+        private const float MenuWidth = 300f;
+        private const float ButtonHeight = 52f;
+        private const float BarHeight = 68f;
+        private const float BarBottom = 350f;
+
+        /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
+        private const float LowBarBottom = 140f;
+
+        [Header("Cards")]
+        [SerializeField] private CardView cardPrefab;
+        [SerializeField] private CardVisualLibrary library;
+
+        [Header("Style")]
+        [SerializeField] private TMP_FontAsset headingFont;
+        [SerializeField] private TMP_FontAsset bodyFont;
+        [SerializeField] private TMP_FontAsset boldFont;
+        [SerializeField] private Sprite roundedSprite;
+
+        [Header("Areas")]
+        [SerializeField] private RectTransform opponentsArea;
+        [SerializeField] private RectTransform tableArea;
+        [SerializeField] private RectTransform vaultArea;
+        [SerializeField] private RectTransform handArea;
+
+        [Header("Middle")]
+        [SerializeField] private TMP_Text turnText;
+        [SerializeField] private TMP_Text playsText;
+        [SerializeField] private TMP_Text pilesText;
+        [SerializeField] private TMP_Text promptText;
+        [SerializeField] private TMP_Text rejectionText;
+        [SerializeField] private Button endTurnButton;
+
+        [Header("Over the table")]
+        [SerializeField] private RectTransform overlayArea;
+        [SerializeField] private CardZoom zoom;
+
+        [Tooltip("Covers the whole screen while the Handoff Screen hides the game.")]
+        [SerializeField] private RectTransform handoffArea;
+
+        /// <summary>A selectable card was clicked, by instance id.</summary>
+        public event Action<int> CardClicked;
+
+        /// <summary>An entry of the play menu was clicked, by index.</summary>
+        public event Action<int> PlayChosen;
+
+        public event Action<StarSystemId> SystemChosen;
+
+        /// <summary>A player was chosen as the target of the play being made.</summary>
+        public event Action<PlayerId> PlayerChosen;
+
+        public event Action Confirmed;
+        public event Action Cancelled;
+
+        /// <summary>The player to answer an action raised no shields.</summary>
+        public event Action ActionAccepted;
+
+        /// <summary>The player to answer an action played a Raise Shields.</summary>
+        public event Action ShieldsRaised;
+
+        /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
+        public event Action HandoffConfirmed;
+
+        /// <summary>An opponent's panel was clicked while they were not a player to choose: their Table is to be enlarged.</summary>
+        public event Action<PlayerId> PlayerInspected;
+
+        /// <summary>The enlarged Table was closed.</summary>
+        public event Action InspectionClosed;
+
+        /// <summary>"Play again" was clicked on the winner screen.</summary>
+        public event Action PlayAgainChosen;
+
+        /// <summary>"Main menu" was clicked on the winner screen.</summary>
+        public event Action MainMenuChosen;
+
+        private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
+
+
+        /// <summary>Every card drawn face up on the screen, by instance id.</summary>
+        private readonly Dictionary<int, CardView> _cards = new Dictionary<int, CardView>();
+
+        private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
+        private PlayerId _viewer;
+
+        /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
+        public void Render(ScreenModel screen, bool autoPlaying)
+        {
+            zoom.EndHover();
+            Ui.Clear(handoffArea);
+            if (screen.ShowsHandoffScreen) ShowHandoff(screen);
+            else ShowGame(screen);
+            if (autoPlaying) ShowAutoPlayBadge();
+        }
+
+        private void ShowGame(ScreenModel screen)
+        {
+            var view = screen.View;
+            if (view == null) return;
+
+            _viewer = screen.Viewer;
+            _cards.Clear();
+            ShowMiddle(screen, view);
+            ShowOpponents(screen, view);
+            ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
+            ShowVault(screen, view, screen.Viewer);
+            ShowHand(screen, view);
+            ShowOverlay(screen);
+        }
+
+        /// <summary>A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.</summary>
+        private void ShowAutoPlayBadge()
+        {
+            const float width = 300f;
+            var badge = Ui.Panel("Auto-play", handoffArea, CardPalette.Accent, roundedSprite);
+            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f, 2f, width, 30f);
+            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center,
+                "AUTO-PLAY ON · A TO STOP");
+            label.raycastTarget = false;
+            Ui.Stretch(label.rectTransform);
+        }
+
+        /// <summary>
+        /// The Handoff Screen: the previous player's hand, Table and Vault are taken down and an opaque panel covering
+        /// everything names the player to take the screen, with the button they confirm on.
+        /// </summary>
+        private void ShowHandoff(ScreenModel screen)
+        {
+            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea }) Ui.Clear(area);
+            _cards.Clear();
+            _handCards.Clear();
+            _opponentPanels.Clear();
+
+            var panel = Ui.Panel("Handoff", handoffArea, CardPalette.Background);
+            panel.raycastTarget = true;
+            Ui.Stretch(panel.rectTransform);
+
+            var name = screen.NameOf(screen.Viewer);
+            var width = handoffArea.rect.width;
+            var top = handoffArea.rect.height / 2f - 170f;
+            var heading = Ui.Text("Heading", panel.transform, boldFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center, "PASS THE SCREEN TO");
+            heading.characterSpacing = 8f;
+            Ui.Place(heading.rectTransform, 0f, top, width, 36f);
+            var title = Ui.Text("Name", panel.transform, headingFont, 72f, CardPalette.Accent, TextAlignmentOptions.Center, name.ToUpperInvariant());
+            Ui.Place(title.rectTransform, 0f, top + 48f, width, 96f);
+            var note = Ui.Text("Note", panel.transform, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center,
+                $"Only {name} should look at the screen now.");
+            Ui.Place(note.rectTransform, 0f, top + 156f, width, 32f);
+
+            const float buttonWidth = 360f;
+            var button = Ui.Button("Confirm", panel.transform, headingFont, 22f, $"I'M {name.ToUpperInvariant()}",
+                CardPalette.Accent, CardPalette.Background, roundedSprite, () => HandoffConfirmed?.Invoke());
+            Ui.Place((RectTransform)button.transform, (width - buttonWidth) / 2f, top + 236f, buttonWidth, 64f);
+        }
+
+        private void ShowMiddle(ScreenModel screen, PlayerView view)
+        {
+            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
+            playsText.text = $"Plays left {view.PlaysLeft}";
+            pilesText.text = $"Draw pile {view.DrawPileSize}\nDiscard pile {view.DiscardPileSize}";
+            promptText.text = screen.Prompt;
+            rejectionText.text = screen.Rejection ?? "";
+            endTurnButton.interactable = screen.CanEndTurn;
+        }
+
+        /// <summary>
+        /// One compact panel per opponent, in turn order from the viewer. Clicking one chooses them as the target of the
+        /// play being made when they are one to choose, and enlarges their Table otherwise. The panels holding cards to
+        /// choose are highlighted.
+        /// </summary>
+        private void ShowOpponents(ScreenModel screen, PlayerView view)
+        {
+            Ui.Clear(opponentsArea);
+            _opponentPanels.Clear();
+            var count = view.Tables.Count;
+            var opponents = Enumerable.Range(1, count - 1).Select(i => new PlayerId((screen.Viewer.Index + i) % count)).ToList();
+            var width = (opponentsArea.rect.width - Gap * (opponents.Count - 1)) / opponents.Count;
+            var height = opponentsArea.rect.height;
+
+            for (var i = 0; i < opponents.Count; i++)
+            {
+                var player = opponents[i];
+                var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
+                Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
+                _opponentPanels[player] = panel.rectTransform;
+                var holdsTargets = screen.HighlightedCards.Count > 0 && TableCards(view.Tables[player]).Any(c => screen.HighlightedCards.Contains(c.InstanceId));
+                if (screen.SelectablePlayers.Contains(player))
+                {
+                    Highlight(panel.gameObject, 4f, CardPalette.Accent);
+                    Clickable(panel, () => PlayerChosen?.Invoke(player));
+                }
+                else
+                {
+                    if (screen.SelectablePlayers.Count > 0 || (screen.HighlightedCards.Count > 0 && !holdsTargets)) Dim(panel.gameObject);
+                    else if (holdsTargets) Highlight(panel.gameObject, 4f, CardPalette.Accent);
+                    else if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, CardPalette.Accent);
+                    Clickable(panel, () => PlayerInspected?.Invoke(player));
+                }
+
+                var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
+                name.fontStyle = FontStyles.UpperCase;
+                Ui.Place(name.rectTransform, 16f, 10f, width - 32f, 30f);
+                var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
+                    $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
+                Ui.Place(stats.rectTransform, 16f, 42f, width - 32f, 26f);
+
+                var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
+                var groups = view.Tables[player];
+                for (var g = 0; g < groups.Count; g++)
+                {
+                    var chip = GroupChip(panel.transform, groups[g], view.Tax(player, groups[g].System));
+                    Ui.Place(chip, 16f + g % perRow * (ChipWidth + 8f), 78f + g / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
+                }
+            }
+        }
+
+        /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>
+        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax)
+        {
+            var system = StarSystems.Get(group.System);
+            var chip = Ui.Panel(system.Name, parent, CardPalette.SurfaceRaised, roundedSprite);
+            if (group.IsComplete) Highlight(chip.gameObject, 2f, CardPalette.Accent);
+
+            var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
+            Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
+
+            var name = Ui.Text("System", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left, system.Name);
+            name.fontStyle = FontStyles.UpperCase;
+            Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
+
+            var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
+            var colour = group.IsComplete ? CardPalette.Accent : CardPalette.Text;
+            var detail = Ui.Text("Detail", chip.transform, bodyFont, 17f, colour, TextAlignmentOptions.Left,
+                $"{group.Cards.Count}/{system.Size}  Tax {Crystals.Format(tax)}{addOns}");
+            Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
+            return chip.rectTransform;
+        }
+
+        /// <summary>
+        /// A player's Planet Groups side by side: a chip above the Planets and add-ons, stacked. The cards that can be
+        /// clicked are: on the viewer's Table, Wildcard Planets that can move and the cards to pay with; on any Table,
+        /// the cards to choose as the target of a play, which are outlined while the others are dimmed. On the viewer's
+        /// Table the chips of the Star Systems to choose from are clickable too.
+        /// </summary>
+        private void ShowTable(RectTransform area, string title, ScreenModel screen, PlayerView view, PlayerId owner)
+        {
+            Ui.Clear(area);
+            AreaLabel(area, title.ToUpperInvariant());
+
+            var own = owner == screen.Viewer;
+            var groups = view.Tables[owner];
+            var cardWidth = CardWidth * TableCardScale;
+            var cardHeight = CardHeight * TableCardScale;
+            var columnWidth = ChipWidth + Gap;
+            for (var g = 0; g < groups.Count; g++)
+            {
+                var group = groups[g];
+                var x = g * columnWidth;
+                var chip = GroupChip(area, group, view.Tax(owner, group.System));
+                Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
+                if (own && screen.SelectableSystems.Contains(group.System))
+                {
+                    var system = group.System;
+                    Highlight(chip.gameObject, 3f, CardPalette.Accent);
+                    Clickable(chip.GetComponent<Image>(), () => SystemChosen?.Invoke(system));
+                }
+                else if (own && screen.SelectableSystems.Count > 0)
+                {
+                    Dim(chip.gameObject);
+                }
+
+                var cards = TableCards(new[] { group }).ToList();
+                var room = area.rect.height - 32f - ChipHeight - 8f - cardHeight;
+                var step = cards.Count > 1 ? Mathf.Min(44f, room / (cards.Count - 1)) : 0f;
+                for (var c = 0; c < cards.Count; c++)
+                {
+                    var id = cards[c].InstanceId;
+                    var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
+                        TableCardScale, ClickFor(screen, cards[c]));
+                    if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
+                    else if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                    else if (own) MarkForPayment(screen, card, cards[c]);
+                }
+            }
+        }
+
+        /// <summary>The Planets and add-ons of <paramref name="groups"/>, each group's Planets before its add-ons.</summary>
+        private static IEnumerable<Card> TableCards(IEnumerable<PlanetGroup> groups) =>
+            groups.SelectMany(g => g.Cards.Concat(g.AddOns));
+
+        /// <summary>
+        /// The inspected opponent's Table, enlarged over the opponents' panels and the middle, with a button for each
+        /// other opponent's Table and one to close it. The viewer's own Table stays in view below.
+        /// </summary>
+        private void ShowInspectedTable(ScreenModel screen)
+        {
+            if (!(screen.InspectedPlayer is PlayerId owner)) return;
+
+            var top = TopLeft(opponentsArea).y;
+            var bottom = TopLeft(tableArea).y - Gap;
+            var panel = Ui.Panel("Inspected table", overlayArea, CardPalette.Surface, roundedSprite);
+            panel.raycastTarget = true;
+            Highlight(panel.gameObject, 2f, CardPalette.Accent);
+            Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, opponentsArea.rect.width, bottom - top);
+
+            var width = opponentsArea.rect.width;
+            var close = SizedButton("CLOSE", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => InspectionClosed?.Invoke(), true);
+            close.transform.SetParent(panel.transform, false);
+            Ui.Place((RectTransform)close.transform, width - 150f - 12f, 12f, 150f, ButtonHeight);
+
+            var others = _opponentPanels.Keys.Where(p => p != owner).ToList();
+            for (var i = 0; i < others.Count; i++)
+            {
+                var other = others[i];
+                var button = SizedButton(screen.NameOf(other).ToUpperInvariant(), CardPalette.SurfaceRaised, CardPalette.Text, 170f,
+                    () => PlayerInspected?.Invoke(other), true);
+                button.transform.SetParent(panel.transform, false);
+                Ui.Place((RectTransform)button.transform, width - 150f - 12f - (i + 1) * (170f + Gap), 12f, 170f, ButtonHeight);
+            }
+
+            var table = Ui.Rect("Table", panel.transform);
+            Ui.Place(table, 20f, 16f, width - 40f, bottom - top - 24f);
+            ShowTable(table, $"{screen.NameOf(owner)}'s Table", screen, screen.View, owner);
+        }
+
+        /// <summary>Where <paramref name="area"/>'s top-left corner is in the overlay, measured right and down from the overlay's.</summary>
+        private Vector2 TopLeft(RectTransform area)
+        {
+            var corners = new Vector3[4];
+            area.GetWorldCorners(corners);
+            var corner = overlayArea.InverseTransformPoint(corners[1]);
+            return new Vector2(corner.x - overlayArea.rect.xMin, overlayArea.rect.yMax - corner.y);
+        }
+
+        private void ShowVault(ScreenModel screen, PlayerView view, PlayerId owner)
+        {
+            Ui.Clear(vaultArea);
+            var panel = Ui.Panel("Background", vaultArea, CardPalette.Surface, roundedSprite);
+            Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
+            AreaLabel(vaultArea, $"VAULT  {Crystals.Format(view.VaultValue(owner))}");
+
+            var cards = view.Vaults[owner];
+            var cardWidth = CardWidth * TableCardScale;
+            var room = vaultArea.rect.width - 32f - cardWidth;
+            var step = cards.Count > 1 ? Mathf.Min(cardWidth + 8f, room / (cards.Count - 1)) : 0f;
+            for (var c = 0; c < cards.Count; c++)
+            {
+                var card = AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, ClickFor(screen, cards[c]));
+                if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                else MarkForPayment(screen, card, cards[c]);
+            }
+        }
+
+        /// <summary>While paying, tags a card of the Vault or Table chosen to pay with, and dims one that cannot pay (a Rogue Planet).</summary>
+        private void MarkForPayment(ScreenModel screen, CardView view, Card card)
+        {
+            if (screen.Panel != DecisionPanel.Payment) return;
+            if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY");
+            else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
+        }
+
+        /// <summary>
+        /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed, except
+        /// while events play; the selected card is raised and outlined, the cards chosen to discard or the Double Taxes
+        /// added to a Tax Levy are raised and tagged.
+        /// </summary>
+        private void ShowHand(ScreenModel screen, PlayerView view)
+        {
+            Ui.Clear(handArea);
+            AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {view.Hand.Count}");
+
+            var hand = view.Hand;
+            var width = handArea.rect.width;
+            var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
+            var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
+            _handCards.Clear();
+            for (var i = 0; i < hand.Count; i++)
+            {
+                var id = hand[i].InstanceId;
+                var selected = screen.SelectedCard == id;
+                var chosen = screen.ChosenCards.Contains(id);
+                var y = selected || chosen ? 36f - Raised : 36f;
+                var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
+                _handCards[id] = (RectTransform)card.transform;
+                if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
+                else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
+                else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) Dim(card.gameObject);
+            }
+        }
+
+        /// <summary>Marks a card chosen to discard or pay with a tag across it, which the card's own frame colour cannot hide.</summary>
+        private void Tag(Transform card, string text)
+        {
+            var tag = Ui.Panel("Tag", card, CardPalette.Action, roundedSprite);
+            Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
+            var label = Ui.Text("Label", tag.transform, headingFont, 22f, CardPalette.Background, TextAlignmentOptions.Center, text);
+            Ui.Stretch(label.rectTransform);
+        }
+
+        /// <summary>What clicking <paramref name="card"/> does: report it when it is selectable, otherwise nothing.</summary>
+        private Action ClickFor(ScreenModel screen, Card card)
+        {
+            var id = card.InstanceId;
+            return screen.SelectableCards.Contains(id) ? () => CardClicked?.Invoke(id) : (Action)null;
+        }
+
+        /// <summary>A card that zooms on hover or right click and reports left clicks to <paramref name="clicked"/>, if any.</summary>
+        private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked)
+        {
+            var view = Instantiate(cardPrefab, parent, false);
+            view.name = card.ToString();
+            var rect = (RectTransform)view.transform;
+            Ui.Place(rect, x, y, CardWidth, CardHeight);
+            rect.localScale = new Vector3(scale, scale, 1f);
+            view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
+            view.gameObject.AddComponent<CardPointer>().Init(zoom, clicked);
+            _cards[card.InstanceId] = view;
+            return view;
+        }
+
+        /// <summary>The card drawn face up with instance id <paramref name="cardId"/> in the last render, or null.</summary>
+        public CardView FindCard(int cardId) => _cards.TryGetValue(cardId, out var card) ? card : null;
+
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s hand: the viewer's hand, or the opponent's panel.</summary>
+        public RectTransform HandOf(PlayerId player) => player == _viewer ? handArea : OpponentPanel(player);
+
+        /// <summary>Where cards arrive at for <paramref name="player"/>'s Vault: the viewer's Vault, or the opponent's panel.</summary>
+        public RectTransform VaultOf(PlayerId player) => player == _viewer ? vaultArea : OpponentPanel(player);
+
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or the opponent's panel.</summary>
+        public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : OpponentPanel(player);
+
+        /// <summary>The draw and discard piles' counts, where drawn cards come from and discarded cards go.</summary>
+        public RectTransform Piles => pilesText.rectTransform;
+
+        public RectTransform TurnText => turnText.rectTransform;
+
+        private RectTransform OpponentPanel(PlayerId player) =>
+            _opponentPanels.TryGetValue(player, out var panel) ? panel : opponentsArea;
+
+        /// <summary>A card face that only shows <paramref name="card"/>, centred on its pivot, for animations under <paramref name="parent"/>.</summary>
+        public RectTransform CreateGhost(Card card, Transform parent)
+        {
+            var view = Instantiate(cardPrefab, parent, false);
+            view.name = $"Ghost {card}";
+            view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
+            return Centred((RectTransform)view.transform);
+        }
+
+        /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
+        public RectTransform CreateCardBack(Transform parent)
+        {
+            var back = Ui.Panel("Card back", parent, CardPalette.SurfaceRaised, roundedSprite);
+            Highlight(back.gameObject, 4f, CardPalette.Accent);
+            var mark = Ui.Text("Mark", back.transform, headingFont, 44f, CardPalette.Accent, TextAlignmentOptions.Center, "SC");
+            Ui.Stretch(mark.rectTransform);
+            return Centred(back.rectTransform);
+        }
+
+        private static RectTransform Centred(RectTransform rect)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(CardWidth, CardHeight);
+            rect.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            return rect;
+        }
+
+        /// <summary>
+        /// The inspected opponent's Table, the play menu above the selected card, and the bar above the hand for the step
+        /// a play or decision is at.
+        /// </summary>
+        private void ShowOverlay(ScreenModel screen)
+        {
+            Ui.Clear(overlayArea);
+            ShowInspectedTable(screen);
+            if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
+                ShowPlayMenu(screen, card);
+
+            if (screen.Confirmation != null)
+            {
+                ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
+            }
+            else if (screen.Panel == DecisionPanel.Placement)
+            {
+                ShowPlacement(screen);
+            }
+            else if (screen.HighlightedCards.Count > 0)
+            {
+                ShowBar(screen.TargetText, CancelButton());
+            }
+            else if (screen.SelectableSystems.Count > 0)
+            {
+                var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
+                ShowBar("Choose a Star System", systems.Append(CancelButton()).ToArray());
+            }
+            else if (screen.SelectablePlayers.Count > 0)
+            {
+                var players = screen.SelectablePlayers.OrderBy(p => p.Index).Select(p => PlayerButton(screen, p));
+                ShowBar("Choose a player", players.Append(CancelButton()).ToArray());
+            }
+            else if (screen.Panel == DecisionPanel.Discard)
+            {
+                ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+            }
+            else if (screen.Panel == DecisionPanel.Payment)
+            {
+                ShowBar(screen.PanelText, LowBarBottom, Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm));
+            }
+            else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
+            {
+                ShowShieldPrompt(screen);
+            }
+
+            if (screen.WinnerScreen != null) ShowWinner(screen);
+        }
+
+        /// <summary>
+        /// The winner screen over the whole table: the winner's name, their Complete Systems side by side, each a chip
+        /// above its Planets and add-ons, and the buttons to play again or return to the main menu.
+        /// </summary>
+        private void ShowWinner(ScreenModel screen)
+        {
+            const float scale = 0.8f;
+            const float columnWidth = CardWidth * scale + 72f;
+            const float step = 56f;
+            var winner = screen.WinnerScreen;
+
+            var area = overlayArea.rect;
+            var panel = Ui.Panel("Winner", overlayArea, CardPalette.WithAlpha(CardPalette.Background, 0.94f));
+            panel.raycastTarget = true;
+            Ui.Stretch(panel.rectTransform);
+            var root = panel.rectTransform;
+
+            var heading = Ui.Text("Heading", root, boldFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center, "GAME OVER");
+            heading.characterSpacing = 8f;
+            Ui.Place(heading.rectTransform, 0f, 70f, area.width, 36f);
+            var title = Ui.Text("Title", root, headingFont, 72f, CardPalette.Accent, TextAlignmentOptions.Center, winner.Title.ToUpperInvariant());
+            Ui.Place(title.rectTransform, 0f, 112f, area.width, 96f);
+            var note = Ui.Text("Note", root, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center,
+                $"with {winner.CompleteSystems.Count} Complete Systems");
+            Ui.Place(note.rectTransform, 0f, 212f, area.width, 32f);
+
+            var systems = winner.CompleteSystems;
+            var left = (area.width - systems.Count * columnWidth + Gap) / 2f;
+            for (var g = 0; g < systems.Count; g++)
+            {
+                var group = systems[g];
+                var x = left + g * columnWidth;
+                var chip = GroupChip(root, group, screen.View.Tax(winner.Winner, group.System));
+                Ui.Place(chip, x + (columnWidth - Gap - ChipWidth) / 2f, 280f, ChipWidth, ChipHeight);
+
+                var cards = TableCards(new[] { group }).ToList();
+                for (var c = 0; c < cards.Count; c++)
+                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, 280f + ChipHeight + 12f + c * step, scale, null);
+            }
+
+            const float buttonWidth = 300f;
+            var playAgain = Ui.Button("PlayAgain", root, headingFont, 22f, "PLAY AGAIN", CardPalette.Accent, CardPalette.Background,
+                roundedSprite, () => PlayAgainChosen?.Invoke());
+            Ui.Place((RectTransform)playAgain.transform, area.width / 2f - buttonWidth - Gap, area.height - 150f, buttonWidth, 64f);
+            var mainMenu = Ui.Button("MainMenu", root, headingFont, 22f, "MAIN MENU", CardPalette.SurfaceRaised, CardPalette.Text,
+                roundedSprite, () => MainMenuChosen?.Invoke());
+            Ui.Place((RectTransform)mainMenu.transform, area.width / 2f + Gap, area.height - 150f, buttonWidth, 64f);
+        }
+
+        /// <summary>
+        /// The shield prompt above the hand: the action played, each Raise Shields of the chain so far, where the action
+        /// stands, and the buttons to raise shields (only while the viewer can) or accept.
+        /// </summary>
+        private void ShowShieldPrompt(ScreenModel screen)
+        {
+            const float width = 880f;
+            const float lineHeight = 32f;
+            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, CardPalette.Text) };
+            var prompt = screen.ShieldPrompt;
+            lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
+            lines.Add((prompt.Status, boldFont, prompt.ActionIsCancelled ? CardPalette.Action : CardPalette.Accent));
+
+            var height = 20f + lines.Count * lineHeight + Gap + ButtonHeight + 20f;
+            var area = overlayArea.rect;
+            var panel = Ui.Panel("Shield prompt", overlayArea, CardPalette.Surface, roundedSprite);
+            panel.raycastTarget = true;
+            Highlight(panel.gameObject, 2f, CardPalette.Accent);
+            Ui.Place(panel.rectTransform, (area.width - width) / 2f, area.height - BarBottom - height, width, height);
+
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var text = Ui.Text("Line", panel.transform, lines[i].Font, 24f, lines[i].Colour, TextAlignmentOptions.Left, lines[i].Text);
+                Ui.Place(text.rectTransform, 24f, 20f + i * lineHeight, width - 48f, lineHeight);
+            }
+
+            var buttons = new List<Button>();
+            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Action, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
+            buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
+            var x = width - 24f;
+            for (var i = buttons.Count - 1; i >= 0; i--)
+            {
+                var rect = (RectTransform)buttons[i].transform;
+                x -= rect.sizeDelta.x;
+                rect.SetParent(panel.transform, false);
+                Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
+                x -= Gap;
+            }
+        }
+
+        /// <summary>
+        /// The placement of received Planets: the Planet whose Star System is being chosen above a bar with a button per
+        /// Star System it can go to; once each has one, the placement to confirm. Cancel starts it over.
+        /// </summary>
+        private void ShowPlacement(ScreenModel screen)
+        {
+            var cancel = screen.CanCancel ? new[] { CancelButton() } : new Button[0];
+            if (screen.PlacingCard == null)
+            {
+                ShowBar(screen.PanelText, new[] { Primary("PLACE", () => Confirmed?.Invoke(), screen.CanConfirm) }.Concat(cancel).ToArray());
+                return;
+            }
+
+            // A Rogue Planet's ten Star Systems leave no room for the full text; the Planet shows above the bar anyway.
+            var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id)).ToList();
+            ShowBar(systems.Count > 5 ? "Choose a Star System" : screen.PanelText, systems.Concat(cancel).ToArray());
+            var area = overlayArea.rect;
+            var scale = TableCardScale * 1.4f;
+            AddCard(overlayArea, screen.PlacingCard, (area.width - CardWidth * scale) / 2f,
+                area.height - BarBottom - BarHeight - Gap - CardHeight * scale, scale, null);
+        }
+
+        /// <summary>One button per play above <paramref name="card"/>, and Cancel.</summary>
+        private void ShowPlayMenu(ScreenModel screen, RectTransform card)
+        {
+            var menu = Ui.Panel("PlayMenu", overlayArea, CardPalette.Surface, roundedSprite);
+            menu.raycastTarget = true;
+            Highlight(menu.gameObject, 2f, CardPalette.Accent);
+            var entries = screen.PlayOptions.Count + 1;
+            var height = 8f + entries * (ButtonHeight + 8f);
+
+            // Centred above the card, kept on screen.
+            var corners = new Vector3[4];
+            card.GetWorldCorners(corners);
+            var area = overlayArea.rect;
+            var topLeft = overlayArea.InverseTransformPoint(corners[1]);
+            var topRight = overlayArea.InverseTransformPoint(corners[2]);
+            var centre = (topLeft.x + topRight.x) / 2f - area.xMin;
+            var x = Mathf.Clamp(centre - MenuWidth / 2f, 8f, area.width - MenuWidth - 8f);
+            var y = Mathf.Max(8f, area.yMax - topLeft.y - height - 12f);
+            Ui.Place(menu.rectTransform, x, y, MenuWidth, height);
+
+            for (var i = 0; i < screen.PlayOptions.Count; i++)
+            {
+                var index = i;
+                var button = Ui.Button(screen.PlayOptions[i], menu.transform, boldFont, 22f, screen.PlayOptions[i],
+                    CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
+                Ui.Place((RectTransform)button.transform, 8f, 8f + i * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
+            }
+            var cancel = CancelButton();
+            cancel.transform.SetParent(menu.transform, false);
+            Ui.Place((RectTransform)cancel.transform, 8f, 8f + screen.PlayOptions.Count * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
+        }
+
+        /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
+        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottom, buttons);
+
+        /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
+        private void ShowBar(string text, float bottom, params Button[] buttons)
+        {
+            var area = overlayArea.rect;
+            var bar = Ui.Panel("Bar", overlayArea, CardPalette.Surface, roundedSprite);
+            bar.raycastTarget = true;
+            Highlight(bar.gameObject, 2f, CardPalette.Accent);
+
+            var label = Ui.Text("Label", bar.transform, boldFont, 24f, CardPalette.Text, TextAlignmentOptions.Left, text);
+            var labelWidth = label.GetPreferredValues(text).x + 8f;
+            var widths = buttons.Select(b => ((RectTransform)b.transform).sizeDelta.x).ToList();
+            var width = 24f + labelWidth + widths.Sum(w => Gap + w) + 12f;
+            Ui.Place(bar.rectTransform, Mathf.Max(8f, (area.width - width) / 2f), area.height - bottom - BarHeight, width, BarHeight);
+            Ui.Place(label.rectTransform, 24f, 0f, labelWidth, BarHeight);
+
+            var x = 24f + labelWidth + Gap;
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].transform.SetParent(bar.transform, false);
+                Ui.Place((RectTransform)buttons[i].transform, x, (BarHeight - ButtonHeight) / 2f, widths[i], ButtonHeight);
+                x += widths[i] + Gap;
+            }
+        }
+
+        private Button Primary(string label, Action clicked, bool interactable = true) =>
+            SizedButton(label, CardPalette.Accent, CardPalette.Background, 170f, clicked, interactable);
+
+        private Button CancelButton() =>
+            SizedButton("CANCEL", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => Cancelled?.Invoke(), true);
+
+        private Button SizedButton(string label, Color colour, Color labelColour, float width, Action clicked, bool interactable)
+        {
+            var button = Ui.Button(label, overlayArea, headingFont, 20f, label, colour, labelColour, roundedSprite, () => clicked(), interactable);
+            ((RectTransform)button.transform).sizeDelta = new Vector2(width, ButtonHeight);
+            return button;
+        }
+
+        /// <summary>A Star System to choose, in the look of a Planet Group chip: a stripe of its colour beside its name.</summary>
+        private Button SystemButton(StarSystemId id)
+        {
+            var system = StarSystems.Get(id);
+            var button = Ui.Button(system.Name, overlayArea, boldFont, 20f, system.Name.ToUpperInvariant(),
+                CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => SystemChosen?.Invoke(id));
+            ((RectTransform)button.transform).sizeDelta = new Vector2(132f, ButtonHeight);
+            var stripe = Ui.Panel("Stripe", button.transform, CardPalette.SystemColour(id)).rectTransform;
+            stripe.anchorMin = stripe.pivot = new Vector2(0f, 0f);
+            stripe.anchorMax = new Vector2(0f, 1f);
+            stripe.offsetMin = Vector2.zero;
+            stripe.offsetMax = new Vector2(8f, 0f);
+            return button;
+        }
+
+        /// <summary>A player to choose, by name.</summary>
+        private Button PlayerButton(ScreenModel screen, PlayerId player)
+        {
+            var name = screen.NameOf(player);
+            var button = Ui.Button(name, overlayArea, boldFont, 20f, name.ToUpperInvariant(),
+                CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => PlayerChosen?.Invoke(player));
+            ((RectTransform)button.transform).sizeDelta = new Vector2(160f, ButtonHeight);
+            return button;
+        }
+
+        private void AreaLabel(RectTransform area, string text)
+        {
+            var label = Ui.Text("Label", area, boldFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left, text);
+            label.characterSpacing = 6f;
+            Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, 26f);
+        }
+
+        private static void Clickable(Image image, Action clicked)
+        {
+            image.raycastTarget = true;
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => clicked());
+        }
+
+        /// <summary>Fades out something that cannot be clicked now.</summary>
+        private static void Dim(GameObject target) => target.AddComponent<CanvasGroup>().alpha = 0.45f;
+
+        private static void Highlight(GameObject target, float width, Color colour)
+        {
+            var outline = target.AddComponent<Outline>();
+            outline.effectColor = colour;
+            outline.effectDistance = new Vector2(width, -width);
+        }
+    }
+}

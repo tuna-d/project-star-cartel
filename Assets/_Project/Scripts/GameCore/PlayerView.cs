@@ -61,5 +61,12 @@ namespace StarCartel.GameCore
 
         /// <summary>The current Tax of a Star System for its owner, by the Planets they hold in it and their add-ons.</summary>
         public int Tax(PlayerId owner, StarSystemId system) => PlanetGroup.Tax(Tables[owner], system);
+
+        /// <summary>A player's Complete Systems that count towards winning, one per Star System, in the order of their Table.</summary>
+        public IReadOnlyList<PlanetGroup> CountedCompleteSystems(PlayerId player) => PlanetGroup.CountedCompleteSystems(Tables[player]);
+
+        /// <summary>What a Tax Levy on a Star System charges for its owner, played with <paramref name="doubleTaxes"/> Double Taxes.</summary>
+        public int TaxLevyAmount(PlayerId owner, StarSystemId system, int doubleTaxes) =>
+            PlayTaxLevy.Amount(Tax(owner, system), doubleTaxes);
     }
 }

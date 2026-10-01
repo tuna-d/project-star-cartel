@@ -4,8 +4,11 @@
     "references": [
         "StarCartel.GameCore",
         "StarCartel.AI",
+        "StarCartel.Interaction",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "StarCartel.Presentation",
+        "StarCartel.Editor"
     ],
     "includePlatforms": [
         "Editor"

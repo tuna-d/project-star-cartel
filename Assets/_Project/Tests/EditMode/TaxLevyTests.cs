@@ -183,6 +183,18 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void TaxLevyAmount_IsTheTaxDoubledForEachDoubleTax()
+        {
+            var game = TaxReady(new[] { Draco }, new CardDefinition[0], new[] { Money5 });
+            var view = game.ViewFor(P1);
+
+            Assert.AreEqual(3, view.TaxLevyAmount(P0, StarSystemId.Draco, 0));
+            Assert.AreEqual(6, view.TaxLevyAmount(P0, StarSystemId.Draco, 1));
+            Assert.AreEqual(12, view.TaxLevyAmount(P0, StarSystemId.Draco, 2));
+            Assert.AreEqual(0, view.TaxLevyAmount(P0, StarSystemId.Lyra, 1));
+        }
+
+        [Test]
         public void DoubleTax_WithoutAPlayLeftForEachCard_IsRejected()
         {
             var game = TaxReady(new[] { Lyra }, new[] { Universal, DoubleTax, DoubleTax, Money3 }, new[] { Money5 });

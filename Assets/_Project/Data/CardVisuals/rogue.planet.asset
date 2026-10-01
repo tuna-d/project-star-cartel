@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae0d1f20d13da3042986bba6f5216382, type: 3}
+  m_Name: rogue.planet
+  m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
+  cardId: rogue.planet
+  displayName: Rogue Planet
+  themeColour: {r: 0.93333334, g: 0.94509804, b: 0.9843137, a: 1}
+  ruleText: Place in any Star System. Can't be used to pay.
+  fullRuleText: 'Place in any Star System. On your turn you may move it to another
+    Star System without using a play. It has no Cash Value: it can''t go into your
+    Vault or be used to pay.'
+  icon: {fileID: 0}

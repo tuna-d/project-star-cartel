@@ -26,6 +26,9 @@ namespace StarCartel.GameCore
             OrbitalColony = orbitalColony;
         }
 
+        /// <summary>The group's add-ons: its Space Station, then its Orbital Colony, when it has them.</summary>
+        public IEnumerable<Card> AddOns => new[] { SpaceStation, OrbitalColony }.Where(c => c != null);
+
         /// <summary>What this group's add-ons add to the Tax.</summary>
         public int AddOnTax => (SpaceStation != null ? CoreInfo.SpaceStationTax : 0) + (OrbitalColony != null ? CoreInfo.OrbitalColonyTax : 0);
 
@@ -39,6 +42,13 @@ namespace StarCartel.GameCore
             if (inSystem.Count == 0) return 0;
             return StarSystems.Get(system).GetTax(inSystem.Sum(g => g.Cards.Count)) + inSystem.Max(g => g.AddOnTax);
         }
+
+        /// <summary>
+        /// The Complete Systems among <paramref name="groups"/> that count towards winning: the first of each Star System,
+        /// since a second Complete System of the same system does not count.
+        /// </summary>
+        public static IReadOnlyList<PlanetGroup> CountedCompleteSystems(IEnumerable<PlanetGroup> groups) =>
+            groups.Where(g => g.IsComplete).GroupBy(g => g.System).Select(g => g.First()).ToArray();
     }
 
     /// <summary>
@@ -187,6 +197,19 @@ namespace StarCartel.GameCore
             _groups.Add(group);
         }
 
+        /// <summary>A table with the same Planet Groups, which changes independently of this one.</summary>
+        public Table Copy()
+        {
+            var copy = new Table();
+            foreach (var group in _groups)
+            {
+                var groupCopy = new Group(group.System) { SpaceStation = group.SpaceStation, OrbitalColony = group.OrbitalColony };
+                groupCopy.Cards.AddRange(group.Cards);
+                copy._groups.Add(groupCopy);
+            }
+            return copy;
+        }
+
         /// <summary>Every Planet on the table.</summary>
         public IEnumerable<Card> Cards => _groups.SelectMany(g => g.Cards);
 
@@ -197,8 +220,7 @@ namespace StarCartel.GameCore
         public int Tax(StarSystemId system) => PlanetGroup.Tax(Snapshot(), system);
 
         /// <summary>How many distinct Star Systems have at least one Complete System; a second one of the same system does not count.</summary>
-        public int DistinctCompleteSystemCount() =>
-            _groups.Where(g => g.IsComplete).Select(g => g.System).Distinct().Count();
+        public int DistinctCompleteSystemCount() => PlanetGroup.CountedCompleteSystems(Snapshot()).Count;
 
         public IReadOnlyList<PlanetGroup> Snapshot() => _groups.Select(Snapshot).ToArray();
 

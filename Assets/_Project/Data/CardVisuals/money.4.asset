@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae0d1f20d13da3042986bba6f5216382, type: 3}
+  m_Name: money.4
+  m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
+  cardId: money.4
+  displayName: 4 Crystals
+  themeColour: {r: 0.54901963, g: 0.48235294, b: 1, a: 1}
+  ruleText: Play into your Vault.
+  fullRuleText: Play into your Vault as cash worth 4 Cr, then use it to pay what
+    you owe.
+  icon: {fileID: 0}

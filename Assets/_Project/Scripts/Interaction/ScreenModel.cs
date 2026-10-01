@@ -1,0 +1,271 @@
+using System.Collections.Generic;
+using StarCartel.GameCore;
+
+namespace StarCartel.Interaction
+{
+    /// <summary>The decision panel the screen shows over the table, if any.</summary>
+    public enum DecisionPanel
+    {
+        None,
+        Discard,
+        Payment,
+        Shields,
+        Placement,
+    }
+
+    /// <summary>How fast the screen plays <see cref="ScreenModel.EventsToPlay"/>.</summary>
+    public enum PlaybackSpeed
+    {
+        Normal,
+        Fast,
+
+        /// <summary>Straight to the end: the screen shows the outcome at once.</summary>
+        Skip,
+    }
+
+    /// <summary>
+    /// Everything the screen shows at one moment, produced by the <see cref="HotSeatSession"/>. The Unity layer only
+    /// draws it and plays <see cref="EventsToPlay"/>; it decides nothing. A snapshot: later intents do not change it.
+    /// </summary>
+    public sealed class ScreenModel
+    {
+        /// <summary>The player at the screen, whose Player View is shown; while the Handoff Screen is shown, the player it waits for.</summary>
+        public PlayerId Viewer { get; }
+
+        /// <summary>The <see cref="Viewer"/>'s Player View; null while the Handoff Screen hides the game.</summary>
+        public PlayerView View { get; }
+
+        /// <summary>Every player's name, in seat order.</summary>
+        public IReadOnlyList<string> PlayerNames { get; }
+
+        /// <summary>
+        /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
+        /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
+        /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
+        /// their Vault and Table they can pay with (not Rogue Planets).
+        /// </summary>
+        public IReadOnlyCollection<int> SelectableCards { get; }
+
+        /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
+        public int? SelectedCard { get; }
+
+        /// <summary>
+        /// The play menu of <see cref="SelectedCard"/>, one label per way to play it, putting it in the Vault first when
+        /// it can go there; empty while no menu is open.
+        /// </summary>
+        public IReadOnlyList<string> PlayOptions { get; }
+
+        /// <summary>
+        /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
+        /// is being chosen.
+        /// </summary>
+        public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
+
+        /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
+        public IReadOnlyCollection<PlayerId> SelectablePlayers { get; }
+
+        /// <summary>
+        /// The play waiting to be confirmed, such as "Place in Draco", "Charge Player 2 5 Cr" or, for a Tax Levy with the
+        /// amount it charges, "Charge every opponent 6 Cr (Draco Tax 3 Cr, doubled)"; null unless one is.
+        /// </summary>
+        public string Confirmation { get; }
+
+        /// <summary>
+        /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
+        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr", "Player 2 raised shields against your
+        /// Bounty" or "Choose a Star System for the Phoenix / Orion Dual Planet you received"; null without a panel.
+        /// </summary>
+        public string PanelText { get; }
+
+        /// <summary>
+        /// Instance ids of the cards chosen in the open decision panel (to discard or to pay with), or of the Double Taxes
+        /// added to the Tax Levy waiting to be confirmed, in the order chosen.
+        /// </summary>
+        public IReadOnlyList<int> ChosenCards { get; }
+
+        /// <summary>
+        /// Instance ids of the cards to highlight as the valid targets of the play being made: the Planets a Spy Satellite
+        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take. They are
+        /// also <see cref="SelectableCards"/>; empty unless one is being chosen.
+        /// </summary>
+        public IReadOnlyCollection<int> HighlightedCards { get; }
+
+        /// <summary>
+        /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
+        /// they are being chosen.
+        /// </summary>
+        public string TargetText { get; }
+
+        /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
+        public PlayerId? InspectedPlayer { get; }
+
+        /// <summary>
+        /// The received Wildcard Planet whose Star System is being chosen, among <see cref="SelectableSystems"/>, in the
+        /// placement panel; null once each has one, when the placement waits to be confirmed, or without a placement.
+        /// </summary>
+        public Card PlacingCard { get; }
+
+        /// <summary>Whether the "End turn" button is enabled.</summary>
+        public bool CanEndTurn { get; }
+
+        /// <summary>
+        /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
+        /// cards is chosen, "Pay" once the chosen cards are a payment GameCore accepts, or "Place" once every received
+        /// Planet has a Star System.
+        /// </summary>
+        public bool CanConfirm { get; }
+
+        /// <summary>
+        /// Whether the "Accept" button is enabled: the viewer is to answer an action in a Shield Chain and may raise no
+        /// shields, letting the action take effect as its target or be cancelled as its player.
+        /// </summary>
+        public bool CanAcceptAction { get; }
+
+        /// <summary>Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields.</summary>
+        public bool CanRaiseShields { get; }
+
+        /// <summary>The Shield Chain the viewer is to answer, as the shield prompt shows it; null outside one.</summary>
+        public ShieldPrompt ShieldPrompt { get; }
+
+        /// <summary>
+        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
+        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table.
+        /// </summary>
+        public bool CanCancel { get; }
+
+        /// <summary>What the player a decision waits on is asked to do, in English.</summary>
+        public string Prompt { get; }
+
+        public DecisionPanel Panel { get; }
+
+        /// <summary>
+        /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
+        /// already shows their outcome. The screen reports when it has played them all.
+        /// </summary>
+        public IReadOnlyList<GameEvent> EventsToPlay { get; }
+
+        /// <summary>How fast to play <see cref="EventsToPlay"/>; the player may speed it up while they play.</summary>
+        public PlaybackSpeed Playback { get; }
+
+        /// <summary>Whether the Handoff Screen hides the game until the next player confirms they are at the screen.</summary>
+        public bool ShowsHandoffScreen { get; }
+
+        /// <summary>Whether intents are ignored, because events are still playing.</summary>
+        public bool InputLocked { get; }
+
+        /// <summary>Why the last intent was refused by GameCore, or null. Never expected in normal play.</summary>
+        public string Rejection { get; }
+
+        /// <summary>The winner screen, once the game is won and the events that won it have played; null before.</summary>
+        public WinnerScreen WinnerScreen { get; }
+
+        public ScreenModel(
+            PlayerId viewer,
+            PlayerView view,
+            IReadOnlyList<string> playerNames,
+            IReadOnlyCollection<int> selectableCards,
+            int? selectedCard,
+            IReadOnlyList<string> playOptions,
+            IReadOnlyCollection<StarSystemId> selectableSystems,
+            IReadOnlyCollection<PlayerId> selectablePlayers,
+            string confirmation,
+            IReadOnlyList<int> chosenCards,
+            IReadOnlyCollection<int> highlightedCards,
+            string targetText,
+            PlayerId? inspectedPlayer,
+            Card placingCard,
+            bool canEndTurn,
+            bool canConfirm,
+            bool canAcceptAction,
+            bool canRaiseShields,
+            ShieldPrompt shieldPrompt,
+            bool canCancel,
+            string prompt,
+            DecisionPanel panel,
+            string panelText,
+            IReadOnlyList<GameEvent> eventsToPlay,
+            PlaybackSpeed playback,
+            bool showsHandoffScreen,
+            bool inputLocked,
+            string rejection,
+            WinnerScreen winnerScreen)
+        {
+            Viewer = viewer;
+            View = view;
+            PlayerNames = playerNames;
+            SelectableCards = selectableCards;
+            SelectedCard = selectedCard;
+            PlayOptions = playOptions;
+            SelectableSystems = selectableSystems;
+            SelectablePlayers = selectablePlayers;
+            Confirmation = confirmation;
+            ChosenCards = chosenCards;
+            HighlightedCards = highlightedCards;
+            TargetText = targetText;
+            InspectedPlayer = inspectedPlayer;
+            PlacingCard = placingCard;
+            CanEndTurn = canEndTurn;
+            CanConfirm = canConfirm;
+            CanAcceptAction = canAcceptAction;
+            CanRaiseShields = canRaiseShields;
+            ShieldPrompt = shieldPrompt;
+            CanCancel = canCancel;
+            Prompt = prompt;
+            Panel = panel;
+            PanelText = panelText;
+            EventsToPlay = eventsToPlay;
+            Playback = playback;
+            ShowsHandoffScreen = showsHandoffScreen;
+            InputLocked = inputLocked;
+            Rejection = rejection;
+            WinnerScreen = winnerScreen;
+        }
+
+        public string NameOf(PlayerId player) => PlayerNames[player.Index];
+    }
+
+    /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
+    public sealed class ShieldPrompt
+    {
+        /// <summary>One line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is cancelled"; empty before anyone raised shields.</summary>
+        public IReadOnlyList<string> Chain { get; }
+
+        /// <summary>
+        /// Where the action stands if the viewer raises no shields, such as "The Bounty is cancelled unless you raise
+        /// shields." or, when they cannot raise any, "The Bounty takes effect."
+        /// </summary>
+        public string Status { get; }
+
+        /// <summary>Whether the action is cancelled as the chain stands.</summary>
+        public bool ActionIsCancelled { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        {
+            Chain = chain;
+            Status = status;
+            ActionIsCancelled = actionIsCancelled;
+        }
+    }
+
+    /// <summary>What the winner screen shows: who won and the Complete Systems they won with.</summary>
+    public sealed class WinnerScreen
+    {
+        public PlayerId Winner { get; }
+
+        /// <summary>The heading naming the winner, such as "Player 1 wins!".</summary>
+        public string Title { get; }
+
+        /// <summary>
+        /// The winner's Complete Systems with their Planets and add-ons, one per Star System as they count towards
+        /// winning, in the order of their Table: three, unless one play completed more.
+        /// </summary>
+        public IReadOnlyList<PlanetGroup> CompleteSystems { get; }
+
+        public WinnerScreen(PlayerId winner, string title, IReadOnlyList<PlanetGroup> completeSystems)
+        {
+            Winner = winner;
+            Title = title;
+            CompleteSystems = completeSystems;
+        }
+    }
+}

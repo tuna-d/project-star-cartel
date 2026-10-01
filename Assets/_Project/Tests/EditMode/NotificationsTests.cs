@@ -1,0 +1,133 @@
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    /// <summary>The English line the notification strip shows for each event.</summary>
+    public class NotificationsTests
+    {
+        private static readonly string[] Names = { "Ada", "Grace", "Linus" };
+        private static int _nextId;
+
+        private static Card C(CardDefinition definition) => new Card(++_nextId, definition);
+
+        private static string Describe(GameEvent e) => Notifications.Describe(e, Names);
+
+        [Test]
+        public void TheDeal_CountsTheCards_EvenWhenTheyAreHidden()
+        {
+            Assert.AreEqual("Ada was dealt 5 cards.", Describe(new CardsDealt(P0, new[] { C(Money1), C(Money1), C(Money1), C(Money1), C(Money1) })));
+            Assert.AreEqual("Grace was dealt 5 cards.", Describe(new CardsDealt(P1, new[] { C(Money1), C(Money1), C(Money1), C(Money1), C(Money1) }).SeenBy(P0)));
+        }
+
+        [Test]
+        public void Draws_CountTheCards()
+        {
+            Assert.AreEqual("Grace drew 2 cards.", Describe(new CardsDrawn(P1, new[] { C(Money1), C(Money2) }).SeenBy(P0)));
+            Assert.AreEqual("Ada drew 1 card.", Describe(new CardsDrawn(P0, new[] { C(Money1) })));
+        }
+
+        [Test]
+        public void TurnChanges_NameThePlayer()
+        {
+            Assert.AreEqual("Ada ended their turn.", Describe(new TurnEnded(P0)));
+            Assert.AreEqual("Grace's turn.", Describe(new TurnStarted(P1)));
+        }
+
+        [Test]
+        public void PlaysToTheVault_NameTheCardAndItsCashValue()
+        {
+            Assert.AreEqual("Ada put 3 Cr in their Vault.", Describe(new CardPlayedToVault(P0, C(Money3))));
+            Assert.AreEqual("Ada put Bounty in their Vault as 3 Cr.", Describe(new CardPlayedToVault(P0, C(Bounty))));
+        }
+
+        [Test]
+        public void PlanetPlacements_NameThePlanetAndTheStarSystem()
+        {
+            Assert.AreEqual("Ada placed a Draco Planet in Draco.", Describe(new PlanetPlaced(P0, C(Draco), StarSystemId.Draco)));
+            Assert.AreEqual("Ada placed a Phoenix / Orion Dual Planet in Orion.", Describe(new PlanetPlaced(P0, C(PhoenixOrion), StarSystemId.Orion)));
+            Assert.AreEqual("Ada placed a Rogue Planet in Lyra.", Describe(new PlanetPlaced(P0, C(Rogue), StarSystemId.Lyra)));
+        }
+
+        [Test]
+        public void PlanetMoves_NameBothStarSystems()
+        {
+            Assert.AreEqual("Ada moved a Phoenix / Orion Dual Planet from Phoenix to Orion.",
+                Describe(new PlanetMoved(P0, C(PhoenixOrion), StarSystemId.Phoenix, StarSystemId.Orion)));
+        }
+
+        [Test]
+        public void Discards_ListTheCards()
+        {
+            Assert.AreEqual("Ada discarded Bounty.", Describe(new CardsDiscarded(P0, new[] { C(Bounty) })));
+            Assert.AreEqual("Ada discarded Bounty and 3 Cr.", Describe(new CardsDiscarded(P0, new[] { C(Bounty), C(Money3) })));
+            Assert.AreEqual("Ada discarded Warp Jump, a Lyra Planet and 1 Cr.",
+                Describe(new CardsDiscarded(P0, new[] { C(WarpJump), C(Lyra), C(Money1) })));
+            Assert.AreEqual("Ada must discard 2 cards.", Describe(new DiscardRequired(P0, 2)));
+        }
+
+        [Test]
+        public void ActionsAndTaxLevies_NameTheCardAndTheAmount()
+        {
+            Assert.AreEqual("Ada played Warp Jump.", Describe(new ActionPlayed(P0, C(WarpJump))));
+            Assert.AreEqual("Ada levied 8 Cr of Draco Tax with Regional Tax Levy.",
+                Describe(new TaxLevied(P0, C(Regional), new Card[0], StarSystemId.Draco, 8)));
+            Assert.AreEqual("Ada levied 16 Cr of Draco Tax with Universal Tax Levy and 1 Double Tax.",
+                Describe(new TaxLevied(P0, C(Universal), new[] { C(DoubleTax) }, StarSystemId.Draco, 16)));
+            Assert.AreEqual("Ada levied 32 Cr of Draco Tax with Universal Tax Levy and 2 Double Taxes.",
+                Describe(new TaxLevied(P0, C(Universal), new[] { C(DoubleTax), C(DoubleTax) }, StarSystemId.Draco, 32)));
+        }
+
+        [Test]
+        public void Payments_NameBothPlayersAndTheTotal()
+        {
+            Assert.AreEqual("Grace owes Ada 5 Cr.", Describe(new PaymentRequired(P1, P0, 5)));
+            Assert.AreEqual("Grace paid Ada 5 Cr with 3 Cr and a Phoenix Planet.",
+                Describe(new PaymentMade(P1, P0, new[] { C(Money3), C(Phoenix) })));
+            Assert.AreEqual("Grace had nothing to pay Ada with.", Describe(new PaymentMade(P1, P0, new Card[0])));
+        }
+
+        [Test]
+        public void ShieldChains_TellWhoIsRaisingShieldsAgainstWhat()
+        {
+            var bounty = TargetedAction.Demand(P0, P1, C(Bounty), 5);
+
+            Assert.AreEqual("Grace may raise shields against Ada's Bounty.", Describe(new ShieldDecisionRequired(P1, bounty)));
+            Assert.AreEqual("Grace raised shields against Ada's Bounty.", Describe(new ShieldsRaised(P1, C(RaiseShields), bounty)));
+            Assert.AreEqual("Ada may raise shields to restore their Bounty.", Describe(new ShieldDecisionRequired(P0, bounty)));
+            Assert.AreEqual("Ada raised shields to restore their Bounty.", Describe(new ShieldsRaised(P0, C(RaiseShields), bounty)));
+            Assert.AreEqual("Ada's Bounty against Grace goes through.", Describe(new ActionAccepted(bounty, new Card[0])));
+            Assert.AreEqual("Ada's Bounty against Grace was cancelled.", Describe(new ActionCancelled(bounty, new[] { C(RaiseShields) })));
+        }
+
+        [Test]
+        public void PlanetThefts_NameThePlanetAndBothPlayers()
+        {
+            Assert.AreEqual("Ada stole a Lyra Planet from Grace's Lyra.",
+                Describe(new PlanetStolen(P0, P1, C(Lyra), StarSystemId.Lyra)));
+            Assert.AreEqual("Ada swapped their Lyra Planet for Linus's Draco Planet.",
+                Describe(new PlanetsSwapped(P0, P2, C(Lyra), StarSystemId.Lyra, C(Draco), StarSystemId.Draco)));
+            Assert.AreEqual("Ada invaded Grace's Complete System Lyra.",
+                Describe(new SystemInvaded(P0, P1, new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) }))));
+            Assert.AreEqual("Ada must choose a Star System for 1 received Planet.", Describe(new PlacementRequired(P0, new[] { C(Rogue) })));
+            Assert.AreEqual("Ada must choose a Star System for 2 received Planets.", Describe(new PlacementRequired(P0, new[] { C(Rogue), C(PhoenixOrion) })));
+        }
+
+        [Test]
+        public void AddOns_NameTheStarSystem()
+        {
+            Assert.AreEqual("Ada placed Space Station on Draco.", Describe(new AddOnPlaced(P0, C(SpaceStation), StarSystemId.Draco)));
+            Assert.AreEqual("Ada's Space Station and Orbital Colony on Draco moved to their Vault.",
+                Describe(new AddOnsMovedToVault(P0, StarSystemId.Draco, new[] { C(SpaceStation), C(OrbitalColony) })));
+        }
+
+        [Test]
+        public void TheReshuffleAndTheWin_AreAnnounced()
+        {
+            Assert.AreEqual("The discard pile was shuffled into a new draw pile of 12 cards.", Describe(new DrawPileReshuffled(12)));
+            Assert.AreEqual("Linus wins!", Describe(new GameWon(P2)));
+        }
+    }
+}

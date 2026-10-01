@@ -1,0 +1,95 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>Small helpers for building uGUI elements in code, placed in top-left based coordinates.</summary>
+    public static class Ui
+    {
+        public static RectTransform Rect(string name, Transform parent, params System.Type[] components)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            foreach (var component in components) go.AddComponent(component);
+            go.transform.SetParent(parent, false);
+            return (RectTransform)go.transform;
+        }
+
+        /// <summary>Anchors <paramref name="rect"/> to its parent's top-left corner at (<paramref name="x"/>, <paramref name="y"/>) going right and down.</summary>
+        public static RectTransform Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+            return rect;
+        }
+
+        /// <summary>Stretches <paramref name="rect"/> over its parent, inset by the given margins.</summary>
+        public static RectTransform Stretch(RectTransform rect, float left = 0f, float top = 0f, float right = 0f, float bottom = 0f)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(left, bottom);
+            rect.offsetMax = new Vector2(-right, -top);
+            return rect;
+        }
+
+        /// <summary>A plain or rounded (with <paramref name="sprite"/>, sliced) coloured panel that does not catch clicks.</summary>
+        public static Image Panel(string name, Transform parent, Color colour, Sprite sprite = null)
+        {
+            var image = Rect(name, parent, typeof(Image)).GetComponent<Image>();
+            image.color = colour;
+            image.raycastTarget = false;
+            if (sprite != null)
+            {
+                image.sprite = sprite;
+                image.type = Image.Type.Sliced;
+            }
+            return image;
+        }
+
+        public static TextMeshProUGUI Text(string name, Transform parent, TMP_FontAsset font, float size, Color colour,
+            TextAlignmentOptions alignment, string text = "")
+        {
+            var tmp = Rect(name, parent, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            tmp.font = font;
+            tmp.fontSize = size;
+            tmp.color = colour;
+            tmp.alignment = alignment;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            tmp.raycastTarget = false;
+            tmp.text = text;
+            return tmp;
+        }
+
+        /// <summary>A rounded button with a centred label; <paramref name="clicked"/> runs on click while it is interactable.</summary>
+        public static Button Button(string name, Transform parent, TMP_FontAsset font, float fontSize, string label,
+            Color colour, Color labelColour, Sprite sprite, UnityEngine.Events.UnityAction clicked, bool interactable = true)
+        {
+            var image = Panel(name, parent, colour, sprite);
+            image.raycastTarget = true;
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.interactable = interactable;
+            if (clicked != null) button.onClick.AddListener(clicked);
+
+            var text = Text("Label", image.transform, font, fontSize, labelColour, TextAlignmentOptions.Center, label);
+            Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
+            return button;
+        }
+
+        /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
+        public static void Clear(Transform parent)
+        {
+            for (var i = parent.childCount - 1; i >= 0; i--)
+            {
+                var child = parent.GetChild(i).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying) Object.Destroy(child);
+                else Object.DestroyImmediate(child);
+            }
+        }
+    }
+}

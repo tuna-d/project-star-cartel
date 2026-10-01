@@ -1,0 +1,167 @@
+using StarCartel.Presentation;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.EditorTools
+{
+    /// <summary>
+    /// Builds the Game scene (uGUI, 1920×1080 reference, ADR-0002): Star Cartel → Build Game Scene. Re-running overwrites
+    /// the scene, so change the layout here rather than in the scene; the developer settings on its GameScreen return to their defaults.
+    /// </summary>
+    public static class GameSceneBuilder
+    {
+        public const string ScenePath = "Assets/_Project/Scenes/Game.unity";
+
+        private const float Margin = 24f;
+        private const float VaultWidth = 420f;
+
+        [MenuItem("Star Cartel/Build Game Scene", priority = 20)]
+        public static void Build()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            var library = CardVisualGenerator.Generate(CardVisualGenerator.VisualsFolder, CardVisualGenerator.LibraryPath);
+            CardPrefabBuilder.BuildAll();
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var canvasObject = UiSceneSetup.CreateUiScene();
+            var canvas = canvasObject.transform;
+
+            var rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+            var heading = CardPrefabBuilder.Font("Orbitron-ExtraBold");
+            var body = CardPrefabBuilder.Font("Rajdhani-Medium");
+            var bold = CardPrefabBuilder.Font("Rajdhani-Bold");
+
+            Ui.Stretch(Ui.Panel("Background", canvas, CardPalette.Background).rectTransform);
+
+            var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
+
+            var middle = TopStretch(Ui.Panel("Middle", canvas, CardPalette.Surface, rounded).rectTransform, Margin, 238f, Margin, 96f);
+            var piles = Ui.Text("Piles", middle, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left);
+            Ui.Place(piles.rectTransform, 24f, 16f, 200f, 64f);
+            var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
+            turn.fontStyle = FontStyles.UpperCase;
+            Ui.Place(turn.rectTransform, 240f, 12f, 440f, 40f);
+            var plays = Ui.Text("Plays", middle, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
+            Ui.Place(plays.rectTransform, 240f, 54f, 200f, 30f);
+            var prompt = Ui.Text("Prompt", middle, body, 22f, CardPalette.Text, TextAlignmentOptions.Left);
+            TopStretch(prompt.rectTransform, 440f, 54f, 300f, 30f);
+            var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
+            TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
+            var strip = BuildNotificationStrip(middle, body, bold);
+            var endTurn = EndTurnButton(middle, heading, rounded);
+
+            var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
+            var vault = Ui.Rect("Vault", canvas);
+            vault.anchorMin = vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
+            vault.anchoredPosition = new Vector2(-Margin, -346f);
+            vault.sizeDelta = new Vector2(VaultWidth, 360f);
+
+            var hand = Ui.Rect("Hand", canvas);
+            hand.anchorMin = new Vector2(0f, 0f);
+            hand.anchorMax = new Vector2(1f, 0f);
+            hand.pivot = new Vector2(0.5f, 0f);
+            hand.offsetMin = new Vector2(Margin, 12f);
+            hand.offsetMax = new Vector2(-Margin, 12f + 330f);
+
+            // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
+            // the Handoff Screen. None of them catches clicks itself.
+            var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
+            var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
+            var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
+            var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
+            var z = new SerializedObject(zoom);
+            z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
+            z.FindProperty("library").objectReferenceValue = library;
+            z.ApplyModifiedPropertiesWithoutUndo();
+
+            var renderer = canvasObject.AddComponent<ScreenRenderer>();
+            var r = new SerializedObject(renderer);
+            r.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
+            r.FindProperty("library").objectReferenceValue = library;
+            r.FindProperty("headingFont").objectReferenceValue = heading;
+            r.FindProperty("bodyFont").objectReferenceValue = body;
+            r.FindProperty("boldFont").objectReferenceValue = bold;
+            r.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            r.FindProperty("opponentsArea").objectReferenceValue = opponents;
+            r.FindProperty("tableArea").objectReferenceValue = table;
+            r.FindProperty("vaultArea").objectReferenceValue = vault;
+            r.FindProperty("handArea").objectReferenceValue = hand;
+            r.FindProperty("turnText").objectReferenceValue = turn;
+            r.FindProperty("playsText").objectReferenceValue = plays;
+            r.FindProperty("pilesText").objectReferenceValue = piles;
+            r.FindProperty("promptText").objectReferenceValue = prompt;
+            r.FindProperty("rejectionText").objectReferenceValue = rejection;
+            r.FindProperty("endTurnButton").objectReferenceValue = endTurn;
+            r.FindProperty("overlayArea").objectReferenceValue = overlay;
+            r.FindProperty("zoom").objectReferenceValue = zoom;
+            r.FindProperty("handoffArea").objectReferenceValue = handoff;
+            r.ApplyModifiedPropertiesWithoutUndo();
+
+            var player = canvasObject.AddComponent<EventPlayer>();
+            var p = new SerializedObject(player);
+            p.FindProperty("screenRenderer").objectReferenceValue = renderer;
+            p.FindProperty("strip").objectReferenceValue = strip;
+            p.FindProperty("flightLayer").objectReferenceValue = flights;
+            p.ApplyModifiedPropertiesWithoutUndo();
+
+            var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();
+            var s = new SerializedObject(screen);
+            s.FindProperty("screenRenderer").objectReferenceValue = renderer;
+            s.FindProperty("eventPlayer").objectReferenceValue = player;
+            s.FindProperty("endTurnButton").objectReferenceValue = endTurn;
+            s.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            UiSceneSetup.UpdateBuildScenes();
+            Debug.Log($"[Star Cartel] Game scene saved to {ScenePath}; enter Play mode to play.");
+        }
+
+        /// <summary>The line saying what just happened, on the middle panel's top row between the turn and End turn, with the speed-up hint.</summary>
+        private static NotificationStrip BuildNotificationStrip(RectTransform middle, TMP_FontAsset body, TMP_FontAsset bold)
+        {
+            var area = TopStretch(Ui.Rect("Notifications", middle), 700f, 10f, 290f, 40f);
+            var line = Ui.Text("Line", area, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
+            Ui.Stretch(line.rectTransform, 0f, 0f, 150f, 0f);
+            var hint = Ui.Text("Hint", area, body, 18f, CardPalette.TextMuted, TextAlignmentOptions.Right);
+            Ui.Stretch(hint.rectTransform);
+
+            var strip = area.gameObject.AddComponent<NotificationStrip>();
+            var n = new SerializedObject(strip);
+            n.FindProperty("line").objectReferenceValue = line;
+            n.FindProperty("hint").objectReferenceValue = hint;
+            n.ApplyModifiedPropertiesWithoutUndo();
+            return strip;
+        }
+
+        private static Button EndTurnButton(RectTransform parent, TMP_FontAsset font, Sprite rounded)
+        {
+            var image = Ui.Panel("EndTurn", parent, CardPalette.Accent, rounded);
+            image.raycastTarget = true;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(-24f, 0f);
+            rect.sizeDelta = new Vector2(240f, 64f);
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+
+            var label = Ui.Text("Label", rect, font, 24f, CardPalette.Background, TextAlignmentOptions.Center, "END TURN");
+            Ui.Stretch(label.rectTransform);
+            return button;
+        }
+
+        private static RectTransform TopStretch(RectTransform rect, float left, float top, float right, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.offsetMin = new Vector2(left, -top - height);
+            rect.offsetMax = new Vector2(-right, -top);
+            return rect;
+        }
+    }
+}
