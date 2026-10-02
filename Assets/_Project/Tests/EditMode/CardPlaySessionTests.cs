@@ -301,7 +301,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void MovingAWildcardPlanet_DoesNotUseAPlay()
+        public void MovingAWildcardPlanet_UsesAPlay()
         {
             var session = SessionWhereP0Holds(PhoenixOrion);
             session.SelectCard(IdOf(session, PhoenixOrion));
@@ -314,7 +314,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(StarSystemId.Phoenix, screen.View.Tables[P0].Single().System);
-            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 2, screen.View.PlaysLeft);
             Assert.AreEqual(dual, screen.EventsToPlay.OfType<PlanetMoved>().Single().Card.InstanceId);
         }
 
@@ -337,7 +337,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WildcardPlanets_CanStillMoveWithNoPlaysLeft()
+        public void WildcardPlanets_CannotMoveWithNoPlaysLeft()
         {
             var session = SessionWhereP0Holds(PhoenixOrion, Money1, Money2);
             foreach (var (card, option) in new[] { (PhoenixOrion, "Place in Orion"), (Money1, "Put in Vault (1 Cr)"), (Money2, "Put in Vault (2 Cr)") })
@@ -347,7 +347,8 @@ namespace StarCartel.Tests
                 session.PlaybackFinished();
             }
 
-            CollectionAssert.AreEquivalent(new[] { OnTable(session, PhoenixOrion) }, session.Screen.SelectableCards);
+            CollectionAssert.IsEmpty(session.Screen.SelectableCards);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
         }
 
         [Test]

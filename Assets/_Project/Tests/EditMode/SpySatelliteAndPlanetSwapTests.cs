@@ -279,6 +279,21 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlacingReceivedWildcardPlanets_UsesNoPlay_OnTheirOwnOrAnotherPlayersTurn()
+        {
+            var game = Ready(new[] { PhoenixOrion }, Rogue);
+            var dual = OnTable(game, P0, PhoenixOrion);
+            var rogue = OnTable(game, P1, Rogue);
+            GameAssert.AcceptedUnshielded(game, Swap(game, dual, rogue));
+            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+
+            GameAssert.Accepted(game, PlaceReceived(P0, rogue, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, PlaceReceived(P1, dual, StarSystemId.Orion));
+
+            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+        }
+
+        [Test]
         public void PlanetSwap_OfTwoWildcardPlanets_AsksThePlayerFirst_ThenTheOpponent()
         {
             var game = Ready(new[] { PhoenixOrion }, Rogue);

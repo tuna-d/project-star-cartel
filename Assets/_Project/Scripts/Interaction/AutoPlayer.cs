@@ -119,7 +119,7 @@ namespace StarCartel.Interaction
             else if (screen.HighlightedCards.Count > 0) session.ClickCard(Pick(screen.HighlightedCards));
             else
             {
-                // Moving a Wildcard Planet uses no play, so it is kept rare, or a turn with many of them would hardly end.
+                // Moving a Wildcard Planet spends a play a card in hand could have used, so it is kept rare.
                 var inHand = screen.SelectableCards.Where(id => screen.View.Hand.Any(c => c.InstanceId == id)).ToList();
                 var onTable = screen.SelectableCards.Except(inHand).ToList();
                 if (onTable.Count > 0 && _random.NextInt(MoveOneIn) == 0)

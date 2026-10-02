@@ -50,6 +50,8 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 **Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur. Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
 
+**Wildcard taşıma (ev kuralı, ADR-0004):** Kendi turunda masandaki bir Dual Planet'i ya da Rogue Planet'i uyduğu başka bir sisteme taşıyabilirsin; her taşıma turun 3 hakkından birini kullanır, hakkın kalmadıysa taşıyamazsın. Resmi kurallarda bu taşıma bedavadır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile eline geçen wildcard'ları yerleştirmek, kimin turunda olursa olsun, hak kullanmaz.
+
 ## Vergi faturaları
 **Bölgesel Vergi Faturası / Regional Tax Levy (10 = 5 çift × 2, nakit 1):** Draco/Andromeda, Cassiopeia/Centaurus, Aquila/Pegasus, Cygnus/Lyra, Orion/Phoenix. Karttaki iki sistemden birinin güncel vergisini **tüm rakiplerden** alırsın.
 **Evrensel Vergi Faturası / Universal Tax Levy (3, nakit 3):** sahip olduğun herhangi bir sistemin güncel vergisini **seçtiğin tek rakipten** alırsın.
@@ -75,7 +77,7 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 **Kurulum:** 106 oynanabilir kart karıştırılır, herkese 5 kart. Kalanlar çekme destesi. 2-5 oyuncu.
 **Tur:**
 1. 2 kart çek. Turuna elinde 0 kartla başlıyorsan 5 kart çek.
-2. En fazla 3 kart oyna (zorunlu değil). Her oynanan kart bu hakka sayılır.
+2. En fazla 3 hamle yap (zorunlu değil). Elden oynanan her kart ve masadaki bir gezegen wildcard'ının taşınması bu hakka sayılır.
 3. Tur sonunda elinde 7'den fazla kart varsa fazlasını at.
 
 **Bir kartı oynamanın üç yolu:**
@@ -95,5 +97,5 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 - Çekme destesi biterse atma destesi karıştırılıp yeni çekme destesi olur.
 - Atma destesi açıktır: herkes içindeki kartları atıldıkları sırayla görebilir.
 - Konuma gelme/üzerinden geçme mekaniği yoktur.
-- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
+- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
 - Burada belirtilmeyen her durumda resmi Monopoly Deal kuralları geçerlidir.

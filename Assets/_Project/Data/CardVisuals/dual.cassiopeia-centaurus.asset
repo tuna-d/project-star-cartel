@@ -17,5 +17,5 @@ MonoBehaviour:
   themeColour: {r: 0.8862745, g: 0.26666668, b: 0.36078432, a: 1}
   ruleText: Place in Cassiopeia or Centaurus.
   fullRuleText: Place in Cassiopeia or Centaurus. On your turn you may move it to
-    the other Star System without using a play.
+    the other Star System, using a play.
   icon: {fileID: 0}

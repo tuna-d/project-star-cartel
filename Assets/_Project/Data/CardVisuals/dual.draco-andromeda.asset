@@ -17,5 +17,5 @@ MonoBehaviour:
   themeColour: {r: 0.22745098, g: 0.29411766, b: 0.6901961, a: 1}
   ruleText: Place in Draco or Andromeda.
   fullRuleText: Place in Draco or Andromeda. On your turn you may move it to the
-    other Star System without using a play.
+    other Star System, using a play.
   icon: {fileID: 0}

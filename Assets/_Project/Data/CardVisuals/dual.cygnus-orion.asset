@@ -17,5 +17,5 @@ MonoBehaviour:
   themeColour: {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
   ruleText: Place in Cygnus or Orion.
   fullRuleText: Place in Cygnus or Orion. On your turn you may move it to the other
-    Star System without using a play.
+    Star System, using a play.
   icon: {fileID: 0}

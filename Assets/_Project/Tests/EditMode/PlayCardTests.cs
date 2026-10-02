@@ -143,7 +143,7 @@ namespace StarCartel.Tests
         // --- moving wild Planets ---
 
         [Test]
-        public void MovePlanet_DualPlanet_MovesToItsOtherSystemWithoutUsingAPlay()
+        public void MovePlanet_DualPlanet_MovesToItsOtherSystemUsingAPlay()
         {
             var game = GameWhereP0Holds(CygnusLyra);
             var card = InHand(game, P0, CygnusLyra);
@@ -157,7 +157,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Lyra, moved.To);
             var group = game.ViewFor(P0).Tables[P0].Single();
             Assert.AreEqual(StarSystemId.Lyra, group.System);
-            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+            Assert.AreEqual(2, game.ViewFor(P0).PlaysThisTurn);
         }
 
         [Test]
@@ -210,7 +210,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void MovePlanet_AfterThreePlays_IsStillAllowed()
+        public void MovePlanet_AfterThreePlays_IsRejected()
         {
             var game = GameWhereP0Holds(CygnusLyra, Money3, Money3);
             var card = InHand(game, P0, CygnusLyra);
@@ -218,8 +218,24 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
 
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+            CollectionAssert.IsEmpty(game.LegalMoves().Commands.OfType<MovePlanet>());
+        }
+
+        [Test]
+        public void MovePlanet_UsesTheThirdPlay_ThenNothingButEndingTheTurnIsLegal()
+        {
+            var game = GameWhereP0Holds(CygnusLyra, Money3, Money3);
+            var card = InHand(game, P0, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+
             GameAssert.Accepted(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+
             Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
+            Assert.AreEqual(0, game.ViewFor(P0).PlaysLeft);
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            Assert.IsInstanceOf<EndTurn>(game.LegalMoves().Commands.Single());
         }
 
         [Test]

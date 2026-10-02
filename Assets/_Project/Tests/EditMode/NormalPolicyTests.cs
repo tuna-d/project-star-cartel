@@ -54,6 +54,34 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Decide_MovesAWildcardPlanetToCompleteAStarSystem_WhileItHasAPlayLeft()
+        {
+            // The Cygnus/Lyra Dual Planet sits in Cygnus beside one Lyra Planet: moving it completes Lyra.
+            var game = GameWhereP0Holds(Lyra, CygnusLyra);
+            Place(game, P0, Lyra, CygnusLyra);
+
+            var decision = Decide(game);
+
+            var move = (MovePlanet)decision.Command;
+            Assert.AreEqual(StarSystemId.Lyra, move.System);
+            GameAssert.Accepted(game, move);
+            Assert.AreEqual(0, game.ViewFor(P0).PlaysLeft);
+        }
+
+        [Test]
+        public void Decide_WithNoPlaysLeft_EndsTheTurnRatherThanMovingAWildcardPlanet()
+        {
+            var game = GameWhereP0Holds(Lyra, CygnusLyra);
+            Place(game, P0, Lyra, CygnusLyra);
+            GameAssert.Accepted(game, new PlayToVault(P0, game.ViewFor(P0).Hand[0].InstanceId));
+
+            var decision = Decide(game);
+
+            Assert.IsInstanceOf<EndTurn>(decision.Command);
+            Assert.IsFalse(decision.Candidates.Any(c => c.Command is MovePlanet));
+        }
+
+        [Test]
         public void Decide_RaisesShieldsAgainstASystemInvasionOfItsCompleteSystem()
         {
             var game = GameWhere(new[] { SystemInvasion }, new[] { Lyra, Lyra, RaiseShields });
