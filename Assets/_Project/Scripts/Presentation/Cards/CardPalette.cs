@@ -24,6 +24,9 @@ namespace StarCartel.Presentation
         public static readonly Color Utility = Hex("#9AA3BC");
         public static readonly Color Shield = Accent;
 
+        /// <summary>Crystal gold: putting a card in the Vault, set apart from the plays in the accent teal.</summary>
+        public static readonly Color Crystal = Hex("#F2C14E");
+
         private static readonly Color[] SystemColours =
         {
             Hex("#B9C6DE"), // Orion

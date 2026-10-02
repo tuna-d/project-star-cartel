@@ -154,7 +154,7 @@ namespace StarCartel.Tests
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Bounty, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
             session.Confirm();
             session.PlaybackFinished();
 
@@ -176,7 +176,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
             session.Confirm();
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
@@ -208,7 +208,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Charge every opponent 2 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2 Cr"));
 
             // Player 2 accepts and pays with their 3 Cr.
             Assert.AreEqual(P1, session.Screen.Viewer);

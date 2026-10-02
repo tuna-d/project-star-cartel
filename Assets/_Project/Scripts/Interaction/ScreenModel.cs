@@ -54,10 +54,10 @@ namespace StarCartel.Interaction
         public int? SelectedCard { get; }
 
         /// <summary>
-        /// The play menu of <see cref="SelectedCard"/>, one label per way to play it, putting it in the Vault first when
-        /// it can go there; empty while no menu is open.
+        /// The play menu of <see cref="SelectedCard"/>, one entry per way to play it: the plays that use the card for what
+        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open.
         /// </summary>
-        public IReadOnlyList<string> PlayOptions { get; }
+        public IReadOnlyList<PlayOption> PlayOptions { get; }
 
         /// <summary>
         /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
@@ -200,7 +200,7 @@ namespace StarCartel.Interaction
             IReadOnlyList<Difficulty?> difficulties,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
-            IReadOnlyList<string> playOptions,
+            IReadOnlyList<PlayOption> playOptions,
             IReadOnlyCollection<StarSystemId> selectableSystems,
             bool canSelectUnassigned,
             IReadOnlyCollection<PlayerId> selectablePlayers,
@@ -271,6 +271,35 @@ namespace StarCartel.Interaction
 
         /// <summary>The Difficulty of <paramref name="player"/> if they are an AI Player; null for a Human Player.</summary>
         public Difficulty? DifficultyOf(PlayerId player) => Difficulties[player.Index];
+    }
+
+    /// <summary>What an entry of the play menu does with the card, which the screen shows in its own colour.</summary>
+    public enum PlayKind
+    {
+        /// <summary>Uses the card for what it does: places a Planet or add-on, or plays an action or Tax Levy.</summary>
+        Primary,
+
+        /// <summary>Puts the card in the Vault for its Cash Value.</summary>
+        Vault,
+    }
+
+    /// <summary>One entry of the play menu of the <see cref="ScreenModel.SelectedCard"/>.</summary>
+    public sealed class PlayOption
+    {
+        /// <summary>How the entry reads, such as "Place in Draco" or "Put in Vault (3 Cr)".</summary>
+        public string Label { get; }
+
+        /// <summary>Whether the entry plays the card for what it does or puts it in the Vault.</summary>
+        public PlayKind Kind { get; }
+
+        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says.</summary>
+        public PlayOption(string label, PlayKind kind)
+        {
+            Label = label;
+            Kind = kind;
+        }
+
+        public override string ToString() => Label;
     }
 
     /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>

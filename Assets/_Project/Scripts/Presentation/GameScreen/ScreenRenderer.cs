@@ -12,11 +12,12 @@ namespace StarCartel.Presentation
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
-    /// opponent's Table enlarged or the discard pile's cards, the play menu and the bar for choosing a Star System, a
-    /// player or a card on a Table, confirming a play, discarding, paying or placing received Planets, or the shield
-    /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws
-    /// everything on each call, holds no rules and reports clicks through its events. While auto-play is on, a badge over
-    /// everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
+    /// opponent's Table enlarged or the discard pile's cards, the selected card enlarged beside its play menu and the
+    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding, paying or placing
+    /// received Planets, or the shield prompt, or once the game is over the winner screen; or, instead of all that, the
+    /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
+    /// whose click does nothing now is shown enlarged in the <see cref="CardZoom"/> instead. While auto-play is on, a
+    /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
@@ -32,6 +33,9 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 52f;
         private const float BarHeight = 68f;
         private const float BarBottom = 350f;
+
+        /// <summary>How large the selected card is drawn beside its play menu, as a share of the zoomed card.</summary>
+        private const float SelectedCardScale = 0.85f;
 
         /// <summary>How small an opponent's open hand is drawn in their panel, in the Spectator View.</summary>
         private const float OpenHandScale = 0.22f;
@@ -126,7 +130,8 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
-            zoom.EndHover();
+            // A card enlarged for the last player must not stay on screen for the next.
+            if (screen.ShowsHandoffScreen) zoom.Close();
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);
@@ -265,7 +270,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// An opponent's hand in the Spectator View: small cards overlapping in the top right of their panel, beside their
-        /// name and stats; each zooms on hover.
+        /// name and stats; each is enlarged when clicked.
         /// </summary>
         private void ShowOpenHand(RectTransform panel, IReadOnlyList<Card> hand, float panelWidth)
         {
@@ -551,8 +556,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A card lying at <paramref name="placement"/> that zooms on hover or right click and reports left clicks to
-        /// <paramref name="clicked"/>, if any.
+        /// A card lying at <paramref name="placement"/> that reports left clicks and taps to <paramref name="clicked"/>,
+        /// if any, and is otherwise enlarged when clicked.
         /// </summary>
         private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked,
             CardPlacement placement = default)
@@ -566,6 +571,14 @@ namespace StarCartel.Presentation
             view.gameObject.AddComponent<CardPointer>().Init(zoom, clicked);
             _cards[card.InstanceId] = view;
             return view;
+        }
+
+        /// <summary>Closes the card enlarged in the middle of the screen; false when none is.</summary>
+        public bool CloseZoom()
+        {
+            if (!zoom.IsOpen) return false;
+            zoom.Close();
+            return true;
         }
 
         /// <summary>The card drawn face up with instance id <paramref name="cardId"/> in the last render, or null.</summary>
@@ -616,8 +629,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The inspected opponent's Table, the play menu above the selected card, and the bar above the hand for the step
-        /// a play or decision is at.
+        /// The inspected opponent's Table, the selected card enlarged beside its play menu above the hand, and the bar
+        /// above the hand for the step a play or decision is at.
         /// </summary>
         private void ShowOverlay(ScreenModel screen)
         {
@@ -625,7 +638,7 @@ namespace StarCartel.Presentation
             ShowInspectedTable(screen);
             ShowDiscardPile(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
-                ShowPlayMenu(screen, card);
+                ShowPlayMenu(screen, screen.View.Hand.First(c => c.InstanceId == screen.SelectedCard), card);
 
             if (screen.Confirmation != null)
             {
@@ -805,8 +818,12 @@ namespace StarCartel.Presentation
                 area.height - BarBottom - BarHeight - Gap - CardHeight * scale, scale, null);
         }
 
-        /// <summary>One button per play above <paramref name="card"/>, and Cancel.</summary>
-        private void ShowPlayMenu(ScreenModel screen, RectTransform card)
+        /// <summary>
+        /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu
+        /// beside it: one button per play in the screen's order, the plays in the accent teal and putting it in the Vault
+        /// in Crystal gold, then Cancel.
+        /// </summary>
+        private void ShowPlayMenu(ScreenModel screen, Card selected, RectTransform inHand)
         {
             var menu = Ui.Panel("PlayMenu", overlayArea, CardPalette.Surface, roundedSprite);
             menu.raycastTarget = true;
@@ -818,8 +835,10 @@ namespace StarCartel.Presentation
             for (var i = 0; i < screen.PlayOptions.Count; i++)
             {
                 var index = i;
-                var button = Ui.Button(screen.PlayOptions[i], menu.transform, boldFont, 22f, screen.PlayOptions[i],
-                    CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
+                var option = screen.PlayOptions[i];
+                var colour = option.Kind == PlayKind.Vault ? CardPalette.Crystal : CardPalette.Accent;
+                var button = Ui.Button(option.Label, menu.transform, boldFont, 22f, option.Label,
+                    colour, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
                 buttons.Add((RectTransform)button.transform);
             }
             var cancel = CancelButton();
@@ -832,16 +851,23 @@ namespace StarCartel.Presentation
                 return label.GetPreferredValues(label.text).x + 24f;
             }));
 
-            // Centred above the card, kept on screen.
-            var corners = new Vector3[4];
-            card.GetWorldCorners(corners);
+            // The enlarged card and the menu side by side, standing on the hand and centred over the selected card,
+            // kept on screen.
             var area = overlayArea.rect;
-            var topLeft = overlayArea.InverseTransformPoint(corners[1]);
-            var topRight = overlayArea.InverseTransformPoint(corners[2]);
-            var centre = (topLeft.x + topRight.x) / 2f - area.xMin;
-            var x = Mathf.Clamp(centre - width / 2f, 8f, area.width - width - 8f);
-            var y = Mathf.Max(8f, area.yMax - topLeft.y - height - 12f);
-            Ui.Place(menu.rectTransform, x, y, width, height);
+            var cardSize = zoom.CardSize * SelectedCardScale;
+            var bottom = TopLeft(handArea).y - Gap;
+            var corners = new Vector3[4];
+            inHand.GetWorldCorners(corners);
+            var centre = (overlayArea.InverseTransformPoint(corners[1]).x + overlayArea.InverseTransformPoint(corners[2]).x) / 2f - area.xMin;
+            var total = cardSize.x + Gap + width;
+            var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
+
+            var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
+            enlarged.SetAsFirstSibling();
+            Ui.Place(enlarged, left, Mathf.Max(8f, bottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
+            enlarged.localScale = new Vector3(SelectedCardScale, SelectedCardScale, 1f);
+
+            Ui.Place(menu.rectTransform, left + cardSize.x + Gap, Mathf.Max(8f, bottom - height), width, height);
             for (var i = 0; i < buttons.Count; i++)
                 Ui.Place(buttons[i], 8f, 8f + i * (ButtonHeight + 8f), width - 16f, ButtonHeight);
         }

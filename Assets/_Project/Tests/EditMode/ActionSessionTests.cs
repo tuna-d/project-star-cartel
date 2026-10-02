@@ -22,7 +22,7 @@ namespace StarCartel.Tests
         private static void Play(HotSeatSession session, CardDefinition card, string option)
         {
             session.SelectCard(IdOf(session, card));
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf(option));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf(option));
         }
 
         [Test]
@@ -32,7 +32,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, WarpJump));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)", "Draw 2 cards" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Draw 2 cards", "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -59,7 +59,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Bounty));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Charge a player 5 Cr" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Charge a player 5 Cr", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -160,7 +160,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, GalacticGala));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (2 Cr)", "Charge every opponent 2 Cr" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Charge every opponent 2 Cr", "Put in Vault (2 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]

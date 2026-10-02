@@ -39,7 +39,7 @@ namespace StarCartel.Tests
         private static void Play(HotSeatSession session, CardDefinition card, string option)
         {
             session.SelectCard(IdOf(session, card));
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf(option));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf(option));
         }
 
         // --- the play menu ---
@@ -51,7 +51,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Regional));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)", "Charge every opponent Tax" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Charge every opponent Tax", "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -61,7 +61,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Universal));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Charge a player Tax" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Charge a player Tax", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -72,7 +72,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Regional));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         // --- choosing the Star System and the player ---

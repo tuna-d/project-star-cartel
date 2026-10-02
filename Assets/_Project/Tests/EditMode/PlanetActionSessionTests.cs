@@ -57,7 +57,7 @@ namespace StarCartel.Tests
         private static void Play(HotSeatSession session, CardDefinition card, string option)
         {
             session.SelectCard(IdOf(session, card));
-            var index = session.Screen.PlayOptions.ToList().IndexOf(option);
+            var index = session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf(option);
             Assert.GreaterOrEqual(index, 0, $"\"{option}\" is not in the menu: {string.Join(", ", session.Screen.PlayOptions)}");
             session.ChoosePlay(index);
         }
@@ -80,7 +80,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Steal a Planet" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Steal a Planet", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -273,11 +273,11 @@ namespace StarCartel.Tests
         {
             var withPlanet = Ready(new[] { Phoenix }, new[] { Orion }, Nothing, PlanetSwap);
             withPlanet.SelectCard(IdOf(withPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Swap Planets" }, withPlanet.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Swap Planets", "Put in Vault (3 Cr)" }, withPlanet.Screen.PlayOptions.Select(o => o.Label));
 
             var withoutPlanet = Ready(Nothing, new[] { Orion }, Nothing, PlanetSwap);
             withoutPlanet.SelectCard(IdOf(withoutPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, withoutPlanet.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -335,8 +335,8 @@ namespace StarCartel.Tests
             var session = Ready(Nothing, new[] { Draco, Draco, SpaceStation }, new[] { Lyra, Lyra, Orion }, SystemInvasion);
 
             session.SelectCard(IdOf(session, SystemInvasion));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (5 Cr)", "Invade a Complete System" }, session.Screen.PlayOptions);
-            session.ChoosePlay(1);
+            CollectionAssert.AreEqual(new[] { "Invade a Complete System", "Put in Vault (5 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            session.ChoosePlay(0);
 
             var screen = session.Screen;
             var draco = session.Screen.View.Tables[P1].Single();
@@ -391,7 +391,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpaceStation));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Place on Lyra" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -400,13 +400,13 @@ namespace StarCartel.Tests
             // Lyra is complete but has no Space Station for an Orbital Colony; Phoenix takes no add-ons.
             var session = Ready(new[] { Lyra, Lyra, Phoenix }, Nothing, Nothing, OrbitalColony, Phoenix, SpaceStation);
             session.SelectCard(IdOf(session, OrbitalColony));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (4 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (4 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
 
             session.Cancel();
             Play(session, Phoenix, "Place in Phoenix");
             session.PlaybackFinished();
             session.SelectCard(IdOf(session, SpaceStation));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)", "Place on Lyra" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
