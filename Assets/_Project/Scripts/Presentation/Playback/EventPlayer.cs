@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -13,7 +14,8 @@ namespace StarCartel.Presentation
     /// drawn in their outcome: each event's line goes to the <see cref="NotificationStrip"/>, and cards arriving in the
     /// viewer's hand, Vault or Table stay hidden until a copy of them has flown there. Then it reports that it has
     /// finished. Decides nothing. Each event's animation is in <see cref="Animate"/>; the cards it brings into view are
-    /// listed by <see cref="Arriving"/>, so they stay hidden until then.
+    /// listed by <see cref="Arriving"/>, so they stay hidden until then. A card an AI Player plays stays highlighted
+    /// where it lands for a while that follows the AI speed, so their moves can be followed.
     /// </summary>
     public sealed class EventPlayer : MonoBehaviour
     {
@@ -35,6 +37,9 @@ namespace StarCartel.Presentation
         /// <summary>How much larger the turn text starts when a turn starts.</summary>
         private const float TurnPulseScale = 1.25f;
 
+        /// <summary>The share of the AI step delay a card an AI Player played stays highlighted where it lands.</summary>
+        private const float AIPlayHoldShare = 0.5f;
+
         private static readonly Card[] NoCards = new Card[0];
 
         [SerializeField] private ScreenRenderer screenRenderer;
@@ -50,6 +55,8 @@ namespace StarCartel.Presentation
         private readonly HashSet<int> _received = new HashSet<int>();
         private PlayerId _viewer;
         private IReadOnlyList<string> _names;
+        private IReadOnlyList<Difficulty?> _difficulties;
+        private float _aiPlayHold;
         private IReadOnlyList<GameEvent> _events;
         private int _next;
         private Coroutine _playing;
@@ -59,11 +66,14 @@ namespace StarCartel.Presentation
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
         /// <param name="speedUpKey">The key that speeds playback up, named in the strip while events play.</param>
-        public void Play(ScreenModel screen, string speedUpKey, Action finished)
+        /// <param name="aiStepDelay">The seconds AI Players wait before each step, which a card they play stays highlighted for a share of.</param>
+        public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, Action finished)
         {
             if (IsPlaying) throw new InvalidOperationException("Events are already playing.");
             _viewer = screen.Viewer;
             _names = screen.PlayerNames;
+            _difficulties = screen.Difficulties;
+            _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _events = screen.EventsToPlay;
             _next = 0;
             _finished = finished;
@@ -126,14 +136,13 @@ namespace StarCartel.Presentation
                 case CardsDrawn drawn:
                     return DrawInto(drawn.Player, drawn.Cards, drawn.Count);
                 case CardPlayedToVault toVault:
-                    return Fly(toVault.Card, screenRenderer.HandOf(toVault.Player), screenRenderer.VaultOf(toVault.Player));
+                    return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
-                    return Fly(action.Card, screenRenderer.HandOf(action.Player), screenRenderer.Piles);
+                    return Played(action.Player, action.Card, screenRenderer.Piles);
                 case TaxLevied levy:
-                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy),
-                        card => Fly(card, screenRenderer.HandOf(levy.Player), screenRenderer.Piles));
+                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.Piles));
                 case ShieldsRaised shields:
-                    return Fly(shields.Card, screenRenderer.HandOf(shields.Player), screenRenderer.Piles);
+                    return Played(shields.Player, shields.Card, screenRenderer.Piles);
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
@@ -141,7 +150,7 @@ namespace StarCartel.Presentation
                     // A received Planet already flew over when it was taken or paid; it only settles into its place.
                     return Pop(placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetPlaced placed:
-                    return Fly(placed.Card, screenRenderer.HandOf(placed.Player), screenRenderer.TableOf(placed.Player));
+                    return Played(placed.Player, placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:
                     return Pop(moved.Card, screenRenderer.TableOf(moved.Player));
                 case RoguePlanetsAssigned assigned:
@@ -158,7 +167,7 @@ namespace StarCartel.Presentation
                     return Staggered(CardsOf(invaded.Group),
                         card => Fly(card, screenRenderer.TableOf(invaded.Victim), screenRenderer.TableOf(invaded.Player)));
                 case AddOnPlaced addOn:
-                    return Fly(addOn.Card, screenRenderer.HandOf(addOn.Player), screenRenderer.TableOf(addOn.Player));
+                    return Played(addOn.Player, addOn.Card, screenRenderer.TableOf(addOn.Player));
                 case AddOnsMovedToVault addOns:
                     return Staggered(addOns.Cards,
                         card => Fly(card, screenRenderer.TableOf(addOns.Player), screenRenderer.VaultOf(addOns.Player)));
@@ -195,14 +204,22 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
+        /// <paramref name="card"/> flying from <paramref name="player"/>'s hand to <paramref name="to"/> as they play it;
+        /// an AI Player's stays there highlighted for a while before it settles in or fades away.
+        /// </summary>
+        private IEnumerator Played(PlayerId player, Card card, RectTransform to) =>
+            Fly(card, screenRenderer.HandOf(player), to, _difficulties[player.Index] != null ? _aiPlayHold : 0f);
+
+        /// <summary>
         /// A copy of <paramref name="card"/> flying from <paramref name="from"/> onto the card itself when it is drawn
         /// in <paramref name="to"/>, which then shows; otherwise into <paramref name="to"/>'s middle, shrinking away.
+        /// With a <paramref name="hold"/> it stays there highlighted for that many seconds of playback first.
         /// </summary>
-        private IEnumerator Fly(Card card, RectTransform from, RectTransform to)
+        private IEnumerator Fly(Card card, RectTransform from, RectTransform to, float hold = 0f)
         {
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             ghost.gameObject.SetActive(false);
-            return Flight(ghost, from, Target(card, to), () => Reveal(card.InstanceId));
+            return Flight(ghost, from, Target(card, to), () => Reveal(card.InstanceId), hold);
         }
 
         private IEnumerator FlyBack(RectTransform from, RectTransform to)
@@ -214,9 +231,11 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// <paramref name="ghost"/> flying from the middle of <paramref name="from"/>, at full size when that is the
-        /// viewer's hand, to <paramref name="to"/>; <paramref name="landed"/> runs as it lands.
+        /// viewer's hand, to <paramref name="to"/>; <paramref name="landed"/> runs as it lands. With a
+        /// <paramref name="hold"/> it stays there highlighted for that many seconds of playback first, and only then
+        /// fades away or settles in.
         /// </summary>
-        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed)
+        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed, float hold = 0f)
         {
             var start = Centre(from);
             var startScale = from == screenRenderer.HandOf(_viewer) ? 1f : SmallScale;
@@ -226,7 +245,13 @@ namespace StarCartel.Presentation
             yield return Tween.Together(
                 Tween.Move(ghost, start, to.Position, Tween.MoveDuration, _clock),
                 Tween.Scale(ghost, startScale, to.Scale, Tween.MoveDuration, _clock),
-                to.Fades ? Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock) : null);
+                to.Fades && hold <= 0f ? Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock) : null);
+            if (hold > 0f)
+            {
+                screenRenderer.HighlightPlayed(ghost.gameObject, to.Scale);
+                yield return Tween.Wait(hold, _clock);
+                if (to.Fades) yield return Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock);
+            }
             landed?.Invoke();
             Destroy(ghost.gameObject);
         }

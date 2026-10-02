@@ -835,6 +835,13 @@ namespace StarCartel.Presentation
             return Centred((RectTransform)view.transform);
         }
 
+        /// <summary>
+        /// Outlines the flying copy of a card an AI Player played as it stays where it landed; the outline is as wide on
+        /// screen at the copy's <paramref name="scale"/> as a selected card's.
+        /// </summary>
+        public void HighlightPlayed(GameObject ghost, float scale) =>
+            Highlight(ghost, 8f / Mathf.Max(scale, 0.1f), CardPalette.Accent);
+
         /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
         public RectTransform CreateCardBack(Transform parent)
         {
