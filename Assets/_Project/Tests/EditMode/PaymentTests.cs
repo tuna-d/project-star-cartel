@@ -247,6 +247,29 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APayerHoldingOnlyRoguePlanets_PaysNothing_AndThePaymentSaysSo()
+        {
+            var game = BountyReady(Rogue);
+
+            var paid = (PaymentMade)PlayBounty(game, P1).Events.Last();
+
+            CollectionAssert.IsEmpty(paid.Cards);
+            Assert.IsTrue(paid.HeldOnlyRoguePlanets);
+            CollectionAssert.AreEqual(new[] { Owned(game, P1, Rogue) }, TableCards(game, P1));
+        }
+
+        [Test]
+        public void APayerHoldingNothing_PaysNothing_AndHeldNoRoguePlanets()
+        {
+            var game = BountyReady();
+
+            var paid = (PaymentMade)PlayBounty(game, P1).Events.Last();
+
+            CollectionAssert.IsEmpty(paid.Cards);
+            Assert.IsFalse(paid.HeldOnlyRoguePlanets);
+        }
+
+        [Test]
         public void PayingWithCardsTheyDoNotOwnOnTheTableOrInTheVault_OrTheSameCardTwice_IsRejected()
         {
             var game = GameWhere(new[] { Bounty, Money2 }, new[] { Money5, Money3 });

@@ -845,7 +845,8 @@ namespace StarCartel.GameCore
                         events.Add(new PaymentRequired(target, action.Player, action.Amount));
                         return;
                     }
-                    events.Add(new PaymentMade(target, action.Player, new Card[0]));
+                    // With nothing payable, any card left on the Table is a Rogue Planet.
+                    events.Add(new PaymentMade(target, action.Player, new Card[0], _tables[target.Index].Cards.Any()));
                     break;
             }
             ContinueResolving(events);

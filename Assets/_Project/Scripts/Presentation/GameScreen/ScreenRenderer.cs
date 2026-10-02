@@ -37,8 +37,24 @@ namespace StarCartel.Presentation
         /// <summary>How large the selected card is drawn beside its play menu, as a share of the zoomed card.</summary>
         private const float SelectedCardScale = 0.85f;
 
-        /// <summary>How small an opponent's open hand is drawn in their panel, in the Spectator View.</summary>
-        private const float OpenHandScale = 0.22f;
+        /// <summary>How small an opponent's open hand is drawn in their panel's header, in the Spectator View.</summary>
+        private const float OpenHandScale = 0.19f;
+
+        /// <summary>The widest an opponent's panel grows when there are few opponents.</summary>
+        private const float MaxPanelWidth = 900f;
+
+        /// <summary>Where an opponent's Table starts in their panel, under the header.</summary>
+        private const float OpponentTableTop = 66f;
+
+        private const float MiniCaptionHeight = 18f;
+        private const float MiniCardWidth = 78f;
+        private const float MiniCardHeight = 92f;
+
+        /// <summary>How far each small card of a fan lies below the one before, at most: enough to show its band and name.</summary>
+        private const float MiniCardStep = 24f;
+
+        private const float MiniGap = 8f;
+        private const float MiniPadding = 14f;
 
         /// <summary>Where an opponent's open hand starts in their panel, as a share of its width.</summary>
         private const float OpenHandLeft = 0.5f;
@@ -213,26 +229,30 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// One compact panel per opponent, in turn order from the viewer. Clicking one chooses them as the target of the
-        /// play being made when they are one to choose, and enlarges their Table otherwise. The panels holding cards to
-        /// choose are highlighted.
+        /// One panel per opponent, laid out right to left in the turn order the screen lists them, from the right edge:
+        /// a header with their name, the NEXT tag and the plays they used while it is their turn, and their hand size,
+        /// Vault total and Complete Systems; below it their Planet Groups and Unassigned Rogue Planets as small fanned
+        /// cards. Clicking a panel chooses them as the target of the play being made when they are one to choose, and
+        /// enlarges their Table otherwise. The panels holding cards to choose are highlighted.
         /// </summary>
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
             Ui.Clear(opponentsArea);
             _opponentPanels.Clear();
-            var count = view.Tables.Count;
-            var opponents = Enumerable.Range(1, count - 1).Select(i => new PlayerId((screen.Viewer.Index + i) % count)).ToList();
-            var width = (opponentsArea.rect.width - Gap * (opponents.Count - 1)) / opponents.Count;
+            var opponents = screen.Opponents;
+            if (opponents.Count == 0) return;
+            var areaWidth = opponentsArea.rect.width;
+            var width = Mathf.Min(MaxPanelWidth, (areaWidth - Gap * (opponents.Count - 1)) / opponents.Count);
             var height = opponentsArea.rect.height;
 
             for (var i = 0; i < opponents.Count; i++)
             {
-                var player = opponents[i];
+                var table = opponents[i];
+                var player = table.Player;
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
-                Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
+                Ui.Place(panel.rectTransform, areaWidth - (i + 1) * width - i * Gap, 0f, width, height);
                 _opponentPanels[player] = panel.rectTransform;
-                var holdsTargets = TableCards(view.Tables[player]).Any(c => IsTarget(screen, c.InstanceId));
+                var holdsTargets = TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
                 if (screen.SelectablePlayers.Contains(player))
                 {
                     Highlight(panel.gameObject, 4f, CardPalette.Accent);
@@ -246,26 +266,167 @@ namespace StarCartel.Presentation
                     Clickable(panel, () => PlayerInspected?.Invoke(player));
                 }
 
-                // In the Spectator View the open hand takes the right half beside the name and stats.
+                // In the Spectator View the open hand takes the right half of the header.
                 var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
-                var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
-                name.fontStyle = FontStyles.UpperCase;
-                var difficulty = screen.DifficultyOf(player);
-                if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
-                Ui.Place(name.rectTransform, 16f, 10f, textWidth, 30f);
-                var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
-                    $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
-                Ui.Place(stats.rectTransform, 16f, 42f, textWidth, 26f);
+                ShowOpponentHeader(screen, table, panel.transform, textWidth);
                 if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
-
-                var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
-                var groups = view.Tables[player];
-                var chips = groups.Select(g => GroupChip(panel.transform, g, view.Tax(player, g.System))).ToList();
-                var unassigned = view.UnassignedRoguePlanets[player];
-                if (unassigned.Count > 0) chips.Add(UnassignedChip(panel.transform, unassigned.Count));
-                for (var c = 0; c < chips.Count; c++)
-                    Ui.Place(chips[c], 16f + c % perRow * (ChipWidth + 8f), 78f + c / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
+                ShowOpponentTable(screen, table, panel.rectTransform, width, height);
             }
+        }
+
+        /// <summary>
+        /// An opponent panel's header: their name and Difficulty, the NEXT tag when they play next, a pip per play this
+        /// turn (filled for each used) while it is their turn, and under them their hand size, Vault total and Complete Systems.
+        /// </summary>
+        private void ShowOpponentHeader(ScreenModel screen, OpponentTable table, Transform panel, float textWidth)
+        {
+            const float nextWidth = 56f;
+            const float pip = 12f;
+            var player = table.Player;
+            var name = Ui.Text("Name", panel, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
+            name.fontStyle = FontStyles.UpperCase;
+            var difficulty = screen.DifficultyOf(player);
+            if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
+
+            // The tags follow the name, which leaves them room when it is long.
+            var tagsWidth = (table.IsNext ? nextWidth + 10f : 0f) + (table.PlaysUsed != null ? 10f + CoreInfo.MaxPlaysPerTurn * (pip + 4f) : 0f);
+            var nameWidth = Mathf.Min(name.GetPreferredValues(name.text).x + 4f, textWidth - tagsWidth);
+            Ui.Place(name.rectTransform, 16f, 8f, nameWidth, 30f);
+            var x = 16f + nameWidth + 10f;
+            if (table.IsNext)
+            {
+                var next = Ui.Panel("Next", panel, CardPalette.Accent, roundedSprite);
+                Ui.Place(next.rectTransform, x, 12f, nextWidth, 22f);
+                var label = Ui.Text("Label", next.transform, boldFont, 16f, CardPalette.Background, TextAlignmentOptions.Center, "NEXT");
+                label.characterSpacing = 4f;
+                Ui.Stretch(label.rectTransform);
+                x += nextWidth + 10f;
+            }
+            if (table.PlaysUsed is int used)
+                for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
+                {
+                    var dot = Ui.Panel(p < used ? "Used" : "Left", panel, p < used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
+                    if (p >= used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
+                    Ui.Place(dot.rectTransform, x + p * (pip + 4f), 17f, pip, pip);
+                }
+
+            var stats = Ui.Text("Stats", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
+                $"Hand {table.HandSize}   Vault {Crystals.Format(table.VaultTotal)}   Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
+            Ui.Place(stats.rectTransform, 16f, 38f, textWidth, 24f);
+        }
+
+        /// <summary>
+        /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
+        /// a column of small cards fanned downwards under a caption with its Planets against the Star System's size and
+        /// its Tax, a Complete System framed in the accent colour. Columns narrow to fit the panel.
+        /// </summary>
+        private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float width, float height)
+        {
+            var columns = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
+            if (columns == 0) return;
+            var columnWidth = Mathf.Min(MiniCardWidth, (width - 2f * MiniPadding - MiniGap * (columns - 1)) / columns);
+            var top = OpponentTableTop + MiniCaptionHeight;
+            var bottom = height - 8f;
+            var cardHeight = Mathf.Min(MiniCardHeight, bottom - top);
+
+            for (var g = 0; g < table.Groups.Count; g++)
+            {
+                var group = table.Groups[g].Group;
+                var x = MiniPadding + g * (columnWidth + MiniGap);
+                MiniCaption(panel, $"{group.Cards.Count}/{StarSystems.Get(group.System).Size} · {Crystals.Format(table.Groups[g].Tax)}",
+                    group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, columnWidth);
+                var cards = TableCards(new[] { group }).ToList();
+                if (group.IsComplete)
+                {
+                    var frame = Ui.Panel("Complete", panel, CardPalette.Accent, roundedSprite);
+                    var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
+                    Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
+                }
+                ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
+            }
+
+            var unassigned = table.UnassignedRoguePlanets;
+            if (unassigned.Count == 0) return;
+            var left = MiniPadding + table.Groups.Count * (columnWidth + MiniGap);
+            MiniCaption(panel, "Unassigned", CardPalette.TextMuted, left, columnWidth);
+            ShowFan(screen, panel, unassigned, _ => CardPlacement.Unassigned, left, top, columnWidth, cardHeight, bottom);
+        }
+
+        /// <summary>How far each of <paramref name="count"/> small cards lies below the one before, closer together to fit <paramref name="room"/>.</summary>
+        private static float FanStep(int count, float cardHeight, float room) =>
+            count > 1 ? Mathf.Min(MiniCardStep, (room - cardHeight) / (count - 1)) : 0f;
+
+        /// <summary>
+        /// Small cards fanned downwards from (<paramref name="x"/>, <paramref name="top"/>), each lying as
+        /// <paramref name="placementOf"/> says, so the top of every card shows its colours and name. A card to pick as
+        /// the target of the play being made is outlined in the accent colour and one picked in red, while the others
+        /// are dimmed; clicking one does what clicking the card does now, or enlarges it.
+        /// </summary>
+        private void ShowFan(ScreenModel screen, RectTransform panel, IReadOnlyList<Card> cards, Func<Card, CardPlacement> placementOf,
+            float x, float top, float width, float cardHeight, float bottom)
+        {
+            var step = FanStep(cards.Count, cardHeight, bottom - top);
+            for (var c = 0; c < cards.Count; c++)
+            {
+                var id = cards[c].InstanceId;
+                var card = MiniCard(panel, cards[c], placementOf(cards[c]), ClickFor(screen, cards[c]));
+                Ui.Place(card, x, top + c * step, width, cardHeight);
+                if (screen.TargetedCards.Contains(id)) Highlight(card.gameObject, 3f, CardPalette.Action);
+                else if (screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 3f, CardPalette.Accent);
+                else if (ChoosingCards(screen)) Dim(card.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// A small card for an opponent's panel in the colours of its <see cref="CardFace"/>: frame, face, top band and
+        /// its name under the band, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
+        /// if any, and otherwise shows the card enlarged.
+        /// </summary>
+        private RectTransform MiniCard(Transform parent, Card card, CardPlacement placement, Action clicked)
+        {
+            var definition = card.Definition;
+            var visual = library != null ? library.Find(definition.Id) : null;
+            var defaults = CardVisualDefaults.For(definition);
+            var look = CardFace.For(definition, visual != null && visual.HasCurrentLayout ? visual.Colours : defaults.Colours, placement);
+
+            var frame = Ui.Panel(card.ToString(), parent, look.FrameColour, roundedSprite);
+            frame.raycastTarget = true;
+            var face = Ui.Panel("Face", frame.transform, look.FaceColour, roundedSprite);
+            Ui.Stretch(face.rectTransform, 2f, 2f, 2f, 2f);
+
+            var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
+            for (var b = 0; b < colours.Count; b++)
+                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / colours.Count, (float)(b + 1) / colours.Count, 3f, 5f, 3f);
+
+            var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
+                CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));
+            name.fontStyle = FontStyles.UpperCase;
+            TopStrip(name.rectTransform, 0f, 1f, 9f, 18f, 4f);
+
+            frame.gameObject.AddComponent<CardPointer>().Init(zoom, clicked, definition, placement);
+            return frame.rectTransform;
+        }
+
+        /// <summary>
+        /// Lays <paramref name="rect"/> along its parent's top edge, <paramref name="top"/> below it and
+        /// <paramref name="height"/> tall, from <paramref name="from"/> to <paramref name="to"/> of the parent's width
+        /// less <paramref name="inset"/> at each end.
+        /// </summary>
+        private static void TopStrip(RectTransform rect, float from, float to, float top, float height, float inset)
+        {
+            rect.anchorMin = new Vector2(from, 1f);
+            rect.anchorMax = new Vector2(to, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.offsetMin = new Vector2(from == 0f ? inset : 0f, -top - height);
+            rect.offsetMax = new Vector2(to == 1f ? -inset : 0f, -top);
+        }
+
+        /// <summary>A line of small text above a column of an opponent's Table.</summary>
+        private void MiniCaption(Transform panel, string text, Color colour, float x, float width)
+        {
+            var caption = Ui.Text("Caption", panel, boldFont, 15f, colour, TextAlignmentOptions.Left, text);
+            caption.fontStyle = FontStyles.UpperCase;
+            Ui.Place(caption.rectTransform, x, OpponentTableTop, width, MiniCaptionHeight);
         }
 
         /// <summary>
@@ -278,7 +439,7 @@ namespace StarCartel.Presentation
             var left = panelWidth * OpenHandLeft;
             var room = panelWidth - 16f - left;
             var step = hand.Count > 1 ? Mathf.Min(cardWidth + 4f, (room - cardWidth) / (hand.Count - 1)) : 0f;
-            for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 8f, OpenHandScale, null);
+            for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 6f, OpenHandScale, null);
         }
 
         /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>

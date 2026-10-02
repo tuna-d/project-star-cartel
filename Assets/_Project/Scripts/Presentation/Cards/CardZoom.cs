@@ -28,7 +28,10 @@ namespace StarCartel.Presentation
         /// Shows <paramref name="card"/> enlarged in the middle of the screen, lying as it does, e.g. as a captured Rogue
         /// Planet.
         /// </summary>
-        public void Open(CardView card)
+        public void Open(CardView card) => Open(card.Definition, card.Placement);
+
+        /// <summary>Shows <paramref name="definition"/> enlarged in the middle of the screen, lying at <paramref name="placement"/>.</summary>
+        public void Open(CardDefinition definition, CardPlacement placement)
         {
             if (_backdrop == null)
             {
@@ -40,12 +43,12 @@ namespace StarCartel.Presentation
                 close.targetGraphic = _backdrop;
                 close.transition = Selectable.Transition.None;
                 close.onClick.AddListener(Close);
-                _zoomed = Create(_backdrop.transform, card.Definition, card.Placement);
+                _zoomed = Create(_backdrop.transform, definition, placement);
             }
 
             _backdrop.gameObject.SetActive(true);
             _backdrop.transform.SetAsLastSibling();
-            _zoomed.Show(card.Definition, Visual(card.Definition), card.Placement);
+            _zoomed.Show(definition, Visual(definition), placement);
             var rect = (RectTransform)_zoomed.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = Vector2.zero;

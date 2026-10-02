@@ -177,11 +177,17 @@ namespace StarCartel.GameCore
         public PlayerId Creditor { get; }
         public IReadOnlyList<Card> Cards { get; }
 
-        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards)
+        /// <summary>
+        /// Whether the payer paid nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.
+        /// </summary>
+        public bool HeldOnlyRoguePlanets { get; }
+
+        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool heldOnlyRoguePlanets = false)
         {
             Payer = payer;
             Creditor = creditor;
             Cards = cards;
+            HeldOnlyRoguePlanets = heldOnlyRoguePlanets;
         }
     }
 

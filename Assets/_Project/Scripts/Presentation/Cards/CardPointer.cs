@@ -1,4 +1,5 @@
 using System;
+using StarCartel.GameCore;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -9,15 +10,16 @@ namespace StarCartel.Presentation
     /// the card enlarged in the <see cref="CardZoom"/>. Holding the card down (a long press), or a right click, always
     /// shows it enlarged, so a card whose click does something can still be read on a touch screen. Hovering does
     /// nothing. The pointer comes from the Input System's UI actions (Point, Click, RightClick) through the scene's
-    /// InputSystemUIInputModule, so mouse and touch work alike. Decides nothing about what a click means.
+    /// InputSystemUIInputModule, so mouse and touch work alike. Decides nothing about what a click means. Works on a
+    /// <see cref="CardView"/> or on any drawing of a card that catches the pointer, such as an opponent panel's small card.
     /// </summary>
-    [RequireComponent(typeof(CardView))]
     public sealed class CardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerClickHandler
     {
         /// <summary>How long, in unscaled seconds, the card is held down before it is shown enlarged.</summary>
         private const float LongPress = 0.5f;
 
-        private CardView _card;
+        private CardDefinition _definition;
+        private CardPlacement _placement;
         private CardZoom _zoom;
         private Action _clicked;
 
@@ -27,10 +29,20 @@ namespace StarCartel.Presentation
         /// <summary>Whether the press that ends with the next click was a long press, which shows the card enlarged instead.</summary>
         private bool _longPressed;
 
+        /// <summary>Forwards clicks on the <see cref="CardView"/> beside this component, enlarging the card it shows.</summary>
         /// <param name="clicked">Called on a left click or tap, or null when clicking the card only enlarges it.</param>
         public void Init(CardZoom zoom, Action clicked)
         {
-            _card = GetComponent<CardView>();
+            var card = GetComponent<CardView>();
+            Init(zoom, clicked, card.Definition, card.Placement);
+        }
+
+        /// <summary>Forwards clicks on a drawing of <paramref name="definition"/> lying at <paramref name="placement"/>.</summary>
+        /// <param name="clicked">Called on a left click or tap, or null when clicking the card only enlarges it.</param>
+        public void Init(CardZoom zoom, Action clicked, CardDefinition definition, CardPlacement placement)
+        {
+            _definition = definition;
+            _placement = placement;
             _zoom = zoom;
             _clicked = clicked;
         }
@@ -51,7 +63,7 @@ namespace StarCartel.Presentation
             if (_pressedAt == null || Time.unscaledTime < _pressedAt.Value + LongPress) return;
             _pressedAt = null;
             _longPressed = true;
-            if (_zoom != null) _zoom.Open(_card);
+            if (_zoom != null) _zoom.Open(_definition, _placement);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -63,7 +75,7 @@ namespace StarCartel.Presentation
             }
             var left = eventData.button == PointerEventData.InputButton.Left;
             if (left && _clicked != null) _clicked();
-            else if ((left || eventData.button == PointerEventData.InputButton.Right) && _zoom != null) _zoom.Open(_card);
+            else if ((left || eventData.button == PointerEventData.InputButton.Right) && _zoom != null) _zoom.Open(_definition, _placement);
         }
     }
 }

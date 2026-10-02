@@ -40,6 +40,8 @@ namespace StarCartel.Interaction
                     return $"{Name(levy.Player)} levied {Crystals.Format(levy.Amount)} of {System(levy.System)} Tax with {CardName(levy.Levy)}{doubles}.";
                 case PaymentRequired required:
                     return $"{Name(required.Payer)} owes {Name(required.Creditor)} {Crystals.Format(required.Amount)}.";
+                case PaymentMade payment when payment.Cards.Count == 0 && payment.HeldOnlyRoguePlanets:
+                    return $"{Name(payment.Payer)} had nothing to pay {Name(payment.Creditor)} with: Rogue Planets can't be used to pay.";
                 case PaymentMade payment when payment.Cards.Count == 0:
                     return $"{Name(payment.Payer)} had nothing to pay {Name(payment.Creditor)} with.";
                 case PaymentMade payment:

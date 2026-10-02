@@ -43,6 +43,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Difficulty?> Difficulties { get; }
 
         /// <summary>
+        /// Every opponent's Table as their panel shows it, in turn order from the player after the <see cref="Viewer"/>;
+        /// empty while the Handoff Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<OpponentTable> Opponents { get; }
+
+        /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
         /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
         /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
@@ -206,6 +212,7 @@ namespace StarCartel.Interaction
             PlayerView view,
             IReadOnlyList<string> playerNames,
             IReadOnlyList<Difficulty?> difficulties,
+            IReadOnlyList<OpponentTable> opponents,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<PlayOption> playOptions,
@@ -243,6 +250,7 @@ namespace StarCartel.Interaction
             View = view;
             PlayerNames = playerNames;
             Difficulties = difficulties;
+            Opponents = opponents;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
@@ -281,6 +289,62 @@ namespace StarCartel.Interaction
 
         /// <summary>The Difficulty of <paramref name="player"/> if they are an AI Player; null for a Human Player.</summary>
         public Difficulty? DifficultyOf(PlayerId player) => Difficulties[player.Index];
+    }
+
+    /// <summary>
+    /// An opponent's Table as their panel shows it: their Planet Groups and Unassigned Rogue Planets, and in the header
+    /// their hand size, Vault total and Complete Systems, the plays they used while it is their turn, and whether they play next.
+    /// </summary>
+    public sealed class OpponentTable
+    {
+        public PlayerId Player { get; }
+
+        /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
+        public IReadOnlyList<TableGroup> Groups { get; }
+
+        public IReadOnlyList<Card> UnassignedRoguePlanets { get; }
+
+        public int HandSize { get; }
+
+        /// <summary>The Crystals in their Vault; its cards stay behind the total.</summary>
+        public int VaultTotal { get; }
+
+        /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
+        public int CompleteSystems { get; }
+
+        /// <summary>The plays they have used this turn while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
+        public int? PlaysUsed { get; }
+
+        /// <summary>Whether their turn comes after the active player's.</summary>
+        public bool IsNext { get; }
+
+        public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
+            int handSize, int vaultTotal, int completeSystems, int? playsUsed, bool isNext)
+        {
+            Player = player;
+            Groups = groups;
+            UnassignedRoguePlanets = unassignedRoguePlanets;
+            HandSize = handSize;
+            VaultTotal = vaultTotal;
+            CompleteSystems = completeSystems;
+            PlaysUsed = playsUsed;
+            IsNext = isNext;
+        }
+    }
+
+    /// <summary>A Planet Group on a Table, with the Tax its Star System demands.</summary>
+    public sealed class TableGroup
+    {
+        /// <summary>Its Planets, Star System, completeness, add-ons and captured Rogue Planets.</summary>
+        public PlanetGroup Group { get; }
+
+        public int Tax { get; }
+
+        public TableGroup(PlanetGroup group, int tax)
+        {
+            Group = group;
+            Tax = tax;
+        }
     }
 
     /// <summary>What an entry of the play menu does with the card, which the screen shows in its own colour.</summary>
