@@ -245,7 +245,7 @@ namespace StarCartel.Tests
             {
                 lines.Add($"{player} Vault {Cards(view.Vaults[player])}");
                 lines.Add($"{player} table " + string.Join(" ", view.Tables[player].Select(g =>
-                    $"{g.System}[{Cards(g.Cards)}|{g.SpaceStation?.ToString() ?? "-"}|{g.OrbitalColony?.ToString() ?? "-"}]")));
+                    $"{g.System}[{Cards(g.Cards)}|{g.SpaceStation?.ToString() ?? "-"}|{g.OrbitalColony?.ToString() ?? "-"}|captured {Cards(g.CapturedRoguePlanets)}]")));
             }
             return string.Join("\n", lines);
         }

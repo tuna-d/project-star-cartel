@@ -50,6 +50,8 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 **Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur. Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
 
+**Rogue Planet tek başına alınmaz (ev kuralı, ADR-0004):** Uydu Casusluğu ve Gezegen Takası bir Rogue Planet'i ne alabilir ne verebilir; ödemede de kullanılamaz. Rogue Planet el değiştirmenin tek yolu, içinde bulunduğu tamamlanmış sistemin Sistem İstilası ile alınmasıdır. Bu şekilde alınan Rogue Planet artık wildcard değildir (captured): taşınamaz ve o sistemde kalıcı olarak kalır, sistemin diğer gezegenleri gitse ve tek başına kalsa bile. Resmi kurallarda Rogue Planet (çok renkli joker) Sly Deal ve Forced Deal ile alınabilir.
+
 **Wildcard taşıma (ev kuralı, ADR-0004):** Kendi turunda masandaki bir Dual Planet'i ya da Rogue Planet'i uyduğu başka bir sisteme taşıyabilirsin; her taşıma turun 3 hakkından birini kullanır, hakkın kalmadıysa taşıyamazsın. Resmi kurallarda bu taşıma bedavadır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile eline geçen wildcard'ları yerleştirmek, kimin turunda olursa olsun, hak kullanmaz.
 
 ## Vergi faturaları
@@ -59,9 +61,9 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 ## Aksiyon kartları
 | Kart (orijinal) | Adet | Nakit | Etki |
 |---|---|---|---|
-| Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle birlikte al. |
-| Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal. |
-| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et. |
+| Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle ve Rogue Planet'lerle birlikte al; alınan Rogue Planet'ler artık wildcard değildir. |
+| Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal (Rogue Planet hariç). |
+| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et (Rogue Planet hariç). |
 | Zorunlu Vergi Tahsilatı (Debt Collector) | 3 | 3 | Seçtiğin bir oyuncudan 5 Kr al. |
 | Galaktik Kutlama (It's My Birthday) | 3 | 2 | Diğer tüm oyunculardan 2'şer Kr al. |
 | Çifte Vergi (Double The Rent) | 2 | 1 | Aynı turda bir vergi faturasıyla birlikte oynanır, tutarı ikiye katlar (iki tanesi dörde katlar). Tek başına oynanamaz. |

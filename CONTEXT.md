@@ -34,6 +34,10 @@ _Avoid_: Multi-System Colony, two-color wild
 A wildcard Planet that can be placed in any Star System, or on the table outside every Star System as an Unassigned Rogue Planet. It is never taken on its own (not by Spy Satellite, Planet Swap or payment), only together with its Complete System by System Invasion; one taken that way stops being a wildcard and stays in that Star System for good, even alone.
 _Avoid_: Independent Fleet, multi-color wild, joker
 
+**Captured Rogue Planet**:
+A Rogue Planet that changed hands with its Complete System through System Invasion. It is no longer a wildcard: its owner cannot move it, and it stays in that Star System for good, even once its Planet Group loses its other Planets.
+_Avoid_: Fixed Rogue Planet, locked wild
+
 **Unassigned Rogue Planet**:
 A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet placed with them assigns them to its Star System, and any beyond that system's size stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
 _Avoid_: Colourless planet, blank wild

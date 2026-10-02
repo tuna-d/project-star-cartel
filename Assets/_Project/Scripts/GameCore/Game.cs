@@ -216,14 +216,14 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Ending the turn, and, while the player has plays left this turn, moving each Wildcard Planet on their table to
-        /// each other Star System it fits (ADR-0004).
+        /// each other Star System it fits, except a captured Rogue Planet (ADR-0004).
         /// </summary>
         private List<Command> TableMoves(PlayerId player)
         {
             var moves = new List<Command> { new EndTurn(player) };
             if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return moves;
             foreach (var group in _tables[player.Index].Snapshot())
-                foreach (var card in group.Cards.Where(c => c.Definition.IsWildcardPlanet))
+                foreach (var card in group.Cards.Where(group.IsWildcard))
                     moves.AddRange(SystemsFor(card.Definition).Where(s => s != group.System)
                         .Select(s => new MovePlanet(player, card.InstanceId, s)));
             return moves;
@@ -298,9 +298,12 @@ namespace StarCartel.GameCore
                 select new PlayTaxLevy(player, levy.InstanceId, system, target, doubleTaxes.Take(count).ToArray());
         }
 
-        /// <summary>The Planets on the player's table outside Complete Systems, which Spy Satellite and Planet Swap can move.</summary>
+        /// <summary>
+        /// The Planets on the player's table outside Complete Systems, which Spy Satellite and Planet Swap can move; never
+        /// a Rogue Planet, which is not taken on its own (ADR-0004).
+        /// </summary>
         private IEnumerable<Card> MovablePlanets(PlayerId player) =>
-            _tables[player.Index].Cards.Where(c => !_tables[player.Index].IsInCompleteSystem(c));
+            _tables[player.Index].Cards.Where(c => CheckTakeableAlone(player, c) == null);
 
         /// <summary>
         /// A copy of the game in its current state that plays on independently, drawing randomness from
@@ -813,11 +816,11 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>, outside a Complete
-        /// System; returns the rejection, or null.
+        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/> that Spy Satellite and
+        /// Planet Swap can move (see <see cref="CheckTakeableAlone"/>); returns the rejection, or null.
         /// </summary>
         private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet) =>
-            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckOutsideCompleteSystem(owner, planet);
+            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckTakeableAlone(owner, planet);
 
         /// <summary>Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>; returns the rejection, or null.</summary>
         private GameResult CheckOnOpponentsTable(PlayerId player, int planetId, out PlayerId owner, out Card planet)
@@ -834,17 +837,24 @@ namespace StarCartel.GameCore
             return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
         }
 
-        /// <summary>Checks that the card is a Planet on the owner's table, outside a Complete System; returns the rejection, or null.</summary>
+        /// <summary>Checks that the card is a Planet on the owner's table that Spy Satellite and Planet Swap can move; returns the rejection, or null.</summary>
         private GameResult CheckMovablePlanet(PlayerId owner, int planetId, out Card planet)
         {
             planet = _tables[owner.Index].Find(planetId)?.card;
             return planet == null
                 ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
-                : CheckOutsideCompleteSystem(owner, planet);
+                : CheckTakeableAlone(owner, planet);
         }
 
-        private GameResult CheckOutsideCompleteSystem(PlayerId owner, Card planet) =>
-            _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+        /// <summary>
+        /// Checks that a Planet on the owner's table can change hands on its own: it is outside a Complete System and is
+        /// not a Rogue Planet (ADR-0004); returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckTakeableAlone(PlayerId owner, Card planet)
+        {
+            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which is never taken on its own.");
+            return _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+        }
 
         /// <summary>
         /// Gives a Planet that left another table to <paramref name="receiver"/>: a Planet joins its Star System at once,
@@ -957,6 +967,7 @@ namespace StarCartel.GameCore
             if (found == null) return GameResult.Reject($"Card {command.CardId} is not on your table.");
             var (card, from) = found.Value;
             if (!card.Definition.IsWildcardPlanet) return GameResult.Reject($"{card} cannot be moved.");
+            if (!table.IsWildcard(card)) return GameResult.Reject($"{card} was taken by System Invasion and stays in {from} for good.");
             if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
             if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
 
