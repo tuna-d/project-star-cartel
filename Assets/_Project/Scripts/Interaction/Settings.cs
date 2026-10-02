@@ -16,12 +16,13 @@ namespace StarCartel.Interaction
     }
 
     /// <summary>
-    /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>. So far the
-    /// Human Player's name, which the main menu prefills and remembers when a game starts.
+    /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
+    /// Player's name, which the main menu prefills and remembers when a game starts, and Auto end turn.
     /// </summary>
     public sealed class Settings
     {
         private const string PlayerNameKey = "PlayerName";
+        private const string AutoEndTurnKey = "AutoEndTurn";
 
         /// <summary>
         /// The name the first Human Player seat is prefilled with; blank by default, which leaves the seat its default
@@ -29,11 +30,18 @@ namespace StarCartel.Interaction
         /// </summary>
         public string PlayerName { get; set; } = "";
 
+        /// <summary>
+        /// End the Human Player's turn on its own once ending it is the only legal move left (see
+        /// <see cref="HotSeatSession.AutoEndTurn"/>); on by default.
+        /// </summary>
+        public bool AutoEndTurn { get; set; } = true;
+
         /// <summary>The settings in <paramref name="store"/>, with the defaults for any it lacks.</summary>
         public static Settings Load(ISettingsStore store)
         {
             var settings = new Settings();
             if (store.TryGet(PlayerNameKey, out var name)) settings.PlayerName = name ?? "";
+            if (store.TryGet(AutoEndTurnKey, out var autoEndTurn) && bool.TryParse(autoEndTurn, out var on)) settings.AutoEndTurn = on;
             return settings;
         }
 
@@ -41,6 +49,7 @@ namespace StarCartel.Interaction
         public void Save(ISettingsStore store)
         {
             store.Set(PlayerNameKey, PlayerName);
+            store.Set(AutoEndTurnKey, AutoEndTurn.ToString());
             store.Save();
         }
 

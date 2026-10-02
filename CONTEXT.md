@@ -165,8 +165,12 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: so far the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, and Auto end turn. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
+
+**Auto end turn**:
+A setting, on by default: a Human Player's turn ends on its own once ending it is the only legal move left, because their plays are used or they have nothing to play. With more than seven cards in hand the discard comes first. AI Players end their turns themselves either way.
+_Avoid_: Auto pass, auto skip
 
 ## Hot-seat play
 

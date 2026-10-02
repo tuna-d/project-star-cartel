@@ -31,6 +31,32 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ByDefault_AutoEndTurnIsOn()
+        {
+            Assert.IsTrue(new Settings().AutoEndTurn);
+            Assert.IsTrue(Settings.Load(new InMemorySettingsStore()).AutoEndTurn);
+        }
+
+        [Test]
+        public void AutoEndTurn_TurnedOff_LoadsBackOff()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { AutoEndTurn = false }.Save(store);
+
+            Assert.IsFalse(Settings.Load(store).AutoEndTurn);
+        }
+
+        [Test]
+        public void AnUnreadableAutoEndTurn_LoadsAsTheDefault()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("AutoEndTurn", "maybe");
+
+            Assert.IsTrue(Settings.Load(store).AutoEndTurn);
+        }
+
+        [Test]
         public void PrefilledNames_PutThePlayerNameInTheFirstHumanPlayerSeat()
         {
             var settings = new Settings { PlayerName = "Ada" };

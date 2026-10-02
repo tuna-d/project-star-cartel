@@ -152,6 +152,7 @@ namespace StarCartel.Presentation
             }
             if (setup.LogAIReasoning && DeveloperTools.Available)
                 session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
             return session;
         }
 

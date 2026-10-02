@@ -27,7 +27,8 @@ namespace StarCartel.Interaction
     /// turn since, the active player getting the screen back sees every answer to their action.
     /// <para>
     /// On their turn a player plays cards into their Vault, onto their Table or as actions and moves Wildcard Planets;
-    /// at its end they discard down to the hand limit. A card is played by selecting it, choosing a play from its menu
+    /// at its end they discard down to the hand limit. With <see cref="AutoEndTurn"/> on, a Human Player's turn ends on
+    /// its own once ending it is the only legal move left. A card is played by selecting it, choosing a play from its menu
     /// and, when the play needs a Star System or a player, choosing one and confirming. A Tax Levy chooses the Star
     /// System, then the player for a Universal one, and while it waits to be confirmed the Double Taxes in hand can be
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
@@ -126,7 +127,26 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Card> _doubleTaxes = NoHandCards;
         private int _maxDoubleTaxes;
 
+        private bool _autoEndTurn;
+
         public ScreenModel Screen { get; private set; }
+
+        /// <summary>
+        /// Whether a Human Player's turn ends on its own, once the events playing have played, when ending it is the only
+        /// legal move left: no plays left, or nothing to play. With more than the hand limit in hand the discard comes
+        /// first, and the turn ends after it. Off unless turned on; turning it on when ending the turn is all that is left
+        /// ends it. AI Players end their turns themselves either way.
+        /// </summary>
+        public bool AutoEndTurn
+        {
+            get => _autoEndTurn;
+            set
+            {
+                if (_autoEndTurn == value) return;
+                _autoEndTurn = value;
+                Refresh();
+            }
+        }
 
         /// <summary>
         /// An AI Player decided, on the "step AI" intent, just before their command is submitted: what they chose and the
@@ -877,6 +897,8 @@ namespace StarCartel.Interaction
                 waitingOnAI != null && !hidden && !playing,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
+
+            if (_autoEndTurn && _moves != null && _moves.Commands.Count == 1 && _moves.Commands[0] is EndTurn endTurn) Submit(endTurn);
         }
 
         /// <summary>
