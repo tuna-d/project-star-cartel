@@ -898,6 +898,16 @@ namespace StarCartel.Interaction
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
 
+            EndTurnIfNothingElseLeft();
+        }
+
+        /// <summary>
+        /// With <see cref="AutoEndTurn"/> on, ends the turn of the Human Player at the screen when ending it is their only
+        /// legal move. Their moves are null while events play, the game is hidden or an AI Player decides, so the turn
+        /// ends once the last play has played, and the turn passed on never ends again here at once.
+        /// </summary>
+        private void EndTurnIfNothingElseLeft()
+        {
             if (_autoEndTurn && _moves != null && _moves.Commands.Count == 1 && _moves.Commands[0] is EndTurn endTurn) Submit(endTurn);
         }
 
