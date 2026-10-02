@@ -167,6 +167,7 @@ namespace StarCartel.Tests
         {
             var rows = CardVisualDefaults.TaxTable(StarSystems.Get(StarSystemId.Andromeda));
 
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, rows.Select(r => r.Count));
             CollectionAssert.AreEqual(new[] { "1 Planet", "2 Planets", "3 Planets" }, rows.Select(r => r.Planets));
             CollectionAssert.AreEqual(new[] { "2 Cr", "4 Cr", "7 Cr" }, rows.Select(r => r.Tax));
             CollectionAssert.AreEqual(new[] { false, false, true }, rows.Select(r => r.Complete));

@@ -77,16 +77,15 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(regenerated.FullRuleText);
         }
 
-        private static CardDefinition Definition(string id) => CardVisualDefaults.DistinctDefinitions().First(d => d.Id == id);
-
         [Test]
         public void Generate_GivesEachVisualItsDefaultColours()
         {
             var library = Generate();
 
-            foreach (var id in new[] { "planet.orion", "dual.phoenix-orion", "tax.universal", "action.bounty", "action.raise-shields" })
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions())
             {
-                var defaults = CardVisualDefaults.For(Definition(id)).Colours;
+                var id = definition.Id;
+                var defaults = CardVisualDefaults.For(definition).Colours;
                 var colours = library.Find(id).Colours;
                 Assert.AreEqual(defaults.Theme, colours.Theme, id);
                 CollectionAssert.AreEqual(defaults.TopBand, colours.TopBand, id);
@@ -131,6 +130,18 @@ namespace StarCartel.Tests
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{IconFolder}/{CardIcon.RaiseShields}.png");
             Assert.IsNotNull(sprite);
             Assert.AreEqual(CardVisualGenerator.IconSize, sprite.texture.width);
+        }
+
+        [Test]
+        public void Regenerate_LeavesUnchangedIconFilesAlone()
+        {
+            Generate();
+            var path = $"{IconFolder}/{CardIcon.Bounty}.png";
+            var written = System.IO.File.GetLastWriteTimeUtc(path);
+
+            Generate();
+
+            Assert.AreEqual(written, System.IO.File.GetLastWriteTimeUtc(path));
         }
 
         [Test]

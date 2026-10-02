@@ -40,6 +40,9 @@ namespace StarCartel.Presentation
 
         public CardDefinition Definition { get; private set; }
 
+        /// <summary>Where the shown card lies, for the zoomed card to show it the same way.</summary>
+        public CardPlacement Placement { get; private set; }
+
         /// <summary>
         /// Shows <paramref name="definition"/> lying at <paramref name="placement"/>; without a <paramref name="visual"/>,
         /// or with one made for an older card layout, its default colours are shown.
@@ -47,9 +50,9 @@ namespace StarCartel.Presentation
         public void Show(CardDefinition definition, CardVisual visual, CardPlacement placement = default)
         {
             Definition = definition;
+            Placement = placement;
             var defaults = CardVisualDefaults.For(definition);
-            var current = visual != null && visual.LayoutVersion >= CardVisual.CurrentLayout;
-            var look = CardFace.For(definition, current ? visual.Colours : defaults.Colours, placement);
+            var look = CardFace.For(definition, visual != null && visual.HasCurrentLayout ? visual.Colours : defaults.Colours, placement);
 
             frame.color = look.FrameColour;
             face.color = look.FaceColour;

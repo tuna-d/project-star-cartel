@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -15,7 +16,7 @@ namespace StarCartel.Tests
         private static CardFace Face(CardDefinition definition, CardPlacement placement = default) =>
             CardFace.For(definition, CardVisualDefaults.For(definition).Colours, placement);
 
-        private static string[] Hexes(System.Collections.Generic.IEnumerable<Color> colours) => colours.Select(Hex).ToArray();
+        private static string[] Hexes(IEnumerable<Color> colours) => colours.Select(Hex).ToArray();
 
         private static readonly CardDefinition[] Attacks = { SpySatellite, PlanetSwap, Bounty, GalacticGala, DoubleTax };
         private static readonly CardDefinition[] Utilities = { WarpJump, SpaceStation, OrbitalColony };
@@ -150,10 +151,11 @@ namespace StarCartel.Tests
         [Test]
         public void OnlyTheFullColourCards_HaveALargeEmblemOrAnInnerFrame()
         {
+            var fullColour = new[] { SystemInvasion.Id, RaiseShields.Id };
             foreach (var definition in CardVisualDefaults.DistinctDefinitions())
             {
                 var face = Face(definition);
-                var full = definition.ActionType == ActionType.SystemInvasion || definition.ActionType == ActionType.RaiseShields;
+                var full = fullColour.Contains(definition.Id);
                 Assert.AreEqual(full, face.LargeIcon, definition.Id);
                 Assert.AreEqual(full, face.InnerFrame, definition.Id);
             }
@@ -164,7 +166,7 @@ namespace StarCartel.Tests
         {
             var face = Face(Money5);
 
-            Assert.AreEqual(CardLayout.Crystal, face.Layout);
+            Assert.AreEqual(CardLayout.Money, face.Layout);
             CollectionAssert.AreEqual(new[] { "#E257C8" }, Hexes(face.TopBand));
         }
 
@@ -221,14 +223,6 @@ namespace StarCartel.Tests
             Assert.AreEqual("#123456", Hex(face.FrameColour));
             Assert.AreEqual("#123456", Hex(face.IconColour));
             CollectionAssert.AreEqual(new[] { "#654321" }, Hexes(face.TopBand));
-        }
-
-        [Test]
-        public void TaxTable_LabelsEachRowByItsPlanetCount()
-        {
-            var rows = CardVisualDefaults.TaxTable(StarSystems.Get(StarSystemId.Lyra));
-
-            CollectionAssert.AreEqual(new[] { 1, 2 }, rows.Select(r => r.Count));
         }
     }
 }

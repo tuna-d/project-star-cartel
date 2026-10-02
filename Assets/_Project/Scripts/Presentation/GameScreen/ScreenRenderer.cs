@@ -770,7 +770,7 @@ namespace StarCartel.Presentation
             }
 
             var buttons = new List<Button>();
-            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Action, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
+            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
             buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
             var x = width - 24f;
             for (var i = buttons.Count - 1; i >= 0; i--)

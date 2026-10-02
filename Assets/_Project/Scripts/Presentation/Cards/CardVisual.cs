@@ -28,6 +28,9 @@ namespace StarCartel.Presentation
 
         public string CardId => cardId;
         public int LayoutVersion => layoutVersion;
+
+        /// <summary>Whether the colours and icon were made for the current card layout.</summary>
+        public bool HasCurrentLayout => layoutVersion >= CurrentLayout;
         public string DisplayName => displayName;
 
         /// <summary>The card's Star System colour, or its category or action family colour for other cards.</summary>

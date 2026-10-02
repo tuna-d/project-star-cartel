@@ -29,7 +29,7 @@ namespace StarCartel.Presentation
     /// <summary>The card families, each laid out its own way.</summary>
     public enum CardLayout
     {
-        Crystal,
+        Money,
         Planet,
         RoguePlanet,
         TaxLevy,
@@ -183,7 +183,7 @@ namespace StarCartel.Presentation
         {
             switch (definition.Kind)
             {
-                case CardKind.Money: return CardLayout.Crystal;
+                case CardKind.Money: return CardLayout.Money;
                 case CardKind.Planet:
                 case CardKind.DualPlanet: return CardLayout.Planet;
                 case CardKind.RoguePlanet: return CardLayout.RoguePlanet;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using StarCartel.Presentation;
@@ -58,7 +59,7 @@ namespace StarCartel.EditorTools
                         CardVisualDefaults.OrDefault(visual.DisplayName, defaults.DisplayName),
                         CardVisualDefaults.OrDefault(visual.RuleText, defaults.RuleText),
                         CardVisualDefaults.OrDefault(visual.FullRuleText, defaults.FullRuleText));
-                    var colours = visual.LayoutVersion < CardVisual.CurrentLayout ? defaults.Colours : visual.Colours;
+                    var colours = visual.HasCurrentLayout ? visual.Colours : defaults.Colours;
                     visual.EditLook(colours, visual.Icon != null ? visual.Icon : icon);
                     EditorUtility.SetDirty(visual);
                 }
@@ -84,20 +85,28 @@ namespace StarCartel.EditorTools
         {
             EnsureFolder(iconFolder);
             var sprites = new Dictionary<CardIcon, Sprite> { { CardIcon.None, null } };
-            foreach (CardIcon icon in System.Enum.GetValues(typeof(CardIcon)))
+            foreach (CardIcon icon in Enum.GetValues(typeof(CardIcon)))
             {
                 if (icon == CardIcon.None) continue;
                 var path = $"{iconFolder}/{icon}.png";
-                File.WriteAllBytes(path, IconPng(icon));
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                // Only a changed icon is written and imported again, so regenerating leaves the files alone.
+                var png = IconPng(icon);
+                if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(png))
+                {
+                    File.WriteAllBytes(path, png);
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                }
 
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.textureType = TextureImporterType.Sprite;
-                importer.spriteImportMode = SpriteImportMode.Single;
-                importer.alphaIsTransparency = true;
-                importer.mipmapEnabled = false;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
+                if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.alphaIsTransparency = true;
+                    importer.mipmapEnabled = false;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
 
                 sprites[icon] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             }
@@ -114,7 +123,7 @@ namespace StarCartel.EditorTools
             texture.SetPixels32(pixels);
             texture.Apply();
             var png = texture.EncodeToPNG();
-            Object.DestroyImmediate(texture);
+            UnityEngine.Object.DestroyImmediate(texture);
             return png;
         }
 

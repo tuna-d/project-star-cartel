@@ -154,7 +154,7 @@ namespace StarCartel.EditorTools
             y /= scale;
             var top = Box(x, y, 0f, 0.35f, 0.65f, 0.4f);
             // The bottom is where two circles overlap, meeting at the point.
-            var bottom = Intersect(Circle(x, y, 0.4f, 0f, 1.05f), Circle(x, y, -0.4f, 0f, 1.05f), y);
+            var bottom = LowerOverlap(Circle(x, y, 0.4f, 0f, 1.05f), Circle(x, y, -0.4f, 0f, 1.05f), y);
             return Union(top, bottom) * scale;
         }
 
@@ -226,8 +226,8 @@ namespace StarCartel.EditorTools
             return inside ? -distance : distance;
         }
 
-        /// <summary>Where both shapes are, kept below the line y = 0.</summary>
-        private static float Intersect(float a, float b, float y) => Math.Max(Math.Max(a, b), y - 0f);
+        /// <summary>Where both shapes overlap below the line y = 0.</summary>
+        private static float LowerOverlap(float a, float b, float y) => Math.Max(Math.Max(a, b), y);
 
         private static float Union(params float[] shapes)
         {
