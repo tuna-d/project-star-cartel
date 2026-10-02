@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using UnityEngine.TestTools;
 
 namespace StarCartel.Tests
@@ -26,19 +27,16 @@ namespace StarCartel.Tests
             module.enabled = false;
             module.enabled = true;
 
+            var fivePlayers = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(button => button.GetComponentInChildren<TMP_Text>().text == "5");
+            yield return Click(mouse, (RectTransform)fivePlayers.transform);
+
             var nameFields = Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
                 .Where(field => field.transform.parent.name == "Name").ToArray();
-            Assert.AreEqual(2, nameFields.Length, "A new game has two seats.");
+            Assert.AreEqual(5, nameFields.Length, "Every seat of a five-player game, the Human Player's and the AI Players', has a name field.");
             foreach (var field in nameFields)
             {
-                var rect = (RectTransform)field.transform;
-                Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
-                yield return null;
-                Press(mouse.leftButton);
-                yield return null;
-                Release(mouse.leftButton);
-                yield return null;
-                yield return null;
+                yield return Click(mouse, (RectTransform)field.transform);
 
                 var seat = field.transform.parent.parent.name;
                 Assert.IsTrue(field.isFocused, $"Clicking {seat}'s name field focuses it.");
@@ -49,6 +47,17 @@ namespace StarCartel.Tests
                 yield return null;
                 Assert.AreEqual("Ada", field.text, $"Typing goes into {seat}'s name field.");
             }
+        }
+
+        private IEnumerator Click(Mouse mouse, RectTransform target)
+        {
+            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            Release(mouse.leftButton);
+            yield return null;
+            yield return null;
         }
     }
 }
