@@ -19,7 +19,7 @@ namespace StarCartel.Tests
             session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition == definition).InstanceId;
 
         private static void Choose(HotSeatSession session, string option) =>
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf(option));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf(option));
 
         /// <summary>
         /// A session on P0's first turn in which they placed a Draco and an Andromeda Planet, each with room for a Rogue
@@ -48,7 +48,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(IdOf(session, Money3), screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, screen.PlayOptions.Select(o => o.Label));
             Assert.IsTrue(screen.CanCancel);
             Assert.IsFalse(screen.CanConfirm);
         }
@@ -71,7 +71,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Lyra));
 
-            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -81,7 +81,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, PhoenixOrion));
 
-            CollectionAssert.AreEqual(new[] { "Place in Phoenix", "Place in Orion" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Phoenix", "Place in Orion" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -91,7 +91,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -251,7 +251,7 @@ namespace StarCartel.Tests
             session.SelectCard(IdOf(session, Money3));
 
             Assert.AreEqual(IdOf(session, Money3), session.Screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -369,7 +369,7 @@ namespace StarCartel.Tests
             var rogue = IdOf(session, Rogue);
             session.SelectCard(rogue);
 
-            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Select(o => o.Label));
             Choose(session, "Place unassigned");
 
             var screen = session.Screen;
@@ -386,7 +386,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Rogue));
 
-            CollectionAssert.AreEqual(new[] { "Place unassigned", "Place in a Star System" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place unassigned", "Place in a Star System" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -399,7 +399,7 @@ namespace StarCartel.Tests
             var orion = IdOf(session, Orion);
             session.SelectCard(orion);
 
-            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion with Unassigned Rogue Planets" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion with Unassigned Rogue Planets" }, session.Screen.PlayOptions.Select(o => o.Label));
             Choose(session, "Place in Orion with Unassigned Rogue Planets");
 
             var group = session.Screen.View.Tables[P0].Single();

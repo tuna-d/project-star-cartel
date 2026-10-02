@@ -44,11 +44,11 @@ namespace StarCartel.Interaction
     {
         private static readonly GameEvent[] NoEvents = new GameEvent[0];
         private static readonly int[] NoCards = new int[0];
-        private static readonly string[] NoOptions = new string[0];
+        private static readonly PlayOption[] NoOptions = new PlayOption[0];
         private static readonly StarSystemId[] NoSystems = new StarSystemId[0];
         private static readonly PlayerId[] NoPlayers = new PlayerId[0];
         private static readonly Target[] NoTargets = new Target[0];
-        private static readonly PlayOption[] NoPlayOptions = new PlayOption[0];
+        private static readonly MenuEntry[] NoEntries = new MenuEntry[0];
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
 
@@ -92,7 +92,7 @@ namespace StarCartel.Interaction
         // the play waits to be confirmed.
         private Step _step;
         private int? _selectedCard;
-        private IReadOnlyList<PlayOption> _options = NoPlayOptions;
+        private IReadOnlyList<MenuEntry> _options = NoEntries;
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
@@ -219,14 +219,20 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/> on their turn: a card in hand opens its
         /// play menu, a Wildcard Planet on their Table starts choosing where to move it. Another card may be selected
-        /// while a menu is open; otherwise ignored.
+        /// while a menu is open, and selecting the card whose menu is open closes it; otherwise ignored.
         /// </summary>
         public void SelectCard(int cardId)
         {
             if (PastMenu) return;
             if (Screen.Panel != DecisionPanel.None || !Screen.SelectableCards.Contains(cardId)) return;
 
+            var reselected = _step == Step.Menu && _selectedCard == cardId;
             ClearPlay();
+            if (reselected)
+            {
+                Refresh();
+                return;
+            }
             _selectedCard = cardId;
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             if (inHand != null)
@@ -492,8 +498,8 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The menu of a card in hand, from its legal plays: into the Vault, into each Star System it fits, and as an
-        /// action. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
+        /// The menu of a card in hand, from its legal plays: into each Star System it fits and as an action, then into the
+        /// Vault last, so the plays that use the card for what it does come first. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
         /// any can join it. A Rogue Planet offers to lie unassigned, and one entry that goes on to choosing among the Star
         /// Systems where a Planet has room for it; a Bounty offers one that goes on to choosing the player, and a Tax Levy
         /// one that goes on to choosing the Star System (and the player, for a Universal Tax Levy). An add-on offers each
@@ -501,43 +507,41 @@ namespace StarCartel.Interaction
         /// Swap the Planet to take and then the one to give, a System Invasion the Complete System to take, by any of its
         /// cards.
         /// </summary>
-        private IReadOnlyList<PlayOption> OptionsFor(Card card, PlayerView view)
+        private IReadOnlyList<MenuEntry> OptionsFor(Card card, PlayerView view)
         {
             var plays = _moves.PlaysOf(card);
-            var options = plays.OfType<PlayToVault>()
-                .Select(p => new PlayOption($"Put in Vault ({Crystals.Format(card.Definition.CashValue)})", p))
-                .ToList();
+            var options = new List<MenuEntry>();
 
             var placements = plays.OfType<PlacePlanet>().ToList();
             if (card.Definition.Kind == CardKind.RoguePlanet)
             {
-                options.AddRange(placements.Where(p => p.System == null).Select(p => new PlayOption("Place unassigned", p)));
+                options.AddRange(placements.Where(p => p.System == null).Select(p => new MenuEntry("Place unassigned", p)));
                 var systems = placements.Where(p => p.System != null).Select(p => Target.Of(p.System.Value, p, "Place in")).ToArray();
-                if (systems.Length > 0) options.Add(new PlayOption("Place in a Star System", systems));
+                if (systems.Length > 0) options.Add(new MenuEntry("Place in a Star System", systems));
             }
             else
             {
                 // In the order the Star Systems are printed on the card, each without and then with the Unassigned Rogue Planets.
                 var printed = card.Definition.Systems.ToList();
                 options.AddRange(placements.OrderBy(p => printed.IndexOf(p.System.Value)).ThenBy(p => p.WithUnassignedRoguePlanets)
-                    .Select(p => new PlayOption(
+                    .Select(p => new MenuEntry(
                         $"Place in {StarSystems.Get(p.System.Value).Name}{(p.WithUnassignedRoguePlanets ? " with Unassigned Rogue Planets" : "")}", p)));
             }
 
-            options.AddRange(plays.OfType<PlaceAddOn>().Select(p => new PlayOption($"Place on {StarSystems.Get(p.System).Name}", p)));
+            options.AddRange(plays.OfType<PlaceAddOn>().Select(p => new MenuEntry($"Place on {StarSystems.Get(p.System).Name}", p)));
 
             var actions = plays.OfType<PlayAction>().ToList();
             switch (card.Definition.ActionType)
             {
                 case ActionType.WarpJump:
-                    options.AddRange(actions.Select(p => new PlayOption($"Draw {CoreInfo.CardsDrawnByWarpJump} cards", p)));
+                    options.AddRange(actions.Select(p => new MenuEntry($"Draw {CoreInfo.CardsDrawnByWarpJump} cards", p)));
                     break;
                 case ActionType.GalacticGala:
-                    options.AddRange(actions.Select(p => new PlayOption($"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}", p)));
+                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}", p)));
                     break;
                 case ActionType.Bounty when actions.Count > 0:
                     var amount = Crystals.Format(CoreInfo.BountyAmount);
-                    options.Add(new PlayOption($"Charge a player {amount}",
+                    options.Add(new MenuEntry($"Charge a player {amount}",
                         actions.Select(p => Target.Of(p.Target.Value, p, $"Charge {_names[p.Target.Value.Index]} {amount}")).ToArray()));
                     break;
             }
@@ -550,18 +554,18 @@ namespace StarCartel.Interaction
                 var systems = levies.GroupBy(l => l.System).Select(g => universal
                     ? Target.Of(g.Key, g.Select(l => Target.Of(l.Target.Value, l, _names[l.Target.Value.Index])).ToArray())
                     : Target.Of(g.Key, g.Single(), "Charge Tax in")).ToArray();
-                options.Add(new PlayOption(universal ? "Charge a player Tax" : "Charge every opponent Tax", systems));
+                options.Add(new MenuEntry(universal ? "Charge a player Tax" : "Charge every opponent Tax", systems));
             }
 
             var steals = plays.OfType<PlaySpySatellite>()
                 .Select(p => Target.Of(new[] { p.PlanetId }, p, $"Steal {TheirPlanet(view, p.PlanetId)}")).ToArray();
-            if (steals.Length > 0) options.Add(new PlayOption("Steal a Planet", steals));
+            if (steals.Length > 0) options.Add(new MenuEntry("Steal a Planet", steals));
 
             var swaps = plays.OfType<PlayPlanetSwap>().GroupBy(p => p.TakenPlanetId).Select(taken => Target.Of(new[] { taken.Key },
                 taken.Select(p => Target.Of(new[] { p.GivenPlanetId }, p,
                     $"Swap your {Notifications.PlanetName(Locate(view, p.GivenPlanetId).Card.Definition)} for {TheirPlanet(view, taken.Key)}"))
                     .ToArray())).ToArray();
-            if (swaps.Length > 0) options.Add(new PlayOption("Swap Planets", swaps));
+            if (swaps.Length > 0) options.Add(new MenuEntry("Swap Planets", swaps));
 
             // Naming any Planet of a Complete System takes all of it, so each is offered once, by all of its cards.
             var invasions = plays.OfType<PlaySystemInvasion>().GroupBy(p => Locate(view, p.PlanetId).Group).Select(g =>
@@ -571,7 +575,10 @@ namespace StarCartel.Interaction
                 return Target.Of(cards.Select(c => c.InstanceId).ToArray(), g.First(),
                     $"Invade {_names[owner.Index]}'s Complete System {StarSystems.Get(g.Key.System).Name}");
             }).ToArray();
-            if (invasions.Length > 0) options.Add(new PlayOption("Invade a Complete System", invasions));
+            if (invasions.Length > 0) options.Add(new MenuEntry("Invade a Complete System", invasions));
+
+            options.AddRange(plays.OfType<PlayToVault>()
+                .Select(p => new MenuEntry($"Put in Vault ({Crystals.Format(card.Definition.CashValue)})", p, PlayKind.Vault)));
             return options;
         }
 
@@ -657,7 +664,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void ChooseTarget(IReadOnlyList<Target> targets)
         {
-            _options = NoPlayOptions;
+            _options = NoEntries;
             _targets = targets;
             _step = Step.ChoosingTarget;
             var owners = targets.SelectMany(t => t.Cards).Select(id => Locate(Screen.View, id).Owner)
@@ -678,7 +685,7 @@ namespace StarCartel.Interaction
             _step = Step.Idle;
             _inspectedByPlay = false;
             _selectedCard = null;
-            _options = NoPlayOptions;
+            _options = NoEntries;
             _targets = NoTargets;
             _toConfirm = null;
         }
@@ -718,7 +725,7 @@ namespace StarCartel.Interaction
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 SelectableCards(view),
                 _selectedCard,
-                _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
+                _step == Step.Menu ? _options.Select(o => new PlayOption(o.Label, o.Kind)).ToArray() : NoOptions,
                 systems,
                 canSelectUnassigned,
                 choosing ? _targets.Where(t => t.Player != null).Select(t => t.Player.Value).ToArray() : NoPlayers,
@@ -917,19 +924,21 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>One entry of a play menu: a command to submit as it is, or the targets still to choose from.</summary>
-        private sealed class PlayOption
+        private sealed class MenuEntry
         {
             public string Label { get; }
+            public PlayKind Kind { get; }
             public Command Command { get; }
             public IReadOnlyList<Target> Targets { get; }
 
-            public PlayOption(string label, Command command)
+            public MenuEntry(string label, Command command, PlayKind kind = PlayKind.Primary)
             {
                 Label = label;
                 Command = command;
+                Kind = kind;
             }
 
-            public PlayOption(string label, IReadOnlyList<Target> targets)
+            public MenuEntry(string label, IReadOnlyList<Target> targets)
             {
                 Label = label;
                 Targets = targets;

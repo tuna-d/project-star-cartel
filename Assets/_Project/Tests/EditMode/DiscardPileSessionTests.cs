@@ -89,7 +89,7 @@ namespace StarCartel.Tests
 
             var lyra = session.Screen.View.Hand.First(c => c.Definition == Lyra);
             session.SelectCard(lyra.InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Place in Lyra"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in Lyra"));
 
             Assert.IsNull(session.Screen.DiscardPile);
         }

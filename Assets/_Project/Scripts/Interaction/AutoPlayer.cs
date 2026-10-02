@@ -146,11 +146,12 @@ namespace StarCartel.Interaction
         /// </summary>
         private int ChoosePlay(ScreenModel screen)
         {
-            var count = screen.PlayOptions.Count;
-            var card = screen.View.Hand.First(c => c.InstanceId == screen.SelectedCard);
-            // The Vault comes first in the menu when the card can go there.
-            if (!card.Definition.CanBePlayedAsCash || count == 1) return _random.NextInt(count);
-            return _random.NextInt(VaultOneIn) == 0 ? 0 : 1 + _random.NextInt(count - 1);
+            var options = screen.PlayOptions;
+            var vault = options.ToList().FindIndex(o => o.Kind == PlayKind.Vault);
+            if (vault < 0 || options.Count == 1) return _random.NextInt(options.Count);
+            if (_random.NextInt(VaultOneIn) == 0) return vault;
+            // The Vault comes last in the menu, after every other play.
+            return _random.NextInt(options.Count - 1);
         }
 
         private T Pick<T>(IReadOnlyCollection<T> items) => items.ElementAt(_random.NextInt(items.Count));

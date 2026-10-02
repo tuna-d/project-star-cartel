@@ -44,7 +44,7 @@ namespace StarCartel.Tests
         private static void PlaceInDraco(HotSeatSession session, Card planet)
         {
             session.SelectCard(planet.InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Place in Draco"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in Draco"));
         }
 
         [Test]

@@ -165,7 +165,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Turns auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space),
-        /// cancels the play in progress on the UI Cancel action (Escape), steps the AI Player a decision waits on when
+        /// closes the enlarged card or else cancels the play in progress on the UI Cancel action (Escape), steps the AI Player a decision waits on when
         /// their pause is over or on the speed-up action, makes auto-play's next move when it is due, and redraws when the
         /// window is resized, since the layout depends on the canvas size.
         /// </summary>
@@ -190,7 +190,10 @@ namespace StarCartel.Presentation
 
             var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
             if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
-                Act(_session.Cancel);
+            {
+                // Escape closes an enlarged card before it cancels anything.
+                if (!screenRenderer.CloseZoom()) Act(_session.Cancel);
+            }
             else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
                 Act(_session.StepAI);
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
