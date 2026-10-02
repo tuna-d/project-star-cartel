@@ -109,8 +109,9 @@ namespace StarCartel.Interaction
 
             if (screen.Confirmation != null)
             {
-                // The Double Taxes that can be added to a Tax Levy, or taken off it.
-                if (screen.SelectableCards.Count > 0 && _random.NextInt(DoubleTaxOneIn) == 0) session.ClickCard(Pick(screen.SelectableCards));
+                // The Double Taxes that can be added to a Tax Levy, or taken off it; a play whose targets are cards
+                // has its targets picked, and is confirmed as it is.
+                if (screen.TargetedCards.Count == 0 && screen.SelectableCards.Count > 0 && _random.NextInt(DoubleTaxOneIn) == 0) session.ClickCard(Pick(screen.SelectableCards));
                 else session.Confirm();
             }
             else if (screen.PlayOptions.Count > 0) session.ChoosePlay(ChoosePlay(screen));

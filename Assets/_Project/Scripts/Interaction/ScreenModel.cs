@@ -95,10 +95,18 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Instance ids of the cards to highlight as the valid targets of the play being made: the Planets a Spy Satellite
-        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take. They are
-        /// also <see cref="SelectableCards"/>; empty unless one is being chosen.
+        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take, other than
+        /// the <see cref="TargetedCards"/>; clicking one picks it in place of the target picked before for the same
+        /// choice. They are also <see cref="SelectableCards"/>; empty unless a target is being chosen or can be switched.
         /// </summary>
         public IReadOnlyCollection<int> HighlightedCards { get; }
+
+        /// <summary>
+        /// Instance ids of the cards of the targets picked so far for a Spy Satellite, Planet Swap or System Invasion,
+        /// such as the Planet to take and the one to give, or every card of the Complete System to invade. They are also
+        /// <see cref="SelectableCards"/>: clicking one clears its target. Empty for any other play.
+        /// </summary>
+        public IReadOnlyCollection<int> TargetedCards { get; }
 
         /// <summary>
         /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
@@ -207,6 +215,7 @@ namespace StarCartel.Interaction
             string confirmation,
             IReadOnlyList<int> chosenCards,
             IReadOnlyCollection<int> highlightedCards,
+            IReadOnlyCollection<int> targetedCards,
             string targetText,
             PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
@@ -243,6 +252,7 @@ namespace StarCartel.Interaction
             Confirmation = confirmation;
             ChosenCards = chosenCards;
             HighlightedCards = highlightedCards;
+            TargetedCards = targetedCards;
             TargetText = targetText;
             InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;

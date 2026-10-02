@@ -31,7 +31,8 @@ namespace StarCartel.Interaction
     /// and, when the play needs a Star System or a player, choosing one and confirming. A Tax Levy chooses the Star
     /// System, then the player for a Universal one, and while it waits to be confirmed the Double Taxes in hand can be
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
-    /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables; an opponent's Table
+    /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables, where clicking another
+    /// switches a choice and clicking the chosen one again clears it, until the play is confirmed; an opponent's Table
     /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. The target of an
     /// action raises shields or accepts it, and so does its player in turn when the Shield Chain comes back to them; an
     /// action against every opponent asks each target in turn. A payer chooses the cards to pay with, and a player who
@@ -51,6 +52,7 @@ namespace StarCartel.Interaction
         private static readonly MenuEntry[] NoEntries = new MenuEntry[0];
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
+        private static readonly int?[] NoPicks = new int?[0];
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
@@ -95,6 +97,13 @@ namespace StarCartel.Interaction
         private IReadOnlyList<MenuEntry> _options = NoEntries;
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
+
+        /// <summary>
+        /// For a play whose targets are cards on the Tables (a Spy Satellite, Planet Swap or System Invasion), one card of
+        /// the target picked at each step of <see cref="_targets"/>, such as the Planet to take and then the one to give;
+        /// null for a step not picked, or picked and cleared again. Empty for any other play.
+        /// </summary>
+        private int?[] _picks = NoPicks;
 
         /// <summary>The opponent whose Table is enlarged, or null.</summary>
         private PlayerId? _inspected;
@@ -207,11 +216,13 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
         /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, picked as the target of the play being
-        /// made when it is one of <see cref="ScreenModel.HighlightedCards"/>, and selected otherwise.
+        /// made when it is one of <see cref="ScreenModel.HighlightedCards"/> (in place of the target picked before at
+        /// that step), unpicked when it is one of <see cref="ScreenModel.TargetedCards"/>, and selected otherwise.
         /// </summary>
         public void ClickCard(int cardId)
         {
             if (Choosable != null) ToggleCard(cardId);
+            else if (_picks.Length > 0) PickCard(cardId);
             else if (_step == Step.ChoosingTarget) SelectTarget(_targets.FirstOrDefault(t => t.Cards.Contains(cardId)));
             else SelectCard(cardId);
         }
@@ -675,8 +686,115 @@ namespace StarCartel.Interaction
                 _inspectedByPlay = true;
                 _discardPileOpen = false;
             }
-            if (targets.Count == 1) Pick(targets[0]);
+            if (targets.Any(t => t.Cards.Count > 0))
+            {
+                _picks = new int?[StepCount(targets)];
+                PickSingleChoices(0);
+                ConfirmOnceAllPicked();
+            }
+            else if (targets.Count == 1) Pick(targets[0]);
         }
+
+        /// <summary>How many targets one after another a play whose targets are cards picks: two for a Planet Swap, one otherwise.</summary>
+        private static int StepCount(IReadOnlyList<Target> targets)
+        {
+            var next = targets.Where(t => t.Then != null).SelectMany(t => t.Then).ToArray();
+            return 1 + (next.Length > 0 ? StepCount(next) : 0);
+        }
+
+        /// <summary>
+        /// The targets to choose from at <paramref name="step"/> of a play whose targets are cards: those the target
+        /// picked at the step before leads to or, while none is picked there, any of them could lead to, once each.
+        /// </summary>
+        private IReadOnlyList<Target> CardTargetsAt(int step)
+        {
+            var targets = _targets;
+            for (var before = 0; before < step; before++)
+            {
+                var picked = PickedAt(before, targets);
+                // The targets at a step have no card in common, so one card tells them apart.
+                targets = picked != null ? picked.Then
+                    : targets.SelectMany(t => t.Then).GroupBy(t => t.Cards.First()).Select(g => g.First()).ToArray();
+            }
+            return targets;
+        }
+
+        private Target PickedAt(int step, IReadOnlyList<Target> choices) =>
+            _picks[step] is int card ? choices.FirstOrDefault(t => t.Cards.Contains(card)) : null;
+
+        private Target PickedAt(int step) => PickedAt(step, CardTargetsAt(step));
+
+        /// <summary>
+        /// Whether the cards of <paramref name="step"/> can be clicked: every step before it has a target picked, or it
+        /// has one of its own to switch or clear.
+        /// </summary>
+        private bool IsClickable(int step) => _picks[step] != null || _picks.Take(step).All(p => p != null);
+
+        /// <summary>
+        /// The player clicks a card of a target of the play being made: the target is unpicked when it was the one
+        /// picked at its step, and picked there otherwise, unpicking a later step's target the new one does not lead to.
+        /// </summary>
+        private void PickCard(int cardId)
+        {
+            for (var step = 0; step < _picks.Length; step++)
+            {
+                if (!IsClickable(step)) continue;
+                var target = CardTargetsAt(step).FirstOrDefault(t => t.Cards.Contains(cardId));
+                if (target == null) continue;
+                var unpicked = PickedAt(step) == target;
+                _picks[step] = unpicked ? (int?)null : cardId;
+                for (var later = step + 1; later < _picks.Length; later++)
+                    if (_picks[later] != null && PickedAt(later) == null) _picks[later] = null;
+                if (!unpicked) PickSingleChoices(step + 1);
+                ConfirmOnceAllPicked();
+                Refresh();
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Picks the target of each step from <paramref name="first"/> on that has only one to choose from, while the
+        /// steps before it have theirs.
+        /// </summary>
+        private void PickSingleChoices(int first)
+        {
+            for (var step = first; step < _picks.Length && _picks.Take(step).All(p => p != null); step++)
+            {
+                if (_picks[step] != null) continue;
+                var choices = CardTargetsAt(step);
+                if (choices.Count != 1) return;
+                _picks[step] = choices[0].Cards.First();
+            }
+        }
+
+        /// <summary>A play whose targets are cards waits to be confirmed once every step has a target picked, and goes back to choosing otherwise.</summary>
+        private void ConfirmOnceAllPicked()
+        {
+            var complete = _picks.All(p => p != null);
+            _toConfirm = complete ? PickedAt(_picks.Length - 1) : null;
+            _step = complete ? Step.Confirming : Step.ChoosingTarget;
+        }
+
+        /// <summary>The cards of the targets picked so far for a play whose targets are cards; empty for any other play.</summary>
+        private IReadOnlyCollection<int> TargetedCards =>
+            Enumerable.Range(0, _picks.Length).Select(PickedAt).Where(t => t != null).SelectMany(t => t.Cards).ToArray();
+
+        /// <summary>
+        /// The cards that pick a target of the play being made: for a play whose targets are cards, those of the
+        /// targets at each step whose cards can be clicked, other than the ones picked.
+        /// </summary>
+        private IReadOnlyCollection<int> TargetCards
+        {
+            get
+            {
+                if (_picks.Length == 0) return _step == Step.ChoosingTarget ? _targets.SelectMany(t => t.Cards).ToArray() : NoTargetCards;
+                return Enumerable.Range(0, _picks.Length).Where(IsClickable).SelectMany(CardTargetsAt).SelectMany(t => t.Cards)
+                    .Except(TargetedCards).ToArray();
+            }
+        }
+
+        /// <summary>The first step of a play whose targets are cards with no target picked; null when every step has one.</summary>
+        private int? StepToPick => Enumerable.Range(0, _picks.Length).Where(step => _picks[step] == null).Cast<int?>().FirstOrDefault();
 
         private void ClearPlay()
         {
@@ -688,6 +806,7 @@ namespace StarCartel.Interaction
             _options = NoEntries;
             _targets = NoTargets;
             _toConfirm = null;
+            _picks = NoPicks;
         }
 
         private void Refresh()
@@ -716,7 +835,7 @@ namespace StarCartel.Interaction
                 || (payment != null && payment.Accepts(ChosenCards))
                 || (_moves != null && _moves.Placements.Count > 0 && placing == null);
             var choosing = _step == Step.ChoosingTarget;
-            var targetCards = choosing ? _targets.SelectMany(t => t.Cards).ToArray() : NoTargetCards;
+            var targetCards = TargetCards;
             var systems = placing != null ? placing.Systems
                 : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
@@ -732,7 +851,8 @@ namespace StarCartel.Interaction
                 _step == Step.Confirming ? Confirmation(view) : null,
                 _chosen.ToArray(),
                 targetCards,
-                targetCards.Length > 0 ? TargetText(view) : null,
+                TargetedCards,
+                choosing && targetCards.Count > 0 ? TargetText(view) : null,
                 hidden ? null : _inspected,
                 !hidden && _discardPileOpen ? view.DiscardPile : null,
                 placing?.Card,
@@ -782,6 +902,7 @@ namespace StarCartel.Interaction
         {
             if (_moves == null) return NoCards;
             if (Choosable != null) return Choosable.Select(c => c.InstanceId).ToArray();
+            if (_picks.Length > 0) return TargetCards.Concat(TargetedCards).ToArray();
             if (_step == Step.ChoosingTarget) return _targets.SelectMany(t => t.Cards).ToArray();
             if (PastMenu) return NoCards;
 
@@ -801,7 +922,8 @@ namespace StarCartel.Interaction
         {
             var card = view.Hand.FirstOrDefault(c => c.InstanceId == _selectedCard);
             if (card?.Definition.ActionType == ActionType.SystemInvasion) return "Choose a Complete System to invade";
-            return _targets.SelectMany(t => t.Cards).All(id => Locate(view, id).Owner == view.Viewer)
+            var choices = _picks.Length > 0 ? CardTargetsAt(StepToPick ?? 0) : _targets;
+            return choices.SelectMany(t => t.Cards).All(id => Locate(view, id).Owner == view.Viewer)
                 ? "Choose one of your Planets to give"
                 : "Choose a Planet to take";
         }
@@ -898,6 +1020,8 @@ namespace StarCartel.Interaction
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
                 case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
                     return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
+                case Step.Confirming when _picks.Length > 0:
+                    return $"{name}: {Confirmation(view)}? Click a target to change or clear it, then confirm or cancel.";
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
             return Prompts.For(view, _names);

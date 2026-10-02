@@ -51,6 +51,9 @@ namespace StarCartel.Tests
         private static Card OnTable(HotSeatSession session, PlayerId owner, CardDefinition definition, int skip = 0) =>
             TableCards(session, owner).Where(c => c.Definition == definition).Skip(skip).First();
 
+        private static int IdOn(HotSeatSession session, PlayerId owner, CardDefinition definition) =>
+            OnTable(session, owner, definition).InstanceId;
+
         private static IEnumerable<Card> TableCards(HotSeatSession session, PlayerId owner) =>
             session.Screen.View.Tables[owner].SelectMany(g => g.Cards);
 
@@ -111,7 +114,65 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual("Steal Player 2's Orion Planet", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
-            Assert.IsEmpty(screen.HighlightedCards);
+            StringAssert.Contains("Click a target to change or clear it, then confirm or cancel", screen.Prompt);
+            CollectionAssert.AreEqual(new[] { OnTable(session, P1, Orion).InstanceId }, screen.TargetedCards);
+            CollectionAssert.AreEqual(new[] { OnTable(session, P2, Lyra).InstanceId }, screen.HighlightedCards,
+                "The other Planet can still be clicked instead.");
+        }
+
+        [Test]
+        public void ClickingAnotherPlanet_WhileConfirmingASteal_SwitchesToIt()
+        {
+            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite);
+            var orion = OnTable(session, P1, Orion);
+            var lyra = OnTable(session, P2, Lyra);
+            Play(session, SpySatellite, "Steal a Planet");
+            session.ClickCard(orion.InstanceId);
+
+            session.ClickCard(lyra.InstanceId);
+
+            var screen = session.Screen;
+            Assert.AreEqual("Steal Player 3's Lyra Planet", screen.Confirmation);
+            CollectionAssert.AreEqual(new[] { lyra.InstanceId }, screen.TargetedCards);
+            CollectionAssert.AreEqual(new[] { orion.InstanceId }, screen.HighlightedCards);
+            session.Confirm();
+            session.PlaybackFinished();
+            Assert.AreSame(lyra, ((ShieldDecision)session.Screen.View.PendingDecision).Action.Planet);
+        }
+
+        [Test]
+        public void ClickingTheChosenPlanetAgain_ClearsIt()
+        {
+            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite);
+            var orion = OnTable(session, P1, Orion).InstanceId;
+            var lyra = OnTable(session, P2, Lyra).InstanceId;
+            Play(session, SpySatellite, "Steal a Planet");
+            session.ClickCard(orion);
+
+            session.ClickCard(orion);
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Confirmation);
+            Assert.IsFalse(screen.CanConfirm);
+            Assert.IsEmpty(screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { orion, lyra }, screen.HighlightedCards);
+            Assert.AreEqual("Choose a Planet to take", screen.TargetText);
+            Assert.IsTrue(screen.CanCancel);
+        }
+
+        [Test]
+        public void ClickingACardThatIsNotHighlighted_WhileConfirmingASteal_IsIgnored()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco, Orion }, new[] { Lyra }, SpySatellite, Money1);
+            var draco = OnTable(session, P1, Draco).InstanceId;
+            Play(session, SpySatellite, "Steal a Planet");
+            session.ClickCard(OnTable(session, P1, Orion).InstanceId);
+
+            CollectionAssert.DoesNotContain(session.Screen.SelectableCards, draco);
+            session.ClickCard(draco);
+            session.ClickCard(IdOf(session, Money1));
+
+            Assert.AreEqual("Steal Player 2's Orion Planet", session.Screen.Confirmation);
         }
 
         [Test]
@@ -314,6 +375,100 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void TheTakenAndTheGivenPlanet_CanEachBeSwitchedOnTheirOwn()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
+            Play(session, PlanetSwap, "Swap Planets");
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
+            Assert.AreEqual("Swap your Phoenix Planet for Player 2's Lyra Planet", session.Screen.Confirmation);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P1, Lyra), IdOn(session, P0, Phoenix) }, session.Screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P2, Andromeda), IdOn(session, P0, Orion) }, session.Screen.HighlightedCards);
+
+            session.ClickCard(IdOn(session, P2, Andromeda));
+            Assert.AreEqual("Swap your Phoenix Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
+
+            session.ClickCard(IdOn(session, P0, Orion));
+            Assert.AreEqual("Swap your Orion Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
+
+            session.Confirm();
+            session.PlaybackFinished();
+            var action = ((ShieldDecision)session.Screen.View.PendingDecision).Action;
+            Assert.AreEqual(P2, action.Target);
+            Assert.AreEqual(IdOn(session, P2, Andromeda), action.Planet.InstanceId);
+            Assert.AreEqual(IdOn(session, P0, Orion), action.GivenPlanet.InstanceId);
+        }
+
+        [Test]
+        public void ClearingTheTakenPlanet_KeepsTheGivenOne()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
+            Play(session, PlanetSwap, "Swap Planets");
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
+
+            session.ClickCard(IdOn(session, P1, Lyra));
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Confirmation);
+            Assert.AreEqual("Choose a Planet to take", screen.TargetText);
+            CollectionAssert.AreEqual(new[] { IdOn(session, P0, Phoenix) }, screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P1, Lyra), IdOn(session, P2, Andromeda), IdOn(session, P0, Orion) }, screen.HighlightedCards);
+
+            session.ClickCard(IdOn(session, P2, Andromeda));
+            Assert.AreEqual("Swap your Phoenix Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void ClearingTheGivenPlanet_KeepsTheTakenOne()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
+            Play(session, PlanetSwap, "Swap Planets");
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
+
+            session.ClickCard(IdOn(session, P0, Phoenix));
+
+            var screen = session.Screen;
+            Assert.IsNull(screen.Confirmation);
+            Assert.AreEqual("Choose one of your Planets to give", screen.TargetText);
+            CollectionAssert.AreEqual(new[] { IdOn(session, P1, Lyra) }, screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P2, Andromeda), IdOn(session, P0, Phoenix), IdOn(session, P0, Orion) }, screen.HighlightedCards);
+
+            session.ClickCard(IdOn(session, P0, Orion));
+            Assert.AreEqual("Swap your Orion Planet for Player 2's Lyra Planet", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void APlanetToGivePickedForBeingTheOnlyOne_CanBeClearedToo()
+        {
+            var session = Ready(new[] { Phoenix }, new[] { Orion }, new[] { Lyra }, PlanetSwap);
+            var phoenix = OnTable(session, P0, Phoenix).InstanceId;
+            Play(session, PlanetSwap, "Swap Planets");
+            session.ClickCard(OnTable(session, P2, Lyra).InstanceId);
+            Assert.IsNotNull(session.Screen.Confirmation);
+
+            session.ClickCard(phoenix);
+
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.AreEqual("Choose one of your Planets to give", session.Screen.TargetText);
+            CollectionAssert.Contains(session.Screen.HighlightedCards, phoenix);
+        }
+
+        [Test]
+        public void BeforeThePlanetToTakeIsChosen_TheViewersOwnPlanetsCannotBeClicked()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
+
+            Play(session, PlanetSwap, "Swap Planets");
+            session.ClickCard(OnTable(session, P0, Phoenix).InstanceId);
+
+            CollectionAssert.DoesNotContain(session.Screen.SelectableCards, OnTable(session, P0, Phoenix).InstanceId);
+            Assert.IsEmpty(session.Screen.TargetedCards);
+            Assert.AreEqual("Choose a Planet to take", session.Screen.TargetText);
+        }
+
+        [Test]
         public void AnAcceptedSwap_TradesThePlanets()
         {
             var session = Ready(new[] { Phoenix }, new[] { Orion }, Nothing, PlanetSwap);
@@ -355,6 +510,31 @@ namespace StarCartel.Tests
             session.ClickCard(session.Screen.View.Tables[P1].Single().SpaceStation.InstanceId);
 
             Assert.AreEqual("Invade Player 2's Complete System Draco", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void ClickingAnotherCompleteSystem_SwitchesTheInvasion_AndClickingTheChosenOneAgainClearsIt()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco, SpaceStation }, new[] { Lyra, Lyra }, SystemInvasion);
+            var draco = session.Screen.View.Tables[P1].Single();
+            var lyra = session.Screen.View.Tables[P2].Single();
+            var dracoCards = draco.Cards.Append(draco.SpaceStation).Select(c => c.InstanceId).ToArray();
+            var lyraCards = lyra.Cards.Select(c => c.InstanceId).ToArray();
+            Play(session, SystemInvasion, "Invade a Complete System");
+            session.ClickCard(dracoCards[0]);
+            CollectionAssert.AreEquivalent(dracoCards, session.Screen.TargetedCards);
+
+            session.ClickCard(lyraCards[1]);
+            Assert.AreEqual("Invade Player 3's Complete System Lyra", session.Screen.Confirmation);
+            CollectionAssert.AreEquivalent(lyraCards, session.Screen.TargetedCards);
+            CollectionAssert.AreEquivalent(dracoCards, session.Screen.HighlightedCards);
+
+            // Any card of the chosen Complete System clears it.
+            session.ClickCard(lyraCards[0]);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.IsEmpty(session.Screen.TargetedCards);
+            CollectionAssert.AreEquivalent(dracoCards.Concat(lyraCards), session.Screen.HighlightedCards);
+            Assert.AreEqual("Choose a Complete System to invade", session.Screen.TargetText);
         }
 
         [Test]
