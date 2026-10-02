@@ -12,6 +12,7 @@ namespace StarCartel.Presentation
     /// nothing. The pointer comes from the Input System's UI actions (Point, Click, RightClick) through the scene's
     /// InputSystemUIInputModule, so mouse and touch work alike. Decides nothing about what a click means. Works on a
     /// <see cref="CardView"/> or on any drawing of a card that catches the pointer, such as an opponent panel's small card.
+    /// A press that becomes a drag (see <see cref="CardDrag"/>) is no click.
     /// </summary>
     public sealed class CardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerClickHandler
     {
@@ -55,6 +56,9 @@ namespace StarCartel.Presentation
 
         public void OnPointerUp(PointerEventData eventData) => _pressedAt = null;
 
+        /// <summary>The press became a drag: it neither shows the card enlarged nor clicks it.</summary>
+        public void CancelPress() => _pressedAt = null;
+
         /// <summary>A finger or pointer sliding off the card stops the long press.</summary>
         public void OnPointerExit(PointerEventData eventData) => _pressedAt = null;
 
@@ -68,6 +72,8 @@ namespace StarCartel.Presentation
 
         public void OnPointerClick(PointerEventData eventData)
         {
+            // The card followed the pointer, so it is still under it when a drag ends.
+            if (eventData.dragging) return;
             if (_longPressed)
             {
                 _longPressed = false;

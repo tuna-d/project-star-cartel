@@ -104,6 +104,9 @@ namespace StarCartel.Presentation
         /// <summary>A selectable card was clicked, by instance id.</summary>
         public event Action<int> CardClicked;
 
+        /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
+        public event Action<int, int> HandCardMoved;
+
         /// <summary>An entry of the play menu was clicked, by index.</summary>
         public event Action<int> PlayChosen;
 
@@ -181,7 +184,7 @@ namespace StarCartel.Presentation
             ShowOpponents(screen, view);
             ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view);
-            ShowHand(screen, view);
+            ShowHand(screen);
             ShowOverlay(screen);
         }
 
@@ -734,16 +737,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's hand, centred and overlapping when it is wide. Cards that cannot be clicked now are dimmed, except
-        /// while events play; the selected card is raised and outlined, the cards chosen to discard or the Double Taxes
-        /// added to a Tax Levy are raised and tagged.
+        /// The viewer's hand in their order, centred and overlapping when it is wide. Cards that cannot be clicked now are
+        /// dimmed, except while events play; the selected card is raised and outlined, the cards chosen to discard or the
+        /// Double Taxes added to a Tax Levy are raised and tagged. Unless events play, a card dragged along the hand moves
+        /// to the place nearest where it is let go, even while an AI Player decides; not in the Spectator View.
         /// </summary>
-        private void ShowHand(ScreenModel screen, PlayerView view)
+        private void ShowHand(ScreenModel screen)
         {
             Ui.Clear(handArea);
-            AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {view.Hand.Count}");
+            AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {screen.Hand.Count}");
 
-            var hand = view.Hand;
+            var hand = screen.Hand;
             var width = handArea.rect.width;
             var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
@@ -756,6 +760,9 @@ namespace StarCartel.Presentation
                 var y = selected || chosen ? 36f - Raised : 36f;
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
+                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
+                    card.gameObject.AddComponent<CardDrag>().Init(dropped =>
+                        HandCardMoved?.Invoke(id, Mathf.RoundToInt((dropped.x - start) / step)));
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) Dim(card.gameObject);
@@ -863,7 +870,7 @@ namespace StarCartel.Presentation
             ShowInspectedTable(screen);
             ShowDiscardPile(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
-                ShowPlayMenu(screen, screen.View.Hand.First(c => c.InstanceId == screen.SelectedCard), card);
+                ShowPlayMenu(screen, screen.Hand.First(c => c.InstanceId == screen.SelectedCard), card);
 
             if (screen.Confirmation != null)
             {

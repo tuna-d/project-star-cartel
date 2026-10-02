@@ -39,7 +39,8 @@ namespace StarCartel.Interaction
     /// action against every opponent asks each target in turn. A payer chooses the cards to pay with, and a player who
     /// received Wildcard Planets chooses a Star System for each. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
-    /// reports it has played them all.
+    /// reports it has played them all. Each player arranges their own hand by moving its cards, and the order lasts the
+    /// whole game: cards that leave drop out and new ones join on the right.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -129,6 +130,12 @@ namespace StarCartel.Interaction
 
         private bool _autoEndTurn;
 
+        /// <summary>
+        /// Each player's hand order, by instance id, as they arranged it; brought up to date with their hand whenever they
+        /// have the screen.
+        /// </summary>
+        private readonly List<int>[] _handOrders;
+
         public ScreenModel Screen { get; private set; }
 
         /// <summary>
@@ -177,6 +184,7 @@ namespace StarCartel.Interaction
             if (humans.Count == 1) _atScreen = humans[0];
             _openHands = openHands;
             _unseenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
+            _handOrders = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<int>()).ToArray();
             _eventsToPlay = NoEvents;
             if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
@@ -428,6 +436,24 @@ namespace StarCartel.Interaction
         {
             if (Choosable == null || Choosable.All(c => c.InstanceId != cardId)) return;
             if (!_chosen.Remove(cardId)) _chosen.Add(cardId);
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
+        /// when that is past either; the order lasts until they move a card again. Allowed while an AI Player decides;
+        /// ignored for a card not in their hand, where it already is, while the game is hidden, while events play and in
+        /// the Spectator View.
+        /// </summary>
+        public void MoveHandCard(int cardId, int index)
+        {
+            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            var order = _handOrders[Screen.Viewer.Index];
+            var from = order.IndexOf(cardId);
+            var to = Math.Max(0, Math.Min(index, order.Count - 1));
+            if (from < 0 || from == to) return;
+            order.RemoveAt(from);
+            order.Insert(to, cardId);
             Refresh();
         }
 
@@ -866,6 +892,7 @@ namespace StarCartel.Interaction
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
                 hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
+                hidden ? NoHandCards : UpdateHandOrder(view),
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
@@ -909,6 +936,19 @@ namespace StarCartel.Interaction
         private void EndTurnIfNothingElseLeft()
         {
             if (_autoEndTurn && _moves != null && _moves.Commands.Count == 1 && _moves.Commands[0] is EndTurn endTurn) Submit(endTurn);
+        }
+
+        /// <summary>
+        /// Brings the hand order of <paramref name="view"/>'s viewer up to date with their hand, the cards that left
+        /// dropping out and the new ones joining on the right in the order they arrived, and returns their hand in it.
+        /// </summary>
+        private IReadOnlyList<Card> UpdateHandOrder(PlayerView view)
+        {
+            var order = _handOrders[view.Viewer.Index];
+            var hand = view.Hand.ToDictionary(c => c.InstanceId);
+            order.RemoveAll(id => !hand.ContainsKey(id));
+            order.AddRange(view.Hand.Select(c => c.InstanceId).Where(id => !order.Contains(id)).ToArray());
+            return order.Select(id => hand[id]).ToArray();
         }
 
         /// <summary>
