@@ -161,16 +161,30 @@ namespace StarCartel.GameCore
         public PlaceReceivedPlanets(PlayerId player, IReadOnlyDictionary<int, StarSystemId> systems) : base(player) => Systems = systems;
     }
 
-    /// <summary>Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems. Uses one of the turn's plays.</summary>
+    /// <summary>
+    /// Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems, or a Rogue Planet
+    /// outside every Star System as an Unassigned Rogue Planet when <see cref="System"/> is null (ADR-0004). A Rogue
+    /// Planet joins a Star System only where a Planet that is not a Rogue Planet has room for it. Uses one of the turn's
+    /// plays.
+    /// </summary>
     public sealed class PlacePlanet : Command
     {
         public int CardId { get; }
-        public StarSystemId System { get; }
 
-        public PlacePlanet(PlayerId player, int cardId, StarSystemId system) : base(player)
+        /// <summary>The Star System to place it in; null to lay a Rogue Planet unassigned.</summary>
+        public StarSystemId? System { get; }
+
+        /// <summary>
+        /// Whether the player's Unassigned Rogue Planets join the placed Planet, as many as fit its Planet Group; the rest
+        /// stay unassigned. Only for a Planet or Dual Planet, and only when at least one fits.
+        /// </summary>
+        public bool WithUnassignedRoguePlanets { get; }
+
+        public PlacePlanet(PlayerId player, int cardId, StarSystemId? system, bool withUnassignedRoguePlanets = false) : base(player)
         {
             CardId = cardId;
             System = system;
+            WithUnassignedRoguePlanets = withUnassignedRoguePlanets;
         }
     }
 
@@ -190,13 +204,18 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>Moves a Dual Planet or Rogue Planet already on the player's table to another valid Star System. Uses one of the turn's plays (ADR-0004).</summary>
+    /// <summary>
+    /// Moves a Dual Planet or Rogue Planet already on the player's table to another valid Star System, or a Rogue Planet
+    /// between a Planet Group and unassigned. Uses one of the turn's plays (ADR-0004).
+    /// </summary>
     public sealed class MovePlanet : Command
     {
         public int CardId { get; }
-        public StarSystemId System { get; }
 
-        public MovePlanet(PlayerId player, int cardId, StarSystemId system) : base(player)
+        /// <summary>The Star System to move it to; null to make a Rogue Planet unassigned.</summary>
+        public StarSystemId? System { get; }
+
+        public MovePlanet(PlayerId player, int cardId, StarSystemId? system) : base(player)
         {
             CardId = cardId;
             System = system;

@@ -79,8 +79,9 @@ namespace StarCartel.Tests
 
             var table = screen.View.Tables[P0];
             Assert.AreEqual(CardKind.DualPlanet, table.Single(g => g.System == StarSystemId.Orion).Cards.Single().Definition.Kind);
-            Assert.AreEqual(CardKind.RoguePlanet, table.Single(g => g.System == StarSystemId.Draco).Cards.Single().Definition.Kind);
-            Assert.IsTrue(table.SelectMany(g => g.Cards).All(c => screen.SelectableCards.Contains(c.InstanceId)));
+            var unassigned = screen.View.UnassignedRoguePlanets[P0];
+            Assert.AreEqual(CardKind.RoguePlanet, unassigned.Single().Definition.Kind);
+            Assert.IsTrue(table.SelectMany(g => g.Cards).Concat(unassigned).All(c => screen.SelectableCards.Contains(c.InstanceId)));
         }
 
         [Test]

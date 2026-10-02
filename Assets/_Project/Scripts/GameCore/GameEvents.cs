@@ -321,14 +321,19 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>A Planet was placed on a table, from the hand or as a received Wildcard Planet.</summary>
+    /// <summary>
+    /// A Planet was placed on a table, from the hand or as a received Wildcard Planet; a Rogue Planet laid unassigned has
+    /// no <see cref="System"/>.
+    /// </summary>
     public sealed class PlanetPlaced : GameEvent
     {
         public PlayerId Player { get; }
         public Card Card { get; }
-        public StarSystemId System { get; }
 
-        public PlanetPlaced(PlayerId player, Card card, StarSystemId system)
+        /// <summary>The Star System it was placed in; null for an Unassigned Rogue Planet.</summary>
+        public StarSystemId? System { get; }
+
+        public PlanetPlaced(PlayerId player, Card card, StarSystemId? system)
         {
             Player = player;
             Card = card;
@@ -336,14 +341,19 @@ namespace StarCartel.GameCore
         }
     }
 
+    /// <summary>A Wildcard Planet moved on its owner's table; a Rogue Planet moved from or to unassigned has no <see cref="From"/> or <see cref="To"/>.</summary>
     public sealed class PlanetMoved : GameEvent
     {
         public PlayerId Player { get; }
         public Card Card { get; }
-        public StarSystemId From { get; }
-        public StarSystemId To { get; }
 
-        public PlanetMoved(PlayerId player, Card card, StarSystemId from, StarSystemId to)
+        /// <summary>The Star System it left; null when it was unassigned.</summary>
+        public StarSystemId? From { get; }
+
+        /// <summary>The Star System it went to; null when it became unassigned.</summary>
+        public StarSystemId? To { get; }
+
+        public PlanetMoved(PlayerId player, Card card, StarSystemId? from, StarSystemId? to)
         {
             Player = player;
             Card = card;
@@ -381,6 +391,42 @@ namespace StarCartel.GameCore
         {
             Player = player;
             System = system;
+            Cards = cards;
+        }
+    }
+
+    /// <summary>
+    /// Unassigned Rogue Planets of <see cref="Player"/> joined the Planet just placed in <see cref="System"/>, as many as
+    /// its Planet Group had room for (ADR-0004).
+    /// </summary>
+    public sealed class RoguePlanetsAssigned : GameEvent
+    {
+        public PlayerId Player { get; }
+        public StarSystemId System { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        public RoguePlanetsAssigned(PlayerId player, StarSystemId system, IReadOnlyList<Card> cards)
+        {
+            Player = player;
+            System = system;
+            Cards = cards;
+        }
+    }
+
+    /// <summary>
+    /// Wildcard Rogue Planets of <see cref="Player"/> in <see cref="From"/> lost the other Planets of their Planet Group,
+    /// so they became Unassigned Rogue Planets (ADR-0004).
+    /// </summary>
+    public sealed class RoguePlanetsUnassigned : GameEvent
+    {
+        public PlayerId Player { get; }
+        public StarSystemId From { get; }
+        public IReadOnlyList<Card> Cards { get; }
+
+        public RoguePlanetsUnassigned(PlayerId player, StarSystemId from, IReadOnlyList<Card> cards)
+        {
+            Player = player;
+            From = from;
             Cards = cards;
         }
     }

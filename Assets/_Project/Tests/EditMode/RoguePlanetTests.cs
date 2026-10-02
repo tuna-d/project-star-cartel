@@ -20,7 +20,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// A two-player game made by <paramref name="gameWhere"/> at P0's second turn: P0 placed <paramref name="p0Planets"/>
-        /// in their first Star Systems, P1 placed a Rogue Planet in Draco, alone, and P0 holds a Spy Satellite and a
+        /// in their first Star Systems, P1 laid a Rogue Planet unassigned, alone, and P0 holds a Spy Satellite and a
         /// Planet Swap.
         /// </summary>
         private static Game RoguePlanetAlone(Func<CardDefinition[][], Game> gameWhere, CardDefinition[] p0Planets, out Card rogue)
@@ -30,7 +30,7 @@ namespace StarCartel.Tests
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
             GameAssert.Accepted(game, new EndTurn(P0));
             rogue = InHand(game, P1, Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P1, rogue.InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P1, rogue.InstanceId, null));
             GameAssert.Accepted(game, new EndTurn(P1));
             return game;
         }
@@ -91,18 +91,20 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlanetSwap_NeverOffersToGiveARoguePlanet_AndRejectsOneGiven()
+        public void PlanetSwap_NeverOffersToGiveARoguePlanet_AndRejectsOneGiven([Values] bool unassigned)
         {
-            // P1, on their turn, has a Rogue Planet in Lyra and a Draco Planet of P0's to take.
-            var game = GameWhere(new[] { Draco }, new[] { Rogue, PlanetSwap });
+            // P1, on their turn, has a Rogue Planet beside a Draco Planet in Draco, or unassigned, and a Draco Planet of
+            // P0's to take.
+            var game = GameWhere(new[] { Draco }, new[] { Draco, Rogue, PlanetSwap });
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
             GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
             var ownRogue = InHand(game, P1, Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P1, ownRogue.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P1, ownRogue.InstanceId, unassigned ? (StarSystemId?)null : StarSystemId.Draco));
             var swap = InHand(game, P1, PlanetSwap);
             var theirDraco = game.ViewFor(P1).Tables[P0].Single().Cards.Single();
 
-            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(swap).OfType<PlayPlanetSwap>());
+            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(swap).OfType<PlayPlanetSwap>().Where(p => p.GivenPlanetId == ownRogue.InstanceId));
             GameAssert.RejectedWithoutChange(game, new PlayPlanetSwap(P1, swap.InstanceId, ownRogue.InstanceId, theirDraco.InstanceId));
         }
 
@@ -115,7 +117,7 @@ namespace StarCartel.Tests
             var game = GameWhere(new[] { Bounty }, new[] { Rogue });
             GameAssert.Accepted(game, new EndTurn(P0));
             var rogue = InHand(game, P1, Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P1, rogue.InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P1, rogue.InstanceId, null));
             GameAssert.Accepted(game, new EndTurn(P1));
 
             var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1)).Events;
@@ -125,7 +127,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, paid.Payer);
             CollectionAssert.IsEmpty(paid.Cards);
             Assert.IsNull(game.PendingDecision);
-            CollectionAssert.AreEqual(new[] { rogue }, game.ViewFor(P1).Tables[P1].Single().Cards);
+            CollectionAssert.AreEqual(new[] { rogue }, game.ViewFor(P1).UnassignedRoguePlanets[P1]);
         }
 
         // --- System Invasion ---
@@ -182,6 +184,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Lyra, group.System);
             CollectionAssert.AreEqual(new[] { rogue }, group.Cards);
             Assert.IsFalse(group.IsWildcard(rogue));
+            CollectionAssert.IsEmpty(game.ViewFor(P0).UnassignedRoguePlanets[P0]);
             CollectionAssert.IsEmpty(MovesOf(game, rogue));
             GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Draco));
         }

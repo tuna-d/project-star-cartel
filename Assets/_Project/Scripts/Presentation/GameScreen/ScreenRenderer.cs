@@ -81,6 +81,9 @@ namespace StarCartel.Presentation
 
         public event Action<StarSystemId> SystemChosen;
 
+        /// <summary>Unassigned, outside every Star System, was chosen for the Rogue Planet being moved.</summary>
+        public event Action UnassignedChosen;
+
         /// <summary>A player was chosen as the target of the play being made.</summary>
         public event Action<PlayerId> PlayerChosen;
 
@@ -252,11 +255,11 @@ namespace StarCartel.Presentation
 
                 var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
                 var groups = view.Tables[player];
-                for (var g = 0; g < groups.Count; g++)
-                {
-                    var chip = GroupChip(panel.transform, groups[g], view.Tax(player, groups[g].System));
-                    Ui.Place(chip, 16f + g % perRow * (ChipWidth + 8f), 78f + g / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
-                }
+                var chips = groups.Select(g => GroupChip(panel.transform, g, view.Tax(player, g.System))).ToList();
+                var unassigned = view.UnassignedRoguePlanets[player];
+                if (unassigned.Count > 0) chips.Add(UnassignedChip(panel.transform, unassigned.Count));
+                for (var c = 0; c < chips.Count; c++)
+                    Ui.Place(chips[c], 16f + c % perRow * (ChipWidth + 8f), 78f + c / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
             }
         }
 
@@ -296,10 +299,32 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A player's Planet Groups side by side: a chip above the Planets and add-ons, stacked. The cards that can be
-        /// clicked are: on the viewer's Table, Wildcard Planets that can move and the cards to pay with; on any Table,
-        /// the cards to choose as the target of a play, which are outlined while the others are dimmed. On the viewer's
-        /// Table the chips of the Star Systems to choose from are clickable too.
+        /// A player's Unassigned Rogue Planets at a glance, in the look of a Planet Group chip with a muted stripe, as they
+        /// belong to no Star System: how many lie there, and that they demand no Tax.
+        /// </summary>
+        private RectTransform UnassignedChip(Transform parent, int count)
+        {
+            var chip = Ui.Panel("Unassigned", parent, CardPalette.SurfaceRaised, roundedSprite);
+
+            var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.TextMuted);
+            Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
+
+            var name = Ui.Text("Title", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left, "Unassigned");
+            name.fontStyle = FontStyles.UpperCase;
+            Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
+
+            var detail = Ui.Text("Detail", chip.transform, bodyFont, 17f, CardPalette.TextMuted, TextAlignmentOptions.Left,
+                count == 1 ? "1 Rogue  No Tax" : $"{count} Rogues  No Tax");
+            Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
+            return chip.rectTransform;
+        }
+
+        /// <summary>
+        /// A player's Planet Groups side by side, then their Unassigned Rogue Planets: a chip above the cards, stacked.
+        /// The cards that can be clicked are: on the viewer's Table, Wildcard Planets that can move and the cards to pay
+        /// with; on any Table, the cards to choose as the target of a play, which are outlined while the others are
+        /// dimmed. On the viewer's Table the chips of the Star Systems to choose from, and of unassigned when it can be
+        /// chosen, are clickable too.
         /// </summary>
         private void ShowTable(RectTransform area, string title, ScreenModel screen, PlayerView view, PlayerId owner)
         {
@@ -307,39 +332,55 @@ namespace StarCartel.Presentation
             AreaLabel(area, title.ToUpperInvariant());
 
             var own = owner == screen.Viewer;
+            var choosing = own && (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned);
             var groups = view.Tables[owner];
-            var cardWidth = CardWidth * TableCardScale;
-            var cardHeight = CardHeight * TableCardScale;
-            var columnWidth = ChipWidth + Gap;
             for (var g = 0; g < groups.Count; g++)
             {
                 var group = groups[g];
-                var x = g * columnWidth;
                 var chip = GroupChip(area, group, view.Tax(owner, group.System));
-                Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
-                if (own && screen.SelectableSystems.Contains(group.System))
-                {
-                    var system = group.System;
-                    Highlight(chip.gameObject, 3f, CardPalette.Accent);
-                    Clickable(chip.GetComponent<Image>(), () => SystemChosen?.Invoke(system));
-                }
-                else if (own && screen.SelectableSystems.Count > 0)
-                {
-                    Dim(chip.gameObject);
-                }
+                var system = group.System;
+                ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(),
+                    own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
+            }
 
-                var cards = TableCards(new[] { group }).ToList();
-                var room = area.rect.height - 32f - ChipHeight - 8f - cardHeight;
-                var step = cards.Count > 1 ? Mathf.Min(44f, room / (cards.Count - 1)) : 0f;
-                for (var c = 0; c < cards.Count; c++)
-                {
-                    var id = cards[c].InstanceId;
-                    var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
-                        TableCardScale, ClickFor(screen, cards[c]));
-                    if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
-                    else if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
-                    else if (own) MarkForPayment(screen, card, cards[c]);
-                }
+            var unassigned = view.UnassignedRoguePlanets[owner];
+            if (unassigned.Count > 0 || (own && screen.CanSelectUnassigned))
+                ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned,
+                    own && screen.CanSelectUnassigned ? () => UnassignedChosen?.Invoke() : (Action)null, choosing);
+        }
+
+        /// <summary>
+        /// Column <paramref name="index"/> of a Table: <paramref name="chip"/> above <paramref name="cards"/>, stacked. A
+        /// chip with <paramref name="chosen"/> is outlined and clickable; while <paramref name="choosing"/>, the others
+        /// are dimmed.
+        /// </summary>
+        private void ShowColumn(RectTransform area, ScreenModel screen, bool own, int index, RectTransform chip,
+            IReadOnlyList<Card> cards, Action chosen, bool choosing)
+        {
+            var cardWidth = CardWidth * TableCardScale;
+            var cardHeight = CardHeight * TableCardScale;
+            var x = index * (ChipWidth + Gap);
+            Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
+            if (chosen != null)
+            {
+                Highlight(chip.gameObject, 3f, CardPalette.Accent);
+                Clickable(chip.GetComponent<Image>(), chosen);
+            }
+            else if (choosing)
+            {
+                Dim(chip.gameObject);
+            }
+
+            var room = area.rect.height - 32f - ChipHeight - 8f - cardHeight;
+            var step = cards.Count > 1 ? Mathf.Min(44f, room / (cards.Count - 1)) : 0f;
+            for (var c = 0; c < cards.Count; c++)
+            {
+                var id = cards[c].InstanceId;
+                var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
+                    TableCardScale, ClickFor(screen, cards[c]));
+                if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
+                else if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                else if (own) MarkForPayment(screen, card, cards[c]);
             }
         }
 
@@ -594,10 +635,12 @@ namespace StarCartel.Presentation
             {
                 ShowBar(screen.TargetText, CancelButton());
             }
-            else if (screen.SelectableSystems.Count > 0)
+            else if (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned)
             {
                 var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
-                ShowBar("Choose a Star System", systems.Append(CancelButton()).ToArray());
+                if (screen.CanSelectUnassigned) systems = systems.Append(UnassignedButton());
+                ShowBar(screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System",
+                    systems.Append(CancelButton()).ToArray());
             }
             else if (screen.SelectablePlayers.Count > 0)
             {
@@ -766,6 +809,24 @@ namespace StarCartel.Presentation
             var entries = screen.PlayOptions.Count + 1;
             var height = 8f + entries * (ButtonHeight + 8f);
 
+            var buttons = new List<RectTransform>();
+            for (var i = 0; i < screen.PlayOptions.Count; i++)
+            {
+                var index = i;
+                var button = Ui.Button(screen.PlayOptions[i], menu.transform, boldFont, 22f, screen.PlayOptions[i],
+                    CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
+                buttons.Add((RectTransform)button.transform);
+            }
+            var cancel = CancelButton();
+            cancel.transform.SetParent(menu.transform, false);
+            buttons.Add((RectTransform)cancel.transform);
+            // Wide enough for the longest entry, such as a placement with the Unassigned Rogue Planets.
+            var width = Mathf.Max(MenuWidth, 16f + buttons.Max(b =>
+            {
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                return label.GetPreferredValues(label.text).x + 24f;
+            }));
+
             // Centred above the card, kept on screen.
             var corners = new Vector3[4];
             card.GetWorldCorners(corners);
@@ -773,20 +834,11 @@ namespace StarCartel.Presentation
             var topLeft = overlayArea.InverseTransformPoint(corners[1]);
             var topRight = overlayArea.InverseTransformPoint(corners[2]);
             var centre = (topLeft.x + topRight.x) / 2f - area.xMin;
-            var x = Mathf.Clamp(centre - MenuWidth / 2f, 8f, area.width - MenuWidth - 8f);
+            var x = Mathf.Clamp(centre - width / 2f, 8f, area.width - width - 8f);
             var y = Mathf.Max(8f, area.yMax - topLeft.y - height - 12f);
-            Ui.Place(menu.rectTransform, x, y, MenuWidth, height);
-
-            for (var i = 0; i < screen.PlayOptions.Count; i++)
-            {
-                var index = i;
-                var button = Ui.Button(screen.PlayOptions[i], menu.transform, boldFont, 22f, screen.PlayOptions[i],
-                    CardPalette.Accent, CardPalette.Background, roundedSprite, () => PlayChosen?.Invoke(index));
-                Ui.Place((RectTransform)button.transform, 8f, 8f + i * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
-            }
-            var cancel = CancelButton();
-            cancel.transform.SetParent(menu.transform, false);
-            Ui.Place((RectTransform)cancel.transform, 8f, 8f + screen.PlayOptions.Count * (ButtonHeight + 8f), MenuWidth - 16f, ButtonHeight);
+            Ui.Place(menu.rectTransform, x, y, width, height);
+            for (var i = 0; i < buttons.Count; i++)
+                Ui.Place(buttons[i], 8f, 8f + i * (ButtonHeight + 8f), width - 16f, ButtonHeight);
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
@@ -837,6 +889,20 @@ namespace StarCartel.Presentation
                 CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => SystemChosen?.Invoke(id));
             ((RectTransform)button.transform).sizeDelta = new Vector2(132f, ButtonHeight);
             var stripe = Ui.Panel("Stripe", button.transform, CardPalette.SystemColour(id)).rectTransform;
+            stripe.anchorMin = stripe.pivot = new Vector2(0f, 0f);
+            stripe.anchorMax = new Vector2(0f, 1f);
+            stripe.offsetMin = Vector2.zero;
+            stripe.offsetMax = new Vector2(8f, 0f);
+            return button;
+        }
+
+        /// <summary>Unassigned to choose for a Rogue Planet, in the look of a Star System button with a muted stripe.</summary>
+        private Button UnassignedButton()
+        {
+            var button = Ui.Button("Unassigned", overlayArea, boldFont, 20f, "UNASSIGNED",
+                CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => UnassignedChosen?.Invoke());
+            ((RectTransform)button.transform).sizeDelta = new Vector2(170f, ButtonHeight);
+            var stripe = Ui.Panel("Stripe", button.transform, CardPalette.TextMuted).rectTransform;
             stripe.anchorMin = stripe.pivot = new Vector2(0f, 0f);
             stripe.anchorMax = new Vector2(0f, 1f);
             stripe.offsetMin = Vector2.zero;

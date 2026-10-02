@@ -63,10 +63,19 @@ namespace StarCartel.Interaction
                            $"{Name(swapped.Opponent)}'s {PlanetName(swapped.Taken.Definition)}.";
                 case SystemInvaded invaded:
                     return $"{Name(invaded.Player)} invaded {Name(invaded.Victim)}'s Complete System {System(invaded.Group.System)}.";
+                case PlanetPlaced placed when placed.System == null:
+                    return $"{Name(placed.Player)} placed {CardName(placed.Card)} unassigned.";
                 case PlanetPlaced placed:
-                    return $"{Name(placed.Player)} placed {CardName(placed.Card)} in {System(placed.System)}.";
+                    return $"{Name(placed.Player)} placed {CardName(placed.Card)} in {System(placed.System.Value)}.";
                 case PlanetMoved moved:
-                    return $"{Name(moved.Player)} moved {CardName(moved.Card)} from {System(moved.From)} to {System(moved.To)}.";
+                    return $"{Name(moved.Player)} moved {CardName(moved.Card)} from {SystemOrUnassigned(moved.From)} to {SystemOrUnassigned(moved.To)}.";
+                case RoguePlanetsAssigned assigned:
+                    var joined = assigned.Cards.Count == 1 ? "Unassigned Rogue Planet" : $"{assigned.Cards.Count} Unassigned Rogue Planets";
+                    return $"{Name(assigned.Player)}'s {joined} joined {System(assigned.System)}.";
+                case RoguePlanetsUnassigned unassigned:
+                    return unassigned.Cards.Count == 1
+                        ? $"{Name(unassigned.Player)}'s Rogue Planet in {System(unassigned.From)} is unassigned again."
+                        : $"{Name(unassigned.Player)}'s {unassigned.Cards.Count} Rogue Planets in {System(unassigned.From)} are unassigned again.";
                 case AddOnPlaced addOn:
                     return $"{Name(addOn.Player)} placed {CardName(addOn.Card)} on {System(addOn.System)}.";
                 case AddOnsMovedToVault addOns:
@@ -139,6 +148,9 @@ namespace StarCartel.Interaction
         }
 
         internal static string System(StarSystemId id) => StarSystems.Get(id).Name;
+
+        /// <summary>A Star System's name, or "unassigned" for a Rogue Planet outside every Star System.</summary>
+        private static string SystemOrUnassigned(StarSystemId? id) => id == null ? "unassigned" : System(id.Value);
 
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
     }

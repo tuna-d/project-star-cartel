@@ -48,7 +48,9 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 | Aquila/Pegasus | 2 | 2 |
 | Cassiopeia/Centaurus | 2 | 3 |
 
-**Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur. Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
+**Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur, ama yalnızca o sistemde Rogue Planet olmayan bir gezegeninin bulunduğu ve yeri olan bir gruba; ya da hiçbir sisteme ait olmadan masaya konur (aşağıya bak). Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
+
+**Unassigned Rogue Planet (ev kuralı, ADR-0004):** Rogue Planet, hiçbir yıldız sistemine atanmadan masaya tek başına ya da diğer Unassigned Rogue Planet'lerle birlikte konabilir. Unassigned Rogue Planet'ler kendi başlarına asla tam sistem oluşturmaz ve vergi getirmez. Bir gezegeni (Planet ya da Dual Planet) elden oynarken onu Unassigned Rogue Planet'lerinle birlikte koymayı seçebilirsin: o gezegenin grubuna, sistemin boyutu kadar yer olduğu sürece Unassigned Rogue Planet'ler katılır, fazlası unassigned kalır; bu tek bir hak kullanır. Bir Rogue Planet'i bir gruptan unassigned'a ya da unassigned'dan bir gruba taşımak wildcard taşımasıdır ve bir hak kullanır. Grubundaki diğer gezegenleri giden (ödeme, Uydu Casusluğu, Gezegen Takası ya da bir Dual Planet'in taşınmasıyla) wildcard Rogue Planet yeniden unassigned olur; Sistem İstilası ile alınmış (captured) Rogue Planet ise olmaz. Sadece Rogue Planet'lerden oluşan bir grup kurulamaz. Resmi kurallarda çok renkli joker tek başına masaya konamaz.
 
 **Rogue Planet tek başına alınmaz (ev kuralı, ADR-0004):** Uydu Casusluğu ve Gezegen Takası bir Rogue Planet'i ne alabilir ne verebilir; ödemede de kullanılamaz. Rogue Planet el değiştirmenin tek yolu, içinde bulunduğu tamamlanmış sistemin Sistem İstilası ile alınmasıdır. Bu şekilde alınan Rogue Planet artık wildcard değildir (captured): taşınamaz ve o sistemde kalıcı olarak kalır, sistemin diğer gezegenleri gitse ve tek başına kalsa bile. Resmi kurallarda Rogue Planet (çok renkli joker) Sly Deal ve Forced Deal ile alınabilir.
 
@@ -84,7 +86,7 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 **Bir kartı oynamanın üç yolu:**
 - Nakit: hazine alanına koy, rozetteki Kr değeri kadar sayılır. Para ve aksiyon kartları nakit olarak oynanabilir.
-- Gezegen: gezegen veya wildcard, ilgili sisteme konur.
+- Gezegen: gezegen veya wildcard, ilgili sisteme konur; Rogue Planet unassigned da konabilir.
 - Aksiyon: etkisi uygulanır.
 
 **Ödeme:**

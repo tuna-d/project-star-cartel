@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
@@ -48,6 +49,7 @@ namespace StarCartel.AI
                     foreach (var planet in group.Cards) seat.AddPlanet(planet, group.System);
                     foreach (var addOn in group.AddOns) seat.AddAddOn(addOn, group.System);
                 }
+                seat.UnassignedRoguePlanets.AddRange(view.UnassignedRoguePlanets[player]);
                 seats[i] = seat;
             }
             var handFactor = view.DrawPileSize + view.DiscardPileSize == 0 ? 0 : 1;
@@ -88,7 +90,10 @@ namespace StarCartel.AI
         }
     }
 
-    /// <summary>What one player holds in a <see cref="Position"/>: their Planets and add-ons by Star System, Vault and hand.</summary>
+    /// <summary>
+    /// What one player holds in a <see cref="Position"/>: their Planets and add-ons by Star System, Unassigned Rogue
+    /// Planets, Vault and hand.
+    /// </summary>
     internal sealed class Holdings
     {
         public static readonly int SystemCount = StarSystems.All.Count;
@@ -98,6 +103,9 @@ namespace StarCartel.AI
         // Planets and add-ons by Star System, indexed by StarSystemId; null where there are none.
         private readonly List<Card>[] _planets = new List<Card>[SystemCount];
         private readonly List<Card>[] _addOns = new List<Card>[SystemCount];
+
+        /// <summary>The Rogue Planets lying outside every Star System (ADR-0004).</summary>
+        public List<Card> UnassignedRoguePlanets { get; }
 
         public List<Card> Vault { get; }
 
@@ -111,6 +119,7 @@ namespace StarCartel.AI
 
         public Holdings(IEnumerable<Card> vault, IEnumerable<Card> hand, int handSize)
         {
+            UnassignedRoguePlanets = new List<Card>();
             Vault = new List<Card>(vault);
             Hand = hand == null ? null : new List<Card>(hand);
             HandSize = handSize;
@@ -123,6 +132,7 @@ namespace StarCartel.AI
                 if (other._planets[s] != null) _planets[s] = new List<Card>(other._planets[s]);
                 if (other._addOns[s] != null) _addOns[s] = new List<Card>(other._addOns[s]);
             }
+            UnassignedRoguePlanets = new List<Card>(other.UnassignedRoguePlanets);
             Vault = new List<Card>(other.Vault);
             Hand = other.Hand == null ? null : new List<Card>(other.Hand);
             HandSize = other.HandSize;
@@ -162,8 +172,44 @@ namespace StarCartel.AI
         }
 
         /// <summary>
+        /// Places a Planet in <paramref name="system"/>, or a Rogue Planet unassigned when it is null; with
+        /// <paramref name="withUnassignedRoguePlanets"/>, Unassigned Rogue Planets join it as far as its Planet Group has room.
+        /// </summary>
+        public void PlacePlanet(Card planet, StarSystemId? system, bool withUnassignedRoguePlanets = false)
+        {
+            if (system == null)
+            {
+                UnassignedRoguePlanets.Add(planet);
+                return;
+            }
+            AddPlanet(planet, system.Value);
+            if (!withUnassignedRoguePlanets) return;
+            var s = (int)system.Value;
+            var size = StarSystems.All[s].Size;
+            var room = (size - _planets[s].Count % size) % size;
+            var joining = Math.Min(room, UnassignedRoguePlanets.Count);
+            _planets[s].AddRange(UnassignedRoguePlanets.Take(joining));
+            UnassignedRoguePlanets.RemoveRange(0, joining);
+        }
+
+        /// <summary>Takes a Planet off the table, from a Star System or unassigned, and returns it.</summary>
+        public Card TakePlanet(int planetId)
+        {
+            var unassigned = UnassignedRoguePlanets.FirstOrDefault(c => c.InstanceId == planetId);
+            if (unassigned != null)
+            {
+                UnassignedRoguePlanets.Remove(unassigned);
+                return unassigned;
+            }
+            var planet = PlanetById(planetId);
+            RemovePlanet(planet);
+            return planet;
+        }
+
+        /// <summary>
         /// Takes a Planet off the table and returns the Star System it left. When its Star System stops being complete,
-        /// the system's add-ons move to the Vault.
+        /// the system's add-ons move to the Vault; when only Rogue Planets are left in it, they become unassigned (a
+        /// guess: it does not tell captured Rogue Planets, which stay, from wildcards).
         /// </summary>
         public StarSystemId RemovePlanet(Card planet)
         {
@@ -174,6 +220,11 @@ namespace StarCartel.AI
             {
                 Vault.AddRange(_addOns[s]);
                 _addOns[s] = null;
+            }
+            if (_planets[s].All(c => c.Definition.Kind == CardKind.RoguePlanet))
+            {
+                UnassignedRoguePlanets.AddRange(_planets[s]);
+                _planets[s].Clear();
             }
             return system;
         }

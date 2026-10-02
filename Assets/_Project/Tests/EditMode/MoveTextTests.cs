@@ -41,6 +41,20 @@ namespace StarCartel.Tests
                 Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda), view));
             Assert.AreEqual("move a Phoenix / Orion Dual Planet to Phoenix",
                 Describe(new MovePlanet(P0, OnTable(view, P0, "dual.phoenix-orion"), StarSystemId.Phoenix), view));
+            Assert.AreEqual("place an Andromeda Planet in Andromeda with the Unassigned Rogue Planets",
+                Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda, true), view));
+        }
+
+        [Test]
+        public void RoguePlanetPlays_SayWhenTheyAreUnassigned()
+        {
+            // "Planets to place": Player 1 holds a Rogue Planet and has another one unassigned.
+            var view = Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame().ViewFor(P0);
+            var unassigned = view.UnassignedRoguePlanets[P0].Single().InstanceId;
+
+            Assert.AreEqual("place a Rogue Planet unassigned", Describe(new PlacePlanet(P0, InHand(view, "rogue.planet"), null), view));
+            Assert.AreEqual("move a Rogue Planet to Orion", Describe(new MovePlanet(P0, unassigned, StarSystemId.Orion), view));
+            Assert.AreEqual("make a Rogue Planet unassigned", Describe(new MovePlanet(P0, unassigned, null), view));
         }
 
         [Test]

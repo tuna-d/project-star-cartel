@@ -100,7 +100,7 @@ namespace StarCartel.Interaction
         private bool TakeTurn(HotSeatSession session, ScreenModel screen)
         {
             var playing = screen.Confirmation != null || screen.PlayOptions.Count > 0 || screen.SelectableSystems.Count > 0
-                || screen.SelectablePlayers.Count > 0 || screen.HighlightedCards.Count > 0;
+                || screen.CanSelectUnassigned || screen.SelectablePlayers.Count > 0 || screen.HighlightedCards.Count > 0;
             if (playing && screen.CanCancel && _random.NextInt(CancelOneIn) == 0)
             {
                 session.Cancel();
@@ -114,6 +114,8 @@ namespace StarCartel.Interaction
                 else session.Confirm();
             }
             else if (screen.PlayOptions.Count > 0) session.ChoosePlay(ChoosePlay(screen));
+            // Unassigned is as likely as each Star System.
+            else if (screen.CanSelectUnassigned && _random.NextInt(screen.SelectableSystems.Count + 1) == 0) session.SelectUnassigned();
             else if (screen.SelectableSystems.Count > 0) session.SelectSystem(Pick(screen.SelectableSystems));
             else if (screen.SelectablePlayers.Count > 0) session.SelectPlayer(Pick(screen.SelectablePlayers));
             else if (screen.HighlightedCards.Count > 0) session.ClickCard(Pick(screen.HighlightedCards));
