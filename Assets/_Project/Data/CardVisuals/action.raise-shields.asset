@@ -13,11 +13,14 @@ MonoBehaviour:
   m_Name: action.raise-shields
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.raise-shields
+  layoutVersion: 2
   displayName: Raise Shields
-  themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
+  themeColour: {r: 0.18431373, g: 0.9019608, b: 0.76862746, a: 1}
+  topBand: []
+  ribbon: []
   ruleText: Cancel an action played against you.
   fullRuleText: Cancel an action played against you, Tax Levies included (with their
     Double Tax). Another Raise Shields cancels this one and restores the action.
     Played on someone else's turn it doesn't use one of your plays; played on your
     own turn it does. Or play into your Vault as cash.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 3de1c05c33de44e478d5e493b63d5256, type: 3}

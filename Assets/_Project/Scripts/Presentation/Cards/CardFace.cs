@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+using UnityEngine;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>The colours a card visual asset keeps: its theme, and the bands across its top and bottom.</summary>
+    public readonly struct CardColours
+    {
+        /// <summary>The card's frame colour: its Star System, Cash Value, Tax Levy or action family colour.</summary>
+        public Color Theme { get; }
+
+        /// <summary>The colour band across the top: a Planet's Star Systems, an action's family colour.</summary>
+        public IReadOnlyList<Color> TopBand { get; }
+
+        /// <summary>The ribbon across the bottom: a Tax Levy's Star Systems.</summary>
+        public IReadOnlyList<Color> Ribbon { get; }
+
+        public CardColours(Color theme, IReadOnlyList<Color> topBand, IReadOnlyList<Color> ribbon)
+        {
+            Theme = theme;
+            TopBand = topBand ?? Array.Empty<Color>();
+            Ribbon = ribbon ?? Array.Empty<Color>();
+        }
+    }
+
+    /// <summary>The card families, each laid out its own way.</summary>
+    public enum CardLayout
+    {
+        Money,
+        Planet,
+        RoguePlanet,
+        TaxLevy,
+
+        /// <summary>A dark card with a top band and an icon in its family colour.</summary>
+        Action,
+
+        /// <summary>A card filled with its family colour, with a large emblem and an inner frame.</summary>
+        FullColourAction,
+    }
+
+    /// <summary>The icon a card shows; every action card has its own, the Tax Levies share one.</summary>
+    public enum CardIcon
+    {
+        None,
+        TaxLevy,
+        SystemInvasion,
+        SpySatellite,
+        PlanetSwap,
+        Bounty,
+        GalacticGala,
+        DoubleTax,
+        SpaceStation,
+        OrbitalColony,
+        RaiseShields,
+        WarpJump,
+    }
+
+    /// <summary>Whether a Rogue Planet on a Table is still a wildcard, lies unassigned, or was captured.</summary>
+    public enum RoguePlanetState
+    {
+        Wildcard,
+        Unassigned,
+        Captured,
+    }
+
+    /// <summary>Where a card lies, as far as it changes its look: only a Rogue Planet's state does.</summary>
+    public readonly struct CardPlacement
+    {
+        public RoguePlanetState RoguePlanet { get; }
+
+        /// <summary>The Star System a captured Rogue Planet stays in.</summary>
+        public StarSystemId System { get; }
+
+        private CardPlacement(RoguePlanetState roguePlanet, StarSystemId system)
+        {
+            RoguePlanet = roguePlanet;
+            System = system;
+        }
+
+        public static CardPlacement Unassigned => new CardPlacement(RoguePlanetState.Unassigned, default);
+
+        public static CardPlacement CapturedIn(StarSystemId system) => new CardPlacement(RoguePlanetState.Captured, system);
+
+        /// <summary>
+        /// Where <paramref name="card"/> of <paramref name="group"/> lies: captured when System Invasion took it, otherwise
+        /// as any card.
+        /// </summary>
+        public static CardPlacement In(PlanetGroup group, Card card) =>
+            group.CapturedRoguePlanets.Contains(card) ? CapturedIn(group.System) : default;
+    }
+
+    /// <summary>
+    /// How one card is drawn: its layout, colours, icon, Tax tables and label, worked out from its Card Definition, the
+    /// colours of its visual asset and where it lies. Holds no rules; <see cref="CardView"/> draws it.
+    /// </summary>
+    public sealed class CardFace
+    {
+        public CardLayout Layout { get; private set; }
+        public Color FrameColour { get; private set; }
+        public Color FaceColour { get; private set; }
+        public Color TextColour { get; private set; }
+        public IReadOnlyList<Color> TopBand { get; private set; }
+        public IReadOnlyList<Color> Ribbon { get; private set; }
+        public CardIcon Icon { get; private set; }
+        public Color IconColour { get; private set; }
+
+        /// <summary>The icon is the card's large emblem rather than a small icon.</summary>
+        public bool LargeIcon { get; private set; }
+
+        /// <summary>A thin frame inside the card's edge, on the full-colour cards.</summary>
+        public bool InnerFrame { get; private set; }
+
+        /// <summary>The Star Systems whose Tax tables the card prints: a Planet's own, both of a Dual Planet's.</summary>
+        public IReadOnlyList<StarSystemId> TaxTables { get; private set; }
+
+        /// <summary>The label at the bottom: the card's category, or a Rogue Planet's state.</summary>
+        public string Label { get; private set; }
+        public Color LabelColour { get; private set; }
+
+        /// <summary>System Invasion and Raise Shields stand out as full-colour cards.</summary>
+        public static bool IsFullColour(ActionType type) => type == ActionType.SystemInvasion || type == ActionType.RaiseShields;
+
+        public static CardFace For(CardDefinition definition, CardColours colours, CardPlacement placement = default)
+        {
+            var face = new CardFace
+            {
+                Layout = LayoutOf(definition),
+                FrameColour = colours.Theme,
+                FaceColour = CardPalette.Surface,
+                TextColour = CardPalette.Text,
+                TopBand = colours.TopBand,
+                Ribbon = colours.Ribbon,
+                Icon = IconOf(definition),
+                IconColour = colours.Theme,
+                TaxTables = CardVisualDefaults.TaxTableSystems(definition),
+                Label = CardVisualDefaults.For(definition).CategoryLabel,
+                LabelColour = CardPalette.TextMuted,
+            };
+
+            switch (face.Layout)
+            {
+                case CardLayout.Action:
+                    face.FaceColour = CardPalette.Background;
+                    break;
+                case CardLayout.FullColourAction:
+                    face.FaceColour = colours.Theme;
+                    face.TextColour = face.IconColour = face.LabelColour = CardPalette.Background;
+                    face.FrameColour = CardPalette.Background;
+                    face.LargeIcon = face.InnerFrame = true;
+                    break;
+                case CardLayout.RoguePlanet:
+                    PlaceRoguePlanet(face, placement);
+                    break;
+            }
+            return face;
+        }
+
+        private static void PlaceRoguePlanet(CardFace face, CardPlacement placement)
+        {
+            switch (placement.RoguePlanet)
+            {
+                case RoguePlanetState.Unassigned:
+                    // Belongs to no Star System yet: a muted frame, its bands faded.
+                    face.FrameColour = CardPalette.TextMuted;
+                    face.TopBand = face.TopBand.Select(c => CardPalette.WithAlpha(c, 0.3f)).ToArray();
+                    face.Label = "Unassigned";
+                    break;
+                case RoguePlanetState.Captured:
+                    // No longer a wildcard: only its Star System's colour is left.
+                    var colour = CardPalette.SystemColour(placement.System);
+                    face.FrameColour = colour;
+                    face.TopBand = new[] { colour };
+                    face.Label = "Captured";
+                    face.LabelColour = colour;
+                    break;
+            }
+        }
+
+        public static CardLayout LayoutOf(CardDefinition definition)
+        {
+            switch (definition.Kind)
+            {
+                case CardKind.Money: return CardLayout.Money;
+                case CardKind.Planet:
+                case CardKind.DualPlanet: return CardLayout.Planet;
+                case CardKind.RoguePlanet: return CardLayout.RoguePlanet;
+                case CardKind.RegionalTaxLevy:
+                case CardKind.UniversalTaxLevy: return CardLayout.TaxLevy;
+                default:
+                    return IsFullColour(definition.ActionType.Value) ? CardLayout.FullColourAction : CardLayout.Action;
+            }
+        }
+
+        public static CardIcon IconOf(CardDefinition definition)
+        {
+            switch (definition.Kind)
+            {
+                case CardKind.RegionalTaxLevy:
+                case CardKind.UniversalTaxLevy:
+                    return CardIcon.TaxLevy;
+                case CardKind.Action:
+                    switch (definition.ActionType.Value)
+                    {
+                        case ActionType.SystemInvasion: return CardIcon.SystemInvasion;
+                        case ActionType.SpySatellite: return CardIcon.SpySatellite;
+                        case ActionType.PlanetSwap: return CardIcon.PlanetSwap;
+                        case ActionType.Bounty: return CardIcon.Bounty;
+                        case ActionType.GalacticGala: return CardIcon.GalacticGala;
+                        case ActionType.DoubleTax: return CardIcon.DoubleTax;
+                        case ActionType.SpaceStation: return CardIcon.SpaceStation;
+                        case ActionType.OrbitalColony: return CardIcon.OrbitalColony;
+                        case ActionType.RaiseShields: return CardIcon.RaiseShields;
+                        case ActionType.WarpJump: return CardIcon.WarpJump;
+                        default: throw new ArgumentOutOfRangeException(nameof(definition), definition.ActionType, null);
+                    }
+                default:
+                    return CardIcon.None;
+            }
+        }
+    }
+}

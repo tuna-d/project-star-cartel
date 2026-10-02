@@ -1,26 +1,42 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// How one Card Definition looks: its display name, theme colour, rule texts and an optional icon. Generated per
-    /// Card Definition id by Star Cartel → Cards → Generate Card Visuals; the texts may be edited by hand afterwards.
+    /// How one Card Definition looks: its display name, colours, rule texts and icon. Generated per Card Definition id
+    /// by Star Cartel → Cards → Generate Card Visuals; the texts, colours and icon may be edited by hand afterwards.
     /// </summary>
     [CreateAssetMenu(menuName = "Star Cartel/Card Visual", fileName = "CardVisual")]
     public sealed class CardVisual : ScriptableObject
     {
+        /// <summary>
+        /// The card layout the colours and icon were made for; a visual from an older layout gets the current defaults
+        /// when generated again. 2: top bands, Tax Levy ribbons, action families and icons.
+        /// </summary>
+        public const int CurrentLayout = 2;
+
         [SerializeField] private string cardId;
+        [SerializeField] private int layoutVersion;
         [SerializeField] private string displayName;
         [SerializeField] private Color themeColour = Color.white;
+        [SerializeField] private List<Color> topBand = new List<Color>();
+        [SerializeField] private List<Color> ribbon = new List<Color>();
         [SerializeField, TextArea(2, 4)] private string ruleText;
         [SerializeField, TextArea(3, 8)] private string fullRuleText;
         [SerializeField] private Sprite icon;
 
         public string CardId => cardId;
+        public int LayoutVersion => layoutVersion;
+
+        /// <summary>Whether the colours and icon were made for the current card layout.</summary>
+        public bool HasCurrentLayout => layoutVersion >= CurrentLayout;
         public string DisplayName => displayName;
 
-        /// <summary>The card's Star System colour, or its category colour for cards outside the Star Systems.</summary>
+        /// <summary>The card's Star System colour, or its category or action family colour for other cards.</summary>
         public Color ThemeColour => themeColour;
+
+        public CardColours Colours => new CardColours(themeColour, topBand, ribbon);
 
         /// <summary>The short rule text printed on the card.</summary>
         public string RuleText => ruleText;
@@ -28,19 +44,26 @@ namespace StarCartel.Presentation
         /// <summary>The rule text of the zoomed card.</summary>
         public string FullRuleText => fullRuleText;
 
+        /// <summary>A white icon, tinted by the card: an action card's own icon, or the Tax Levies' icon.</summary>
         public Sprite Icon => icon;
 
-        public void Initialise(string id, Color colour)
-        {
-            cardId = id;
-            themeColour = colour;
-        }
+        public void Initialise(string id) => cardId = id;
 
         public void Edit(string newDisplayName, string newRuleText, string newFullRuleText)
         {
             displayName = newDisplayName;
             ruleText = newRuleText;
             fullRuleText = newFullRuleText;
+        }
+
+        /// <summary>Sets the colours and icon, made for the current card layout.</summary>
+        public void EditLook(CardColours colours, Sprite newIcon)
+        {
+            themeColour = colours.Theme;
+            topBand = new List<Color>(colours.TopBand);
+            ribbon = new List<Color>(colours.Ribbon);
+            icon = newIcon;
+            layoutVersion = CurrentLayout;
         }
     }
 }

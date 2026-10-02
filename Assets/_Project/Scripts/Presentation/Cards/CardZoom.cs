@@ -24,7 +24,7 @@ namespace StarCartel.Presentation
         public void Hover(CardView card, Vector2 pointer)
         {
             _hovered = card;
-            if (_pinned == null) Show(card.Definition, pointer);
+            if (_pinned == null) Show(card, pointer);
         }
 
         public void Unhover(CardView card)
@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
                 return;
             }
             _pinned = card.Definition;
-            Show(card.Definition, pointer);
+            Show(card, pointer);
         }
 
         public void Unpin()
@@ -59,8 +59,10 @@ namespace StarCartel.Presentation
             if (_pinned == null) Hide();
         }
 
-        private void Show(CardDefinition definition, Vector2 pointer)
+        /// <summary>Shows <paramref name="card"/> enlarged, lying as it does, e.g. as a captured Rogue Planet.</summary>
+        private void Show(CardView card, Vector2 pointer)
         {
+            var definition = card.Definition;
             if (_zoomed == null)
             {
                 _zoomed = Instantiate(zoomedCardPrefab, transform, false);
@@ -71,7 +73,7 @@ namespace StarCartel.Presentation
             }
 
             _zoomed.gameObject.SetActive(true);
-            _zoomed.Show(definition, library != null ? library.Find(definition.Id) : null);
+            _zoomed.Show(definition, library != null ? library.Find(definition.Id) : null, card.Placement);
 
             // Opposite the pointer, so the zoomed card never covers the one it shows.
             var area = ((RectTransform)transform).rect;

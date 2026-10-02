@@ -339,23 +339,23 @@ namespace StarCartel.Presentation
                 var group = groups[g];
                 var chip = GroupChip(area, group, view.Tax(owner, group.System));
                 var system = group.System;
-                ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(),
+                ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
             }
 
             var unassigned = view.UnassignedRoguePlanets[owner];
             if (unassigned.Count > 0 || (own && screen.CanSelectUnassigned))
-                ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned,
+                ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
                     own && screen.CanSelectUnassigned ? () => UnassignedChosen?.Invoke() : (Action)null, choosing);
         }
 
         /// <summary>
-        /// Column <paramref name="index"/> of a Table: <paramref name="chip"/> above <paramref name="cards"/>, stacked. A
-        /// chip with <paramref name="chosen"/> is outlined and clickable; while <paramref name="choosing"/>, the others
-        /// are dimmed.
+        /// Column <paramref name="index"/> of a Table: <paramref name="chip"/> above <paramref name="cards"/>, stacked, each
+        /// drawn as it lies (<paramref name="placementOf"/>). A chip with <paramref name="chosen"/> is outlined and
+        /// clickable; while <paramref name="choosing"/>, the others are dimmed.
         /// </summary>
         private void ShowColumn(RectTransform area, ScreenModel screen, bool own, int index, RectTransform chip,
-            IReadOnlyList<Card> cards, Action chosen, bool choosing)
+            IReadOnlyList<Card> cards, Func<Card, CardPlacement> placementOf, Action chosen, bool choosing)
         {
             var cardWidth = CardWidth * TableCardScale;
             var cardHeight = CardHeight * TableCardScale;
@@ -377,7 +377,7 @@ namespace StarCartel.Presentation
             {
                 var id = cards[c].InstanceId;
                 var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
-                    TableCardScale, ClickFor(screen, cards[c]));
+                    TableCardScale, ClickFor(screen, cards[c]), placementOf(cards[c]));
                 if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
                 else if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
                 else if (own) MarkForPayment(screen, card, cards[c]);
@@ -550,15 +550,19 @@ namespace StarCartel.Presentation
             return screen.SelectableCards.Contains(id) ? () => CardClicked?.Invoke(id) : (Action)null;
         }
 
-        /// <summary>A card that zooms on hover or right click and reports left clicks to <paramref name="clicked"/>, if any.</summary>
-        private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked)
+        /// <summary>
+        /// A card lying at <paramref name="placement"/> that zooms on hover or right click and reports left clicks to
+        /// <paramref name="clicked"/>, if any.
+        /// </summary>
+        private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked,
+            CardPlacement placement = default)
         {
             var view = Instantiate(cardPrefab, parent, false);
             view.name = card.ToString();
             var rect = (RectTransform)view.transform;
             Ui.Place(rect, x, y, CardWidth, CardHeight);
             rect.localScale = new Vector3(scale, scale, 1f);
-            view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null);
+            view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null, placement);
             view.gameObject.AddComponent<CardPointer>().Init(zoom, clicked);
             _cards[card.InstanceId] = view;
             return view;
@@ -717,7 +721,8 @@ namespace StarCartel.Presentation
 
                 var cards = TableCards(new[] { group }).ToList();
                 for (var c = 0; c < cards.Count; c++)
-                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null);
+                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null,
+                        CardPlacement.In(group, cards[c]));
             }
         }
 
@@ -765,7 +770,7 @@ namespace StarCartel.Presentation
             }
 
             var buttons = new List<Button>();
-            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Action, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
+            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
             buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
             var x = width - 24f;
             for (var i = buttons.Count - 1; i >= 0; i--)

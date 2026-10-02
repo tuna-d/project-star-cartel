@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: action.warp-jump
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.warp-jump
+  layoutVersion: 2
   displayName: Warp Jump
-  themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
+  themeColour: {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  topBand:
+  - {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  ribbon: []
   ruleText: Draw 2 cards.
   fullRuleText: Draw 2 cards. Or play into your Vault as cash.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: b322050bb3b707d42aa25c2007b83576, type: 3}
