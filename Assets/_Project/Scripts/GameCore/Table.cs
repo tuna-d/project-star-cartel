@@ -118,10 +118,10 @@ namespace StarCartel.GameCore
         /// Whether a wildcard Rogue Planet can join <paramref name="system"/>: the group it would join holds a Planet that
         /// is not a Rogue Planet (ADR-0004), so Rogue Planets never make up a Planet Group on their own.
         /// </summary>
-        public bool CanTakeRoguePlanet(StarSystemId system) => OpenGroup(system)?.Cards.Any(HoldsRoguePlanets) ?? false;
+        public bool CanTakeRoguePlanet(StarSystemId system) => OpenGroup(system)?.Cards.Any(CanHostRoguePlanets) ?? false;
 
         /// <summary>Whether a Planet lets wildcard Rogue Planets lie in its Planet Group: any Planet but a Rogue Planet.</summary>
-        private static bool HoldsRoguePlanets(Card planet) => planet.Definition.Kind != CardKind.RoguePlanet;
+        private static bool CanHostRoguePlanets(Card planet) => planet.Definition.Kind != CardKind.RoguePlanet;
 
         /// <summary>
         /// How many Unassigned Rogue Planets a Planet placed in <paramref name="system"/> takes along when placed with
@@ -200,10 +200,10 @@ namespace StarCartel.GameCore
         /// <summary>
         /// Removes a Planet, an Unassigned Rogue Planet or an add-on. Returns the add-ons that can no longer stay on the
         /// table, for the owner's Vault, and the wildcard Rogue Planets that became unassigned. Removing a Space Station
-        /// takes its Orbital Colony off with it. Removing a Planet regroups the rest of its Star System so no Planets are
-        /// stranded in a second group while an earlier one has room, and its wildcard Rogue Planets join groups that hold
-        /// another Planet while they have room; the rest become unassigned (ADR-0004). The system's add-ons then stay on
-        /// its Complete Systems, as many as there are, and the rest come off.
+        /// takes its Orbital Colony off with it. Removing a Planet makes the wildcard Rogue Planets of its Planet Group
+        /// unassigned when no other Planet is left there (ADR-0004), then regroups the rest of its Star System so no
+        /// Planets are stranded in a second group while an earlier one has room. The system's add-ons then stay on its
+        /// Complete Systems, as many as there are, and the rest come off.
         /// </summary>
         public (IReadOnlyList<Card> AddOns, IReadOnlyList<Card> Unassigned) Remove(Card card)
         {
@@ -229,27 +229,30 @@ namespace StarCartel.GameCore
         private (IReadOnlyList<Card> AddOns, IReadOnlyList<Card> Unassigned) RemovePlanet(StarSystemId system, Card planet)
         {
             var inSystem = _groups.Where(g => g.System == system).ToList();
-            var remaining = inSystem.SelectMany(g => g.Cards).Where(c => c != planet).ToList();
-            var wildcardRoguePlanets = remaining.Where(IsWildcardRoguePlanet).ToList();
-            var staying = remaining.Except(wildcardRoguePlanets).ToList();
+            var left = GroupOf(planet);
+            left.Cards.Remove(planet);
+            // Only the wildcard Rogue Planets of the group that lost its last other Planet become unassigned.
+            var unassigned = left.Cards.Any(CanHostRoguePlanets) ? new List<Card>() : left.Cards.Where(IsWildcardRoguePlanet).ToList();
+            var remaining = inSystem.SelectMany(g => g.Cards).Except(unassigned).ToList();
             var groupsWithAddOns = new Queue<Group>(inSystem.Where(g => g.SpaceStation != null));
 
             var firstIndex = _groups.IndexOf(inSystem[0]);
             _groups.RemoveAll(g => g.System == system);
             var size = StarSystems.Get(system).Size;
             var regrouped = new List<Group>();
-            for (var i = 0; i < staying.Count; i += size)
+            for (var i = 0; i < remaining.Count; i += size)
             {
                 var regroup = new Group(system);
-                regroup.Cards.AddRange(staying.Skip(i).Take(size));
+                regroup.Cards.AddRange(remaining.Skip(i).Take(size));
+                // A regrouped Planet Group of wildcard Rogue Planets alone would hold no other Planet either.
+                if (!regroup.Cards.Any(CanHostRoguePlanets))
+                {
+                    var alone = regroup.Cards.Where(IsWildcardRoguePlanet).ToList();
+                    unassigned.AddRange(alone);
+                    regroup.Cards.RemoveAll(alone.Contains);
+                    if (regroup.Cards.Count == 0) continue;
+                }
                 regrouped.Add(regroup);
-            }
-            var unassigned = new List<Card>();
-            foreach (var roguePlanet in wildcardRoguePlanets)
-            {
-                var open = regrouped.FirstOrDefault(g => !g.IsComplete && g.Cards.Any(HoldsRoguePlanets));
-                if (open != null) open.Cards.Add(roguePlanet);
-                else unassigned.Add(roguePlanet);
             }
             foreach (var regroup in regrouped.Where(g => g.IsComplete))
             {

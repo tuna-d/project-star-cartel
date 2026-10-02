@@ -314,7 +314,7 @@ namespace StarCartel.Presentation
             Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
 
             var detail = Ui.Text("Detail", chip.transform, bodyFont, 17f, CardPalette.TextMuted, TextAlignmentOptions.Left,
-                count == 1 ? "1 Rogue  No Tax" : $"{count} Rogues  No Tax");
+                count == 1 ? "1 Rogue Planet" : $"{count} Rogue Planets");
             Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
             return chip.rectTransform;
         }

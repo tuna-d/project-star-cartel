@@ -288,10 +288,10 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WhenAStarSystemRegroups_WildcardRoguePlanetsStayWithItsPlanets_AsFarAsTheyFit()
+        public void WhenAStarSystemRegroups_OnlyTheRoguePlanetWhoseGroupLostItsPlanetBecomesUnassigned()
         {
-            // Two Phoenix Planets, each completed by a Rogue Planet; paying with one Phoenix Planet leaves one group for
-            // the other Planet and one of the Rogue Planets, and the other Rogue Planet unassigned.
+            // Two Phoenix Planets, each completed by a Rogue Planet; paying with the first Phoenix Planet leaves its Rogue
+            // Planet alone, so it becomes unassigned, while the second group stays as it was.
             var game = GameWhere(new[] { Bounty }, new[] { Phoenix, Rogue, Phoenix, Rogue, Money5 });
             EndTurnDiscardingFiller(game, P0);
             var firstPhoenix = Place(game, P1, Phoenix);
@@ -308,9 +308,9 @@ namespace StarCartel.Tests
             var events = GameAssert.Accepted(game, new PayDebt(P1, vault.Append(firstPhoenix.InstanceId).ToArray())).Events;
 
             var group = game.ViewFor(P1).Tables[P1].Single();
-            CollectionAssert.AreEqual(new[] { secondPhoenix, firstRogue }, group.Cards);
-            CollectionAssert.AreEqual(new[] { secondRogue }, Unassigned(game, P1));
-            CollectionAssert.AreEqual(new[] { secondRogue }, events.OfType<RoguePlanetsUnassigned>().Single().Cards);
+            CollectionAssert.AreEqual(new[] { secondPhoenix, secondRogue }, group.Cards);
+            CollectionAssert.AreEqual(new[] { firstRogue }, Unassigned(game, P1));
+            CollectionAssert.AreEqual(new[] { firstRogue }, events.OfType<RoguePlanetsUnassigned>().Single().Cards);
         }
 
         // --- never taken ---
