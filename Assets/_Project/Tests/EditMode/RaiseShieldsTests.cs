@@ -209,7 +209,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheActivePlayersCounter_WithNoPlaysLeft_IsRejected_ButTheyMayStillDecline()
+        public void TheActivePlayersCounter_WithNoPlaysLeft_IsNotOfferedAndIsRejected_ButTheyMayStillDecline()
         {
             var game = Ready(new[] { Draco, Universal, DoubleTax, DoubleTax, RaiseShields }, new[] { Money5, RaiseShields });
             GameAssert.Accepted(game, new PlayTaxLevy(P0, InHand(game, P0, Universal).InstanceId, StarSystemId.Draco, P1,
@@ -217,6 +217,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, Raise(game, P1));
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, game.ViewFor(P0).PlaysThisTurn);
 
+            Assert.IsInstanceOf<DeclineShields>(game.LegalMoves().Commands.Single());
             GameAssert.RejectedWithoutChange(game, Raise(game, P0));
 
             GameAssert.Accepted(game, new DeclineShields(P0));

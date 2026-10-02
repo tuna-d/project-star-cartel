@@ -17,5 +17,5 @@ MonoBehaviour:
   themeColour: {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
   ruleText: Place in Andromeda or Orion.
   fullRuleText: Place in Andromeda or Orion. On your turn you may move it to the
-    other Star System without using a play.
+    other Star System, using a play.
   icon: {fileID: 0}

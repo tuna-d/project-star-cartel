@@ -17,6 +17,6 @@ MonoBehaviour:
   themeColour: {r: 0.93333334, g: 0.94509804, b: 0.9843137, a: 1}
   ruleText: Place in any Star System. Can't be used to pay.
   fullRuleText: 'Place in any Star System. On your turn you may move it to another
-    Star System without using a play. It has no Cash Value: it can''t go into your
+    Star System, using a play. It has no Cash Value: it can''t go into your
     Vault or be used to pay.'
   icon: {fileID: 0}

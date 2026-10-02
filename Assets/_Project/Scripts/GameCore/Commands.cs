@@ -190,7 +190,7 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>Moves a Dual Planet or Rogue Planet already on the player's table to another valid Star System. Does not use a play.</summary>
+    /// <summary>Moves a Dual Planet or Rogue Planet already on the player's table to another valid Star System. Uses one of the turn's plays (ADR-0004).</summary>
     public sealed class MovePlanet : Command
     {
         public int CardId { get; }

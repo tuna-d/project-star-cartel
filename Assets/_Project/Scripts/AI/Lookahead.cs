@@ -13,7 +13,10 @@ namespace StarCartel.AI
     /// </summary>
     internal sealed class Lookahead
     {
-        /// <summary>A Wildcard Planet move must gain at least this much, so moving Planets back and forth never pays.</summary>
+        /// <summary>
+        /// A Wildcard Planet move must gain at least this much, so moving Planets back and forth never pays. A move uses
+        /// a play like a card from the hand (ADR-0004), so it competes with them for the turn's plays on its score alone.
+        /// </summary>
         private const double MoveCost = 0.01;
 
         /// <summary>What paying with a card off the table costs when cash goes first: more than any Vault could hold.</summary>

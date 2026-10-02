@@ -214,10 +214,14 @@ namespace StarCartel.GameCore
 
         private static IEnumerable<StarSystemId> SystemsFor(CardDefinition planet) => AllSystems.Where(planet.FitsIn);
 
-        /// <summary>Ending the turn, and moving each Wildcard Planet on the player's table to each other Star System it fits.</summary>
+        /// <summary>
+        /// Ending the turn, and, while the player has plays left this turn, moving each Wildcard Planet on their table to
+        /// each other Star System it fits (ADR-0004).
+        /// </summary>
         private List<Command> TableMoves(PlayerId player)
         {
             var moves = new List<Command> { new EndTurn(player) };
+            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return moves;
             foreach (var group in _tables[player.Index].Snapshot())
                 foreach (var card in group.Cards.Where(c => c.Definition.IsWildcardPlanet))
                     moves.AddRange(SystemsFor(card.Definition).Where(s => s != group.System)
@@ -718,12 +722,10 @@ namespace StarCartel.GameCore
             {
                 DiscardFromHand(command.Player, card);
             }
-            else if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
-            {
-                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
-            }
             else
             {
+                rejection = CheckHasPlaysLeft();
+                if (rejection != null) return rejection;
                 PlayToDiscardPile(command.Player, card);
             }
 
@@ -947,7 +949,7 @@ namespace StarCartel.GameCore
 
         private GameResult ExecuteMovePlanet(MovePlanet command)
         {
-            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            var rejection = CheckIsActingOnOwnTurn(command.Player) ?? CheckHasPlaysLeft();
             if (rejection != null) return rejection;
 
             var table = _tables[command.Player.Index];
@@ -961,6 +963,7 @@ namespace StarCartel.GameCore
             var events = new List<GameEvent> { new PlanetMoved(command.Player, card, from, command.System) };
             RemoveFromTable(command.Player, card, events);
             table.Place(card, command.System);
+            _playsThisTurn++;
             return GameResult.Accept(events);
         }
 
@@ -981,14 +984,16 @@ namespace StarCartel.GameCore
         private GameResult CheckCanPlay(PlayerId player, int cardId, out Card card)
         {
             card = null;
-            var rejection = CheckIsActingOnOwnTurn(player);
+            var rejection = CheckIsActingOnOwnTurn(player) ?? CheckHasPlaysLeft();
             if (rejection != null) return rejection;
-            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
-                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
 
             card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == cardId);
             return card == null ? GameResult.Reject($"Card {cardId} is not in your hand.") : null;
         }
+
+        private GameResult CheckHasPlaysLeft() => _playsThisTurn >= CoreInfo.MaxPlaysPerTurn
+            ? GameResult.Reject($"You have already used your {CoreInfo.MaxPlaysPerTurn} plays this turn.")
+            : null;
 
         private GameResult CheckIsActingOnOwnTurn(PlayerId player)
         {

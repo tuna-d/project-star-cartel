@@ -25,10 +25,13 @@ namespace StarCartel.GameCore
         public int DiscardPileSize => DiscardPile.Count;
         public PlayerId ActivePlayer { get; }
 
-        /// <summary>Cards the active player has played this turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>.</summary>
+        /// <summary>
+        /// Plays the active player has used this turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>: cards played from
+        /// the hand and Wildcard Planets moved.
+        /// </summary>
         public int PlaysThisTurn { get; }
 
-        /// <summary>Cards the active player may still play this turn.</summary>
+        /// <summary>Plays the active player has left this turn.</summary>
         public int PlaysLeft => CoreInfo.MaxPlaysPerTurn - PlaysThisTurn;
 
         public PendingDecision PendingDecision { get; }

@@ -82,7 +82,7 @@ namespace StarCartel.Presentation
                     return new CardVisualContent(
                         "Rogue Planet",
                         "Place in any Star System. Can't be used to pay.",
-                        "Place in any Star System. On your turn you may move it to another Star System without using a play. " +
+                        "Place in any Star System. On your turn you may move it to another Star System, using a play. " +
                         "It has no Cash Value: it can't go into your Vault or be used to pay.",
                         CardPalette.RoguePlanet,
                         "Rogue Planet");
@@ -140,7 +140,7 @@ namespace StarCartel.Presentation
             return new CardVisualContent(
                 $"{a} / {b}",
                 $"Place in {a} or {b}.",
-                $"Place in {a} or {b}. On your turn you may move it to the other Star System without using a play.",
+                $"Place in {a} or {b}. On your turn you may move it to the other Star System, using a play.",
                 CardPalette.SystemColour(definition.Systems[0]),
                 "Dual Planet");
         }
