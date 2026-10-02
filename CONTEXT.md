@@ -114,18 +114,54 @@ _Avoid_: Just Say No chain, counter-chain
 An action that draws two cards.
 _Avoid_: Pass Go
 
+## End of game
+
+**Deck Exhaustion**:
+The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
+_Avoid_: Stalemate, deck-out, running out
+
+**Tie**:
+The result of a Deck Exhaustion in which several players share the most Complete Systems and the highest Vault value; they all win together.
+_Avoid_: Draw (that is drawing cards), stalemate
+
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw and discard pile sizes; whose turn it is, the plays left and the pending decision. Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets, received Wildcard Planets waiting to be placed). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
+
+**Determinization**:
+Building a possible game from a Player View alone: everything the view shows stays as it is, and the unseen cards (the full deck minus every card the view shows) are dealt at random into the other players' hands, as many as each holds, and the draw pile. The Hard AI Player plays its candidate moves forward in many of them. Since the view is the only input, it cannot leak hidden information.
+_Avoid_: Sampling, guessing the hands
 
 **Event filtering**:
 Showing each player the events as they may see them: a draw or deal by another player keeps the player and the card count but hides which cards they were.
 _Avoid_: Redaction, masking
 
+## Players
+
+**Human Player**:
+A player whose decisions are made by a person at the screen.
+_Avoid_: User, local player
+
+**AI Player**:
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty.
+_Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
+
+**Difficulty**:
+How well an AI Player plays: Easy, Normal or Hard. Chosen for each AI seat in the main menu, Normal by default, and shown next to the AI Player's name in the game. Easy is Normal with noise: it plays one of its best few moves, ignores who is about to win and spends Raise Shields at the first chance. Hard searches: it plays Normal's best few moves forward in many possible games, with Normal playing every seat, and picks the one that does best on average.
+_Avoid_: Level, skill
+
+**Policy**:
+How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
+_Avoid_: Strategy, brain
+
 ## Hot-seat play
 
 **Handoff Screen**:
-The screen that hides the game when the player a decision waits on changes, until the next player confirms they are the one at the screen; only then is their Player View shown.
+The screen that hides the game when a decision waits on a Human Player other than the one at the screen, until that player confirms they are the one at the screen; only then is their Player View shown. It never shows for an AI Player, nor in a game with one Human Player.
 _Avoid_: Curtain, pass screen, privacy screen
+
+**Spectator View**:
+What the screen shows in a game with no Human Player: every hand open and every card drawn shown, following the player whose turn it is, for watching AI Players play each other. The "AI Players only" developer setting starts such a game.
+_Avoid_: Open hands (the developer setting that skips the Handoff Screen in a game with Human Players), god mode

@@ -21,32 +21,15 @@ namespace StarCartel.GameCore
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
 
-        /// <summary>
-        /// Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to
-        /// ask, each with the Star System it left.
-        /// </summary>
+        /// <summary>Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to ask.</summary>
         private readonly List<ReceivedPlanet> _planetsToPlace = new List<ReceivedPlanet>();
-
-        private readonly struct ReceivedPlanet
-        {
-            public readonly PlayerId Receiver;
-            public readonly Card Card;
-            public readonly StarSystemId From;
-
-            public ReceivedPlanet(PlayerId receiver, Card card, StarSystemId from)
-            {
-                Receiver = receiver;
-                Card = card;
-                From = from;
-            }
-        }
 
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
 
-        /// <summary>The player who won, or null while the game is running. Once set, every command is rejected.</summary>
-        public PlayerId? Winner { get; private set; }
+        /// <summary>How the game ended and who won, or null while it is running. Once set, every command is rejected.</summary>
+        public GameOutcome Outcome { get; private set; }
 
         /// <summary>Events of the deal and the first turn start, which both happen during creation.</summary>
         public IReadOnlyList<GameEvent> InitialEvents { get; }
@@ -95,20 +78,63 @@ namespace StarCartel.GameCore
             return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random);
         }
 
+        /// <summary>
+        /// Builds a possible game from what <paramref name="view"/> shows and nothing else (ADR-0003): everything the view
+        /// shows is as it is, and the cards it does not show, the full deck minus every card it shows, are dealt at
+        /// random into the opponents' hands, as many as each holds, and the draw pile. The game plays on from there,
+        /// drawing randomness from <paramref name="random"/>, which deals first. Since the view is the only input, the
+        /// possible game cannot leak hidden information. The view must come from a game of the full deck, in any order.
+        /// </summary>
+        /// <exception cref="ArgumentException">The view shows cards the full deck cannot account for.</exception>
+        public static Game Determinize(PlayerView view, IRandom random)
+        {
+            if (view == null) throw new ArgumentNullException(nameof(view));
+            if (random == null) throw new ArgumentNullException(nameof(random));
+
+            var unseen = UnseenCards(view);
+            unseen.Shuffle(random);
+            return new Game(view, unseen, random);
+        }
+
+        /// <summary>
+        /// The full deck minus every card <paramref name="view"/> shows. A card's id says nothing about its definition
+        /// (see <see cref="Create(int, ulong)"/>), so the ids no shown card has go to the definitions no shown card has,
+        /// both in deck factory order.
+        /// </summary>
+        private static List<Card> UnseenCards(PlayerView view)
+        {
+            var shown = view.ShownCards.ToList();
+
+            var unseenDefinitions = DeckFactory.CreateDeck().ToList();
+            foreach (var card in shown)
+            {
+                var index = unseenDefinitions.FindIndex(d => d.Id == card.Definition.Id);
+                if (index < 0) throw new ArgumentException($"{card} is not a card of the full deck, or more copies of it are shown than it has.", nameof(view));
+                unseenDefinitions.RemoveAt(index);
+            }
+            var shownIds = new HashSet<int>(shown.Select(c => c.InstanceId));
+            var unseenIds = Enumerable.Range(0, CoreInfo.TotalCardCount).Where(id => !shownIds.Contains(id)).ToList();
+
+            var unseenCount = view.OpponentHandSizes.Values.Sum() + view.DrawPileSize;
+            if (unseenIds.Count != unseenDefinitions.Count || unseenIds.Count != unseenCount)
+                throw new ArgumentException($"The view hides {unseenCount} cards, but {unseenDefinitions.Count} of the full deck are not shown.", nameof(view));
+            return unseenIds.Select((id, i) => new Card(id, unseenDefinitions[i])).ToList();
+        }
+
         public static int CardsToDrawAtTurnStart(int handSize) =>
             handSize == 0 ? CoreInfo.CardsDrawnWithEmptyHand : CoreInfo.CardsDrawnPerTurn;
 
         public GameResult Execute(Command command)
         {
             if (command == null) throw new ArgumentNullException(nameof(command));
-            if (Winner != null) return GameResult.Reject($"The game is over: {Winner} won.");
+            if (Outcome != null) return GameResult.Reject($"The game is over ({Outcome}).");
             if (!IsSeated(command.Player)) return GameResult.Reject($"{command.Player} is not in this game.");
 
             var result = Dispatch(command);
             if (!result.Accepted) return result;
 
-            var won = CheckForWinner(command.Player);
-            return won == null ? result : GameResult.Accept(result.Events.Append(won).ToArray());
+            var ended = CheckForWinner(command.Player) ?? CheckForDeckExhaustion();
+            return ended == null ? result : GameResult.Accept(result.Events.Append(ended).ToArray());
         }
 
         private GameResult Dispatch(Command command)
@@ -150,7 +176,8 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
-                _drawPile.Count, _discardPile.Count, ActivePlayer, _playsThisTurn, PendingDecision, Winner);
+                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(),
+                _planetsToPlace.ToArray(), Outcome);
         }
 
         /// <summary>
@@ -160,7 +187,7 @@ namespace StarCartel.GameCore
         /// </summary>
         public LegalMoves LegalMoves()
         {
-            if (Winner != null) return GameCore.LegalMoves.None;
+            if (Outcome != null) return GameCore.LegalMoves.None;
             var player = PendingDecision?.Player ?? ActivePlayer;
             switch (PendingDecision)
             {
@@ -290,8 +317,34 @@ namespace StarCartel.GameCore
             _planetsToPlace.AddRange(original._planetsToPlace);
             ActivePlayer = original.ActivePlayer;
             PendingDecision = original.PendingDecision;
-            Winner = original.Winner;
+            Outcome = original.Outcome;
             InitialEvents = original.InitialEvents;
+        }
+
+        /// <summary>A game where <paramref name="view"/> shows it and the <paramref name="unseen"/> cards are dealt, in order, into the opponents' hands and then the draw pile.</summary>
+        private Game(PlayerView view, IReadOnlyList<Card> unseen, IRandom random)
+        {
+            _random = random;
+            var next = 0;
+            var playerCount = view.OpponentHandSizes.Count + 1;
+            for (var i = 0; i < playerCount; i++)
+            {
+                var player = new PlayerId(i);
+                var hand = player == view.Viewer ? view.Hand : unseen.Skip(next).Take(view.OpponentHandSizes[player]).ToArray();
+                if (player != view.Viewer) next += hand.Count;
+                _hands.Add(new List<Card>(hand));
+                _vaults.Add(new List<Card>(view.Vaults[player]));
+                _tables.Add(Table.FromSnapshot(view.Tables[player]));
+            }
+            _drawPile.AddRange(unseen.Skip(next));
+            _discardPile.AddRange(view.DiscardPile);
+            _playsThisTurn = view.PlaysThisTurn;
+            foreach (var action in view.ActionsToResolve) _actionsToResolve.Enqueue(action);
+            _planetsToPlace.AddRange(view.PlanetsToPlace);
+            ActivePlayer = view.ActivePlayer;
+            PendingDecision = view.PendingDecision;
+            Outcome = view.Outcome;
+            InitialEvents = new GameEvent[0];
         }
 
         /// <summary>
@@ -325,18 +378,41 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Runs after every accepted command. Checks every player, not only the one who acted, starting with the acting
-        /// player and going round the table, so the actor wins a tie. Returns the win event, or null.
+        /// player and going round the table, so the actor wins a tie. Returns the game-ending event, or null.
         /// </summary>
-        private GameWon CheckForWinner(PlayerId actor)
+        private GameEnded CheckForWinner(PlayerId actor)
         {
             for (var offset = 0; offset < PlayerCount; offset++)
             {
                 var index = (actor.Index + offset) % PlayerCount;
-                if (!HasWon(index)) continue;
-                Winner = new PlayerId(index);
-                return new GameWon(Winner.Value);
+                if (HasWon(index)) return End(new[] { new PlayerId(index) }, GameEnding.ThreeCompleteSystems);
             }
             return null;
+        }
+
+        /// <summary>
+        /// Runs after every accepted command nobody won with. Once the draw pile, the discard pile and every hand are
+        /// empty and no decision waits, nobody can draw or play again: the most Complete Systems win, then the highest
+        /// Vault value, and players level on both share a Tie. Returns the game-ending event, or null.
+        /// </summary>
+        private GameEnded CheckForDeckExhaustion()
+        {
+            if (_drawPile.Count > 0 || _discardPile.Count > 0 || PendingDecision != null || _hands.Any(h => h.Count > 0))
+                return null;
+
+            var standings = Enumerable.Range(0, PlayerCount)
+                .Select(i => (Player: new PlayerId(i), Systems: _tables[i].DistinctCompleteSystemCount(),
+                    Vault: _vaults[i].Sum(c => c.Definition.CashValue)))
+                .ToList();
+            var best = standings.OrderByDescending(s => s.Systems).ThenByDescending(s => s.Vault).First();
+            var winners = standings.Where(s => s.Systems == best.Systems && s.Vault == best.Vault).Select(s => s.Player);
+            return End(winners.ToArray(), GameEnding.DeckExhaustion);
+        }
+
+        private GameEnded End(IReadOnlyList<PlayerId> winners, GameEnding ending)
+        {
+            Outcome = new GameOutcome(winners, ending);
+            return new GameEnded(Outcome);
         }
 
         private bool HasWon(int index) => _tables[index].DistinctCompleteSystemCount() >= CoreInfo.CompleteSystemsToWin;

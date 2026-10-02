@@ -41,6 +41,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlayerView_ShowsTheDiscardPilesCardsToEveryPlayer_InTheOrderTheyWereDiscarded()
+        {
+            var game = GameWhereP0Holds(WarpJump, Bounty);
+            var warpJump = InHand(game, P0, WarpJump);
+            var bounty = InHand(game, P0, Bounty);
+            GameAssert.Accepted(game, new PlayAction(P0, warpJump.InstanceId));
+            GameAssert.AcceptedUnshielded(game, new PlayAction(P0, bounty.InstanceId, P1));
+
+            foreach (var viewer in new[] { P0, P1 })
+            {
+                var view = game.ViewFor(viewer);
+                CollectionAssert.AreEqual(new[] { warpJump, bounty }, view.DiscardPile);
+                Assert.AreEqual(2, view.DiscardPileSize);
+            }
+        }
+
+        [Test]
         public void PlayerView_ShowsTheTurnAndThePlaysLeft()
         {
             var game = GameWhereP0Holds(Money3);
@@ -62,6 +79,35 @@ namespace StarCartel.Tests
 
             Assert.IsInstanceOf<ShieldDecision>(game.ViewFor(P0).PendingDecision);
             Assert.AreSame(game.ViewFor(P0).PendingDecision, game.ViewFor(P1).PendingDecision);
+        }
+
+        [Test]
+        public void PlayerView_ShowsTheActionsStillToPutToTheirTargets()
+        {
+            var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
+            var gala = InHand(game, P0, GalacticGala);
+            GameAssert.Accepted(game, new PlayAction(P0, gala.InstanceId));
+
+            var view = game.ViewFor(P2);
+
+            Assert.AreEqual(P1, view.PendingDecision.Player);
+            var rest = view.ActionsToResolve.Single();
+            Assert.AreSame(gala, rest.Card);
+            Assert.AreEqual(P2, rest.Target);
+        }
+
+        [Test]
+        public void PlayerView_ShowsReceivedWildcardPlanetsWaitingForTheirReceiversTurnToPlaceThem()
+        {
+            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(GameWhere, out var given, out _);
+
+            var view = game.ViewFor(P0);
+
+            Assert.AreEqual(P0, view.PendingDecision.Player);
+            var waiting = view.PlanetsToPlace.Single();
+            Assert.AreEqual(P1, waiting.Receiver);
+            Assert.AreSame(given, waiting.Card);
+            Assert.AreEqual(StarSystemId.Phoenix, waiting.From);
         }
 
         [Test]

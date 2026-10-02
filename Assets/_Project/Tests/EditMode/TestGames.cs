@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -74,6 +75,30 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// As <see cref="GameWhere(CardDefinition[][])"/>, with the full deck instead of filler Money: each chosen card
+        /// takes the place of a copy in the deck factory's deck (by Card Definition id), whose other cards follow in its
+        /// order.
+        /// For what needs a game of the real deck, such as <see cref="Game.Determinize"/>.
+        /// </summary>
+        public static Game FullDeckGameWhere(params CardDefinition[][] hands)
+        {
+            var rest = DeckFactory.CreateDeck().ToList();
+            var deck = new CardDefinition[rest.Count];
+            for (var p = 0; p < hands.Length; p++)
+            {
+                var positions = Positions(hands.Length, p);
+                for (var i = 0; i < hands[p].Length; i++)
+                {
+                    rest.Remove(rest.First(c => c.Id == hands[p][i].Id));
+                    deck[positions[i]] = hands[p][i];
+                }
+            }
+            for (int i = 0, next = 0; i < deck.Length; i++)
+                if (deck[i] == null) deck[i] = rest[next++];
+            return Game.Create(hands.Length, deck, new Pcg32(1));
+        }
+
+        /// <summary>
         /// The deck positions a player receives: five dealt round-robin, then two drawn at the start of each of their
         /// first two turns (every player draws two per turn in seat order).
         /// </summary>
@@ -100,6 +125,26 @@ namespace StarCartel.Tests
             return game;
         }
 
+        /// <summary>
+        /// A two-player game made by <paramref name="gameWhere"/> (<see cref="GameWhere(CardDefinition[][])"/> or
+        /// <see cref="FullDeckGameWhere"/>) in which P0 has swapped <paramref name="given"/>, their Phoenix-Orion Dual
+        /// Planet in Phoenix, for <paramref name="taken"/>, P1's Cygnus-Lyra Dual Planet in Cygnus: P0 is asked to place
+        /// the one they received, and P1's waits for them.
+        /// </summary>
+        public static Game GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(Func<CardDefinition[][], Game> gameWhere,
+            out Card given, out Card taken)
+        {
+            var game = gameWhere(new[] { new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra } });
+            given = InHand(game, P0, PhoenixOrion);
+            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            taken = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
+            return game;
+        }
+
         /// <summary>A two-player game P0 has won on their second turn with Complete Systems of Lyra, Phoenix and Draco.</summary>
         public static Game GameWhereP0HasWon()
         {
@@ -110,8 +155,56 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             foreach (var planet in new[] { Phoenix, Draco, Draco })
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
             return game;
+        }
+
+        /// <summary>
+        /// A two-player game with a twelve-card deck, so the draw pile is empty once P0's first turn has started: P0
+        /// holds <paramref name="p0"/> (seven cards) and P1 holds <paramref name="p1"/> (five cards).
+        /// </summary>
+        public static Game GameOfTwelveCards(CardDefinition[] p0, CardDefinition[] p1)
+        {
+            Assert.AreEqual(7, p0.Length);
+            Assert.AreEqual(5, p1.Length);
+            // Five cards are dealt to each player in turn, then P0 draws the last two.
+            var deck = new CardDefinition[12];
+            for (var round = 0; round < 5; round++)
+            {
+                deck[round * 2] = p0[round];
+                deck[round * 2 + 1] = p1[round];
+            }
+            deck[10] = p0[5];
+            deck[11] = p0[6];
+            var game = Game.Create(2, deck, new Pcg32(1));
+            Assert.AreEqual(0, game.ViewFor(P0).DrawPileSize);
+            return game;
+        }
+
+        /// <summary>
+        /// The player to act plays their hand card by card, each Planet into its first Star System and every other card
+        /// into their Vault, ending their turn after three plays, until the game ends. Returns the events of the play
+        /// that ended it.
+        /// </summary>
+        public static GameResult PlayEveryCardOut(Game game)
+        {
+            for (var step = 0; step < 100; step++)
+            {
+                var player = game.ActivePlayer;
+                var hand = game.ViewFor(player).Hand;
+                if (hand.Count == 0 || game.ViewFor(player).PlaysLeft == 0)
+                {
+                    GameAssert.Accepted(game, new EndTurn(player));
+                    continue;
+                }
+                var card = hand[0];
+                var result = GameAssert.Accepted(game, card.Definition.IsPlanet
+                    ? (Command)new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0])
+                    : new PlayToVault(player, card.InstanceId));
+                if (game.Outcome != null) return result;
+            }
+            Assert.Fail("The game did not end.");
+            return null;
         }
 
         /// <summary>The card of <paramref name="definition"/> in the player's hand, skipping the first <paramref name="skip"/> copies.</summary>

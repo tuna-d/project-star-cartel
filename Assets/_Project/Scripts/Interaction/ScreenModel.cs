@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using StarCartel.AI;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
@@ -37,6 +38,9 @@ namespace StarCartel.Interaction
 
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
+
+        /// <summary>Every AI Player's Difficulty, shown next to their name, in seat order; null for a Human Player.</summary>
+        public IReadOnlyList<Difficulty?> Difficulties { get; }
 
         /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
@@ -150,19 +154,44 @@ namespace StarCartel.Interaction
         /// <summary>Whether the Handoff Screen hides the game until the next player confirms they are at the screen.</summary>
         public bool ShowsHandoffScreen { get; }
 
-        /// <summary>Whether intents are ignored, because events are still playing.</summary>
+        /// <summary>Whether intents are ignored, because events are still playing or a decision waits on an AI Player.</summary>
         public bool InputLocked { get; }
 
         /// <summary>Why the last intent was refused by GameCore, or null. Never expected in normal play.</summary>
         public string Rejection { get; }
 
-        /// <summary>The winner screen, once the game is won and the events that won it have played; null before.</summary>
+        /// <summary>The discard pile's cards in the order they were discarded, while the player looks at them; null while it is closed.</summary>
+        public IReadOnlyList<Card> DiscardPile { get; }
+
+        /// <summary>The winner screen, once the game is over and the events that ended it have played; null before.</summary>
         public WinnerScreen WinnerScreen { get; }
+
+        /// <summary>The AI Player a decision waits on, whom the <see cref="Prompt"/> names; null when it waits on a Human Player or the game is over.</summary>
+        public PlayerId? WaitingOnAI { get; }
+
+        /// <summary>
+        /// Whether the session waits for the "step AI" intent: a decision waits on an AI Player and no events play. The
+        /// Unity layer sends it after a short pause, so the player can follow the AI Player's moves.
+        /// </summary>
+        public bool AIStepDue { get; }
+
+        /// <summary>
+        /// Every player's hand, by player, in the Spectator View of a game with no Human Player; null otherwise, when only
+        /// the <see cref="Viewer"/>'s hand is open.
+        /// </summary>
+        public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> Hands { get; }
+
+        /// <summary>
+        /// Whether the screen shows the Spectator View: the game has no Human Player, every hand is open in
+        /// <see cref="Hands"/>, the <see cref="Viewer"/> is the player whose turn it is and every event plays as it happened.
+        /// </summary>
+        public bool IsSpectatorView => Hands != null;
 
         public ScreenModel(
             PlayerId viewer,
             PlayerView view,
             IReadOnlyList<string> playerNames,
+            IReadOnlyList<Difficulty?> difficulties,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<string> playOptions,
@@ -173,6 +202,7 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> highlightedCards,
             string targetText,
             PlayerId? inspectedPlayer,
+            IReadOnlyList<Card> discardPile,
             Card placingCard,
             bool canEndTurn,
             bool canConfirm,
@@ -188,11 +218,15 @@ namespace StarCartel.Interaction
             bool showsHandoffScreen,
             bool inputLocked,
             string rejection,
-            WinnerScreen winnerScreen)
+            WinnerScreen winnerScreen,
+            PlayerId? waitingOnAI,
+            bool aiStepDue,
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands)
         {
             Viewer = viewer;
             View = view;
             PlayerNames = playerNames;
+            Difficulties = difficulties;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
@@ -203,6 +237,7 @@ namespace StarCartel.Interaction
             HighlightedCards = highlightedCards;
             TargetText = targetText;
             InspectedPlayer = inspectedPlayer;
+            DiscardPile = discardPile;
             PlacingCard = placingCard;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
@@ -219,9 +254,15 @@ namespace StarCartel.Interaction
             InputLocked = inputLocked;
             Rejection = rejection;
             WinnerScreen = winnerScreen;
+            WaitingOnAI = waitingOnAI;
+            AIStepDue = aiStepDue;
+            Hands = hands;
         }
 
         public string NameOf(PlayerId player) => PlayerNames[player.Index];
+
+        /// <summary>The Difficulty of <paramref name="player"/> if they are an AI Player; null for a Human Player.</summary>
+        public Difficulty? DifficultyOf(PlayerId player) => Difficulties[player.Index];
     }
 
     /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
@@ -247,24 +288,37 @@ namespace StarCartel.Interaction
         }
     }
 
-    /// <summary>What the winner screen shows: who won and the Complete Systems they won with.</summary>
+    /// <summary>What the winner screen shows: who won, how the game ended, and the Complete Systems each winner held.</summary>
     public sealed class WinnerScreen
     {
-        public PlayerId Winner { get; }
+        /// <summary>Every winner in seat order; more than one in a Tie.</summary>
+        public IReadOnlyList<PlayerId> Winners { get; }
 
-        /// <summary>The heading naming the winner, such as "Player 1 wins!".</summary>
+        public GameEnding Ending { get; }
+
+        /// <summary>The heading naming the winners, such as "Player 1 wins!" or "Player 1 and Player 3 tie!".</summary>
         public string Title { get; }
 
         /// <summary>
-        /// The winner's Complete Systems with their Planets and add-ons, one per Star System as they count towards
-        /// winning, in the order of their Table: three, unless one play completed more.
+        /// The line under the heading: "with 3 Complete Systems", or after a Deck Exhaustion what won it, such as "The
+        /// cards ran out: 2 Complete Systems and 14 Cr in the Vault".
         /// </summary>
-        public IReadOnlyList<PlanetGroup> CompleteSystems { get; }
+        public string Note { get; }
 
-        public WinnerScreen(PlayerId winner, string title, IReadOnlyList<PlanetGroup> completeSystems)
+        /// <summary>
+        /// Each winner's Complete Systems with their Planets and add-ons, one per Star System as they count towards
+        /// winning, in the order of their Table: three after a win by Complete Systems, unless one play completed more;
+        /// any number, none included, after a Deck Exhaustion.
+        /// </summary>
+        public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> CompleteSystems { get; }
+
+        public WinnerScreen(IReadOnlyList<PlayerId> winners, GameEnding ending, string title, string note,
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems)
         {
-            Winner = winner;
+            Winners = winners;
+            Ending = ending;
             Title = title;
+            Note = note;
             CompleteSystems = completeSystems;
         }
     }

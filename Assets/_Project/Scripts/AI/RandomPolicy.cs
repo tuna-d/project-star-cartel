@@ -1,27 +1,37 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 
-namespace StarCartel.Tests
+namespace StarCartel.AI
 {
     /// <summary>
-    /// A bot that picks a random move from <see cref="Game.LegalMoves"/>. It plays no strategy; the simulation test uses
-    /// it to drive whole games through every rule.
+    /// The Random policy: picks a random legal move and plays no strategy. Not a Difficulty; the simulation and the
+    /// tournaments use it to drive whole games through every rule and as the opponent to measure the other policies by.
+    /// Its only candidate is the move it picked, scored 0.
     /// </summary>
-    internal sealed class RandomBot
+    public sealed class RandomPolicy : IPolicy
     {
         private readonly IRandom _random;
 
-        public RandomBot(IRandom random) => _random = random;
+        public RandomPolicy(IRandom random) => _random = random ?? throw new ArgumentNullException(nameof(random));
 
         /// <summary>
         /// A random answer to <paramref name="moves"/>: one of its commands, a payment of either just enough or everything
-        /// payable, a random discard, or a random Star System for each received Planet. Null when there is no move.
+        /// payable, a random discard, or a random Star System for each received Planet.
         /// </summary>
-        public Command Choose(LegalMoves moves)
+        public AIDecision Decide(PlayerView view, LegalMoves moves)
         {
             if (moves.Player == null) return null;
             var me = moves.Player.Value;
+            if (view.Viewer != me) throw new ArgumentException($"The decision is {me}'s, but the view is {view.Viewer}'s.", nameof(view));
+
+            var command = Choose(me, moves);
+            return command == null ? null : new AIDecision(command, new[] { new ScoredMove(command, 0) });
+        }
+
+        private Command Choose(PlayerId me, LegalMoves moves)
+        {
             if (moves.Payment != null)
                 return new PayDebt(me, _random.NextInt(2) == 0 ? JustEnough(moves.Payment) : Ids(moves.Payment.Cards));
             if (moves.Discard != null)

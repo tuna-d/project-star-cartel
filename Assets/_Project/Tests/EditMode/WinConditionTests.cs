@@ -36,15 +36,16 @@ namespace StarCartel.Tests
         public void ThreeCompleteSystems_OfDistinctStarSystems_WinImmediately()
         {
             var game = GameOnePlayFromP0sWin();
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
 
             var result = Place(game, Phoenix, StarSystemId.Phoenix);
 
-            var won = (GameWon)result.Events.Last();
-            Assert.AreEqual(P0, won.Winner);
-            Assert.AreEqual(1, result.Events.OfType<GameWon>().Count());
-            Assert.AreEqual(P0, game.Winner);
-            Assert.AreEqual(P0, game.ViewFor(P1).Winner);
+            var ended = (GameEnded)result.Events.Last();
+            CollectionAssert.AreEqual(new[] { P0 }, ended.Outcome.Winners);
+            Assert.AreEqual(GameEnding.ThreeCompleteSystems, ended.Outcome.Ending);
+            Assert.AreEqual(1, result.Events.OfType<GameEnded>().Count());
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.ViewFor(P1).Outcome.Winners);
         }
 
         [Test]
@@ -61,8 +62,8 @@ namespace StarCartel.Tests
             var result = Place(game, Draco, StarSystemId.Draco);
 
             Assert.AreEqual(3, game.ViewFor(P0).Tables[P0].Count(g => g.IsComplete));
-            CollectionAssert.IsEmpty(result.Events.OfType<GameWon>());
-            Assert.IsNull(game.Winner);
+            CollectionAssert.IsEmpty(result.Events.OfType<GameEnded>());
+            Assert.IsNull(game.Outcome);
             GameAssert.Accepted(game, new EndTurn(P0));
         }
 
@@ -85,13 +86,13 @@ namespace StarCartel.Tests
         public void MovingAWildcardPlanet_ThatCompletesTheThirdSystem_WinsWithoutAPlayOrTurnEnd()
         {
             var (game, rogue) = GameOneMoveFromP0sWin();
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
 
             var result = GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
 
             Assert.IsInstanceOf<PlanetMoved>(result.Events.First());
-            Assert.AreEqual(P0, ((GameWon)result.Events.Last()).Winner);
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)result.Events.Last()).Outcome.Winners);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -109,7 +110,7 @@ namespace StarCartel.Tests
             GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, money.InstanceId, StarSystemId.Lyra));
             GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, new[] { money.InstanceId }));
             GameAssert.RejectedWithoutChange(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
-            Assert.AreEqual(P0, game.Winner);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
         }
 
         [Test]
@@ -127,7 +128,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, view.Tables[P0].Count(g => g.System == StarSystemId.Lyra && g.IsComplete));
             var counted = view.CountedCompleteSystems(P0);
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra }, counted.Select(g => g.System));
-            Assert.IsNull(game.Winner);
+            Assert.IsNull(game.Outcome);
         }
     }
 }

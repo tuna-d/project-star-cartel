@@ -385,11 +385,14 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary>A player holds <see cref="CoreInfo.CompleteSystemsToWin"/> Complete Systems of distinct Star Systems. The game is over.</summary>
-    public sealed class GameWon : GameEvent
+    /// <summary>
+    /// The game is over: a player holds <see cref="CoreInfo.CompleteSystemsToWin"/> Complete Systems of distinct Star
+    /// Systems, or the cards ran out in a Deck Exhaustion.
+    /// </summary>
+    public sealed class GameEnded : GameEvent
     {
-        public PlayerId Winner { get; }
+        public GameOutcome Outcome { get; }
 
-        public GameWon(PlayerId winner) => Winner = winner;
+        public GameEnded(GameOutcome outcome) => Outcome = outcome;
     }
 }

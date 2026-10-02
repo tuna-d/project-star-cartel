@@ -71,8 +71,10 @@ namespace StarCartel.Interaction
                     return $"{Name(addOn.Player)} placed {CardName(addOn.Card)} on {System(addOn.System)}.";
                 case AddOnsMovedToVault addOns:
                     return $"{Name(addOns.Player)}'s {List(addOns.Cards)} on {System(addOns.System)} moved to their Vault.";
-                case GameWon won:
-                    return $"{Name(won.Winner)} wins!";
+                case GameEnded ended when ended.Outcome.Ending == GameEnding.DeckExhaustion:
+                    return $"The cards ran out. {Prompts.Result(ended.Outcome, names)}";
+                case GameEnded ended:
+                    return Prompts.Result(ended.Outcome, names);
                 default:
                     return null;
             }
@@ -88,7 +90,11 @@ namespace StarCartel.Interaction
         internal static string CardName(Card card)
         {
             var definition = card.Definition;
-            if (definition.IsPlanet) return "a " + PlanetName(definition);
+            if (definition.IsPlanet)
+            {
+                var planet = PlanetName(definition);
+                return ("AEIOU".IndexOf(planet[0]) >= 0 ? "an " : "a ") + planet;
+            }
             switch (definition.Kind)
             {
                 case CardKind.Money: return Crystals.Format(definition.CashValue);
@@ -123,13 +129,16 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>Cards named one after another: "Bounty", "Bounty and 3 Cr", "Bounty, 1 Cr and 3 Cr".</summary>
-        private static string List(IReadOnlyList<Card> cards)
+        private static string List(IReadOnlyList<Card> cards) => Phrases(cards.Select(CardName));
+
+        /// <summary>Phrases one after another: "a", "a and b", "a, b and c".</summary>
+        internal static string Phrases(IEnumerable<string> phrases)
         {
-            var names = cards.Select(CardName).ToList();
-            return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[names.Count - 1]}";
+            var all = phrases.ToList();
+            return all.Count == 1 ? all[0] : $"{string.Join(", ", all.Take(all.Count - 1))} and {all[all.Count - 1]}";
         }
 
-        private static string System(StarSystemId id) => StarSystems.Get(id).Name;
+        internal static string System(StarSystemId id) => StarSystems.Get(id).Name;
 
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
     }

@@ -12,11 +12,12 @@ namespace StarCartel.Presentation
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
-    /// opponent's Table enlarged, the play menu and the bar for choosing a Star System, a player or a card on a Table,
-    /// confirming a play, discarding, paying or placing received Planets, or the shield prompt, or once the game is won
-    /// the winner screen; or, instead of all that, the Handoff Screen. Redraws everything on each call, holds no rules
-    /// and reports clicks through its events. While auto-play is on, a badge over everything says so. The areas are laid
-    /// out by Star Cartel → Build Game Scene.
+    /// opponent's Table enlarged or the discard pile's cards, the play menu and the bar for choosing a Star System, a
+    /// player or a card on a Table, confirming a play, discarding, paying or placing received Planets, or the shield
+    /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws
+    /// everything on each call, holds no rules and reports clicks through its events. While auto-play is on, a badge over
+    /// everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
+    /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
     {
@@ -31,6 +32,12 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 52f;
         private const float BarHeight = 68f;
         private const float BarBottom = 350f;
+
+        /// <summary>How small an opponent's open hand is drawn in their panel, in the Spectator View.</summary>
+        private const float OpenHandScale = 0.22f;
+
+        /// <summary>Where an opponent's open hand starts in their panel, as a share of its width.</summary>
+        private const float OpenHandLeft = 0.5f;
 
         /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
         private const float LowBarBottom = 140f;
@@ -92,7 +99,10 @@ namespace StarCartel.Presentation
         /// <summary>An opponent's panel was clicked while they were not a player to choose: their Table is to be enlarged.</summary>
         public event Action<PlayerId> PlayerInspected;
 
-        /// <summary>The enlarged Table was closed.</summary>
+        /// <summary>The piles in the middle were clicked: the discard pile's cards are to be shown.</summary>
+        public event Action DiscardPileInspected;
+
+        /// <summary>The enlarged Table or the discard pile was closed.</summary>
         public event Action InspectionClosed;
 
         /// <summary>"Play again" was clicked on the winner screen.</summary>
@@ -117,7 +127,9 @@ namespace StarCartel.Presentation
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);
-            if (autoPlaying) ShowAutoPlayBadge();
+            var badges = 0;
+            if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
+            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
         }
 
         private void ShowGame(ScreenModel screen)
@@ -129,20 +141,22 @@ namespace StarCartel.Presentation
             _cards.Clear();
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, $"{screen.NameOf(screen.Viewer)}'s Table", screen, view, screen.Viewer);
+            ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view, screen.Viewer);
             ShowHand(screen, view);
             ShowOverlay(screen);
         }
 
-        /// <summary>A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.</summary>
-        private void ShowAutoPlayBadge()
+        /// <summary>
+        /// A small badge at the top of the screen, over everything, the Handoff Screen included; it catches no clicks.
+        /// Badges sit side by side, <paramref name="index"/> counting from the first.
+        /// </summary>
+        private void ShowBadge(string text, int index)
         {
-            const float width = 300f;
-            var badge = Ui.Panel("Auto-play", handoffArea, CardPalette.Accent, roundedSprite);
-            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f, 2f, width, 30f);
-            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center,
-                "AUTO-PLAY ON · A TO STOP");
+            const float width = 360f;
+            var badge = Ui.Panel(text, handoffArea, CardPalette.Accent, roundedSprite);
+            Ui.Place(badge.rectTransform, (handoffArea.rect.width - width) / 2f + index * (width + Gap), 2f, width, 30f);
+            var label = Ui.Text("Label", badge.transform, boldFont, 18f, CardPalette.Background, TextAlignmentOptions.Center, text);
             label.raycastTarget = false;
             Ui.Stretch(label.rectTransform);
         }
@@ -184,7 +198,7 @@ namespace StarCartel.Presentation
         {
             turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
             playsText.text = $"Plays left {view.PlaysLeft}";
-            pilesText.text = $"Draw pile {view.DrawPileSize}\nDiscard pile {view.DiscardPileSize}";
+            pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             endTurnButton.interactable = screen.CanEndTurn;
@@ -224,12 +238,17 @@ namespace StarCartel.Presentation
                     Clickable(panel, () => PlayerInspected?.Invoke(player));
                 }
 
+                // In the Spectator View the open hand takes the right half beside the name and stats.
+                var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
                 var name = Ui.Text("Name", panel.transform, headingFont, 22f, CardPalette.Text, TextAlignmentOptions.Left, screen.NameOf(player));
                 name.fontStyle = FontStyles.UpperCase;
-                Ui.Place(name.rectTransform, 16f, 10f, width - 32f, 30f);
+                var difficulty = screen.DifficultyOf(player);
+                if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
+                Ui.Place(name.rectTransform, 16f, 10f, textWidth, 30f);
                 var stats = Ui.Text("Stats", panel.transform, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                     $"Hand {view.OpponentHandSizes[player]}    Vault {Crystals.Format(view.VaultValue(player))}");
-                Ui.Place(stats.rectTransform, 16f, 42f, width - 32f, 26f);
+                Ui.Place(stats.rectTransform, 16f, 42f, textWidth, 26f);
+                if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
 
                 var perRow = Mathf.Max(1, Mathf.FloorToInt((width - 32f + 8f) / (ChipWidth + 8f)));
                 var groups = view.Tables[player];
@@ -239,6 +258,19 @@ namespace StarCartel.Presentation
                     Ui.Place(chip, 16f + g % perRow * (ChipWidth + 8f), 78f + g / perRow * (ChipHeight + 8f), ChipWidth, ChipHeight);
                 }
             }
+        }
+
+        /// <summary>
+        /// An opponent's hand in the Spectator View: small cards overlapping in the top right of their panel, beside their
+        /// name and stats; each zooms on hover.
+        /// </summary>
+        private void ShowOpenHand(RectTransform panel, IReadOnlyList<Card> hand, float panelWidth)
+        {
+            const float cardWidth = CardWidth * OpenHandScale;
+            var left = panelWidth * OpenHandLeft;
+            var room = panelWidth - 16f - left;
+            var step = hand.Count > 1 ? Mathf.Min(cardWidth + 4f, (room - cardWidth) / (hand.Count - 1)) : 0f;
+            for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 8f, OpenHandScale, null);
         }
 
         /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>
@@ -347,7 +379,53 @@ namespace StarCartel.Presentation
 
             var table = Ui.Rect("Table", panel.transform);
             Ui.Place(table, 20f, 16f, width - 40f, bottom - top - 24f);
-            ShowTable(table, $"{screen.NameOf(owner)}'s Table", screen, screen.View, owner);
+            ShowTable(table, TableTitle(screen, owner), screen, screen.View, owner);
+        }
+
+        /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
+        private void Awake()
+        {
+            pilesText.raycastTarget = true;
+            var button = pilesText.gameObject.AddComponent<Button>();
+            button.targetGraphic = pilesText;
+            button.onClick.AddListener(() => DiscardPileInspected?.Invoke());
+        }
+
+        /// <summary>
+        /// The discard pile's cards, face up over the opponents' panels and the middle in the order they were
+        /// discarded, the top card last, overlapping and in more rows as the pile grows, with a button to close it.
+        /// </summary>
+        private void ShowDiscardPile(ScreenModel screen)
+        {
+            var cards = screen.DiscardPile;
+            if (cards == null) return;
+
+            const float scale = 0.6f;
+            const float minStep = 44f;
+            const float rowStep = 64f;
+            var top = TopLeft(opponentsArea).y;
+            var bottom = TopLeft(tableArea).y - Gap;
+            var width = opponentsArea.rect.width;
+            var panel = Ui.Panel("Discard pile", overlayArea, CardPalette.Surface, roundedSprite);
+            panel.raycastTarget = true;
+            Highlight(panel.gameObject, 2f, CardPalette.Accent);
+            Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, width, bottom - top);
+
+            var label = Ui.Text("Label", panel.transform, boldFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
+                cards.Count == 0 ? "DISCARD PILE  EMPTY" : $"DISCARD PILE  {cards.Count}  ·  TOP CARD LAST");
+            label.characterSpacing = 6f;
+            Ui.Place(label.rectTransform, 20f, 22f, width - 200f, 30f);
+            var close = SizedButton("CLOSE", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => InspectionClosed?.Invoke(), true);
+            close.transform.SetParent(panel.transform, false);
+            Ui.Place((RectTransform)close.transform, width - 150f - 12f, 12f, 150f, ButtonHeight);
+
+            var cardWidth = CardWidth * scale;
+            var room = width - 40f - cardWidth;
+            var perRow = Mathf.Max(1, Mathf.Min(cards.Count, Mathf.FloorToInt(room / minStep) + 1));
+            var step = perRow > 1 ? Mathf.Min(cardWidth + 8f, room / (perRow - 1)) : 0f;
+            var root = panel.rectTransform;
+            for (var c = 0; c < cards.Count; c++)
+                AddCard(root, cards[c], 20f + c % perRow * step, 76f + c / perRow * rowStep, scale, null);
         }
 
         /// <summary>Where <paramref name="area"/>'s top-left corner is in the overlay, measured right and down from the overlay's.</summary>
@@ -500,6 +578,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(overlayArea);
             ShowInspectedTable(screen);
+            ShowDiscardPile(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
                 ShowPlayMenu(screen, card);
 
@@ -542,16 +621,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The winner screen over the whole table: the winner's name, their Complete Systems side by side, each a chip
-        /// above its Planets and add-ons, and the buttons to play again or return to the main menu.
+        /// The winner screen over the whole table: the winners' names, how the game ended, and their Complete Systems,
+        /// each a chip above its Planets and add-ons for a single winner, or one row of chips per winner in a Tie, and the
+        /// buttons to play again or return to the main menu.
         /// </summary>
         private void ShowWinner(ScreenModel screen)
         {
-            const float scale = 0.8f;
-            const float columnWidth = CardWidth * scale + 72f;
-            const float step = 56f;
             var winner = screen.WinnerScreen;
-
             var area = overlayArea.rect;
             var panel = Ui.Panel("Winner", overlayArea, CardPalette.WithAlpha(CardPalette.Background, 0.94f));
             panel.raycastTarget = true;
@@ -561,25 +637,16 @@ namespace StarCartel.Presentation
             var heading = Ui.Text("Heading", root, boldFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center, "GAME OVER");
             heading.characterSpacing = 8f;
             Ui.Place(heading.rectTransform, 0f, 70f, area.width, 36f);
-            var title = Ui.Text("Title", root, headingFont, 72f, CardPalette.Accent, TextAlignmentOptions.Center, winner.Title.ToUpperInvariant());
+            var title = Ui.Text("Title", root, headingFont, winner.Winners.Count > 2 ? 52f : 72f, CardPalette.Accent,
+                TextAlignmentOptions.Center, winner.Title.ToUpperInvariant());
             Ui.Place(title.rectTransform, 0f, 112f, area.width, 96f);
-            var note = Ui.Text("Note", root, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center,
-                $"with {winner.CompleteSystems.Count} Complete Systems");
+            var note = Ui.Text("Note", root, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Center, winner.Note);
             Ui.Place(note.rectTransform, 0f, 212f, area.width, 32f);
 
-            var systems = winner.CompleteSystems;
-            var left = (area.width - systems.Count * columnWidth + Gap) / 2f;
-            for (var g = 0; g < systems.Count; g++)
-            {
-                var group = systems[g];
-                var x = left + g * columnWidth;
-                var chip = GroupChip(root, group, screen.View.Tax(winner.Winner, group.System));
-                Ui.Place(chip, x + (columnWidth - Gap - ChipWidth) / 2f, 280f, ChipWidth, ChipHeight);
-
-                var cards = TableCards(new[] { group }).ToList();
-                for (var c = 0; c < cards.Count; c++)
-                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, 280f + ChipHeight + 12f + c * step, scale, null);
-            }
+            if (winner.Winners.Count == 1) ShowWinningSystems(screen, root, winner.Winners[0], 280f);
+            else
+                for (var w = 0; w < winner.Winners.Count; w++)
+                    ShowTiedSystems(screen, root, winner.Winners[w], 280f + w * (ChipHeight + 2f * Gap));
 
             const float buttonWidth = 300f;
             var playAgain = Ui.Button("PlayAgain", root, headingFont, 22f, "PLAY AGAIN", CardPalette.Accent, CardPalette.Background,
@@ -588,6 +655,44 @@ namespace StarCartel.Presentation
             var mainMenu = Ui.Button("MainMenu", root, headingFont, 22f, "MAIN MENU", CardPalette.SurfaceRaised, CardPalette.Text,
                 roundedSprite, () => MainMenuChosen?.Invoke());
             Ui.Place((RectTransform)mainMenu.transform, area.width / 2f + Gap, area.height - 150f, buttonWidth, 64f);
+        }
+
+        /// <summary>A single winner's Complete Systems side by side, each a chip above its Planets and add-ons.</summary>
+        private void ShowWinningSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
+        {
+            const float scale = 0.8f;
+            const float columnWidth = CardWidth * scale + 72f;
+            const float step = 56f;
+            var systems = screen.WinnerScreen.CompleteSystems[player];
+            var left = (overlayArea.rect.width - systems.Count * columnWidth + Gap) / 2f;
+            for (var g = 0; g < systems.Count; g++)
+            {
+                var group = systems[g];
+                var x = left + g * columnWidth;
+                var chip = GroupChip(root, group, screen.View.Tax(player, group.System));
+                Ui.Place(chip, x + (columnWidth - Gap - ChipWidth) / 2f, top, ChipWidth, ChipHeight);
+
+                var cards = TableCards(new[] { group }).ToList();
+                for (var c = 0; c < cards.Count; c++)
+                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null);
+            }
+        }
+
+        /// <summary>One row for a winner of a Tie: their name, then a chip for each of their Complete Systems.</summary>
+        private void ShowTiedSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
+        {
+            const float nameWidth = 260f;
+            var systems = screen.WinnerScreen.CompleteSystems[player];
+            var width = nameWidth + systems.Count * (ChipWidth + Gap);
+            var left = (overlayArea.rect.width - width) / 2f;
+            var name = Ui.Text("Name", root, boldFont, 26f, CardPalette.Text, TextAlignmentOptions.Right,
+                screen.NameOf(player).ToUpperInvariant());
+            Ui.Place(name.rectTransform, left, top, nameWidth - 2f * Gap, ChipHeight);
+            for (var g = 0; g < systems.Count; g++)
+            {
+                var chip = GroupChip(root, systems[g], screen.View.Tax(player, systems[g].System));
+                Ui.Place(chip, left + nameWidth + g * (ChipWidth + Gap), top, ChipWidth, ChipHeight);
+            }
         }
 
         /// <summary>
@@ -747,6 +852,13 @@ namespace StarCartel.Presentation
                 CardPalette.SurfaceRaised, CardPalette.Text, roundedSprite, () => PlayerChosen?.Invoke(player));
             ((RectTransform)button.transform).sizeDelta = new Vector2(160f, ButtonHeight);
             return button;
+        }
+
+        /// <summary>The title of a player's Table: their name, and an AI Player's Difficulty.</summary>
+        private static string TableTitle(ScreenModel screen, PlayerId owner)
+        {
+            var difficulty = screen.DifficultyOf(owner);
+            return $"{screen.NameOf(owner)}'s Table" + (difficulty == null ? "" : $"  ·  {difficulty}");
         }
 
         private void AreaLabel(RectTransform area, string text)

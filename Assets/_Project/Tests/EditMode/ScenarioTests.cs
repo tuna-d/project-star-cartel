@@ -252,8 +252,8 @@ namespace StarCartel.Tests
             session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Place in Draco"));
             session.PlaybackFinished();
 
-            Assert.AreEqual(P0, session.Screen.WinnerScreen.Winner);
-            Assert.AreEqual(3, session.Screen.WinnerScreen.CompleteSystems.Count);
+            CollectionAssert.AreEqual(new[] { P0 }, session.Screen.WinnerScreen.Winners);
+            Assert.AreEqual(3, session.Screen.WinnerScreen.CompleteSystems[P0].Count);
         }
     }
 }

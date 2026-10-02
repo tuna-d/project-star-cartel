@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
@@ -10,7 +11,7 @@ namespace StarCartel.Interaction
         {
             string Name(PlayerId player) => names[player.Index];
 
-            if (view.Winner != null) return $"{Name(view.Winner.Value)} wins!";
+            if (view.Outcome != null) return Result(view.Outcome, names);
 
             switch (view.PendingDecision)
             {
@@ -30,6 +31,14 @@ namespace StarCartel.Interaction
             return view.PlaysLeft > 0
                 ? $"{active}: play up to {Cards(view.PlaysLeft)}, or end your turn."
                 : $"{active}: no plays left, end your turn.";
+        }
+
+        /// <summary>Who won a game that is over: "Ada wins!", or for a Tie "Ada and Grace tie!", "Ada, Grace and Linus tie!".</summary>
+        public static string Result(GameOutcome outcome, IReadOnlyList<string> names)
+        {
+            var winners = outcome.Winners.Select(p => names[p.Index]).ToList();
+            if (winners.Count == 1) return $"{winners[0]} wins!";
+            return $"{string.Join(", ", winners.Take(winners.Count - 1))} and {winners[winners.Count - 1]} tie!";
         }
 
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
