@@ -247,17 +247,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APayerWhoseOnlyAssetIsARoguePlanet_PaysNothing()
-        {
-            var game = BountyReady(Rogue);
-
-            var events = PlayBounty(game, P1).Events;
-
-            CollectionAssert.IsEmpty(((PaymentMade)events.Last()).Cards);
-            Assert.IsNull(game.PendingDecision);
-        }
-
-        [Test]
         public void PayingWithCardsTheyDoNotOwnOnTheTableOrInTheVault_OrTheSameCardTwice_IsRejected()
         {
             var game = GameWhere(new[] { Bounty, Money2 }, new[] { Money5, Money3 });

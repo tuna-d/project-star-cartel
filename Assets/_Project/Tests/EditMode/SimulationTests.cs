@@ -28,13 +28,13 @@ namespace StarCartel.Tests
         [Test]
         public void CardLocations_IncludeWildcardPlanetsWaitingForAStarSystem()
         {
-            var game = GameWhereP0MustPlaceAStolenRoguePlanet(out var rogue);
+            var game = GameWhereP0MustPlaceAStolenDualPlanet(out var dual);
             Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
 
             var locations = game.CardLocations().ToList();
 
             Assert.AreEqual(DefaultDeckSize, locations.Count);
-            Assert.AreEqual(1, locations.Count(l => l.Card == rogue));
+            Assert.AreEqual(1, locations.Count(l => l.Card == dual));
         }
 
         [Test]

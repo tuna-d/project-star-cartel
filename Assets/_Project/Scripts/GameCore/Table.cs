@@ -15,16 +15,30 @@ namespace StarCartel.GameCore
         /// <summary>The Orbital Colony on this group, or null; only a group with a Space Station has one.</summary>
         public Card OrbitalColony { get; }
 
+        /// <summary>
+        /// The Rogue Planets of this group that System Invasion took (ADR-0004): they are no longer wildcards and stay in
+        /// this Star System for good.
+        /// </summary>
+        public IReadOnlyList<Card> CapturedRoguePlanets { get; }
+
         /// <summary>The group holds as many Planets as the Star System's size.</summary>
         public bool IsComplete => Cards.Count >= StarSystems.Get(System).Size;
 
-        public PlanetGroup(StarSystemId system, IReadOnlyList<Card> cards, Card spaceStation = null, Card orbitalColony = null)
+        public PlanetGroup(StarSystemId system, IReadOnlyList<Card> cards, Card spaceStation = null, Card orbitalColony = null,
+            IReadOnlyList<Card> capturedRoguePlanets = null)
         {
             System = system;
             Cards = cards;
             SpaceStation = spaceStation;
             OrbitalColony = orbitalColony;
+            CapturedRoguePlanets = capturedRoguePlanets ?? new Card[0];
         }
+
+        /// <summary>
+        /// Whether a Planet of this group is a wildcard its owner may move between Star Systems: a Dual Planet, or a
+        /// Rogue Planet System Invasion has not taken.
+        /// </summary>
+        public bool IsWildcard(Card planet) => planet.Definition.IsWildcardPlanet && !CapturedRoguePlanets.Contains(planet);
 
         /// <summary>The group's add-ons: its Space Station, then its Orbital Colony, when it has them.</summary>
         public IEnumerable<Card> AddOns => new[] { SpaceStation, OrbitalColony }.Where(c => c != null);
@@ -57,6 +71,9 @@ namespace StarCartel.GameCore
     /// </summary>
     internal sealed class Table
     {
+        /// <summary>The Rogue Planets on this table that System Invasion took, which are no longer wildcards (see <see cref="PlanetGroup.CapturedRoguePlanets"/>).</summary>
+        private readonly HashSet<Card> _capturedRoguePlanets = new HashSet<Card>();
+
         private sealed class Group
         {
             public readonly StarSystemId System;
@@ -115,6 +132,9 @@ namespace StarCartel.GameCore
                     if (card.InstanceId == cardId) return (card, group.System);
             return null;
         }
+
+        /// <summary>Whether a Planet on this table is a wildcard its owner may move (see <see cref="PlanetGroup.IsWildcard"/>).</summary>
+        public bool IsWildcard(Card planet) => planet.Definition.IsWildcardPlanet && !_capturedRoguePlanets.Contains(planet);
 
         /// <summary>Whether the Planet Group holding the card, a Planet or an add-on, is a Complete System.</summary>
         public bool IsInCompleteSystem(Card card) => GroupOf(card).IsComplete;
@@ -181,12 +201,21 @@ namespace StarCartel.GameCore
         public PlanetGroup TakeCompleteSystem(Card planet)
         {
             var group = GroupOf(planet);
+            var taken = Snapshot(group);
             _groups.Remove(group);
-            return Snapshot(group);
+            _capturedRoguePlanets.ExceptWith(group.Cards);
+            return taken;
         }
 
-        /// <summary>Adds a Complete System taken from another table as a Planet Group of its own, add-ons included.</summary>
-        public void AddCompleteSystem(PlanetGroup completeSystem) => AddGroup(completeSystem);
+        /// <summary>
+        /// Adds a Complete System taken from another table by System Invasion as a Planet Group of its own, add-ons
+        /// included. Its Rogue Planets are captured: they stop being wildcards (ADR-0004).
+        /// </summary>
+        public void AddCompleteSystem(PlanetGroup completeSystem)
+        {
+            AddGroup(completeSystem);
+            _capturedRoguePlanets.UnionWith(completeSystem.Cards.Where(c => c.Definition.Kind == CardKind.RoguePlanet));
+        }
 
         private void AddGroup(PlanetGroup planetGroup)
         {
@@ -197,6 +226,7 @@ namespace StarCartel.GameCore
             };
             group.Cards.AddRange(planetGroup.Cards);
             _groups.Add(group);
+            _capturedRoguePlanets.UnionWith(planetGroup.CapturedRoguePlanets);
         }
 
         /// <summary>A table with the same Planet Groups, which changes independently of this one.</summary>
@@ -209,6 +239,7 @@ namespace StarCartel.GameCore
                 groupCopy.Cards.AddRange(group.Cards);
                 copy._groups.Add(groupCopy);
             }
+            copy._capturedRoguePlanets.UnionWith(_capturedRoguePlanets);
             return copy;
         }
 
@@ -234,7 +265,8 @@ namespace StarCartel.GameCore
 
         public IReadOnlyList<PlanetGroup> Snapshot() => _groups.Select(Snapshot).ToArray();
 
-        private static PlanetGroup Snapshot(Group group) =>
-            new PlanetGroup(group.System, group.Cards.ToArray(), group.SpaceStation, group.OrbitalColony);
+        private PlanetGroup Snapshot(Group group) =>
+            new PlanetGroup(group.System, group.Cards.ToArray(), group.SpaceStation, group.OrbitalColony,
+                group.Cards.Where(_capturedRoguePlanets.Contains).ToArray());
     }
 }
