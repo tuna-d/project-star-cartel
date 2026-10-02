@@ -289,8 +289,10 @@ namespace StarCartel.Interaction
         /// <summary>How the entry reads, such as "Place in Draco" or "Put in Vault (3 Cr)".</summary>
         public string Label { get; }
 
+        /// <summary>Whether the entry plays the card for what it does or puts it in the Vault.</summary>
         public PlayKind Kind { get; }
 
+        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says.</summary>
         public PlayOption(string label, PlayKind kind)
         {
             Label = label;

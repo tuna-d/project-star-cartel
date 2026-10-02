@@ -12,12 +12,12 @@ namespace StarCartel.Presentation
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
-    /// opponent's Table enlarged or the discard pile's cards, the selected card enlarged beside its play menu and the bar for choosing a Star System, a
-    /// player or a card on a Table, confirming a play, discarding, paying or placing received Planets, or the shield
-    /// prompt, or once the game is over the winner screen; or, instead of all that, the Handoff Screen. Redraws
-    /// everything on each call, holds no rules and reports clicks through its events; a card whose click does nothing
-    /// now is shown enlarged in the <see cref="CardZoom"/> instead. While auto-play is on, a badge over
-    /// everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
+    /// opponent's Table enlarged or the discard pile's cards, the selected card enlarged beside its play menu and the
+    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding, paying or placing
+    /// received Planets, or the shield prompt, or once the game is over the winner screen; or, instead of all that, the
+    /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
+    /// whose click does nothing now is shown enlarged in the <see cref="CardZoom"/> instead. While auto-play is on, a
+    /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class ScreenRenderer : MonoBehaviour
@@ -860,7 +860,7 @@ namespace StarCartel.Presentation
             inHand.GetWorldCorners(corners);
             var centre = (overlayArea.InverseTransformPoint(corners[1]).x + overlayArea.InverseTransformPoint(corners[2]).x) / 2f - area.xMin;
             var total = cardSize.x + Gap + width;
-            var left = Mathf.Clamp(centre - total / 2f, 8f, area.width - total - 8f);
+            var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
 
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
             enlarged.SetAsFirstSibling();

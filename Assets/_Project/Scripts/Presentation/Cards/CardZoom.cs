@@ -24,7 +24,10 @@ namespace StarCartel.Presentation
         /// <summary>The size of a zoomed card.</summary>
         public Vector2 CardSize => ((RectTransform)zoomedCardPrefab.transform).sizeDelta;
 
-        /// <summary>Shows <paramref name="card"/> enlarged in the middle of the screen, lying as it does, e.g. as a captured Rogue Planet.</summary>
+        /// <summary>
+        /// Shows <paramref name="card"/> enlarged in the middle of the screen, lying as it does, e.g. as a captured Rogue
+        /// Planet.
+        /// </summary>
         public void Open(CardView card)
         {
             if (_backdrop == null)
@@ -38,7 +41,6 @@ namespace StarCartel.Presentation
                 close.transition = Selectable.Transition.None;
                 close.onClick.AddListener(Close);
                 _zoomed = Create(_backdrop.transform, card.Definition, card.Placement);
-                _zoomed.name = "Zoomed";
             }
 
             _backdrop.gameObject.SetActive(true);
@@ -49,12 +51,16 @@ namespace StarCartel.Presentation
             rect.anchoredPosition = Vector2.zero;
         }
 
+        /// <summary>Closes the card shown enlarged in the middle of the screen, if any.</summary>
         public void Close()
         {
             if (_backdrop != null) _backdrop.gameObject.SetActive(false);
         }
 
-        /// <summary>A zoomed card showing <paramref name="definition"/> lying at <paramref name="placement"/> under <paramref name="parent"/>, catching no clicks.</summary>
+        /// <summary>
+        /// A zoomed card showing <paramref name="definition"/> lying at <paramref name="placement"/> under
+        /// <paramref name="parent"/>, catching no clicks.
+        /// </summary>
         public CardView Create(Transform parent, CardDefinition definition, CardPlacement placement = default)
         {
             var card = Instantiate(zoomedCardPrefab, parent, false);

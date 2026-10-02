@@ -498,8 +498,8 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The menu of a card in hand, from its legal plays: into each Star System it fits and as an action, then into the
-        /// Vault last, so the plays that use the card for what it does come first. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
+        /// The menu of a card in hand, from its legal plays: into each Star System it fits and as an action, then into
+        /// the Vault last, so the plays that use the card for what it does come first. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
         /// any can join it. A Rogue Planet offers to lie unassigned, and one entry that goes on to choosing among the Star
         /// Systems where a Planet has room for it; a Bounty offers one that goes on to choosing the player, and a Tax Levy
         /// one that goes on to choosing the Star System (and the player, for a Universal Tax Levy). An add-on offers each
@@ -725,7 +725,7 @@ namespace StarCartel.Interaction
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 SelectableCards(view),
                 _selectedCard,
-                _step == Step.Menu ? _options.Select(o => new PlayOption(o.Label, o.Kind)).ToArray() : NoOptions,
+                _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
                 systems,
                 canSelectUnassigned,
                 choosing ? _targets.Where(t => t.Player != null).Select(t => t.Player.Value).ToArray() : NoPlayers,
@@ -923,24 +923,22 @@ namespace StarCartel.Interaction
             Confirming,
         }
 
-        /// <summary>One entry of a play menu: a command to submit as it is, or the targets still to choose from.</summary>
+        /// <summary>One entry of a play menu, as the screen shows it: a command to submit as it is, or the targets still to choose from.</summary>
         private sealed class MenuEntry
         {
-            public string Label { get; }
-            public PlayKind Kind { get; }
+            public PlayOption Option { get; }
             public Command Command { get; }
             public IReadOnlyList<Target> Targets { get; }
 
             public MenuEntry(string label, Command command, PlayKind kind = PlayKind.Primary)
             {
-                Label = label;
+                Option = new PlayOption(label, kind);
                 Command = command;
-                Kind = kind;
             }
 
             public MenuEntry(string label, IReadOnlyList<Target> targets)
             {
-                Label = label;
+                Option = new PlayOption(label, PlayKind.Primary);
                 Targets = targets;
             }
         }

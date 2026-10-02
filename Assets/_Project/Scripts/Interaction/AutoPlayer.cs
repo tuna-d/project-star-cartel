@@ -150,8 +150,8 @@ namespace StarCartel.Interaction
             var vault = options.ToList().FindIndex(o => o.Kind == PlayKind.Vault);
             if (vault < 0 || options.Count == 1) return _random.NextInt(options.Count);
             if (_random.NextInt(VaultOneIn) == 0) return vault;
-            // The Vault comes last in the menu, after every other play.
-            return _random.NextInt(options.Count - 1);
+            var plays = Enumerable.Range(0, options.Count).Where(i => i != vault).ToList();
+            return plays[_random.NextInt(plays.Count)];
         }
 
         private T Pick<T>(IReadOnlyCollection<T> items) => items.ElementAt(_random.NextInt(items.Count));
