@@ -232,7 +232,7 @@ namespace StarCartel.Presentation
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
                 Ui.Place(panel.rectTransform, i * (width + Gap), 0f, width, height);
                 _opponentPanels[player] = panel.rectTransform;
-                var holdsTargets = screen.HighlightedCards.Count > 0 && TableCards(view.Tables[player]).Any(c => screen.HighlightedCards.Contains(c.InstanceId));
+                var holdsTargets = TableCards(view.Tables[player]).Any(c => IsTarget(screen, c.InstanceId));
                 if (screen.SelectablePlayers.Contains(player))
                 {
                     Highlight(panel.gameObject, 4f, CardPalette.Accent);
@@ -240,7 +240,7 @@ namespace StarCartel.Presentation
                 }
                 else
                 {
-                    if (screen.SelectablePlayers.Count > 0 || (screen.HighlightedCards.Count > 0 && !holdsTargets)) Dim(panel.gameObject);
+                    if (screen.SelectablePlayers.Count > 0 || (ChoosingCards(screen) && !holdsTargets)) Dim(panel.gameObject);
                     else if (holdsTargets) Highlight(panel.gameObject, 4f, CardPalette.Accent);
                     else if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, CardPalette.Accent);
                     Clickable(panel, () => PlayerInspected?.Invoke(player));
@@ -383,11 +383,22 @@ namespace StarCartel.Presentation
                 var id = cards[c].InstanceId;
                 var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, 32f + ChipHeight + 8f + c * step,
                     TableCardScale, ClickFor(screen, cards[c]), placementOf(cards[c]));
-                if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
-                else if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                if (screen.TargetedCards.Contains(id))
+                {
+                    Highlight(card.gameObject, 8f, CardPalette.Action);
+                    Tag(card.transform, own ? "GIVE" : "TAKE");
+                }
+                else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, CardPalette.Accent);
+                else if (ChoosingCards(screen)) Dim(card.gameObject);
                 else if (own) MarkForPayment(screen, card, cards[c]);
             }
         }
+
+        /// <summary>Whether the play being made targets cards on the Tables: some are highlighted to pick or already picked.</summary>
+        private static bool ChoosingCards(ScreenModel screen) => screen.HighlightedCards.Count > 0 || screen.TargetedCards.Count > 0;
+
+        /// <summary>Whether the card can be picked as a target of the play being made, or already is.</summary>
+        private static bool IsTarget(ScreenModel screen, int id) => screen.HighlightedCards.Contains(id) || screen.TargetedCards.Contains(id);
 
         /// <summary>The Planets and add-ons of <paramref name="groups"/>, each group's Planets before its add-ons.</summary>
         private static IEnumerable<Card> TableCards(IEnumerable<PlanetGroup> groups) =>
@@ -497,7 +508,7 @@ namespace StarCartel.Presentation
             for (var c = 0; c < cards.Count; c++)
             {
                 var card = AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, ClickFor(screen, cards[c]));
-                if (screen.HighlightedCards.Count > 0) Dim(card.gameObject);
+                if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
         }
@@ -539,7 +550,7 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Marks a card chosen to discard or pay with a tag across it, which the card's own frame colour cannot hide.</summary>
+        /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>
         private void Tag(Transform card, string text)
         {
             var tag = Ui.Panel("Tag", card, CardPalette.Action, roundedSprite);
