@@ -77,6 +77,11 @@ namespace StarCartel.Presentation
                 _aiPlayersOnly = last.AIPlayersOnly;
                 _logAIReasoning = last.LogAIReasoning;
             }
+            else
+            {
+                var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
+                for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
+            }
             Build();
         }
 
@@ -343,9 +348,15 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A text field over <paramref name="parent"/> showing <paramref name="placeholder"/> while empty.</summary>
+        /// <remarks>
+        /// The field is put together while its object is inactive: a TMP_InputField sets itself up for typing (its caret
+        /// and its text component's callbacks) when it is enabled, and without its text component then it can neither
+        /// be clicked into nor typed into.
+        /// </remarks>
         private TMP_InputField InputField(RectTransform parent, string placeholder, string value, TMP_InputField.ContentType contentType)
         {
             var background = Ui.Panel("Field", parent, CardPalette.SurfaceRaised, roundedSprite);
+            background.gameObject.SetActive(false);
             background.raycastTarget = true;
             var area = Ui.Stretch(Ui.Rect("Text Area", background.transform, typeof(RectMask2D)), 16f, 6f, 16f, 6f);
 
@@ -368,6 +379,7 @@ namespace StarCartel.Presentation
             field.contentType = contentType;
             field.lineType = TMP_InputField.LineType.SingleLine;
             field.text = value ?? "";
+            background.gameObject.SetActive(true);
             return field;
         }
 

@@ -4,21 +4,33 @@ using UnityEngine.SceneManagement;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>Carries the <see cref="GameSetup"/> from the MainMenu scene to the Game scene, and moves between the two.</summary>
+    /// <summary>
+    /// Carries the <see cref="GameSetup"/> from the MainMenu scene to the Game scene, and moves between the two; holds the
+    /// player's <see cref="Interaction.Settings"/>.
+    /// </summary>
     public static class GameLaunch
     {
         public const string MainMenuScene = "MainMenu";
         public const string GameScene = "Game";
 
+        private static readonly ISettingsStore SettingsStore = new PlayerPrefsSettingsStore();
+        private static Settings _settings;
+
         /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
         public static GameSetup Setup { get; private set; }
+
+        /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
+        public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
 
         /// <summary>A seed for a game shuffled anew.</summary>
         public static ulong RandomSeed() => (ulong)DateTime.Now.Ticks;
 
+        /// <summary>Opens the Game scene with <paramref name="setup"/>, remembering its first Human Player's name.</summary>
         public static void StartGame(GameSetup setup)
         {
             Setup = setup;
+            Settings.RememberPlayerName(setup);
+            Settings.Save(SettingsStore);
             SceneManager.LoadScene(GameScene);
         }
 

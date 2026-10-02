@@ -164,6 +164,10 @@ _Avoid_: Level, skill
 How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
 _Avoid_: Strategy, brain
 
+**Settings**:
+The player's choices that last between runs of the game, each with a default: so far the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts. Not the developer settings, which only the last game's setup carries.
+_Avoid_: Preferences, options, config
+
 ## Hot-seat play
 
 **Handoff Screen**:
