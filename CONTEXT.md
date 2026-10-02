@@ -172,6 +172,10 @@ _Avoid_: Preferences, options, config
 A setting, on by default: a Human Player's turn ends on its own once ending it is the only legal move left, because their plays are used or they have nothing to play. With more than seven cards in hand the discard comes first. AI Players end their turns themselves either way.
 _Avoid_: Auto pass, auto skip
 
+**Hand order**:
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
+_Avoid_: Sorting, hand layout
+
 ## Hot-seat play
 
 **Handoff Screen**:

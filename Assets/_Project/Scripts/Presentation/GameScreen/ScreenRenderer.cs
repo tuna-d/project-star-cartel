@@ -739,8 +739,8 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The viewer's hand in their order, centred and overlapping when it is wide. Cards that cannot be clicked now are
         /// dimmed, except while events play; the selected card is raised and outlined, the cards chosen to discard or the
-        /// Double Taxes added to a Tax Levy are raised and tagged. Unless input is locked, a card dragged along the hand
-        /// moves to the place nearest where it is let go.
+        /// Double Taxes added to a Tax Levy are raised and tagged. Unless events play, a card dragged along the hand moves
+        /// to the place nearest where it is let go, even while an AI Player decides; not in the Spectator View.
         /// </summary>
         private void ShowHand(ScreenModel screen)
         {
@@ -760,7 +760,7 @@ namespace StarCartel.Presentation
                 var y = selected || chosen ? 36f - Raised : 36f;
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
-                if (!screen.InputLocked && step > 0f)
+                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
                     card.gameObject.AddComponent<CardDrag>().Init(dropped =>
                         HandCardMoved?.Invoke(id, Mathf.RoundToInt((dropped.x - start) / step)));
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);

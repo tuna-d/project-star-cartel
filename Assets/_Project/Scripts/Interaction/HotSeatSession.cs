@@ -441,15 +441,19 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
-        /// when that is past either; the order lasts until they move a card again. Ignored for a card not in their hand,
-        /// while the game is hidden and while input is locked.
+        /// when that is past either; the order lasts until they move a card again. Allowed while an AI Player decides;
+        /// ignored for a card not in their hand, where it already is, while the game is hidden, while events play and in
+        /// the Spectator View.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
-            if (Screen.View == null || Screen.InputLocked) return;
+            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
             var order = _handOrders[Screen.Viewer.Index];
-            if (!order.Remove(cardId)) return;
-            order.Insert(Math.Max(0, Math.Min(index, order.Count)), cardId);
+            var from = order.IndexOf(cardId);
+            var to = Math.Max(0, Math.Min(index, order.Count - 1));
+            if (from < 0 || from == to) return;
+            order.RemoveAt(from);
+            order.Insert(to, cardId);
             Refresh();
         }
 
@@ -888,7 +892,7 @@ namespace StarCartel.Interaction
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
                 hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
-                hidden ? NoHandCards : Arranged(view),
+                hidden ? NoHandCards : UpdateHandOrder(view),
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
@@ -935,10 +939,10 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The hand of <paramref name="view"/>'s viewer in the order they arranged it, which it brings up to date: the
-        /// cards that left drop out and the new ones join on the right, in the order they arrived.
+        /// Brings the hand order of <paramref name="view"/>'s viewer up to date with their hand, the cards that left
+        /// dropping out and the new ones joining on the right in the order they arrived, and returns their hand in it.
         /// </summary>
-        private IReadOnlyList<Card> Arranged(PlayerView view)
+        private IReadOnlyList<Card> UpdateHandOrder(PlayerView view)
         {
             var order = _handOrders[view.Viewer.Index];
             var hand = view.Hand.ToDictionary(c => c.InstanceId);

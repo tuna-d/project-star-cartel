@@ -94,6 +94,45 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void DroppingACardWhereItWas_LeavesTheScreenAsItIs()
+        {
+            var session = HotSeatSession.Start(GameWhereP0Holds(), openHands: true);
+            var screen = session.Screen;
+
+            session.MoveHandCard(HandIds(session)[2], 2);
+
+            Assert.AreSame(screen, session.Screen);
+        }
+
+        [Test]
+        public void WhileAnAIPlayerDecides_TheHumanPlayerCanStillMoveTheirCards()
+        {
+            var session = HotSeatSession.Start(GameWhereP0Holds(), seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.AIStepDue);
+            var before = HandIds(session);
+
+            session.MoveHandCard(before[0], 3);
+
+            CollectionAssert.AreEqual(Moved(before, 0, 3), HandIds(session));
+            Assert.IsTrue(session.Screen.AIStepDue);
+        }
+
+        [Test]
+        public void InTheSpectatorView_MovingACard_IsIgnored()
+        {
+            var game = GameWhereP0Holds();
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.AIPlayer, SeatKind.AIPlayer });
+            Assert.IsTrue(session.Screen.IsSpectatorView);
+            var screen = session.Screen;
+
+            session.MoveHandCard(game.ViewFor(P0).Hand[0].InstanceId, 3);
+
+            Assert.AreSame(screen, session.Screen);
+        }
+
+        [Test]
         public void WhileEventsPlay_MovingACard_IsIgnored()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(), openHands: true);
