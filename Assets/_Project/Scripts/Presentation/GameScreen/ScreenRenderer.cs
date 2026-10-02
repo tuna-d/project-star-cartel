@@ -48,16 +48,19 @@ namespace StarCartel.Presentation
 
         private const float MiniCaptionHeight = 18f;
         private const float MiniCardWidth = 78f;
-        private const float MiniCardHeight = 92f;
+        private const float MiniCardHeight = 46f;
 
-        /// <summary>How far each small card of a fan lies below the one before, at most: enough to show its band and name.</summary>
+        /// <summary>
+        /// How far each small card of a fan lies below the one before, at most: enough to show its band and name. The
+        /// small cards are short, so a Planet Group of four fans out in full under the panel's header.
+        /// </summary>
         private const float MiniCardStep = 24f;
 
         private const float MiniGap = 8f;
         private const float MiniPadding = 14f;
 
         /// <summary>Where an opponent's open hand starts in their panel, as a share of its width.</summary>
-        private const float OpenHandLeft = 0.5f;
+        private const float OpenHandLeft = 0.6f;
 
         /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
         private const float LowBarBottom = 140f;
@@ -266,7 +269,7 @@ namespace StarCartel.Presentation
                     Clickable(panel, () => PlayerInspected?.Invoke(player));
                 }
 
-                // In the Spectator View the open hand takes the right half of the header.
+                // In the Spectator View the open hand takes the right of the header.
                 var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
                 ShowOpponentHeader(screen, table, panel.transform, textWidth);
                 if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
@@ -310,8 +313,8 @@ namespace StarCartel.Presentation
                     Ui.Place(dot.rectTransform, x + p * (pip + 4f), 17f, pip, pip);
                 }
 
-            var stats = Ui.Text("Stats", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
-                $"Hand {table.HandSize}   Vault {Crystals.Format(table.VaultTotal)}   Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
+            var stats = Ui.Text("Stats", panel, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Left,
+                $"Hand {table.HandSize}  Vault {Crystals.Format(table.VaultTotal)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
             Ui.Place(stats.rectTransform, 16f, 38f, textWidth, 24f);
         }
 
@@ -396,12 +399,12 @@ namespace StarCartel.Presentation
 
             var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
             for (var b = 0; b < colours.Count; b++)
-                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / colours.Count, (float)(b + 1) / colours.Count, 3f, 5f, 3f);
+                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / colours.Count, (float)(b + 1) / colours.Count, 3f, 4f, 3f);
 
             var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
                 CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));
             name.fontStyle = FontStyles.UpperCase;
-            TopStrip(name.rectTransform, 0f, 1f, 9f, 18f, 4f);
+            TopStrip(name.rectTransform, 0f, 1f, 7f, 16f, 4f);
 
             frame.gameObject.AddComponent<CardPointer>().Init(zoom, clicked, definition, placement);
             return frame.rectTransform;

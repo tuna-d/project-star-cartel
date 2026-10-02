@@ -878,13 +878,11 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer. Once the
-        /// game is over, nobody plays next.
+        /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
         /// </summary>
         private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view)
         {
             var count = view.Tables.Count;
-            var next = new PlayerId((view.ActivePlayer.Index + 1) % count);
             return Enumerable.Range(1, count - 1)
                 .Select(i => new PlayerId((view.Viewer.Index + i) % count))
                 .Select(player => new OpponentTable(player,
@@ -894,7 +892,7 @@ namespace StarCartel.Interaction
                     view.VaultValue(player),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysThisTurn : (int?)null,
-                    player == next && view.Outcome == null))
+                    player == view.NextPlayer))
                 .ToArray();
         }
 
