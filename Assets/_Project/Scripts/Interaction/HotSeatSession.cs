@@ -236,7 +236,9 @@ namespace StarCartel.Interaction
             }
             else
             {
-                ChooseTarget(MovesOf(cardId).Select(m => Target.Of(m.System, m, "Move to")).ToArray());
+                ChooseTarget(MovesOf(cardId).Select(m => m.System is StarSystemId system
+                    ? Target.Of(system, m, "Move to")
+                    : Target.ToUnassigned(m, "Make unassigned")).ToArray());
             }
             Refresh();
         }
@@ -274,6 +276,12 @@ namespace StarCartel.Interaction
 
         /// <summary>The player picks one of <see cref="ScreenModel.SelectablePlayers"/> as the target of the play being made. Ignored otherwise.</summary>
         public void SelectPlayer(PlayerId player) => SelectTarget(_targets.FirstOrDefault(t => t.Player == player));
+
+        /// <summary>
+        /// The player picks unassigned, outside every Star System, for the Rogue Planet being moved. Ignored unless
+        /// <see cref="ScreenModel.CanSelectUnassigned"/>.
+        /// </summary>
+        public void SelectUnassigned() => SelectTarget(_targets.FirstOrDefault(t => t.Unassigned));
 
         private void SelectTarget(Target target)
         {
@@ -485,11 +493,13 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The menu of a card in hand, from its legal plays: into the Vault, into each Star System it fits, and as an
-        /// action. A Rogue Planet fits every Star System, so it offers one entry that goes on to choosing the system; a
-        /// Bounty offers one that goes on to choosing the player, and a Tax Levy one that goes on to choosing the Star
-        /// System (and the player, for a Universal Tax Levy). An add-on offers each Star System whose Complete System can
-        /// take it. A Spy Satellite goes on to choosing the Planet to take, a Planet Swap the Planet to take and then the
-        /// one to give, a System Invasion the Complete System to take, by any of its cards.
+        /// action. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
+        /// any can join it. A Rogue Planet offers to lie unassigned, and one entry that goes on to choosing among the Star
+        /// Systems where a Planet has room for it; a Bounty offers one that goes on to choosing the player, and a Tax Levy
+        /// one that goes on to choosing the Star System (and the player, for a Universal Tax Levy). An add-on offers each
+        /// Star System whose Complete System can take it. A Spy Satellite goes on to choosing the Planet to take, a Planet
+        /// Swap the Planet to take and then the one to give, a System Invasion the Complete System to take, by any of its
+        /// cards.
         /// </summary>
         private IReadOnlyList<PlayOption> OptionsFor(Card card, PlayerView view)
         {
@@ -498,17 +508,20 @@ namespace StarCartel.Interaction
                 .Select(p => new PlayOption($"Put in Vault ({Crystals.Format(card.Definition.CashValue)})", p))
                 .ToList();
 
-            var placements = plays.OfType<PlacePlanet>().Select(p => Target.Of(p.System, p, "Place in")).ToList();
+            var placements = plays.OfType<PlacePlanet>().ToList();
             if (card.Definition.Kind == CardKind.RoguePlanet)
             {
-                if (placements.Count > 0) options.Add(new PlayOption("Place in a Star System", placements));
+                options.AddRange(placements.Where(p => p.System == null).Select(p => new PlayOption("Place unassigned", p)));
+                var systems = placements.Where(p => p.System != null).Select(p => Target.Of(p.System.Value, p, "Place in")).ToArray();
+                if (systems.Length > 0) options.Add(new PlayOption("Place in a Star System", systems));
             }
             else
             {
-                // In the order the Star Systems are printed on the card.
+                // In the order the Star Systems are printed on the card, each without and then with the Unassigned Rogue Planets.
                 var printed = card.Definition.Systems.ToList();
-                options.AddRange(placements.OrderBy(t => printed.IndexOf(t.System.Value))
-                    .Select(t => new PlayOption(t.Label, t.Command)));
+                options.AddRange(placements.OrderBy(p => printed.IndexOf(p.System.Value)).ThenBy(p => p.WithUnassignedRoguePlanets)
+                    .Select(p => new PlayOption(
+                        $"Place in {StarSystems.Get(p.System.Value).Name}{(p.WithUnassignedRoguePlanets ? " with Unassigned Rogue Planets" : "")}", p)));
             }
 
             options.AddRange(plays.OfType<PlaceAddOn>().Select(p => new PlayOption($"Place on {StarSystems.Get(p.System).Name}", p)));
@@ -700,12 +713,14 @@ namespace StarCartel.Interaction
             var systems = placing != null ? placing.Systems
                 : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
+            var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Label).ToArray() : NoOptions,
                 systems,
+                canSelectUnassigned,
                 choosing ? _targets.Where(t => t.Player != null).Select(t => t.Player.Value).ToArray() : NoPlayers,
                 _step == Step.Confirming ? Confirmation(view) : null,
                 _chosen.ToArray(),
@@ -872,6 +887,7 @@ namespace StarCartel.Interaction
                 case Step.ChoosingTarget when _targets.Any(t => t.Cards.Count > 0):
                     var target = TargetText(view);
                     return $"{name}: {char.ToLowerInvariant(target[0])}{target.Substring(1)}, or cancel.";
+                case Step.ChoosingTarget when _targets.Any(t => t.Unassigned): return $"{name}: choose a Star System or unassigned, or cancel.";
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
                 case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
                     return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
@@ -921,12 +937,16 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// A Star System, a player or cards on a Table to choose, with the command it leads to and how that play reads to
-        /// confirm, or the targets still to choose after it.
+        /// A Star System, unassigned, a player or cards on a Table to choose, with the command it leads to and how that
+        /// play reads to confirm, or the targets still to choose after it.
         /// </summary>
         private sealed class Target
         {
             public StarSystemId? System { get; }
+
+            /// <summary>Whether this target is unassigned, outside every Star System, for a Rogue Planet.</summary>
+            public bool Unassigned { get; private set; }
+
             public PlayerId? Player { get; }
 
             /// <summary>The instance ids of the cards whose click chooses this target; empty for a Star System or a player.</summary>
@@ -954,6 +974,10 @@ namespace StarCartel.Interaction
             /// <summary>A Star System read as <paramref name="verb"/> and its name, such as "Place in Draco".</summary>
             public static Target Of(StarSystemId system, Command command, string verb) =>
                 new Target(system, null, null, command, $"{verb} {StarSystems.Get(system).Name}");
+
+            /// <summary>Unassigned, outside every Star System, the play read as <paramref name="label"/>, such as "Make unassigned".</summary>
+            public static Target ToUnassigned(Command command, string label) =>
+                new Target(null, null, null, command, label) { Unassigned = true };
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>
             public static Target Of(PlayerId player, Command command, string label) =>

@@ -69,6 +69,22 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Decide_PlacesAPlanetWithItsUnassignedRoguePlanet_WhenTogetherTheyCompleteAStarSystem()
+        {
+            // A Rogue Planet lies unassigned; the Draco Planet placed with it completes Draco.
+            var game = GameWhereP0Holds(Rogue, Draco);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, null));
+
+            var decision = Decide(game);
+
+            var place = (PlacePlanet)decision.Command;
+            Assert.AreEqual(StarSystemId.Draco, place.System);
+            Assert.IsTrue(place.WithUnassignedRoguePlanets);
+            GameAssert.Accepted(game, place);
+            Assert.IsTrue(game.ViewFor(P0).Tables[P0].Single().IsComplete);
+        }
+
+        [Test]
         public void Decide_WithNoPlaysLeft_EndsTheTurnRatherThanMovingAWildcardPlanet()
         {
             var game = GameWhereP0Holds(Lyra, CygnusLyra);

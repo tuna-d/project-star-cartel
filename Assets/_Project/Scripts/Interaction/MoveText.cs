@@ -49,12 +49,17 @@ namespace StarCartel.Interaction
                     return "raise no shields";
                 case PlaceReceivedPlanets placement:
                     return $"place {Notifications.Phrases(placement.Systems.Select(p => $"{Card(p.Key)} in {System(p.Value)}"))}";
+                case PlacePlanet place when place.System == null:
+                    return $"place {Card(place.CardId)} unassigned";
                 case PlacePlanet place:
-                    return $"place {Card(place.CardId)} in {System(place.System)}";
+                    var along = place.WithUnassignedRoguePlanets ? " with the Unassigned Rogue Planets" : "";
+                    return $"place {Card(place.CardId)} in {System(place.System.Value)}{along}";
                 case PlaceAddOn addOn:
                     return $"place {Card(addOn.CardId)} on {System(addOn.System)}";
+                case MovePlanet move when move.System == null:
+                    return $"make {Card(move.CardId)} unassigned";
                 case MovePlanet move:
-                    return $"move {Card(move.CardId)} to {System(move.System)}";
+                    return $"move {Card(move.CardId)} to {System(move.System.Value)}";
                 default:
                     return command.GetType().Name;
             }
@@ -66,6 +71,7 @@ namespace StarCartel.Interaction
             var received = (view.PendingDecision as PlacementDecision)?.Cards ?? Enumerable.Empty<Card>();
             return view.Hand
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(vault => vault))
                 .Concat(received)
                 .FirstOrDefault(c => c.InstanceId == id);

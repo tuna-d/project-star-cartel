@@ -61,6 +61,7 @@ namespace StarCartel.Tests
                 parts.Add($"{view.DrawPileSize}/{view.DiscardPileSize}");
                 parts.Add(Ids(view.Vaults[player]));
                 parts.Add(string.Join(";", view.Tables[player].Select(g => $"{g.System}:{Ids(g.Cards)}+{g.SpaceStation?.InstanceId}+{g.OrbitalColony?.InstanceId}+{Ids(g.CapturedRoguePlanets)}")));
+                parts.Add(Ids(view.UnassignedRoguePlanets[player]));
             }
             return string.Join("|", parts);
         }

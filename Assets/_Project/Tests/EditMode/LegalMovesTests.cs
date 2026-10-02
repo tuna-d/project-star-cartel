@@ -156,19 +156,19 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void LegalMoves_MoveWildcardPlanetsToEveryOtherStarSystemTheyFit()
+        public void LegalMoves_MoveWildcardPlanetsToEveryOtherStarSystemTheyMayGoTo()
         {
+            // The Rogue Planet completes Phoenix with the Dual Planet; no other Star System holds a Planet.
             var game = GameWhereP0Holds(PhoenixOrion, Rogue);
             var dual = InHand(game, P0, PhoenixOrion).InstanceId;
             var rogue = InHand(game, P0, Rogue).InstanceId;
             GameAssert.Accepted(game, new PlacePlanet(P0, dual, StarSystemId.Phoenix));
-            GameAssert.Accepted(game, new PlacePlanet(P0, rogue, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue, StarSystemId.Phoenix));
 
             var moves = game.LegalMoves().Commands.OfType<MovePlanet>().ToList();
 
             Assert.AreEqual(StarSystemId.Orion, moves.Single(m => m.CardId == dual).System);
-            CollectionAssert.AreEquivalent(StarSystems.All.Select(s => s.Id).Where(s => s != StarSystemId.Draco),
-                moves.Where(m => m.CardId == rogue).Select(m => m.System));
+            Assert.IsNull(moves.Single(m => m.CardId == rogue).System);
         }
 
         // --- decisions ---
@@ -209,7 +209,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money1).InstanceId));
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Lyra).InstanceId, StarSystemId.Lyra));
-            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, null));
             GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             GameAssert.AcceptedDecline(game);

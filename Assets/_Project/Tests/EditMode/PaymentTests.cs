@@ -10,13 +10,13 @@ namespace StarCartel.Tests
     {
         // --- arranging ---
 
-        /// <summary>Banks a card from the player's hand, or places it on their table (a Rogue Planet goes to Lyra, a Dual Planet to its first Star System).</summary>
+        /// <summary>Banks a card from the player's hand, or places it on their table (a Rogue Planet unassigned, a Dual Planet in its first Star System).</summary>
         private static void Play(Game game, PlayerId player, CardDefinition definition)
         {
             var card = InHand(game, player, definition);
             Command command;
             if (!definition.IsPlanet) command = new PlayToVault(player, card.InstanceId);
-            else if (definition.Kind == CardKind.RoguePlanet) command = new PlacePlanet(player, card.InstanceId, StarSystemId.Lyra);
+            else if (definition.Kind == CardKind.RoguePlanet) command = new PlacePlanet(player, card.InstanceId, null);
             else command = new PlacePlanet(player, card.InstanceId, definition.Systems[0]);
             GameAssert.Accepted(game, command);
         }
@@ -48,7 +48,7 @@ namespace StarCartel.Tests
         private static Card Owned(Game game, PlayerId player, CardDefinition definition, int skip = 0)
         {
             var view = game.ViewFor(player);
-            return view.Vaults[player].Concat(view.Tables[player].SelectMany(g => g.Cards))
+            return view.Vaults[player].Concat(view.Tables[player].SelectMany(g => g.Cards)).Concat(view.UnassignedRoguePlanets[player])
                 .Where(c => c.Definition == definition).Skip(skip).First();
         }
 
@@ -56,7 +56,7 @@ namespace StarCartel.Tests
             new PayDebt(payer, cards.Select(c => c.InstanceId).ToArray());
 
         private static IEnumerable<Card> TableCards(Game game, PlayerId player) =>
-            game.ViewFor(player).Tables[player].SelectMany(g => g.Cards);
+            game.ViewFor(player).Tables[player].SelectMany(g => g.Cards).Concat(game.ViewFor(player).UnassignedRoguePlanets[player]);
 
         // --- Bounty ---
 

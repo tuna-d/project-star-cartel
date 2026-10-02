@@ -95,11 +95,18 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlacePlanet_RoguePlanet_GoesIntoAnyStarSystem([Values] StarSystemId system)
+        public void PlacePlanet_RoguePlanet_JoinsAPlanetOfAnyStarSystem([Values] StarSystemId system)
         {
-            var game = GameWhereP0Holds(Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, system));
-            Assert.AreEqual(system, game.ViewFor(P0).Tables[P0].Single().System);
+            var planet = new CardDefinition($"planet.{system}", CardKind.Planet, 1, new[] { system });
+            var game = GameWhereP0Holds(planet, Rogue);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, system));
+            var rogue = InHand(game, P0, Rogue);
+
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, system));
+
+            var group = game.ViewFor(P0).Tables[P0].Single();
+            Assert.AreEqual(system, group.System);
+            Assert.AreEqual(rogue, group.Cards.Last());
         }
 
         [Test]
@@ -167,7 +174,7 @@ namespace StarCartel.Tests
             var lyra = InHand(game, P0, Lyra);
             var rogue = InHand(game, P0, Rogue);
             GameAssert.Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
-            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, null));
 
             GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
 

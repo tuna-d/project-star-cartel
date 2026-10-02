@@ -10,7 +10,7 @@ namespace StarCartel.Tests
         // Lyra, Draco and Phoenix each need two Planets to be complete. P0 can be given up to nine cards by the start of
         // their second turn (see TestGames.GameWhereP0Holds).
 
-        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system) =>
+        private static GameResult Place(Game game, CardDefinition definition, StarSystemId? system) =>
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
 
         private static void PassToP0sSecondTurn(Game game)
@@ -68,7 +68,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// P0 completes Draco and Phoenix and places one Lyra over two turns, then parks a Rogue Planet in Orion on their
+        /// P0 completes Draco and Phoenix and places one Lyra over two turns, then lays a Rogue Planet unassigned on their
         /// third, with two plays left.
         /// </summary>
         private static (Game game, Card rogue) GameOneMoveFromP0sWin()
@@ -86,7 +86,7 @@ namespace StarCartel.Tests
                 GameAssert.Accepted(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
             GameAssert.Accepted(game, new EndTurn(P1));
             var rogue = game.ViewFor(P0).Hand.First(c => c.Definition == Rogue);
-            Place(game, Rogue, StarSystemId.Orion);
+            Place(game, Rogue, null);
             return (game, rogue);
         }
 
@@ -111,7 +111,7 @@ namespace StarCartel.Tests
             var money = game.ViewFor(P0).Hand[0]; // filler Money: every Planet has been placed
 
             // Moving the Rogue Planet back and ending the turn would both be accepted in a game still running.
-            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, null));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P1));
             GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, money.InstanceId));

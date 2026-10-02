@@ -65,6 +65,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
 
+        /// <summary>
+        /// Whether unassigned, outside every Star System, can be chosen for the Rogue Planet being moved, besides
+        /// <see cref="SelectableSystems"/>.
+        /// </summary>
+        public bool CanSelectUnassigned { get; }
+
         /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
         public IReadOnlyCollection<PlayerId> SelectablePlayers { get; }
 
@@ -196,6 +202,7 @@ namespace StarCartel.Interaction
             int? selectedCard,
             IReadOnlyList<string> playOptions,
             IReadOnlyCollection<StarSystemId> selectableSystems,
+            bool canSelectUnassigned,
             IReadOnlyCollection<PlayerId> selectablePlayers,
             string confirmation,
             IReadOnlyList<int> chosenCards,
@@ -231,6 +238,7 @@ namespace StarCartel.Interaction
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
             SelectableSystems = selectableSystems;
+            CanSelectUnassigned = canSelectUnassigned;
             SelectablePlayers = selectablePlayers;
             Confirmation = confirmation;
             ChosenCards = chosenCards;

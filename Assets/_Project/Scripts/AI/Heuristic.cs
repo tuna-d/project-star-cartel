@@ -28,6 +28,12 @@ namespace StarCartel.AI
         /// <summary>Planets beyond a Complete System only start another one.</summary>
         private const double ExtraPlanet = 1;
 
+        /// <summary>
+        /// What an Unassigned Rogue Planet counts: as much as one in hand, since it is as safe from theft and waits for a
+        /// Planet to join, which it can do without a play of its own.
+        /// </summary>
+        private const double UnassignedRoguePlanet = 2;
+
         /// <summary>How much an add-on's Tax counts on top of its Cash Value.</summary>
         private const double AddOnTaxWeight = 0.5;
 
@@ -105,6 +111,7 @@ namespace StarCartel.AI
             if (completes >= CoreInfo.CompleteSystemsToWin) return Win;
             if (completes == CoreInfo.CompleteSystemsToWin - 1) value += OneShortOfWinning;
 
+            value += seat.UnassignedRoguePlanets.Count * UnassignedRoguePlanet;
             value += Cash(seat.VaultValue());
             if (player == position.Me)
             {
