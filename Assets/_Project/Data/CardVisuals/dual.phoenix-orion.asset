@@ -13,8 +13,13 @@ MonoBehaviour:
   m_Name: dual.phoenix-orion
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: dual.phoenix-orion
+  layoutVersion: 2
   displayName: Phoenix / Orion
   themeColour: {r: 0.43529412, g: 0.6392157, b: 0.6039216, a: 1}
+  topBand:
+  - {r: 0.43529412, g: 0.6392157, b: 0.6039216, a: 1}
+  - {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  ribbon: []
   ruleText: Place in Phoenix or Orion.
   fullRuleText: Place in Phoenix or Orion. On your turn you may move it to the other
     Star System, using a play.

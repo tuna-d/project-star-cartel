@@ -13,8 +13,13 @@ MonoBehaviour:
   m_Name: dual.cygnus-orion
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: dual.cygnus-orion
+  layoutVersion: 2
   displayName: Cygnus / Orion
   themeColour: {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  topBand:
+  - {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  - {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  ribbon: []
   ruleText: Place in Cygnus or Orion.
   fullRuleText: Place in Cygnus or Orion. On your turn you may move it to the other
     Star System, using a play.

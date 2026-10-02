@@ -45,10 +45,15 @@ namespace StarCartel.EditorTools
             faceImage.color = CardPalette.Surface;
             faceImage.raycastTarget = false;
 
-            var bands = TopStrip(Child("Bands", face, typeof(HorizontalLayoutGroup)), 10f * scale, 34f * scale, 10f * scale);
-            var bandLayout = bands.GetComponent<HorizontalLayoutGroup>();
-            bandLayout.childControlWidth = bandLayout.childControlHeight = true;
-            bandLayout.childForceExpandWidth = bandLayout.childForceExpandHeight = true;
+            // The full-colour cards' inner frame: four thin dark lines inside the edge.
+            var innerFrame = Stretch(Child("InnerFrame", face), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
+            var line = 2.5f * scale;
+            Edge(innerFrame, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -line), Vector2.zero);
+            Edge(innerFrame, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, line));
+            Edge(innerFrame, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(line, 0f));
+            Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
+
+            var bands = Strip(TopStrip(Child("Bands", face, typeof(HorizontalLayoutGroup)), 10f * scale, 30f * scale, 10f * scale));
 
             var name = Text("Name", face, "Orbitron-ExtraBold", 18f * scale, CardPalette.Text, TextAlignmentOptions.Center);
             TopStrip((RectTransform)name.transform, 52f * scale, 40f * scale, 12f * scale);
@@ -59,6 +64,7 @@ namespace StarCartel.EditorTools
 
             var body = Stretch(Child("Body", face, typeof(VerticalLayoutGroup)), 14f * scale, 98f * scale, 14f * scale, 34f * scale);
             var bodyLayout = body.GetComponent<VerticalLayoutGroup>();
+            bodyLayout.childAlignment = TextAnchor.UpperCenter;
             bodyLayout.spacing = 8f * scale;
             bodyLayout.childControlWidth = bodyLayout.childControlHeight = true;
             bodyLayout.childForceExpandWidth = true;
@@ -78,16 +84,32 @@ namespace StarCartel.EditorTools
             ruleLayout.minHeight = ruleLayout.preferredHeight = 20f * scale;
             ruleLayout.flexibleHeight = 1f;
 
-            RectTransform taxTables = null;
-            if (zoomed)
-            {
-                taxTables = Child("TaxTables", body, typeof(HorizontalLayoutGroup));
-                var tablesLayout = taxTables.GetComponent<HorizontalLayoutGroup>();
-                tablesLayout.spacing = 16f * scale;
-                tablesLayout.childControlWidth = tablesLayout.childControlHeight = true;
-                tablesLayout.childForceExpandWidth = true;
-                tablesLayout.childForceExpandHeight = false;
-            }
+            var taxTables = Child("TaxTables", body, typeof(HorizontalLayoutGroup));
+            var tablesLayout = taxTables.GetComponent<HorizontalLayoutGroup>();
+            tablesLayout.spacing = 14f * scale;
+            tablesLayout.childControlWidth = tablesLayout.childControlHeight = true;
+            tablesLayout.childForceExpandWidth = true;
+            tablesLayout.childForceExpandHeight = false;
+
+            // A Tax Levy's ribbon across the bottom, its levy icon on a dark disc in the middle.
+            var ribbon = Strip(Child("Ribbon", face, typeof(HorizontalLayoutGroup)));
+            ribbon.anchorMin = new Vector2(0f, 0f);
+            ribbon.anchorMax = new Vector2(1f, 0f);
+            ribbon.pivot = new Vector2(0.5f, 0f);
+            ribbon.offsetMin = new Vector2(10f * scale, 36f * scale);
+            ribbon.offsetMax = new Vector2(-10f * scale, 54f * scale);
+
+            var ribbonBadge = Child("RibbonBadge", face, typeof(Image));
+            ribbonBadge.anchorMin = ribbonBadge.anchorMax = new Vector2(0.5f, 0f);
+            ribbonBadge.sizeDelta = new Vector2(46f, 46f) * scale;
+            ribbonBadge.anchoredPosition = new Vector2(0f, 45f * scale);
+            var disc = ribbonBadge.GetComponent<Image>();
+            disc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            disc.color = CardPalette.Background;
+            disc.raycastTarget = false;
+            var ribbonIcon = Stretch(Child("RibbonIcon", ribbonBadge, typeof(Image)), 8f * scale, 8f * scale, 8f * scale, 8f * scale).GetComponent<Image>();
+            ribbonIcon.preserveAspect = true;
+            ribbonIcon.raycastTarget = false;
 
             var category = Text("Category", face, "Rajdhani-Bold", 13f * scale, CardPalette.TextMuted, TextAlignmentOptions.Center);
             var categoryRect = (RectTransform)category.transform;
@@ -118,7 +140,13 @@ namespace StarCartel.EditorTools
             var view = root.GetComponent<CardView>();
             var serialized = new SerializedObject(view);
             serialized.FindProperty("frame").objectReferenceValue = frame;
+            serialized.FindProperty("face").objectReferenceValue = faceImage;
+            serialized.FindProperty("innerFrame").objectReferenceValue = innerFrame.gameObject;
             serialized.FindProperty("bands").objectReferenceValue = bands;
+            serialized.FindProperty("ribbon").objectReferenceValue = ribbon;
+            serialized.FindProperty("ribbonBadge").objectReferenceValue = ribbonBadge.gameObject;
+            serialized.FindProperty("ribbonIcon").objectReferenceValue = ribbonIcon;
+            serialized.FindProperty("body").objectReferenceValue = body;
             serialized.FindProperty("cashBadge").objectReferenceValue = badge.gameObject;
             serialized.FindProperty("cashBadgeFill").objectReferenceValue = crystalImage;
             serialized.FindProperty("cashValue").objectReferenceValue = value;
@@ -128,7 +156,8 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
             serialized.FindProperty("zoomed").boolValue = zoomed;
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
-            serialized.FindProperty("taxTableFontSize").floatValue = 10f * scale;
+            serialized.FindProperty("scale").floatValue = scale;
+            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 11f : 15f) * scale;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Show a sample so the prefab looks like a card when opened in the editor.
@@ -147,6 +176,27 @@ namespace StarCartel.EditorTools
             foreach (var component in components) go.AddComponent(component);
             go.transform.SetParent(parent, false);
             return (RectTransform)go.transform;
+        }
+
+        /// <summary>A row of colour bands sharing <paramref name="strip"/>'s width equally.</summary>
+        private static RectTransform Strip(RectTransform strip)
+        {
+            var layout = strip.GetComponent<HorizontalLayoutGroup>();
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = true;
+            return strip;
+        }
+
+        private static void Edge(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            var edge = Child(name, parent, typeof(Image));
+            edge.anchorMin = anchorMin;
+            edge.anchorMax = anchorMax;
+            edge.offsetMin = offsetMin;
+            edge.offsetMax = offsetMax;
+            var image = edge.GetComponent<Image>();
+            image.color = CardPalette.Background;
+            image.raycastTarget = false;
         }
 
         private static RectTransform Stretch(RectTransform rect, float left, float top, float right, float bottom)

@@ -19,6 +19,11 @@ namespace StarCartel.Presentation
         public static readonly Color TaxLevy = Hex("#FFB547");
         public static readonly Color Action = Hex("#FF6F59");
 
+        /// <summary>Action card families: attacks red, utilities grey, Raise Shields the accent teal.</summary>
+        public static readonly Color Attack = Hex("#F0475A");
+        public static readonly Color Utility = Hex("#9AA3BC");
+        public static readonly Color Shield = Accent;
+
         private static readonly Color[] SystemColours =
         {
             Hex("#B9C6DE"), // Orion
@@ -45,30 +50,14 @@ namespace StarCartel.Presentation
 
         public static Color SystemColour(StarSystemId system) => SystemColours[(int)system];
 
+        /// <summary>Every Star System's colour, in Star System order.</summary>
+        public static IReadOnlyList<Color> AllSystemColours => SystemColours;
+
         /// <summary>The Cash Value badge colour; values the rules give no colour fall back to the text colour.</summary>
         public static Color ValueColour(int cashValue) => ValueColours.TryGetValue(cashValue, out var colour) ? colour : Text;
 
         /// <summary><paramref name="colour"/> made see-through to <paramref name="alpha"/>.</summary>
         public static Color WithAlpha(Color colour, float alpha) => new Color(colour.r, colour.g, colour.b, alpha);
-
-        /// <summary>
-        /// The colour bands across the top of a card: the card's Star Systems, every Star System for a card that fits
-        /// or charges any of them, otherwise the card's <paramref name="themeColour"/>.
-        /// </summary>
-        public static IReadOnlyList<Color> BandColours(CardDefinition definition, Color themeColour)
-        {
-            if (definition.Kind == CardKind.RoguePlanet || definition.Kind == CardKind.UniversalTaxLevy)
-                return SystemColours;
-
-            if (definition.Systems.Count > 0)
-            {
-                var bands = new Color[definition.Systems.Count];
-                for (var i = 0; i < bands.Length; i++) bands[i] = SystemColour(definition.Systems[i]);
-                return bands;
-            }
-
-            return new[] { themeColour };
-        }
 
         public static Color Hex(string hex)
         {

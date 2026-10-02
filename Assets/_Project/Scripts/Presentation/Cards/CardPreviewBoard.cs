@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.GameCore;
 using TMPro;
 using UnityEngine;
@@ -7,7 +8,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Lays out every card kind, first as the normal card and then zoomed, for visual review in the CardPreview scene
+    /// Lays out every card kind, first as the normal card, then a Rogue Planet as it lies on a Table (wildcard,
+    /// unassigned, captured), then zoomed, for visual review in the CardPreview scene
     /// (built by Star Cartel → Cards → Build Card Preview Scene). Runs in Play mode.
     /// </summary>
     public sealed class CardPreviewBoard : MonoBehaviour
@@ -27,6 +29,9 @@ namespace StarCartel.Presentation
 
             foreach (var section in Sections(definitions))
                 AddSection(section.Key, section.Value, cardPrefab, columns);
+            var rogue = definitions.First(d => d.Kind == CardKind.RoguePlanet);
+            AddSection("Rogue Planet on a Table", new[] { rogue, rogue, rogue }, cardPrefab, columns,
+                new[] { default(CardPlacement), CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) });
             AddSection("Zoomed", definitions, zoomedCardPrefab, zoomedColumns);
         }
 
@@ -57,7 +62,8 @@ namespace StarCartel.Presentation
             }
         }
 
-        private void AddSection(string title, IReadOnlyList<CardDefinition> definitions, CardView prefab, int columnCount)
+        private void AddSection(string title, IReadOnlyList<CardDefinition> definitions, CardView prefab, int columnCount,
+            IReadOnlyList<CardPlacement> placements = null)
         {
             var heading = new GameObject(title, typeof(RectTransform), typeof(TextMeshProUGUI));
             heading.transform.SetParent(content, false);
@@ -75,11 +81,12 @@ namespace StarCartel.Presentation
             layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             layout.constraintCount = columnCount;
 
-            foreach (var definition in definitions)
+            for (var i = 0; i < definitions.Count; i++)
             {
+                var definition = definitions[i];
                 var card = Instantiate(prefab, grid.transform, false);
                 card.name = definition.Id;
-                card.Show(definition, library != null ? library.Find(definition.Id) : null);
+                card.Show(definition, library != null ? library.Find(definition.Id) : null, placements != null ? placements[i] : default);
             }
         }
     }

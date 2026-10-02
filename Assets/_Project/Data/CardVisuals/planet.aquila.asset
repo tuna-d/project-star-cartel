@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: planet.aquila
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.aquila
+  layoutVersion: 2
   displayName: Aquila
   themeColour: {r: 0.8117647, g: 0.36078432, b: 0.6784314, a: 1}
+  topBand:
+  - {r: 0.8117647, g: 0.36078432, b: 0.6784314, a: 1}
+  ribbon: []
   ruleText: 3 Planets complete Aquila.
   fullRuleText: Place in Aquila. 3 Planets make it a Complete System.
   icon: {fileID: 0}

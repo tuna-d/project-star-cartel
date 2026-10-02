@@ -7,79 +7,123 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Draws one card procedurally from its Card Definition and <see cref="CardVisual"/>: frame, Cash Value badge,
-    /// Star System colour bands, name, rule text and category. The zoomed variant shows the full rule text and, for
-    /// Planets, their Tax tables. Holds no rules; built by Star Cartel → Cards → Build Card Prefabs.
+    /// Draws one card procedurally from its Card Definition and <see cref="CardVisual"/>, laid out as its
+    /// <see cref="CardFace"/> says: frame, Cash Value badge, top band, name, icon or emblem, rule text, Tax tables, a
+    /// Tax Levy's ribbon and the label. The zoomed variant shows the full rule text. Holds no rules; built by Star
+    /// Cartel → Cards → Build Card Prefabs.
     /// </summary>
     public sealed class CardView : MonoBehaviour
     {
         [SerializeField] private Image frame;
+        [SerializeField] private Image face;
+        [SerializeField] private GameObject innerFrame;
         [SerializeField] private RectTransform bands;
+        [SerializeField] private RectTransform ribbon;
+        [SerializeField] private GameObject ribbonBadge;
+        [SerializeField] private Image ribbonIcon;
         [SerializeField] private GameObject cashBadge;
         [SerializeField] private Image cashBadgeFill;
         [SerializeField] private TMP_Text cashValue;
         [SerializeField] private TMP_Text displayName;
+        [SerializeField] private RectTransform body;
         [SerializeField] private Image icon;
         [SerializeField] private TMP_Text ruleText;
+        [SerializeField] private RectTransform taxTables;
         [SerializeField] private TMP_Text categoryLabel;
+
+        [Header("Layout")]
+        [SerializeField] private float scale = 1f;
+        [SerializeField] private float taxTableFontSize = 15f;
 
         [Header("Zoomed")]
         [SerializeField] private bool zoomed;
-        [SerializeField] private RectTransform taxTables;
-        [SerializeField] private float taxTableFontSize = 20f;
 
         public CardDefinition Definition { get; private set; }
 
-        /// <summary>Shows <paramref name="definition"/>; without a <paramref name="visual"/> its default content is shown.</summary>
-        public void Show(CardDefinition definition, CardVisual visual)
+        /// <summary>
+        /// Shows <paramref name="definition"/> lying at <paramref name="placement"/>; without a <paramref name="visual"/>,
+        /// or with one made for an older card layout, its default colours are shown.
+        /// </summary>
+        public void Show(CardDefinition definition, CardVisual visual, CardPlacement placement = default)
         {
             Definition = definition;
             var defaults = CardVisualDefaults.For(definition);
-            var theme = visual != null ? visual.ThemeColour : defaults.ThemeColour;
+            var current = visual != null && visual.LayoutVersion >= CardVisual.CurrentLayout;
+            var look = CardFace.For(definition, current ? visual.Colours : defaults.Colours, placement);
 
-            frame.color = theme;
-            ShowBands(CardPalette.BandColours(definition, theme));
+            frame.color = look.FrameColour;
+            face.color = look.FaceColour;
+            innerFrame.SetActive(look.InnerFrame);
+            ShowStrip(bands, look.TopBand);
+            ShowStrip(ribbon, look.Ribbon);
 
             cashBadge.SetActive(definition.CashValue > 0);
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
             cashValue.text = definition.CashValue.ToString();
 
             displayName.text = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
+            displayName.color = look.TextColour;
             ruleText.text = zoomed
                 ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
                 : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText);
-            categoryLabel.text = defaults.CategoryLabel;
+            ruleText.color = look.TextColour;
+            // The small card's Tax tables say what its rule text would: where it goes and how many Planets complete it.
+            ruleText.gameObject.SetActive(zoomed || look.TaxTables.Count == 0);
+            categoryLabel.text = look.Label;
+            categoryLabel.color = look.LabelColour;
 
             var sprite = visual != null ? visual.Icon : null;
-            icon.sprite = sprite;
-            icon.gameObject.SetActive(sprite != null);
+            var onRibbon = look.Ribbon.Count > 0;
+            ShowIcon(ribbonIcon, onRibbon ? sprite : null, look.IconColour);
+            ribbonBadge.SetActive(onRibbon && sprite != null);
+            ShowIcon(icon, onRibbon ? null : sprite, look.IconColour);
+            // The zoomed card gives its room to the full rule text, so its icons are smaller.
+            var iconSize = look.LargeIcon ? (zoomed ? 50f : 84f) : (zoomed ? 40f : 64f);
+            icon.GetComponent<LayoutElement>().preferredHeight = iconSize * scale;
 
-            if (zoomed && taxTables != null) ShowTaxTables(definition);
+            // Leave room for the ribbon and its badge at the bottom.
+            body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? 70f : 34f) * scale);
+
+            ShowTaxTables(look.TaxTables);
         }
 
-        private void ShowBands(IReadOnlyList<Color> colours)
+        private static void ShowIcon(Image image, Sprite sprite, Color colour)
         {
-            Clear(bands);
+            image.sprite = sprite;
+            image.color = colour;
+            image.gameObject.SetActive(sprite != null);
+        }
+
+        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours)
+        {
+            Clear(strip);
+            strip.gameObject.SetActive(colours.Count > 0);
             foreach (var colour in colours)
             {
                 var band = new GameObject("Band", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                band.transform.SetParent(bands, false);
-                band.GetComponent<Image>().color = colour;
+                band.transform.SetParent(strip, false);
+                var image = band.GetComponent<Image>();
+                image.color = colour;
+                image.raycastTarget = false;
                 band.GetComponent<LayoutElement>().flexibleWidth = 1f;
             }
         }
 
-        private void ShowTaxTables(CardDefinition definition)
+        /// <summary>
+        /// The Tax tables of <paramref name="systems"/> side by side. The small card writes each row as a Planet count
+        /// and its Tax, naming the systems only when there are two; the zoomed card names them and spells the rows out.
+        /// </summary>
+        private void ShowTaxTables(IReadOnlyList<StarSystemId> systems)
         {
             Clear(taxTables);
-            var systems = CardVisualDefaults.TaxTableSystems(definition);
             taxTables.gameObject.SetActive(systems.Count > 0);
 
             foreach (var id in systems)
             {
                 var system = StarSystems.Get(id);
-                var table = CreateVertical("TaxTable", taxTables, 2f);
-                CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                var table = CreateVertical("TaxTable", taxTables, 0f);
+                if (zoomed || systems.Count > 1)
+                    CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -89,8 +133,9 @@ namespace StarCartel.Presentation
                     layout.childForceExpandWidth = layout.childForceExpandHeight = false;
                     // The Complete System row stands out in the accent colour.
                     var colour = row.Complete ? CardPalette.Accent : CardPalette.Text;
-                    var planets = CreateText("Planets", line.transform, row.Planets, ruleText.font, taxTableFontSize, colour, TextAlignmentOptions.Left);
-                    planets.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+                    var planets = zoomed ? row.Planets : row.Count.ToString();
+                    var label = CreateText("Planets", line.transform, planets, ruleText.font, taxTableFontSize, colour, TextAlignmentOptions.Left);
+                    label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
                     CreateText("Tax", line.transform, row.Tax, categoryLabel.font, taxTableFontSize, colour, TextAlignmentOptions.Right);
                 }
             }

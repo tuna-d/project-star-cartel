@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: planet.cygnus
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.cygnus
+  layoutVersion: 2
   displayName: Cygnus
   themeColour: {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  topBand:
+  - {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  ribbon: []
   ruleText: 3 Planets complete Cygnus.
   fullRuleText: Place in Cygnus. 3 Planets make it a Complete System.
   icon: {fileID: 0}

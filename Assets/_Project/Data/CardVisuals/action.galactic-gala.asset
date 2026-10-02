@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: action.galactic-gala
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.galactic-gala
+  layoutVersion: 2
   displayName: Galactic Gala
-  themeColour: {r: 1, g: 0.43529412, b: 0.34901962, a: 1}
+  themeColour: {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  topBand:
+  - {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  ribbon: []
   ruleText: Every other player pays you 2 Cr.
   fullRuleText: Every other player pays you 2 Cr. Or play into your Vault as cash.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: fc57521942e8fe040b4b21085a0bb9a1, type: 3}
