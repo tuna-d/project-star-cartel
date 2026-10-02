@@ -51,6 +51,9 @@ namespace StarCartel.Tests
         private static Card OnTable(HotSeatSession session, PlayerId owner, CardDefinition definition, int skip = 0) =>
             TableCards(session, owner).Where(c => c.Definition == definition).Skip(skip).First();
 
+        private static int IdOn(HotSeatSession session, PlayerId owner, CardDefinition definition) =>
+            OnTable(session, owner, definition).InstanceId;
+
         private static IEnumerable<Card> TableCards(HotSeatSession session, PlayerId owner) =>
             session.Screen.View.Tables[owner].SelectMany(g => g.Cards);
 
@@ -111,6 +114,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual("Steal Player 2's Orion Planet", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
+            StringAssert.Contains("Click a target to change or clear it, then confirm or cancel", screen.Prompt);
             CollectionAssert.AreEqual(new[] { OnTable(session, P1, Orion).InstanceId }, screen.TargetedCards);
             CollectionAssert.AreEqual(new[] { OnTable(session, P2, Lyra).InstanceId }, screen.HighlightedCards,
                 "The other Planet can still be clicked instead.");
@@ -374,46 +378,44 @@ namespace StarCartel.Tests
         public void TheTakenAndTheGivenPlanet_CanEachBeSwitchedOnTheirOwn()
         {
             var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
-            int Id(PlayerId owner, CardDefinition card) => OnTable(session, owner, card).InstanceId;
             Play(session, PlanetSwap, "Swap Planets");
-            session.ClickCard(Id(P1, Lyra));
-            session.ClickCard(Id(P0, Phoenix));
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
             Assert.AreEqual("Swap your Phoenix Planet for Player 2's Lyra Planet", session.Screen.Confirmation);
-            CollectionAssert.AreEquivalent(new[] { Id(P1, Lyra), Id(P0, Phoenix) }, session.Screen.TargetedCards);
-            CollectionAssert.AreEquivalent(new[] { Id(P2, Andromeda), Id(P0, Orion) }, session.Screen.HighlightedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P1, Lyra), IdOn(session, P0, Phoenix) }, session.Screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P2, Andromeda), IdOn(session, P0, Orion) }, session.Screen.HighlightedCards);
 
-            session.ClickCard(Id(P2, Andromeda));
+            session.ClickCard(IdOn(session, P2, Andromeda));
             Assert.AreEqual("Swap your Phoenix Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
 
-            session.ClickCard(Id(P0, Orion));
+            session.ClickCard(IdOn(session, P0, Orion));
             Assert.AreEqual("Swap your Orion Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
 
             session.Confirm();
             session.PlaybackFinished();
             var action = ((ShieldDecision)session.Screen.View.PendingDecision).Action;
             Assert.AreEqual(P2, action.Target);
-            Assert.AreEqual(Id(P2, Andromeda), action.Planet.InstanceId);
-            Assert.AreEqual(Id(P0, Orion), action.GivenPlanet.InstanceId);
+            Assert.AreEqual(IdOn(session, P2, Andromeda), action.Planet.InstanceId);
+            Assert.AreEqual(IdOn(session, P0, Orion), action.GivenPlanet.InstanceId);
         }
 
         [Test]
         public void ClearingTheTakenPlanet_KeepsTheGivenOne()
         {
             var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
-            int Id(PlayerId owner, CardDefinition card) => OnTable(session, owner, card).InstanceId;
             Play(session, PlanetSwap, "Swap Planets");
-            session.ClickCard(Id(P1, Lyra));
-            session.ClickCard(Id(P0, Phoenix));
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
 
-            session.ClickCard(Id(P1, Lyra));
+            session.ClickCard(IdOn(session, P1, Lyra));
 
             var screen = session.Screen;
             Assert.IsNull(screen.Confirmation);
             Assert.AreEqual("Choose a Planet to take", screen.TargetText);
-            CollectionAssert.AreEqual(new[] { Id(P0, Phoenix) }, screen.TargetedCards);
-            CollectionAssert.AreEquivalent(new[] { Id(P1, Lyra), Id(P2, Andromeda), Id(P0, Orion) }, screen.HighlightedCards);
+            CollectionAssert.AreEqual(new[] { IdOn(session, P0, Phoenix) }, screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P1, Lyra), IdOn(session, P2, Andromeda), IdOn(session, P0, Orion) }, screen.HighlightedCards);
 
-            session.ClickCard(Id(P2, Andromeda));
+            session.ClickCard(IdOn(session, P2, Andromeda));
             Assert.AreEqual("Swap your Phoenix Planet for Player 3's Andromeda Planet", session.Screen.Confirmation);
         }
 
@@ -421,20 +423,19 @@ namespace StarCartel.Tests
         public void ClearingTheGivenPlanet_KeepsTheTakenOne()
         {
             var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra }, new[] { Andromeda }, PlanetSwap);
-            int Id(PlayerId owner, CardDefinition card) => OnTable(session, owner, card).InstanceId;
             Play(session, PlanetSwap, "Swap Planets");
-            session.ClickCard(Id(P1, Lyra));
-            session.ClickCard(Id(P0, Phoenix));
+            session.ClickCard(IdOn(session, P1, Lyra));
+            session.ClickCard(IdOn(session, P0, Phoenix));
 
-            session.ClickCard(Id(P0, Phoenix));
+            session.ClickCard(IdOn(session, P0, Phoenix));
 
             var screen = session.Screen;
             Assert.IsNull(screen.Confirmation);
             Assert.AreEqual("Choose one of your Planets to give", screen.TargetText);
-            CollectionAssert.AreEqual(new[] { Id(P1, Lyra) }, screen.TargetedCards);
-            CollectionAssert.AreEquivalent(new[] { Id(P2, Andromeda), Id(P0, Phoenix), Id(P0, Orion) }, screen.HighlightedCards);
+            CollectionAssert.AreEqual(new[] { IdOn(session, P1, Lyra) }, screen.TargetedCards);
+            CollectionAssert.AreEquivalent(new[] { IdOn(session, P2, Andromeda), IdOn(session, P0, Phoenix), IdOn(session, P0, Orion) }, screen.HighlightedCards);
 
-            session.ClickCard(Id(P0, Orion));
+            session.ClickCard(IdOn(session, P0, Orion));
             Assert.AreEqual("Swap your Orion Planet for Player 2's Lyra Planet", session.Screen.Confirmation);
         }
 

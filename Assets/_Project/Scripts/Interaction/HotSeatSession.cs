@@ -688,18 +688,18 @@ namespace StarCartel.Interaction
             }
             if (targets.Any(t => t.Cards.Count > 0))
             {
-                _picks = new int?[Steps(targets)];
+                _picks = new int?[StepCount(targets)];
                 PickSingleChoices(0);
-                AfterPick();
+                ConfirmOnceAllPicked();
             }
             else if (targets.Count == 1) Pick(targets[0]);
         }
 
         /// <summary>How many targets one after another a play whose targets are cards picks: two for a Planet Swap, one otherwise.</summary>
-        private static int Steps(IReadOnlyList<Target> targets)
+        private static int StepCount(IReadOnlyList<Target> targets)
         {
-            var then = targets.Where(t => t.Then != null).SelectMany(t => t.Then).ToArray();
-            return 1 + (then.Length > 0 ? Steps(then) : 0);
+            var next = targets.Where(t => t.Then != null).SelectMany(t => t.Then).ToArray();
+            return 1 + (next.Length > 0 ? StepCount(next) : 0);
         }
 
         /// <summary>
@@ -728,7 +728,7 @@ namespace StarCartel.Interaction
         /// Whether the cards of <paramref name="step"/> can be clicked: every step before it has a target picked, or it
         /// has one of its own to switch or clear.
         /// </summary>
-        private bool IsOpen(int step) => _picks[step] != null || _picks.Take(step).All(p => p != null);
+        private bool IsClickable(int step) => _picks[step] != null || _picks.Take(step).All(p => p != null);
 
         /// <summary>
         /// The player clicks a card of a target of the play being made: the target is unpicked when it was the one
@@ -738,7 +738,7 @@ namespace StarCartel.Interaction
         {
             for (var step = 0; step < _picks.Length; step++)
             {
-                if (!IsOpen(step)) continue;
+                if (!IsClickable(step)) continue;
                 var target = CardTargetsAt(step).FirstOrDefault(t => t.Cards.Contains(cardId));
                 if (target == null) continue;
                 var unpicked = PickedAt(step) == target;
@@ -746,7 +746,7 @@ namespace StarCartel.Interaction
                 for (var later = step + 1; later < _picks.Length; later++)
                     if (_picks[later] != null && PickedAt(later) == null) _picks[later] = null;
                 if (!unpicked) PickSingleChoices(step + 1);
-                AfterPick();
+                ConfirmOnceAllPicked();
                 Refresh();
                 return;
             }
@@ -768,7 +768,7 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>A play whose targets are cards waits to be confirmed once every step has a target picked, and goes back to choosing otherwise.</summary>
-        private void AfterPick()
+        private void ConfirmOnceAllPicked()
         {
             var complete = _picks.All(p => p != null);
             _toConfirm = complete ? PickedAt(_picks.Length - 1) : null;
@@ -788,7 +788,7 @@ namespace StarCartel.Interaction
             get
             {
                 if (_picks.Length == 0) return _step == Step.ChoosingTarget ? _targets.SelectMany(t => t.Cards).ToArray() : NoTargetCards;
-                return Enumerable.Range(0, _picks.Length).Where(IsOpen).SelectMany(CardTargetsAt).SelectMany(t => t.Cards)
+                return Enumerable.Range(0, _picks.Length).Where(IsClickable).SelectMany(CardTargetsAt).SelectMany(t => t.Cards)
                     .Except(TargetedCards).ToArray();
             }
         }
@@ -1020,6 +1020,8 @@ namespace StarCartel.Interaction
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
                 case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
                     return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
+                case Step.Confirming when _picks.Length > 0:
+                    return $"{name}: {Confirmation(view)}? Click a target to change or clear it, then confirm or cancel.";
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
             return Prompts.For(view, _names);
