@@ -16,7 +16,7 @@ namespace StarCartel.EditorTools
         public const string ScenePath = "Assets/_Project/Scenes/Game.unity";
 
         private const float Margin = 24f;
-        private const float VaultWidth = 420f;
+        private const float VaultWidth = 180f;
 
         [MenuItem("Star Cartel/Build Game Scene", priority = 20)]
         public static void Build()
@@ -43,30 +43,45 @@ namespace StarCartel.EditorTools
             var middle = TopStretch(Ui.Panel("Middle", canvas, CardPalette.Surface, rounded).rectTransform, Margin, 238f, Margin, 96f);
             var piles = Ui.Text("Piles", middle, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left);
             Ui.Place(piles.rectTransform, 24f, 16f, 200f, 64f);
+            // The turn title and the plays pips share the top row up to the notifications; the title shrinks for a long
+            // name and the pips follow it. The prompt has the row below to itself.
             var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
             turn.fontStyle = FontStyles.UpperCase;
-            Ui.Place(turn.rectTransform, 240f, 12f, 440f, 40f);
-            var plays = Ui.Text("Plays", middle, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
-            Ui.Place(plays.rectTransform, 240f, 54f, 200f, 30f);
+            turn.enableAutoSizing = true;
+            turn.fontSizeMin = 16f;
+            turn.fontSizeMax = 28f;
+            turn.overflowMode = TextOverflowModes.Ellipsis;
+            Ui.Place(turn.rectTransform, 240f, 12f, 450f, 40f);
+            var plays = Ui.Rect("Plays", turn.rectTransform);
+            plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
+            plays.pivot = new Vector2(0f, 0.5f);
+            plays.anchoredPosition = new Vector2(12f, 0f);
+            plays.sizeDelta = new Vector2(66f, 18f);
             var prompt = Ui.Text("Prompt", middle, body, 22f, CardPalette.Text, TextAlignmentOptions.Left);
-            TopStretch(prompt.rectTransform, 440f, 54f, 300f, 30f);
+            prompt.enableAutoSizing = true;
+            prompt.fontSizeMin = 16f;
+            prompt.fontSizeMax = 22f;
+            prompt.overflowMode = TextOverflowModes.Ellipsis;
+            TopStretch(prompt.rectTransform, 240f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
             TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
             var strip = BuildNotificationStrip(middle, body, bold);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
+            // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
             var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
             var vault = Ui.Rect("Vault", canvas);
-            vault.anchorMin = vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
-            vault.anchoredPosition = new Vector2(-Margin, -346f);
-            vault.sizeDelta = new Vector2(VaultWidth, 360f);
+            vault.anchorMin = new Vector2(1f, 0f);
+            vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
+            vault.offsetMin = new Vector2(-Margin - VaultWidth, 12f);
+            vault.offsetMax = new Vector2(-Margin, -346f);
 
             var hand = Ui.Rect("Hand", canvas);
             hand.anchorMin = new Vector2(0f, 0f);
             hand.anchorMax = new Vector2(1f, 0f);
             hand.pivot = new Vector2(0.5f, 0f);
             hand.offsetMin = new Vector2(Margin, 12f);
-            hand.offsetMax = new Vector2(-Margin, 12f + 330f);
+            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 12f + 330f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen. None of them catches clicks itself.
@@ -92,7 +107,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("vaultArea").objectReferenceValue = vault;
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
-            r.FindProperty("playsText").objectReferenceValue = plays;
+            r.FindProperty("playsArea").objectReferenceValue = plays;
             r.FindProperty("pilesText").objectReferenceValue = piles;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;

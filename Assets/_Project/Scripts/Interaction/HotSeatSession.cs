@@ -52,6 +52,7 @@ namespace StarCartel.Interaction
         private static readonly Target[] NoTargets = new Target[0];
         private static readonly MenuEntry[] NoEntries = new MenuEntry[0];
         private static readonly Card[] NoHandCards = new Card[0];
+        private static readonly Card[] NoVaultCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
         private static readonly int?[] NoPicks = new int?[0];
 
@@ -844,6 +845,7 @@ namespace StarCartel.Interaction
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
+                hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
