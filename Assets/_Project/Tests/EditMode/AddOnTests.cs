@@ -373,6 +373,8 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, AddOn(game, SpaceStation, StarSystemId.Lyra));
             var station = Group(game, StarSystemId.Lyra).SpaceStation;
             var dual = Group(game, StarSystemId.Lyra).Cards.Single(c => c.Definition == CygnusLyra);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
 
             var events = GameAssert.Accepted(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Cygnus)).Events;
 

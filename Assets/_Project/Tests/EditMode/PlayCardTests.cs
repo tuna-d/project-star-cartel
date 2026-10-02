@@ -249,6 +249,8 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Lyra));
             GameAssert.Accepted(game, new PlacePlanet(P0, second.InstanceId, StarSystemId.Lyra));
             Assert.AreEqual(2, game.ViewFor(P0).Tables[P0].Count);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
 
             GameAssert.Accepted(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
 
