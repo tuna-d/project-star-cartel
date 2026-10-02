@@ -31,11 +31,15 @@ A wildcard Planet that can be placed in either of the two Star Systems printed o
 _Avoid_: Multi-System Colony, two-color wild
 
 **Rogue Planet**:
-A wildcard Planet that can be placed in any Star System.
-_Avoid_: Independent Fleet, multi-color wild
+A wildcard Planet that can be placed in any Star System, or on the table outside every Star System as an Unassigned Rogue Planet. It is never taken on its own (not by Spy Satellite, Planet Swap or payment), only together with its Complete System by System Invasion; one taken that way stops being a wildcard and stays in that Star System for good, even alone.
+_Avoid_: Independent Fleet, multi-color wild, joker
+
+**Unassigned Rogue Planet**:
+A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet placed with them assigns them to its Star System, and any beyond that system's size stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
+_Avoid_: Colourless planet, blank wild
 
 **Wildcard Planet**:
-A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn without using a play.
+A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn, and each move uses a play.
 _Avoid_: Wild, wild property
 
 **Table**:
@@ -107,7 +111,7 @@ An action that cancels an action played against you; it can itself be cancelled 
 _Avoid_: Just Say No, Shields Down
 
 **Shield Chain**:
-The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. An action against every opponent gets a separate chain for each target.
+The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. A Raise Shields played on your own turn uses a play, so without plays left you cannot restore your action. An action against every opponent gets a separate chain for each target.
 _Avoid_: Just Say No chain, counter-chain
 
 **Warp Jump**:
