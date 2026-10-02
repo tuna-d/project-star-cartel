@@ -11,7 +11,8 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
-    /// piles in the middle, the viewer's Table and Vault above their hand along the bottom, and over them the inspected
+    /// piles in the middle, the viewer's Table above their hand along the bottom and their Vault as one stack down the
+    /// right edge beside both, and over them the inspected
     /// opponent's Table enlarged or the discard pile's cards, the selected card enlarged beside its play menu and the
     /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding, paying or placing
     /// received Planets, or the shield prompt, or once the game is over the winner screen; or, instead of all that, the
@@ -62,6 +63,9 @@ namespace StarCartel.Presentation
         /// <summary>Where an opponent's open hand starts in their panel, as a share of its width.</summary>
         private const float OpenHandLeft = 0.6f;
 
+        /// <summary>How far each card of the Vault lies below the one before, at most: enough to show its value and name.</summary>
+        private const float VaultCardStep = 48f;
+
         /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
         private const float LowBarBottom = 140f;
 
@@ -83,7 +87,8 @@ namespace StarCartel.Presentation
 
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
-        [SerializeField] private TMP_Text playsText;
+        [Tooltip("The pips of the plays this turn, a child of the turn title that follows its right edge.")]
+        [SerializeField] private RectTransform playsArea;
         [SerializeField] private TMP_Text pilesText;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -146,6 +151,9 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
         private PlayerId _viewer;
 
+        /// <summary>The width the scene gives the turn title, which it shares with the plays pips.</summary>
+        private float _turnRowWidth;
+
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
@@ -169,7 +177,7 @@ namespace StarCartel.Presentation
             ShowMiddle(screen, view);
             ShowOpponents(screen, view);
             ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
-            ShowVault(screen, view, screen.Viewer);
+            ShowVault(screen, view);
             ShowHand(screen, view);
             ShowOverlay(screen);
         }
@@ -223,12 +231,37 @@ namespace StarCartel.Presentation
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
-            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
-            playsText.text = $"Plays left {view.PlaysLeft}";
+            ShowTurn(screen, view);
             pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             endTurnButton.interactable = screen.CanEndTurn;
+        }
+
+        /// <summary>
+        /// The turn title, as wide as its text but leaving room for the plays pips beside it, shrinking a long name to
+        /// fit; then a pip per play this turn, filled for each the active player used.
+        /// </summary>
+        private void ShowTurn(ScreenModel screen, PlayerView view)
+        {
+            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
+            var title = turnText.rectTransform;
+            var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
+            title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
+
+            Ui.Clear(playsArea);
+            var pip = playsArea.sizeDelta.y;
+            var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
+            for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
+                Pip(playsArea, p < view.PlaysThisTurn, p * (pip + gap), 0f, pip);
+        }
+
+        /// <summary>A play's pip: filled in the accent colour when used, hollow when left.</summary>
+        private void Pip(Transform parent, bool used, float x, float y, float size)
+        {
+            var dot = Ui.Panel(used ? "Used" : "Left", parent, used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
+            if (!used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
+            Ui.Place(dot.rectTransform, x, y, size, size);
         }
 
         /// <summary>
@@ -307,11 +340,7 @@ namespace StarCartel.Presentation
             }
             if (table.PlaysUsed is int used)
                 for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
-                {
-                    var dot = Ui.Panel(p < used ? "Used" : "Left", panel, p < used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
-                    if (p >= used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
-                    Ui.Place(dot.rectTransform, x + p * (pip + 4f), 17f, pip, pip);
-                }
+                    Pip(panel, p < used, x + p * (pip + 4f), 17f, pip);
 
             var stats = Ui.Text("Stats", panel, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                 $"Hand {table.HandSize}  Vault {Crystals.Format(table.VaultTotal)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
@@ -606,6 +635,7 @@ namespace StarCartel.Presentation
         /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
         private void Awake()
         {
+            _turnRowWidth = turnText.rectTransform.sizeDelta.x;
             pilesText.raycastTarget = true;
             var button = pilesText.gameObject.AddComponent<Button>();
             button.targetGraphic = pilesText;
@@ -658,30 +688,39 @@ namespace StarCartel.Presentation
             return new Vector2(corner.x - overlayArea.rect.xMin, overlayArea.rect.yMax - corner.y);
         }
 
-        private void ShowVault(ScreenModel screen, PlayerView view, PlayerId owner)
+        /// <summary>
+        /// The viewer's Vault as one stack in the screen's order, from the highest Cash Value: each card lies over the
+        /// one before it and shows its top strip, its value and name, as far as the stack fits; the total heads it in Crystal gold.
+        /// </summary>
+        private void ShowVault(ScreenModel screen, PlayerView view)
         {
             Ui.Clear(vaultArea);
             var panel = Ui.Panel("Background", vaultArea, CardPalette.Surface, roundedSprite);
             Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
-            AreaLabel(vaultArea, $"VAULT  {Crystals.Format(view.VaultValue(owner))}");
+            var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
+            AreaLabel(vaultArea, $"VAULT  <color=#{gold}>{Crystals.Format(view.VaultValue(screen.Viewer))}</color>");
 
-            var cards = view.Vaults[owner];
+            var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
-            var room = vaultArea.rect.width - 32f - cardWidth;
-            var step = cards.Count > 1 ? Mathf.Min(cardWidth + 8f, room / (cards.Count - 1)) : 0f;
+            var room = vaultArea.rect.height - 44f - 12f - CardHeight * TableCardScale;
+            var step = cards.Count > 1 ? Mathf.Min(VaultCardStep, room / (cards.Count - 1)) : 0f;
             for (var c = 0; c < cards.Count; c++)
             {
-                var card = AddCard(vaultArea, cards[c], 16f + c * step, 44f, TableCardScale, ClickFor(screen, cards[c]));
+                var card = AddCard(vaultArea, cards[c], (vaultArea.rect.width - cardWidth) / 2f, 44f + c * step, TableCardScale,
+                    ClickFor(screen, cards[c]));
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
         }
 
-        /// <summary>While paying, tags a card of the Vault or Table chosen to pay with, and dims one that cannot pay (a Rogue Planet).</summary>
+        /// <summary>
+        /// While paying, tags a card of the Vault or Table chosen to pay with, in its top strip, which shows even under
+        /// the next card of a stack, and dims one that cannot pay (a Rogue Planet).
+        /// </summary>
         private void MarkForPayment(ScreenModel screen, CardView view, Card card)
         {
             if (screen.Panel != DecisionPanel.Payment) return;
-            if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY");
+            if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY", inTopStrip: true);
             else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
         }
 
@@ -715,10 +754,12 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>
-        private void Tag(Transform card, string text)
+        /// <param name="inTopStrip">Whether the tag goes over the colour bands, beside the Cash Value, rather than across the middle.</param>
+        private void Tag(Transform card, string text, bool inTopStrip = false)
         {
             var tag = Ui.Panel("Tag", card, CardPalette.Action, roundedSprite);
-            Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
+            if (inTopStrip) Ui.Place(tag.rectTransform, 56f, 6f, CardWidth - 66f, 40f);
+            else Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
             var label = Ui.Text("Label", tag.transform, headingFont, 22f, CardPalette.Background, TextAlignmentOptions.Center, text);
             Ui.Stretch(label.rectTransform);
         }

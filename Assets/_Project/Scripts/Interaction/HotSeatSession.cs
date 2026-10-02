@@ -844,6 +844,7 @@ namespace StarCartel.Interaction
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
+                hidden ? NoHandCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
