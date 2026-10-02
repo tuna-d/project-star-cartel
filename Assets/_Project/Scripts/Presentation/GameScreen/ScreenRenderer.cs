@@ -154,6 +154,9 @@ namespace StarCartel.Presentation
         /// <summary>The width the scene gives the turn title, which it shares with the plays pips.</summary>
         private float _turnRowWidth;
 
+        /// <summary>Where the scene ends the prompt's row, as the prompt's right offset, without a rejection beside it.</summary>
+        private float _promptRight;
+
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
@@ -235,6 +238,11 @@ namespace StarCartel.Presentation
             pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
+            // The prompt shares its row with a rejection, right-aligned at its end, and stops short of it.
+            var rejectionWidth = screen.Rejection == null ? 0f
+                : Mathf.Min(rejectionText.GetPreferredValues(screen.Rejection).x, rejectionText.rectTransform.rect.width) + Gap;
+            var prompt = promptText.rectTransform;
+            prompt.offsetMax = new Vector2(_promptRight - rejectionWidth, prompt.offsetMax.y);
             endTurnButton.interactable = screen.CanEndTurn;
         }
 
@@ -252,16 +260,18 @@ namespace StarCartel.Presentation
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
-            for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
-                Pip(playsArea, p < view.PlaysThisTurn, p * (pip + gap), 0f, pip);
+            Pips(playsArea, view.PlaysThisTurn, 0f, 0f, pip, gap);
         }
 
-        /// <summary>A play's pip: filled in the accent colour when used, hollow when left.</summary>
-        private void Pip(Transform parent, bool used, float x, float y, float size)
+        /// <summary>A row of pips, one per play this turn: filled in the accent colour for each of the <paramref name="used"/>, hollow for each left.</summary>
+        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
         {
-            var dot = Ui.Panel(used ? "Used" : "Left", parent, used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
-            if (!used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
-            Ui.Place(dot.rectTransform, x, y, size, size);
+            for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
+            {
+                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
+                if (p >= used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
+                Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
+            }
         }
 
         /// <summary>
@@ -338,9 +348,7 @@ namespace StarCartel.Presentation
                 Ui.Stretch(label.rectTransform);
                 x += nextWidth + 10f;
             }
-            if (table.PlaysUsed is int used)
-                for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
-                    Pip(panel, p < used, x + p * (pip + 4f), 17f, pip);
+            if (table.PlaysUsed is int used) Pips(panel, used, x, 17f, pip, 4f);
 
             var stats = Ui.Text("Stats", panel, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                 $"Hand {table.HandSize}  Vault {Crystals.Format(table.VaultTotal)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
@@ -636,6 +644,7 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _turnRowWidth = turnText.rectTransform.sizeDelta.x;
+            _promptRight = promptText.rectTransform.offsetMax.x;
             pilesText.raycastTarget = true;
             var button = pilesText.gameObject.AddComponent<Button>();
             button.targetGraphic = pilesText;
