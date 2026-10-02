@@ -35,6 +35,9 @@ namespace StarCartel.GameCore
         /// </summary>
         public int PlaysThisTurn { get; }
 
+        /// <summary>The player whose turn comes after the <see cref="ActivePlayer"/>'s; null once the game is over.</summary>
+        public PlayerId? NextPlayer => Outcome != null ? (PlayerId?)null : new PlayerId((ActivePlayer.Index + 1) % Tables.Count);
+
         /// <summary>Plays the active player has left this turn.</summary>
         public int PlaysLeft => CoreInfo.MaxPlaysPerTurn - PlaysThisTurn;
 

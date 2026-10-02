@@ -48,6 +48,7 @@ namespace StarCartel.Interaction
         private static readonly PlayOption[] NoOptions = new PlayOption[0];
         private static readonly StarSystemId[] NoSystems = new StarSystemId[0];
         private static readonly PlayerId[] NoPlayers = new PlayerId[0];
+        private static readonly OpponentTable[] NoOpponents = new OpponentTable[0];
         private static readonly Target[] NoTargets = new Target[0];
         private static readonly MenuEntry[] NoEntries = new MenuEntry[0];
         private static readonly Card[] NoHandCards = new Card[0];
@@ -842,6 +843,7 @@ namespace StarCartel.Interaction
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
+                hidden ? NoOpponents : OpponentTables(view),
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
@@ -873,6 +875,25 @@ namespace StarCartel.Interaction
                 waitingOnAI != null && !hidden && !playing,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
+        }
+
+        /// <summary>
+        /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
+        /// </summary>
+        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view)
+        {
+            var count = view.Tables.Count;
+            return Enumerable.Range(1, count - 1)
+                .Select(i => new PlayerId((view.Viewer.Index + i) % count))
+                .Select(player => new OpponentTable(player,
+                    view.Tables[player].Select(g => new TableGroup(g, view.Tax(player, g.System))).ToArray(),
+                    view.UnassignedRoguePlanets[player],
+                    view.OpponentHandSizes[player],
+                    view.VaultValue(player),
+                    view.CountedCompleteSystems(player).Count,
+                    player == view.ActivePlayer ? view.PlaysThisTurn : (int?)null,
+                    player == view.NextPlayer))
+                .ToArray();
         }
 
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>

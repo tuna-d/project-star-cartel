@@ -108,6 +108,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APaymentOfNothing_ByAPlayerHoldingOnlyRoguePlanets_SaysWhy()
+        {
+            Assert.AreEqual("Grace had nothing to pay Ada with: Rogue Planets can't be used to pay.",
+                Describe(new PaymentMade(P1, P0, new Card[0], heldOnlyRoguePlanets: true)));
+        }
+
+        [Test]
         public void ShieldChains_TellWhoIsRaisingShieldsAgainstWhat()
         {
             var bounty = TargetedAction.Demand(P0, P1, C(Bounty), 5);

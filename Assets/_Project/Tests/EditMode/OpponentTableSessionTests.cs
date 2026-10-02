@@ -1,0 +1,113 @@
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// The opponents' Tables as the <see cref="HotSeatSession"/>'s Screen Model describes them: in turn order from the
+    /// viewer, with their Planet Groups, Unassigned Rogue Planets, hand size, Vault total, Complete Systems, the plays the
+    /// active player used and who plays next.
+    /// </summary>
+    public class OpponentTableSessionTests
+    {
+        private const SeatKind Human = SeatKind.HumanPlayer;
+        private const SeatKind AI = SeatKind.AIPlayer;
+
+        private static readonly PlayerId P3 = new PlayerId(3);
+
+        private static void Play(Game game, PlayerId player, CardDefinition definition, StarSystemId? system = null)
+        {
+            var card = InHand(game, player, definition);
+            if (definition.IsPlanet) GameAssert.Accepted(game, new PlacePlanet(player, card.InstanceId, system));
+            else GameAssert.Accepted(game, new PlayToVault(player, card.InstanceId));
+        }
+
+        [Test]
+        public void TheOpponents_AreListedInTurnOrderFromTheViewer_TheNextPlayerMarked()
+        {
+            var session = HotSeatSession.Start(GameWhere(new CardDefinition[0], new CardDefinition[0], new CardDefinition[0], new CardDefinition[0]),
+                openHands: true);
+
+            var opponents = session.Screen.Opponents;
+
+            CollectionAssert.AreEqual(new[] { P1, P2, P3 }, opponents.Select(o => o.Player));
+            CollectionAssert.AreEqual(new[] { true, false, false }, opponents.Select(o => o.IsNext));
+            // The active player is the viewer, so no panel shows plays used.
+            Assert.IsTrue(opponents.All(o => o.PlaysUsed == null));
+        }
+
+        [Test]
+        public void AnOpponentTable_HoldsTheirPlanetGroups_UnassignedRoguePlanets_HandSize_VaultTotal_AndCompleteSystems()
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, Money3, Rogue, Draco });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Money3);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            // P0 banks two cards, so their hand is down to seven again.
+            foreach (var card in game.ViewFor(P0).Hand.Take(2).ToList()) GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Rogue);
+            Play(game, P1, Draco, StarSystemId.Draco);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            var view = session.Screen.View;
+            var table = session.Screen.Opponents.Single();
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(P1, table.Player);
+            CollectionAssert.AreEqual(view.Tables[P1], table.Groups.Select(g => g.Group));
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco }, table.Groups.Select(g => g.Group.System));
+            CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, table.Groups.Select(g => g.Tax));
+            CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], table.UnassignedRoguePlanets);
+            Assert.AreEqual(Rogue, table.UnassignedRoguePlanets.Single().Definition);
+            Assert.AreEqual(view.OpponentHandSizes[P1], table.HandSize);
+            Assert.AreEqual(3, table.VaultTotal);
+            Assert.AreEqual(1, table.CompleteSystems);
+        }
+
+        [Test]
+        public void TheActiveOpponentsTable_ShowsThePlaysTheyUsed_AndThePlayerAfterThemIsNext()
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Money3 }, new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Money3);
+            var session = HotSeatSession.Start(game, seats: new[] { Human, AI, AI });
+
+            var opponents = session.Screen.Opponents;
+
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
+            CollectionAssert.AreEqual(new int?[] { 1, null }, opponents.Select(o => o.PlaysUsed));
+            CollectionAssert.AreEqual(new[] { false, true }, opponents.Select(o => o.IsNext));
+        }
+
+        [Test]
+        public void WhenTheViewerPlaysNext_NoOpponentIsMarked()
+        {
+            var game = GameWhere(new CardDefinition[0], new CardDefinition[0], new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, seats: new[] { Human, AI, AI });
+
+            var opponents = session.Screen.Opponents;
+
+            CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
+            CollectionAssert.AreEqual(new[] { false, false }, opponents.Select(o => o.IsNext));
+            CollectionAssert.AreEqual(new int?[] { null, 0 }, opponents.Select(o => o.PlaysUsed));
+        }
+
+        [Test]
+        public void WhileTheHandoffScreenHidesTheGame_NoOpponentTableIsShown()
+        {
+            var session = HotSeatSession.Start(3, 7UL);
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.IsEmpty(session.Screen.Opponents);
+        }
+    }
+}
