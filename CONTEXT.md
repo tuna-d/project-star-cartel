@@ -173,7 +173,7 @@ A setting, on by default: a Human Player's turn ends on its own once ending it i
 _Avoid_: Auto pass, auto skip
 
 **AI speed**:
-A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause. The speed-up key still makes an AI Player move at once and plays their cards faster.
+A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
 
 ## Hot-seat play

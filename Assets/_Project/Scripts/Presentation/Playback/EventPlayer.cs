@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -40,6 +39,12 @@ namespace StarCartel.Presentation
         /// <summary>The share of the AI step delay a card an AI Player played stays highlighted where it lands.</summary>
         private const float AIPlayHoldShare = 0.5f;
 
+        /// <summary>
+        /// The scale a card an AI Player played stays at where no drawn card waits for it, as on the discard pile:
+        /// large enough to read before it shrinks away.
+        /// </summary>
+        private const float HeldScale = 0.6f;
+
         private static readonly Card[] NoCards = new Card[0];
 
         [SerializeField] private ScreenRenderer screenRenderer;
@@ -55,7 +60,7 @@ namespace StarCartel.Presentation
         private readonly HashSet<int> _received = new HashSet<int>();
         private PlayerId _viewer;
         private IReadOnlyList<string> _names;
-        private IReadOnlyList<Difficulty?> _difficulties;
+        private ScreenModel _screen;
         private float _aiPlayHold;
         private IReadOnlyList<GameEvent> _events;
         private int _next;
@@ -72,7 +77,7 @@ namespace StarCartel.Presentation
             if (IsPlaying) throw new InvalidOperationException("Events are already playing.");
             _viewer = screen.Viewer;
             _names = screen.PlayerNames;
-            _difficulties = screen.Difficulties;
+            _screen = screen;
             _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _events = screen.EventsToPlay;
             _next = 0;
@@ -208,7 +213,7 @@ namespace StarCartel.Presentation
         /// an AI Player's stays there highlighted for a while before it settles in or fades away.
         /// </summary>
         private IEnumerator Played(PlayerId player, Card card, RectTransform to) =>
-            Fly(card, screenRenderer.HandOf(player), to, _difficulties[player.Index] != null ? _aiPlayHold : 0f);
+            Fly(card, screenRenderer.HandOf(player), to, _screen.DifficultyOf(player) != null ? _aiPlayHold : 0f);
 
         /// <summary>
         /// A copy of <paramref name="card"/> flying from <paramref name="from"/> onto the card itself when it is drawn
@@ -219,7 +224,9 @@ namespace StarCartel.Presentation
         {
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             ghost.gameObject.SetActive(false);
-            return Flight(ghost, from, Target(card, to), () => Reveal(card.InstanceId), hold);
+            var landing = Target(card, to);
+            if (hold > 0f && landing.Fades) landing = new Landing(landing.Position, HeldScale, true);
+            return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold);
         }
 
         private IEnumerator FlyBack(RectTransform from, RectTransform to)

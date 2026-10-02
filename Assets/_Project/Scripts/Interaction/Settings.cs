@@ -51,7 +51,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Seconds an AI Player waits before each step at <see cref="AISpeed"/>, once the events before it have played:
-        /// at Normal twice v0.3's 0.6 seconds.
+        /// 1.2 at Normal, long enough to follow their moves.
         /// </summary>
         public float AIStepDelay => StepDelayOf(AISpeed);
 
@@ -105,6 +105,7 @@ namespace StarCartel.Interaction
             {
                 case AISpeed.Slow: return 2f;
                 case AISpeed.Fast: return 0.5f;
+                case AISpeed.Normal:
                 default: return 1.2f;
             }
         }

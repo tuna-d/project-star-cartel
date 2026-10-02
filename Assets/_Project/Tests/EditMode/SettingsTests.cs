@@ -100,6 +100,8 @@ namespace StarCartel.Tests
             Assert.Greater(slow, normal);
             Assert.Greater(normal, fast);
             Assert.Greater(fast, 0f, "Even at Fast an AI Player's move can be followed.");
+            Assert.AreEqual(2f, slow, 0.001f);
+            Assert.AreEqual(0.5f, fast, 0.001f);
         }
 
         [Test]

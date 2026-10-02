@@ -26,6 +26,9 @@ namespace StarCartel.Presentation
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
         private const float TableCardScale = 0.5f;
+
+        /// <summary>The width of the outline on a card an AI Player played, as it shows: that of a selected Table card.</summary>
+        private const float PlayedOutlineWidth = 8f * TableCardScale;
         private const float ChipWidth = 176f;
         private const float ChipHeight = 56f;
         private const float Gap = 12f;
@@ -836,11 +839,11 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Outlines the flying copy of a card an AI Player played as it stays where it landed; the outline is as wide on
-        /// screen at the copy's <paramref name="scale"/> as a selected card's.
+        /// Outlines the flying copy of a card an AI Player played as it stays where it landed, drawn at
+        /// <paramref name="scale"/>: <see cref="PlayedOutlineWidth"/> wide whatever the scale.
         /// </summary>
         public void HighlightPlayed(GameObject ghost, float scale) =>
-            Highlight(ghost, 8f / Mathf.Max(scale, 0.1f), CardPalette.Accent);
+            Highlight(ghost, PlayedOutlineWidth / Mathf.Max(scale, 0.1f), CardPalette.Accent);
 
         /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
         public RectTransform CreateCardBack(Transform parent)
