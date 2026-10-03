@@ -10,7 +10,7 @@ namespace StarCartel.EditorTools
     /// <summary>
     /// Orbitron + Rajdhani icin TextMeshPro font asset'lerini olusturur (oyun dili Ingilizce).
     /// Proje acilinca asset'ler yoksa bir kez otomatik calisir; menuden de calistirilabilir:
-    /// Star Cartel -> Font Asset'lerini Olustur. Var olan asset'lere dokunmaz.
+    /// Star Cartel -> Font Asset'lerini Olustur. Var olan asset'leri yeniden uretmez, sadece ayarlarini duzeltir.
     /// </summary>
     [InitializeOnLoad]
     public static class FontAssetSetup
@@ -23,7 +23,7 @@ namespace StarCartel.EditorTools
             " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" +
             "×→←—–·•…";
 
-        private static readonly string[] SourceFonts =
+        public static readonly string[] SourceFonts =
         {
             "Rajdhani-Medium",
             "Rajdhani-Bold",
@@ -47,7 +47,10 @@ namespace StarCartel.EditorTools
             foreach (string name in SourceFonts)
             {
                 TMP_FontAsset asset = LoadOrCreate(name);
-                if (asset != null) created[name] = asset;
+                if (asset == null) continue;
+                ApplySettings(asset);
+                EditorUtility.SetDirty(asset);
+                created[name] = asset;
             }
 
             AssetDatabase.SaveAssets();
@@ -64,7 +67,20 @@ namespace StarCartel.EditorTools
             return true;
         }
 
-        private static string AssetPath(string fontName) => $"{FontsFolder}/{fontName} SDF.asset";
+        public static string AssetPath(string fontName) => $"{FontsFolder}/{fontName} SDF.asset";
+
+        /// <summary>
+        /// Turns off runtime font features and drops any kerning already stored. When TMP 2.0 fetches kerning for
+        /// glyphs it adds at runtime, it can read it from another font face the shared FontEngine has loaded: the
+        /// Rajdhani assets (Rajdhani has no kerning) ended up holding Orbitron-ExtraBold's kerning by glyph index,
+        /// which pulled "e" + "f" and "e" + "g" 0.3 em together until the letters overlapped.
+        /// </summary>
+        public static void ApplySettings(TMP_FontAsset fontAsset)
+        {
+            fontAsset.getFontFeatures = false;
+            fontAsset.fontFeatureTable.glyphPairAdjustmentRecords.Clear();
+            fontAsset.ReadFontAssetDefinition();
+        }
 
         private static TMP_FontAsset LoadOrCreate(string fontName)
         {
@@ -87,6 +103,7 @@ namespace StarCartel.EditorTools
                 return null;
             }
             fontAsset.name = $"{fontName} SDF";
+            ApplySettings(fontAsset);
 
             // Karakterleri kaydetmeden once isle; olusan tum atlas dokulari asagida alt nesne olarak eklenir.
             fontAsset.TryAddCharacters(BakedCharacters, out string missing);

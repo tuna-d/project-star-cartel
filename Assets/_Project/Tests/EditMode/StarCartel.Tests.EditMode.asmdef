@@ -9,6 +9,7 @@
         "UnityEditor.TestRunner",
         "StarCartel.Presentation",
         "StarCartel.Editor",
+        "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],
     "includePlatforms": [
