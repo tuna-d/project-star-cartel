@@ -176,6 +176,14 @@ _Avoid_: Auto pass, auto skip
 A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
 
+**Turn Timer**:
+A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the cheapest payment that covers the debt is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
+_Avoid_: Clock, time limit, chess clock
+
+**Shields Window**:
+The few seconds a Human Player holding Raise Shields gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. A Human Player without Raise Shields is never asked.
+_Avoid_: Accept prompt, shield question, reaction window
+
 **Pause menu**:
 The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
 _Avoid_: Options menu, escape menu
@@ -183,6 +191,14 @@ _Avoid_: Options menu, escape menu
 **Hand order**:
 The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
 _Avoid_: Sorting, hand layout
+
+**Auto-sort**:
+A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dragging a card turns it off and leaves the hand as it is, which becomes the Hand order.
+_Avoid_: Auto-arrange, sort button
+
+**Move Log**:
+The list of what happened in the game, as the viewer may see it: its last three entries are always shown on the table, and it opens to show every entry back to the start.
+_Avoid_: History, feed, notification strip
 
 ## Hot-seat play
 
