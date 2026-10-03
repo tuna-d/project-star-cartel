@@ -30,6 +30,13 @@ namespace StarCartel.GameCore
         /// <summary>The payment the player must make, or null.</summary>
         public PaymentChoice Payment { get; }
 
+        /// <summary>
+        /// In a Shield Chain, the payment declining leads to: the target of a Bounty, Galactic Gala or Tax Levy who lets it
+        /// through must pay with these cards next. Null when declining demands no payment: the action takes Planets, it
+        /// stays cancelled, or the target has nothing to pay with.
+        /// </summary>
+        public PaymentChoice PaymentOnDecline { get; }
+
         /// <summary>The discard the player must make at the end of their turn, or null.</summary>
         public DiscardChoice Discard { get; }
 
@@ -37,7 +44,7 @@ namespace StarCartel.GameCore
         public IReadOnlyList<PlanetPlacement> Placements { get; }
 
         private LegalMoves(PlayerId? player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands,
-            PaymentChoice payment, DiscardChoice discard, IReadOnlyList<PlanetPlacement> placements)
+            PaymentChoice payment, DiscardChoice discard, IReadOnlyList<PlanetPlacement> placements, PaymentChoice paymentOnDecline = null)
         {
             Player = player;
             Commands = otherCommands.Concat(plays.Select(p => p.Play)).ToArray();
@@ -46,6 +53,7 @@ namespace StarCartel.GameCore
             Payment = payment;
             Discard = discard;
             Placements = placements ?? NoPlacements;
+            PaymentOnDecline = paymentOnDecline;
         }
 
         /// <summary>
@@ -61,6 +69,11 @@ namespace StarCartel.GameCore
         /// <summary>Moves given as commands: the plays of cards in hand, and the commands that play no card.</summary>
         internal static LegalMoves OfCommands(PlayerId player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands) =>
             new LegalMoves(player, plays, otherCommands, null, null, null);
+
+        /// <summary>The answers in a Shield Chain, with the payment declining leads to, if any.</summary>
+        internal static LegalMoves OfShieldDecision(PlayerId player, IReadOnlyList<(Card Card, Command Play)> raiseShieldsPlays,
+            Command decline, PaymentChoice paymentOnDecline) =>
+            new LegalMoves(player, raiseShieldsPlays, new[] { decline }, null, null, null, paymentOnDecline);
 
         internal static LegalMoves OfPayment(PlayerId player, PaymentChoice payment) =>
             new LegalMoves(player, NoPlays, NoCommands, payment, null, null);

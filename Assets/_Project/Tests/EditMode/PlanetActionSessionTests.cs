@@ -23,7 +23,9 @@ namespace StarCartel.Tests
         private static HotSeatSession Ready(CardDefinition[] p0Table, CardDefinition[] p1Table, CardDefinition[] p2Table,
             params CardDefinition[] p0Cards)
         {
-            var game = GameWhere(p0Table.Concat(p0Cards).ToArray(), p1Table, p2Table);
+            // Each opponent holds a Raise Shields, so they are asked to answer an action.
+            var game = GameWhere(p0Table.Concat(p0Cards).ToArray(), p1Table.Append(RaiseShields).ToArray(),
+                p2Table.Append(RaiseShields).ToArray());
             var tables = new[] { p0Table, p1Table, p2Table };
             for (var p = 0; p < tables.Length; p++)
             {
@@ -727,7 +729,7 @@ namespace StarCartel.Tests
         [Test]
         public void AReceivedPlanet_IsPlacedByItsReceiver_AfterTheHandoffScreen()
         {
-            var game = GameWhere(new[] { SpySatellite }, new[] { PhoenixOrion }, Nothing);
+            var game = GameWhere(new[] { SpySatellite }, new[] { PhoenixOrion, RaiseShields }, Nothing);
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, PhoenixOrion).InstanceId, StarSystemId.Phoenix));
             GameAssert.Accepted(game, new EndTurn(P1));

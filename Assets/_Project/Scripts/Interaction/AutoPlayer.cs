@@ -61,10 +61,16 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Chooses a card to discard or pay with until the panel can be confirmed, then confirms; a payment may choose a
-        /// card more now and then, paying more than it owes.
+        /// card more now and then, paying more than it owes. Before choosing anything, a payment that Raise Shields can
+        /// still answer raises shields instead as often as a Shield Chain does.
         /// </summary>
         private bool Choose(HotSeatSession session, ScreenModel screen, bool overchoose)
         {
+            if (screen.CanRaiseShields && screen.ChosenCards.Count == 0 && _random.NextInt(RaiseShieldsOneIn) == 0)
+            {
+                session.RaiseShields();
+                return true;
+            }
             var unchosen = screen.SelectableCards.Except(screen.ChosenCards).ToList();
             if (screen.CanConfirm && (!overchoose || unchosen.Count == 0 || _random.NextInt(OverpayOneIn) != 0))
             {

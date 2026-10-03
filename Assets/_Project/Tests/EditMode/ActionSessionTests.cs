@@ -12,9 +12,16 @@ namespace StarCartel.Tests
         private static HotSeatSession SessionWhereP0Holds(params CardDefinition[] cards) =>
             HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);
 
-        /// <summary>A three-player session on P0's first turn, P0 holding <paramref name="cards"/>.</summary>
+        /// <summary>
+        /// A three-player session on P0's first turn, P0 holding <paramref name="cards"/> and each opponent a Raise
+        /// Shields, so they are asked to answer an action.
+        /// </summary>
         private static HotSeatSession ThreePlayerSessionWhereP0Holds(params CardDefinition[] cards) =>
-            HotSeatSession.Start(GameWhere(cards, new CardDefinition[0], new CardDefinition[0]), openHands: true);
+            HotSeatSession.Start(GameWhere(cards, new[] { RaiseShields }, new[] { RaiseShields }), openHands: true);
+
+        /// <summary>A two-player session on P0's first turn, P0 holding a Bounty and P1 a Raise Shields.</summary>
+        private static HotSeatSession BountyAgainstRaiseShields() =>
+            HotSeatSession.Start(GameWhere(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
 
         private static int IdOf(HotSeatSession session, CardDefinition definition) =>
             session.Screen.View.Hand.First(c => c.Definition == definition).InstanceId;
@@ -178,9 +185,9 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheTargetOfAnAction_SeesWhatWasPlayedOnThem_AndCanAcceptIt()
+        public void TheTargetOfAnAction_SeesWhatWasPlayedOnThem_AndCanLetItThrough()
         {
-            var session = SessionWhereP0Holds(Bounty);
+            var session = BountyAgainstRaiseShields();
             Play(session, Bounty, "Charge a player 5 Cr");
             session.Confirm();
             session.PlaybackFinished();
@@ -196,7 +203,7 @@ namespace StarCartel.Tests
         [Test]
         public void AcceptAction_LetsTheActionTakeEffect()
         {
-            var session = SessionWhereP0Holds(Bounty);
+            var session = BountyAgainstRaiseShields();
             Play(session, Bounty, "Charge a player 5 Cr");
             session.Confirm();
             session.PlaybackFinished();

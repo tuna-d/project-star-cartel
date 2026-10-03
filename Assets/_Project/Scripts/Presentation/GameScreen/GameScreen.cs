@@ -238,7 +238,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// On the back action (Escape) closes the pause menu or steps back in it, or else closes the enlarged card,
-        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise turns
+        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise passes the
+        /// frame's time to the session unless the Handoff Screen waits, turns
         /// auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space), steps the
         /// AI Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move
         /// when it is due, and redraws when the window is resized, since the layout depends on the canvas size.
@@ -258,6 +259,7 @@ namespace StarCartel.Presentation
                 return;
             }
             if (pauseScreen.IsPaused) return;
+            if (!_session.Screen.ShowsHandoffScreen) PassTime();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -278,6 +280,20 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
+        }
+
+        /// <summary>
+        /// Reports this frame's unscaled time to the session. While the Shields Window counts down only its time bar is
+        /// redrawn; once it closes the screen is drawn again.
+        /// </summary>
+        private void PassTime()
+        {
+            var before = _session.Screen;
+            _session.TimePassed(Time.unscaledDeltaTime);
+            var after = _session.Screen;
+            if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
+            if (before.ShieldsWindowTimeLeft != null && after.ShieldsWindowTimeLeft != null) screenRenderer.ShowShieldsWindowTime(after);
+            else Show();
         }
 
         /// <summary>

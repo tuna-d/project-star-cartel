@@ -150,15 +150,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APayerWithNothingPayable_AcceptsAndTheTurnCarriesOn()
+        public void APayerWithNothingPayable_IsNotAsked_AndTheTurnCarriesOn()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Bounty, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
-            session.Confirm();
-            session.PlaybackFinished();
 
-            session.AcceptAction();
+            session.Confirm();
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);
@@ -182,8 +180,6 @@ namespace StarCartel.Tests
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.AreEqual(P1, session.Screen.Viewer);
             session.ConfirmHandoff();
-            session.PlaybackFinished();
-            session.AcceptAction();
             session.PlaybackFinished();
 
             Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
@@ -210,24 +206,15 @@ namespace StarCartel.Tests
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2 Cr"));
 
-            // Player 2 accepts and pays with their 3 Cr.
+            // Player 2 pays with their 3 Cr.
             Assert.AreEqual(P1, session.Screen.Viewer);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.ConfirmHandoff();
             session.PlaybackFinished();
-            session.AcceptAction();
-            session.PlaybackFinished();
             session.ClickCard(InVault(session, Money3));
             session.Confirm();
 
-            // Player 3 has nothing to pay with.
-            Assert.AreEqual(P2, session.Screen.Viewer);
-            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
-            session.ConfirmHandoff();
-            session.PlaybackFinished();
-            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            session.AcceptAction();
-
+            // Player 3 has nothing to pay with and no Raise Shields, so they are not asked.
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.ConfirmHandoff();

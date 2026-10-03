@@ -200,13 +200,18 @@ namespace StarCartel.GameCore
                 case PlacementDecision placement:
                     return GameCore.LegalMoves.OfPlacements(player,
                         placement.Cards.Select(c => new PlanetPlacement(c, SystemsFor(c.Definition).ToArray())).ToArray());
-                case ShieldDecision _:
+                case ShieldDecision shield:
                     // On their own turn a Raise Shields uses one of the player's plays.
                     var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
                         ? _hands[player.Index].Where(c => c.Definition.ActionType == ActionType.RaiseShields)
                             .Select(c => (c, (Command)new PlayRaiseShields(player, c.InstanceId))).ToArray()
                         : new (Card, Command)[0];
-                    return GameCore.LegalMoves.OfCommands(player, raiseShieldsPlays, new Command[] { new DeclineShields(player) });
+                    // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
+                    var payable = PayableCards(player);
+                    var paymentOnDecline = !shield.ActionIsCancelled && shield.Action.Planet == null && payable.Count > 0
+                        ? new PaymentChoice(payable.ToArray(), shield.Action.Amount)
+                        : null;
+                    return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
                 default:
                     return GameCore.LegalMoves.OfCommands(player, CardPlays(player), TableMoves(player));
             }
