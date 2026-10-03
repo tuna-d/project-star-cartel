@@ -55,6 +55,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> Vault { get; }
 
         /// <summary>
+        /// The <see cref="Viewer"/>'s hand in the order they arranged it, new cards on the right; empty while the Handoff
+        /// Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<Card> Hand { get; }
+
+        /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
         /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
         /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
@@ -220,6 +226,7 @@ namespace StarCartel.Interaction
             IReadOnlyList<Difficulty?> difficulties,
             IReadOnlyList<OpponentTable> opponents,
             IReadOnlyList<Card> vault,
+            IReadOnlyList<Card> hand,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<PlayOption> playOptions,
@@ -259,6 +266,7 @@ namespace StarCartel.Interaction
             Difficulties = difficulties;
             Opponents = opponents;
             Vault = vault;
+            Hand = hand;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;

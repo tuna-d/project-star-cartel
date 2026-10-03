@@ -176,6 +176,10 @@ _Avoid_: Auto pass, auto skip
 A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
 
+**Hand order**:
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
+_Avoid_: Sorting, hand layout
+
 ## Hot-seat play
 
 **Handoff Screen**:

@@ -90,6 +90,7 @@ namespace StarCartel.Presentation
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
+            screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);
