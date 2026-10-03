@@ -9,7 +9,8 @@ namespace StarCartel.AI
     /// The Normal AI Player (ADR-0003): scores each legal move by where it leads, judged by a hand-written
     /// <see cref="Heuristic"/>, and plays the best one. It takes a winning move when it has one, keeps Raise Shields for
     /// actions that matter, pays with and discards its least valuable cards, and puts Wildcard Planets where they help
-    /// most. It decides from its Player View alone, counting the cards it has not seen, and keeps no memory between
+    /// most. Like every AI Player, it keeps Raise Shields and System Invasion out of its Vault (see <see cref="KeptCards"/>).
+    /// It decides from its Player View alone, counting the cards it has not seen, and keeps no memory between
     /// decisions; it uses no randomness, so the same view and moves always give the same decision.
     /// </summary>
     public sealed class NormalPolicy : IPolicy
@@ -45,7 +46,7 @@ namespace StarCartel.AI
             if (moves.Payment != null) scored = Payments(lookahead, moves.Payment, ((PaymentDecision)view.PendingDecision).Creditor);
             else if (moves.Discard != null) scored = Discards(lookahead, moves.Discard);
             else if (moves.Placements.Count > 0) scored = Placements(lookahead, moves.Placements);
-            else scored = moves.Commands.Select(c => new ScoredMove(c, lookahead.ScoreCommand(c))).ToList();
+            else scored = KeptCards.Filter(view.Hand, moves.Commands).Select(c => new ScoredMove(c, lookahead.ScoreCommand(c))).ToList();
             if (scored.Count == 0) return null;
 
             // A stable sort: among moves scored alike, the one listed first wins.
@@ -74,16 +75,21 @@ namespace StarCartel.AI
         }
 
         /// <summary>
-        /// The cards worth least in hand, and a few choices that keep one of them and give up the next least valuable card
-        /// instead, scored by what the hand is left with.
+        /// The cards given up first, the least valuable in hand with Raise Shields and System Invasion last (see
+        /// <see cref="KeptCards"/>), and a few choices that keep one of them and give up the next card instead, as long as
+        /// they give up no more of those two; scored by what the hand is left with.
         /// </summary>
         private static List<ScoredMove> Discards(Lookahead lookahead, DiscardChoice discard)
         {
             var me = lookahead.Me;
-            var ordered = Lookahead.LeastValuable(discard.Cards, discard.Cards.Count);
+            var ordered = Lookahead.FirstDiscarded(discard.Cards, discard.Cards.Count);
+            var kept = KeptCards.KeptInDiscard(discard.Cards, discard.Count);
             var choices = new List<IReadOnlyList<Card>> { ordered.Take(discard.Count).ToList() };
             for (var next = discard.Count; next < ordered.Count && choices.Count < CandidateCount; next++)
-                choices.Add(ordered.Take(discard.Count - 1).Append(ordered[next]).ToList());
+            {
+                var choice = ordered.Take(discard.Count - 1).Append(ordered[next]).ToList();
+                if (choice.Count(KeptCards.IsKept) == kept) choices.Add(choice);
+            }
             return choices.Select(cards =>
             {
                 var after = lookahead.Root.Copy();
