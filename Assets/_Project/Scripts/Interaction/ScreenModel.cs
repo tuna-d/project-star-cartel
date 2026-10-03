@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.AI;
 using StarCartel.GameCore;
 
@@ -372,10 +373,26 @@ namespace StarCartel.Interaction
 
         public int Tax { get; }
 
-        public TableGroup(PlanetGroup group, int tax)
+        /// <summary>Its number among the Planet Groups of its Star System on the Table (see <see cref="NumberOf"/>), or null when it is the only one.</summary>
+        public int? Number { get; }
+
+        public TableGroup(PlanetGroup group, int tax, int? number = null)
         {
             Group = group;
             Tax = tax;
+            Number = number;
+        }
+
+        /// <summary>
+        /// The number of <c>groups[index]</c> among the Planet Groups of its Star System in <paramref name="groups"/>,
+        /// counting from 1 in Table order, or null when it is the only one; so two Planet Groups of one Star System read
+        /// as separate groups, such as the Complete System System Invasion can take and the Planets beside it.
+        /// </summary>
+        public static int? NumberOf(IReadOnlyList<PlanetGroup> groups, int index)
+        {
+            var system = groups[index].System;
+            if (groups.Count(g => g.System == system) < 2) return null;
+            return groups.Take(index + 1).Count(g => g.System == system);
         }
     }
 

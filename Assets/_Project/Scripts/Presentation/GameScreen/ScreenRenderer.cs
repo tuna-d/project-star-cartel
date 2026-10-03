@@ -409,7 +409,9 @@ namespace StarCartel.Presentation
         /// <summary>
         /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
         /// a column of small cards fanned downwards under a caption with its Planets against the Star System's size and
-        /// its Tax, a Complete System framed in the accent colour. Columns narrow to fit the panel.
+        /// its Tax, and its number when its Star System has more than one Planet Group. Every Planet Group is framed, a
+        /// Complete System in the accent colour and the others muted, so two groups of one Star System read apart.
+        /// Columns narrow to fit the panel.
         /// </summary>
         private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float width, float height)
         {
@@ -423,16 +425,16 @@ namespace StarCartel.Presentation
             for (var g = 0; g < table.Groups.Count; g++)
             {
                 var group = table.Groups[g].Group;
+                var number = table.Groups[g].Number;
                 var x = MiniPadding + g * (columnWidth + MiniGap);
-                MiniCaption(panel, $"{group.Cards.Count}/{StarSystems.Get(group.System).Size} · {Crystals.Format(table.Groups[g].Tax)}",
+                MiniCaption(panel,
+                    $"{(number != null ? $"#{number} " : "")}{group.Cards.Count}/{StarSystems.Get(group.System).Size} · {Crystals.Format(table.Groups[g].Tax)}",
                     group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, columnWidth);
                 var cards = TableCards(new[] { group }).ToList();
-                if (group.IsComplete)
-                {
-                    var frame = Ui.Panel("Complete", panel, CardPalette.Accent, roundedSprite);
-                    var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
-                    Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
-                }
+                var frame = Ui.Panel(group.IsComplete ? "Complete" : "Group", panel, group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted,
+                    roundedSprite);
+                var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
+                Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
             }
 
@@ -541,8 +543,12 @@ namespace StarCartel.Presentation
             for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 6f, OpenHandScale, null);
         }
 
-        /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>
-        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax)
+        /// <summary>
+        /// A Planet Group at a glance: its Star System's colour and name, with its <paramref name="number"/> when the Star
+        /// System has more than one Planet Group (see <see cref="TableGroup.NumberOf"/>), Planets against the system's
+        /// size, Tax and add-ons.
+        /// </summary>
+        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null)
         {
             var system = StarSystems.Get(group.System);
             var chip = Ui.Panel(system.Name, parent, CardPalette.SurfaceRaised, roundedSprite);
@@ -551,7 +557,8 @@ namespace StarCartel.Presentation
             var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
             Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
 
-            var name = Ui.Text("System", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left, system.Name);
+            var name = Ui.Text("System", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left,
+                number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
             Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
 
@@ -602,7 +609,7 @@ namespace StarCartel.Presentation
             for (var g = 0; g < groups.Count; g++)
             {
                 var group = groups[g];
-                var chip = GroupChip(area, group, view.Tax(owner, group.System));
+                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g));
                 var system = group.System;
                 ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);

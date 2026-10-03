@@ -70,6 +70,41 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, table.CompleteSystems);
         }
 
+        [Test]
+        public void AnOpponentsPlanetGroups_OfAStarSystemWithMoreThanOne_AreNumbered()
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, Draco, Lyra });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Draco, StarSystemId.Draco);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var card in game.ViewFor(P0).Hand.Take(2).ToList()) GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            var groups = session.Screen.Opponents.Single().Groups;
+
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
+            CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
+        }
+
+        [Test]
+        public void NumberOf_CountsThePlanetGroupsOfTheSameStarSystemUpToTheGroup_NullForTheOnlyOne()
+        {
+            var groups = new[]
+            {
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Lyra, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+            };
+
+            CollectionAssert.AreEqual(new int?[] { 1, null, 2, 3 }, groups.Select((_, i) => TableGroup.NumberOf(groups, i)));
+        }
+
         [TestCase(0, 3)]
         [TestCase(1, 2)]
         [TestCase(2, 1)]

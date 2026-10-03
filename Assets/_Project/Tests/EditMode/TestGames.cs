@@ -27,6 +27,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Phoenix = new CardDefinition("planet.phoenix", CardKind.Planet, 2, new[] { StarSystemId.Phoenix });
         public static readonly CardDefinition Orion = new CardDefinition("planet.orion", CardKind.Planet, 2, new[] { StarSystemId.Orion });
         public static readonly CardDefinition PhoenixOrion = new CardDefinition("dual.phoenix-orion", CardKind.DualPlanet, 2, new[] { StarSystemId.Phoenix, StarSystemId.Orion });
+        public static readonly CardDefinition DracoAndromeda = new CardDefinition("dual.draco-andromeda", CardKind.DualPlanet, 4, new[] { StarSystemId.Draco, StarSystemId.Andromeda });
         public static readonly CardDefinition CygnusLyra = new CardDefinition("dual.cygnus-lyra", CardKind.DualPlanet, 1, new[] { StarSystemId.Cygnus, StarSystemId.Lyra });
         public static readonly CardDefinition Rogue = new CardDefinition("rogue.planet", CardKind.RoguePlanet, 0);
         public static readonly CardDefinition Regional = new CardDefinition("tax.regional.draco-andromeda", CardKind.RegionalTaxLevy, 1, new[] { StarSystemId.Draco, StarSystemId.Andromeda });
