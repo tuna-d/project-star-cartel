@@ -40,7 +40,7 @@ namespace StarCartel.Tests
         // --- the shield prompt ---
 
         [Test]
-        public void TheTarget_HoldingRaiseShields_CanRaiseThemOrAccept()
+        public void TheTarget_HoldingRaiseShields_CanRaiseThemOrContinue()
         {
             var session = BountyOnP1(Nothing, new[] { RaiseShields });
 
@@ -54,41 +54,32 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheTarget_WithoutRaiseShields_CanOnlyAccept()
+        public void TheTarget_WithoutRaiseShields_IsNotAsked()
         {
             var session = BountyOnP1(Nothing, Nothing);
 
-            Assert.IsFalse(session.Screen.CanRaiseShields);
-            Assert.IsTrue(session.Screen.CanAcceptAction);
-            Assert.AreEqual("The Bounty takes effect.", session.Screen.ShieldPrompt.Status);
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
+            Assert.IsNull(session.Screen.ShieldPrompt);
+            Assert.IsFalse(session.Screen.CanAcceptAction);
         }
 
         [Test]
-        public void RaiseShields_IsIgnoredWithoutARaiseShieldsToPlay()
-        {
-            var session = BountyOnP1(Nothing, Nothing);
-
-            session.RaiseShields();
-
-            Assert.IsNull(session.Screen.Rejection);
-            Assert.IsEmpty(session.Screen.EventsToPlay);
-            Assert.AreEqual(P1, Shield(session).Player);
-        }
-
-        [Test]
-        public void OutsideAShieldChain_ThereIsNothingToShow()
+        public void OutsideAShieldChain_ThereIsNothingToShow_AndRaiseShieldsIsIgnored()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(RaiseShields), openHands: true);
 
             var screen = session.Screen;
             Assert.IsFalse(screen.CanRaiseShields);
             Assert.IsNull(screen.ShieldPrompt);
+            session.RaiseShields();
+            Assert.IsNull(session.Screen.Rejection);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
         }
 
         [Test]
         public void ASpySatellitesPrompt_NamesThePlanetItTakes()
         {
-            var game = GameWhere(new[] { SpySatellite }, new[] { Orion });
+            var game = GameWhere(new[] { SpySatellite }, new[] { Orion, RaiseShields });
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Orion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P1));
@@ -178,7 +169,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePlayerOfTheAction_WithNoPlaysLeft_CannotRestoreIt()
+        public void ThePlayerOfTheAction_WithNoPlaysLeft_IsNotAskedToRestoreIt()
         {
             var game = GameWhere(new[] { Bounty, RaiseShields, Money1, Money2 }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money1).InstanceId));
@@ -186,12 +177,13 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             var session = HotSeatSession.Start(game, openHands: true);
 
-            Raise(session);
+            session.RaiseShields();
 
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionCancelled>());
+            session.PlaybackFinished();
             Assert.AreEqual(P0, session.Screen.Viewer);
-            Assert.IsFalse(session.Screen.CanRaiseShields);
-            Assert.IsTrue(session.Screen.CanAcceptAction);
-            Assert.AreEqual("The Bounty is cancelled.", session.Screen.ShieldPrompt.Status);
+            Assert.IsNull(session.Screen.ShieldPrompt);
+            Assert.IsTrue(session.Screen.CanEndTurn);
         }
 
         // --- actions against several players ---
@@ -199,7 +191,7 @@ namespace StarCartel.Tests
         [Test]
         public void GalacticGala_GivesEachTargetTheirOwnPrompt_ThroughTheHandoffScreen()
         {
-            var game = GameWhere(new[] { GalacticGala }, Nothing, Nothing);
+            var game = GameWhere(new[] { GalacticGala }, new[] { RaiseShields }, new[] { RaiseShields });
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(game.ViewFor(P0).Hand.First(c => c.Definition == GalacticGala).InstanceId);
@@ -242,7 +234,7 @@ namespace StarCartel.Tests
         [Test]
         public void AChainAgainstOneTargetOfGalacticGala_StillAsksTheNextTarget_ThroughTheHandoffScreen()
         {
-            var game = GameWhere(new[] { GalacticGala, RaiseShields }, new[] { RaiseShields }, Nothing);
+            var game = GameWhere(new[] { GalacticGala, RaiseShields }, new[] { RaiseShields, RaiseShields }, Nothing);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
@@ -259,20 +251,20 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, session.Screen.ShieldPrompt.Chain.Count);
             session.AcceptAction();
 
-            // Player 2 had nothing to pay with; Player 3 is asked next, with a chain of their own.
+            // Player 2 had nothing to pay with; Player 3, without Raise Shields, is not asked, and the turn goes on.
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
-            Assert.AreEqual(P2, session.Screen.Viewer);
+            Assert.AreEqual(P0, session.Screen.Viewer);
             session.ConfirmHandoff();
+            Assert.AreEqual(P2, session.Screen.EventsToPlay.OfType<ActionAccepted>().Last().Action.Target);
             session.PlaybackFinished();
-            Assert.AreEqual("Player 1 played Galactic Gala on you: 2 Cr", session.Screen.PanelText);
-            Assert.IsEmpty(session.Screen.ShieldPrompt.Chain);
-            Assert.IsFalse(session.Screen.CanRaiseShields);
+            Assert.IsNull(session.Screen.ShieldPrompt);
+            Assert.IsTrue(session.Screen.CanEndTurn);
         }
 
         [Test]
         public void ARegionalTaxLevyWithDoubleTax_IsShieldedAsAWhole_ByOneTarget()
         {
-            var game = GameWhere(new[] { Draco, Regional, DoubleTax }, new[] { RaiseShields, Money5 }, new[] { Money5 });
+            var game = GameWhere(new[] { Draco, Regional, DoubleTax }, new[] { RaiseShields, Money5 }, new[] { RaiseShields, Money5 });
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
             GameAssert.Accepted(game, new PlayTaxLevy(P0, InHand(game, P0, Regional).InstanceId, StarSystemId.Draco, null,
                 new[] { InHand(game, P0, DoubleTax).InstanceId }));
@@ -280,8 +272,8 @@ namespace StarCartel.Tests
 
             Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
             Assert.AreEqual("The Regional Tax Levy takes effect unless you raise shields.", session.Screen.ShieldPrompt.Status);
-            Raise(session);
-            session.AcceptAction();
+            // Player 1 has no plays left to restore it.
+            session.RaiseShields();
 
             var cancelled = session.Screen.EventsToPlay.OfType<ActionCancelled>().Single();
             Assert.AreEqual(P1, cancelled.Action.Target);

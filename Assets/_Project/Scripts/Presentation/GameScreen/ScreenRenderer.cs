@@ -125,7 +125,7 @@ namespace StarCartel.Presentation
         public event Action Confirmed;
         public event Action Cancelled;
 
-        /// <summary>The player to answer an action raised no shields.</summary>
+        /// <summary>The player continued from the Shields Window, raising no shields.</summary>
         public event Action ActionAccepted;
 
         /// <summary>The player to answer an action played a Raise Shields.</summary>
@@ -167,11 +167,15 @@ namespace StarCartel.Presentation
         /// <summary>Where the scene ends the prompt's row, as the prompt's right offset, without a rejection beside it.</summary>
         private float _promptRight;
 
+        /// <summary>The Shields Window's time bar, which shrinks as its time runs out; null while the window is not shown.</summary>
+        private RectTransform _shieldsWindowBar;
+
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
             _screen = screen;
             _playControls.Clear();
+            _shieldsWindowBar = null;
             // A card enlarged for the last player must not stay on screen for the next.
             if (screen.ShowsHandoffScreen) zoom.Close();
             Ui.Clear(handoffArea);
@@ -180,6 +184,18 @@ namespace StarCartel.Presentation
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
+        }
+
+        /// <summary>
+        /// Shrinks the Shields Window's time bar to the time <paramref name="screen"/> has left, without drawing anything
+        /// else again: the screen is otherwise the one drawn last.
+        /// </summary>
+        public void ShowShieldsWindowTime(ScreenModel screen)
+        {
+            _screen = screen;
+            if (_shieldsWindowBar == null || screen.ShieldsWindowTimeLeft == null) return;
+            var left = Mathf.Clamp01(screen.ShieldsWindowTimeLeft.Value / HotSeatSession.ShieldsWindowSeconds);
+            _shieldsWindowBar.anchorMax = new Vector2(left, 1f);
         }
 
         /// <summary>
@@ -952,11 +968,13 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Payment)
             {
-                ShowBar(screen.PanelText, LowBarBottom, Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm));
+                var pay = Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm);
+                if (screen.CanRaiseShields) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton());
+                else ShowBar(screen.PanelText, LowBarBottom, pay);
             }
             else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
             {
-                ShowShieldPrompt(screen);
+                ShowShieldsWindow(screen);
             }
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
@@ -1039,13 +1057,14 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The shield prompt above the hand: the action played, each Raise Shields of the chain so far, where the action
-        /// stands, and the buttons to raise shields (only while the viewer can) or accept.
+        /// The Shields Window above the hand: the action played, each Raise Shields of the chain so far, where the action
+        /// stands, the buttons to raise shields or continue, and a bar along its bottom edge that runs out with its time.
         /// </summary>
-        private void ShowShieldPrompt(ScreenModel screen)
+        private void ShowShieldsWindow(ScreenModel screen)
         {
             const float width = 880f;
             const float lineHeight = 32f;
+            const float timeBarHeight = 6f;
             var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, CardPalette.Text) };
             var prompt = screen.ShieldPrompt;
             lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
@@ -1053,7 +1072,7 @@ namespace StarCartel.Presentation
 
             var height = 20f + lines.Count * lineHeight + Gap + ButtonHeight + 20f;
             var area = overlayArea.rect;
-            var panel = Ui.Panel("Shield prompt", overlayArea, CardPalette.Surface, roundedSprite);
+            var panel = Ui.Panel("Shields Window", overlayArea, CardPalette.Surface, roundedSprite);
             panel.raycastTarget = true;
             Highlight(panel.gameObject, 2f, CardPalette.Accent);
             Ui.Place(panel.rectTransform, (area.width - width) / 2f, area.height - BarBottom - height, width, height);
@@ -1065,8 +1084,8 @@ namespace StarCartel.Presentation
             }
 
             var buttons = new List<Button>();
-            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
-            buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
+            if (screen.CanRaiseShields) buttons.Add(RaiseShieldsButton());
+            buttons.Add(SizedButton("CONTINUE", CardPalette.SurfaceRaised, CardPalette.Text, 170f, () => ActionAccepted?.Invoke(), true));
             var x = width - 24f;
             for (var i = buttons.Count - 1; i >= 0; i--)
             {
@@ -1076,7 +1095,17 @@ namespace StarCartel.Presentation
                 Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
                 x -= Gap;
             }
+
+            var track = Ui.Panel("Time", panel.transform, CardPalette.SurfaceRaised).rectTransform;
+            Ui.Place(track, 24f, height - 10f - timeBarHeight, width - 48f, timeBarHeight);
+            _shieldsWindowBar = Ui.Panel("Left", track, CardPalette.Shield).rectTransform;
+            _shieldsWindowBar.anchorMin = _shieldsWindowBar.pivot = Vector2.zero;
+            _shieldsWindowBar.offsetMin = _shieldsWindowBar.offsetMax = Vector2.zero;
+            ShowShieldsWindowTime(screen);
         }
+
+        private Button RaiseShieldsButton() =>
+            SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true);
 
         /// <summary>
         /// The placement of received Planets: the Planet whose Star System is being chosen above a bar with a button per

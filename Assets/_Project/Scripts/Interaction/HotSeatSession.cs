@@ -34,10 +34,13 @@ namespace StarCartel.Interaction
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
     /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables, where clicking another
     /// switches a choice and clicking the chosen one again clears it, until the play is confirmed; an opponent's Table
-    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. The target of an
-    /// action raises shields or accepts it, and so does its player in turn when the Shield Chain comes back to them; an
-    /// action against every opponent asks each target in turn. A payer chooses the cards to pay with, and a player who
-    /// received Wildcard Planets chooses a Star System for each. The events of each accepted command join a queue the
+    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. A Human Player is
+    /// only asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
+    /// while they can raise shields; otherwise the session declines for them at once. Against a demand they choose the
+    /// cards to pay with straight away, beside a Raise Shields button; otherwise the Shields Window lets the action
+    /// through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
+    /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
+    /// the cards to pay with, and a player who received Wildcard Planets chooses a Star System for each. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
     /// reports it has played them all. Each player arranges their own hand by moving its cards, and the order lasts the
     /// whole game: cards that leave drop out and new ones join on the right.
@@ -60,6 +63,9 @@ namespace StarCartel.Interaction
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
+
+        /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
+        public const float ShieldsWindowSeconds = 5f;
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -129,6 +135,9 @@ namespace StarCartel.Interaction
         private int _maxDoubleTaxes;
 
         private bool _autoEndTurn;
+
+        /// <summary>The seconds passed since the last accepted command, which the Shields Window counts while it is open.</summary>
+        private float _shieldsWindowTime;
 
         /// <summary>
         /// Each player's hand order, by instance id, as they arranged it; brought up to date with their hand whenever they
@@ -348,8 +357,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player confirms the play waiting for it, the discard once the right cards are chosen, or the payment once
-        /// the chosen cards are enough, or the placement once every received Planet has a Star System. Ignored unless
-        /// <see cref="ScreenModel.CanConfirm"/>.
+        /// the chosen cards are enough (letting the demand through first, when it is still to be answered), or the
+        /// placement once every received Planet has a Star System. Ignored unless <see cref="ScreenModel.CanConfirm"/>.
         /// </summary>
         public void Confirm()
         {
@@ -357,12 +366,14 @@ namespace StarCartel.Interaction
             if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
             else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
+            else if (_moves.PaymentOnDecline != null)
+                Submit(new DeclineShields(Screen.Viewer), new PayDebt(Screen.Viewer, _chosen.ToArray()));
             else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_chosenSystems)));
         }
 
         /// <summary>
-        /// The player to answer an action raises no shields, ending the Shield Chain: the action takes effect, or stays
-        /// cancelled when they played it. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.
+        /// The player continues from the Shields Window, raising no shields and ending the Shield Chain: the action takes
+        /// effect, or stays cancelled when they played it. Ignored unless <see cref="ScreenModel.CanAcceptAction"/>.
         /// </summary>
         public void AcceptAction()
         {
@@ -500,6 +511,19 @@ namespace StarCartel.Interaction
             Submit(decision.Command);
         }
 
+        /// <summary>
+        /// <paramref name="seconds"/> of real time passed. The Unity layer reports it every frame, in unscaled time, while
+        /// the Pause menu is closed and no Handoff Screen waits. Counts the Shields Window down, and lets the action
+        /// through once it is over; ignored while it is not open.
+        /// </summary>
+        public void TimePassed(float seconds)
+        {
+            if (Screen.ShieldsWindowTimeLeft == null || seconds <= 0f) return;
+            _shieldsWindowTime += seconds;
+            if (_shieldsWindowTime >= ShieldsWindowSeconds) Submit(new DeclineShields(Screen.Viewer));
+            else Refresh();
+        }
+
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
         public void PlaybackFinished()
         {
@@ -519,19 +543,39 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        private void Submit(Command command)
+        /// <summary>Submits <paramref name="commands"/> in order, stopping at the first GameCore refuses, and shows the events of those it accepted together.</summary>
+        private void Submit(params Command[] commands)
         {
             ClearPlay();
             CloseInspected();
-            var result = _game.Execute(command);
-            _rejection = result.RejectionReason;
-            if (result.Accepted)
+            var events = new List<GameEvent>();
+            foreach (var command in commands)
+            {
+                var result = _game.Execute(command);
+                _rejection = result.RejectionReason;
+                if (!result.Accepted) break;
+                events.AddRange(result.Events);
+            }
+            if (events.Count > 0)
             {
                 _chosen.Clear();
                 _chosenSystems.Clear();
-                Show(result.Events);
+                _shieldsWindowTime = 0f;
+                Show(events);
             }
             Refresh();
+        }
+
+        /// <summary>
+        /// Declines for the Human Player a Shield Chain waits on when they cannot raise shields, so they are never asked;
+        /// AI Players answer on their own step. Returns whether it did.
+        /// </summary>
+        private bool DeclineShieldsForHumanPlayerWithout()
+        {
+            if (_game.Outcome != null || !(_game.PendingDecision is ShieldDecision shield) || IsAI(shield.Player)) return false;
+            if (_game.LegalMoves().Commands.OfType<PlayRaiseShields>().Any()) return false;
+            Submit(new DeclineShields(shield.Player));
+            return true;
         }
 
         /// <summary>
@@ -556,8 +600,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
-        /// intent is ignored while events play and nothing plays while the game is hidden, so for now the queue is
-        /// always empty here.
+        /// intent is ignored while events play, so the queue is only still playing here when the session declined
+        /// shields for a Human Player right after the command that asked them.
         /// </summary>
         private void Enqueue(IReadOnlyList<GameEvent> events)
         {
@@ -719,7 +763,19 @@ namespace StarCartel.Interaction
             : null;
 
         /// <summary>The cards the open discard or payment panel chooses from, or the Double Taxes a Tax Levy can take; null without either.</summary>
-        private IReadOnlyList<Card> Choosable => _moves?.Discard?.Cards ?? _moves?.Payment?.Cards ?? DoubleTaxesToChoose;
+        private IReadOnlyList<Card> Choosable => _moves?.Discard?.Cards ?? PaymentToMake?.Cards ?? DoubleTaxesToChoose;
+
+        /// <summary>
+        /// The payment the viewer chooses the cards for: the one they owe, or the one letting a demand through leads to
+        /// while they can still raise shields against it instead. Null without either.
+        /// </summary>
+        private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline;
+
+        /// <summary>
+        /// Whether the Shields Window is open: the Human Player at the screen answers an action in a Shield Chain, holding
+        /// a Raise Shields they can play, and letting it through demands no payment from them.
+        /// </summary>
+        private bool ShieldsWindowOpen => _moves != null && _game.PendingDecision is ShieldDecision && _moves.PaymentOnDecline == null;
 
         /// <summary>Whether the play in progress is past its menu: a target is being chosen or the play waits to be confirmed.</summary>
         private bool PastMenu => _step == Step.ChoosingTarget || _step == Step.Confirming;
@@ -868,6 +924,7 @@ namespace StarCartel.Interaction
 
         private void Refresh()
         {
+            if (DeclineShieldsForHumanPlayerWithout()) return;
             var viewer = Viewer;
             var hidden = Hidden;
             if (!hidden && !IsAI(viewer)) _atScreen = viewer;
@@ -881,9 +938,9 @@ namespace StarCartel.Interaction
             var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
 
             var discard = _moves?.Discard;
-            var payment = _moves?.Payment;
+            var payment = PaymentToMake;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
-            var canAccept = _moves != null && _moves.Commands.OfType<DeclineShields>().Any();
+            var shieldsWindow = ShieldsWindowOpen;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
             var placing = Placing;
@@ -918,15 +975,16 @@ namespace StarCartel.Interaction
                 placing?.Card,
                 canEndTurn,
                 canConfirm,
-                canAccept,
+                shieldsWindow,
                 canRaiseShields,
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
                 _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && (_inspected != null || _discardPileOpen)),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
                     : Prompt(view),
-                PanelFor(decision),
+                PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
+                shieldsWindow ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
@@ -1051,9 +1109,9 @@ namespace StarCartel.Interaction
             if (_moves?.Discard is DiscardChoice discard)
                 return $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})";
 
-            if (_moves?.Payment is PaymentChoice payment)
+            if (PaymentToMake is PaymentChoice payment)
             {
-                var creditor = _names[((PaymentDecision)view.PendingDecision).Creditor.Index];
+                var creditor = _names[Creditor(view.PendingDecision).Index];
                 var owed = $"Pay {creditor} {Crystals.Format(payment.Amount)}";
                 var chosen = $"({Crystals.Format(ChosenCards.Sum(c => c.Definition.CashValue))} chosen)";
                 return payment.Value < payment.Amount
@@ -1070,6 +1128,10 @@ namespace StarCartel.Interaction
             }
             return null;
         }
+
+        /// <summary>Who a payment owed, or about to be owed, goes to.</summary>
+        private static PlayerId Creditor(PendingDecision decision) =>
+            decision is PaymentDecision payment ? payment.Creditor : ((ShieldDecision)decision).Action.Player;
 
         /// <summary>An action card as played, with the Double Taxes played with it: "Bounty", "Regional Tax Levy with 1 Double Tax".</summary>
         private static string ActionName(TargetedAction action)
@@ -1128,15 +1190,19 @@ namespace StarCartel.Interaction
                     return $"{name}: {Confirmation(view)}? Click a target to change or clear it, then confirm or cancel.";
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
+            if (_moves?.PaymentOnDecline is PaymentChoice payment)
+                return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
             return Prompts.For(view, _names);
         }
 
-        private static DecisionPanel PanelFor(PendingDecision decision)
+        /// <summary>The panel for <paramref name="decision"/>: a demand still to be answered shows the payment it leads to.</summary>
+        private static DecisionPanel PanelFor(PendingDecision decision, LegalMoves moves)
         {
             switch (decision)
             {
                 case DiscardDecision _: return DecisionPanel.Discard;
                 case PaymentDecision _: return DecisionPanel.Payment;
+                case ShieldDecision _ when moves?.PaymentOnDecline != null: return DecisionPanel.Payment;
                 case ShieldDecision _: return DecisionPanel.Shields;
                 case PlacementDecision _: return DecisionPanel.Placement;
                 default: return DecisionPanel.None;

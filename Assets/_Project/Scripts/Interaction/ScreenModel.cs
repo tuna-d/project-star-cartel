@@ -152,15 +152,18 @@ namespace StarCartel.Interaction
         public bool CanConfirm { get; }
 
         /// <summary>
-        /// Whether the "Accept" button is enabled: the viewer is to answer an action in a Shield Chain and may raise no
-        /// shields, letting the action take effect as its target or be cancelled as its player.
+        /// Whether the Shields Window's "Continue" button is enabled: the viewer is to answer an action in a Shield Chain
+        /// and may raise no shields, letting the action take effect as its target or be cancelled as its player.
         /// </summary>
         public bool CanAcceptAction { get; }
 
-        /// <summary>Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields.</summary>
+        /// <summary>
+        /// Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields,
+        /// in the Shields Window or beside the payment a demand leads to.
+        /// </summary>
         public bool CanRaiseShields { get; }
 
-        /// <summary>The Shield Chain the viewer is to answer, as the shield prompt shows it; null outside one.</summary>
+        /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
 
         /// <summary>
@@ -172,7 +175,18 @@ namespace StarCartel.Interaction
         /// <summary>What the player a decision waits on is asked to do, in English.</summary>
         public string Prompt { get; }
 
+        /// <summary>
+        /// The open decision panel: <see cref="DecisionPanel.Shields"/> for the Shields Window, and
+        /// <see cref="DecisionPanel.Payment"/> for a payment, also while the demand behind it can still be shielded
+        /// against (<see cref="CanRaiseShields"/>).
+        /// </summary>
         public DecisionPanel Panel { get; }
+
+        /// <summary>
+        /// The seconds left before the Shields Window lets the action through, out of
+        /// <see cref="HotSeatSession.ShieldsWindowSeconds"/>; null while it is not open.
+        /// </summary>
+        public float? ShieldsWindowTimeLeft { get; }
 
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
@@ -250,6 +264,7 @@ namespace StarCartel.Interaction
             string prompt,
             DecisionPanel panel,
             string panelText,
+            float? shieldsWindowTimeLeft,
             IReadOnlyList<GameEvent> eventsToPlay,
             PlaybackSpeed playback,
             bool showsHandoffScreen,
@@ -290,6 +305,7 @@ namespace StarCartel.Interaction
             Prompt = prompt;
             Panel = panel;
             PanelText = panelText;
+            ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
