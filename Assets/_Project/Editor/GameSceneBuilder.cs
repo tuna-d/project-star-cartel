@@ -23,10 +23,13 @@ namespace StarCartel.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            var library = CardVisualGenerator.Generate(CardVisualGenerator.VisualsFolder, CardVisualGenerator.LibraryPath, CardVisualGenerator.IconFolder);
+            CardVisualGenerator.Generate(CardVisualGenerator.VisualsFolder, CardVisualGenerator.LibraryPath, CardVisualGenerator.IconFolder);
             CardPrefabBuilder.BuildAll();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Loaded only now: the new scene unloads the assets nothing open holds, so a library kept from before it
+            // would be saved as a missing reference and every card would show without its icon.
+            var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
 
             var canvasObject = UiSceneSetup.CreateUiScene();
             var canvas = canvasObject.transform;
