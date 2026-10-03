@@ -183,7 +183,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Cancels a selected card on a press outside its menu, current play controls or selectable cards.
+        /// Cancels a selected card on a click outside its menu, current play controls or target cards.
         /// Hand cards keep their own click and drag, so changing cards or reordering does not lose the pointer.
         /// </summary>
         public void CancelSelectionOutside(Vector2 position)

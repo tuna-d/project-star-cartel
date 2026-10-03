@@ -71,6 +71,27 @@ namespace StarCartel.Tests
             .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
 
         [UnityTest]
+        public IEnumerator ClickingOutsideOnAnOpponentPanel_OnlyCancelsWithoutOpeningTheTable()
+        {
+            yield return Ready();
+            _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
+            Assert.IsTrue(ShowsPlayMenu());
+            var panel = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(button => button.transform.parent.name == "Opponents");
+            var rect = (RectTransform)panel.transform;
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+
+            Assert.IsFalse(ShowsPlayMenu());
+            Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+                .Any(image => image.name == "Inspected table" && image.isActiveAndEnabled));
+        }
+
+        [UnityTest]
         public IEnumerator LeftClick_OnlyCallsTheClickAction_AndRightClickEnlarges()
         {
             yield return Ready();
