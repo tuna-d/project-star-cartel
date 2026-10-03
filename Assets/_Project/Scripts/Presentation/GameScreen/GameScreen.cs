@@ -4,7 +4,6 @@ using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -23,6 +22,12 @@ namespace StarCartel.Presentation
     /// once. The cards AI Players play stay highlighted where they land for a share of that delay. With "AI
     /// reasoning" on (a developer setting, left out of a release build) each AI decision is logged to the Console: who
     /// decided, the move chosen and the best few moves weighed, with their scores.
+    /// </para>
+    /// <para>
+    /// Esc (the Android back button too) closes the enlarged card, else cancels the play in progress, else opens the
+    /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. While it is open nothing in the game
+    /// happens: playback stands still (game time is stopped), no AI Player steps, auto-play waits and the game takes no
+    /// input; the AI Player's pause carries on where it was once the game resumes.
     /// </para>
     /// <para>
     /// With auto-play on (a developer toggle, from the menu or the auto-play action; a release build has neither) an
@@ -61,12 +66,16 @@ namespace StarCartel.Presentation
         [SerializeField] private ScreenRenderer screenRenderer;
         [SerializeField] private EventPlayer eventPlayer;
         [SerializeField] private Button endTurnButton;
+        [SerializeField] private Button pauseButton;
+        [SerializeField] private PauseScreen pauseScreen;
 
         [Header("Input")]
         [Tooltip("Plays the events playing faster; pressed again, skips them. While an AI Player is due to move, moves at once.")]
         [SerializeField] private InputAction speedUp = new InputAction("Speed up", InputActionType.Button, "<Keyboard>/space");
         [Tooltip("Turns auto-play on or off.")]
         [SerializeField] private InputAction toggleAutoPlay = new InputAction("Toggle auto-play", InputActionType.Button, "<Keyboard>/a");
+        [Tooltip("Closes the enlarged card, cancels the play in progress or opens the pause menu, and closes it again. The Android back button is Escape.")]
+        [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
 
         private GameSetup _setup;
         private HotSeatSession _session;
@@ -79,6 +88,9 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+
+        /// <summary>When the pause menu opened, in unscaled seconds.</summary>
+        private float _pausedAt;
 
         private void Start()
         {
@@ -105,6 +117,9 @@ namespace StarCartel.Presentation
             screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
+            pauseButton.onClick.AddListener(pauseScreen.Open);
+            pauseScreen.PausedChanged += OnPausedChanged;
+            pauseScreen.Exited += Leave;
             Show();
         }
 
@@ -112,12 +127,16 @@ namespace StarCartel.Presentation
         {
             speedUp.Enable();
             toggleAutoPlay.Enable();
+            back.Enable();
         }
 
         private void OnDisable()
         {
             speedUp.Disable();
             toggleAutoPlay.Disable();
+            back.Disable();
+            // Leaving the scene while paused must not leave game time stopped for the next one.
+            Time.timeScale = 1f;
         }
 
         private GameSetup SetupFromDeveloperSettings()
@@ -154,6 +173,33 @@ namespace StarCartel.Presentation
             return session;
         }
 
+        /// <summary>
+        /// Stops game time while the pause menu is open; on resuming, moves the AI Player's and auto-play's next moves
+        /// on by the time spent paused, and takes up a changed Auto end turn setting.
+        /// </summary>
+        private void OnPausedChanged(bool paused)
+        {
+            Time.timeScale = paused ? 0f : 1f;
+            if (paused)
+            {
+                _pausedAt = Time.unscaledTime;
+                return;
+            }
+
+            var pausedFor = Time.unscaledTime - _pausedAt;
+            _nextAutoPlay += pausedFor;
+            _nextAIStep += pausedFor;
+            if (!eventPlayer.IsPlaying && _session.AutoEndTurn != GameLaunch.Settings.AutoEndTurn)
+                Act(() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn);
+        }
+
+        /// <summary>Leaves the game for the main menu or quits, once the pause menu confirmed it.</summary>
+        private static void Leave(PauseExit exit)
+        {
+            if (exit == PauseExit.MainMenu) GameLaunch.ToMainMenu();
+            else if (exit == PauseExit.Quit) Application.Quit();
+        }
+
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
         private void PlayAgain()
         {
@@ -163,14 +209,27 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Turns auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space),
-        /// closes the enlarged card or else cancels the play in progress on the UI Cancel action (Escape), steps the AI
-        /// Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move when
-        /// it is due, and redraws when the window is resized, since the layout depends on the canvas size.
+        /// On the back action (Escape) closes the pause menu or steps back in it, or else closes the enlarged card,
+        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise turns
+        /// auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space), steps the
+        /// AI Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move
+        /// when it is due, and redraws when the window is resized, since the layout depends on the canvas size.
         /// </summary>
         private void Update()
         {
             if (_session == null) return;
+            if (back.WasPressedThisFrame())
+            {
+                // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
+                if (pauseScreen.IsPaused) pauseScreen.Back();
+                else if (!screenRenderer.CloseZoom())
+                {
+                    if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
+                    else pauseScreen.Back();
+                }
+                return;
+            }
+            if (pauseScreen.IsPaused) return;
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -187,13 +246,7 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            var module = EventSystem.current != null ? EventSystem.current.currentInputModule as InputSystemUIInputModule : null;
-            if (module != null && module.cancel != null && module.cancel.action.WasPressedThisFrame())
-            {
-                // Escape closes an enlarged card before it cancels anything.
-                if (!screenRenderer.CloseZoom()) Act(_session.Cancel);
-            }
-            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
                 Act(_session.StepAI);
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
@@ -226,10 +279,13 @@ namespace StarCartel.Presentation
             Show();
         }
 
-        /// <summary>Passes an intent to the session and shows the outcome; nothing while events play, which the session would ignore anyway.</summary>
+        /// <summary>
+        /// Passes an intent to the session and shows the outcome; nothing while events play, which the session would
+        /// ignore anyway, or while the game is paused.
+        /// </summary>
         private void Act(Action intent)
         {
-            if (eventPlayer.IsPlaying) return;
+            if (eventPlayer.IsPlaying || pauseScreen.IsPaused) return;
             intent();
             // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);

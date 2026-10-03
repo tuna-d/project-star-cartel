@@ -6,6 +6,7 @@ using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -16,7 +17,8 @@ namespace StarCartel.Presentation
     /// settings fix the seed, open the hands, turn auto-play on, make every seat an AI Player, log the AI Players'
     /// reasoning, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
-    /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices.
+    /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices. Settings opens
+    /// the same <see cref="SettingsPanel"/> as the pause menu, over the menu; Esc closes it.
     /// <para>
     /// A release build has no developer settings (see <see cref="DeveloperTools"/>): the players panel stands alone and
     /// every game is shuffled anew with the Handoff Screen on.
@@ -61,6 +63,8 @@ namespace StarCartel.Presentation
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
+        private SettingsPanel _settings;
+        private bool _settingsOpen;
 
         private void Start()
         {
@@ -82,13 +86,24 @@ namespace StarCartel.Presentation
                 var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
+            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), () => ShowSettings(false));
             Build();
         }
 
-        /// <summary>Builds the menu again when the window is resized, since the layout depends on the canvas size.</summary>
+        /// <summary>
+        /// Closes Settings on Escape (the Android back button too), and builds the menu again when the window is resized,
+        /// since the layout depends on the canvas size.
+        /// </summary>
         private void Update()
         {
-            if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
+            if (_settingsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ShowSettings(false);
+            else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
+        }
+
+        private void ShowSettings(bool open)
+        {
+            _settingsOpen = open;
+            Build();
         }
 
         private void Build()
@@ -128,8 +143,13 @@ namespace StarCartel.Presentation
             ShowPlayerCount();
 
             const float quitWidth = 160f;
+            const float settingsWidth = 220f;
             var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
             Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+            var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
+            Ui.Place((RectTransform)settings.transform, width - quitWidth - Gap - settingsWidth - 32f, 32f, settingsWidth, 48f);
+
+            if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect("Settings", root)));
         }
 
         /// <summary>
