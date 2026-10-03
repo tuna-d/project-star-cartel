@@ -6,7 +6,9 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | -------------------------- | -------------------- | ---------------------------------------- |
 | `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
 | `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
+| `ready-for-agent`          | `ready-for-claude`   | Fully specified, but the builder must make design decisions: Claude implements |
+| `ready-for-agent`          | `ready-for-codex`    | Fully specified, execution only: Codex implements |
+| _(project-specific)_       | `needs-claude-review`| The PR gets a Claude review (`/code-review medium`) before merge |
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 

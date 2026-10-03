@@ -30,6 +30,42 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 - Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu): aynı komut `-testPlatform PlayMode` ile.
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
 
+## Roles: Claude and Codex
+
+The project is built with two agents to save Claude tokens. Planning always stays with
+Claude: grilling, specs, ticket writing, `CONTEXT.md`, ADRs. Implementation is split by
+ticket, and the ticket's label says who builds it.
+
+When writing a ticket (`to-tickets`), Claude picks the label by asking: will whoever
+builds this have to make design decisions, or only carry out a spec?
+
+- `ready-for-codex`: the work is execution. The ticket already states the acceptance
+  criteria, the files to touch and the expected behaviour. Examples: UI layout and
+  screens, builder scripts, scene and prefab regeneration, text, colours and fonts,
+  adding tests around an existing rule, narrow single-module work with a clear spec.
+- `ready-for-claude`: the builder has to decide something. Examples: new game rules or
+  card effect logic, AI decision logic, architecture or module-boundary changes, work
+  spanning several modules, any ticket whose spec has gaps.
+- When unsure, label it `ready-for-claude`. Fixing a hard ticket that went to Codex
+  costs more than doing an easy one in Claude.
+
+Every ticket gets one line, "Why this label", giving the reason for its label.
+
+Claude also adds `needs-claude-review` to tickets whose PR deserves a Claude review:
+changes to `GameCore` or `AI` rule logic, work spanning several modules, and anything
+hard to reverse (asmdef, `ProjectSettings`, scene structure). Tickets without it get no
+Claude review; the repo owner tests them in the Unity Editor. The owner can still ask
+for a review of any PR. Use `/code-review medium` at most; never `ultra`.
+
+Codex works only on `ready-for-codex` tickets, and never merges or closes issues. If
+the repo owner explicitly asks Claude to implement a `ready-for-codex` ticket, or to
+fix review feedback on a Codex PR, Claude does it.
+
+Rules for Codex that rely on tools it lacks live in `AGENTS.md`. If `AGENTS.md` and
+this file conflict, this file wins. The one exception is steps that depend on Claude-only
+tools (the merge question, the `show_widget` checklist): there, the replacement step in
+`AGENTS.md` applies.
+
 ## Working on tickets
 
 Every ticket is implemented on its own branch, never directly on `development`.
@@ -45,6 +81,11 @@ reference the ticket's issue in the description.
 merge the next one.
 
 ### When a ticket is done
+
+This section applies to tickets Claude implemented. For a Codex PR, Codex writes the
+Turkish summary and stops; the repo owner then tests it, or asks Claude to review it
+when the ticket has `needs-claude-review`. After that review, ask the merge question
+below.
 
 Once the PR is open, always do these steps in this order:
 
@@ -98,7 +139,7 @@ Issues live in GitHub Issues on `tuna-d/project-star-cartel`, managed via the `g
 
 ### Triage labels
 
-Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Vocabulary: `needs-triage`, `needs-info`, `ready-for-claude`, `ready-for-codex`, `needs-claude-review`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
