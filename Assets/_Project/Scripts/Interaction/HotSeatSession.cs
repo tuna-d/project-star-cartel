@@ -251,6 +251,15 @@ namespace StarCartel.Interaction
         /// </summary>
         public void ClickCard(int cardId)
         {
+            if (_moves != null && _selectedCard != null && _selectedCard != cardId
+                && Screen.Hand.Any(c => c.InstanceId == cardId && OptionsFor(c, Screen.View).Count > 0)
+                && (LevyToConfirm == null || !_doubleTaxes.Any(c => c.InstanceId == cardId))
+                && (Choosable == null || !Choosable.Any(c => c.InstanceId == cardId)))
+            {
+                Cancel();
+                SelectCard(cardId);
+                return;
+            }
             if (Choosable != null) ToggleCard(cardId);
             else if (_picks.Length > 0) PickCard(cardId);
             else if (_step == Step.ChoosingTarget) SelectTarget(_targets.FirstOrDefault(t => t.Cards.Contains(cardId)));
@@ -965,7 +974,7 @@ namespace StarCartel.Interaction
                     view.OpponentHandSizes[player],
                     view.VaultValue(player),
                     view.CountedCompleteSystems(player).Count,
-                    player == view.ActivePlayer ? view.PlaysThisTurn : (int?)null,
+                    player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
                     player == view.NextPlayer))
                 .ToArray();
         }

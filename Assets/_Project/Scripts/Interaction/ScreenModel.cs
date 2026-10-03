@@ -309,7 +309,7 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// An opponent's Table as their panel shows it: their Planet Groups and Unassigned Rogue Planets, and in the header
-    /// their hand size, Vault total and Complete Systems, the plays they used while it is their turn, and whether they play next.
+    /// their hand size, Vault total and Complete Systems, the plays they have left while it is their turn, and whether they play next.
     /// </summary>
     public sealed class OpponentTable
     {
@@ -328,14 +328,14 @@ namespace StarCartel.Interaction
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
         public int CompleteSystems { get; }
 
-        /// <summary>The plays they have used this turn while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
-        public int? PlaysUsed { get; }
+        /// <summary>The plays they have left while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
+        public int? PlaysLeft { get; }
 
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, int completeSystems, int? playsUsed, bool isNext)
+            int handSize, int vaultTotal, int completeSystems, int? playsLeft, bool isNext)
         {
             Player = player;
             Groups = groups;
@@ -343,7 +343,7 @@ namespace StarCartel.Interaction
             HandSize = handSize;
             VaultTotal = vaultTotal;
             CompleteSystems = completeSystems;
-            PlaysUsed = playsUsed;
+            PlaysLeft = playsLeft;
             IsNext = isNext;
         }
     }

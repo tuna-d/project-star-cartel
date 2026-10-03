@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -89,6 +92,8 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+        private InputAction _pointerClick;
+        private readonly Dictionary<InputControl, Vector2> _pointerPresses = new Dictionary<InputControl, Vector2>();
 
 
         private void Start()
@@ -119,7 +124,37 @@ namespace StarCartel.Presentation
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
+            _pointerClick = FindFirstObjectByType<InputSystemUIInputModule>().leftClick.action;
+            _pointerClick.performed += OnPointerClickChanged;
             Show();
+        }
+
+        private void OnDestroy()
+        {
+            if (_pointerClick != null) _pointerClick.performed -= OnPointerClickChanged;
+        }
+
+        private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
+
+        private void OnPointerClickChanged(InputAction.CallbackContext context)
+        {
+            Vector2 position;
+            if (context.control.parent is TouchControl touch) position = touch.position.ReadValue();
+            else if (context.control.device is Pointer pointer) position = pointer.position.ReadValue();
+            else return;
+            if (context.ReadValue<float>() > 0f)
+            {
+                _pointerPresses[context.control] = position;
+                return;
+            }
+            if (!_pointerPresses.TryGetValue(context.control, out var pressed)) return;
+            _pointerPresses.Remove(context.control);
+            if (eventPlayer.IsPlaying || pauseScreen.IsPaused || EventSystem.current == null) return;
+            var threshold = EventSystem.current.pixelDragThreshold;
+            if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
+            // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
+            // so an outside click cannot also select or activate whatever was under it.
+            screenRenderer.CancelSelectionOutside(position);
         }
 
         private void OnEnable()
@@ -131,6 +166,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            _pointerPresses.Clear();
             speedUp.Disable();
             toggleAutoPlay.Disable();
             back.Disable();
