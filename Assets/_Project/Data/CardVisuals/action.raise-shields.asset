@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: action.raise-shields
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.raise-shields
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Raise Shields
   themeColour: {r: 0.18431373, g: 0.9019608, b: 0.76862746, a: 1}
   topBand: []

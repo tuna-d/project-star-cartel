@@ -23,16 +23,16 @@ Vergi = sahip olunan gezegen sayısına göre talep edilen tutar. Nakit değeri 
 
 | Sistem | Orijinal | Renk | Gezegen | Nakit | Vergi 1 | Vergi 2 | Vergi 3 | Vergi 4 |
 |---|---|---|---|---|---|---|---|---|
-| Orion | Railroad | #B9C6DE | 4 | 2 | 1 | 2 | 3 | 4 (tam) |
-| Andromeda | Green | #2FBD76 | 3 | 4 | 2 | 4 | 7 (tam) | — |
-| Cassiopeia | Red | #E2445C | 3 | 3 | 2 | 3 | 6 (tam) | — |
-| Centaurus | Yellow | #EEC24D | 3 | 3 | 2 | 4 | 6 (tam) | — |
-| Pegasus | Orange | #EF8A4C | 3 | 2 | 1 | 3 | 5 (tam) | — |
-| Aquila | Pink/Purple | #CF5CAD | 3 | 2 | 1 | 2 | 4 (tam) | — |
-| Cygnus | Light Blue | #63C9F2 | 3 | 1 | 1 | 2 | 3 (tam) | — |
-| Draco (premium) | Dark Blue | #3A4BB0 | 2 | 4 | 3 | 8 (tam) | — | — |
-| Lyra | Brown | #A3713F | 2 | 1 | 1 | 2 (tam) | — | — |
-| Phoenix | Utility | #6FA39A | 2 | 2 | 1 | 2 (tam) | — | — |
+| Orion | Railroad | #F1F4FA | 4 | 2 | 1 | 2 | 3 | 4 (tam) |
+| Andromeda | Green | #2ECC71 | 3 | 4 | 2 | 4 | 7 (tam) | — |
+| Cassiopeia | Red | #D63AF9 | 3 | 3 | 2 | 3 | 6 (tam) | — |
+| Centaurus | Yellow | #FFD43B | 3 | 3 | 2 | 4 | 6 (tam) | — |
+| Pegasus | Orange | #FF8C2B | 3 | 2 | 1 | 3 | 5 (tam) | — |
+| Aquila | Pink/Purple | #FF7EB6 | 3 | 2 | 1 | 2 | 4 (tam) | — |
+| Cygnus | Light Blue | #4CC9F0 | 3 | 1 | 1 | 2 | 3 (tam) | — |
+| Draco (premium) | Dark Blue | #4361EE | 2 | 4 | 3 | 8 (tam) | — | — |
+| Lyra | Brown | #A0683A | 2 | 1 | 1 | 2 (tam) | — | — |
+| Phoenix | Utility | #B5E61D | 2 | 2 | 1 | 2 (tam) | — | — |
 
 ## Gezegen wildcard'ları
 Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = Orion, Green = Andromeda, Dark Blue = Draco, Utility = Phoenix, Light Blue = Cygnus, Brown = Lyra, Pink = Aquila, Orange = Pegasus, Red = Cassiopeia, Yellow = Centaurus).

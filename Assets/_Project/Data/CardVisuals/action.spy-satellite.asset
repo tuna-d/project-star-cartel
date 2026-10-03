@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: action.spy-satellite
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.spy-satellite
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Spy Satellite
-  themeColour: {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  themeColour: {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   topBand:
-  - {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  - {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   ribbon: []
   ruleText: Steal a Planet from a system that isn't complete.
   fullRuleText: Steal one Planet from an opponent's Star System that is not complete.

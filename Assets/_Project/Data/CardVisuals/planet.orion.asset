@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: planet.orion
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.orion
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Orion
-  themeColour: {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  themeColour: {r: 0.94509804, g: 0.95686275, b: 0.98039216, a: 1}
   topBand:
-  - {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  - {r: 0.94509804, g: 0.95686275, b: 0.98039216, a: 1}
   ribbon: []
   ruleText: 4 Planets complete Orion.
   fullRuleText: Place in Orion. 4 Planets make it a Complete System. Space Stations

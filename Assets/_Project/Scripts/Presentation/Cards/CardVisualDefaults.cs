@@ -79,7 +79,7 @@ namespace StarCartel.Presentation
                         definition.CashValue == 1 ? "1 Crystal" : $"{definition.CashValue} Crystals",
                         "Play into your Vault.",
                         $"Play into your Vault as cash worth {Crystals(definition.CashValue)}, then use it to pay what you owe.",
-                        TopBanded(CardPalette.ValueColour(definition.CashValue)),
+                        TopBanded(CardPalette.Crystal),
                         "Crystals");
                 case CardKind.Planet:
                     return PlanetContent(definition);

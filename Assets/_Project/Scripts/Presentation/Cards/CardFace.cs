@@ -71,25 +71,30 @@ namespace StarCartel.Presentation
     {
         public RoguePlanetState RoguePlanet { get; }
 
-        /// <summary>The Star System a captured Rogue Planet stays in.</summary>
+        /// <summary>The Star System a placed Rogue Planet belongs to.</summary>
         public StarSystemId System { get; }
 
-        private CardPlacement(RoguePlanetState roguePlanet, StarSystemId system)
+        public bool IsInPlanetGroup { get; }
+
+        private CardPlacement(RoguePlanetState roguePlanet, StarSystemId system, bool isInPlanetGroup = false)
         {
             RoguePlanet = roguePlanet;
             System = system;
+            IsInPlanetGroup = isInPlanetGroup;
         }
 
         public static CardPlacement Unassigned => new CardPlacement(RoguePlanetState.Unassigned, default);
 
-        public static CardPlacement CapturedIn(StarSystemId system) => new CardPlacement(RoguePlanetState.Captured, system);
+        public static CardPlacement CapturedIn(StarSystemId system) => new CardPlacement(RoguePlanetState.Captured, system, true);
+
+        public static CardPlacement WildcardIn(StarSystemId system) => new CardPlacement(RoguePlanetState.Wildcard, system, true);
 
         /// <summary>
         /// Where <paramref name="card"/> of <paramref name="group"/> lies: captured when System Invasion took it, otherwise
-        /// as any card.
+        /// a wildcard in its Star System.
         /// </summary>
         public static CardPlacement In(PlanetGroup group, Card card) =>
-            group.CapturedRoguePlanets.Contains(card) ? CapturedIn(group.System) : default;
+            group.CapturedRoguePlanets.Contains(card) ? CapturedIn(group.System) : WildcardIn(group.System);
     }
 
     /// <summary>
@@ -103,6 +108,9 @@ namespace StarCartel.Presentation
         public Color FaceColour { get; private set; }
         public Color TextColour { get; private set; }
         public IReadOnlyList<Color> TopBand { get; private set; }
+
+        /// <summary>The top band's right half is a rainbow gradient; the left half shows its Star System.</summary>
+        public bool HasRogueStripe { get; private set; }
         public IReadOnlyList<Color> Ribbon { get; private set; }
         public CardIcon Icon { get; private set; }
         public Color IconColour { get; private set; }
@@ -162,6 +170,10 @@ namespace StarCartel.Presentation
         {
             switch (placement.RoguePlanet)
             {
+                case RoguePlanetState.Wildcard when placement.IsInPlanetGroup:
+                    face.TopBand = new[] { CardPalette.SystemColour(placement.System) };
+                    face.HasRogueStripe = true;
+                    break;
                 case RoguePlanetState.Unassigned:
                     // Belongs to no Star System yet: a muted frame, its bands faded.
                     face.FrameColour = CardPalette.TextMuted;

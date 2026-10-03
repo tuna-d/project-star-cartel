@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: action.orbital-colony
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.orbital-colony
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Orbital Colony
-  themeColour: {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  themeColour: {r: 0.41960785, g: 0.47843137, b: 0.6, a: 1}
   topBand:
-  - {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  - {r: 0.41960785, g: 0.47843137, b: 0.6, a: 1}
   ribbon: []
   ruleText: +4 Cr Tax on a system with a Space Station.
   fullRuleText: Place on one of your Complete Systems that has a Space Station to

@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: planet.pegasus
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.pegasus
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Pegasus
-  themeColour: {r: 0.9372549, g: 0.5411765, b: 0.29803923, a: 1}
+  themeColour: {r: 1, g: 0.54901963, b: 0.16862746, a: 1}
   topBand:
-  - {r: 0.9372549, g: 0.5411765, b: 0.29803923, a: 1}
+  - {r: 1, g: 0.54901963, b: 0.16862746, a: 1}
   ribbon: []
   ruleText: 3 Planets complete Pegasus.
   fullRuleText: Place in Pegasus. 3 Planets make it a Complete System.

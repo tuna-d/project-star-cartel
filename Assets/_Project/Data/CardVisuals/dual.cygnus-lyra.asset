@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: dual.cygnus-lyra
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: dual.cygnus-lyra
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Cygnus / Lyra
-  themeColour: {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  themeColour: {r: 0.29803923, g: 0.7882353, b: 0.9411765, a: 1}
   topBand:
-  - {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
-  - {r: 0.6392157, g: 0.44313726, b: 0.24705882, a: 1}
+  - {r: 0.29803923, g: 0.7882353, b: 0.9411765, a: 1}
+  - {r: 0.627451, g: 0.40784314, b: 0.22745098, a: 1}
   ribbon: []
   ruleText: Place in Cygnus or Lyra.
   fullRuleText: Place in Cygnus or Lyra. On your turn you may move it to the other

@@ -167,16 +167,16 @@ namespace StarCartel.Tests
         {
             var bounty = Generate().Find("action.bounty");
             var serialized = new SerializedObject(bounty);
-            serialized.FindProperty("layoutVersion").intValue = 0;
-            serialized.FindProperty("themeColour").colorValue = Color.magenta;
+            serialized.FindProperty("layoutVersion").intValue = 2;
+            serialized.FindProperty("themeColour").colorValue = CardPalette.Hex("#F0475A");
             serialized.FindProperty("topBand").ClearArray();
             serialized.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
 
             var regenerated = Generate().Find("action.bounty");
 
-            Assert.AreEqual(CardPalette.Attack, regenerated.Colours.Theme);
-            CollectionAssert.AreEqual(new[] { CardPalette.Attack }, regenerated.Colours.TopBand);
+            Assert.AreEqual(CardPalette.Hex("#FF3B47"), regenerated.Colours.Theme);
+            CollectionAssert.AreEqual(new[] { CardPalette.Hex("#FF3B47") }, regenerated.Colours.TopBand);
         }
 
         [Test]

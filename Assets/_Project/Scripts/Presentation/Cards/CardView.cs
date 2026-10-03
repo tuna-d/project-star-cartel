@@ -57,7 +57,7 @@ namespace StarCartel.Presentation
             frame.color = look.FrameColour;
             face.color = look.FaceColour;
             innerFrame.SetActive(look.InnerFrame);
-            ShowStrip(bands, look.TopBand);
+            ShowStrip(bands, look.TopBand, look.HasRogueStripe);
             ShowStrip(ribbon, look.Ribbon);
 
             cashBadge.SetActive(definition.CashValue > 0);
@@ -97,7 +97,7 @@ namespace StarCartel.Presentation
             image.gameObject.SetActive(sprite != null);
         }
 
-        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours)
+        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false)
         {
             Clear(strip);
             strip.gameObject.SetActive(colours.Count > 0);
@@ -109,6 +109,13 @@ namespace StarCartel.Presentation
                 image.color = colour;
                 image.raycastTarget = false;
                 band.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            }
+            if (rogueStripe)
+            {
+                var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand), typeof(LayoutElement));
+                rainbow.transform.SetParent(strip, false);
+                rainbow.GetComponent<RainbowBand>().raycastTarget = false;
+                rainbow.GetComponent<LayoutElement>().flexibleWidth = 1f;
             }
         }
 
