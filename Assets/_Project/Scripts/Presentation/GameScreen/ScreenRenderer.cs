@@ -158,8 +158,7 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
         private PlayerId _viewer;
         private ScreenModel _screen;
-        private RectTransform _playMenu;
-        private RectTransform _playBar;
+        private readonly List<RectTransform> _playControls = new List<RectTransform>();
         private readonly List<RaycastResult> _pointerHits = new List<RaycastResult>();
 
         /// <summary>The width the scene gives the turn title, which it shares with the plays pips.</summary>
@@ -172,8 +171,7 @@ namespace StarCartel.Presentation
         public void Render(ScreenModel screen, bool autoPlaying)
         {
             _screen = screen;
-            _playMenu = null;
-            _playBar = null;
+            _playControls.Clear();
             // A card enlarged for the last player must not stay on screen for the next.
             if (screen.ShowsHandoffScreen) zoom.Close();
             Ui.Clear(handoffArea);
@@ -197,7 +195,7 @@ namespace StarCartel.Presentation
             if (_pointerHits.Count > 0)
             {
                 var hit = _pointerHits[0].gameObject.transform;
-                if ((_playMenu != null && hit.IsChildOf(_playMenu)) || (_playBar != null && hit.IsChildOf(_playBar))) return;
+                if (_playControls.Any(control => hit.IsChildOf(control))) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
                 if (_screen.SelectableCards.Any(id => _cards.TryGetValue(id, out var card) && hit.IsChildOf(card.transform))) return;
                 if (_screen.SelectablePlayers.Any(player => _opponentPanels.TryGetValue(player, out var panel)
@@ -613,6 +611,7 @@ namespace StarCartel.Presentation
             Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
             if (chosen != null)
             {
+                _playControls.Add(chip);
                 Highlight(chip.gameObject, 3f, CardPalette.Accent);
                 Clickable(chip.GetComponent<Image>(), chosen);
             }
@@ -1108,7 +1107,7 @@ namespace StarCartel.Presentation
         private void ShowPlayMenu(ScreenModel screen, Card selected, RectTransform inHand)
         {
             var menu = Ui.Panel("PlayMenu", overlayArea, CardPalette.Surface, roundedSprite);
-            _playMenu = menu.rectTransform;
+            _playControls.Add(menu.rectTransform);
             menu.raycastTarget = true;
             Highlight(menu.gameObject, 2f, CardPalette.Accent);
             var entries = screen.PlayOptions.Count + 1;
@@ -1163,7 +1162,7 @@ namespace StarCartel.Presentation
         {
             var area = overlayArea.rect;
             var bar = Ui.Panel("Bar", overlayArea, CardPalette.Surface, roundedSprite);
-            _playBar = bar.rectTransform;
+            _playControls.Add(bar.rectTransform);
             bar.raycastTarget = true;
             Highlight(bar.gameObject, 2f, CardPalette.Accent);
 

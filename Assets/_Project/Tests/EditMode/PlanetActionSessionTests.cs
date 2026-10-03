@@ -170,7 +170,6 @@ namespace StarCartel.Tests
 
             CollectionAssert.DoesNotContain(session.Screen.SelectableCards, draco);
             session.ClickCard(draco);
-            session.ClickCard(IdOf(session, Money1));
 
             Assert.AreEqual("Steal Player 2's Orion Planet", session.Screen.Confirmation);
         }
@@ -182,10 +181,28 @@ namespace StarCartel.Tests
             Play(session, SpySatellite, "Steal a Planet");
 
             session.ClickCard(OnTable(session, P1, Draco).InstanceId);
-            session.ClickCard(IdOf(session, Money1));
 
             Assert.IsNull(session.Screen.Confirmation);
             Assert.AreEqual(2, session.Screen.HighlightedCards.Count);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ClickingAnotherHandCard_ReplacesAStealWhileChoosingOrConfirming(bool confirm)
+        {
+            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite, Money1);
+            Play(session, SpySatellite, "Steal a Planet");
+            if (confirm) session.ClickCard(OnTable(session, P1, Orion).InstanceId);
+            var money = IdOf(session, Money1);
+
+            session.ClickCard(money);
+
+            Assert.AreEqual(money, session.Screen.SelectedCard);
+            Assert.IsNotEmpty(session.Screen.PlayOptions);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.IsEmpty(session.Screen.HighlightedCards);
+            Assert.IsNull(session.Screen.InspectedPlayer);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
         }
 
         [Test]

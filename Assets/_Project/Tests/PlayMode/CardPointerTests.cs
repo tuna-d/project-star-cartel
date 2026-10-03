@@ -4,27 +4,32 @@ using NUnit.Framework;
 using StarCartel.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace StarCartel.Tests
 {
     /// <summary>Card gestures through their pointer events and the Game scene's real CardZoom.</summary>
-    public class CardPointerTests
+    public class CardPointerTests : InputTestFixture
     {
         private CardPointer _pointer;
         private CardZoom _zoom;
         private int _clicks;
+        private Mouse _mouse;
 
-        [UnitySetUp]
-        public IEnumerator Ready()
+        private IEnumerator Ready()
         {
-            SceneManager.LoadScene("Game");
+            SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;
             var screen = Object.FindFirstObjectByType<GameScreen>();
             screen.enabled = false;
+            var handoff = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .FirstOrDefault(button => button.name == "Confirm" && button.transform.parent.name == "Handoff");
+            if (handoff != null) handoff.onClick.Invoke();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             var deadline = Time.realtimeSinceStartup + 20f;
             while (playback.IsPlaying && Time.realtimeSinceStartup < deadline) yield return null;
@@ -34,15 +39,42 @@ namespace StarCartel.Tests
             _zoom = Object.FindFirstObjectByType<CardZoom>();
             _zoom.Close();
             _clicks = 0;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            yield return null;
         }
 
-        private static ExtendedPointerEventData Press(UIPointerType type) =>
+        private static ExtendedPointerEventData PointerData(UIPointerType type) =>
             new ExtendedPointerEventData(EventSystem.current) { pointerType = type, button = PointerEventData.InputButton.Left };
 
-        [Test]
-        public void LeftClick_OnlyCallsTheClickAction_AndRightClickEnlarges()
+        [UnityTest]
+        public IEnumerator ClickingEmptyTableSpace_CancelsThePlayMenu()
         {
-            var data = Press(UIPointerType.MouseOrPen);
+            yield return Ready();
+            _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
+            Assert.IsTrue(ShowsPlayMenu());
+
+            Set(_mouse.position, Vector2.zero);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+
+            Assert.IsFalse(ShowsPlayMenu());
+            Assert.IsFalse(_zoom.IsOpen);
+        }
+
+        private static bool ShowsPlayMenu() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+            .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
+
+        [UnityTest]
+        public IEnumerator LeftClick_OnlyCallsTheClickAction_AndRightClickEnlarges()
+        {
+            yield return Ready();
+            var data = PointerData(UIPointerType.MouseOrPen);
             _pointer.Init(_zoom, null);
             _pointer.OnPointerClick(data);
             Assert.IsFalse(_zoom.IsOpen);
@@ -61,7 +93,8 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator LongMousePress_DoesNotEnlarge_AndStillClicks()
         {
-            var data = Press(UIPointerType.MouseOrPen);
+            yield return Ready();
+            var data = PointerData(UIPointerType.MouseOrPen);
             _pointer.Init(_zoom, () => _clicks++);
             _pointer.OnPointerDown(data);
             yield return new WaitForSecondsRealtime(0.6f);
@@ -74,7 +107,8 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator LongTouchPress_EnlargesWithoutClicking()
         {
-            var data = Press(UIPointerType.Touch);
+            yield return Ready();
+            var data = PointerData(UIPointerType.Touch);
             _pointer.Init(_zoom, () => _clicks++);
             _pointer.OnPointerDown(data);
             yield return new WaitForSecondsRealtime(0.6f);
@@ -87,7 +121,8 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator TouchMovingPastTheDragThreshold_DoesNotEnlargeOrClick()
         {
-            var data = Press(UIPointerType.Touch);
+            yield return Ready();
+            var data = PointerData(UIPointerType.Touch);
             _pointer.Init(_zoom, () => _clicks++);
             _pointer.OnPointerDown(data);
             data.position = Vector2.one * (EventSystem.current.pixelDragThreshold + 1);

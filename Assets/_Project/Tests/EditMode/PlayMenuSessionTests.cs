@@ -129,7 +129,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ClickingAnotherHandCard_WhileChoosingATarget_ReplacesThePlay()
+        public void ClickingAnotherHandCard_WhileConfirmingAPlay_ReplacesThePlay()
         {
             var session = Ready(OwnTable, Bounty);
             var bounty = session.Screen.Hand.First(c => c.Definition == Bounty).InstanceId;

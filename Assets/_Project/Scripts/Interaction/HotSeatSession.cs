@@ -253,6 +253,7 @@ namespace StarCartel.Interaction
         {
             if (_moves != null && _selectedCard != null && _selectedCard != cardId
                 && Screen.Hand.Any(c => c.InstanceId == cardId && OptionsFor(c, Screen.View).Count > 0)
+                && (LevyToConfirm == null || !_doubleTaxes.Any(c => c.InstanceId == cardId))
                 && (Choosable == null || !Choosable.Any(c => c.InstanceId == cardId)))
             {
                 Cancel();
