@@ -41,8 +41,10 @@ namespace StarCartel.EditorTools
             var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
 
             var middle = TopStretch(Ui.Panel("Middle", canvas, CardPalette.Surface, rounded).rectTransform, Margin, 238f, Margin, 96f);
+            // The pause button opens the middle panel's row, the piles beside it.
+            var pause = PauseButton(middle, rounded);
             var piles = Ui.Text("Piles", middle, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left);
-            Ui.Place(piles.rectTransform, 24f, 16f, 200f, 64f);
+            Ui.Place(piles.rectTransform, 88f, 16f, 144f, 64f);
             // The turn title and the plays pips share the top row up to the notifications; the title shrinks for a long
             // name and the pips follow it. The prompt has the row below to itself.
             var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
@@ -84,11 +86,12 @@ namespace StarCartel.EditorTools
             hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 12f + 330f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
-            // the Handoff Screen. None of them catches clicks itself.
+            // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
             var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
             var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
+            var pauseArea = Ui.Stretch(Ui.Rect("Pause", canvas));
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
@@ -124,11 +127,22 @@ namespace StarCartel.EditorTools
             p.FindProperty("flightLayer").objectReferenceValue = flights;
             p.ApplyModifiedPropertiesWithoutUndo();
 
+            var pauseScreen = canvasObject.AddComponent<PauseScreen>();
+            var ps = new SerializedObject(pauseScreen);
+            ps.FindProperty("headingFont").objectReferenceValue = heading;
+            ps.FindProperty("bodyFont").objectReferenceValue = body;
+            ps.FindProperty("boldFont").objectReferenceValue = bold;
+            ps.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            ps.FindProperty("area").objectReferenceValue = pauseArea;
+            ps.ApplyModifiedPropertiesWithoutUndo();
+
             var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();
             var s = new SerializedObject(screen);
             s.FindProperty("screenRenderer").objectReferenceValue = renderer;
             s.FindProperty("eventPlayer").objectReferenceValue = player;
             s.FindProperty("endTurnButton").objectReferenceValue = endTurn;
+            s.FindProperty("pauseButton").objectReferenceValue = pause;
+            s.FindProperty("pauseScreen").objectReferenceValue = pauseScreen;
             s.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -166,6 +180,19 @@ namespace StarCartel.EditorTools
 
             var label = Ui.Text("Label", rect, font, 24f, CardPalette.Background, TextAlignmentOptions.Center, "END TURN");
             Ui.Stretch(label.rectTransform);
+            return button;
+        }
+
+        /// <summary>A square button with the pause sign, two bars, at the left of the middle panel.</summary>
+        private static Button PauseButton(RectTransform parent, Sprite rounded)
+        {
+            var image = Ui.Panel("Pause", parent, CardPalette.SurfaceRaised, rounded);
+            image.raycastTarget = true;
+            Ui.Place(image.rectTransform, 24f, 24f, 48f, 48f);
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            foreach (var x in new[] { 15f, 27f })
+                Ui.Place(Ui.Panel("Bar", image.transform, CardPalette.Text).rectTransform, x, 14f, 6f, 20f);
             return button;
         }
 

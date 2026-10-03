@@ -80,6 +80,23 @@ namespace StarCartel.Presentation
             return button;
         }
 
+        /// <summary>A dimmed layer over all of <paramref name="parent"/> that keeps clicks from what lies behind, for a menu over a screen.</summary>
+        public static Image Backdrop(Transform parent)
+        {
+            var backdrop = Panel("Backdrop", parent, CardPalette.WithAlpha(CardPalette.Background, 0.85f));
+            backdrop.raycastTarget = true;
+            Stretch(backdrop.rectTransform);
+            return backdrop;
+        }
+
+        /// <summary>A rounded panel of the given size in the middle of <paramref name="parent"/>, catching clicks.</summary>
+        public static RectTransform Centred(string name, RectTransform parent, Color colour, Sprite sprite, float width, float height)
+        {
+            var panel = Panel(name, parent, colour, sprite);
+            panel.raycastTarget = true;
+            return Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
+        }
+
         /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
         public static void Clear(Transform parent)
         {

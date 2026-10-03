@@ -105,6 +105,131 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ByDefault_TheGameIsFullscreen_AtTheScreensOwnResolution()
+        {
+            foreach (var settings in new[] { new Settings(), Settings.Load(new InMemorySettingsStore()) })
+            {
+                Assert.AreEqual(DisplayMode.Fullscreen, settings.DisplayMode);
+                Assert.IsNull(settings.Resolution, "No resolution chosen: the game keeps the one it starts at.");
+            }
+        }
+
+        [Test]
+        public void DisplayModeAndResolution_LoadBackAsSaved()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { DisplayMode = DisplayMode.Windowed, Resolution = new DisplayResolution(1600, 900) }.Save(store);
+
+            var loaded = Settings.Load(store);
+            Assert.AreEqual(DisplayMode.Windowed, loaded.DisplayMode);
+            Assert.AreEqual(new DisplayResolution(1600, 900), loaded.Resolution);
+        }
+
+        [Test]
+        public void NoResolutionChosen_LoadsBackAsNone()
+        {
+            var store = new InMemorySettingsStore();
+            new Settings { Resolution = new DisplayResolution(1600, 900) }.Save(store);
+
+            new Settings().Save(store);
+
+            Assert.IsNull(Settings.Load(store).Resolution);
+        }
+
+        [Test]
+        public void AnUnreadableDisplayModeOrResolution_LoadsAsTheDefault()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("DisplayMode", "Hologram");
+            store.Set("Resolution", "wide");
+
+            var loaded = Settings.Load(store);
+
+            Assert.AreEqual(DisplayMode.Fullscreen, loaded.DisplayMode);
+            Assert.IsNull(loaded.Resolution);
+        }
+
+        [Test]
+        public void AResolutionThatIsNotPositive_LoadsAsNone()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("Resolution", "0x1080");
+
+            Assert.IsNull(Settings.Load(store).Resolution);
+        }
+
+        [Test]
+        public void ADisplayResolution_ReadsAsWidthByHeight()
+        {
+            Assert.AreEqual("1920 × 1080", new DisplayResolution(1920, 1080).ToString());
+        }
+
+        [Test]
+        public void ResolutionChoices_AreTheScreensResolutionsOnceEach_FromSmallest()
+        {
+            var available = new[]
+            {
+                new DisplayResolution(1920, 1080), new DisplayResolution(1280, 720), new DisplayResolution(1920, 1080),
+                new DisplayResolution(1600, 900), new DisplayResolution(1920, 1200),
+            };
+
+            CollectionAssert.AreEqual(
+                new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900), new DisplayResolution(1920, 1080), new DisplayResolution(1920, 1200) },
+                Settings.ResolutionChoices(available));
+        }
+
+        [Test]
+        public void StepResolution_ChoosesTheNextOrPreviousChoice_FromTheResolutionShowing()
+        {
+            var choices = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900), new DisplayResolution(1920, 1080) };
+            var settings = new Settings();
+
+            settings.StepResolution(choices, new DisplayResolution(1600, 900), 1);
+            Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution, "Without a chosen one, it steps from the current resolution.");
+
+            settings.StepResolution(choices, new DisplayResolution(1600, 900), -1);
+            Assert.AreEqual(new DisplayResolution(1600, 900), settings.Resolution, "A chosen resolution wins over the current one.");
+        }
+
+        [Test]
+        public void StepResolution_WrapsAround()
+        {
+            var choices = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1920, 1080) };
+            var settings = new Settings { Resolution = new DisplayResolution(1920, 1080) };
+
+            settings.StepResolution(choices, new DisplayResolution(1920, 1080), 1);
+            Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution);
+
+            settings.StepResolution(choices, new DisplayResolution(1920, 1080), -1);
+            Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution);
+        }
+
+        [Test]
+        public void StepResolution_FromAResolutionThatIsNoChoice_StartsAtTheNearestEnd()
+        {
+            var choices = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1920, 1080) };
+            var settings = new Settings();
+
+            settings.StepResolution(choices, new DisplayResolution(1366, 768), 1);
+            Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution);
+
+            settings.Resolution = null;
+            settings.StepResolution(choices, new DisplayResolution(1366, 768), -1);
+            Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution);
+        }
+
+        [Test]
+        public void StepResolution_WithoutChoices_ChangesNothing()
+        {
+            var settings = new Settings();
+
+            settings.StepResolution(new DisplayResolution[0], new DisplayResolution(1920, 1080), 1);
+
+            Assert.IsNull(settings.Resolution);
+        }
+
+        [Test]
         public void PrefilledNames_PutThePlayerNameInTheFirstHumanPlayerSeat()
         {
             var settings = new Settings { PlayerName = "Ada" };

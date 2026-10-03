@@ -165,7 +165,7 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn and AI speed. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
@@ -175,6 +175,10 @@ _Avoid_: Auto pass, auto skip
 **AI speed**:
 A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
+
+**Pause menu**:
+The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
+_Avoid_: Options menu, escape menu
 
 **Hand order**:
 The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.

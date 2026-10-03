@@ -1,12 +1,13 @@
 using System;
 using StarCartel.Interaction;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace StarCartel.Presentation
 {
     /// <summary>
     /// Carries the <see cref="GameSetup"/> from the MainMenu scene to the Game scene, and moves between the two; holds the
-    /// player's <see cref="Interaction.Settings"/>.
+    /// player's <see cref="Interaction.Settings"/>, applying their display settings when the game starts.
     /// </summary>
     public static class GameLaunch
     {
@@ -21,6 +22,16 @@ namespace StarCartel.Presentation
 
         /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
         public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
+
+        /// <summary>Writes the player's settings out to PlayerPrefs, after the Settings screen changed them.</summary>
+        public static void SaveSettings() => Settings.Save(SettingsStore);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void ApplyDisplaySettings()
+        {
+            // The editor's Game view keeps its own size.
+            if (!Application.isEditor) DisplaySettings.Apply(Settings);
+        }
 
         /// <summary>A seed for a game shuffled anew.</summary>
         public static ulong RandomSeed() => (ulong)DateTime.Now.Ticks;
