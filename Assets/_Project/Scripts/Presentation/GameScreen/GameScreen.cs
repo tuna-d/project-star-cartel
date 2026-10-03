@@ -27,7 +27,8 @@ namespace StarCartel.Presentation
     /// Esc (the Android back button too) closes the enlarged card, else cancels the play in progress, else opens the
     /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. While it is open nothing in the game
     /// happens: playback stands still (game time is stopped), no AI Player steps, auto-play waits and the game takes no
-    /// input; the AI Player's pause carries on where it was once the game resumes.
+    /// input. Resuming draws the screen again, starting the AI Player's pause afresh at the AI speed now set, unless
+    /// events still play, which carry on where they stood. A changed Auto end turn setting is taken up once no events play.
     /// </para>
     /// <para>
     /// With auto-play on (a developer toggle, from the menu or the auto-play action; a release build has neither) an
@@ -89,8 +90,6 @@ namespace StarCartel.Presentation
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
 
-        /// <summary>When the pause menu opened, in unscaled seconds.</summary>
-        private float _pausedAt;
 
         private void Start()
         {
@@ -174,24 +173,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Stops game time while the pause menu is open; on resuming, moves the AI Player's and auto-play's next moves
-        /// on by the time spent paused, and takes up a changed Auto end turn setting.
+        /// Stops game time while the pause menu is open. On resuming, draws the screen again with any changed Auto end turn
+        /// setting taken up, which also drops a card left mid-drag back into place; while events play it leaves them
+        /// be, and the setting is taken up once they are played.
         /// </summary>
         private void OnPausedChanged(bool paused)
         {
             Time.timeScale = paused ? 0f : 1f;
-            if (paused)
-            {
-                _pausedAt = Time.unscaledTime;
-                return;
-            }
-
-            var pausedFor = Time.unscaledTime - _pausedAt;
-            _nextAutoPlay += pausedFor;
-            _nextAIStep += pausedFor;
-            if (!eventPlayer.IsPlaying && _session.AutoEndTurn != GameLaunch.Settings.AutoEndTurn)
-                Act(() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn);
+            if (!paused) Act(TakeUpAutoEndTurn);
         }
+
+        private void TakeUpAutoEndTurn() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
 
         /// <summary>Leaves the game for the main menu or quits, once the pause menu confirmed it.</summary>
         private static void Leave(PauseExit exit)
@@ -317,6 +309,7 @@ namespace StarCartel.Presentation
 
         private void OnPlaybackFinished()
         {
+            TakeUpAutoEndTurn();
             _session.PlaybackFinished();
             Show();
         }

@@ -23,17 +23,17 @@ namespace StarCartel.Presentation
         private const float ArrowWidth = 64f;
 
         private readonly UiStyle _style;
+        private readonly Settings _settings;
         private readonly Action _back;
-        private readonly Action _changed;
         private RectTransform _parent;
 
+        /// <param name="settings">The player's settings the screen changes; each change is saved through <see cref="GameLaunch"/>.</param>
         /// <param name="back">Runs when the player leaves the Settings screen.</param>
-        /// <param name="changed">Runs after a setting changed and was saved.</param>
-        public SettingsPanel(UiStyle style, Action back, Action changed = null)
+        public SettingsPanel(UiStyle style, Settings settings, Action back)
         {
             _style = style;
+            _settings = settings;
             _back = back;
-            _changed = changed;
         }
 
         /// <summary>Builds the Settings screen over <paramref name="parent"/>, clearing it first.</summary>
@@ -41,30 +41,25 @@ namespace StarCartel.Presentation
         {
             _parent = parent;
             Ui.Clear(parent);
-            var backdrop = Ui.Panel("Backdrop", parent, CardPalette.WithAlpha(CardPalette.Background, 0.85f));
-            backdrop.raycastTarget = true;
-            Ui.Stretch(backdrop.rectTransform);
+            Ui.Backdrop(parent);
 
-            var settings = GameLaunch.Settings;
+            var settings = _settings;
             var rows = DisplaySettings.Adjustable ? 4 : 2;
             var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
-            var panel = Ui.Panel("Settings", parent, CardPalette.Surface, _style.RoundedSprite);
-            panel.raycastTarget = true;
-            Ui.Place(panel.rectTransform, (parent.rect.width - PanelWidth) / 2f, (parent.rect.height - height) / 2f, PanelWidth, height);
-            var area = panel.rectTransform;
+            var area = Ui.Centred("Settings", parent, CardPalette.Surface, _style.RoundedSprite, PanelWidth, height);
 
             var title = Ui.Text("Title", area, _style.HeadingFont, 40f, CardPalette.Accent, TextAlignmentOptions.Left, "SETTINGS");
             Ui.Place(title.rectTransform, Padding, Padding - 8f, PanelWidth - 2f * Padding, 56f);
 
             var top = Padding + 60f + RowGap;
-            Choices(area, ref top, "AI SPEED", new[] { "SLOW", "NORMAL", "FAST" }, (int)settings.AISpeed,
-                index => settings.AISpeed = (AISpeed)index);
-            Choices(area, ref top, "AUTO END TURN", new[] { "ON", "OFF" }, settings.AutoEndTurn ? 0 : 1,
-                index => settings.AutoEndTurn = index == 0);
+            Choices(area, ref top, "AI SPEED", new[] { (AISpeed.Slow, "SLOW"), (AISpeed.Normal, "NORMAL"), (AISpeed.Fast, "FAST") },
+                settings.AISpeed, speed => settings.AISpeed = speed);
+            Choices(area, ref top, "AUTO END TURN", new[] { (true, "ON"), (false, "OFF") }, settings.AutoEndTurn,
+                on => settings.AutoEndTurn = on);
             if (DisplaySettings.Adjustable)
             {
-                Choices(area, ref top, "DISPLAY", new[] { "FULLSCREEN", "WINDOWED" }, (int)settings.DisplayMode,
-                    index => settings.DisplayMode = (DisplayMode)index, applyDisplay: true);
+                Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
+                    settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
                 Resolution(area, ref top, settings);
             }
 
@@ -74,17 +69,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A row of buttons, one per choice, the chosen one in the accent colour.</summary>
-        private void Choices(RectTransform area, ref float top, string label, string[] choices, int chosen, Action<int> choose,
+        private void Choices<T>(RectTransform area, ref float top, string label, (T value, string label)[] choices, T chosen, Action<T> choose,
             bool applyDisplay = false)
         {
             Label(area, label, top);
             var width = (PanelWidth - 2f * Padding - LabelWidth - Gap * (choices.Length - 1)) / choices.Length;
             for (var i = 0; i < choices.Length; i++)
             {
-                var index = i;
-                var on = i == chosen;
-                var button = Ui.Button(choices[i], area, _style.BoldFont, 22f, choices[i], on ? CardPalette.Accent : CardPalette.SurfaceRaised,
-                    on ? CardPalette.Background : CardPalette.Text, _style.RoundedSprite, () => Change(() => choose(index), applyDisplay));
+                var (value, text) = choices[i];
+                var on = Equals(value, chosen);
+                var button = Ui.Button(text, area, _style.BoldFont, 22f, text, on ? CardPalette.Accent : CardPalette.SurfaceRaised,
+                    on ? CardPalette.Background : CardPalette.Text, _style.RoundedSprite, () => Change(() => choose(value), applyDisplay));
                 Ui.Place((RectTransform)button.transform, Padding + LabelWidth + i * (width + Gap), top, width, RowHeight);
             }
             top += RowHeight + RowGap;
@@ -124,9 +119,8 @@ namespace StarCartel.Presentation
         {
             change();
             GameLaunch.SaveSettings();
-            if (applyDisplay) DisplaySettings.Apply(GameLaunch.Settings);
+            if (applyDisplay) DisplaySettings.Apply(_settings);
             Build(_parent);
-            _changed?.Invoke();
         }
     }
 }

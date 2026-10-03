@@ -36,9 +36,6 @@ namespace StarCartel.Presentation
         /// <summary>The menu opened or closed.</summary>
         public event Action<bool> PausedChanged;
 
-        /// <summary>A setting changed on the Settings screen and was saved.</summary>
-        public event Action SettingsChanged;
-
         /// <summary>Leaving the game for the main menu or quitting was confirmed.</summary>
         public event Action<PauseExit> Exited;
 
@@ -46,8 +43,7 @@ namespace StarCartel.Presentation
 
         private void Awake()
         {
-            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite),
-                () => Do(_menu.Back), () => SettingsChanged?.Invoke());
+            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), GameLaunch.Settings, () => Do(_menu.Back));
         }
 
         /// <summary>Esc or the Android back button: opens the menu, closes it, or steps back to it.</summary>
@@ -114,19 +110,23 @@ namespace StarCartel.Presentation
             Danger,
         }
 
+        private static (Color colour, Color label) ColoursOf(ButtonStyle style)
+        {
+            switch (style)
+            {
+                case ButtonStyle.Primary: return (CardPalette.Accent, CardPalette.Background);
+                case ButtonStyle.Danger: return (CardPalette.Attack, CardPalette.Text);
+                default: return (CardPalette.SurfaceRaised, CardPalette.Text);
+            }
+        }
+
         /// <summary>A centred panel with a title, an optional line under it and a column of buttons.</summary>
         private void Panel(string title, string line, params (string label, ButtonStyle style, Action clicked)[] buttons)
         {
-            var backdrop = Ui.Panel("Backdrop", area, CardPalette.WithAlpha(CardPalette.Background, 0.85f));
-            backdrop.raycastTarget = true;
-            Ui.Stretch(backdrop.rectTransform);
-
+            Ui.Backdrop(area);
             var lineHeight = line != null ? 40f : 0f;
             var height = Padding + 64f + lineHeight + Gap + buttons.Length * (ButtonHeight + Gap) - Gap + Padding;
-            var panel = Ui.Panel("Pause", area, CardPalette.Surface, roundedSprite);
-            panel.raycastTarget = true;
-            Ui.Place(panel.rectTransform, (area.rect.width - PanelWidth) / 2f, (area.rect.height - height) / 2f, PanelWidth, height);
-            var rect = panel.rectTransform;
+            var rect = Ui.Centred("Pause", area, CardPalette.Surface, roundedSprite, PanelWidth, height);
 
             var heading = Ui.Text("Title", rect, headingFont, 40f, CardPalette.Accent, TextAlignmentOptions.Center, title);
             Ui.Place(heading.rectTransform, Padding, Padding - 4f, PanelWidth - 2f * Padding, 56f);
@@ -141,8 +141,7 @@ namespace StarCartel.Presentation
 
             foreach (var (label, style, clicked) in buttons)
             {
-                var colour = style == ButtonStyle.Primary ? CardPalette.Accent : style == ButtonStyle.Danger ? CardPalette.Attack : CardPalette.SurfaceRaised;
-                var labelColour = style == ButtonStyle.Primary ? CardPalette.Background : CardPalette.Text;
+                var (colour, labelColour) = ColoursOf(style);
                 var button = Ui.Button(label, rect, headingFont, 24f, label, colour, labelColour, roundedSprite, () => clicked());
                 Ui.Place((RectTransform)button.transform, Padding, top, PanelWidth - 2f * Padding, ButtonHeight);
                 top += ButtonHeight + Gap;

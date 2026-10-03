@@ -23,16 +23,25 @@ namespace StarCartel.Presentation
             Settings.ResolutionChoices(Screen.resolutions.Select(r => new DisplayResolution(r.width, r.height)));
 
         /// <summary>
-        /// Sets the window to <paramref name="settings"/>' display mode and resolution. With no resolution chosen it keeps
-        /// the one it runs at in a window, and fills the screen at the screen's own when fullscreen.
+        /// Sets the window to <paramref name="settings"/>' display mode and resolution. With no resolution chosen it fills
+        /// the screen at the screen's own when fullscreen, and in a window keeps the size it runs at, unless that is the
+        /// whole screen: then it takes the largest resolution smaller than the screen, so the window's title bar shows.
         /// </summary>
         public static void Apply(Settings settings)
         {
             if (!Adjustable) return;
             var fullscreen = settings.DisplayMode == DisplayMode.Fullscreen;
-            var resolution = settings.Resolution
-                ?? (fullscreen ? new DisplayResolution(Display.main.systemWidth, Display.main.systemHeight) : Current);
+            var screen = new DisplayResolution(Display.main.systemWidth, Display.main.systemHeight);
+            var resolution = settings.Resolution ?? (fullscreen ? screen : WindowSize(screen));
             Screen.SetResolution(resolution.Width, resolution.Height, fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        }
+
+        private static DisplayResolution WindowSize(DisplayResolution screen)
+        {
+            var current = Current;
+            if (current.Width < screen.Width && current.Height < screen.Height) return current;
+            var smaller = Choices.Where(r => r.Width < screen.Width && r.Height < screen.Height).ToList();
+            return smaller.Count > 0 ? smaller[smaller.Count - 1] : current;
         }
     }
 }

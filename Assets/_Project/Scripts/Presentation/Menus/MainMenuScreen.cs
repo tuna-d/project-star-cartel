@@ -40,6 +40,10 @@ namespace StarCartel.Presentation
         [Tooltip("Where the menu is built, stretched over the canvas.")]
         [SerializeField] private RectTransform root;
 
+        [Header("Input")]
+        [Tooltip("Closes Settings. The Android back button is Escape.")]
+        [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+
         private const float SeatKindWidth = 120f;
         private const float DifficultyWidth = 130f;
 
@@ -86,17 +90,21 @@ namespace StarCartel.Presentation
                 var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
-            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), () => ShowSettings(false));
+            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), GameLaunch.Settings, () => ShowSettings(false));
             Build();
         }
 
+        private void OnEnable() => back.Enable();
+
+        private void OnDisable() => back.Disable();
+
         /// <summary>
-        /// Closes Settings on Escape (the Android back button too), and builds the menu again when the window is resized,
+        /// Closes Settings on the back action (Escape) (the Android back button too), and builds the menu again when the window is resized,
         /// since the layout depends on the canvas size.
         /// </summary>
         private void Update()
         {
-            if (_settingsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ShowSettings(false);
+            if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
             else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
         }
 
