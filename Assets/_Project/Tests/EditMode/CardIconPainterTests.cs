@@ -6,7 +6,7 @@ using StarCartel.Presentation;
 
 namespace StarCartel.Tests
 {
-    /// <summary><see cref="CardIconPainter"/>: every card icon is drawn, and no two look the same.</summary>
+    /// <summary><see cref="CardIconPainter"/>: every card icon is drawn in thin lines, and no two look the same.</summary>
     public class CardIconPainterTests
     {
         private const int Size = 64;
@@ -36,6 +36,46 @@ namespace StarCartel.Tests
                 var differing = painted[a].Zip(painted[b], (x, y) => Math.Abs(x - y) > 0.5f).Count(d => d);
                 Assert.Greater(differing, Size * Size / 20, $"{Icons[a]} and {Icons[b]}");
             }
+        }
+
+        [Test]
+        public void EveryIcon_IsDrawnInLines_WithNoFilledArea()
+        {
+            // A line is a few pixels wide at this size, so every covered pixel has an uncovered one close by.
+            const int reach = 4;
+            foreach (var icon in Icons)
+            {
+                var alpha = CardIconPainter.Paint(icon, Size);
+                for (var y = 0; y < Size; y++)
+                for (var x = 0; x < Size; x++)
+                {
+                    if (alpha[y * Size + x] <= 0.5f) continue;
+                    var nearEdge = false;
+                    for (var dy = -reach; dy <= reach && !nearEdge; dy++)
+                    for (var dx = -reach; dx <= reach && !nearEdge; dx++)
+                    {
+                        int nx = x + dx, ny = y + dy;
+                        nearEdge = nx < 0 || ny < 0 || nx >= Size || ny >= Size || alpha[ny * Size + nx] <= 0.5f;
+                    }
+                    Assert.IsTrue(nearEdge, $"{icon} is filled around ({x}, {y})");
+                }
+            }
+        }
+
+        [Test]
+        public void OrbitalColony_IsDrawnLargerThanSpaceStation()
+        {
+            var station = CardIconPainter.Paint(CardIcon.SpaceStation, Size);
+            var colony = CardIconPainter.Paint(CardIcon.OrbitalColony, Size);
+
+            Assert.Greater(CoveredHeight(colony), CoveredHeight(station));
+            Assert.Greater(colony.Count(a => a > 0.5f), station.Count(a => a > 0.5f));
+        }
+
+        private static int CoveredHeight(float[] alpha)
+        {
+            var rows = Enumerable.Range(0, Size).Where(y => Enumerable.Range(0, Size).Any(x => alpha[y * Size + x] > 0.5f)).ToList();
+            return rows.Max() - rows.Min() + 1;
         }
 
         [Test]
