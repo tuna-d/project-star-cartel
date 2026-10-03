@@ -153,7 +153,7 @@ A player whose decisions are made by a person at the screen.
 _Avoid_: User, local player
 
 **AI Player**:
-A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty.
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and it discards them after every other card.
 _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:

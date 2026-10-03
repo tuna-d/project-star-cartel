@@ -166,20 +166,20 @@ namespace StarCartel.AI
             }
         }
 
-        /// <summary>The position once the viewer ends their turn, having discarded their least valuable cards beyond seven.</summary>
+        /// <summary>The position once the viewer ends their turn, having discarded the cards beyond seven they give up first.</summary>
         private Position AfterTurnEnds(Position position)
         {
             var excess = position[Me].Hand.Count - CoreInfo.MaxHandSizeAtTurnEnd;
             if (excess <= 0) return position;
             var after = position.Copy();
             var seat = after.Edit(Me);
-            foreach (var card in LeastValuable(seat.Hand, excess)) seat.TakeFromHand(card.InstanceId);
+            foreach (var card in FirstDiscarded(seat.Hand, excess)) seat.TakeFromHand(card.InstanceId);
             return after;
         }
 
-        /// <summary>The <paramref name="count"/> cards worth least in hand, the earlier first among equals.</summary>
-        public static List<Card> LeastValuable(IEnumerable<Card> hand, int count) =>
-            hand.OrderBy(c => Heuristic.InHand(c.Definition)).Take(count).ToList();
+        /// <summary>The <paramref name="count"/> cards the viewer gives up first (see <see cref="KeptCards.DiscardOrder"/>).</summary>
+        public static List<Card> FirstDiscarded(IEnumerable<Card> hand, int count) =>
+            KeptCards.DiscardOrder(hand).Take(count).ToList();
 
         private double ScoreAction(PlayAction play)
         {
