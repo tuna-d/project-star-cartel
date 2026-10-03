@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: money.10
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: money.10
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: 10 Crystals
   themeColour: {r: 0.9490196, g: 0.75686276, b: 0.30588236, a: 1}
   topBand:

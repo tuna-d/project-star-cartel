@@ -8,7 +8,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "StarCartel.Presentation",
-        "StarCartel.Editor"
+        "StarCartel.Editor",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

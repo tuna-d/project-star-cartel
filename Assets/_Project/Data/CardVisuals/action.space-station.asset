@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: action.space-station
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.space-station
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Space Station
-  themeColour: {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  themeColour: {r: 0.41960785, g: 0.47843137, b: 0.6, a: 1}
   topBand:
-  - {r: 0.6039216, g: 0.6392157, b: 0.7372549, a: 1}
+  - {r: 0.41960785, g: 0.47843137, b: 0.6, a: 1}
   ribbon: []
   ruleText: +3 Cr Tax on a Complete System, not Orion or Phoenix.
   fullRuleText: Place on one of your Complete Systems to raise its Tax by 3 Cr. Not

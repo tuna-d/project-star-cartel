@@ -20,8 +20,8 @@ namespace StarCartel.Presentation
         public static readonly Color Action = Hex("#FF6F59");
 
         /// <summary>Action card families: attacks red, utilities grey, Raise Shields the accent teal.</summary>
-        public static readonly Color Attack = Hex("#F0475A");
-        public static readonly Color Utility = Hex("#9AA3BC");
+        public static readonly Color Attack = Hex("#FF3B47");
+        public static readonly Color Utility = Hex("#6B7A99");
         public static readonly Color Shield = Accent;
 
         /// <summary>Crystal gold: putting a card in the Vault, set apart from the plays in the accent teal.</summary>
@@ -29,16 +29,16 @@ namespace StarCartel.Presentation
 
         private static readonly Color[] SystemColours =
         {
-            Hex("#B9C6DE"), // Orion
-            Hex("#2FBD76"), // Andromeda
-            Hex("#E2445C"), // Cassiopeia
-            Hex("#EEC24D"), // Centaurus
-            Hex("#EF8A4C"), // Pegasus
-            Hex("#CF5CAD"), // Aquila
-            Hex("#63C9F2"), // Cygnus
-            Hex("#3A4BB0"), // Draco
-            Hex("#A3713F"), // Lyra
-            Hex("#6FA39A"), // Phoenix
+            Hex("#F1F4FA"), // Orion
+            Hex("#2ECC71"), // Andromeda
+            Hex("#D63AF9"), // Cassiopeia
+            Hex("#FFD43B"), // Centaurus
+            Hex("#FF8C2B"), // Pegasus
+            Hex("#FF7EB6"), // Aquila
+            Hex("#4CC9F0"), // Cygnus
+            Hex("#4361EE"), // Draco
+            Hex("#A0683A"), // Lyra
+            Hex("#B5E61D"), // Phoenix
         };
 
         private static readonly Dictionary<int, Color> ValueColours = new Dictionary<int, Color>

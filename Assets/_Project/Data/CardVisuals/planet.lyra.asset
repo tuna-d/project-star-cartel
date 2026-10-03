@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: planet.lyra
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.lyra
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Lyra
-  themeColour: {r: 0.6392157, g: 0.44313726, b: 0.24705882, a: 1}
+  themeColour: {r: 0.627451, g: 0.40784314, b: 0.22745098, a: 1}
   topBand:
-  - {r: 0.6392157, g: 0.44313726, b: 0.24705882, a: 1}
+  - {r: 0.627451, g: 0.40784314, b: 0.22745098, a: 1}
   ribbon: []
   ruleText: 2 Planets complete Lyra.
   fullRuleText: Place in Lyra. 2 Planets make it a Complete System.

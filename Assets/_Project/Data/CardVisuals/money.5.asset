@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: money.5
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: money.5
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: 5 Crystals
-  themeColour: {r: 0.8862745, g: 0.34117648, b: 0.78431374, a: 1}
+  themeColour: {r: 0.9490196, g: 0.75686276, b: 0.30588236, a: 1}
   topBand:
-  - {r: 0.8862745, g: 0.34117648, b: 0.78431374, a: 1}
+  - {r: 0.9490196, g: 0.75686276, b: 0.30588236, a: 1}
   ribbon: []
   ruleText: Play into your Vault.
   fullRuleText: Play into your Vault as cash worth 5 Cr, then use it to pay what

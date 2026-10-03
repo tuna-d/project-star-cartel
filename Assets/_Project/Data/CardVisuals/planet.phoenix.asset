@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: planet.phoenix
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.phoenix
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Phoenix
-  themeColour: {r: 0.43529412, g: 0.6392157, b: 0.6039216, a: 1}
+  themeColour: {r: 0.70980394, g: 0.9019608, b: 0.11372549, a: 1}
   topBand:
-  - {r: 0.43529412, g: 0.6392157, b: 0.6039216, a: 1}
+  - {r: 0.70980394, g: 0.9019608, b: 0.11372549, a: 1}
   ribbon: []
   ruleText: 2 Planets complete Phoenix.
   fullRuleText: Place in Phoenix. 2 Planets make it a Complete System. Space Stations

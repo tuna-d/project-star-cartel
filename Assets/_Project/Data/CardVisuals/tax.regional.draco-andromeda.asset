@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: tax.regional.draco-andromeda
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: tax.regional.draco-andromeda
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Regional Tax Levy
   themeColour: {r: 1, g: 0.70980394, b: 0.2784314, a: 1}
   topBand: []
   ribbon:
-  - {r: 0.22745098, g: 0.29411766, b: 0.6901961, a: 1}
-  - {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
+  - {r: 0.2627451, g: 0.38039216, b: 0.93333334, a: 1}
+  - {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
   ruleText: Every opponent pays you the Tax of your Draco or Andromeda.
   fullRuleText: Choose Draco or Andromeda. Every opponent pays you that system's
     current Tax. Play a Double Tax with it to double the amount. Or play into your

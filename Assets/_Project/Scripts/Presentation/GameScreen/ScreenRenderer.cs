@@ -441,8 +441,16 @@ namespace StarCartel.Presentation
             Ui.Stretch(face.rectTransform, 2f, 2f, 2f, 2f);
 
             var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
+            var bandCount = colours.Count + (look.HasRogueStripe ? 1 : 0);
             for (var b = 0; b < colours.Count; b++)
-                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / colours.Count, (float)(b + 1) / colours.Count, 3f, 4f, 3f);
+                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / bandCount, (float)(b + 1) / bandCount, 3f, 4f, 3f);
+            if (look.HasRogueStripe)
+            {
+                var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand));
+                rainbow.transform.SetParent(face.transform, false);
+                rainbow.GetComponent<RainbowBand>().raycastTarget = false;
+                TopStrip((RectTransform)rainbow.transform, 0.5f, 1f, 3f, 4f, 3f);
+            }
 
             var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
                 CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));

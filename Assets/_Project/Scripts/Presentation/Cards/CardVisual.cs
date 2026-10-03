@@ -12,9 +12,9 @@ namespace StarCartel.Presentation
     {
         /// <summary>
         /// The card layout the colours and icon were made for; a visual from an older layout gets the current defaults
-        /// when generated again. 2: top bands, Tax Levy ribbons, action families and icons.
+        /// when generated again. 3: Semantic palette, with Crystal gold separate from Cash Value badge colours.
         /// </summary>
-        public const int CurrentLayout = 2;
+        public const int CurrentLayout = 3;
 
         [SerializeField] private string cardId;
         [SerializeField] private int layoutVersion;

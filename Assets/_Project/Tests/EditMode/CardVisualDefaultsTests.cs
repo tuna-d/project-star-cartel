@@ -65,7 +65,7 @@ namespace StarCartel.Tests
             var content = CardVisualDefaults.For(Orion);
 
             Assert.AreEqual("Orion", content.DisplayName);
-            Assert.AreEqual("#B9C6DE", Hex(content.ThemeColour));
+            Assert.AreEqual("#F1F4FA", Hex(content.ThemeColour));
         }
 
         [Test]
@@ -74,7 +74,7 @@ namespace StarCartel.Tests
             var content = CardVisualDefaults.For(PhoenixOrion);
 
             Assert.AreEqual("Phoenix / Orion", content.DisplayName);
-            CollectionAssert.AreEqual(new[] { "#6FA39A", "#B9C6DE" }, content.Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" }, content.Colours.TopBand.Select(Hex));
             CollectionAssert.IsEmpty(content.Colours.Ribbon);
         }
 
@@ -93,7 +93,7 @@ namespace StarCartel.Tests
         {
             var content = CardVisualDefaults.For(Regional);
 
-            CollectionAssert.AreEqual(new[] { "#3A4BB0", "#2FBD76" }, content.Colours.Ribbon.Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#4361EE", "#2ECC71" }, content.Colours.Ribbon.Select(Hex));
             CollectionAssert.IsEmpty(content.Colours.TopBand);
             StringAssert.Contains("Draco", content.RuleText);
             StringAssert.Contains("Andromeda", content.RuleText);
@@ -103,31 +103,31 @@ namespace StarCartel.Tests
         public void ActionCards_AreThemedInTheirFamilyColour()
         {
             foreach (var attack in new[] { SystemInvasion, SpySatellite, PlanetSwap, Bounty, GalacticGala, DoubleTax })
-                Assert.AreEqual(Hex(CardPalette.Attack), Hex(CardVisualDefaults.For(attack).ThemeColour), attack.Id);
+                Assert.AreEqual("#FF3B47", Hex(CardVisualDefaults.For(attack).ThemeColour), attack.Id);
             foreach (var utility in new[] { WarpJump, SpaceStation, OrbitalColony })
-                Assert.AreEqual(Hex(CardPalette.Utility), Hex(CardVisualDefaults.For(utility).ThemeColour), utility.Id);
-            Assert.AreEqual(Hex(CardPalette.Shield), Hex(CardVisualDefaults.For(RaiseShields).ThemeColour));
+                Assert.AreEqual("#6B7A99", Hex(CardVisualDefaults.For(utility).ThemeColour), utility.Id);
+            Assert.AreEqual("#2FE6C4", Hex(CardVisualDefaults.For(RaiseShields).ThemeColour));
         }
 
         [Test]
         public void ActionCards_HaveATopBandInTheirFamilyColour_ExceptTheFullColourOnes()
         {
-            CollectionAssert.AreEqual(new[] { Hex(CardPalette.Attack) }, CardVisualDefaults.For(Bounty).Colours.TopBand.Select(Hex));
-            CollectionAssert.AreEqual(new[] { Hex(CardPalette.Utility) }, CardVisualDefaults.For(WarpJump).Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#FF3B47" }, CardVisualDefaults.For(Bounty).Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#6B7A99" }, CardVisualDefaults.For(WarpJump).Colours.TopBand.Select(Hex));
             CollectionAssert.IsEmpty(CardVisualDefaults.For(SystemInvasion).Colours.TopBand);
             CollectionAssert.IsEmpty(CardVisualDefaults.For(RaiseShields).Colours.TopBand);
         }
 
         [Test]
-        public void Money_KeepsItsValueColourAsItsTopBand()
+        public void Money_ShowsAGoldTopBand()
         {
-            CollectionAssert.AreEqual(new[] { "#E257C8" }, CardVisualDefaults.For(Money5).Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#F2C14E" }, CardVisualDefaults.For(Money5).Colours.TopBand.Select(Hex));
         }
 
         [Test]
-        public void Money_IsThemedInItsValueColour()
+        public void Money_IsThemedInCrystalGold()
         {
-            Assert.AreEqual("#E257C8", Hex(CardVisualDefaults.For(Money5).ThemeColour));
+            Assert.AreEqual("#F2C14E", Hex(CardVisualDefaults.For(Money5).ThemeColour));
         }
 
         [TestCase(1, "#9FE8FF")]
@@ -141,16 +141,16 @@ namespace StarCartel.Tests
             Assert.AreEqual(hex, Hex(CardPalette.ValueColour(value)));
         }
 
-        [TestCase(StarSystemId.Orion, "#B9C6DE")]
-        [TestCase(StarSystemId.Andromeda, "#2FBD76")]
-        [TestCase(StarSystemId.Cassiopeia, "#E2445C")]
-        [TestCase(StarSystemId.Centaurus, "#EEC24D")]
-        [TestCase(StarSystemId.Pegasus, "#EF8A4C")]
-        [TestCase(StarSystemId.Aquila, "#CF5CAD")]
-        [TestCase(StarSystemId.Cygnus, "#63C9F2")]
-        [TestCase(StarSystemId.Draco, "#3A4BB0")]
-        [TestCase(StarSystemId.Lyra, "#A3713F")]
-        [TestCase(StarSystemId.Phoenix, "#6FA39A")]
+        [TestCase(StarSystemId.Orion, "#F1F4FA")]
+        [TestCase(StarSystemId.Andromeda, "#2ECC71")]
+        [TestCase(StarSystemId.Cassiopeia, "#D63AF9")]
+        [TestCase(StarSystemId.Centaurus, "#FFD43B")]
+        [TestCase(StarSystemId.Pegasus, "#FF8C2B")]
+        [TestCase(StarSystemId.Aquila, "#FF7EB6")]
+        [TestCase(StarSystemId.Cygnus, "#4CC9F0")]
+        [TestCase(StarSystemId.Draco, "#4361EE")]
+        [TestCase(StarSystemId.Lyra, "#A0683A")]
+        [TestCase(StarSystemId.Phoenix, "#B5E61D")]
         public void SystemColour_MatchesTheRules(StarSystemId system, string hex)
         {
             Assert.AreEqual(hex, Hex(CardPalette.SystemColour(system)));

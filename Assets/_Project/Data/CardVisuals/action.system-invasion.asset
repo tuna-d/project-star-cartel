@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: action.system-invasion
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.system-invasion
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: System Invasion
-  themeColour: {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  themeColour: {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   topBand: []
   ribbon: []
   ruleText: Take an opponent's Complete System.
