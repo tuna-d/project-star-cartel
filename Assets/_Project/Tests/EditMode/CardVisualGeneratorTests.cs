@@ -4,6 +4,7 @@ using StarCartel.EditorTools;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
 using UnityEditor;
+using UnityEngine;
 
 namespace StarCartel.Tests
 {
@@ -12,6 +13,7 @@ namespace StarCartel.Tests
     {
         private const string Folder = "Assets/_Project/Tests/EditMode/GeneratedCardVisuals";
         private const string LibraryPath = Folder + "/CardVisualLibrary.asset";
+        private const string IconFolder = Folder + "/Icons";
 
         [SetUp]
         public void CleanFolder() => AssetDatabase.DeleteAsset(Folder);
@@ -19,7 +21,7 @@ namespace StarCartel.Tests
         [TearDown]
         public void RemoveFolder() => AssetDatabase.DeleteAsset(Folder);
 
-        private static CardVisualLibrary Generate() => CardVisualGenerator.Generate(Folder, LibraryPath);
+        private static CardVisualLibrary Generate() => CardVisualGenerator.Generate(Folder, LibraryPath, IconFolder);
 
         [Test]
         public void Generate_CreatesOneVisualPerCardDefinitionId()
@@ -73,6 +75,108 @@ namespace StarCartel.Tests
             Assert.AreEqual("Bounty", regenerated.DisplayName);
             Assert.IsNotEmpty(regenerated.RuleText);
             Assert.IsNotEmpty(regenerated.FullRuleText);
+        }
+
+        [Test]
+        public void Generate_GivesEachVisualItsDefaultColours()
+        {
+            var library = Generate();
+
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions())
+            {
+                var id = definition.Id;
+                var defaults = CardVisualDefaults.For(definition).Colours;
+                var colours = library.Find(id).Colours;
+                Assert.AreEqual(defaults.Theme, colours.Theme, id);
+                CollectionAssert.AreEqual(defaults.TopBand, colours.TopBand, id);
+                CollectionAssert.AreEqual(defaults.Ribbon, colours.Ribbon, id);
+            }
+        }
+
+        [Test]
+        public void Generate_GivesEveryActionCardItsOwnIcon()
+        {
+            var library = Generate();
+
+            var icons = CardVisualDefaults.DistinctDefinitions()
+                .Where(d => d.Kind == CardKind.Action)
+                .Select(d => library.Find(d.Id).Icon)
+                .ToList();
+
+            CollectionAssert.AllItemsAreNotNull(icons);
+            CollectionAssert.AllItemsAreUnique(icons);
+        }
+
+        [Test]
+        public void Generate_GivesEveryTaxLevyTheLevyIcon_AndPlanetsAndCrystalsNone()
+        {
+            var library = Generate();
+
+            var levy = library.Find("tax.universal").Icon;
+            Assert.IsNotNull(levy);
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions())
+            {
+                var icon = library.Find(definition.Id).Icon;
+                if (definition.Kind == CardKind.RegionalTaxLevy) Assert.AreEqual(levy, icon, definition.Id);
+                if (definition.IsPlanet || definition.Kind == CardKind.Money) Assert.IsNull(icon, definition.Id);
+            }
+        }
+
+        [Test]
+        public void Generate_SavesTheIconsAsSpritesInTheIconFolder()
+        {
+            Generate();
+
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{IconFolder}/{CardIcon.RaiseShields}.png");
+            Assert.IsNotNull(sprite);
+            Assert.AreEqual(CardVisualGenerator.IconSize, sprite.texture.width);
+        }
+
+        [Test]
+        public void Regenerate_LeavesUnchangedIconFilesAlone()
+        {
+            Generate();
+            var path = $"{IconFolder}/{CardIcon.Bounty}.png";
+            var written = System.IO.File.GetLastWriteTimeUtc(path);
+
+            Generate();
+
+            Assert.AreEqual(written, System.IO.File.GetLastWriteTimeUtc(path));
+        }
+
+        [Test]
+        public void Regenerate_KeepsEditedColoursAndIcons()
+        {
+            var bounty = Generate().Find("action.bounty");
+            var warpIcon = AssetDatabase.LoadAssetAtPath<Sprite>($"{IconFolder}/{CardIcon.WarpJump}.png");
+            var edited = new CardColours(Color.blue, new[] { Color.green }, new[] { Color.yellow });
+            bounty.EditLook(edited, warpIcon);
+            EditorUtility.SetDirty(bounty);
+            AssetDatabase.SaveAssets();
+
+            var regenerated = Generate().Find("action.bounty");
+
+            Assert.AreEqual(Color.blue, regenerated.Colours.Theme);
+            CollectionAssert.AreEqual(new[] { Color.green }, regenerated.Colours.TopBand);
+            CollectionAssert.AreEqual(new[] { Color.yellow }, regenerated.Colours.Ribbon);
+            Assert.AreEqual(warpIcon, regenerated.Icon);
+        }
+
+        [Test]
+        public void Regenerate_GivesAVisualFromAnOlderCardLayoutTheNewColours()
+        {
+            var bounty = Generate().Find("action.bounty");
+            var serialized = new SerializedObject(bounty);
+            serialized.FindProperty("layoutVersion").intValue = 0;
+            serialized.FindProperty("themeColour").colorValue = Color.magenta;
+            serialized.FindProperty("topBand").ClearArray();
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+
+            var regenerated = Generate().Find("action.bounty");
+
+            Assert.AreEqual(CardPalette.Attack, regenerated.Colours.Theme);
+            CollectionAssert.AreEqual(new[] { CardPalette.Attack }, regenerated.Colours.TopBand);
         }
 
         [Test]

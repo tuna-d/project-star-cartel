@@ -10,7 +10,7 @@ namespace StarCartel.Tests
         // Lyra, Draco and Phoenix each need two Planets to be complete. P0 can be given up to nine cards by the start of
         // their second turn (see TestGames.GameWhereP0Holds).
 
-        private static GameResult Place(Game game, CardDefinition definition, StarSystemId system) =>
+        private static GameResult Place(Game game, CardDefinition definition, StarSystemId? system) =>
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, definition).InstanceId, system));
 
         private static void PassToP0sSecondTurn(Game game)
@@ -67,7 +67,10 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P0));
         }
 
-        /// <summary>P0 completes Draco and Phoenix, holds one Lyra and parks a Rogue Planet in Orion, all plays used.</summary>
+        /// <summary>
+        /// P0 completes Draco and Phoenix and places one Lyra over two turns, then lays a Rogue Planet unassigned on their
+        /// third, with two plays left.
+        /// </summary>
         private static (Game game, Card rogue) GameOneMoveFromP0sWin()
         {
             var game = GameWhereP0Holds(Lyra, Draco, Draco, Phoenix, Phoenix, Rogue);
@@ -77,13 +80,18 @@ namespace StarCartel.Tests
             PassToP0sSecondTurn(game);
             Place(game, Phoenix, StarSystemId.Phoenix);
             Place(game, Phoenix, StarSystemId.Phoenix);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            // P1 holds nine cards by now: two go to their Vault so they end the turn without discarding.
+            for (var i = 0; i < 2; i++)
+                GameAssert.Accepted(game, new PlayToVault(P1, game.ViewFor(P1).Hand[0].InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
             var rogue = game.ViewFor(P0).Hand.First(c => c.Definition == Rogue);
-            Place(game, Rogue, StarSystemId.Orion);
+            Place(game, Rogue, null);
             return (game, rogue);
         }
 
         [Test]
-        public void MovingAWildcardPlanet_ThatCompletesTheThirdSystem_WinsWithoutAPlayOrTurnEnd()
+        public void MovingAWildcardPlanet_ThatCompletesTheThirdSystem_WinsWithoutEndingTheTurn()
         {
             var (game, rogue) = GameOneMoveFromP0sWin();
             Assert.IsNull(game.Outcome);
@@ -103,7 +111,7 @@ namespace StarCartel.Tests
             var money = game.ViewFor(P0).Hand[0]; // filler Money: every Planet has been placed
 
             // Moving the Rogue Planet back and ending the turn would both be accepted in a game still running.
-            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, rogue.InstanceId, null));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P1));
             GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, money.InstanceId));

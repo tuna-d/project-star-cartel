@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: planet.draco
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.draco
+  layoutVersion: 2
   displayName: Draco
   themeColour: {r: 0.22745098, g: 0.29411766, b: 0.6901961, a: 1}
+  topBand:
+  - {r: 0.22745098, g: 0.29411766, b: 0.6901961, a: 1}
+  ribbon: []
   ruleText: 2 Planets complete Draco.
   fullRuleText: Place in Draco. 2 Planets make it a Complete System.
   icon: {fileID: 0}

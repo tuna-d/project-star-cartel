@@ -94,12 +94,12 @@ namespace StarCartel.Tests
         [Test]
         public void Decide_PlacesReceivedWildcardPlanetsWhereTheGameAccepts()
         {
-            var game = GameWhereP0MustPlaceAStolenRoguePlanet(out var rogue);
+            var game = GameWhereP0MustPlaceAStolenDualPlanet(out var dual);
             Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
 
             GameAssert.Accepted(game, Decide(Policy(), game).Command);
 
-            Assert.AreSame(rogue, game.ViewFor(P0).Tables[P0].Single().Cards.Single());
+            Assert.AreSame(dual, game.ViewFor(P0).Tables[P0].Single().Cards.Single());
         }
 
         [TestCase(11UL)]

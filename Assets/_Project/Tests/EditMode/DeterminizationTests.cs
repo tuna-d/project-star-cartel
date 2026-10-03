@@ -217,6 +217,7 @@ namespace StarCartel.Tests
         private static IEnumerable<Card> Shown(PlayerView view) =>
             view.Hand
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(v => v))
                 .Concat(view.DiscardPile)
                 .Concat((view.PendingDecision as PlacementDecision)?.Cards ?? new Card[0])
@@ -245,7 +246,8 @@ namespace StarCartel.Tests
             {
                 lines.Add($"{player} Vault {Cards(view.Vaults[player])}");
                 lines.Add($"{player} table " + string.Join(" ", view.Tables[player].Select(g =>
-                    $"{g.System}[{Cards(g.Cards)}|{g.SpaceStation?.ToString() ?? "-"}|{g.OrbitalColony?.ToString() ?? "-"}]")));
+                    $"{g.System}[{Cards(g.Cards)}|{g.SpaceStation?.ToString() ?? "-"}|{g.OrbitalColony?.ToString() ?? "-"}|captured {Cards(g.CapturedRoguePlanets)}]")));
+                lines.Add($"{player} unassigned {Cards(view.UnassignedRoguePlanets[player])}");
             }
             return string.Join("\n", lines);
         }

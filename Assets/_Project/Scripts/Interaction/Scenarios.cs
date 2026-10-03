@@ -60,7 +60,7 @@ namespace StarCartel.Interaction
 
             new Scenario(PlanetsToPlace,
                 "Two players on Player 1's second turn. Player 1 holds a Planet, a Dual Planet, a Rogue Planet, Money and " +
-                "an action card, and has a Dual Planet in Orion and a Rogue Planet in Draco to move.",
+                "an action card, and has a Dual Planet in Orion to move and an Unassigned Rogue Planet to assign.",
                 2,
                 DeckWhere(2,
                     new[] { "dual.phoenix-orion", "rogue.planet", "planet.andromeda", "money.3", "action.bounty", "rogue.planet", "dual.cygnus-lyra", "planet.orion", "money.2" },
@@ -68,7 +68,7 @@ namespace StarCartel.Interaction
                 new[]
                 {
                     Place(P0, "dual.phoenix-orion", StarSystemId.Orion),
-                    Place(P0, "rogue.planet", StarSystemId.Draco),
+                    Place(P0, "rogue.planet", null),
                     End(P0),
                     End(P1),
                 }),
@@ -278,7 +278,8 @@ namespace StarCartel.Interaction
             return dealt.Concat(new[] { firstDraw, firstDraw + 1, secondDraw, secondDraw + 1 }).ToArray();
         }
 
-        private static Func<Game, Command> Place(PlayerId player, string cardId, StarSystemId system) =>
+        /// <summary>Places a Planet from the hand in <paramref name="system"/>, or a Rogue Planet unassigned when it is null.</summary>
+        private static Func<Game, Command> Place(PlayerId player, string cardId, StarSystemId? system) =>
             game => new PlacePlanet(player, InHand(game, player, cardId), system);
 
         private static Func<Game, Command> ToVault(PlayerId player, string cardId) =>

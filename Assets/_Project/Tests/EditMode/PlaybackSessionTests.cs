@@ -67,7 +67,7 @@ namespace StarCartel.Tests
 
             Assert.IsFalse(session.Screen.InputLocked);
             Assert.IsEmpty(session.Screen.EventsToPlay);
-            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]

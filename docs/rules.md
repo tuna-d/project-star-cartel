@@ -48,7 +48,13 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 | Aquila/Pegasus | 2 | 2 |
 | Cassiopeia/Centaurus | 2 | 3 |
 
-**Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur. Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
+**Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur, ama yalnızca o sistemde Rogue Planet olmayan bir gezegeninin bulunduğu ve yeri olan bir gruba; ya da hiçbir sisteme ait olmadan masaya konur (aşağıya bak). Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
+
+**Unassigned Rogue Planet (ev kuralı, ADR-0004):** Rogue Planet, hiçbir yıldız sistemine atanmadan masaya tek başına ya da diğer Unassigned Rogue Planet'lerle birlikte konabilir. Unassigned Rogue Planet'ler kendi başlarına asla tam sistem oluşturmaz ve vergi getirmez. Bir gezegeni (Planet ya da Dual Planet) elden oynarken onu Unassigned Rogue Planet'lerinle birlikte koymayı seçebilirsin: o gezegenin grubuna, sistemin boyutu kadar yer olduğu sürece Unassigned Rogue Planet'ler katılır, fazlası unassigned kalır; bu tek bir hak kullanır. Bir Rogue Planet'i bir gruptan unassigned'a ya da unassigned'dan bir gruba taşımak wildcard taşımasıdır ve bir hak kullanır. Grubundaki diğer gezegenleri giden (ödeme, Uydu Casusluğu, Gezegen Takası ya da bir Dual Planet'in taşınmasıyla) wildcard Rogue Planet yeniden unassigned olur; Sistem İstilası ile alınmış (captured) Rogue Planet ise olmaz. Sadece Rogue Planet'lerden oluşan bir grup kurulamaz. Resmi kurallarda çok renkli joker tek başına masaya konamaz.
+
+**Rogue Planet tek başına alınmaz (ev kuralı, ADR-0004):** Uydu Casusluğu ve Gezegen Takası bir Rogue Planet'i ne alabilir ne verebilir; ödemede de kullanılamaz. Rogue Planet el değiştirmenin tek yolu, içinde bulunduğu tamamlanmış sistemin Sistem İstilası ile alınmasıdır. Bu şekilde alınan Rogue Planet artık wildcard değildir (captured): taşınamaz ve o sistemde kalıcı olarak kalır, sistemin diğer gezegenleri gitse ve tek başına kalsa bile. Resmi kurallarda Rogue Planet (çok renkli joker) Sly Deal ve Forced Deal ile alınabilir.
+
+**Wildcard taşıma (ev kuralı, ADR-0004):** Kendi turunda masandaki bir Dual Planet'i ya da Rogue Planet'i uyduğu başka bir sisteme taşıyabilirsin; her taşıma turun 3 hakkından birini kullanır, hakkın kalmadıysa taşıyamazsın. Resmi kurallarda bu taşıma bedavadır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile eline geçen wildcard'ları yerleştirmek, kimin turunda olursa olsun, hak kullanmaz.
 
 ## Vergi faturaları
 **Bölgesel Vergi Faturası / Regional Tax Levy (10 = 5 çift × 2, nakit 1):** Draco/Andromeda, Cassiopeia/Centaurus, Aquila/Pegasus, Cygnus/Lyra, Orion/Phoenix. Karttaki iki sistemden birinin güncel vergisini **tüm rakiplerden** alırsın.
@@ -57,9 +63,9 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 ## Aksiyon kartları
 | Kart (orijinal) | Adet | Nakit | Etki |
 |---|---|---|---|
-| Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle birlikte al. |
-| Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal. |
-| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et. |
+| Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle ve Rogue Planet'lerle birlikte al; alınan Rogue Planet'ler artık wildcard değildir. |
+| Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal (Rogue Planet hariç). |
+| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et (Rogue Planet hariç). |
 | Zorunlu Vergi Tahsilatı (Debt Collector) | 3 | 3 | Seçtiğin bir oyuncudan 5 Kr al. |
 | Galaktik Kutlama (It's My Birthday) | 3 | 2 | Diğer tüm oyunculardan 2'şer Kr al. |
 | Çifte Vergi (Double The Rent) | 2 | 1 | Aynı turda bir vergi faturasıyla birlikte oynanır, tutarı ikiye katlar (iki tanesi dörde katlar). Tek başına oynanamaz. |
@@ -75,12 +81,12 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 **Kurulum:** 106 oynanabilir kart karıştırılır, herkese 5 kart. Kalanlar çekme destesi. 2-5 oyuncu.
 **Tur:**
 1. 2 kart çek. Turuna elinde 0 kartla başlıyorsan 5 kart çek.
-2. En fazla 3 kart oyna (zorunlu değil). Her oynanan kart bu hakka sayılır.
+2. En fazla 3 hamle yap (zorunlu değil). Elden oynanan her kart ve masadaki bir gezegen wildcard'ının taşınması bu hakka sayılır.
 3. Tur sonunda elinde 7'den fazla kart varsa fazlasını at.
 
 **Bir kartı oynamanın üç yolu:**
 - Nakit: hazine alanına koy, rozetteki Kr değeri kadar sayılır. Para ve aksiyon kartları nakit olarak oynanabilir.
-- Gezegen: gezegen veya wildcard, ilgili sisteme konur.
+- Gezegen: gezegen veya wildcard, ilgili sisteme konur; Rogue Planet unassigned da konabilir.
 - Aksiyon: etkisi uygulanır.
 
 **Ödeme:**
@@ -95,5 +101,5 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 - Çekme destesi biterse atma destesi karıştırılıp yeni çekme destesi olur.
 - Atma destesi açıktır: herkes içindeki kartları atıldıkları sırayla görebilir.
 - Konuma gelme/üzerinden geçme mekaniği yoktur.
-- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
+- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
 - Burada belirtilmeyen her durumda resmi Monopoly Deal kuralları geçerlidir.

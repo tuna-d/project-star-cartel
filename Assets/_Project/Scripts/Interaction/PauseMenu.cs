@@ -1,0 +1,72 @@
+namespace StarCartel.Interaction
+{
+    /// <summary>What the pause menu shows, or that it is closed.</summary>
+    public enum PausePage
+    {
+        Closed,
+        Menu,
+        Settings,
+        ConfirmMainMenu,
+        ConfirmQuit,
+    }
+
+    /// <summary>Where a confirmed choice of the pause menu leaves the game for.</summary>
+    public enum PauseExit
+    {
+        None,
+        MainMenu,
+        Quit,
+    }
+
+    /// <summary>
+    /// The pause menu over a game: which of its pages shows, and so whether the game is paused. Esc (and the Android back
+    /// button) opens it and closes it again, stepping back from Settings or a confirmation to the menu first; the pause
+    /// button opens it. The menu offers Resume, Settings, Main Menu and Quit, the last two asking for confirmation. The
+    /// game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
+    /// </summary>
+    public sealed class PauseMenu
+    {
+        public PausePage Page { get; private set; } = PausePage.Closed;
+
+        /// <summary>Whether the menu shows, so nothing in the game may happen.</summary>
+        public bool IsPaused => Page != PausePage.Closed;
+
+        /// <summary>Esc or the Android back button: opens the menu, closes it, or steps back to it from a page of its own.</summary>
+        public void Back() => Page = Page == PausePage.Menu ? PausePage.Closed : PausePage.Menu;
+
+        /// <summary>The pause button: opens the menu, leaving it as it is when it already shows.</summary>
+        public void Open()
+        {
+            if (!IsPaused) Page = PausePage.Menu;
+        }
+
+        public void Resume() => Page = PausePage.Closed;
+
+        public void OpenSettings() => FromMenu(PausePage.Settings);
+
+        /// <summary>Asks whether to leave the game for the main menu.</summary>
+        public void ChooseMainMenu() => FromMenu(PausePage.ConfirmMainMenu);
+
+        /// <summary>Asks whether to quit the game.</summary>
+        public void ChooseQuit() => FromMenu(PausePage.ConfirmQuit);
+
+        /// <summary>Confirms leaving the game, closing the menu; says where to, or none when nothing waited on confirmation.</summary>
+        public PauseExit Confirm()
+        {
+            var exit = Page == PausePage.ConfirmMainMenu ? PauseExit.MainMenu : Page == PausePage.ConfirmQuit ? PauseExit.Quit : PauseExit.None;
+            if (exit != PauseExit.None) Page = PausePage.Closed;
+            return exit;
+        }
+
+        /// <summary>Stays in the game: back from a confirmation to the menu.</summary>
+        public void CancelConfirmation()
+        {
+            if (Page == PausePage.ConfirmMainMenu || Page == PausePage.ConfirmQuit) Page = PausePage.Menu;
+        }
+
+        private void FromMenu(PausePage page)
+        {
+            if (Page == PausePage.Menu) Page = page;
+        }
+    }
+}

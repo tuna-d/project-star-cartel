@@ -19,7 +19,25 @@ namespace StarCartel.Tests
             session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition == definition).InstanceId;
 
         private static void Choose(HotSeatSession session, string option) =>
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf(option));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf(option));
+
+        /// <summary>
+        /// A session on P0's first turn in which they placed a Draco and an Andromeda Planet, each with room for a Rogue
+        /// Planet, and hold a Rogue Planet and <paramref name="more"/>: one play is left.
+        /// </summary>
+        private static HotSeatSession SessionWhereAPlanetHasRoomForARoguePlanet(params CardDefinition[] more)
+        {
+            var game = GameWhereP0Holds(new[] { TestGames.Draco, Andromeda, Rogue }.Concat(more).ToArray());
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, TestGames.Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            return HotSeatSession.Start(game, openHands: true);
+        }
+
+        private static PlanetGroup Draco(HotSeatSession session) =>
+            session.Screen.View.Tables[P0].Single(g => g.System == StarSystemId.Draco);
+
+        private static int Unassigned(HotSeatSession session) =>
+            session.Screen.View.UnassignedRoguePlanets[session.Screen.Viewer].Single().InstanceId;
 
         [Test]
         public void SelectingACard_OpensAMenuOfItsPlays()
@@ -30,7 +48,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(IdOf(session, Money3), screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, screen.PlayOptions.Select(o => o.Label));
             Assert.IsTrue(screen.CanCancel);
             Assert.IsFalse(screen.CanConfirm);
         }
@@ -53,7 +71,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Lyra));
 
-            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Lyra" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -63,7 +81,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, PhoenixOrion));
 
-            CollectionAssert.AreEqual(new[] { "Place in Phoenix", "Place in Orion" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Place in Phoenix", "Place in Orion" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -73,7 +91,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -111,15 +129,16 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlacingARoguePlanet_HighlightsEveryStarSystemToChooseFrom()
+        public void PlacingARoguePlanet_HighlightsEveryStarSystemWhereAPlanetHasRoomForIt()
         {
-            var session = SessionWhereP0Holds(Rogue, Lyra);
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet();
             session.SelectCard(IdOf(session, Rogue));
 
             Choose(session, "Place in a Star System");
 
             var screen = session.Screen;
-            CollectionAssert.AreEquivalent(StarSystems.All.Select(s => s.Id), screen.SelectableSystems);
+            CollectionAssert.AreEquivalent(new[] { StarSystemId.Draco, StarSystemId.Andromeda }, screen.SelectableSystems);
+            Assert.IsFalse(screen.CanSelectUnassigned);
             Assert.IsEmpty(screen.PlayOptions);
             Assert.IsEmpty(screen.SelectableCards);
             Assert.IsFalse(screen.CanConfirm);
@@ -131,7 +150,7 @@ namespace StarCartel.Tests
         [Test]
         public void ChoosingAStarSystem_AsksToConfirmThePlay()
         {
-            var session = SessionWhereP0Holds(Rogue);
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet();
             session.SelectCard(IdOf(session, Rogue));
             Choose(session, "Place in a Star System");
 
@@ -142,13 +161,13 @@ namespace StarCartel.Tests
             Assert.IsTrue(screen.CanConfirm);
             Assert.IsTrue(screen.CanCancel);
             Assert.IsEmpty(screen.SelectableSystems);
-            Assert.IsEmpty(session.Screen.View.Tables[P0]);
+            Assert.AreEqual(1, Draco(session).Cards.Count);
         }
 
         [Test]
         public void Confirming_SubmitsThePlay()
         {
-            var session = SessionWhereP0Holds(Rogue);
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet();
             var id = IdOf(session, Rogue);
             session.SelectCard(id);
             Choose(session, "Place in a Star System");
@@ -157,10 +176,8 @@ namespace StarCartel.Tests
             session.Confirm();
 
             var screen = session.Screen;
-            var group = screen.View.Tables[P0].Single();
-            Assert.AreEqual(StarSystemId.Draco, group.System);
-            Assert.AreEqual(id, group.Cards.Single().InstanceId);
-            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            Assert.AreEqual(id, Draco(session).Cards.Last().InstanceId);
+            Assert.AreEqual(0, screen.View.PlaysLeft);
             Assert.IsNull(screen.Confirmation);
             Assert.IsNull(screen.SelectedCard);
             Assert.IsFalse(screen.CanConfirm);
@@ -169,7 +186,7 @@ namespace StarCartel.Tests
         [Test]
         public void Cancelling_AtAnyStep_PlaysNothingAndClosesThePlay()
         {
-            var session = SessionWhereP0Holds(Rogue);
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet();
             var id = IdOf(session, Rogue);
 
             session.SelectCard(id);
@@ -196,7 +213,7 @@ namespace StarCartel.Tests
                 Assert.IsNull(screen.Confirmation);
                 Assert.IsFalse(screen.CanCancel);
                 Assert.IsTrue(screen.View.Hand.Any(c => c.InstanceId == id));
-                Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+                Assert.AreEqual(1, screen.View.PlaysLeft);
                 Assert.Contains(id, screen.SelectableCards.ToList());
             }
         }
@@ -204,7 +221,7 @@ namespace StarCartel.Tests
         [Test]
         public void Misclicks_AreIgnored()
         {
-            var session = SessionWhereP0Holds(Rogue, Money3);
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet(Money3);
             var rogue = IdOf(session, Rogue);
 
             session.SelectCard(9999);
@@ -221,7 +238,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(rogue, session.Screen.SelectedCard);
             Assert.IsNotEmpty(session.Screen.SelectableSystems);
 
-            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, session.Screen.View.PlaysLeft);
+            Assert.AreEqual(1, session.Screen.View.PlaysLeft);
             Assert.IsNull(session.Screen.Rejection);
         }
 
@@ -234,7 +251,7 @@ namespace StarCartel.Tests
             session.SelectCard(IdOf(session, Money3));
 
             Assert.AreEqual(IdOf(session, Money3), session.Screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions);
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -301,7 +318,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void MovingAWildcardPlanet_DoesNotUseAPlay()
+        public void MovingAWildcardPlanet_UsesAPlay()
         {
             var session = SessionWhereP0Holds(PhoenixOrion);
             session.SelectCard(IdOf(session, PhoenixOrion));
@@ -314,30 +331,104 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(StarSystemId.Phoenix, screen.View.Tables[P0].Single().System);
-            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 2, screen.View.PlaysLeft);
             Assert.AreEqual(dual, screen.EventsToPlay.OfType<PlanetMoved>().Single().Card.InstanceId);
         }
 
         [Test]
-        public void SelectingARoguePlanetOnTheTable_HighlightsEveryOtherStarSystem()
+        public void SelectingARoguePlanetOnTheTable_OffersTheOtherStarSystemsWithRoomForIt_AndUnassigned()
         {
-            var session = SessionWhereP0Holds(Rogue);
-            session.SelectCard(IdOf(session, Rogue));
-            Choose(session, "Place in a Star System");
-            session.SelectSystem(StarSystemId.Draco);
+            // P0 placed a Draco and an Andromeda Planet and a Rogue Planet in Draco on their first turn.
+            var game = GameWhereP0Holds(TestGames.Draco, Andromeda, Rogue);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, TestGames.Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            var rogue = InHand(game, P0, Rogue).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            session.SelectCard(rogue);
+
+            var screen = session.Screen;
+            CollectionAssert.AreEquivalent(new[] { StarSystemId.Andromeda }, screen.SelectableSystems);
+            Assert.IsTrue(screen.CanSelectUnassigned);
+            StringAssert.Contains("unassigned", screen.Prompt);
+            session.SelectUnassigned();
+            Assert.AreEqual("Make unassigned", session.Screen.Confirmation);
             session.Confirm();
-            session.PlaybackFinished();
-
-            session.SelectCard(OnTable(session, Rogue));
-
-            var expected = StarSystems.All.Select(s => s.Id).Where(s => s != StarSystemId.Draco);
-            CollectionAssert.AreEquivalent(expected, session.Screen.SelectableSystems);
-            session.SelectSystem(StarSystemId.Lyra);
-            Assert.AreEqual("Move to Lyra", session.Screen.Confirmation);
+            Assert.AreEqual(rogue, Unassigned(session));
+            Assert.AreEqual(1, Draco(session).Cards.Count);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, session.Screen.View.PlaysLeft);
         }
 
         [Test]
-        public void WildcardPlanets_CanStillMoveWithNoPlaysLeft()
+        public void ARoguePlanetWithNoPlanetToJoin_OffersOnlyToLieUnassigned()
+        {
+            var session = SessionWhereP0Holds(Rogue);
+            var rogue = IdOf(session, Rogue);
+            session.SelectCard(rogue);
+
+            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Select(o => o.Label));
+            Choose(session, "Place unassigned");
+
+            var screen = session.Screen;
+            Assert.AreEqual(rogue, Unassigned(session));
+            CollectionAssert.IsEmpty(screen.View.Tables[P0]);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            Assert.IsNull(screen.EventsToPlay.OfType<PlanetPlaced>().Single().System);
+        }
+
+        [Test]
+        public void ARoguePlanetsMenu_OffersUnassignedBeforeTheStarSystems()
+        {
+            var session = SessionWhereAPlanetHasRoomForARoguePlanet();
+
+            session.SelectCard(IdOf(session, Rogue));
+
+            CollectionAssert.AreEqual(new[] { "Place unassigned", "Place in a Star System" }, session.Screen.PlayOptions.Select(o => o.Label));
+        }
+
+        [Test]
+        public void APlanetsMenu_OffersToPlaceItWithTheUnassignedRoguePlanets()
+        {
+            var game = GameWhereP0Holds(Rogue, Orion);
+            var rogue = InHand(game, P0, Rogue).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue, null));
+            var session = HotSeatSession.Start(game, openHands: true);
+            var orion = IdOf(session, Orion);
+            session.SelectCard(orion);
+
+            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion with Unassigned Rogue Planets" }, session.Screen.PlayOptions.Select(o => o.Label));
+            Choose(session, "Place in Orion with Unassigned Rogue Planets");
+
+            var group = session.Screen.View.Tables[P0].Single();
+            CollectionAssert.AreEqual(new[] { orion, rogue }, group.Cards.Select(c => c.InstanceId));
+            CollectionAssert.IsEmpty(session.Screen.View.UnassignedRoguePlanets[P0]);
+            Assert.AreEqual(rogue, session.Screen.EventsToPlay.OfType<RoguePlanetsAssigned>().Single().Cards.Single().InstanceId);
+        }
+
+        [Test]
+        public void AnUnassignedRoguePlanet_IsSelectable_AndMovesToAStarSystemWithAPlanet()
+        {
+            var game = GameWhereP0Holds(Rogue, TestGames.Draco);
+            var rogue = InHand(game, P0, Rogue).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue, null));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, TestGames.Draco).InstanceId, StarSystemId.Draco));
+            var session = HotSeatSession.Start(game, openHands: true);
+            Assert.Contains(rogue, session.Screen.SelectableCards.ToList());
+
+            session.SelectCard(rogue);
+
+            // Draco is the only place to go, so the move only waits to be confirmed.
+            Assert.AreEqual("Move to Draco", session.Screen.Confirmation);
+            session.Confirm();
+            CollectionAssert.Contains(Draco(session).Cards.Select(c => c.InstanceId), rogue);
+            CollectionAssert.IsEmpty(session.Screen.View.UnassignedRoguePlanets[P0]);
+        }
+
+        [Test]
+        public void WildcardPlanets_CannotMoveWithNoPlaysLeft()
         {
             var session = SessionWhereP0Holds(PhoenixOrion, Money1, Money2);
             foreach (var (card, option) in new[] { (PhoenixOrion, "Place in Orion"), (Money1, "Put in Vault (1 Cr)"), (Money2, "Put in Vault (2 Cr)") })
@@ -347,7 +438,8 @@ namespace StarCartel.Tests
                 session.PlaybackFinished();
             }
 
-            CollectionAssert.AreEquivalent(new[] { OnTable(session, PhoenixOrion) }, session.Screen.SelectableCards);
+            CollectionAssert.IsEmpty(session.Screen.SelectableCards);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
         }
 
         [Test]

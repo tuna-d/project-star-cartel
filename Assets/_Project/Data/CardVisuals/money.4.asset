@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: money.4
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: money.4
+  layoutVersion: 2
   displayName: 4 Crystals
   themeColour: {r: 0.54901963, g: 0.48235294, b: 1, a: 1}
+  topBand:
+  - {r: 0.54901963, g: 0.48235294, b: 1, a: 1}
+  ribbon: []
   ruleText: Play into your Vault.
   fullRuleText: Play into your Vault as cash worth 4 Cr, then use it to pay what
     you owe.

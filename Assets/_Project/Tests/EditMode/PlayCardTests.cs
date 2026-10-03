@@ -95,11 +95,18 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlacePlanet_RoguePlanet_GoesIntoAnyStarSystem([Values] StarSystemId system)
+        public void PlacePlanet_RoguePlanet_JoinsAPlanetOfAnyStarSystem([Values] StarSystemId system)
         {
-            var game = GameWhereP0Holds(Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, system));
-            Assert.AreEqual(system, game.ViewFor(P0).Tables[P0].Single().System);
+            var planet = new CardDefinition($"planet.{system}", CardKind.Planet, 1, new[] { system });
+            var game = GameWhereP0Holds(planet, Rogue);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, system));
+            var rogue = InHand(game, P0, Rogue);
+
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, system));
+
+            var group = game.ViewFor(P0).Tables[P0].Single();
+            Assert.AreEqual(system, group.System);
+            Assert.AreEqual(rogue, group.Cards.Last());
         }
 
         [Test]
@@ -143,7 +150,7 @@ namespace StarCartel.Tests
         // --- moving wild Planets ---
 
         [Test]
-        public void MovePlanet_DualPlanet_MovesToItsOtherSystemWithoutUsingAPlay()
+        public void MovePlanet_DualPlanet_MovesToItsOtherSystemUsingAPlay()
         {
             var game = GameWhereP0Holds(CygnusLyra);
             var card = InHand(game, P0, CygnusLyra);
@@ -157,7 +164,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Lyra, moved.To);
             var group = game.ViewFor(P0).Tables[P0].Single();
             Assert.AreEqual(StarSystemId.Lyra, group.System);
-            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+            Assert.AreEqual(2, game.ViewFor(P0).PlaysThisTurn);
         }
 
         [Test]
@@ -167,7 +174,7 @@ namespace StarCartel.Tests
             var lyra = InHand(game, P0, Lyra);
             var rogue = InHand(game, P0, Rogue);
             GameAssert.Accepted(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra));
-            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, null));
 
             GameAssert.Accepted(game, new MovePlanet(P0, rogue.InstanceId, StarSystemId.Lyra));
 
@@ -210,7 +217,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void MovePlanet_AfterThreePlays_IsStillAllowed()
+        public void MovePlanet_AfterThreePlays_IsRejected()
         {
             var game = GameWhereP0Holds(CygnusLyra, Money3, Money3);
             var card = InHand(game, P0, CygnusLyra);
@@ -218,8 +225,24 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
 
+            GameAssert.RejectedWithoutChange(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+            CollectionAssert.IsEmpty(game.LegalMoves().Commands.OfType<MovePlanet>());
+        }
+
+        [Test]
+        public void MovePlanet_UsesTheThirdPlay_ThenNothingButEndingTheTurnIsLegal()
+        {
+            var game = GameWhereP0Holds(CygnusLyra, Money3, Money3);
+            var card = InHand(game, P0, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P0, card.InstanceId, StarSystemId.Cygnus));
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+
             GameAssert.Accepted(game, new MovePlanet(P0, card.InstanceId, StarSystemId.Lyra));
+
             Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
+            Assert.AreEqual(0, game.ViewFor(P0).PlaysLeft);
+            GameAssert.RejectedWithoutChange(game, new PlayToVault(P0, InHand(game, P0, Money3).InstanceId));
+            Assert.IsInstanceOf<EndTurn>(game.LegalMoves().Commands.Single());
         }
 
         [Test]
@@ -233,6 +256,8 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Lyra));
             GameAssert.Accepted(game, new PlacePlanet(P0, second.InstanceId, StarSystemId.Lyra));
             Assert.AreEqual(2, game.ViewFor(P0).Tables[P0].Count);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
 
             GameAssert.Accepted(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
 

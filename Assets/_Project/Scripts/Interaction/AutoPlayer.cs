@@ -100,7 +100,7 @@ namespace StarCartel.Interaction
         private bool TakeTurn(HotSeatSession session, ScreenModel screen)
         {
             var playing = screen.Confirmation != null || screen.PlayOptions.Count > 0 || screen.SelectableSystems.Count > 0
-                || screen.SelectablePlayers.Count > 0 || screen.HighlightedCards.Count > 0;
+                || screen.CanSelectUnassigned || screen.SelectablePlayers.Count > 0 || screen.HighlightedCards.Count > 0;
             if (playing && screen.CanCancel && _random.NextInt(CancelOneIn) == 0)
             {
                 session.Cancel();
@@ -109,17 +109,20 @@ namespace StarCartel.Interaction
 
             if (screen.Confirmation != null)
             {
-                // The Double Taxes that can be added to a Tax Levy, or taken off it.
-                if (screen.SelectableCards.Count > 0 && _random.NextInt(DoubleTaxOneIn) == 0) session.ClickCard(Pick(screen.SelectableCards));
+                // The Double Taxes that can be added to a Tax Levy, or taken off it; a play whose targets are cards
+                // has its targets picked, and is confirmed as it is.
+                if (screen.TargetedCards.Count == 0 && screen.SelectableCards.Count > 0 && _random.NextInt(DoubleTaxOneIn) == 0) session.ClickCard(Pick(screen.SelectableCards));
                 else session.Confirm();
             }
             else if (screen.PlayOptions.Count > 0) session.ChoosePlay(ChoosePlay(screen));
+            // Unassigned is as likely as each Star System.
+            else if (screen.CanSelectUnassigned && _random.NextInt(screen.SelectableSystems.Count + 1) == 0) session.SelectUnassigned();
             else if (screen.SelectableSystems.Count > 0) session.SelectSystem(Pick(screen.SelectableSystems));
             else if (screen.SelectablePlayers.Count > 0) session.SelectPlayer(Pick(screen.SelectablePlayers));
             else if (screen.HighlightedCards.Count > 0) session.ClickCard(Pick(screen.HighlightedCards));
             else
             {
-                // Moving a Wildcard Planet uses no play, so it is kept rare, or a turn with many of them would hardly end.
+                // Moving a Wildcard Planet spends a play a card in hand could have used, so it is kept rare.
                 var inHand = screen.SelectableCards.Where(id => screen.View.Hand.Any(c => c.InstanceId == id)).ToList();
                 var onTable = screen.SelectableCards.Except(inHand).ToList();
                 if (onTable.Count > 0 && _random.NextInt(MoveOneIn) == 0)
@@ -144,11 +147,12 @@ namespace StarCartel.Interaction
         /// </summary>
         private int ChoosePlay(ScreenModel screen)
         {
-            var count = screen.PlayOptions.Count;
-            var card = screen.View.Hand.First(c => c.InstanceId == screen.SelectedCard);
-            // The Vault comes first in the menu when the card can go there.
-            if (!card.Definition.CanBePlayedAsCash || count == 1) return _random.NextInt(count);
-            return _random.NextInt(VaultOneIn) == 0 ? 0 : 1 + _random.NextInt(count - 1);
+            var options = screen.PlayOptions;
+            var vault = options.ToList().FindIndex(o => o.Kind == PlayKind.Vault);
+            if (vault < 0 || options.Count == 1) return _random.NextInt(options.Count);
+            if (_random.NextInt(VaultOneIn) == 0) return vault;
+            var plays = Enumerable.Range(0, options.Count).Where(i => i != vault).ToList();
+            return plays[_random.NextInt(plays.Count)];
         }
 
         private T Pick<T>(IReadOnlyCollection<T> items) => items.ElementAt(_random.NextInt(items.Count));

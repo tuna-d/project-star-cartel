@@ -5,7 +5,7 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What one player may see: their own hand, but only the sizes of the other hands and of the draw pile. Every
-    /// player's table (add-ons included) and Vault, the discard pile's cards (it is face up), the turn, the pending
+    /// player's table (add-ons and Unassigned Rogue Planets included) and Vault, the discard pile's cards (it is face up), the turn, the pending
     /// decision and what is still to be resolved after it are public. Hidden cards are the only thing it leaves out, so
     /// a possible game can be built from it alone (see <see cref="Game.Determinize"/>).
     /// A snapshot: later commands do not change it.
@@ -16,6 +16,10 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Card> Hand { get; }
         public IReadOnlyDictionary<PlayerId, int> OpponentHandSizes { get; }
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> Tables { get; }
+
+        /// <summary>Each player's Unassigned Rogue Planets, outside every Planet Group of their table (ADR-0004).</summary>
+        public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> UnassignedRoguePlanets { get; }
+
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> Vaults { get; }
         public int DrawPileSize { get; }
 
@@ -25,10 +29,16 @@ namespace StarCartel.GameCore
         public int DiscardPileSize => DiscardPile.Count;
         public PlayerId ActivePlayer { get; }
 
-        /// <summary>Cards the active player has played this turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>.</summary>
+        /// <summary>
+        /// Plays the active player has used this turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>: cards played from
+        /// the hand and Wildcard Planets moved.
+        /// </summary>
         public int PlaysThisTurn { get; }
 
-        /// <summary>Cards the active player may still play this turn.</summary>
+        /// <summary>The player whose turn comes after the <see cref="ActivePlayer"/>'s; null once the game is over.</summary>
+        public PlayerId? NextPlayer => Outcome != null ? (PlayerId?)null : new PlayerId((ActivePlayer.Index + 1) % Tables.Count);
+
+        /// <summary>Plays the active player has left this turn.</summary>
         public int PlaysLeft => CoreInfo.MaxPlaysPerTurn - PlaysThisTurn;
 
         public PendingDecision PendingDecision { get; }
@@ -50,6 +60,7 @@ namespace StarCartel.GameCore
             IReadOnlyList<Card> hand,
             IReadOnlyDictionary<PlayerId, int> opponentHandSizes,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> tables,
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> unassignedRoguePlanets,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> vaults,
             int drawPileSize,
             IReadOnlyList<Card> discardPile,
@@ -64,6 +75,7 @@ namespace StarCartel.GameCore
             Hand = hand;
             OpponentHandSizes = opponentHandSizes;
             Tables = tables;
+            UnassignedRoguePlanets = unassignedRoguePlanets;
             Vaults = vaults;
             DrawPileSize = drawPileSize;
             DiscardPile = discardPile;
@@ -76,12 +88,13 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Every card the view shows: the viewer's hand, every table (add-ons included), every Vault, the discard pile and
-        /// the received Wildcard Planets waiting to be placed. The rest of the deck is unseen.
+        /// Every card the view shows: the viewer's hand, every table (add-ons and Unassigned Rogue Planets included), every
+        /// Vault, the discard pile and the received Wildcard Planets waiting to be placed. The rest of the deck is unseen.
         /// </summary>
         public IEnumerable<Card> ShownCards =>
             Hand
                 .Concat(Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
+                .Concat(UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(Vaults.Values.SelectMany(vault => vault))
                 .Concat(DiscardPile)
                 .Concat((PendingDecision as PlacementDecision)?.Cards ?? new Card[0])

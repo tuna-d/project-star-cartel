@@ -166,16 +166,18 @@ namespace StarCartel.GameCore
 
             var opponentHandSizes = new Dictionary<PlayerId, int>();
             var tables = new Dictionary<PlayerId, IReadOnlyList<PlanetGroup>>();
+            var unassignedRoguePlanets = new Dictionary<PlayerId, IReadOnlyList<Card>>();
             var vaults = new Dictionary<PlayerId, IReadOnlyList<Card>>();
             for (var i = 0; i < PlayerCount; i++)
             {
                 var player = new PlayerId(i);
                 if (i != viewer.Index) opponentHandSizes[player] = _hands[i].Count;
                 tables[player] = _tables[i].Snapshot();
+                unassignedRoguePlanets[player] = _tables[i].UnassignedRoguePlanets.ToArray();
                 vaults[player] = _vaults[i].ToArray();
             }
 
-            return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, vaults,
+            return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, unassignedRoguePlanets, vaults,
                 _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(),
                 _planetsToPlace.ToArray(), Outcome);
         }
@@ -214,16 +216,36 @@ namespace StarCartel.GameCore
 
         private static IEnumerable<StarSystemId> SystemsFor(CardDefinition planet) => AllSystems.Where(planet.FitsIn);
 
-        /// <summary>Ending the turn, and moving each Wildcard Planet on the player's table to each other Star System it fits.</summary>
+        /// <summary>
+        /// Ending the turn, and, while the player has plays left this turn, moving each Wildcard Planet on their table to
+        /// each other Star System it may go to, except a captured Rogue Planet (ADR-0004), and each wildcard Rogue Planet
+        /// between its Planet Group and unassigned.
+        /// </summary>
         private List<Command> TableMoves(PlayerId player)
         {
             var moves = new List<Command> { new EndTurn(player) };
-            foreach (var group in _tables[player.Index].Snapshot())
-                foreach (var card in group.Cards.Where(c => c.Definition.IsWildcardPlanet))
-                    moves.AddRange(SystemsFor(card.Definition).Where(s => s != group.System)
+            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return moves;
+            var table = _tables[player.Index];
+            foreach (var group in table.Snapshot())
+                foreach (var card in group.Cards.Where(group.IsWildcard))
+                {
+                    moves.AddRange(DestinationsFor(table, card).Where(s => s != group.System)
                         .Select(s => new MovePlanet(player, card.InstanceId, s)));
+                    if (card.Definition.Kind == CardKind.RoguePlanet) moves.Add(new MovePlanet(player, card.InstanceId, null));
+                }
+            foreach (var card in table.UnassignedRoguePlanets)
+                moves.AddRange(DestinationsFor(table, card).Select(s => new MovePlanet(player, card.InstanceId, s)));
             return moves;
         }
+
+        /// <summary>
+        /// The Star Systems a Planet may be placed or moved in on <paramref name="table"/>: those it fits, and for a Rogue
+        /// Planet only those where a Planet has room for it (see <see cref="Table.CanTakeRoguePlanet"/>).
+        /// </summary>
+        private static IEnumerable<StarSystemId> DestinationsFor(Table table, Card planet) =>
+            planet.Definition.Kind == CardKind.RoguePlanet
+                ? AllSystems.Where(table.CanTakeRoguePlanet)
+                : SystemsFor(planet.Definition);
 
         /// <summary>Every play of every card in the player's hand, while they have plays left this turn.</summary>
         private List<(Card, Command)> CardPlays(PlayerId player)
@@ -245,7 +267,7 @@ namespace StarCartel.GameCore
             var definition = card.Definition;
             var table = _tables[player.Index];
             var opponents = OpponentsInSeatOrder(player).ToArray();
-            if (definition.IsPlanet) return SystemsFor(definition).Select(s => new PlacePlanet(player, id, s));
+            if (definition.IsPlanet) return PlanetPlacements(player, card);
             switch (definition.Kind)
             {
                 case CardKind.RegionalTaxLevy:
@@ -281,6 +303,24 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
+        /// The placements of a Planet from the hand: in each Star System it may go to (see <see cref="DestinationsFor"/>),
+        /// for a Planet or Dual Planet also together with the player's Unassigned Rogue Planets where any fit, and for a
+        /// Rogue Planet also unassigned (ADR-0004).
+        /// </summary>
+        private IEnumerable<Command> PlanetPlacements(PlayerId player, Card planet)
+        {
+            var table = _tables[player.Index];
+            var id = planet.InstanceId;
+            foreach (var system in DestinationsFor(table, planet))
+            {
+                yield return new PlacePlanet(player, id, system);
+                if (planet.Definition.Kind != CardKind.RoguePlanet && table.RoguePlanetsJoining(system) > 0)
+                    yield return new PlacePlanet(player, id, system, true);
+            }
+            if (planet.Definition.Kind == CardKind.RoguePlanet) yield return new PlacePlanet(player, id, null);
+        }
+
+        /// <summary>
         /// A Tax Levy for each Star System the player has Tax in and each target, with as many Double Taxes from the hand
         /// as the plays left allow (none, one, two ...). Double Taxes are alike, so each count names the first ones in hand.
         /// </summary>
@@ -294,9 +334,12 @@ namespace StarCartel.GameCore
                 select new PlayTaxLevy(player, levy.InstanceId, system, target, doubleTaxes.Take(count).ToArray());
         }
 
-        /// <summary>The Planets on the player's table outside Complete Systems, which Spy Satellite and Planet Swap can move.</summary>
+        /// <summary>
+        /// The Planets on the player's table outside Complete Systems, which Spy Satellite and Planet Swap can move; never
+        /// a Rogue Planet, which is not taken on its own (ADR-0004).
+        /// </summary>
         private IEnumerable<Card> MovablePlanets(PlayerId player) =>
-            _tables[player.Index].Cards.Where(c => !_tables[player.Index].IsInCompleteSystem(c));
+            _tables[player.Index].Cards.Where(c => CheckTakeableAlone(player, c) == null);
 
         /// <summary>
         /// A copy of the game in its current state that plays on independently, drawing randomness from
@@ -334,7 +377,7 @@ namespace StarCartel.GameCore
                 if (player != view.Viewer) next += hand.Count;
                 _hands.Add(new List<Card>(hand));
                 _vaults.Add(new List<Card>(view.Vaults[player]));
-                _tables.Add(Table.FromSnapshot(view.Tables[player]));
+                _tables.Add(Table.FromSnapshot(view.Tables[player], view.UnassignedRoguePlanets[player]));
             }
             _drawPile.AddRange(unseen.Skip(next));
             _discardPile.AddRange(view.DiscardPile);
@@ -348,8 +391,8 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons
-        /// included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
+        /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons and
+        /// Unassigned Rogue Planets included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
         /// </summary>
         internal IEnumerable<(string Zone, Card Card)> CardLocations()
         {
@@ -718,12 +761,10 @@ namespace StarCartel.GameCore
             {
                 DiscardFromHand(command.Player, card);
             }
-            else if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
-            {
-                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
-            }
             else
             {
+                rejection = CheckHasPlaysLeft();
+                if (rejection != null) return rejection;
                 PlayToDiscardPile(command.Player, card);
             }
 
@@ -804,18 +845,19 @@ namespace StarCartel.GameCore
                         events.Add(new PaymentRequired(target, action.Player, action.Amount));
                         return;
                     }
-                    events.Add(new PaymentMade(target, action.Player, new Card[0]));
+                    // With nothing payable, any card left on the Table is a Rogue Planet.
+                    events.Add(new PaymentMade(target, action.Player, new Card[0], _tables[target.Index].Cards.Any()));
                     break;
             }
             ContinueResolving(events);
         }
 
         /// <summary>
-        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>, outside a Complete
-        /// System; returns the rejection, or null.
+        /// Checks that the card is a Planet on the table of an opponent of <paramref name="player"/> that Spy Satellite and
+        /// Planet Swap can move (see <see cref="CheckTakeableAlone"/>); returns the rejection, or null.
         /// </summary>
         private GameResult CheckOpponentsMovablePlanet(PlayerId player, int planetId, out PlayerId owner, out Card planet) =>
-            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckOutsideCompleteSystem(owner, planet);
+            CheckOnOpponentsTable(player, planetId, out owner, out planet) ?? CheckTakeableAlone(owner, planet);
 
         /// <summary>Checks that the card is a Planet on the table of an opponent of <paramref name="player"/>; returns the rejection, or null.</summary>
         private GameResult CheckOnOpponentsTable(PlayerId player, int planetId, out PlayerId owner, out Card planet)
@@ -832,17 +874,24 @@ namespace StarCartel.GameCore
             return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
         }
 
-        /// <summary>Checks that the card is a Planet on the owner's table, outside a Complete System; returns the rejection, or null.</summary>
+        /// <summary>Checks that the card is a Planet on the owner's table that Spy Satellite and Planet Swap can move; returns the rejection, or null.</summary>
         private GameResult CheckMovablePlanet(PlayerId owner, int planetId, out Card planet)
         {
             planet = _tables[owner.Index].Find(planetId)?.card;
             return planet == null
                 ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
-                : CheckOutsideCompleteSystem(owner, planet);
+                : CheckTakeableAlone(owner, planet);
         }
 
-        private GameResult CheckOutsideCompleteSystem(PlayerId owner, Card planet) =>
-            _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+        /// <summary>
+        /// Checks that a Planet on the owner's table can change hands on its own: it is outside a Complete System and is
+        /// not a Rogue Planet (ADR-0004); returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckTakeableAlone(PlayerId owner, Card planet)
+        {
+            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which is never taken on its own.");
+            return _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+        }
 
         /// <summary>
         /// Gives a Planet that left another table to <paramref name="receiver"/>: a Planet joins its Star System at once,
@@ -902,14 +951,16 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Takes a Planet or add-on off the player's table and returns the Star System it left. Add-ons its Star System
-        /// can no longer hold move to the player's Vault as cash.
+        /// Takes a Planet or add-on in a Planet Group off the player's table and returns the Star System it left. Add-ons
+        /// its Star System can no longer hold move to the player's Vault as cash; wildcard Rogue Planets left without
+        /// another Planet become unassigned.
         /// </summary>
         private StarSystemId RemoveFromTable(PlayerId player, Card card, List<GameEvent> events)
         {
             var table = _tables[player.Index];
             var system = table.SystemOf(card);
-            var addOns = table.Remove(card);
+            var (addOns, unassigned) = table.Remove(card);
+            if (unassigned.Count > 0) events.Add(new RoguePlanetsUnassigned(player, system, unassigned));
             if (addOns.Count == 0) return system;
             _vaults[player.Index].AddRange(addOns);
             events.Add(new AddOnsMovedToVault(player, system, addOns));
@@ -921,12 +972,45 @@ namespace StarCartel.GameCore
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
             if (rejection != null) return rejection;
             if (!card.Definition.IsPlanet) return GameResult.Reject($"{card} is not a Planet.");
-            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+            var table = _tables[command.Player.Index];
+            rejection = CheckDestination(table, card, command.System);
+            if (rejection != null) return rejection;
+            if (command.WithUnassignedRoguePlanets)
+            {
+                if (command.System == null || card.Definition.Kind == CardKind.RoguePlanet)
+                    return GameResult.Reject("Unassigned Rogue Planets join only a Planet or Dual Planet placed in a Star System.");
+                if (table.RoguePlanetsJoining(command.System.Value) == 0)
+                    return GameResult.Reject($"No Unassigned Rogue Planet has room to join {card} in {command.System}.");
+            }
 
             _hands[command.Player.Index].Remove(card);
-            _tables[command.Player.Index].Place(card, command.System);
             _playsThisTurn++;
-            return GameResult.Accept(new GameEvent[] { new PlanetPlaced(command.Player, card, command.System) });
+            var events = new List<GameEvent> { new PlanetPlaced(command.Player, card, command.System) };
+            if (command.System == null)
+            {
+                table.PlaceUnassigned(card);
+                return GameResult.Accept(events);
+            }
+            table.Place(card, command.System.Value);
+            if (command.WithUnassignedRoguePlanets)
+                events.Add(new RoguePlanetsAssigned(command.Player, command.System.Value, table.AssignRoguePlanets(card)));
+            return GameResult.Accept(events);
+        }
+
+        /// <summary>
+        /// Checks that a Planet may go to <paramref name="system"/> on <paramref name="table"/>: a Star System it fits,
+        /// for a Rogue Planet only one where a Planet has room for it, or unassigned (null) for a Rogue Planet only
+        /// (ADR-0004); returns the rejection, or null.
+        /// </summary>
+        private static GameResult CheckDestination(Table table, Card planet, StarSystemId? system)
+        {
+            var isRoguePlanet = planet.Definition.Kind == CardKind.RoguePlanet;
+            if (system == null)
+                return isRoguePlanet ? null : GameResult.Reject($"Only a Rogue Planet can lie outside every Star System, not {planet}.");
+            if (!planet.Definition.FitsIn(system.Value)) return GameResult.Reject($"{planet} does not belong to {system}.");
+            return isRoguePlanet && !table.CanTakeRoguePlanet(system.Value)
+                ? GameResult.Reject($"A Rogue Planet joins {system} only where a Planet of yours there has room for it.")
+                : null;
         }
 
         private GameResult ExecutePlaceAddOn(PlaceAddOn command)
@@ -947,7 +1031,7 @@ namespace StarCartel.GameCore
 
         private GameResult ExecuteMovePlanet(MovePlanet command)
         {
-            var rejection = CheckIsActingOnOwnTurn(command.Player);
+            var rejection = CheckIsActingOnOwnTurn(command.Player) ?? CheckHasPlaysLeft();
             if (rejection != null) return rejection;
 
             var table = _tables[command.Player.Index];
@@ -955,12 +1039,18 @@ namespace StarCartel.GameCore
             if (found == null) return GameResult.Reject($"Card {command.CardId} is not on your table.");
             var (card, from) = found.Value;
             if (!card.Definition.IsWildcardPlanet) return GameResult.Reject($"{card} cannot be moved.");
-            if (from == command.System) return GameResult.Reject($"{card} is already in {command.System}.");
-            if (!card.Definition.FitsIn(command.System)) return GameResult.Reject($"{card} does not belong to {command.System}.");
+            if (!table.IsWildcard(card)) return GameResult.Reject($"{card} was taken by System Invasion and stays in {from} for good.");
+            if (from == command.System)
+                return GameResult.Reject(from == null ? $"{card} is already unassigned." : $"{card} is already in {from}.");
+            rejection = CheckDestination(table, card, command.System);
+            if (rejection != null) return rejection;
 
             var events = new List<GameEvent> { new PlanetMoved(command.Player, card, from, command.System) };
-            RemoveFromTable(command.Player, card, events);
-            table.Place(card, command.System);
+            if (from == null) table.Remove(card);
+            else RemoveFromTable(command.Player, card, events);
+            if (command.System == null) table.PlaceUnassigned(card);
+            else table.Place(card, command.System.Value);
+            _playsThisTurn++;
             return GameResult.Accept(events);
         }
 
@@ -981,14 +1071,16 @@ namespace StarCartel.GameCore
         private GameResult CheckCanPlay(PlayerId player, int cardId, out Card card)
         {
             card = null;
-            var rejection = CheckIsActingOnOwnTurn(player);
+            var rejection = CheckIsActingOnOwnTurn(player) ?? CheckHasPlaysLeft();
             if (rejection != null) return rejection;
-            if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn)
-                return GameResult.Reject($"You have already played {CoreInfo.MaxPlaysPerTurn} cards this turn.");
 
             card = _hands[player.Index].FirstOrDefault(c => c.InstanceId == cardId);
             return card == null ? GameResult.Reject($"Card {cardId} is not in your hand.") : null;
         }
+
+        private GameResult CheckHasPlaysLeft() => _playsThisTurn >= CoreInfo.MaxPlaysPerTurn
+            ? GameResult.Reject($"You have already used your {CoreInfo.MaxPlaysPerTurn} plays this turn.")
+            : null;
 
         private GameResult CheckIsActingOnOwnTurn(PlayerId player)
         {

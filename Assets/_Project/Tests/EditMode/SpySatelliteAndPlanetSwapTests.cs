@@ -160,18 +160,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void SpySatellite_OnARoguePlanet_LetsTheThiefPlaceItInAnyStarSystem()
-        {
-            var game = Ready(Nothing, Rogue);
-            var rogue = OnTable(game, P1, Rogue);
-            GameAssert.AcceptedUnshielded(game, Spy(game, rogue));
-
-            GameAssert.Accepted(game, PlaceReceived(P0, rogue, StarSystemId.Cassiopeia));
-
-            Assert.AreEqual(StarSystemId.Cassiopeia, game.ViewFor(P0).Tables[P0].Single().System);
-        }
-
-        [Test]
         public void SpySatellite_TakingThePlanetThatCompletesAThirdSystem_WinsImmediately()
         {
             // P0 completes Lyra and Draco over two turns and holds one Phoenix Planet; P1 holds the other.
@@ -279,22 +267,37 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlacingReceivedWildcardPlanets_UsesNoPlay_OnTheirOwnOrAnotherPlayersTurn()
+        {
+            var game = Ready(new[] { PhoenixOrion }, CygnusLyra);
+            var dual = OnTable(game, P0, PhoenixOrion);
+            var taken = OnTable(game, P1, CygnusLyra);
+            GameAssert.AcceptedUnshielded(game, Swap(game, dual, taken));
+            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+
+            GameAssert.Accepted(game, PlaceReceived(P0, taken, StarSystemId.Lyra));
+            GameAssert.Accepted(game, PlaceReceived(P1, dual, StarSystemId.Orion));
+
+            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
+        }
+
+        [Test]
         public void PlanetSwap_OfTwoWildcardPlanets_AsksThePlayerFirst_ThenTheOpponent()
         {
-            var game = Ready(new[] { PhoenixOrion }, Rogue);
+            var game = Ready(new[] { PhoenixOrion }, CygnusLyra);
             var dual = OnTable(game, P0, PhoenixOrion);
-            var rogue = OnTable(game, P1, Rogue);
+            var taken = OnTable(game, P1, CygnusLyra);
 
-            var events = GameAssert.AcceptedUnshielded(game, Swap(game, dual, rogue)).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, dual, taken)).Events;
 
             var required = (PlacementRequired)events.Last();
             Assert.AreEqual(P0, required.Player);
-            CollectionAssert.AreEqual(new[] { rogue }, required.Cards);
+            CollectionAssert.AreEqual(new[] { taken }, required.Cards);
             GameAssert.RejectedWithoutChange(game, PlaceReceived(P1, dual, StarSystemId.Orion));
 
-            events = GameAssert.Accepted(game, PlaceReceived(P0, rogue, StarSystemId.Cygnus)).Events;
+            events = GameAssert.Accepted(game, PlaceReceived(P0, taken, StarSystemId.Lyra)).Events;
 
-            Assert.AreSame(rogue, ((PlanetPlaced)events[0]).Card);
+            Assert.AreSame(taken, ((PlanetPlaced)events[0]).Card);
             required = (PlacementRequired)events.Last();
             Assert.AreEqual(P1, required.Player);
             CollectionAssert.AreEqual(new[] { dual }, required.Cards);
@@ -302,7 +305,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, PlaceReceived(P1, dual, StarSystemId.Orion));
 
             Assert.IsNull(game.PendingDecision);
-            Assert.AreEqual(StarSystemId.Cygnus, game.ViewFor(P0).Tables[P0].Single().System);
+            Assert.AreEqual(StarSystemId.Lyra, game.ViewFor(P0).Tables[P0].Single().System);
             Assert.AreEqual(StarSystemId.Orion, game.ViewFor(P1).Tables[P1].Single().System);
         }
 
@@ -334,9 +337,9 @@ namespace StarCartel.Tests
         [Test]
         public void PlanetSwap_ThatWinsTheGame_LeavesNoPlacementOpen_AndTheGivenWildcardKeepsItsStarSystem()
         {
-            // P0 completes Lyra and Draco, holds one Phoenix Planet and a Rogue Planet in Orion, and trades the Rogue
-            // Planet for P1's Phoenix Planet.
-            var game = GameWhere(new[] { Lyra, Lyra, Draco, Draco, Phoenix, Rogue, PlanetSwap }, new[] { Phoenix });
+            // P0 completes Lyra and Draco, holds one Phoenix Planet and a Cygnus/Lyra Dual Planet in Cygnus, and trades
+            // the Dual Planet for P1's Phoenix Planet.
+            var game = GameWhere(new[] { Lyra, Lyra, Draco, Draco, Phoenix, CygnusLyra, PlanetSwap }, new[] { Phoenix });
             Place(game, P0, Lyra);
             Place(game, P0, Lyra);
             Place(game, P0, Phoenix);
@@ -345,20 +348,20 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             Place(game, P0, Draco);
             Place(game, P0, Draco);
-            var rogue = InHand(game, P0, Rogue);
-            GameAssert.Accepted(game, new PlacePlanet(P0, rogue.InstanceId, StarSystemId.Orion));
+            var dual = InHand(game, P0, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
             GameAssert.Accepted(game, new EndTurn(P0));
             BankFiller(game, P1);
             GameAssert.Accepted(game, new EndTurn(P1));
 
-            var events = GameAssert.AcceptedUnshielded(game, Swap(game, rogue, OnTable(game, P1, Phoenix))).Events;
+            var events = GameAssert.AcceptedUnshielded(game, Swap(game, dual, OnTable(game, P1, Phoenix))).Events;
 
             CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
             CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
             Assert.IsNull(game.PendingDecision);
             var group = game.ViewFor(P1).Tables[P1].Single();
-            Assert.AreEqual(StarSystemId.Orion, group.System);
-            CollectionAssert.AreEqual(new[] { rogue }, group.Cards);
+            Assert.AreEqual(StarSystemId.Cygnus, group.System);
+            CollectionAssert.AreEqual(new[] { dual }, group.Cards);
         }
     }
 }

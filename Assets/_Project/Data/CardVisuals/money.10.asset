@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: money.10
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: money.10
+  layoutVersion: 2
   displayName: 10 Crystals
   themeColour: {r: 0.9490196, g: 0.75686276, b: 0.30588236, a: 1}
+  topBand:
+  - {r: 0.9490196, g: 0.75686276, b: 0.30588236, a: 1}
+  ribbon: []
   ruleText: Play into your Vault.
   fullRuleText: Play into your Vault as cash worth 10 Cr, then use it to pay what
     you owe.

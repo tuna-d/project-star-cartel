@@ -13,10 +13,23 @@ MonoBehaviour:
   m_Name: rogue.planet
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: rogue.planet
+  layoutVersion: 2
   displayName: Rogue Planet
   themeColour: {r: 0.93333334, g: 0.94509804, b: 0.9843137, a: 1}
+  topBand:
+  - {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  - {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
+  - {r: 0.8862745, g: 0.26666668, b: 0.36078432, a: 1}
+  - {r: 0.93333334, g: 0.7607843, b: 0.3019608, a: 1}
+  - {r: 0.9372549, g: 0.5411765, b: 0.29803923, a: 1}
+  - {r: 0.8117647, g: 0.36078432, b: 0.6784314, a: 1}
+  - {r: 0.3882353, g: 0.7882353, b: 0.9490196, a: 1}
+  - {r: 0.22745098, g: 0.29411766, b: 0.6901961, a: 1}
+  - {r: 0.6392157, g: 0.44313726, b: 0.24705882, a: 1}
+  - {r: 0.43529412, g: 0.6392157, b: 0.6039216, a: 1}
+  ribbon: []
   ruleText: Place in any Star System. Can't be used to pay.
   fullRuleText: 'Place in any Star System. On your turn you may move it to another
-    Star System without using a play. It has no Cash Value: it can''t go into your
-    Vault or be used to pay.'
+    Star System, using a play. It has no Cash Value: it can''t go into your Vault
+    or be used to pay.'
   icon: {fileID: 0}

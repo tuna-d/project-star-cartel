@@ -49,13 +49,31 @@ namespace StarCartel.Tests
             Assert.AreEqual("Ada placed a Draco Planet in Draco.", Describe(new PlanetPlaced(P0, C(Draco), StarSystemId.Draco)));
             Assert.AreEqual("Ada placed a Phoenix / Orion Dual Planet in Orion.", Describe(new PlanetPlaced(P0, C(PhoenixOrion), StarSystemId.Orion)));
             Assert.AreEqual("Ada placed a Rogue Planet in Lyra.", Describe(new PlanetPlaced(P0, C(Rogue), StarSystemId.Lyra)));
+            Assert.AreEqual("Ada placed a Rogue Planet unassigned.", Describe(new PlanetPlaced(P0, C(Rogue), null)));
         }
 
         [Test]
-        public void PlanetMoves_NameBothStarSystems()
+        public void PlanetMoves_NameBothStarSystems_OrUnassigned()
         {
             Assert.AreEqual("Ada moved a Phoenix / Orion Dual Planet from Phoenix to Orion.",
                 Describe(new PlanetMoved(P0, C(PhoenixOrion), StarSystemId.Phoenix, StarSystemId.Orion)));
+            Assert.AreEqual("Ada moved a Rogue Planet from Draco to unassigned.",
+                Describe(new PlanetMoved(P0, C(Rogue), StarSystemId.Draco, null)));
+            Assert.AreEqual("Ada moved a Rogue Planet from unassigned to Draco.",
+                Describe(new PlanetMoved(P0, C(Rogue), null, StarSystemId.Draco)));
+        }
+
+        [Test]
+        public void RoguePlanetsAssignedOrUnassigned_CountThemAndNameTheStarSystem()
+        {
+            Assert.AreEqual("Ada's Unassigned Rogue Planet joined Orion.",
+                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Orion, new[] { C(Rogue) })));
+            Assert.AreEqual("Ada's 2 Unassigned Rogue Planets joined Draco.",
+                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Draco, new[] { C(Rogue), C(Rogue) })));
+            Assert.AreEqual("Ada's Rogue Planet in Draco is unassigned again.",
+                Describe(new RoguePlanetsUnassigned(P0, StarSystemId.Draco, new[] { C(Rogue) })));
+            Assert.AreEqual("Ada's 2 Rogue Planets in Draco are unassigned again.",
+                Describe(new RoguePlanetsUnassigned(P0, StarSystemId.Draco, new[] { C(Rogue), C(Rogue) })));
         }
 
         [Test]
@@ -87,6 +105,13 @@ namespace StarCartel.Tests
             Assert.AreEqual("Grace paid Ada 5 Cr with 3 Cr and a Phoenix Planet.",
                 Describe(new PaymentMade(P1, P0, new[] { C(Money3), C(Phoenix) })));
             Assert.AreEqual("Grace had nothing to pay Ada with.", Describe(new PaymentMade(P1, P0, new Card[0])));
+        }
+
+        [Test]
+        public void APaymentOfNothing_ByAPlayerHoldingOnlyRoguePlanets_SaysWhy()
+        {
+            Assert.AreEqual("Grace had nothing to pay Ada with: Rogue Planets can't be used to pay.",
+                Describe(new PaymentMade(P1, P0, new Card[0], heldOnlyRoguePlanets: true)));
         }
 
         [Test]

@@ -13,9 +13,14 @@ MonoBehaviour:
   m_Name: dual.aquila-pegasus
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: dual.aquila-pegasus
+  layoutVersion: 2
   displayName: Aquila / Pegasus
   themeColour: {r: 0.8117647, g: 0.36078432, b: 0.6784314, a: 1}
+  topBand:
+  - {r: 0.8117647, g: 0.36078432, b: 0.6784314, a: 1}
+  - {r: 0.9372549, g: 0.5411765, b: 0.29803923, a: 1}
+  ribbon: []
   ruleText: Place in Aquila or Pegasus.
   fullRuleText: Place in Aquila or Pegasus. On your turn you may move it to the other
-    Star System without using a play.
+    Star System, using a play.
   icon: {fileID: 0}

@@ -31,11 +31,19 @@ A wildcard Planet that can be placed in either of the two Star Systems printed o
 _Avoid_: Multi-System Colony, two-color wild
 
 **Rogue Planet**:
-A wildcard Planet that can be placed in any Star System.
-_Avoid_: Independent Fleet, multi-color wild
+A wildcard Planet that can be placed in any Star System where a Planet that is not a Rogue Planet has room for it, so Rogue Planets never make up a Planet Group on their own, or on the table outside every Star System as an Unassigned Rogue Planet. It is never taken on its own (not by Spy Satellite, Planet Swap or payment), only together with its Complete System by System Invasion; one taken that way stops being a wildcard and stays in that Star System for good, even alone.
+_Avoid_: Independent Fleet, multi-color wild, joker
+
+**Captured Rogue Planet**:
+A Rogue Planet that changed hands with its Complete System through System Invasion. It is no longer a wildcard: its owner cannot move it, and it stays in that Star System for good, even once its Planet Group loses its other Planets.
+_Avoid_: Fixed Rogue Planet, locked wild
+
+**Unassigned Rogue Planet**:
+A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet its player chooses to place with them assigns them to its Star System, and any beyond that system's size stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
+_Avoid_: Colourless planet, blank wild
 
 **Wildcard Planet**:
-A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn without using a play.
+A Dual Planet or Rogue Planet; its owner may move it between valid Star Systems during their turn, and each move uses a play.
 _Avoid_: Wild, wild property
 
 **Table**:
@@ -107,7 +115,7 @@ An action that cancels an action played against you; it can itself be cancelled 
 _Avoid_: Just Say No, Shields Down
 
 **Shield Chain**:
-The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. An action against every opponent gets a separate chain for each target.
+The Raise Shields played back and forth over one action against one target: the target cancels the action, the player who played it restores it, and so on until someone declines. A Raise Shields played on your own turn uses a play, so without plays left you cannot restore your action. An action against every opponent gets a separate chain for each target.
 _Avoid_: Just Say No chain, counter-chain
 
 **Warp Jump**:
@@ -155,6 +163,26 @@ _Avoid_: Level, skill
 **Policy**:
 How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
 _Avoid_: Strategy, brain
+
+**Settings**:
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
+_Avoid_: Preferences, options, config
+
+**Auto end turn**:
+A setting, on by default: a Human Player's turn ends on its own once ending it is the only legal move left, because their plays are used or they have nothing to play. With more than seven cards in hand the discard comes first. AI Players end their turns themselves either way.
+_Avoid_: Auto pass, auto skip
+
+**AI speed**:
+A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
+_Avoid_: Game speed, animation speed
+
+**Pause menu**:
+The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
+_Avoid_: Options menu, escape menu
+
+**Hand order**:
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
+_Avoid_: Sorting, hand layout
 
 ## Hot-seat play
 

@@ -13,7 +13,10 @@ namespace StarCartel.AI
     /// </summary>
     internal sealed class Lookahead
     {
-        /// <summary>A Wildcard Planet move must gain at least this much, so moving Planets back and forth never pays.</summary>
+        /// <summary>
+        /// A Wildcard Planet move must gain at least this much, so moving Planets back and forth never pays. A move uses
+        /// a play like a card from the hand (ADR-0004), so it competes with them for the turn's plays on its score alone.
+        /// </summary>
         private const double MoveCost = 0.01;
 
         /// <summary>What paying with a card off the table costs when cash goes first: more than any Vault could hold.</summary>
@@ -71,9 +74,13 @@ namespace StarCartel.AI
             DrawValue = count == 0 ? 0 : worth / count;
         }
 
-        /// <summary>Every card the Player View shows: Tables with their add-ons, Vaults, the discard pile and the viewer's hand.</summary>
+        /// <summary>
+        /// Every card the Player View shows: Tables with their add-ons and Unassigned Rogue Planets, Vaults, the discard
+        /// pile and the viewer's hand.
+        /// </summary>
         private static IEnumerable<Card> SeenCards(PlayerView view) =>
             view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns)))
+                .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(v => v))
                 .Concat(view.DiscardPile)
                 .Concat(view.Hand);
@@ -125,7 +132,7 @@ namespace StarCartel.AI
                 {
                     var after = Root.Copy();
                     var seat = after.Edit(Me);
-                    seat.AddPlanet(seat.TakeFromHand(place.CardId), place.System);
+                    seat.PlacePlanet(seat.TakeFromHand(place.CardId), place.System, place.WithUnassignedRoguePlanets);
                     return ScoreOnTurn(after);
                 }
                 case PlaceAddOn place:
@@ -139,9 +146,7 @@ namespace StarCartel.AI
                 {
                     var after = Root.Copy();
                     var seat = after.Edit(Me);
-                    var planet = seat.PlanetById(move.CardId);
-                    seat.RemovePlanet(planet);
-                    seat.AddPlanet(planet, move.System);
+                    seat.PlacePlanet(seat.TakePlanet(move.CardId), move.System);
                     return ScoreOnTurn(after) - MoveCost;
                 }
                 case PlayAction play: return ScoreAction(play);

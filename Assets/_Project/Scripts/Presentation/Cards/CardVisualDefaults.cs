@@ -1,26 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>What a card shows before anyone edits its visual asset: name, rule texts, theme colour, category.</summary>
+    /// <summary>What a card shows before anyone edits its visual asset: name, rule texts, colours, category.</summary>
     public readonly struct CardVisualContent
     {
         public string DisplayName { get; }
         public string RuleText { get; }
         public string FullRuleText { get; }
-        public Color ThemeColour { get; }
+        public CardColours Colours { get; }
         public string CategoryLabel { get; }
 
-        public CardVisualContent(string displayName, string ruleText, string fullRuleText, Color themeColour, string categoryLabel)
+        public Color ThemeColour => Colours.Theme;
+
+        public CardVisualContent(string displayName, string ruleText, string fullRuleText, CardColours colours, string categoryLabel)
         {
             DisplayName = displayName;
             RuleText = ruleText;
             FullRuleText = fullRuleText;
-            ThemeColour = themeColour;
+            Colours = colours;
             CategoryLabel = categoryLabel;
         }
     }
@@ -28,14 +31,18 @@ namespace StarCartel.Presentation
     /// <summary>One row of a Star System's Tax table as a card shows it.</summary>
     public readonly struct TaxTableRow
     {
+        /// <summary>How many Planets the row is for.</summary>
+        public int Count { get; }
+
         public string Planets { get; }
         public string Tax { get; }
 
         /// <summary>Whether this many Planets make a Complete System.</summary>
         public bool Complete { get; }
 
-        public TaxTableRow(string planets, string tax, bool complete)
+        public TaxTableRow(int count, string planets, string tax, bool complete)
         {
+            Count = count;
             Planets = planets;
             Tax = tax;
             Complete = complete;
@@ -72,7 +79,7 @@ namespace StarCartel.Presentation
                         definition.CashValue == 1 ? "1 Crystal" : $"{definition.CashValue} Crystals",
                         "Play into your Vault.",
                         $"Play into your Vault as cash worth {Crystals(definition.CashValue)}, then use it to pay what you owe.",
-                        CardPalette.ValueColour(definition.CashValue),
+                        TopBanded(CardPalette.ValueColour(definition.CashValue)),
                         "Crystals");
                 case CardKind.Planet:
                     return PlanetContent(definition);
@@ -82,9 +89,9 @@ namespace StarCartel.Presentation
                     return new CardVisualContent(
                         "Rogue Planet",
                         "Place in any Star System. Can't be used to pay.",
-                        "Place in any Star System. On your turn you may move it to another Star System without using a play. " +
+                        "Place in any Star System. On your turn you may move it to another Star System, using a play. " +
                         "It has no Cash Value: it can't go into your Vault or be used to pay.",
-                        CardPalette.RoguePlanet,
+                        new CardColours(CardPalette.RoguePlanet, CardPalette.AllSystemColours, NoColours),
                         "Rogue Planet");
                 case CardKind.RegionalTaxLevy:
                     return RegionalTaxLevyContent(definition);
@@ -94,7 +101,7 @@ namespace StarCartel.Presentation
                         "One opponent pays you the Tax of any Star System you own.",
                         "Choose any Star System you own and one opponent. They pay you that system's current Tax. " +
                         "Play a Double Tax with it to double the amount." + OrAsCash,
-                        CardPalette.TaxLevy,
+                        new CardColours(CardPalette.TaxLevy, NoColours, CardPalette.AllSystemColours),
                         "Tax Levy");
                 case CardKind.Action:
                     return ActionContent(definition);
@@ -115,7 +122,7 @@ namespace StarCartel.Presentation
             for (var planets = 1; planets <= system.Size; planets++)
             {
                 var label = planets == 1 ? "1 Planet" : $"{planets} Planets";
-                rows[planets - 1] = new TaxTableRow(label, Crystals(system.GetTax(planets)), planets == system.Size);
+                rows[planets - 1] = new TaxTableRow(planets, label, Crystals(system.GetTax(planets)), planets == system.Size);
             }
             return rows;
         }
@@ -129,7 +136,7 @@ namespace StarCartel.Presentation
                 system.Name,
                 $"{system.Size} Planets complete {system.Name}.",
                 full,
-                CardPalette.SystemColour(system.Id),
+                TopBanded(CardPalette.SystemColour(system.Id)),
                 "Planet");
         }
 
@@ -140,8 +147,8 @@ namespace StarCartel.Presentation
             return new CardVisualContent(
                 $"{a} / {b}",
                 $"Place in {a} or {b}.",
-                $"Place in {a} or {b}. On your turn you may move it to the other Star System without using a play.",
-                CardPalette.SystemColour(definition.Systems[0]),
+                $"Place in {a} or {b}. On your turn you may move it to the other Star System, using a play.",
+                new CardColours(CardPalette.SystemColour(definition.Systems[0]), SystemColours(definition), NoColours),
                 "Dual Planet");
         }
 
@@ -154,7 +161,7 @@ namespace StarCartel.Presentation
                 $"Every opponent pays you the Tax of your {a} or {b}.",
                 $"Choose {a} or {b}. Every opponent pays you that system's current Tax. " +
                 "Play a Double Tax with it to double the amount." + OrAsCash,
-                CardPalette.TaxLevy,
+                new CardColours(CardPalette.TaxLevy, NoColours, SystemColours(definition)),
                 "Tax Levy");
         }
 
@@ -163,47 +170,47 @@ namespace StarCartel.Presentation
             switch (definition.ActionType)
             {
                 case ActionType.SystemInvasion:
-                    return Action("System Invasion",
+                    return Action(definition.ActionType.Value, "System Invasion",
                         "Take an opponent's Complete System.",
                         "Take a Complete System from an opponent, together with its Space Station and Orbital Colony.");
                 case ActionType.SpySatellite:
-                    return Action("Spy Satellite",
+                    return Action(definition.ActionType.Value, "Spy Satellite",
                         "Steal a Planet from a system that isn't complete.",
                         "Steal one Planet from an opponent's Star System that is not complete.");
                 case ActionType.PlanetSwap:
-                    return Action("Planet Swap",
+                    return Action(definition.ActionType.Value, "Planet Swap",
                         "Swap Planets with an opponent, none from a Complete System.",
                         "Trade one of your Planets for one of an opponent's Planets. Neither may come from a Complete System.");
                 case ActionType.Bounty:
-                    return Action("Bounty",
+                    return Action(definition.ActionType.Value, "Bounty",
                         $"One player pays you {Crystals(CoreInfo.BountyAmount)}.",
                         $"Choose a player. They pay you {Crystals(CoreInfo.BountyAmount)}.");
                 case ActionType.GalacticGala:
-                    return Action("Galactic Gala",
+                    return Action(definition.ActionType.Value, "Galactic Gala",
                         $"Every other player pays you {Crystals(CoreInfo.GalacticGalaAmount)}.",
                         $"Every other player pays you {Crystals(CoreInfo.GalacticGalaAmount)}.");
                 case ActionType.DoubleTax:
-                    return Action("Double Tax",
+                    return Action(definition.ActionType.Value, "Double Tax",
                         "Play with a Tax Levy to double it.",
                         "Play together with a Tax Levy to double the Tax it charges; two Double Taxes quadruple it. " +
                         "Can't be played on its own.");
                 case ActionType.SpaceStation:
-                    return Action("Space Station",
+                    return Action(definition.ActionType.Value, "Space Station",
                         $"+{Crystals(CoreInfo.SpaceStationTax)} Tax on a Complete System, not {SystemsWithoutAddOns()}.",
                         $"Place on one of your Complete Systems to raise its Tax by {Crystals(CoreInfo.SpaceStationTax)}. " +
                         $"Not on {SystemsWithoutAddOns()}.");
                 case ActionType.OrbitalColony:
-                    return Action("Orbital Colony",
+                    return Action(definition.ActionType.Value, "Orbital Colony",
                         $"+{Crystals(CoreInfo.OrbitalColonyTax)} Tax on a system with a Space Station.",
                         $"Place on one of your Complete Systems that has a Space Station to raise its Tax by a further {Crystals(CoreInfo.OrbitalColonyTax)}.");
                 case ActionType.RaiseShields:
-                    return Action("Raise Shields",
+                    return Action(definition.ActionType.Value, "Raise Shields",
                         "Cancel an action played against you.",
                         "Cancel an action played against you, Tax Levies included (with their Double Tax). Another Raise " +
                         "Shields cancels this one and restores the action. Played on someone else's turn it doesn't use one " +
                         "of your plays; played on your own turn it does.");
                 case ActionType.WarpJump:
-                    return Action("Warp Jump",
+                    return Action(definition.ActionType.Value, "Warp Jump",
                         $"Draw {CoreInfo.CardsDrawnByWarpJump} cards.",
                         $"Draw {CoreInfo.CardsDrawnByWarpJump} cards.");
                 default:
@@ -223,7 +230,38 @@ namespace StarCartel.Presentation
         /// <summary>The edited text, or the default when it was left empty.</summary>
         public static string OrDefault(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
-        private static CardVisualContent Action(string name, string ruleText, string fullRuleText) =>
-            new CardVisualContent(name, ruleText, fullRuleText + OrAsCash, CardPalette.Action, "Action");
+        /// <summary>
+        /// An action card in its family's colour, with a top band in it unless it is one of the full-colour cards.
+        /// </summary>
+        private static CardVisualContent Action(ActionType type, string name, string ruleText, string fullRuleText)
+        {
+            var family = FamilyColour(type);
+            var colours = CardFace.IsFullColour(type) ? new CardColours(family, NoColours, NoColours) : TopBanded(family);
+            return new CardVisualContent(name, ruleText, fullRuleText + OrAsCash, colours, "Action");
+        }
+
+        /// <summary>An action card's family colour: attacks red, utilities grey, Raise Shields teal.</summary>
+        public static Color FamilyColour(ActionType type)
+        {
+            switch (type)
+            {
+                case ActionType.RaiseShields:
+                    return CardPalette.Shield;
+                case ActionType.WarpJump:
+                case ActionType.SpaceStation:
+                case ActionType.OrbitalColony:
+                    return CardPalette.Utility;
+                default:
+                    return CardPalette.Attack;
+            }
+        }
+
+        private static readonly Color[] NoColours = new Color[0];
+
+        /// <summary>Themed in <paramref name="colour"/>, with a top band in it too.</summary>
+        private static CardColours TopBanded(Color colour) => new CardColours(colour, new[] { colour }, NoColours);
+
+        private static Color[] SystemColours(CardDefinition definition) =>
+            definition.Systems.Select(CardPalette.SystemColour).ToArray();
     }
 }

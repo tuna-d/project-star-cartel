@@ -43,6 +43,24 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Difficulty?> Difficulties { get; }
 
         /// <summary>
+        /// Every opponent's Table as their panel shows it, in turn order from the player after the <see cref="Viewer"/>;
+        /// empty while the Handoff Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<OpponentTable> Opponents { get; }
+
+        /// <summary>
+        /// The cards of the <see cref="Viewer"/>'s Vault as one stack, from the highest Cash Value, cards of equal value in
+        /// the order they went in; empty while the Handoff Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<Card> Vault { get; }
+
+        /// <summary>
+        /// The <see cref="Viewer"/>'s hand in the order they arranged it, new cards on the right; empty while the Handoff
+        /// Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<Card> Hand { get; }
+
+        /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
         /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
         /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
@@ -54,16 +72,22 @@ namespace StarCartel.Interaction
         public int? SelectedCard { get; }
 
         /// <summary>
-        /// The play menu of <see cref="SelectedCard"/>, one label per way to play it, putting it in the Vault first when
-        /// it can go there; empty while no menu is open.
+        /// The play menu of <see cref="SelectedCard"/>, one entry per way to play it: the plays that use the card for what
+        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open.
         /// </summary>
-        public IReadOnlyList<string> PlayOptions { get; }
+        public IReadOnlyList<PlayOption> PlayOptions { get; }
 
         /// <summary>
         /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
         /// is being chosen.
         /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
+
+        /// <summary>
+        /// Whether unassigned, outside every Star System, can be chosen for the Rogue Planet being moved, besides
+        /// <see cref="SelectableSystems"/>.
+        /// </summary>
+        public bool CanSelectUnassigned { get; }
 
         /// <summary>The players to choose from as the target of the play being made; empty unless one is being chosen.</summary>
         public IReadOnlyCollection<PlayerId> SelectablePlayers { get; }
@@ -89,10 +113,18 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Instance ids of the cards to highlight as the valid targets of the play being made: the Planets a Spy Satellite
-        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take. They are
-        /// also <see cref="SelectableCards"/>; empty unless one is being chosen.
+        /// or Planet Swap can take or give, or the cards of the Complete Systems a System Invasion can take, other than
+        /// the <see cref="TargetedCards"/>; clicking one picks it in place of the target picked before for the same
+        /// choice. They are also <see cref="SelectableCards"/>; empty unless a target is being chosen or can be switched.
         /// </summary>
         public IReadOnlyCollection<int> HighlightedCards { get; }
+
+        /// <summary>
+        /// Instance ids of the cards of the targets picked so far for a Spy Satellite, Planet Swap or System Invasion,
+        /// such as the Planet to take and the one to give, or every card of the Complete System to invade. They are also
+        /// <see cref="SelectableCards"/>: clicking one clears its target. Empty for any other play.
+        /// </summary>
+        public IReadOnlyCollection<int> TargetedCards { get; }
 
         /// <summary>
         /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
@@ -192,14 +224,19 @@ namespace StarCartel.Interaction
             PlayerView view,
             IReadOnlyList<string> playerNames,
             IReadOnlyList<Difficulty?> difficulties,
+            IReadOnlyList<OpponentTable> opponents,
+            IReadOnlyList<Card> vault,
+            IReadOnlyList<Card> hand,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
-            IReadOnlyList<string> playOptions,
+            IReadOnlyList<PlayOption> playOptions,
             IReadOnlyCollection<StarSystemId> selectableSystems,
+            bool canSelectUnassigned,
             IReadOnlyCollection<PlayerId> selectablePlayers,
             string confirmation,
             IReadOnlyList<int> chosenCards,
             IReadOnlyCollection<int> highlightedCards,
+            IReadOnlyCollection<int> targetedCards,
             string targetText,
             PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
@@ -227,14 +264,19 @@ namespace StarCartel.Interaction
             View = view;
             PlayerNames = playerNames;
             Difficulties = difficulties;
+            Opponents = opponents;
+            Vault = vault;
+            Hand = hand;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
             SelectableSystems = selectableSystems;
+            CanSelectUnassigned = canSelectUnassigned;
             SelectablePlayers = selectablePlayers;
             Confirmation = confirmation;
             ChosenCards = chosenCards;
             HighlightedCards = highlightedCards;
+            TargetedCards = targetedCards;
             TargetText = targetText;
             InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
@@ -263,6 +305,91 @@ namespace StarCartel.Interaction
 
         /// <summary>The Difficulty of <paramref name="player"/> if they are an AI Player; null for a Human Player.</summary>
         public Difficulty? DifficultyOf(PlayerId player) => Difficulties[player.Index];
+    }
+
+    /// <summary>
+    /// An opponent's Table as their panel shows it: their Planet Groups and Unassigned Rogue Planets, and in the header
+    /// their hand size, Vault total and Complete Systems, the plays they used while it is their turn, and whether they play next.
+    /// </summary>
+    public sealed class OpponentTable
+    {
+        public PlayerId Player { get; }
+
+        /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
+        public IReadOnlyList<TableGroup> Groups { get; }
+
+        public IReadOnlyList<Card> UnassignedRoguePlanets { get; }
+
+        public int HandSize { get; }
+
+        /// <summary>The Crystals in their Vault; its cards stay behind the total.</summary>
+        public int VaultTotal { get; }
+
+        /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
+        public int CompleteSystems { get; }
+
+        /// <summary>The plays they have used this turn while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
+        public int? PlaysUsed { get; }
+
+        /// <summary>Whether their turn comes after the active player's.</summary>
+        public bool IsNext { get; }
+
+        public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
+            int handSize, int vaultTotal, int completeSystems, int? playsUsed, bool isNext)
+        {
+            Player = player;
+            Groups = groups;
+            UnassignedRoguePlanets = unassignedRoguePlanets;
+            HandSize = handSize;
+            VaultTotal = vaultTotal;
+            CompleteSystems = completeSystems;
+            PlaysUsed = playsUsed;
+            IsNext = isNext;
+        }
+    }
+
+    /// <summary>A Planet Group on a Table, with the Tax its Star System demands.</summary>
+    public sealed class TableGroup
+    {
+        /// <summary>Its Planets, Star System, completeness, add-ons and captured Rogue Planets.</summary>
+        public PlanetGroup Group { get; }
+
+        public int Tax { get; }
+
+        public TableGroup(PlanetGroup group, int tax)
+        {
+            Group = group;
+            Tax = tax;
+        }
+    }
+
+    /// <summary>What an entry of the play menu does with the card, which the screen shows in its own colour.</summary>
+    public enum PlayKind
+    {
+        /// <summary>Uses the card for what it does: places a Planet or add-on, or plays an action or Tax Levy.</summary>
+        Primary,
+
+        /// <summary>Puts the card in the Vault for its Cash Value.</summary>
+        Vault,
+    }
+
+    /// <summary>One entry of the play menu of the <see cref="ScreenModel.SelectedCard"/>.</summary>
+    public sealed class PlayOption
+    {
+        /// <summary>How the entry reads, such as "Place in Draco" or "Put in Vault (3 Cr)".</summary>
+        public string Label { get; }
+
+        /// <summary>Whether the entry plays the card for what it does or puts it in the Vault.</summary>
+        public PlayKind Kind { get; }
+
+        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says.</summary>
+        public PlayOption(string label, PlayKind kind)
+        {
+            Label = label;
+            Kind = kind;
+        }
+
+        public override string ToString() => Label;
     }
 
     /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>

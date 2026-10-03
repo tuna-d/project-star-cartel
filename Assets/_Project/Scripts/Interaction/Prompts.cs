@@ -29,7 +29,7 @@ namespace StarCartel.Interaction
 
             var active = Name(view.ActivePlayer);
             return view.PlaysLeft > 0
-                ? $"{active}: play up to {Cards(view.PlaysLeft)}, or end your turn."
+                ? $"{active}: {Plays(view.PlaysLeft)} left, or end your turn."
                 : $"{active}: no plays left, end your turn.";
         }
 
@@ -42,5 +42,7 @@ namespace StarCartel.Interaction
         }
 
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
+
+        private static string Plays(int count) => count == 1 ? "1 play" : $"{count} plays";
     }
 }

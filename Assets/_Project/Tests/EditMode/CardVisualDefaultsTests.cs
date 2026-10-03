@@ -69,38 +69,59 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DualPlanet_NamesBothStarSystems_AndShowsBothColourBands()
+        public void DualPlanet_NamesBothStarSystems_AndKeepsBothColoursAsItsTopBand()
         {
             var content = CardVisualDefaults.For(PhoenixOrion);
 
             Assert.AreEqual("Phoenix / Orion", content.DisplayName);
-            CollectionAssert.AreEqual(new[] { "#6FA39A", "#B9C6DE" }, CardPalette.BandColours(PhoenixOrion, Color.black).Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#6FA39A", "#B9C6DE" }, content.Colours.TopBand.Select(Hex));
+            CollectionAssert.IsEmpty(content.Colours.Ribbon);
         }
 
         [Test]
-        public void RoguePlanetAndUniversalTaxLevy_ShowABandForEveryStarSystem()
+        public void RoguePlanet_KeepsEveryStarSystemAsItsTopBand_AndUniversalTaxLevyAsItsRibbon()
         {
             var every = StarSystems.All.Select(s => Hex(CardPalette.SystemColour(s.Id)));
 
-            CollectionAssert.AreEqual(every, CardPalette.BandColours(Rogue, Color.black).Select(Hex));
-            CollectionAssert.AreEqual(every, CardPalette.BandColours(Universal, Color.black).Select(Hex));
+            CollectionAssert.AreEqual(every, CardVisualDefaults.For(Rogue).Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(every, CardVisualDefaults.For(Universal).Colours.Ribbon.Select(Hex));
+            CollectionAssert.IsEmpty(CardVisualDefaults.For(Universal).Colours.TopBand);
         }
 
         [Test]
-        public void RegionalTaxLevy_ShowsItsTwoStarSystemBands_AndNamesThemInItsRuleText()
+        public void RegionalTaxLevy_KeepsItsTwoStarSystemsAsItsRibbon_AndNamesThemInItsRuleText()
         {
             var content = CardVisualDefaults.For(Regional);
 
-            CollectionAssert.AreEqual(new[] { "#3A4BB0", "#2FBD76" }, CardPalette.BandColours(Regional, Color.black).Select(Hex));
+            CollectionAssert.AreEqual(new[] { "#3A4BB0", "#2FBD76" }, content.Colours.Ribbon.Select(Hex));
+            CollectionAssert.IsEmpty(content.Colours.TopBand);
             StringAssert.Contains("Draco", content.RuleText);
             StringAssert.Contains("Andromeda", content.RuleText);
         }
 
         [Test]
-        public void MoneyAndActions_ShowOneBandInTheirThemeColour()
+        public void ActionCards_AreThemedInTheirFamilyColour()
         {
-            CollectionAssert.AreEqual(new[] { "#123456" }, CardPalette.BandColours(Money5, CardPalette.Hex("#123456")).Select(Hex));
-            CollectionAssert.AreEqual(new[] { "#123456" }, CardPalette.BandColours(Bounty, CardPalette.Hex("#123456")).Select(Hex));
+            foreach (var attack in new[] { SystemInvasion, SpySatellite, PlanetSwap, Bounty, GalacticGala, DoubleTax })
+                Assert.AreEqual(Hex(CardPalette.Attack), Hex(CardVisualDefaults.For(attack).ThemeColour), attack.Id);
+            foreach (var utility in new[] { WarpJump, SpaceStation, OrbitalColony })
+                Assert.AreEqual(Hex(CardPalette.Utility), Hex(CardVisualDefaults.For(utility).ThemeColour), utility.Id);
+            Assert.AreEqual(Hex(CardPalette.Shield), Hex(CardVisualDefaults.For(RaiseShields).ThemeColour));
+        }
+
+        [Test]
+        public void ActionCards_HaveATopBandInTheirFamilyColour_ExceptTheFullColourOnes()
+        {
+            CollectionAssert.AreEqual(new[] { Hex(CardPalette.Attack) }, CardVisualDefaults.For(Bounty).Colours.TopBand.Select(Hex));
+            CollectionAssert.AreEqual(new[] { Hex(CardPalette.Utility) }, CardVisualDefaults.For(WarpJump).Colours.TopBand.Select(Hex));
+            CollectionAssert.IsEmpty(CardVisualDefaults.For(SystemInvasion).Colours.TopBand);
+            CollectionAssert.IsEmpty(CardVisualDefaults.For(RaiseShields).Colours.TopBand);
+        }
+
+        [Test]
+        public void Money_KeepsItsValueColourAsItsTopBand()
+        {
+            CollectionAssert.AreEqual(new[] { "#E257C8" }, CardVisualDefaults.For(Money5).Colours.TopBand.Select(Hex));
         }
 
         [Test]
@@ -146,6 +167,7 @@ namespace StarCartel.Tests
         {
             var rows = CardVisualDefaults.TaxTable(StarSystems.Get(StarSystemId.Andromeda));
 
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, rows.Select(r => r.Count));
             CollectionAssert.AreEqual(new[] { "1 Planet", "2 Planets", "3 Planets" }, rows.Select(r => r.Planets));
             CollectionAssert.AreEqual(new[] { "2 Cr", "4 Cr", "7 Cr" }, rows.Select(r => r.Tax));
             CollectionAssert.AreEqual(new[] { false, false, true }, rows.Select(r => r.Complete));

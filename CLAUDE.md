@@ -27,6 +27,7 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 - Git akışı: geliştirme `development` dalında yapılır; `main` sadece çalışan/kararlı sürümler için.
 - Testler: Unity → Window → General → Test Runner → EditMode → Run All.
 - Komut satırından: `Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults.xml` (Editor açıkken çalışmaz).
+- Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu): aynı komut `-testPlatform PlayMode` ile.
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
 
 ## Working on tickets

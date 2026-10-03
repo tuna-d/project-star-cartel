@@ -393,5 +393,18 @@ namespace StarCartel.Tests
             var game = NewGame(2);
             Assert.Throws<ArgumentOutOfRangeException>(() => game.ViewFor(new PlayerId(2)));
         }
+
+        [Test]
+        public void ThePlayerView_NamesThePlayerAfterTheActivePlayer_AsNext_UntilTheGameIsOver()
+        {
+            var game = NewGame(3);
+            Assert.AreEqual(new PlayerId(1), game.ViewFor(new PlayerId(2)).NextPlayer);
+
+            game.Execute(new EndTurn(new PlayerId(0)));
+            game.Execute(new EndTurn(new PlayerId(1)));
+            Assert.AreEqual(new PlayerId(0), game.ViewFor(new PlayerId(1)).NextPlayer);
+
+            Assert.IsNull(TestGames.GameWhereP0HasWon().ViewFor(new PlayerId(1)).NextPlayer);
+        }
     }
 }

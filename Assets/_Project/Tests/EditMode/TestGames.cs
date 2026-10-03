@@ -111,17 +111,17 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// A two-player game in which P0 has just stolen <paramref name="rogue"/>, a Rogue Planet P1 placed in Draco, with
-        /// a Spy Satellite: a <see cref="PlacementDecision"/> for it is pending.
+        /// A two-player game in which P0 has just stolen <paramref name="dual"/>, a Cygnus/Lyra Dual Planet P1 placed in
+        /// Cygnus, with a Spy Satellite: a <see cref="PlacementDecision"/> for it is pending.
         /// </summary>
-        public static Game GameWhereP0MustPlaceAStolenRoguePlanet(out Card rogue)
+        public static Game GameWhereP0MustPlaceAStolenDualPlanet(out Card dual)
         {
-            var game = GameWhere(new[] { SpySatellite }, new[] { Rogue });
+            var game = GameWhere(new[] { SpySatellite }, new[] { CygnusLyra });
             GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, CygnusLyra).InstanceId, StarSystemId.Cygnus));
             GameAssert.Accepted(game, new EndTurn(P1));
-            rogue = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
-            GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, rogue.InstanceId));
+            dual = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
+            GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, dual.InstanceId));
             return game;
         }
 

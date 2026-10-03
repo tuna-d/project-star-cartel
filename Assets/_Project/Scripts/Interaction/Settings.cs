@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace StarCartel.Interaction
+{
+    /// <summary>
+    /// Where <see cref="Settings"/> are kept between runs of the game: the game keeps them in PlayerPrefs, tests in
+    /// memory. Values are strings by key; <see cref="Save"/> writes them out.
+    /// </summary>
+    public interface ISettingsStore
+    {
+        bool TryGet(string key, out string value);
+
+        void Set(string key, string value);
+
+        void Save();
+    }
+
+    /// <summary>How long AI Players pause before each step, so their moves can be followed.</summary>
+    public enum AISpeed
+    {
+        Slow,
+        Normal,
+        Fast,
+    }
+
+    /// <summary>Whether the game fills the screen or runs in a window.</summary>
+    public enum DisplayMode
+    {
+        Fullscreen,
+        Windowed,
+    }
+
+    /// <summary>A screen resolution, in pixels.</summary>
+    public readonly struct DisplayResolution : IEquatable<DisplayResolution>
+    {
+        public int Width { get; }
+        public int Height { get; }
+
+        public DisplayResolution(int width, int height)
+        {
+            Width = width;
+            Height = height;
+        }
+
+        /// <summary>The resolution <paramref name="text"/> names as width x height, or null when it names none.</summary>
+        internal static DisplayResolution? Parse(string text)
+        {
+            var parts = (text ?? "").Split('x');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var width) || !int.TryParse(parts[1], out var height)) return null;
+            return width > 0 && height > 0 ? new DisplayResolution(width, height) : (DisplayResolution?)null;
+        }
+
+        /// <summary>The resolution as it is stored: width x height.</summary>
+        internal string Store() => $"{Width}x{Height}";
+
+        public bool Equals(DisplayResolution other) => Width == other.Width && Height == other.Height;
+
+        public override bool Equals(object obj) => obj is DisplayResolution other && Equals(other);
+
+        public override int GetHashCode() => Width * 31 + Height;
+
+        public override string ToString() => $"{Width} × {Height}";
+    }
+
+    /// <summary>
+    /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
+    /// Player's name, which the main menu prefills and remembers when a game starts, Auto end turn, AI speed, and the
+    /// display mode and resolution, which the game applies to the window.
+    /// </summary>
+    public sealed class Settings
+    {
+        private const string PlayerNameKey = "PlayerName";
+        private const string AutoEndTurnKey = "AutoEndTurn";
+        private const string AISpeedKey = "AISpeed";
+        private const string DisplayModeKey = "DisplayMode";
+        private const string ResolutionKey = "Resolution";
+
+        /// <summary>
+        /// The name the first Human Player seat is prefilled with; blank by default, which leaves the seat its default
+        /// name.
+        /// </summary>
+        public string PlayerName { get; set; } = "";
+
+        /// <summary>
+        /// End the Human Player's turn on its own once ending it is the only legal move left (see
+        /// <see cref="HotSeatSession.AutoEndTurn"/>); on by default.
+        /// </summary>
+        public bool AutoEndTurn { get; set; } = true;
+
+        /// <summary>How long AI Players pause before each step; Normal by default.</summary>
+        public AISpeed AISpeed { get; set; } = AISpeed.Normal;
+
+        /// <summary>
+        /// Seconds an AI Player waits before each step at <see cref="AISpeed"/>, once the events before it have played:
+        /// 1.2 at Normal, long enough to follow their moves.
+        /// </summary>
+        public float AIStepDelay => StepDelayOf(AISpeed);
+
+        /// <summary>Whether the game fills the screen or runs in a window; fullscreen by default.</summary>
+        public DisplayMode DisplayMode { get; set; } = DisplayMode.Fullscreen;
+
+        /// <summary>The resolution the game runs at; none by default, which keeps the one the game starts at.</summary>
+        public DisplayResolution? Resolution { get; set; }
+
+        /// <summary>The settings in <paramref name="store"/>, with the defaults for any it lacks.</summary>
+        public static Settings Load(ISettingsStore store)
+        {
+            var settings = new Settings();
+            if (store.TryGet(PlayerNameKey, out var name)) settings.PlayerName = name ?? "";
+            if (store.TryGet(AutoEndTurnKey, out var autoEndTurn) && bool.TryParse(autoEndTurn, out var on)) settings.AutoEndTurn = on;
+            if (store.TryGet(AISpeedKey, out var aiSpeed) && Enum.TryParse(aiSpeed, out AISpeed speed) && Enum.IsDefined(typeof(AISpeed), speed))
+                settings.AISpeed = speed;
+            if (store.TryGet(DisplayModeKey, out var displayMode) && Enum.TryParse(displayMode, out DisplayMode mode) && Enum.IsDefined(typeof(DisplayMode), mode))
+                settings.DisplayMode = mode;
+            if (store.TryGet(ResolutionKey, out var resolution)) settings.Resolution = DisplayResolution.Parse(resolution);
+            return settings;
+        }
+
+        /// <summary>Writes every setting to <paramref name="store"/> and saves it.</summary>
+        public void Save(ISettingsStore store)
+        {
+            store.Set(PlayerNameKey, PlayerName);
+            store.Set(AutoEndTurnKey, AutoEndTurn.ToString());
+            store.Set(AISpeedKey, AISpeed.ToString());
+            store.Set(DisplayModeKey, DisplayMode.ToString());
+            store.Set(ResolutionKey, Resolution?.Store() ?? "");
+            store.Save();
+        }
+
+        /// <summary>
+        /// The names the main menu's name fields open with, by seat: <see cref="PlayerName"/> in the first Human Player
+        /// seat of <paramref name="seats"/>, and none in the others.
+        /// </summary>
+        public IReadOnlyList<string> PrefilledNames(IReadOnlyList<SeatKind> seats)
+        {
+            var names = new string[seats.Count];
+            var seat = FirstHumanPlayerSeat(seats);
+            if (seat >= 0 && PlayerName.Length > 0) names[seat] = PlayerName;
+            return names;
+        }
+
+        /// <summary>
+        /// Takes the name of the first Human Player in <paramref name="setup"/> as <see cref="PlayerName"/>, or a blank
+        /// name when that seat kept its default name. A setup with no Human Player leaves it as it is.
+        /// </summary>
+        public void RememberPlayerName(GameSetup setup)
+        {
+            var seat = FirstHumanPlayerSeat(setup.Seats);
+            if (seat < 0) return;
+            var name = setup.PlayerNames[seat];
+            PlayerName = name == GameSetup.DefaultNames(setup.Seats)[seat] ? "" : name;
+        }
+
+        /// <summary>
+        /// The resolutions the Settings screen offers out of those the screen supports, <paramref name="available"/>:
+        /// each once, from the smallest.
+        /// </summary>
+        public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available) =>
+            available.Distinct().OrderBy(r => r.Width).ThenBy(r => r.Height).ToList();
+
+        /// <summary>
+        /// Chooses the resolution <paramref name="step"/> places after the one showing (<see cref="Resolution"/>, or
+        /// <paramref name="current"/> when none is chosen) among <paramref name="choices"/>, wrapping around; from a
+        /// resolution that is not among them it starts at the first choice going forward or the last going back.
+        /// </summary>
+        public void StepResolution(IReadOnlyList<DisplayResolution> choices, DisplayResolution current, int step)
+        {
+            if (choices.Count == 0) return;
+            var index = choices.ToList().IndexOf(Resolution ?? current);
+            var next = index < 0 ? (step > 0 ? 0 : choices.Count - 1) : ((index + step) % choices.Count + choices.Count) % choices.Count;
+            Resolution = choices[next];
+        }
+
+        private static float StepDelayOf(AISpeed speed)
+        {
+            switch (speed)
+            {
+                case AISpeed.Slow: return 2f;
+                case AISpeed.Fast: return 0.5f;
+                case AISpeed.Normal:
+                default: return 1.2f;
+            }
+        }
+
+        /// <summary>The first Human Player seat in <paramref name="seats"/>, or -1 when there is none.</summary>
+        private static int FirstHumanPlayerSeat(IReadOnlyList<SeatKind> seats)
+        {
+            for (var seat = 0; seat < seats.Count; seat++)
+                if (seats[seat] == SeatKind.HumanPlayer) return seat;
+            return -1;
+        }
+    }
+}

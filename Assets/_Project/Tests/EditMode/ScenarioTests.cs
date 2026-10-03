@@ -79,8 +79,9 @@ namespace StarCartel.Tests
 
             var table = screen.View.Tables[P0];
             Assert.AreEqual(CardKind.DualPlanet, table.Single(g => g.System == StarSystemId.Orion).Cards.Single().Definition.Kind);
-            Assert.AreEqual(CardKind.RoguePlanet, table.Single(g => g.System == StarSystemId.Draco).Cards.Single().Definition.Kind);
-            Assert.IsTrue(table.SelectMany(g => g.Cards).All(c => screen.SelectableCards.Contains(c.InstanceId)));
+            var unassigned = screen.View.UnassignedRoguePlanets[P0];
+            Assert.AreEqual(CardKind.RoguePlanet, unassigned.Single().Definition.Kind);
+            Assert.IsTrue(table.SelectMany(g => g.Cards).Concat(unassigned).All(c => screen.SelectableCards.Contains(c.InstanceId)));
         }
 
         [Test]
@@ -173,7 +174,7 @@ namespace StarCartel.Tests
             foreach (var expected in expectedMenus)
             {
                 session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == expected.Key).InstanceId);
-                CollectionAssert.Contains(session.Screen.PlayOptions, expected.Value, expected.Key.ToString());
+                CollectionAssert.Contains(session.Screen.PlayOptions.Select(o => o.Label), expected.Value, expected.Key.ToString());
             }
 
             session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.OrbitalColony).InstanceId);
@@ -204,7 +205,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(6, screen.View.VaultValue(P2));
 
             session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
             session.SelectPlayer(P1);
             session.Confirm();
             session.PlaybackFinished();
@@ -249,7 +250,7 @@ namespace StarCartel.Tests
 
             var draco = view.Hand.First(c => c.Definition.Id == "planet.draco");
             session.SelectCard(draco.InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.ToList().IndexOf("Place in Draco"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in Draco"));
             session.PlaybackFinished();
 
             CollectionAssert.AreEqual(new[] { P0 }, session.Screen.WinnerScreen.Winners);
