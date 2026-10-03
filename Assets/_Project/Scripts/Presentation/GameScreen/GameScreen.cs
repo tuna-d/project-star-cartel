@@ -4,6 +4,8 @@ using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -89,6 +91,7 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+        private InputAction _pointerClick;
 
 
         private void Start()
@@ -119,7 +122,21 @@ namespace StarCartel.Presentation
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
+            _pointerClick = FindFirstObjectByType<InputSystemUIInputModule>().leftClick.action;
+            _pointerClick.performed += OnPointerPressed;
             Show();
+        }
+
+        private void OnDestroy()
+        {
+            if (_pointerClick != null) _pointerClick.performed -= OnPointerPressed;
+        }
+
+        private void OnPointerPressed(InputAction.CallbackContext context)
+        {
+            if (context.ReadValue<float>() <= 0f || eventPlayer.IsPlaying || pauseScreen.IsPaused) return;
+            if (context.control.parent is TouchControl touch) screenRenderer.CancelSelectionOutside(touch.position.ReadValue());
+            else if (context.control.device is Pointer pointer) screenRenderer.CancelSelectionOutside(pointer.position.ReadValue());
         }
 
         private void OnEnable()

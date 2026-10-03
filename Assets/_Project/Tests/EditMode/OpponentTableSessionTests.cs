@@ -9,7 +9,7 @@ namespace StarCartel.Tests
     /// <summary>
     /// The opponents' Tables as the <see cref="HotSeatSession"/>'s Screen Model describes them: in turn order from the
     /// viewer, with their Planet Groups, Unassigned Rogue Planets, hand size, Vault total, Complete Systems, the plays the
-    /// active player used and who plays next.
+    /// active player has left and who plays next.
     /// </summary>
     public class OpponentTableSessionTests
     {
@@ -35,8 +35,8 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P1, P2, P3 }, opponents.Select(o => o.Player));
             CollectionAssert.AreEqual(new[] { true, false, false }, opponents.Select(o => o.IsNext));
-            // The active player is the viewer, so no panel shows plays used.
-            Assert.IsTrue(opponents.All(o => o.PlaysUsed == null));
+            // The active player is the viewer, so no panel shows plays left.
+            Assert.IsTrue(opponents.All(o => o.PlaysLeft == null));
         }
 
         [Test]
@@ -70,19 +70,22 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, table.CompleteSystems);
         }
 
-        [Test]
-        public void TheActiveOpponentsTable_ShowsThePlaysTheyUsed_AndThePlayerAfterThemIsNext()
+        [TestCase(0, 3)]
+        [TestCase(1, 2)]
+        [TestCase(2, 1)]
+        [TestCase(3, 0)]
+        public void TheActiveOpponentsTable_ShowsThePlaysTheyHaveLeft_AndThePlayerAfterThemIsNext(int plays, int left)
         {
-            var game = GameWhere(new CardDefinition[0], new[] { Money3 }, new CardDefinition[0]);
+            var game = GameWhere(new CardDefinition[0], new[] { Money3, Money3, Money3 }, new CardDefinition[0]);
             GameAssert.Accepted(game, new EndTurn(P0));
-            Play(game, P1, Money3);
+            for (var i = 0; i < plays; i++) Play(game, P1, Money3);
             var session = HotSeatSession.Start(game, seats: new[] { Human, AI, AI });
 
             var opponents = session.Screen.Opponents;
 
             Assert.AreEqual(P0, session.Screen.Viewer);
             CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
-            CollectionAssert.AreEqual(new int?[] { 1, null }, opponents.Select(o => o.PlaysUsed));
+            CollectionAssert.AreEqual(new int?[] { left, null }, opponents.Select(o => o.PlaysLeft));
             CollectionAssert.AreEqual(new[] { false, true }, opponents.Select(o => o.IsNext));
         }
 
@@ -98,7 +101,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
             CollectionAssert.AreEqual(new[] { false, false }, opponents.Select(o => o.IsNext));
-            CollectionAssert.AreEqual(new int?[] { null, 0 }, opponents.Select(o => o.PlaysUsed));
+            CollectionAssert.AreEqual(new int?[] { null, 3 }, opponents.Select(o => o.PlaysLeft));
         }
 
         [Test]

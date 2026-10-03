@@ -40,6 +40,21 @@ namespace StarCartel.Tests
             session.Screen.View.UnassignedRoguePlanets[session.Screen.Viewer].Single().InstanceId;
 
         [Test]
+        public void PlaysLeft_CountsDownToZeroAsHandCardsArePlayed()
+        {
+            var session = SessionWhereP0Holds(Money3, Money3, Money3);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+            for (var left = 2; left >= 0; left--)
+            {
+                session.ClickCard(IdOf(session, Money3));
+                Choose(session, "Put in Vault (3 Cr)");
+                session.PlaybackFinished();
+
+                Assert.AreEqual(left, session.Screen.View.PlaysLeft);
+            }
+        }
+
+        [Test]
         public void SelectingACard_OpensAMenuOfItsPlays()
         {
             var session = SessionWhereP0Holds(Money3);
