@@ -197,7 +197,8 @@ namespace StarCartel.Presentation
                 var hit = _pointerHits[0].gameObject.transform;
                 if (_playControls.Any(control => hit.IsChildOf(control))) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
-                if (_screen.SelectableCards.Any(id => _cards.TryGetValue(id, out var card) && hit.IsChildOf(card.transform))) return;
+                if (_screen.HighlightedCards.Concat(_screen.TargetedCards)
+                    .Any(id => _cards.TryGetValue(id, out var card) && hit.IsChildOf(card.transform))) return;
                 if (_screen.SelectablePlayers.Any(player => _opponentPanels.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
             }
