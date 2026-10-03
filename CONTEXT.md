@@ -165,12 +165,16 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, and Auto end turn. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn and AI speed. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
 A setting, on by default: a Human Player's turn ends on its own once ending it is the only legal move left, because their plays are used or they have nothing to play. With more than seven cards in hand the discard comes first. AI Players end their turns themselves either way.
 _Avoid_: Auto pass, auto skip
+
+**AI speed**:
+A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
+_Avoid_: Game speed, animation speed
 
 **Hand order**:
 The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.

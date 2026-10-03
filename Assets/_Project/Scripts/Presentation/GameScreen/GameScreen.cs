@@ -18,8 +18,9 @@ namespace StarCartel.Presentation
     /// to the <see cref="ScreenRenderer"/> and has the <see cref="EventPlayer"/> play its events, reporting back when
     /// they are played. From the winner screen it plays the same setup again or returns to the main menu.
     /// <para>
-    /// While a decision waits on an AI Player it waits <see cref="aiStepDelay"/> seconds, so the player can follow the
-    /// AI Player's moves, then sends the session the "step AI" intent; the speed-up action sends it at once. With "AI
+    /// While a decision waits on an AI Player it waits the AI step delay of the player's AI speed setting, so the player
+    /// can follow the AI Player's moves, then sends the session the "step AI" intent; the speed-up action sends it at
+    /// once. The cards AI Players play stay highlighted where they land for a share of that delay. With "AI
     /// reasoning" on (a developer setting, left out of a release build) each AI decision is logged to the Console: who
     /// decided, the move chosen and the best few moves weighed, with their scores.
     /// </para>
@@ -49,10 +50,6 @@ namespace StarCartel.Presentation
         [SerializeField] private bool aiPlayersOnly;
         [Tooltip("Log each AI decision's chosen move and best few candidates, with their scores, to the Console.")]
         [SerializeField] private bool logAIReasoning;
-
-        [Header("AI Players")]
-        [Tooltip("Seconds to wait before each AI step, once the events before it have played.")]
-        [SerializeField, Range(0f, 3f)] private float aiStepDelay = 0.6f;
 
         [Header("Auto-play")]
         [Tooltip("Seconds between auto-play's intents.")]
@@ -256,9 +253,10 @@ namespace StarCartel.Presentation
             screenRenderer.Render(screen, _autoPlaying);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
+            var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
-                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), OnPlaybackFinished);
+                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, OnPlaybackFinished);
         }
 
         private void OnPlaybackFinished()

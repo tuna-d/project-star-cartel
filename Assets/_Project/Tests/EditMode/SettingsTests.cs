@@ -57,6 +57,54 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ByDefault_AISpeedIsNormal()
+        {
+            Assert.AreEqual(AISpeed.Normal, new Settings().AISpeed);
+            Assert.AreEqual(AISpeed.Normal, Settings.Load(new InMemorySettingsStore()).AISpeed);
+        }
+
+        [Test]
+        public void AISpeed_LoadsBackAsSaved()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { AISpeed = AISpeed.Slow }.Save(store);
+
+            Assert.AreEqual(AISpeed.Slow, Settings.Load(store).AISpeed);
+        }
+
+        [Test]
+        public void AnUnreadableAISpeed_LoadsAsTheDefault()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("AISpeed", "Ludicrous");
+
+            Assert.AreEqual(AISpeed.Normal, Settings.Load(store).AISpeed);
+        }
+
+        [Test]
+        public void AtNormalAISpeed_AnAIPlayerWaitsTwiceV03sDelayBeforeEachStep()
+        {
+            const float v03StepDelay = 0.6f;
+
+            Assert.AreEqual(2 * v03StepDelay, new Settings().AIStepDelay, 0.001f);
+        }
+
+        [Test]
+        public void SlowAISpeed_WaitsLonger_AndFastShorter_ThanNormal()
+        {
+            var slow = new Settings { AISpeed = AISpeed.Slow }.AIStepDelay;
+            var normal = new Settings { AISpeed = AISpeed.Normal }.AIStepDelay;
+            var fast = new Settings { AISpeed = AISpeed.Fast }.AIStepDelay;
+
+            Assert.Greater(slow, normal);
+            Assert.Greater(normal, fast);
+            Assert.Greater(fast, 0f, "Even at Fast an AI Player's move can be followed.");
+            Assert.AreEqual(2f, slow, 0.001f);
+            Assert.AreEqual(0.5f, fast, 0.001f);
+        }
+
+        [Test]
         public void PrefilledNames_PutThePlayerNameInTheFirstHumanPlayerSeat()
         {
             var settings = new Settings { PlayerName = "Ada" };
