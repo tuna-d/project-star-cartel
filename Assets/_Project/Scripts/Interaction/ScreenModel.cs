@@ -169,7 +169,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
-        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table.
+        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table, the discard pile
+        /// or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
@@ -209,6 +210,22 @@ namespace StarCartel.Interaction
 
         /// <summary>The discard pile's cards in the order they were discarded, while the player looks at them; null while it is closed.</summary>
         public IReadOnlyList<Card> DiscardPile { get; }
+
+        /// <summary>
+        /// The Move Log: one line per event the <see cref="Viewer"/> may see since the game started, oldest first, such as
+        /// "Player 2 drew 2 cards."; the lines of <see cref="EventsToPlay"/> join once they have played. Empty while the
+        /// Handoff Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<string> MoveLog { get; }
+
+        /// <summary>
+        /// The last <see cref="HotSeatSession.RecentMoveCount"/> entries of the <see cref="MoveLog"/>, oldest first, which
+        /// the table always shows, the newest highlighted.
+        /// </summary>
+        public IReadOnlyList<string> RecentMoves { get; }
+
+        /// <summary>Whether the whole <see cref="MoveLog"/> is open.</summary>
+        public bool MoveLogOpen { get; }
 
         /// <summary>The winner screen, once the game is over and the events that ended it have played; null before.</summary>
         public WinnerScreen WinnerScreen { get; }
@@ -255,6 +272,9 @@ namespace StarCartel.Interaction
             string targetText,
             PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
+            IReadOnlyList<string> moveLog,
+            IReadOnlyList<string> recentMoves,
+            bool moveLogOpen,
             Card placingCard,
             bool canEndTurn,
             bool canConfirm,
@@ -296,6 +316,9 @@ namespace StarCartel.Interaction
             TargetText = targetText;
             InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
+            MoveLog = moveLog;
+            RecentMoves = recentMoves;
+            MoveLogOpen = moveLogOpen;
             PlacingCard = placingCard;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;

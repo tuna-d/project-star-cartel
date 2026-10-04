@@ -4,7 +4,7 @@ using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
-    /// <summary>The English line the notification strip shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
+    /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
         /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>

@@ -118,6 +118,7 @@ namespace StarCartel.Presentation
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
             screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
+            screenRenderer.MoveLogOpened += () => Act(_session.OpenMoveLog);
             screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
