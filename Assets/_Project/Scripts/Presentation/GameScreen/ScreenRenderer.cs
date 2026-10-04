@@ -424,18 +424,33 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
-        /// a column of small cards fanned downwards under a caption with its Planets against the Star System's size and
-        /// its Tax, and its number when its Star System has more than one Planet Group. Every Planet Group is framed, a
+        /// a column of small cards fanned downwards with its Planets against the Star System's size and its Tax below,
+        /// and its number above when its Star System has more than one Planet Group. Every Planet Group is framed, a
         /// Complete System in the accent colour and the others muted, so two groups of one Star System read apart.
-        /// Columns narrow to fit the panel.
+        /// Columns keep enough width to read the labels; crowded Tables scroll horizontally within the panel.
         /// </summary>
         private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float width, float height)
         {
             var columns = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (columns == 0) return;
-            var columnWidth = Mathf.Min(MiniCardWidth, (width - 2f * MiniPadding - MiniGap * (columns - 1)) / columns);
-            var top = OpponentTableTop + MiniCaptionHeight;
-            var bottom = height - 8f;
+            var columnWidth = MiniCardWidth;
+            var contentWidth = 2f * MiniPadding + columns * columnWidth + (columns - 1) * MiniGap;
+            var viewportImage = Ui.Panel("Table viewport", panel, Color.clear);
+            viewportImage.raycastTarget = true;
+            var viewport = viewportImage.rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            Ui.Place(viewport, 0f, OpponentTableTop, width, height - OpponentTableTop);
+            var content = Ui.Rect("Table contents", viewport);
+            Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewport.rect.height);
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = contentWidth > width;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            panel = content;
+            var top = MiniCaptionHeight;
+            var bottom = viewport.rect.height - MiniCaptionHeight - 8f;
             var cardHeight = Mathf.Min(MiniCardHeight, bottom - top);
 
             for (var g = 0; g < table.Groups.Count; g++)
@@ -443,21 +458,21 @@ namespace StarCartel.Presentation
                 var group = table.Groups[g].Group;
                 var number = table.Groups[g].Number;
                 var x = MiniPadding + g * (columnWidth + MiniGap);
-                MiniCaption(panel,
-                    $"{(number != null ? $"#{number} " : "")}{group.Cards.Count}/{StarSystems.Get(group.System).Size} · {Crystals.Format(table.Groups[g].Tax)}",
-                    group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, columnWidth);
+                if (number != null) MiniCaption(panel, $"#{number}", CardPalette.TextMuted, x, 0f, columnWidth);
                 var cards = TableCards(new[] { group }).ToList();
                 var frame = Ui.Panel(group.IsComplete ? "Complete" : "Group", panel, group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted,
                     roundedSprite);
                 var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
                 Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
+                MiniCaption(panel, table.Groups[g].Label,
+                    group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, top + fan + 4f, columnWidth);
             }
 
             var unassigned = table.UnassignedRoguePlanets;
             if (unassigned.Count == 0) return;
             var left = MiniPadding + table.Groups.Count * (columnWidth + MiniGap);
-            MiniCaption(panel, "Unassigned", CardPalette.TextMuted, left, columnWidth);
+            MiniCaption(panel, "Unassigned", CardPalette.TextMuted, left, 0f, columnWidth);
             ShowFan(screen, panel, unassigned, _ => CardPlacement.Unassigned, left, top, columnWidth, cardHeight, bottom);
         }
 
@@ -538,12 +553,14 @@ namespace StarCartel.Presentation
             rect.offsetMax = new Vector2(to == 1f ? -inset : 0f, -top);
         }
 
-        /// <summary>A line of small text above a column of an opponent's Table.</summary>
-        private void MiniCaption(Transform panel, string text, Color colour, float x, float width)
+        /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
+        private void MiniCaption(Transform panel, string text, Color colour, float x, float top, float width)
         {
             var caption = Ui.Text("Caption", panel, boldFont, 15f, colour, TextAlignmentOptions.Left, text);
-            caption.fontStyle = FontStyles.UpperCase;
-            Ui.Place(caption.rectTransform, x, OpponentTableTop, width, MiniCaptionHeight);
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 10f;
+            caption.fontSizeMax = 15f;
+            Ui.Place(caption.rectTransform, x, top, width, MiniCaptionHeight);
         }
 
         /// <summary>
