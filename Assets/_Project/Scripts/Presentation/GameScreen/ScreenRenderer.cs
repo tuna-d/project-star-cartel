@@ -93,7 +93,9 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text turnText;
         [Tooltip("The pips of the plays this turn, a child of the turn title that follows its right edge.")]
         [SerializeField] private RectTransform playsArea;
-        [SerializeField] private TMP_Text pilesText;
+        [SerializeField] private RectTransform drawPileArea;
+        [SerializeField] private RectTransform discardPileArea;
+        [SerializeField] private TMP_Text drawPileText;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
         [SerializeField] private Button endTurnButton;
@@ -229,6 +231,7 @@ namespace StarCartel.Presentation
             _viewer = screen.Viewer;
             _cards.Clear();
             ShowMiddle(screen, view);
+            ShowPiles(view);
             ShowOpponents(screen, view);
             ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view);
@@ -256,7 +259,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHandoff(ScreenModel screen)
         {
-            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea }) Ui.Clear(area);
+            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
@@ -286,7 +289,6 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             // The prompt shares its row with a rejection, right-aligned at its end, and stops short of it.
@@ -707,15 +709,37 @@ namespace StarCartel.Presentation
             ShowTable(table, TableTitle(screen, owner), screen, screen.View, owner);
         }
 
-        /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
+        /// <summary>Remembers the scene's space for the turn title and prompt.</summary>
         private void Awake()
         {
             _turnRowWidth = turnText.rectTransform.sizeDelta.x;
             _promptRight = promptText.rectTransform.offsetMax.x;
-            pilesText.raycastTarget = true;
-            var button = pilesText.gameObject.AddComponent<Button>();
-            button.targetGraphic = pilesText;
-            button.onClick.AddListener(() => DiscardPileInspected?.Invoke());
+        }
+
+        /// <summary>The draw pile's back and count, and up to three face-up discards, oldest behind newest.</summary>
+        private void ShowPiles(PlayerView view)
+        {
+            Ui.Clear(drawPileArea);
+            Ui.Clear(discardPileArea);
+            drawPileText.text = $"DRAW  {view.DrawPileSize}";
+            var back = CreateCardBack(drawPileArea);
+            back.localScale = Vector3.one * 0.32f;
+
+            var slot = Ui.Panel("Empty slot", discardPileArea, CardPalette.SurfaceRaised, roundedSprite);
+            Ui.Stretch(slot.rectTransform);
+            Clickable(slot, () => DiscardPileInspected?.Invoke());
+            var cards = view.DiscardPile.Skip(Math.Max(0, view.DiscardPileSize - 3)).ToList();
+            if (cards.Count == 0)
+            {
+                var empty = Ui.Text("Empty", slot.transform, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Center, "EMPTY");
+                Ui.Stretch(empty.rectTransform);
+            }
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var card = AddCard(discardPileArea, cards[i], i * 12f, 8f, 0.3f,
+                    () => DiscardPileInspected?.Invoke());
+                card.transform.localRotation = Quaternion.Euler(0f, 0f, (cards.Count - 1 - i) * 4f);
+            }
         }
 
         /// <summary>
@@ -891,8 +915,11 @@ namespace StarCartel.Presentation
         /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or the opponent's panel.</summary>
         public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : OpponentPanel(player);
 
-        /// <summary>The draw and discard piles' counts, where drawn cards come from and discarded cards go.</summary>
-        public RectTransform Piles => pilesText.rectTransform;
+        /// <summary>Where cards leave the draw pile.</summary>
+        public RectTransform DrawPile => drawPileArea;
+
+        /// <summary>Where played actions and discarded cards land.</summary>
+        public RectTransform DiscardPile => discardPileArea;
 
         public RectTransform TurnText => turnText.rectTransform;
 

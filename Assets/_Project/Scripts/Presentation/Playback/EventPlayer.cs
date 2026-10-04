@@ -143,11 +143,11 @@ namespace StarCartel.Presentation
                 case CardPlayedToVault toVault:
                     return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
-                    return Played(action.Player, action.Card, screenRenderer.Piles);
+                    return Played(action.Player, action.Card, screenRenderer.DiscardPile);
                 case TaxLevied levy:
-                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.Piles));
+                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
                 case ShieldsRaised shields:
-                    return Played(shields.Player, shields.Card, screenRenderer.Piles);
+                    return Played(shields.Player, shields.Card, screenRenderer.DiscardPile);
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
@@ -178,7 +178,7 @@ namespace StarCartel.Presentation
                         card => Fly(card, screenRenderer.TableOf(addOns.Player), screenRenderer.VaultOf(addOns.Player)));
                 case CardsDiscarded discarded:
                     return Staggered(discarded.Cards,
-                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.Piles));
+                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.DiscardPile));
                 case TurnStarted _:
                     return Tween.Scale(screenRenderer.TurnText, TurnPulseScale, 1f, Tween.MoveDuration, _clock);
                 default:
@@ -201,7 +201,7 @@ namespace StarCartel.Presentation
         /// <summary>Cards flying from the draw pile into <paramref name="player"/>'s hand; card backs when the viewer may not see them.</summary>
         private IEnumerator DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
         {
-            var from = screenRenderer.Piles;
+            var from = screenRenderer.DrawPile;
             var to = screenRenderer.HandOf(player);
             return Tween.Together(Enumerable.Range(0, count).Select(i => Tween.Sequence(
                 Tween.Wait(i * Stagger, _clock),
@@ -225,8 +225,11 @@ namespace StarCartel.Presentation
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             ghost.gameObject.SetActive(false);
             var landing = Target(card, to);
-            if (hold > 0f && landing.Fades) landing = new Landing(landing.Position, HeldScale, true);
-            return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold);
+            var discardHold = hold > 0f && to == screenRenderer.DiscardPile;
+            float? settledScale = discardHold && !landing.Fades ? landing.Scale : (float?)null;
+            if (hold > 0f && (landing.Fades || discardHold))
+                landing = new Landing(landing.Position, HeldScale, landing.Fades);
+            return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold, settledScale);
         }
 
         private IEnumerator FlyBack(RectTransform from, RectTransform to)
@@ -242,7 +245,8 @@ namespace StarCartel.Presentation
         /// <paramref name="hold"/> it stays there highlighted for that many seconds of playback first, and only then
         /// fades away or settles in.
         /// </summary>
-        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed, float hold = 0f)
+        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed, float hold = 0f,
+            float? settledScale = null)
         {
             var start = Centre(from);
             var startScale = from == screenRenderer.HandOf(_viewer) ? 1f : SmallScale;
@@ -258,6 +262,8 @@ namespace StarCartel.Presentation
                 screenRenderer.HighlightPlayed(ghost.gameObject, to.Scale);
                 yield return Tween.Wait(hold, _clock);
                 if (to.Fades) yield return Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock);
+                else if (settledScale != null)
+                    yield return Tween.Scale(ghost, to.Scale, settledScale.Value, Tween.MoveDuration, _clock);
             }
             landed?.Invoke();
             Destroy(ghost.gameObject);
@@ -294,6 +300,10 @@ namespace StarCartel.Presentation
                 case CardsDealt dealt: return dealt.Cards ?? NoCards;
                 case CardsDrawn drawn: return drawn.Cards ?? NoCards;
                 case CardPlayedToVault toVault: return new[] { toVault.Card };
+                case ActionPlayed action: return new[] { action.Card };
+                case TaxLevied levy: return levy.DoubleTaxes.Prepend(levy.Levy);
+                case ShieldsRaised shields: return new[] { shields.Card };
+                case CardsDiscarded discarded: return discarded.Cards;
                 case PlanetPlaced placed: return new[] { placed.Card };
                 case PlanetMoved moved: return new[] { moved.Card };
                 case RoguePlanetsAssigned assigned: return assigned.Cards;
