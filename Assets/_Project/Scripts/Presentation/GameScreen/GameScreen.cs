@@ -107,6 +107,7 @@ namespace StarCartel.Presentation
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
             screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);

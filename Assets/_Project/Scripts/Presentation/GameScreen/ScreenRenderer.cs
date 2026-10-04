@@ -114,6 +114,9 @@ namespace StarCartel.Presentation
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
+        /// <summary>The Auto-sort toggle over the hand was clicked: Auto-sort is to be turned on (true) or off.</summary>
+        public event Action<bool> AutoSortToggled;
+
         /// <summary>An entry of the play menu was clicked, by index.</summary>
         public event Action<int> PlayChosen;
 
@@ -910,6 +913,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(handArea);
             AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {screen.Hand.Count}");
+            if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
@@ -956,6 +960,19 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        /// <summary>
+        /// The Auto-sort toggle at the right end of the hand's label row, lit while it is on; it waits while events play.
+        /// </summary>
+        private void ShowAutoSortToggle(ScreenModel screen)
+        {
+            const float width = 190f;
+            var on = screen.AutoSort;
+            var toggle = Ui.Button("AutoSort", handArea, boldFont, 16f, on ? "AUTO-SORT  ON" : "AUTO-SORT  OFF",
+                on ? CardPalette.Accent : CardPalette.SurfaceRaised, on ? CardPalette.Background : CardPalette.TextMuted,
+                roundedSprite, () => AutoSortToggled?.Invoke(!on), screen.EventsToPlay.Count == 0);
+            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, -2f, width, 30f);
         }
 
         private void StopHandSlide()
