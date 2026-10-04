@@ -197,6 +197,14 @@ namespace StarCartel.Interaction
         public float? ShieldsWindowTimeLeft { get; }
 
         /// <summary>
+        /// The whole seconds the Turn Timer has left for the decision waiting on the Human Player at the screen, rounded
+        /// up: their turn's, their discard's, or their payment's on another player's turn. Null while the Turn Timer is
+        /// off or times nothing: on an AI Player's decision, in a Shields Window, while the game is hidden. It stands
+        /// still while events play.
+        /// </summary>
+        public int? TurnTimeLeft { get; }
+
+        /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
         /// already shows their outcome. The screen reports when it has played them all.
         /// </summary>
@@ -293,6 +301,7 @@ namespace StarCartel.Interaction
             DecisionPanel panel,
             string panelText,
             float? shieldsWindowTimeLeft,
+            int? turnTimeLeft,
             IReadOnlyList<GameEvent> eventsToPlay,
             PlaybackSpeed playback,
             bool showsHandoffScreen,
@@ -338,6 +347,7 @@ namespace StarCartel.Interaction
             Panel = panel;
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
+            TurnTimeLeft = turnTimeLeft;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;

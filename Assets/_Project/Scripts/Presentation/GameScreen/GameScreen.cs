@@ -285,8 +285,9 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Reports this frame's unscaled time to the session. While the Shields Window counts down only its time bar is
-        /// redrawn; once it closes the screen is drawn again.
+        /// Reports this frame's unscaled time to the session. While only the time left changes (the Shields Window's time
+        /// bar, the Turn Timer) only that is redrawn; once the time runs out and something is played the screen is drawn
+        /// again.
         /// </summary>
         private void PassTime()
         {
@@ -294,7 +295,9 @@ namespace StarCartel.Presentation
             _session.TimePassed(Time.unscaledDeltaTime);
             var after = _session.Screen;
             if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
-            if (before.ShieldsWindowTimeLeft != null && after.ShieldsWindowTimeLeft != null) screenRenderer.ShowShieldsWindowTime(after);
+            var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == null
+                && after.Viewer == before.Viewer && after.Panel == before.Panel;
+            if (onlyTimePassed) screenRenderer.ShowTimeLeft(after);
             else Show();
         }
 

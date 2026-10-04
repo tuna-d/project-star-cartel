@@ -111,6 +111,40 @@ namespace StarCartel.GameCore
         /// </summary>
         public bool Accepts(IReadOnlyCollection<Card> chosen) =>
             chosen.Sum(c => c.Definition.CashValue) >= Amount || chosen.Count == Cards.Count;
+
+        /// <summary>
+        /// The cheapest cards that settle the payment: the smallest total Cash Value of at least <see cref="Amount"/>,
+        /// keeping as many Planets on the Table as that allows and then paying with as few cards as it allows; all of
+        /// <see cref="Cards"/> when they are worth less.
+        /// </summary>
+        public IReadOnlyList<Card> Cheapest()
+        {
+            if (Value <= Amount) return Cards.Where(c => Value < Amount || c.Definition.CashValue > 0).ToArray();
+            // For each total, the best cards found so far that add up to exactly it; null for a total not reached yet.
+            var best = new List<Card>[Value + 1];
+            best[0] = new List<Card>();
+            foreach (var card in Cards)
+            {
+                var value = card.Definition.CashValue;
+                if (value == 0) continue;
+                for (var total = Value; total >= value; total--)
+                {
+                    var without = best[total - value];
+                    if (without == null) continue;
+                    var with = new List<Card>(without) { card };
+                    if (best[total] == null || IsBetter(with, best[total])) best[total] = with;
+                }
+            }
+            return Enumerable.Range(Amount, Value - Amount + 1).Select(total => best[total]).First(cards => cards != null);
+        }
+
+        /// <summary>Whether paying with <paramref name="cards"/> keeps more Planets than <paramref name="other"/> of the same total, or uses fewer cards.</summary>
+        private static bool IsBetter(List<Card> cards, List<Card> other)
+        {
+            var planets = cards.Count(c => c.Definition.IsPlanet);
+            var otherPlanets = other.Count(c => c.Definition.IsPlanet);
+            return planets != otherPlanets ? planets < otherPlanets : cards.Count < other.Count;
+        }
     }
 
     /// <summary>A discard to choose (answered with <see cref="DiscardCards"/>): exactly <see cref="Count"/> of <see cref="Cards"/>.</summary>

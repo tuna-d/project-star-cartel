@@ -242,6 +242,24 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }, scenario.Seats);
         }
 
+        [Test]
+        public void TheTurnTimer_IsOffByDefault_AndTimesTheGamesTheSetupStarts()
+        {
+            CollectionAssert.AreEqual(new[] { 0, 60, 90, 120 }, GameSetup.TurnTimers);
+            Assert.AreEqual(0, new GameSetup().TurnTimer);
+            var session = new GameSetup().Start(7UL);
+            session.PlaybackFinished();
+            Assert.IsNull(session.Screen.TurnTimeLeft);
+
+            var setup = new GameSetup(turnTimer: 90);
+            Assert.AreEqual(90, setup.TurnTimer);
+            session = setup.Start(7UL);
+            session.PlaybackFinished();
+            Assert.AreEqual(90, session.Screen.TurnTimeLeft);
+            Assert.AreEqual(120, new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady), turnTimer: 120).TurnTimer);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new GameSetup(turnTimer: 45));
+        }
+
         /// <summary>The Card Definition ids of the first player's opening hand.</summary>
         private static string[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.Definition.Id).ToArray();
     }
