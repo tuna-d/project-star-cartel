@@ -156,6 +156,10 @@ namespace StarCartel.Presentation
         public event Action MainMenuChosen;
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
+        private Coroutine _handSlide;
+
+        /// <summary>A landing slot opens quickly, independently of game event playback.</summary>
+        private const float HandSlideDuration = 0.12f;
 
 
         /// <summary>Every card drawn face up on the screen, by instance id.</summary>
@@ -179,6 +183,7 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            StopHandSlide();
             _screen = screen;
             _playControls.Clear();
             _shieldsWindowBar = null;
@@ -910,6 +915,8 @@ namespace StarCartel.Presentation
             var width = handArea.rect.width;
             var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
+            var cards = new RectTransform[hand.Count];
+            var positions = new Vector2[hand.Count];
             _handCards.Clear();
             for (var i = 0; i < hand.Count; i++)
             {
@@ -919,13 +926,63 @@ namespace StarCartel.Presentation
                 var y = selected || chosen ? 36f - Raised : 36f;
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
+                cards[i] = (RectTransform)card.transform;
+                positions[i] = cards[i].anchoredPosition;
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
+                {
+                    var from = i;
+                    var previewIndex = i;
+                    int LandingIndex(Vector2 position) => Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1);
                     card.gameObject.AddComponent<CardDrag>().Init(dropped =>
-                        HandCardMoved?.Invoke(id, Mathf.RoundToInt((dropped.x - start) / step)));
+                    {
+                        var index = LandingIndex(dropped);
+                        StopHandSlide();
+                        // Restore even on a no-op drop, which need not produce a new screen model.
+                        for (var c = 0; c < cards.Length; c++)
+                        {
+                            cards[c].anchoredPosition = positions[c];
+                            cards[c].SetAsLastSibling();
+                        }
+                        HandCardMoved?.Invoke(id, index);
+                    }, dragged =>
+                    {
+                        var index = LandingIndex(dragged);
+                        if (index == previewIndex) return;
+                        previewIndex = index;
+                        PreviewHandMove(cards, positions, from, index);
+                    });
+                }
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        private void StopHandSlide()
+        {
+            if (_handSlide != null) StopCoroutine(_handSlide);
+            _handSlide = null;
+        }
+
+        private void OnDisable() => StopHandSlide();
+
+        /// <summary>Slides the other cards to the slots they would occupy after the existing hand move.</summary>
+        private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to)
+        {
+            StopHandSlide();
+            var starts = cards.Select(card => card.anchoredPosition).ToArray();
+            _handSlide = StartCoroutine(Tween.Run(HandSlideDuration, new PlaybackClock(), progress =>
+            {
+                for (var i = 0; i < cards.Length; i++)
+                {
+                    if (i == from || cards[i] == null) continue;
+                    var slot = i;
+                    if (from < to && i > from && i <= to) slot--;
+                    else if (to < from && i >= to && i < from) slot++;
+                    var target = new Vector2(positions[slot].x, positions[i].y);
+                    cards[i].anchoredPosition = Vector2.LerpUnclamped(starts[i], target, progress);
+                }
+            }));
         }
 
         /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>

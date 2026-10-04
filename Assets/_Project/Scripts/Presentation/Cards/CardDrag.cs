@@ -14,12 +14,18 @@ namespace StarCartel.Presentation
     public sealed class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private Action<Vector2> _dropped;
+        private Action<Vector2> _dragged;
 
         /// <summary>The card's position less the pointer's, both in its parent, so it keeps where it was taken by.</summary>
         private Vector2 _grip;
 
         /// <param name="dropped">Called with the card's anchored position in its parent where it was let go.</param>
-        public void Init(Action<Vector2> dropped) => _dropped = dropped;
+        /// <param name="dragged">Called as the card moves, in the same coordinates as the drop.</param>
+        public void Init(Action<Vector2> dropped, Action<Vector2> dragged = null)
+        {
+            _dropped = dropped;
+            _dragged = dragged;
+        }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
@@ -30,8 +36,12 @@ namespace StarCartel.Presentation
             _grip = rect.anchoredPosition - PointerInParent(eventData);
         }
 
-        public void OnDrag(PointerEventData eventData) =>
-            ((RectTransform)transform).anchoredPosition = PointerInParent(eventData) + _grip;
+        public void OnDrag(PointerEventData eventData)
+        {
+            var rect = (RectTransform)transform;
+            rect.anchoredPosition = PointerInParent(eventData) + _grip;
+            _dragged?.Invoke(rect.anchoredPosition);
+        }
 
         public void OnEndDrag(PointerEventData eventData) => _dropped?.Invoke(((RectTransform)transform).anchoredPosition);
 
