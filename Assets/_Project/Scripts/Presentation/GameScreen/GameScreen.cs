@@ -295,7 +295,7 @@ namespace StarCartel.Presentation
             _session.TimePassed(Time.unscaledDeltaTime);
             var after = _session.Screen;
             if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
-            var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == null
+            var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == before.Rejection
                 && after.Viewer == before.Viewer && after.Panel == before.Panel;
             if (onlyTimePassed) screenRenderer.ShowTimeLeft(after);
             else Show();
