@@ -44,10 +44,8 @@ namespace StarCartel.EditorTools
             var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
 
             var middle = TopStretch(Ui.Panel("Middle", canvas, CardPalette.Surface, rounded).rectTransform, Margin, 238f, Margin, 96f);
-            // The pause button opens the middle panel's row, the piles beside it.
+            // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(middle, rounded);
-            var piles = Ui.Text("Piles", middle, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left);
-            Ui.Place(piles.rectTransform, 88f, 16f, 144f, 64f);
             // The turn title and the plays pips share the top row up to the notifications; the title shrinks for a long
             // name and the pips follow it. The prompt has the row below to itself.
             var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
@@ -56,7 +54,7 @@ namespace StarCartel.EditorTools
             turn.fontSizeMin = 16f;
             turn.fontSizeMax = 28f;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            Ui.Place(turn.rectTransform, 240f, 12f, 450f, 40f);
+            Ui.Place(turn.rectTransform, 88f, 12f, 602f, 40f);
             var plays = Ui.Rect("Plays", turn.rectTransform);
             plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
             plays.pivot = new Vector2(0f, 0.5f);
@@ -67,14 +65,26 @@ namespace StarCartel.EditorTools
             prompt.fontSizeMin = 16f;
             prompt.fontSizeMax = 22f;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            TopStretch(prompt.rectTransform, 240f, 54f, 300f, 30f);
+            TopStretch(prompt.rectTransform, 88f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
             TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
             var strip = BuildNotificationStrip(middle, body, bold);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
+            // The right half of this central row is left free for the later Move Log ticket.
+            var piles = Ui.Rect("Piles", canvas);
+            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0.5f, 1f);
+            piles.anchoredPosition = new Vector2(0f, -346f);
+            piles.sizeDelta = new Vector2(600f, 128f);
+            var drawLabel = Ui.Text("Draw count", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center);
+            Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
+            var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
+            var discardLabel = Ui.Text("Discard label", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center, "DISCARD");
+            Ui.Place(discardLabel.rectTransform, 138f, 0f, 110f, 28f);
+            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 150f, 32f, 100f, 96f);
+
             // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
+            var table = TopStretch(Ui.Rect("Table", canvas), Margin, 486f, Margin + VaultWidth + 16f, 264f);
             var vault = Ui.Rect("Vault", canvas);
             vault.anchorMin = new Vector2(1f, 0f);
             vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
@@ -85,8 +95,9 @@ namespace StarCartel.EditorTools
             hand.anchorMin = new Vector2(0f, 0f);
             hand.anchorMax = new Vector2(1f, 0f);
             hand.pivot = new Vector2(0.5f, 0f);
-            hand.offsetMin = new Vector2(Margin, 12f);
-            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 12f + 330f);
+            // Tall enough for a full-size card under the hand's label (36 + 280), which ends just above the Table.
+            hand.offsetMin = new Vector2(Margin, 6f);
+            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 6f + 316f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
@@ -114,7 +125,9 @@ namespace StarCartel.EditorTools
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
-            r.FindProperty("pilesText").objectReferenceValue = piles;
+            r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
+            r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
+            r.FindProperty("drawPileText").objectReferenceValue = drawLabel;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
             r.FindProperty("endTurnButton").objectReferenceValue = endTurn;
