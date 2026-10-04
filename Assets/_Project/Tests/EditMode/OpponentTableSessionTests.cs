@@ -63,6 +63,9 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(view.Tables[P1], table.Groups.Select(g => g.Group));
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco }, table.Groups.Select(g => g.Group.System));
             CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, table.Groups.Select(g => g.Tax));
+            CollectionAssert.AreEqual(new[] { 2, 1 }, table.Groups.Select(g => g.PlanetCount));
+            CollectionAssert.AreEqual(new[] { 2, 2 }, table.Groups.Select(g => g.SystemSize));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr" }, table.Groups.Select(g => g.Label));
             CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], table.UnassignedRoguePlanets);
             Assert.AreEqual(Rogue, table.UnassignedRoguePlanets.Single().Definition);
             Assert.AreEqual(view.OpponentHandSizes[P1], table.HandSize);
@@ -89,6 +92,34 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
             CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr", "1/2 · 2 Cr" }, groups.Select(g => g.Label));
+        }
+
+        [TestCase(0, "2/2 · 2 Cr")]
+        [TestCase(1, "2/2 · 5 Cr")]
+        [TestCase(2, "2/2 · 9 Cr")]
+        public void ACompleteSystemsLabel_IncludesItsAddOns_ButCountsOnlyPlanets(int addOns, string label)
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, SpaceStation, OrbitalColony, Rogue });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            if (addOns > 0)
+                GameAssert.Accepted(game, new PlaceAddOn(P1, InHand(game, P1, SpaceStation).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var card in game.ViewFor(P0).Hand.Take(2).ToList())
+                GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            if (addOns > 1)
+                GameAssert.Accepted(game, new PlaceAddOn(P1, InHand(game, P1, OrbitalColony).InstanceId, StarSystemId.Lyra));
+            Play(game, P1, Rogue);
+            GameAssert.Accepted(game, new EndTurn(P1));
+
+            var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
+
+            Assert.AreEqual(label, table.Groups.Single().Label);
+            Assert.AreEqual(1, table.UnassignedRoguePlanets.Count);
+            Assert.AreEqual(1, table.Groups.Count, "Unassigned Rogue Planets have no group label.");
         }
 
         [Test]
