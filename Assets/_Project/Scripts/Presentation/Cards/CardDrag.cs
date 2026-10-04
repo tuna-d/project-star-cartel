@@ -15,6 +15,7 @@ namespace StarCartel.Presentation
     {
         private Action<Vector2> _dropped;
         private Action<Vector2> _dragged;
+        private int? _dragPointer;
 
         /// <summary>The card's position less the pointer's, both in its parent, so it keeps where it was taken by.</summary>
         private Vector2 _grip;
@@ -31,6 +32,10 @@ namespace StarCartel.Presentation
         {
             var pointer = GetComponent<CardPointer>();
             if (pointer != null) pointer.CancelPress();
+            // One landing slot per hand: another finger must not take over its preview.
+            foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())
+                if (drag._dragPointer.HasValue) return;
+            _dragPointer = eventData.pointerId;
             transform.SetAsLastSibling();
             var rect = (RectTransform)transform;
             _grip = rect.anchoredPosition - PointerInParent(eventData);
@@ -38,12 +43,20 @@ namespace StarCartel.Presentation
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (_dragPointer != eventData.pointerId) return;
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
             _dragged?.Invoke(rect.anchoredPosition);
         }
 
-        public void OnEndDrag(PointerEventData eventData) => _dropped?.Invoke(((RectTransform)transform).anchoredPosition);
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            if (_dragPointer != eventData.pointerId) return;
+            _dragPointer = null;
+            _dropped?.Invoke(((RectTransform)transform).anchoredPosition);
+        }
+
+        private void OnDisable() => _dragPointer = null;
 
         private Vector2 PointerInParent(PointerEventData eventData)
         {
