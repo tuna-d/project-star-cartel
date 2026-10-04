@@ -435,11 +435,14 @@ namespace StarCartel.Presentation
             if (columns == 0) return;
             var columnWidth = MiniCardWidth;
             var contentWidth = 2f * MiniPadding + columns * columnWidth + (columns - 1) * MiniGap;
-            var viewport = Ui.Rect("Table viewport", panel, typeof(RectMask2D), typeof(ScrollRect));
+            var viewportImage = Ui.Panel("Table viewport", panel, Color.clear);
+            viewportImage.raycastTarget = true;
+            var viewport = viewportImage.rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
             Ui.Place(viewport, 0f, OpponentTableTop, width, height - OpponentTableTop);
             var content = Ui.Rect("Table contents", viewport);
             Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewport.rect.height);
-            var scroll = viewport.GetComponent<ScrollRect>();
             scroll.viewport = viewport;
             scroll.content = content;
             scroll.horizontal = contentWidth > width;
