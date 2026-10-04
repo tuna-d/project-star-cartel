@@ -716,17 +716,23 @@ namespace StarCartel.Presentation
             _promptRight = promptText.rectTransform.offsetMax.x;
         }
 
-        /// <summary>The draw pile's back and count, and up to three face-up discards, oldest behind newest.</summary>
+        /// <summary>
+        /// The draw pile's back and count, and up to three face-up discards, oldest behind newest; an empty pile shows
+        /// an empty slot.
+        /// </summary>
         private void ShowPiles(PlayerView view)
         {
             Ui.Clear(drawPileArea);
             Ui.Clear(discardPileArea);
             drawPileText.text = $"DRAW  {view.DrawPileSize}";
-            var back = CreateCardBack(drawPileArea);
-            back.localScale = Vector3.one * 0.32f;
+            if (view.DrawPileSize > 0)
+            {
+                var back = CreateCardBack(drawPileArea);
+                back.localScale = Vector3.one * 0.32f;
+            }
+            else EmptySlot(drawPileArea);
 
-            var slot = Ui.Panel("Empty slot", discardPileArea, CardPalette.SurfaceRaised, roundedSprite);
-            Ui.Stretch(slot.rectTransform);
+            var slot = EmptySlot(discardPileArea);
             Clickable(slot, () => DiscardPileInspected?.Invoke());
             var cards = view.DiscardPile.Skip(Math.Max(0, view.DiscardPileSize - 3)).ToList();
             if (cards.Count == 0)
@@ -740,6 +746,14 @@ namespace StarCartel.Presentation
                     () => DiscardPileInspected?.Invoke());
                 card.transform.localRotation = Quaternion.Euler(0f, 0f, (cards.Count - 1 - i) * 4f);
             }
+        }
+
+        /// <summary>A pile's slot filling <paramref name="area"/>, seen when the pile is empty.</summary>
+        private Image EmptySlot(RectTransform area)
+        {
+            var slot = Ui.Panel("Empty slot", area, CardPalette.SurfaceRaised, roundedSprite);
+            Ui.Stretch(slot.rectTransform);
+            return slot;
         }
 
         /// <summary>

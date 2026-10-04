@@ -95,8 +95,9 @@ namespace StarCartel.EditorTools
             hand.anchorMin = new Vector2(0f, 0f);
             hand.anchorMax = new Vector2(1f, 0f);
             hand.pivot = new Vector2(0.5f, 0f);
-            hand.offsetMin = new Vector2(Margin, 12f);
-            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 12f + 300f);
+            // Tall enough for a full-size card under the hand's label (36 + 280), which ends just above the Table.
+            hand.offsetMin = new Vector2(Margin, 6f);
+            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 6f + 316f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
