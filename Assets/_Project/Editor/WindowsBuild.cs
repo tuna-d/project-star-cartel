@@ -20,7 +20,7 @@ namespace StarCartel.EditorTools
     /// </summary>
     public static class WindowsBuild
     {
-        private const string Version = "4.1";
+        private const string Version = "0.5";
         private const string OutputFolder = "Builds/Windows";
         private const string OutputPath = OutputFolder + "/StarCartel.exe";
 
