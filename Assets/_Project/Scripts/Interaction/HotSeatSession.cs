@@ -155,6 +155,9 @@ namespace StarCartel.Interaction
         /// </summary>
         private readonly List<int>[] _handOrders;
 
+        /// <summary>Whether each player has Auto-sort on, which keeps their hand order sorted; off at the start.</summary>
+        private readonly bool[] _autoSorts;
+
         public ScreenModel Screen { get; private set; }
 
         /// <summary>
@@ -204,6 +207,7 @@ namespace StarCartel.Interaction
             _openHands = openHands;
             _unseenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
             _handOrders = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<int>()).ToArray();
+            _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _eventsToPlay = NoEvents;
             if (playOpeningEvents) Show(game.InitialEvents);
@@ -492,19 +496,35 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
-        /// when that is past either; the order lasts until they move a card again. Allowed while an AI Player decides;
-        /// ignored for a card not in their hand, where it already is, while the game is hidden, while events play and in
-        /// the Spectator View.
+        /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
+        /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
+        /// not in their hand, while the game is hidden, while events play and in the Spectator View.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
             if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
-            var order = _handOrders[Screen.Viewer.Index];
+            var seat = Screen.Viewer.Index;
+            var order = _handOrders[seat];
             var from = order.IndexOf(cardId);
             var to = Math.Max(0, Math.Min(index, order.Count - 1));
-            if (from < 0 || from == to) return;
+            if (from < 0 || (from == to && !_autoSorts[seat])) return;
+            _autoSorts[seat] = false;
             order.RemoveAt(from);
             order.Insert(to, cardId);
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player at the screen turns their Auto-sort on or off: while it is on, their hand is kept in
+        /// <see cref="AutoSort"/>'s order, and turning it off leaves the hand as it is. Allowed while an AI Player decides;
+        /// ignored while the game is hidden, while events play and in the Spectator View.
+        /// </summary>
+        public void SetAutoSort(bool on)
+        {
+            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            var seat = Screen.Viewer.Index;
+            if (_autoSorts[seat] == on) return;
+            _autoSorts[seat] = on;
             Refresh();
         }
 
@@ -1010,6 +1030,7 @@ namespace StarCartel.Interaction
                 hidden ? NoOpponents : OpponentTables(view),
                 hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                 hidden ? NoHandCards : UpdateHandOrder(view),
+                _autoSorts[viewer.Index],
                 SelectableCards(view),
                 _selectedCard,
                 _step == Step.Menu ? _options.Select(o => o.Option).ToArray() : NoOptions,
@@ -1061,7 +1082,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Brings the hand order of <paramref name="view"/>'s viewer up to date with their hand, the cards that left
-        /// dropping out and the new ones joining on the right in the order they arrived, and returns their hand in it.
+        /// dropping out and the new ones joining on the right in the order they arrived, or in their place while the
+        /// viewer has Auto-sort on, and returns their hand in it.
         /// </summary>
         private IReadOnlyList<Card> UpdateHandOrder(PlayerView view)
         {
@@ -1069,6 +1091,12 @@ namespace StarCartel.Interaction
             var hand = view.Hand.ToDictionary(c => c.InstanceId);
             order.RemoveAll(id => !hand.ContainsKey(id));
             order.AddRange(view.Hand.Select(c => c.InstanceId).Where(id => !order.Contains(id)).ToArray());
+            if (_autoSorts[view.Viewer.Index])
+            {
+                var sorted = AutoSort.Sort(order.Select(id => hand[id])).Select(c => c.InstanceId).ToArray();
+                order.Clear();
+                order.AddRange(sorted);
+            }
             return order.Select(id => hand[id]).ToArray();
         }
 

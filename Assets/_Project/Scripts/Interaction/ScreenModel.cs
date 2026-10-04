@@ -62,6 +62,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> Hand { get; }
 
         /// <summary>
+        /// Whether the <see cref="Viewer"/> has Auto-sort on, which keeps their <see cref="Hand"/> in a fixed order with
+        /// new cards in their place; off at the start of every game.
+        /// </summary>
+        public bool AutoSort { get; }
+
+        /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
         /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
         /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
@@ -259,6 +265,7 @@ namespace StarCartel.Interaction
             IReadOnlyList<OpponentTable> opponents,
             IReadOnlyList<Card> vault,
             IReadOnlyList<Card> hand,
+            bool autoSort,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<PlayOption> playOptions,
@@ -303,6 +310,7 @@ namespace StarCartel.Interaction
             Opponents = opponents;
             Vault = vault;
             Hand = hand;
+            AutoSort = autoSort;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
