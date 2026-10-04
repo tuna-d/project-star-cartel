@@ -60,12 +60,16 @@ namespace StarCartel.Interaction
         private static readonly Card[] NoVaultCards = new Card[0];
         private static readonly int[] NoTargetCards = new int[0];
         private static readonly int?[] NoPicks = new int?[0];
+        private static readonly string[] NoLines = new string[0];
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
 
         /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
         public const float ShieldsWindowSeconds = 5f;
+
+        /// <summary>How many of the Move Log's last entries are always shown on the table (<see cref="ScreenModel.RecentMoves"/>).</summary>
+        public const int RecentMoveCount = 3;
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -123,6 +127,12 @@ namespace StarCartel.Interaction
 
         /// <summary>Whether the player is looking at the discard pile's cards. Never at the same time as an enlarged Table.</summary>
         private bool _discardPileOpen;
+
+        /// <summary>Whether the player is looking at the whole Move Log. Never at the same time as an enlarged Table or the discard pile.</summary>
+        private bool _moveLogOpen;
+
+        /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
+        private readonly List<string>[] _moveLogs;
 
         /// <summary>The Star System chosen so far for each received Wildcard Planet, by instance id.</summary>
         private readonly Dictionary<int, StarSystemId> _chosenSystems = new Dictionary<int, StarSystemId>();
@@ -194,6 +204,7 @@ namespace StarCartel.Interaction
             _openHands = openHands;
             _unseenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
             _handOrders = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<int>()).ToArray();
+            _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _eventsToPlay = NoEvents;
             if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
@@ -392,7 +403,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player abandons the play in progress, and nothing is played; or starts choosing Star Systems for the
-        /// received Planets over; or else closes the inspected Table or the discard pile. Ignored unless
+        /// received Planets over; or else closes the inspected Table, the discard pile or the Move Log. Ignored unless
         /// <see cref="ScreenModel.CanCancel"/>.
         /// </summary>
         public void Cancel()
@@ -418,6 +429,7 @@ namespace StarCartel.Interaction
             _inspected = player;
             _inspectedByPlay = false;
             _discardPileOpen = false;
+            _moveLogOpen = false;
             Refresh();
         }
 
@@ -431,21 +443,40 @@ namespace StarCartel.Interaction
             _inspected = null;
             _inspectedByPlay = false;
             _discardPileOpen = true;
+            _moveLogOpen = false;
             Refresh();
         }
 
-        /// <summary>The player closes the enlarged Table or the discard pile. Ignored while neither is open.</summary>
+        /// <summary>
+        /// The player opens the Move Log to see every entry back to the start, closing any enlarged Table or the discard
+        /// pile. Ignored while the game is hidden or events play.
+        /// </summary>
+        public void OpenMoveLog()
+        {
+            if (Screen.View == null || Screen.InputLocked) return;
+            _inspected = null;
+            _inspectedByPlay = false;
+            _discardPileOpen = false;
+            _moveLogOpen = true;
+            Refresh();
+        }
+
+        /// <summary>The player closes the enlarged Table, the discard pile or the Move Log. Ignored while none is open.</summary>
         public void CloseInspection()
         {
-            if (_inspected == null && !_discardPileOpen) return;
+            if (!Inspecting) return;
             CloseInspected();
             Refresh();
         }
+
+        /// <summary>Whether an enlarged Table, the discard pile or the Move Log is open.</summary>
+        private bool Inspecting => _inspected != null || _discardPileOpen || _moveLogOpen;
 
         private void CloseInspected()
         {
             _inspected = null;
             _discardPileOpen = false;
+            _moveLogOpen = false;
         }
 
         /// <summary>
@@ -585,6 +616,9 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
+            for (var i = 0; i < _moveLogs.Length; i++)
+                _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+
             if (events.OfType<TurnEnded>().Any(e => !IsAI(e.Player)))
                 foreach (var unseen in _unseenEvents) unseen.Clear();
 
@@ -595,8 +629,23 @@ namespace StarCartel.Interaction
         }
 
         /// <summary><paramref name="events"/> as the viewer may see them; in the Spectator View, as they happened.</summary>
-        private IReadOnlyList<GameEvent> SeenByViewer(IEnumerable<GameEvent> events) =>
-            Spectating ? events.ToArray() : events.Select(e => e.SeenBy(Viewer)).ToArray();
+        private IReadOnlyList<GameEvent> SeenByViewer(IEnumerable<GameEvent> events) => SeenBy(Viewer, events);
+
+        /// <summary><paramref name="events"/> as <paramref name="player"/> may see them; in the Spectator View, as they happened.</summary>
+        private IReadOnlyList<GameEvent> SeenBy(PlayerId player, IEnumerable<GameEvent> events) =>
+            Spectating ? events.ToArray() : events.Select(e => e.SeenBy(player)).ToArray();
+
+        /// <summary>
+        /// The <paramref name="viewer"/>'s Move Log as far as the screen has played it: the lines of the events still to
+        /// play, the last ones in it, join once they have played. Empty while the game is hidden.
+        /// </summary>
+        private IReadOnlyList<string> PlayedMoveLog(PlayerId viewer, bool hidden)
+        {
+            if (hidden) return NoLines;
+            var log = _moveLogs[viewer.Index];
+            var playing = _eventsToPlay.Count(e => Notifications.Describe(e, _names) != null);
+            return log.Take(log.Count - playing).ToArray();
+        }
 
         /// <summary>
         /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
@@ -798,6 +847,7 @@ namespace StarCartel.Interaction
                 _inspected = owners[0];
                 _inspectedByPlay = true;
                 _discardPileOpen = false;
+                _moveLogOpen = false;
             }
             if (targets.Any(t => t.Cards.Count > 0))
             {
@@ -954,6 +1004,7 @@ namespace StarCartel.Interaction
                 : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
+            var moveLog = PlayedMoveLog(viewer, hidden);
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
@@ -972,13 +1023,16 @@ namespace StarCartel.Interaction
                 choosing && targetCards.Count > 0 ? TargetText(view) : null,
                 hidden ? null : _inspected,
                 !hidden && _discardPileOpen ? view.DiscardPile : null,
+                moveLog,
+                moveLog.Skip(Math.Max(0, moveLog.Count - RecentMoveCount)).ToArray(),
+                !hidden && _moveLogOpen,
                 placing?.Card,
                 canEndTurn,
                 canConfirm,
                 shieldsWindow,
                 canRaiseShields,
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
-                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && (_inspected != null || _discardPileOpen)),
+                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
                     : Prompt(view),

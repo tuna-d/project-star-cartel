@@ -10,7 +10,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Plays a <see cref="ScreenModel"/>'s events in order over the screen the <see cref="ScreenRenderer"/> has already
-    /// drawn in their outcome: each event's line goes to the <see cref="NotificationStrip"/>, and cards arriving in the
+    /// drawn in their outcome: each event's line joins the <see cref="MoveLogView"/> as it plays, and cards arriving in the
     /// viewer's hand, Vault or Table stay hidden until a copy of them has flown there. Then it reports that it has
     /// finished. Decides nothing. Each event's animation is in <see cref="Animate"/>; the cards it brings into view are
     /// listed by <see cref="Arriving"/>, so they stay hidden until then. A card an AI Player plays stays highlighted
@@ -48,7 +48,7 @@ namespace StarCartel.Presentation
         private static readonly Card[] NoCards = new Card[0];
 
         [SerializeField] private ScreenRenderer screenRenderer;
-        [SerializeField] private NotificationStrip strip;
+        [SerializeField] private MoveLogView moveLog;
 
         [Tooltip("Where the copies of flying cards are drawn: over the table, under the zoomed card.")]
         [SerializeField] private RectTransform flightLayer;
@@ -70,7 +70,7 @@ namespace StarCartel.Presentation
         public bool IsPlaying => _finished != null;
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
-        /// <param name="speedUpKey">The key that speeds playback up, named in the strip while events play.</param>
+        /// <param name="speedUpKey">The key that speeds playback up, named in the Move Log's header while events play.</param>
         /// <param name="aiStepDelay">The seconds AI Players wait before each step, which a card they play stays highlighted for a share of.</param>
         public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, Action finished)
         {
@@ -86,7 +86,7 @@ namespace StarCartel.Presentation
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
-            strip.ShowHint(speedUpKey);
+            moveLog.ShowHint(speedUpKey);
             foreach (var card in _events.OfType<PlacementRequired>().SelectMany(p => p.Cards)) _received.Add(card.InstanceId);
             foreach (var card in _events.SelectMany(Arriving)) Hide(card.InstanceId);
             _playing = StartCoroutine(PlayAll());
@@ -105,23 +105,24 @@ namespace StarCartel.Presentation
             {
                 var gameEvent = _events[_next++];
                 var line = Notifications.Describe(gameEvent, _names);
-                if (line != null) strip.Show(line);
+                if (line != null) moveLog.Add(line);
                 yield return Tween.Together(Animate(gameEvent), Tween.Wait(MinimumEventTime, _clock));
             }
             _playing = null;
             Finish();
         }
 
-        /// <summary>Ends playback at once: every card shows in its place, the latest line is the last event's.</summary>
+        /// <summary>
+        /// Ends playback at once: every card shows in its place. The lines of the events skipped join the Move Log as the
+        /// screen is drawn again once playback is reported finished.
+        /// </summary>
         private void Finish()
         {
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _clock.Skipping = true;
 
-            var last = _events.Skip(_next).Select(e => Notifications.Describe(e, _names)).LastOrDefault(l => l != null);
-            if (last != null) strip.ShowNow(last);
-            strip.ShowHint(null);
+            moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
             Ui.Clear(flightLayer);
             screenRenderer.TurnText.localScale = Vector3.one;
@@ -131,7 +132,7 @@ namespace StarCartel.Presentation
             finished?.Invoke();
         }
 
-        /// <summary>The animation of one event; events without one only hold the screen for their line.</summary>
+        /// <summary>The animation of one event; events without one only hold the screen for their Move Log line.</summary>
         private IEnumerator Animate(GameEvent gameEvent)
         {
             switch (gameEvent)
