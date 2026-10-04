@@ -201,12 +201,14 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Shrinks the Shields Window's time bar to the time <paramref name="screen"/> has left, without drawing anything
-        /// else again: the screen is otherwise the one drawn last.
+        /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
+        /// Turn Timer beside the turn title, without drawing anything else again: the screen is otherwise the one drawn
+        /// last.
         /// </summary>
-        public void ShowShieldsWindowTime(ScreenModel screen)
+        public void ShowTimeLeft(ScreenModel screen)
         {
             _screen = screen;
+            if (screen.View != null) ShowTurn(screen, screen.View);
             if (_shieldsWindowBar == null || screen.ShieldsWindowTimeLeft == null) return;
             var left = Mathf.Clamp01(screen.ShieldsWindowTimeLeft.Value / HotSeatSession.ShieldsWindowSeconds);
             _shieldsWindowBar.anchorMax = new Vector2(left, 1f);
@@ -314,12 +316,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The turn title, as wide as its text but leaving room for the plays pips beside it, shrinking a long name to
-        /// fit; then a pip per play this turn, filled for each the active player has left.
+        /// The turn title with the Turn Timer's time left beside it, as wide as its text but leaving room for the plays
+        /// pips beside it, shrinking a long name to fit; then a pip per play this turn, filled for each the active player
+        /// has left.
         /// </summary>
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
-            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
+            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn{TurnTime(screen)}";
             var title = turnText.rectTransform;
             var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
             title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
@@ -328,6 +331,19 @@ namespace StarCartel.Presentation
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
             Pips(playsArea, view.PlaysLeft, 0f, 0f, pip, gap);
+        }
+
+        /// <summary>
+        /// The Turn Timer's time left as minutes and seconds, after a gap: muted, then bold in the Attack colour for the
+        /// last <see cref="HotSeatSession.TurnTimerWarningSeconds"/>. Empty while it times nothing.
+        /// </summary>
+        private static string TurnTime(ScreenModel screen)
+        {
+            if (!(screen.TurnTimeLeft is int left)) return "";
+            var time = $"{left / 60}:{left % 60:00}";
+            return left <= HotSeatSession.TurnTimerWarningSeconds
+                ? $"  <b><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.Attack)}>{time}</color></b>"
+                : $"  <color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{time}</color>";
         }
 
         /// <summary>A row of pips, one per play this turn: filled in the accent colour for each of the <paramref name="left"/>, hollow for each used.</summary>
@@ -1298,7 +1314,7 @@ namespace StarCartel.Presentation
             _shieldsWindowBar = Ui.Panel("Left", track, CardPalette.Shield).rectTransform;
             _shieldsWindowBar.anchorMin = _shieldsWindowBar.pivot = Vector2.zero;
             _shieldsWindowBar.offsetMin = _shieldsWindowBar.offsetMax = Vector2.zero;
-            ShowShieldsWindowTime(screen);
+            ShowTimeLeft(screen);
         }
 
         private Button RaiseShieldsButton() =>

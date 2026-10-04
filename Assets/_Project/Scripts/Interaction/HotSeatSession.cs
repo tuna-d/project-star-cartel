@@ -45,6 +45,11 @@ namespace StarCartel.Interaction
     /// reports it has played them all. Each player arranges their own hand by moving its cards, and the order lasts the
     /// whole game: cards that leave drop out and new ones join on the right.
     /// </para>
+    /// <para>
+    /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard
+    /// and a payment or placement on another player's turn each having their own time; when it runs out the session
+    /// answers for them. AI Players have no Turn Timer.
+    /// </para>
     /// </remarks>
     public sealed class HotSeatSession
     {
@@ -68,12 +73,18 @@ namespace StarCartel.Interaction
         /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
         public const float ShieldsWindowSeconds = 5f;
 
+        /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
+        public const int TurnTimerWarningSeconds = 10;
+
         /// <summary>How many of the Move Log's last entries are always shown on the table (<see cref="ScreenModel.RecentMoves"/>).</summary>
         public const int RecentMoveCount = 3;
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
         private readonly bool _openHands;
+
+        /// <summary>The Turn Timer, in seconds for each Human Player's turn; 0 when it is off.</summary>
+        private readonly int _turnTimer;
 
         /// <summary>The policy each seat's AI Player decides with; null for a Human Player.</summary>
         private readonly IPolicy[] _policies;
@@ -149,6 +160,18 @@ namespace StarCartel.Interaction
         /// <summary>The seconds passed since the last accepted command, which the Shields Window counts while it is open.</summary>
         private float _shieldsWindowTime;
 
+        /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
+        private float _turnTime;
+
+        /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
+        private float _decisionTime;
+
+        /// <summary>
+        /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when no
+        /// Turn Timer counts for it.
+        /// </summary>
+        private (float Limit, bool Turn)? _timed;
+
         /// <summary>
         /// Each player's hand order, by instance id, as they arranged it; brought up to date with their hand whenever they
         /// have the screen.
@@ -184,8 +207,10 @@ namespace StarCartel.Interaction
         public event Action<AIReasoning> AIDecided;
 
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
-            IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents)
+            IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents, int turnTimerSeconds)
         {
+            if (turnTimerSeconds < 0) throw new ArgumentOutOfRangeException(nameof(turnTimerSeconds), turnTimerSeconds, "The Turn Timer cannot be negative.");
+            _turnTimer = turnTimerSeconds;
             _game = game;
             _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
@@ -226,21 +251,24 @@ namespace StarCartel.Interaction
         /// <param name="openHands">Never show the Handoff Screen: a developer setting for testing alone.</param>
         /// <param name="seats">Each seat's kind, or null for Human Players only.</param>
         /// <param name="difficulties">Each seat's Difficulty, which only an AI Player's seat uses; null for Normal in every seat.</param>
+        /// <param name="turnTimerSeconds">The Turn Timer, in seconds for each Human Player's turn; 0 for none.</param>
         public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null) =>
-            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, difficulties, seed, true);
+            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
+            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, difficulties, seed, true, turnTimerSeconds);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
+        /// <param name="turnTimerSeconds">The Turn Timer, in seconds for each Human Player's turn; 0 for none.</param>
         public static HotSeatSession Start(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null) =>
-            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, difficulties, aiSeed, false);
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
+            new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, difficulties, aiSeed, false, turnTimerSeconds);
 
         /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
+        /// <param name="turnTimerSeconds">The Turn Timer, in seconds for each Human Player's turn; 0 for none.</param>
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null) =>
-            new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, false);
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
+            new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, false, turnTimerSeconds);
 
         /// <summary>The player a decision waits on.</summary>
         private PlayerId Decider => _game.PendingDecision?.Player ?? _game.ActivePlayer;
@@ -565,14 +593,80 @@ namespace StarCartel.Interaction
         /// <summary>
         /// <paramref name="seconds"/> of real time passed. The Unity layer reports it every frame, in unscaled time, while
         /// the Pause menu is closed and no Handoff Screen waits. Counts the Shields Window down, and lets the action
-        /// through once it is over; ignored while it is not open.
+        /// through once it is over; counts the Turn Timer down while the Human Player it times can act, and once it has
+        /// run out answers for them (see <see cref="TimeRanOut"/>). Ignored while neither counts.
         /// </summary>
         public void TimePassed(float seconds)
         {
-            if (Screen.ShieldsWindowTimeLeft == null || seconds <= 0f) return;
-            _shieldsWindowTime += seconds;
-            if (_shieldsWindowTime >= ShieldsWindowSeconds) Submit(new DeclineShields(Screen.Viewer));
-            else Refresh();
+            if (seconds <= 0f) return;
+            var shieldsWindow = Screen.ShieldsWindowTimeLeft != null;
+            if (shieldsWindow)
+            {
+                _shieldsWindowTime += seconds;
+                if (_shieldsWindowTime >= ShieldsWindowSeconds)
+                {
+                    Submit(new DeclineShields(Screen.Viewer));
+                    return;
+                }
+            }
+            if (_moves != null && _timed is { } timed)
+            {
+                if (timed.Turn) _turnTime += seconds;
+                else _decisionTime += seconds;
+                if (TimeUsed(timed) >= timed.Limit)
+                {
+                    TimeRanOut();
+                    return;
+                }
+            }
+            // The Turn Timer shows whole seconds, so the screen only changes when one has passed.
+            if (shieldsWindow || (_timed is { } shown && Screen.TurnTimeLeft != SecondsLeft(shown))) Refresh();
+        }
+
+        private float TimeUsed((float Limit, bool Turn) timed) => timed.Turn ? _turnTime : _decisionTime;
+
+        /// <summary>The whole seconds left of <paramref name="timed"/>, rounded up.</summary>
+        private int SecondsLeft((float Limit, bool Turn) timed) => Math.Max(0, (int)Math.Ceiling(timed.Limit - TimeUsed(timed)));
+
+        /// <summary>
+        /// The Turn Timer ran out for the Human Player a decision waits on: what they are asked is answered for them. A
+        /// discard drops the rightmost cards of their hand order, a payment is the cheapest that covers the debt (letting
+        /// the demand through first, when it is still to be answered), received Wildcard Planets go into the first Star
+        /// System each can (unless one was chosen), a question to restore their own action is declined, and otherwise
+        /// their turn ends. A turn whose time has run out goes on being answered so, once each answer has played, until
+        /// it ends.
+        /// </summary>
+        private void TimeRanOut()
+        {
+            var player = Screen.Viewer;
+            if (_moves.Discard is DiscardChoice discard)
+                Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
+            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, Ids(payment.Cheapest())));
+            else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
+                Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
+            else if (_moves.Placements.Count > 0)
+                Submit(new PlaceReceivedPlanets(player, _moves.Placements.ToDictionary(p => p.Card.InstanceId,
+                    p => _chosenSystems.TryGetValue(p.Card.InstanceId, out var chosen) ? chosen : p.Systems[0])));
+            else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
+            else Submit(new EndTurn(player));
+        }
+
+        private static int[] Ids(IEnumerable<Card> cards) => cards.Select(c => c.InstanceId).ToArray();
+
+        /// <summary>
+        /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when the
+        /// Turn Timer is off, the game is hidden or over, or the decision waits on an AI Player. The active player's turn
+        /// has the whole Turn Timer, and so has a discard of its own; a payment or a placement on another player's turn
+        /// has half of it. A Shields Window has its own time instead.
+        /// </summary>
+        private (float Limit, bool Turn)? Timed(bool hidden)
+        {
+            if (_turnTimer == 0 || hidden || _game.Outcome != null || IsAI(Decider)) return null;
+            var decision = _game.PendingDecision;
+            if (decision is DiscardDecision) return (_turnTimer, false);
+            if (Decider == _game.ActivePlayer) return (_turnTimer, true);
+            if (decision is ShieldDecision && (_moves ?? _game.LegalMoves()).PaymentOnDecline == null) return null;
+            return (_turnTimer / 2f, false);
         }
 
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
@@ -612,6 +706,8 @@ namespace StarCartel.Interaction
                 _chosen.Clear();
                 _chosenSystems.Clear();
                 _shieldsWindowTime = 0f;
+                _decisionTime = 0f;
+                if (events.OfType<TurnStarted>().Any()) _turnTime = 0f;
                 Show(events);
             }
             Refresh();
@@ -1025,6 +1121,7 @@ namespace StarCartel.Interaction
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
             var moveLog = PlayedMoveLog(viewer, hidden);
+            _timed = Timed(hidden);
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
@@ -1060,6 +1157,7 @@ namespace StarCartel.Interaction
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
                 shieldsWindow ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
+                _timed is { } timed ? SecondsLeft(timed) : (int?)null,
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
