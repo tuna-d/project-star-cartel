@@ -358,7 +358,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// One panel per opponent, laid out right to left in the turn order the screen lists them, from the right edge:
+        /// One panel per opponent, laid out left to right in the turn order the screen lists them, along the right edge:
         /// a header with their name, the NEXT tag and the plays they have left while it is their turn, and their hand size,
         /// Vault total and Complete Systems; below it their Planet Groups and Unassigned Rogue Planets as small fanned
         /// cards. Clicking a panel chooses them as the target of the play being made when they are one to choose, and
@@ -373,13 +373,14 @@ namespace StarCartel.Presentation
             var areaWidth = opponentsArea.rect.width;
             var width = Mathf.Min(MaxPanelWidth, (areaWidth - Gap * (opponents.Count - 1)) / opponents.Count);
             var height = opponentsArea.rect.height;
+            var left = areaWidth - opponents.Count * width - (opponents.Count - 1) * Gap;
 
             for (var i = 0; i < opponents.Count; i++)
             {
                 var table = opponents[i];
                 var player = table.Player;
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
-                Ui.Place(panel.rectTransform, areaWidth - (i + 1) * width - i * Gap, 0f, width, height);
+                Ui.Place(panel.rectTransform, left + i * (width + Gap), 0f, width, height);
                 _opponentPanels[player] = panel.rectTransform;
                 var holdsTargets = TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
                 if (screen.SelectablePlayers.Contains(player))
@@ -765,8 +766,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The draw pile's back and count, and up to three face-up discards, oldest behind newest; an empty pile shows
-        /// an empty slot.
+        /// The draw pile's back and count, and the top discard's name and text in a wide card within the pile row;
+        /// an empty pile shows an empty slot. Clicking the discard opens the whole pile.
         /// </summary>
         private void ShowPiles(PlayerView view)
         {
@@ -782,17 +783,29 @@ namespace StarCartel.Presentation
 
             var slot = EmptySlot(discardPileArea);
             Clickable(slot, () => DiscardPileInspected?.Invoke());
-            var cards = view.DiscardPile.Skip(Math.Max(0, view.DiscardPileSize - 3)).ToList();
-            if (cards.Count == 0)
+            if (view.DiscardPileSize == 0)
             {
                 var empty = Ui.Text("Empty", slot.transform, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Center, "EMPTY");
                 Ui.Stretch(empty.rectTransform);
             }
-            for (var i = 0; i < cards.Count; i++)
+            else
             {
-                var card = AddCard(discardPileArea, cards[i], i * 12f, 8f, 0.3f,
+                var top = view.DiscardPile[view.DiscardPileSize - 1];
+                var card = MiniCard(discardPileArea, top, default,
                     () => DiscardPileInspected?.Invoke());
-                card.transform.localRotation = Quaternion.Euler(0f, 0f, (cards.Count - 1 - i) * 4f);
+                Ui.Stretch(card);
+                var name = card.GetComponentInChildren<TMP_Text>();
+                name.fontSize = 22f;
+                TopStrip(name.rectTransform, 0f, 1f, 10f, 28f, 12f);
+                var visual = library != null ? library.Find(top.Definition.Id) : null;
+                var defaults = CardVisualDefaults.For(top.Definition);
+                var text = Ui.Text("Rule text", name.transform.parent, bodyFont, 20f, name.color, TextAlignmentOptions.Left,
+                    CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
+                text.textWrappingMode = TextWrappingModes.Normal;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = 16f;
+                text.fontSizeMax = 20f;
+                Ui.Stretch(text.rectTransform, 12f, 40f, 12f, 8f);
             }
         }
 
