@@ -27,6 +27,7 @@ namespace StarCartel.Presentation
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
         private const float TableCardScale = 0.5f;
+        private const float DiscardCardScale = 0.8f;
 
         /// <summary>The width of the outline on a card an AI Player played, as it shows: that of a selected Table card.</summary>
         private const float PlayedOutlineWidth = 8f * TableCardScale;
@@ -766,7 +767,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The draw pile's back and count, and the top discard's name and text in a wide card within the pile row;
+        /// The draw pile's back and count, and the last three discards fanned out as card faces, newest in front;
         /// an empty pile shows an empty slot. Clicking the discard opens the whole pile.
         /// </summary>
         private void ShowPiles(PlayerView view)
@@ -781,31 +782,26 @@ namespace StarCartel.Presentation
             }
             else EmptySlot(drawPileArea);
 
-            var slot = EmptySlot(discardPileArea);
-            Clickable(slot, () => DiscardPileInspected?.Invoke());
             if (view.DiscardPileSize == 0)
             {
+                var slot = EmptySlot(discardPileArea);
+                Clickable(slot, () => DiscardPileInspected?.Invoke());
                 var empty = Ui.Text("Empty", slot.transform, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Center, "EMPTY");
                 Ui.Stretch(empty.rectTransform);
             }
             else
             {
-                var top = view.DiscardPile[view.DiscardPileSize - 1];
-                var card = MiniCard(discardPileArea, top, default,
-                    () => DiscardPileInspected?.Invoke());
-                Ui.Stretch(card);
-                var name = card.GetComponentInChildren<TMP_Text>();
-                name.fontSize = 22f;
-                TopStrip(name.rectTransform, 0f, 1f, 10f, 28f, 12f);
-                var visual = library != null ? library.Find(top.Definition.Id) : null;
-                var defaults = CardVisualDefaults.For(top.Definition);
-                var text = Ui.Text("Rule text", name.transform.parent, bodyFont, 20f, name.color, TextAlignmentOptions.Left,
-                    CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
-                text.textWrappingMode = TextWrappingModes.Normal;
-                text.enableAutoSizing = true;
-                text.fontSizeMin = 16f;
-                text.fontSizeMax = 20f;
-                Ui.Stretch(text.rectTransform, 12f, 40f, 12f, 8f);
+                for (var i = Mathf.Max(0, view.DiscardPileSize - 3); i < view.DiscardPileSize; i++)
+                {
+                    var depth = view.DiscardPileSize - 1 - i;
+                    var card = AddCard(discardPileArea, view.DiscardPile[i], 0f, 0f, DiscardCardScale,
+                        () => DiscardPileInspected?.Invoke());
+                    var rect = (RectTransform)card.transform;
+                    rect.pivot = new Vector2(0.5f, 0.5f);
+                    rect.anchoredPosition = new Vector2(discardPileArea.rect.width / 2f + 24f - depth * 24f,
+                        -16f - CardHeight * DiscardCardScale / 2f - depth * 8f);
+                    rect.localRotation = Quaternion.Euler(0f, 0f, depth * 8f);
+                }
             }
         }
 

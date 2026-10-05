@@ -45,7 +45,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DiscardPile_ShowsOnlyItsTopCard_AndClickingItOpensEveryCard()
+        public IEnumerator DiscardPile_ShowsTwoCardFaces_AndClickingItOpensEveryCard()
         {
             var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
@@ -60,15 +60,84 @@ namespace StarCartel.Tests
 
             var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
             var pointers = pile.GetComponentsInChildren<CardPointer>();
-            Assert.AreEqual(1, pointers.Length, "Only the top card is on the pile.");
+            Assert.AreEqual(2, pointers.Length, "Both discarded cards are on the pile.");
+            var faces = pile.GetComponentsInChildren<CardView>();
+            Assert.AreEqual(2, faces.Length, "The pile uses real card faces.");
+            Assert.AreEqual(0.8f, faces.Last().transform.localScale.x, 0.01f);
+            Assert.Less(faces[0].transform.GetSiblingIndex(), faces[1].transform.GetSiblingIndex());
             Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Warp Jump"));
             Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("Draw 2 cards")));
 
-            yield return Click((RectTransform)pointers[0].transform);
+            yield return Click((RectTransform)pointers.Last().transform);
 
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
                 .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
             Assert.AreEqual(2, overlay.GetComponentsInChildren<CardView>().Length, "The whole discard pile still opens.");
+        }
+
+        [UnityTest]
+        public IEnumerator DiscardFan_UpdatesFromOneToThreeCards_AndClearsAfterReshuffling()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var game = Game.Create(2, Enumerable.Repeat(warp, 18).ToArray(), new Pcg32(1));
+            var player = new PlayerId(0);
+
+            for (var count = 1; count <= 3; count++)
+            {
+                var card = game.ViewFor(player).Hand.First();
+                Assert.IsTrue(game.Execute(new PlayAction(player, card.InstanceId)).Accepted);
+                renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+                yield return null;
+                var faces = renderer.DiscardPile.GetComponentsInChildren<CardView>();
+                Assert.AreEqual(count, faces.Length);
+                Assert.AreSame(renderer.FindCard(card.InstanceId), faces.Last(), "Newest discard is in front.");
+                Assert.AreEqual(Quaternion.identity, faces.Last().transform.localRotation, "Top card stays upright.");
+                if (count > 1)
+                    Assert.Less(faces[0].transform.position.x, faces.Last().transform.position.x, "Older cards peek out on the left.");
+            }
+
+            Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
+            var discarded = game.ViewFor(player).Hand.Take(3).Select(c => c.InstanceId).ToArray();
+            var result = game.Execute(new DiscardCards(player, discarded));
+            Assert.IsTrue(result.Accepted);
+            Assert.IsTrue(result.Events.Any(e => e is DrawPileReshuffled));
+            renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+            Assert.IsEmpty(renderer.DiscardPile.GetComponentsInChildren<CardView>());
+            Assert.IsTrue(renderer.DiscardPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "EMPTY"));
+        }
+
+        [UnityTest]
+        public IEnumerator DiscardFan_ShowsOnlyTheLastThreeCards_InDiscardOrder()
+        {
+            var deck = DeckFactory.CreateDeck();
+            var money = deck.First(d => d.Id == "money.1");
+            var ordered = Enumerable.Repeat(money, 40).ToArray();
+            ordered[0] = deck.First(d => d.Id == "money.2");
+            ordered[2] = deck.First(d => d.Id == "money.3");
+            ordered[4] = deck.First(d => d.Id == "money.4");
+            ordered[6] = deck.First(d => d.Id == "money.5");
+            ordered[8] = ordered[10] = deck.First(d => d.Id == "action.warp-jump");
+            var player = new PlayerId(0);
+            Func<Game, Command> end = _ => new EndTurn(player);
+            Func<Game, Command> playWarp = game => new PlayAction(player,
+                game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.warp-jump").InstanceId);
+            GameLaunch.Setup = new GameSetup(new Scenario("Four discards", "Four Money cards discarded.", 2,
+                ordered, new Func<Game, Command>[] { end, _ => new EndTurn(new PlayerId(1)), playWarp, playWarp, end,
+                    game => new DiscardCards(player, game.ViewFor(player).Hand.Take(4).Select(c => c.InstanceId).ToArray()) }),
+                openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return Open();
+
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
+            CollectionAssert.AreEqual(new[] { "money.3", "money.4", "money.5" },
+                pile.GetComponentsInChildren<CardView>().Select(c => c.Definition.Id).ToArray());
+            yield return Click((RectTransform)pile.GetComponentsInChildren<CardView>().Last().transform);
+            var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+                .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
+            Assert.AreEqual(6, overlay.GetComponentsInChildren<CardView>().Length, "Four discards and the two Warp Jumps all open.");
         }
 
         [UnityTest]
