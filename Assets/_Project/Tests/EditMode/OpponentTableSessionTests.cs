@@ -39,6 +39,25 @@ namespace StarCartel.Tests
             Assert.IsTrue(opponents.All(o => o.PlaysLeft == null));
         }
 
+        [TestCase(2, 0, new[] { 1 })]
+        [TestCase(2, 1, new[] { 0 })]
+        [TestCase(3, 0, new[] { 1, 2 })]
+        [TestCase(3, 2, new[] { 0, 1 })]
+        [TestCase(4, 0, new[] { 1, 2, 3 })]
+        [TestCase(4, 2, new[] { 3, 0, 1 })]
+        [TestCase(5, 0, new[] { 1, 2, 3, 4 })]
+        [TestCase(5, 3, new[] { 4, 0, 1, 2 })]
+        public void OpponentOrder_StartsAfterTheViewer_AndWrapsAround(int playerCount, int viewer, int[] expected)
+        {
+            var game = GameWhere(Enumerable.Range(0, playerCount).Select(_ => new CardDefinition[0]).ToArray());
+            for (var i = 0; i < viewer; i++) GameAssert.Accepted(game, new EndTurn(new PlayerId(i)));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            Assert.AreEqual(new PlayerId(viewer), session.Screen.Viewer);
+            CollectionAssert.AreEqual(expected, session.Screen.Opponents.Select(o => o.Player.Index));
+            Assert.IsTrue(session.Screen.Opponents[0].IsNext);
+        }
+
         [Test]
         public void AnOpponentTable_HoldsTheirPlanetGroups_UnassignedRoguePlanets_HandSize_VaultTotal_AndCompleteSystems()
         {

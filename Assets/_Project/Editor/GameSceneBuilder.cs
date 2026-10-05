@@ -75,13 +75,14 @@ namespace StarCartel.EditorTools
             var piles = Ui.Rect("Piles", canvas);
             piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0.5f, 1f);
             piles.anchoredPosition = new Vector2(0f, -346f);
-            piles.sizeDelta = new Vector2(600f, 128f);
+            // Widen to the left so the top discard's name and text fit, keeping the same row and right edge.
+            piles.sizeDelta = new Vector2(1100f, 128f);
             var drawLabel = Ui.Text("Draw count", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center);
             Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
             var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
             var discardLabel = Ui.Text("Discard label", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center, "DISCARD");
-            Ui.Place(discardLabel.rectTransform, 138f, 0f, 110f, 28f);
-            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 150f, 32f, 100f, 96f);
+            Ui.Place(discardLabel.rectTransform, 150f, 0f, 350f, 28f);
+            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 150f, 32f, 350f, 96f);
             var moveLog = BuildMoveLog(canvas, body, bold, rounded);
 
             // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
