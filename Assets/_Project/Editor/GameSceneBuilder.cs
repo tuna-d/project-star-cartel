@@ -177,7 +177,7 @@ namespace StarCartel.EditorTools
         {
             const float padding = 16f;
             var area = Ui.Rect("Move log", canvas);
-            // From just right of the discard pile, which ends 50 short of the screen's middle, to just left of the Vault.
+            // From the screen's middle to just left of the Vault, beside the piles' left column.
             area.anchorMin = new Vector2(0.5f, 1f);
             area.anchorMax = area.pivot = new Vector2(1f, 1f);
             area.offsetMin = new Vector2(-10f, -346f - 128f);

@@ -127,7 +127,8 @@ namespace StarCartel.Tests
                 game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.warp-jump").InstanceId);
             GameLaunch.Setup = new GameSetup(new Scenario("Four discards", "Four Money cards discarded.", 2,
                 ordered, new Func<Game, Command>[] { end, _ => new EndTurn(new PlayerId(1)), playWarp, playWarp, end,
-                    game => new DiscardCards(player, game.ViewFor(player).Hand.Take(4).Select(c => c.InstanceId).ToArray()) }));
+                    game => new DiscardCards(player, game.ViewFor(player).Hand.Take(4).Select(c => c.InstanceId).ToArray()) }),
+                openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             yield return Open();
 
             var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
@@ -136,7 +137,7 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)pile.GetComponentsInChildren<CardView>().Last().transform);
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
                 .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
-            Assert.AreEqual(4, overlay.GetComponentsInChildren<CardView>().Length);
+            Assert.AreEqual(6, overlay.GetComponentsInChildren<CardView>().Length, "Four discards and the two Warp Jumps all open.");
         }
 
         [UnityTest]
