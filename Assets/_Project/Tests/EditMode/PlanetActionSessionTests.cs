@@ -190,6 +190,33 @@ namespace StarCartel.Tests
 
         [TestCase(false)]
         [TestCase(true)]
+        public void ChoosingAPlanetToTake_IgnoresCardsThatCannotBeChosen_AndChoosesAnOpponentsPlanet(bool swap)
+        {
+            var action = swap ? PlanetSwap : SpySatellite;
+            var session = Ready(new[] { Phoenix }, new[] { Draco, Draco, Orion }, new[] { Draco, Rogue, Lyra }, action);
+            Play(session, action, swap ? "Swap Planets" : "Steal a Planet");
+            var highlighted = session.Screen.HighlightedCards.ToArray();
+            var orion = OnTable(session, P1, Orion).InstanceId;
+
+            // Planets of Complete Systems, one of them a Rogue Planet, and the viewer's own Planet before one to take is chosen.
+            foreach (var card in new[] { OnTable(session, P1, Draco), OnTable(session, P2, Rogue), OnTable(session, P0, Phoenix) })
+            {
+                session.ClickCard(card.InstanceId);
+
+                Assert.AreEqual("Choose a Planet to take", session.Screen.TargetText, $"Clicking {card} leaves the play choosing.");
+                CollectionAssert.AreEquivalent(highlighted, session.Screen.HighlightedCards);
+                Assert.IsEmpty(session.Screen.TargetedCards);
+                Assert.IsTrue(session.Screen.CanCancel);
+            }
+
+            session.ClickCard(orion);
+
+            CollectionAssert.Contains(session.Screen.TargetedCards, orion);
+            StringAssert.Contains("Player 2's Orion Planet", session.Screen.Confirmation);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void ClickingAnotherHandCard_ReplacesAStealWhileChoosingOrConfirming(bool confirm)
         {
             var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite, Money1);

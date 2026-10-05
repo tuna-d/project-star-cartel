@@ -2,6 +2,9 @@
     "name": "StarCartel.Tests.PlayMode",
     "rootNamespace": "StarCartel.Tests",
     "references": [
+        "StarCartel.GameCore",
+        "StarCartel.AI",
+        "StarCartel.Interaction",
         "StarCartel.Presentation",
         "Unity.TextMeshPro",
         "UnityEngine.UI",

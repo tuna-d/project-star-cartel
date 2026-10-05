@@ -18,7 +18,7 @@ namespace StarCartel.Presentation
         private static Settings _settings;
 
         /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
-        public static GameSetup Setup { get; private set; }
+        public static GameSetup Setup { get; internal set; }
 
         /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
         public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
