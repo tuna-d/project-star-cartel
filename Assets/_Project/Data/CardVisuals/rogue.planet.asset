@@ -33,3 +33,4 @@ MonoBehaviour:
     Star System, using a play. It has no Cash Value: it can''t go into your Vault
     or be used to pay.'
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

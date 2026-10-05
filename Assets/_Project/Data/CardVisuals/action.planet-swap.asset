@@ -23,3 +23,4 @@ MonoBehaviour:
   fullRuleText: Trade one of your Planets for one of an opponent's Planets. Neither
     may come from a Complete System. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: e29c60d5d01bd0c4e880cb86fefc71dc, type: 3}
+  smallIcon: {fileID: 0}

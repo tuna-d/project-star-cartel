@@ -23,3 +23,4 @@ MonoBehaviour:
   fullRuleText: Place on one of your Complete Systems to raise its Tax by 3 Cr. Not
     on Orion or Phoenix. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: 96d912ae89fefdf4f894601e7ff6cf36, type: 3}
+  smallIcon: {fileID: 0}

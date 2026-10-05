@@ -5,7 +5,7 @@ using StarCartel.Presentation;
 namespace StarCartel.EditorTools
 {
     /// <summary>
-    /// Paints the card icons in thin lines, white on a clear square with no fill, for <see cref="CardVisualGenerator"/>
+    /// Paints the card icons white on a clear square for <see cref="CardVisualGenerator"/>
     /// to save as sprites; the card tints them. Each shape is a signed distance (negative inside) over the square from
     /// -1 to 1, y up, so the edges come out smooth at any size.
     /// </summary>
@@ -14,13 +14,16 @@ namespace StarCartel.EditorTools
         /// <summary>Half the width of every line, wide enough to read on an add-on at its small size on the Table.</summary>
         private const float Stroke = 0.065f;
 
+        /// <summary>At this rendered size and below, Attack run uses only the solid lead trail.</summary>
+        public const int SmallIconSize = CardVisual.SmallIconMaxSize;
+
         private delegate float Shape(float x, float y);
 
         /// <summary>The icon's coverage, 0 to 1, row by row from the bottom, as <c>Texture2D.SetPixels</c> takes it.</summary>
         public static float[] Paint(CardIcon icon, int size)
         {
             var alpha = new float[size * size];
-            var shape = ShapeOf(icon);
+            var shape = icon == CardIcon.SystemInvasion && size <= SmallIconSize ? SmallAttackRun : ShapeOf(icon);
             if (shape == null) return alpha;
 
             var pixel = 2f / size;
@@ -39,7 +42,7 @@ namespace StarCartel.EditorTools
             switch (icon)
             {
                 case CardIcon.TaxLevy: return Receipt;
-                case CardIcon.SystemInvasion: return FlagOnPlanet;
+                case CardIcon.SystemInvasion: return AttackRun;
                 case CardIcon.SpySatellite: return Satellite;
                 case CardIcon.PlanetSwap: return Swap;
                 case CardIcon.Bounty: return Crosshair;
@@ -47,7 +50,7 @@ namespace StarCartel.EditorTools
                 case CardIcon.DoubleTax: return TwoCrystals;
                 case CardIcon.SpaceStation: return Station;
                 case CardIcon.OrbitalColony: return Colony;
-                case CardIcon.RaiseShields: return ShieldWithArcs;
+                case CardIcon.RaiseShields: return DoubleShield;
                 case CardIcon.WarpJump: return Chevrons;
                 default: return null;
             }
@@ -65,13 +68,51 @@ namespace StarCartel.EditorTools
                 Line(x, y, -0.27f, -0.2f, 0.27f, -0.2f),
                 Line(x, y, -0.27f, -0.42f, 0.1f, -0.42f));
 
-        /// <summary>A flag planted on top of a cratered planet.</summary>
-        private static float FlagOnPlanet(float x, float y) =>
-            Union(
-                Outline(Circle(x, y, 0f, -0.35f, 0.5f)),
-                Outline(Circle(x, y, 0.2f, -0.48f, 0.1f)),
-                Line(x, y, -0.1f, 0.14f, -0.1f, 0.88f),
-                Outline(Polygon(x, y, new[] { -0.1f, 0.88f, 0.56f, 0.88f, 0.4f, 0.71f, 0.56f, 0.54f, -0.1f, 0.54f })));
+        /// <summary>Three arrowhead ships diving at a cratered planet, matching the 100x100 SVG prototype.</summary>
+        private static float AttackRun(float x, float y) => AttackRun(x, y, false);
+
+        private static float SmallAttackRun(float x, float y) => AttackRun(x, y, true);
+
+        private static float AttackRun(float x, float y, bool small)
+        {
+            // Use the prototype's coordinates locally; return distances in the painter's -1..1 square.
+            x = (x + 1f) * 50f;
+            y = (1f - y) * 50f;
+            return Union(
+                Ship(x, y, 42.8f, 42.8f, 45f, 1.35f),
+                Ship(x, y, 34.5f, 58.8f, 10f, 1f),
+                Ship(x, y, 58.8f, 34.5f, 80f, 1f),
+                Math.Abs(Circle(x, y, 66f, 66f, 20f)) - 2.5f,
+                Circle(x, y, 73f, 72f, 4f),
+                small ? Segment(x, y, 30f, 30f, 14f, 14f, 1.75f) : DashedTrail(x, y, 30f, 30f, 14f, 14f),
+                small ? float.MaxValue : DashedTrail(x, y, 19f, 56f, 6f, 54f),
+                small ? float.MaxValue : DashedTrail(x, y, 56f, 19f, 54f, 6f)) / 50f;
+        }
+
+        private static readonly float[] ShipPoints = { 0f, 0f, -15f, -8f, -11f, 0f, -15f, 8f };
+
+        private static float Ship(float x, float y, float tipX, float tipY, float degrees, float scale)
+        {
+            x = (x - tipX) / scale;
+            y = (y - tipY) / scale;
+            Rotate(ref x, ref y, -degrees * (float)Math.PI / 180f);
+            return Polygon(x, y, ShipPoints) * scale;
+        }
+
+        private static float DashedTrail(float x, float y, float ax, float ay, float bx, float by)
+        {
+            var length = Length(bx - ax, by - ay);
+            var dx = (bx - ax) / length;
+            var dy = (by - ay) / length;
+            var distance = float.MaxValue;
+            for (var start = 0f; start < length; start += 9f)
+            {
+                var end = Math.Min(start + 4f, length);
+                distance = Math.Min(distance,
+                    Segment(x, y, ax + dx * start, ay + dy * start, ax + dx * end, ay + dy * end, 1.75f));
+            }
+            return distance;
+        }
 
         /// <summary>A satellite, tilted: a body between two solar panels, with a dish on a mast.</summary>
         private static float Satellite(float x, float y)
@@ -163,38 +204,34 @@ namespace StarCartel.EditorTools
                 Line(x, y, 0f, -halfHeight, 0f, -halfHeight - 0.12f),
                 Outline(Box(x, y, 0f, -halfHeight - 0.24f, 0.14f, 0.12f)));
 
-        /// <summary>A shield with arcs of energy rising off both shoulders.</summary>
-        private static float ShieldWithArcs(float x, float y) =>
-            Union(
-                Outline(Polygon(x, y, ShieldPoints)),
-                Arc(x, y, 0f, 0f, 0.74f, 18f, 62f),
-                Arc(x, y, 0f, 0f, 0.74f, 118f, 162f),
-                Arc(x, y, 0f, 0f, 0.9f, 28f, 52f),
-                Arc(x, y, 0f, 0f, 0.9f, 128f, 152f));
+        /// <summary>The prototype's heraldic outline and smaller filled shield (100x100, y down).</summary>
+        private static float DoubleShield(float x, float y) =>
+            Math.Min(Math.Abs(Polygon(x, y, OuterShield)) - 0.05f, Polygon(x, y, InnerShield));
 
-        /// <summary>A shield's outline: a gently peaked top, upright shoulders and a curve down to a point.</summary>
-        private static readonly float[] ShieldPoints = BuildShieldPoints();
+        private static readonly float[] OuterShield = BuildShieldPoints(10f, 82f, 22f, 22f, 14f, 35f, 90f);
+        private static readonly float[] InnerShield = BuildShieldPoints(22f, 72f, 30f, 15f, 9f, 24f, 78f);
 
-        private static float[] BuildShieldPoints()
+        private static float[] BuildShieldPoints(float top, float shoulderX, float shoulderY,
+            float controlY, float controlX, float secondControlY, float bottom)
         {
-            const int steps = 6;
-            var right = new List<float> { 0.42f, 0.46f };
-            // The right side curves from the shoulder (0.42, 0) to the point (0, -0.62) past the control point (0.4, -0.42).
+            var points = new List<float> { 0f, 1f - top / 50f, shoulderX / 50f - 1f, 1f - shoulderY / 50f };
+            const int steps = 20;
+            // SVG cubic from (shoulderX,48) via relative (0,controlY), (-controlX,secondControlY) to (50,bottom).
             for (var i = 0; i <= steps; i++)
             {
                 var t = (float)i / steps;
                 var u = 1f - t;
-                right.Add(u * u * 0.42f + 2f * u * t * 0.4f);
-                right.Add(2f * u * t * -0.42f + t * t * -0.62f);
+                var px = u * u * u * shoulderX + 3f * u * u * t * shoulderX
+                    + 3f * u * t * t * (shoulderX - controlX) + t * t * t * 50f;
+                var py = u * u * u * 48f + 3f * u * u * t * (48f + controlY)
+                    + 3f * u * t * t * (48f + secondControlY) + t * t * t * bottom;
+                points.Add(px / 50f - 1f);
+                points.Add(1f - py / 50f);
             }
-
-            var points = new List<float> { 0f, 0.56f };
-            points.AddRange(right);
-            // The left side mirrors the right, back up from the point.
-            for (var i = right.Count / 2 - 2; i >= 0; i--)
+            for (var i = points.Count / 2 - 2; i >= 1; i--)
             {
-                points.Add(-right[2 * i]);
-                points.Add(right[2 * i + 1]);
+                points.Add(-points[2 * i]);
+                points.Add(points[2 * i + 1]);
             }
             return points.ToArray();
         }

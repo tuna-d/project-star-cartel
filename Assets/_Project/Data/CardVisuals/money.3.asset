@@ -23,3 +23,4 @@ MonoBehaviour:
   fullRuleText: Play into your Vault as cash worth 3 Cr, then use it to pay what
     you owe.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

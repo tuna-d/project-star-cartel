@@ -24,3 +24,4 @@ MonoBehaviour:
   fullRuleText: Place in Draco or Andromeda. On your turn you may move it to the
     other Star System, using a play.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

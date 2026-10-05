@@ -133,6 +133,22 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Generate_GivesSystemInvasionASimplifiedIconOnlyAtSmallSizes()
+        {
+            var library = Generate();
+            var invasion = library.Find("action.system-invasion");
+            Assert.IsNotNull(invasion.SmallIcon);
+            Assert.AreEqual(new Rect(0f, 0f, 64f, 64f), invasion.SmallIcon.rect, "Keep the entire icon in one sprite");
+            Assert.AreNotEqual(invasion.Icon, invasion.IconForSize(32f));
+            Assert.AreEqual(invasion.SmallIcon, invasion.IconForSize(64f));
+            Assert.AreEqual(invasion.Icon, invasion.IconForSize(84f));
+            foreach (var visual in library.Visuals.Where(v => v != invasion))
+                Assert.AreEqual(visual.Icon, visual.IconForSize(32f), visual.CardId);
+
+            Assert.AreEqual(invasion.SmallIcon, Generate().Find(invasion.CardId).SmallIcon);
+        }
+
+        [Test]
         public void Regenerate_LeavesUnchangedIconFilesAlone()
         {
             Generate();

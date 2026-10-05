@@ -24,3 +24,4 @@ MonoBehaviour:
   fullRuleText: Place in Phoenix or Orion. On your turn you may move it to the other
     Star System, using a play.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}
