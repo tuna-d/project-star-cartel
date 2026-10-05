@@ -23,3 +23,4 @@ MonoBehaviour:
   fullRuleText: Place in Phoenix. 2 Planets make it a Complete System. Space Stations
     and Orbital Colonies can't be placed on it.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

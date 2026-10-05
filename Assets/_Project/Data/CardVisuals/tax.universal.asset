@@ -33,3 +33,4 @@ MonoBehaviour:
     system's current Tax. Play a Double Tax with it to double the amount. Or play
     into your Vault as cash.
   icon: {fileID: 21300000, guid: f5239654b6924be4d973de5e8aa0383e, type: 3}
+  smallIcon: {fileID: 0}

@@ -38,6 +38,9 @@ namespace StarCartel.Presentation
         [Header("Zoomed")]
         [SerializeField] private bool zoomed;
 
+        private CardVisual _visual;
+        private float _iconHeight;
+
         public CardDefinition Definition { get; private set; }
 
         /// <summary>Where the shown card lies, for the zoomed card to show it the same way.</summary>
@@ -50,6 +53,7 @@ namespace StarCartel.Presentation
         public void Show(CardDefinition definition, CardVisual visual, CardPlacement placement = default)
         {
             Definition = definition;
+            _visual = visual;
             Placement = placement;
             var defaults = CardVisualDefaults.For(definition);
             var look = CardFace.For(definition, visual != null && visual.HasCurrentLayout ? visual.Colours : defaults.Colours, placement);
@@ -83,11 +87,23 @@ namespace StarCartel.Presentation
             // The zoomed card gives its room to the full rule text, so its icons are smaller.
             var iconSize = look.LargeIcon ? (zoomed ? 50f : 84f) : (zoomed ? 40f : 64f);
             icon.GetComponent<LayoutElement>().preferredHeight = iconSize * scale;
+            _iconHeight = iconSize * scale;
+            UpdateIconDetail();
 
             // Leave room for the ribbon and its badge at the bottom.
             body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? 70f : 34f) * scale);
 
             ShowTaxTables(look.TaxTables);
+        }
+
+        private void LateUpdate() => UpdateIconDetail();
+
+        private void UpdateIconDetail()
+        {
+            if (_visual == null || _visual.SmallIcon == null) return;
+            // The game uses screen-space uGUI; lossyScale includes the Canvas scale and the card's current scale.
+            var sprite = _visual.IconForSize(_iconHeight * Mathf.Abs(icon.transform.lossyScale.y));
+            if (icon.sprite != sprite) icon.sprite = sprite;
         }
 
         private static void ShowIcon(Image image, Sprite sprite, Color colour)

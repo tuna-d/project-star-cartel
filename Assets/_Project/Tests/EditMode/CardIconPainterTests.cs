@@ -6,7 +6,7 @@ using StarCartel.Presentation;
 
 namespace StarCartel.Tests
 {
-    /// <summary><see cref="CardIconPainter"/>: every card icon is drawn in thin lines, and no two look the same.</summary>
+    /// <summary><see cref="CardIconPainter"/>: distinct card symbols, with filled emblems on the full-colour cards.</summary>
     public class CardIconPainterTests
     {
         private const int Size = 64;
@@ -39,12 +39,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void EveryIcon_IsDrawnInLines_WithNoFilledArea()
+        public void LineIcons_AreDrawnInLines_WithNoFilledArea()
         {
             // A line is a few pixels wide at this size, so every covered pixel has an uncovered one close by.
             const int reach = 4;
             foreach (var icon in Icons)
             {
+                if (icon == CardIcon.RaiseShields || icon == CardIcon.SystemInvasion) continue;
                 var alpha = CardIconPainter.Paint(icon, Size);
                 for (var y = 0; y < Size; y++)
                 for (var x = 0; x < Size; x++)
@@ -61,6 +62,44 @@ namespace StarCartel.Tests
                 }
             }
         }
+
+        [Test]
+        public void RaiseShields_HasAFilledInset_ASeparateOutline_AndNoEnergyArcs()
+        {
+            var alpha = CardIconPainter.Paint(CardIcon.RaiseShields, 100);
+            Assert.Greater(At(alpha, 50, 50), 0.9f, "Filled inset");
+            Assert.Less(At(alpha, 24, 40), 0.1f, "Gap between shields");
+            Assert.Greater(At(alpha, 18, 40), 0.9f, "Outer shield");
+            Assert.Less(At(alpha, 10, 25), 0.1f, "No energy arcs");
+        }
+
+        private static float At(float[] alpha, int x, int y) => alpha[(99 - y) * 100 + x];
+
+        [Test]
+        public void SystemInvasion_HasThreeFilledShips_APlanetOutline_AndAFilledCrater()
+        {
+            var alpha = CardIconPainter.Paint(CardIcon.SystemInvasion, 100);
+            Assert.Greater(At(alpha, 36, 36), 0.9f, "Lead ship");
+            Assert.Greater(At(alpha, 27, 58), 0.9f, "Lower wing");
+            Assert.Greater(At(alpha, 58, 27), 0.9f, "Upper wing");
+            Assert.Greater(At(alpha, 86, 66), 0.9f, "Planet outline");
+            Assert.Less(At(alpha, 66, 66), 0.1f, "Planet interior");
+            Assert.Greater(At(alpha, 73, 72), 0.9f, "Filled crater");
+        }
+
+        [Test]
+        public void SmallSystemInvasion_KeepsOnlyTheSolidLeadTrail()
+        {
+            var full = CardIconPainter.Paint(CardIcon.SystemInvasion, 100);
+            var small = CardIconPainter.Paint(CardIcon.SystemInvasion, Size);
+            Assert.Greater(At(full, 18, 56), 0.5f, "Full icon has wing trails");
+            Assert.Less(At(small, Size, 18, 56), 0.1f, "Small icon has no wing trails");
+            Assert.Less(At(full, 25, 25), 0.1f, "Full lead trail is dashed");
+            Assert.Greater(At(small, Size, 25, 25), 0.5f, "Small lead trail is solid");
+        }
+
+        private static float At(float[] alpha, int size, int x, int y) =>
+            alpha[(size - 1 - y * size / 100) * size + x * size / 100];
 
         [Test]
         public void OrbitalColony_IsDrawnLargerThanSpaceStation()

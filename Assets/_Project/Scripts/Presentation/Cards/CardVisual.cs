@@ -16,6 +16,8 @@ namespace StarCartel.Presentation
         /// </summary>
         public const int CurrentLayout = 3;
 
+        public const int SmallIconMaxSize = 64;
+
         [SerializeField] private string cardId;
         [SerializeField] private int layoutVersion;
         [SerializeField] private string displayName;
@@ -25,6 +27,7 @@ namespace StarCartel.Presentation
         [SerializeField, TextArea(2, 4)] private string ruleText;
         [SerializeField, TextArea(3, 8)] private string fullRuleText;
         [SerializeField] private Sprite icon;
+        [SerializeField] private Sprite smallIcon;
 
         public string CardId => cardId;
         public int LayoutVersion => layoutVersion;
@@ -47,6 +50,11 @@ namespace StarCartel.Presentation
         /// <summary>A white icon, tinted by the card: an action card's own icon, or the Tax Levies' icon.</summary>
         public Sprite Icon => icon;
 
+        /// <summary>Optional simplified icon for small views; otherwise the regular icon is used.</summary>
+        public Sprite SmallIcon => smallIcon;
+
+        public Sprite IconForSize(float pixels) => smallIcon != null && pixels <= SmallIconMaxSize ? smallIcon : icon;
+
         public void Initialise(string id) => cardId = id;
 
         public void Edit(string newDisplayName, string newRuleText, string newFullRuleText)
@@ -57,12 +65,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Sets the colours and icon, made for the current card layout.</summary>
-        public void EditLook(CardColours colours, Sprite newIcon)
+        public void EditLook(CardColours colours, Sprite newIcon, Sprite newSmallIcon = null)
         {
             themeColour = colours.Theme;
             topBand = new List<Color>(colours.TopBand);
             ribbon = new List<Color>(colours.Ribbon);
             icon = newIcon;
+            smallIcon = newSmallIcon;
             layoutVersion = CurrentLayout;
         }
     }
