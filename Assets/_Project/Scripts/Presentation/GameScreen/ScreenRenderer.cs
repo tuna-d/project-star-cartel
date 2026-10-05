@@ -15,8 +15,8 @@ namespace StarCartel.Presentation
     /// piles in the middle, the viewer's Table above their hand along the bottom and their Vault as one stack down the
     /// right edge beside both, and over them the inspected
     /// opponent's Table enlarged, the discard pile's cards or the whole Move Log, the selected card enlarged beside its play menu and the
-    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding, paying or placing
-    /// received Planets, or the shield prompt, or once the game is over the winner screen; or, instead of all that, the
+    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
+    /// the shield prompt, or once the game is over the winner screen; or, instead of all that, the
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
     /// can be enlarged in the <see cref="CardZoom"/> with right click or a touch long press. While auto-play is on, a
     /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
@@ -1155,10 +1155,6 @@ namespace StarCartel.Presentation
             {
                 ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
-            else if (screen.Panel == DecisionPanel.Placement)
-            {
-                ShowPlacement(screen);
-            }
             else if (screen.HighlightedCards.Count > 0)
             {
                 ShowBar(screen.TargetText, CancelButton());
@@ -1319,28 +1315,6 @@ namespace StarCartel.Presentation
 
         private Button RaiseShieldsButton() =>
             SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true);
-
-        /// <summary>
-        /// The placement of received Planets: the Planet whose Star System is being chosen above a bar with a button per
-        /// Star System it can go to; once each has one, the placement to confirm. Cancel starts it over.
-        /// </summary>
-        private void ShowPlacement(ScreenModel screen)
-        {
-            var cancel = screen.CanCancel ? new[] { CancelButton() } : new Button[0];
-            if (screen.PlacingCard == null)
-            {
-                ShowBar(screen.PanelText, new[] { Primary("PLACE", () => Confirmed?.Invoke(), screen.CanConfirm) }.Concat(cancel).ToArray());
-                return;
-            }
-
-            // A Rogue Planet's ten Star Systems leave no room for the full text; the Planet shows above the bar anyway.
-            var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id)).ToList();
-            ShowBar(systems.Count > 5 ? "Choose a Star System" : screen.PanelText, systems.Concat(cancel).ToArray());
-            var area = overlayArea.rect;
-            var scale = TableCardScale * 1.4f;
-            AddCard(overlayArea, screen.PlacingCard, (area.width - CardWidth * scale) / 2f,
-                area.height - BarBottom - BarHeight - Gap - CardHeight * scale, scale, null);
-        }
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu

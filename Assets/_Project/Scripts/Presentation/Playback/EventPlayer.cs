@@ -56,8 +56,6 @@ namespace StarCartel.Presentation
         private readonly PlaybackClock _clock = new PlaybackClock();
         private readonly Dictionary<int, CanvasGroup> _hidden = new Dictionary<int, CanvasGroup>();
 
-        /// <summary>The received Wildcard Planets waiting for a Star System, which settle into it rather than fly from a hand.</summary>
-        private readonly HashSet<int> _received = new HashSet<int>();
         private PlayerId _viewer;
         private IReadOnlyList<string> _names;
         private ScreenModel _screen;
@@ -87,7 +85,6 @@ namespace StarCartel.Presentation
             if (!IsPlaying) return;
 
             moveLog.ShowHint(speedUpKey);
-            foreach (var card in _events.OfType<PlacementRequired>().SelectMany(p => p.Cards)) _received.Add(card.InstanceId);
             foreach (var card in _events.SelectMany(Arriving)) Hide(card.InstanceId);
             _playing = StartCoroutine(PlayAll());
         }
@@ -152,9 +149,6 @@ namespace StarCartel.Presentation
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
-                case PlanetPlaced placed when _received.Remove(placed.Card.InstanceId):
-                    // A received Planet already flew over when it was taken or paid; it only settles into its place.
-                    return Pop(placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetPlaced placed:
                     return Played(placed.Player, placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:

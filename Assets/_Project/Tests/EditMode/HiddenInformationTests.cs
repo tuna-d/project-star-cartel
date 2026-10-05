@@ -97,20 +97,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlayerView_ShowsReceivedWildcardPlanetsWaitingForTheirReceiversTurnToPlaceThem()
-        {
-            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(GameWhere, out var given, out _);
-
-            var view = game.ViewFor(P0);
-
-            Assert.AreEqual(P0, view.PendingDecision.Player);
-            var waiting = view.PlanetsToPlace.Single();
-            Assert.AreEqual(P1, waiting.Receiver);
-            Assert.AreSame(given, waiting.Card);
-            Assert.AreEqual(StarSystemId.Phoenix, waiting.From);
-        }
-
-        [Test]
         public void PlayerView_IsASnapshotThatLaterCommandsDoNotChange()
         {
             var game = GameWhereP0Holds(Money3);

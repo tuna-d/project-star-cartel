@@ -133,7 +133,7 @@ namespace StarCartel.Tests
             }
 
             CollectionAssert.IsSubsetOf(
-                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(PlacementDecision) }, kinds);
+                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision) }, kinds);
         }
 
         [TestCase(21UL)]

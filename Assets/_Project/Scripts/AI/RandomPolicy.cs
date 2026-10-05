@@ -18,7 +18,7 @@ namespace StarCartel.AI
 
         /// <summary>
         /// A random answer to <paramref name="moves"/>: one of its commands, a payment of either just enough or everything
-        /// payable, a random discard, or a random Star System for each received Planet.
+        /// payable, or a random discard.
         /// </summary>
         public AIDecision Decide(PlayerView view, LegalMoves moves)
         {
@@ -36,8 +36,6 @@ namespace StarCartel.AI
                 return new PayDebt(me, _random.NextInt(2) == 0 ? JustEnough(moves.Payment) : Ids(moves.Payment.Cards));
             if (moves.Discard != null)
                 return new DiscardCards(me, Ids(Shuffled(moves.Discard.Cards).Take(moves.Discard.Count)));
-            if (moves.Placements.Count > 0)
-                return new PlaceReceivedPlanets(me, moves.Placements.ToDictionary(p => p.Card.InstanceId, p => p.Systems[_random.NextInt(p.Systems.Count)]));
             return moves.Commands.Count == 0 ? null : moves.Commands[_random.NextInt(moves.Commands.Count)];
         }
 

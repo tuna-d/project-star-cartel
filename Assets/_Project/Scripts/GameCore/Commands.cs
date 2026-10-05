@@ -153,14 +153,6 @@ namespace StarCartel.GameCore
         public DeclineShields(PlayerId player) : base(player) { }
     }
 
-    /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Wildcard Planet, keyed by instance id.</summary>
-    public sealed class PlaceReceivedPlanets : Command
-    {
-        public IReadOnlyDictionary<int, StarSystemId> Systems { get; }
-
-        public PlaceReceivedPlanets(PlayerId player, IReadOnlyDictionary<int, StarSystemId> systems) : base(player) => Systems = systems;
-    }
-
     /// <summary>
     /// Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems, or a Rogue Planet
     /// outside every Star System as an Unassigned Rogue Planet when <see cref="System"/> is null (ADR-0004). A Rogue

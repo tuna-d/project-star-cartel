@@ -38,19 +38,6 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// <see cref="PendingDecision.Player"/> received Wildcard Planets, as payment or through a Spy Satellite or Planet
-    /// Swap, and must choose a Star System for each.
-    /// </summary>
-    public sealed class PlacementDecision : PendingDecision
-    {
-        public IReadOnlyList<Card> Cards { get; }
-
-        public PlacementDecision(PlayerId player, IReadOnlyList<Card> cards) : base(player) => Cards = cards;
-
-        public override string ToString() => $"Placement({Player},{string.Join(",", Cards.Select(c => c.InstanceId))})";
-    }
-
-    /// <summary>
     /// <see cref="Action"/> was played against its target, who may answer it with a Raise Shields; the player who played
     /// it may answer that with their own Raise Shields, and so on (the Shield Chain). <see cref="PendingDecision.Player"/> is the one to
     /// answer now: the target after an even number of <see cref="Shields"/>, the player who played the action after an

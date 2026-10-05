@@ -49,9 +49,6 @@ namespace StarCartel.GameCore
         /// </summary>
         public IReadOnlyList<TargetedAction> ActionsToResolve { get; }
 
-        /// <summary>The received Wildcard Planets whose receivers are asked to place them after the pending decision, in order.</summary>
-        public IReadOnlyList<ReceivedPlanet> PlanetsToPlace { get; }
-
         /// <summary>How the game ended and who won, or null while it is running.</summary>
         public GameOutcome Outcome { get; }
 
@@ -68,7 +65,6 @@ namespace StarCartel.GameCore
             int playsThisTurn,
             PendingDecision pendingDecision,
             IReadOnlyList<TargetedAction> actionsToResolve,
-            IReadOnlyList<ReceivedPlanet> planetsToPlace,
             GameOutcome outcome)
         {
             Viewer = viewer;
@@ -83,22 +79,19 @@ namespace StarCartel.GameCore
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
             ActionsToResolve = actionsToResolve;
-            PlanetsToPlace = planetsToPlace;
             Outcome = outcome;
         }
 
         /// <summary>
         /// Every card the view shows: the viewer's hand, every table (add-ons and Unassigned Rogue Planets included), every
-        /// Vault, the discard pile and the received Wildcard Planets waiting to be placed. The rest of the deck is unseen.
+        /// Vault and the discard pile. The rest of the deck is unseen.
         /// </summary>
         public IEnumerable<Card> ShownCards =>
             Hand
                 .Concat(Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(Vaults.Values.SelectMany(vault => vault))
-                .Concat(DiscardPile)
-                .Concat((PendingDecision as PlacementDecision)?.Cards ?? new Card[0])
-                .Concat(PlanetsToPlace.Select(p => p.Card));
+                .Concat(DiscardPile);
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>
         public int VaultValue(PlayerId player) => Vaults[player].Sum(c => c.Definition.CashValue);

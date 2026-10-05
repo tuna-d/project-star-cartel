@@ -84,19 +84,5 @@ namespace StarCartel.Tests
             Assert.AreEqual("discard Bounty and 1 Cr",
                 Describe(new DiscardCards(P0, new[] { InHand(view, "action.bounty"), InHand(view, "money.1") }), view));
         }
-
-        [Test]
-        public void APlacementOfReceivedPlanets_NamesEachPlanetsStarSystem()
-        {
-            var view = View();
-            var systems = new Dictionary<int, StarSystemId>
-            {
-                [InHand(view, "planet.andromeda")] = StarSystemId.Andromeda,
-                [OnTable(view, P0, "dual.phoenix-orion")] = StarSystemId.Phoenix,
-            };
-
-            Assert.AreEqual("place an Andromeda Planet in Andromeda and a Phoenix / Orion Dual Planet in Phoenix",
-                Describe(new PlaceReceivedPlanets(P0, systems), view));
-        }
     }
 }

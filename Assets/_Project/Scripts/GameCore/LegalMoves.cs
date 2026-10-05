@@ -5,14 +5,13 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What the player a decision waits on may do now (see <see cref="Game.LegalMoves"/>). On their turn and in a Shield
-    /// Chain the moves are ready <see cref="Commands"/>; a payment, a discard or a placement is described instead by
-    /// <see cref="Payment"/>, <see cref="Discard"/> or <see cref="Placements"/>, from which the player builds their answer.
+    /// Chain the moves are ready <see cref="Commands"/>; a payment or a discard is described instead by
+    /// <see cref="Payment"/> or <see cref="Discard"/>, from which the player builds their answer.
     /// A snapshot: later commands do not change it.
     /// </summary>
     public sealed class LegalMoves
     {
         private static readonly Command[] NoCommands = new Command[0];
-        private static readonly PlanetPlacement[] NoPlacements = new PlanetPlacement[0];
         private static readonly (Card, Command)[] NoPlays = new (Card, Command)[0];
 
         private readonly IReadOnlyDictionary<int, IReadOnlyList<Command>> _playsByCard;
@@ -40,11 +39,8 @@ namespace StarCartel.GameCore
         /// <summary>The discard the player must make at the end of their turn, or null.</summary>
         public DiscardChoice Discard { get; }
 
-        /// <summary>For each Wildcard Planet the player received, the Star Systems it can go to; empty unless a placement is pending.</summary>
-        public IReadOnlyList<PlanetPlacement> Placements { get; }
-
         private LegalMoves(PlayerId? player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands,
-            PaymentChoice payment, DiscardChoice discard, IReadOnlyList<PlanetPlacement> placements, PaymentChoice paymentOnDecline = null)
+            PaymentChoice payment, DiscardChoice discard, PaymentChoice paymentOnDecline = null)
         {
             Player = player;
             Commands = otherCommands.Concat(plays.Select(p => p.Play)).ToArray();
@@ -52,7 +48,6 @@ namespace StarCartel.GameCore
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<Command>)g.Select(p => p.Play).ToArray());
             Payment = payment;
             Discard = discard;
-            Placements = placements ?? NoPlacements;
             PaymentOnDecline = paymentOnDecline;
         }
 
@@ -64,25 +59,22 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Command> PlaysOf(Card card) =>
             _playsByCard.TryGetValue(card.InstanceId, out var plays) ? plays : NoCommands;
 
-        internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null, null);
+        internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null);
 
         /// <summary>Moves given as commands: the plays of cards in hand, and the commands that play no card.</summary>
         internal static LegalMoves OfCommands(PlayerId player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands) =>
-            new LegalMoves(player, plays, otherCommands, null, null, null);
+            new LegalMoves(player, plays, otherCommands, null, null);
 
         /// <summary>The answers in a Shield Chain, with the payment declining leads to, if any.</summary>
         internal static LegalMoves OfShieldDecision(PlayerId player, IReadOnlyList<(Card Card, Command Play)> raiseShieldsPlays,
             Command decline, PaymentChoice paymentOnDecline) =>
-            new LegalMoves(player, raiseShieldsPlays, new[] { decline }, null, null, null, paymentOnDecline);
+            new LegalMoves(player, raiseShieldsPlays, new[] { decline }, null, null, paymentOnDecline);
 
         internal static LegalMoves OfPayment(PlayerId player, PaymentChoice payment) =>
-            new LegalMoves(player, NoPlays, NoCommands, payment, null, null);
+            new LegalMoves(player, NoPlays, NoCommands, payment, null);
 
         internal static LegalMoves OfDiscard(PlayerId player, DiscardChoice discard) =>
-            new LegalMoves(player, NoPlays, NoCommands, null, discard, null);
-
-        internal static LegalMoves OfPlacements(PlayerId player, IReadOnlyList<PlanetPlacement> placements) =>
-            new LegalMoves(player, NoPlays, NoCommands, null, null, placements);
+            new LegalMoves(player, NoPlays, NoCommands, null, discard);
     }
 
     /// <summary>
@@ -159,19 +151,6 @@ namespace StarCartel.GameCore
         {
             Cards = cards;
             Count = count;
-        }
-    }
-
-    /// <summary>A received Wildcard Planet and the Star Systems it can go to (answered with <see cref="PlaceReceivedPlanets"/>).</summary>
-    public sealed class PlanetPlacement
-    {
-        public Card Card { get; }
-        public IReadOnlyList<StarSystemId> Systems { get; }
-
-        public PlanetPlacement(Card card, IReadOnlyList<StarSystemId> systems)
-        {
-            Card = card;
-            Systems = systems;
         }
     }
 }

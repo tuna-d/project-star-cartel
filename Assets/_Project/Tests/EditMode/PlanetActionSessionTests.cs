@@ -8,8 +8,8 @@ using static StarCartel.Tests.TestGames;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// Spy Satellite, Planet Swap, System Invasion, add-ons, placing received Wildcard Planets and inspecting an
-    /// opponent's Table, through the <see cref="HotSeatSession"/>.
+    /// Spy Satellite, Planet Swap, System Invasion, add-ons, received Dual Planets and inspecting an opponent's Table,
+    /// through the <see cref="HotSeatSession"/>.
     /// </summary>
     public class PlanetActionSessionTests
     {
@@ -620,10 +620,10 @@ namespace StarCartel.Tests
             Assert.AreEqual(OrbitalColony, session.Screen.View.Tables[P0].Single().OrbitalColony.Definition);
         }
 
-        // --- placing received Wildcard Planets ---
+        // --- received Dual Planets ---
 
         [Test]
-        public void StealingADualPlanet_AsksWhichOfItsStarSystemsItGoesTo()
+        public void StealingADualPlanet_PutsItInTheStarSystemItWasIn_WithoutAskingTheThief()
         {
             var session = Ready(Nothing, new[] { PhoenixOrion }, Nothing, SpySatellite);
             var dual = OnTable(session, P1, PhoenixOrion);
@@ -633,122 +633,36 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);
-            Assert.AreEqual(DecisionPanel.Placement, screen.Panel);
-            Assert.AreSame(dual, screen.PlacingCard);
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, screen.SelectableSystems);
-            Assert.AreEqual("Choose a Star System for the Phoenix / Orion Dual Planet you received", screen.PanelText);
-            Assert.IsFalse(screen.CanConfirm);
-            Assert.IsFalse(screen.CanCancel);
-        }
-
-        [Test]
-        public void ChoosingTheStarSystem_ForAReceivedPlanet_AsksToConfirmThePlacement()
-        {
-            var session = Ready(Nothing, new[] { PhoenixOrion }, Nothing, SpySatellite);
-            Play(session, SpySatellite, "Steal a Planet");
-            ConfirmAndAccept(session);
-
-            session.SelectSystem(StarSystemId.Orion);
-
-            var screen = session.Screen;
-            Assert.IsNull(screen.PlacingCard);
+            Assert.AreEqual(DecisionPanel.None, screen.Panel);
             Assert.IsEmpty(screen.SelectableSystems);
-            Assert.AreEqual("Place the Phoenix / Orion Dual Planet in Orion", screen.PanelText);
-            Assert.IsTrue(screen.CanConfirm);
-            Assert.IsTrue(screen.CanCancel);
+            var group = screen.View.Tables[P0].Single();
+            Assert.AreEqual(StarSystemId.Phoenix, group.System);
+            CollectionAssert.AreEqual(new[] { dual }, group.Cards);
+            CollectionAssert.Contains(screen.MoveLog, "Player 1's new Phoenix / Orion Dual Planet joined Phoenix.");
         }
 
         [Test]
-        public void ConfirmingThePlacement_PutsTheReceivedPlanetThere()
+        public void GivingADualPlanetInAPlanetSwap_PassesTheScreenToNobody()
         {
-            var session = Ready(Nothing, new[] { PhoenixOrion }, Nothing, SpySatellite);
-            var dual = OnTable(session, P1, PhoenixOrion);
-            Play(session, SpySatellite, "Steal a Planet");
-            ConfirmAndAccept(session);
-            session.SelectSystem(StarSystemId.Orion);
-
-            session.Confirm();
-
-            Assert.IsNull(session.Screen.Rejection);
-            Assert.AreSame(dual, session.Screen.EventsToPlay.OfType<PlanetPlaced>().Single().Card);
-            session.PlaybackFinished();
-            var group = session.Screen.View.Tables[P0].Single();
-            Assert.AreEqual(StarSystemId.Orion, group.System);
-            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
-        }
-
-        [Test]
-        public void CancellingThePlacement_StartsItOver()
-        {
-            var session = Ready(Nothing, new[] { PhoenixOrion }, Nothing, SpySatellite);
-            Play(session, SpySatellite, "Steal a Planet");
-            ConfirmAndAccept(session);
-            session.SelectSystem(StarSystemId.Orion);
-
-            session.Cancel();
-
-            Assert.IsNotNull(session.Screen.PlacingCard);
-            Assert.IsFalse(session.Screen.CanConfirm);
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, session.Screen.SelectableSystems);
-        }
-
-        [Test]
-        public void SeveralReceivedPlanets_ArePlacedOneAfterAnother()
-        {
-            // P1 has nothing but two Wildcard Planets, so a Bounty takes both.
-            var session = Ready(Nothing, new[] { PhoenixOrion, CygnusLyra }, Nothing, Bounty);
-            var dual = OnTable(session, P1, PhoenixOrion);
-            var other = OnTable(session, P1, CygnusLyra);
-            Play(session, Bounty, "Charge a player 5 Cr");
-            session.SelectPlayer(P1);
-            ConfirmAndAccept(session);
-            session.ToggleCard(dual.InstanceId);
-            session.ToggleCard(other.InstanceId);
-            session.Confirm();
-            session.PlaybackFinished();
-
-            var screen = session.Screen;
-            Assert.AreSame(dual, screen.PlacingCard);
-            Assert.AreEqual("Choose a Star System for the Phoenix / Orion Dual Planet you received (1 of 2)", screen.PanelText);
-
-            session.SelectSystem(StarSystemId.Phoenix);
-            Assert.AreSame(other, session.Screen.PlacingCard);
-            Assert.AreEqual("Choose a Star System for the Cygnus / Lyra Dual Planet you received (2 of 2)", session.Screen.PanelText);
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Cygnus, StarSystemId.Lyra }, session.Screen.SelectableSystems);
-
-            session.SelectSystem(StarSystemId.Lyra);
-            Assert.AreEqual("Place the Phoenix / Orion Dual Planet in Phoenix and the Cygnus / Lyra Dual Planet in Lyra",
-                session.Screen.PanelText);
-            session.Confirm();
-            session.PlaybackFinished();
-
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Lyra },
-                session.Screen.View.Tables[P0].Select(g => g.System));
-        }
-
-        [Test]
-        public void AReceivedPlanet_IsPlacedByItsReceiver_AfterTheHandoffScreen()
-        {
-            var game = GameWhere(new[] { SpySatellite }, new[] { PhoenixOrion, RaiseShields }, Nothing);
+            // Two Human Players at one screen; P1 holds no Raise Shields, so they are never asked about the swap.
+            var game = GameWhere(new[] { PhoenixOrion, PlanetSwap }, new[] { Orion });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, PhoenixOrion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, PhoenixOrion).InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Orion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.Accepted(game, new EndTurn(P2));
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
-            var dual = TableCards(session, P1).Single();
-            Play(session, SpySatellite, "Steal a Planet");
+            Play(session, PlanetSwap, "Swap Planets");
+            Assert.IsNotNull(session.Screen.Confirmation);
+
             session.Confirm();
-            session.ConfirmHandoff();
-            session.PlaybackFinished();
-            session.AcceptAction();
-            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
-            Assert.AreEqual(P0, session.Screen.Viewer);
-
-            session.ConfirmHandoff();
             session.PlaybackFinished();
 
-            Assert.AreSame(dual, session.Screen.PlacingCard);
+            var screen = session.Screen;
+            Assert.IsFalse(screen.ShowsHandoffScreen);
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.None, screen.Panel);
+            Assert.AreEqual(StarSystemId.Orion, screen.View.Tables[P1].Single().System);
         }
     }
 }

@@ -41,7 +41,6 @@ namespace StarCartel.Tests
             CollectionAssert.IsEmpty(moves.Commands);
             Assert.IsNull(moves.Payment);
             Assert.IsNull(moves.Discard);
-            CollectionAssert.IsEmpty(moves.Placements);
         }
 
         // --- a turn ---
@@ -312,7 +311,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void LegalMoves_ForAPlacementAreTheStarSystemsEachReceivedPlanetFits()
+        public void LegalMoves_AfterStealingADualPlanet_AreTheThiefsTurn_WithMovingItToItsOtherStarSystem()
         {
             var game = GameWhere(new[] { SpySatellite }, new[] { PhoenixOrion });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -323,10 +322,10 @@ namespace StarCartel.Tests
 
             var moves = game.LegalMoves();
 
-            var placement = moves.Placements.Single();
-            Assert.AreSame(dual, placement.Card);
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, placement.Systems);
-            CollectionAssert.IsEmpty(moves.Commands);
+            Assert.AreEqual(P0, moves.Player);
+            CollectionAssert.Contains(moves.Commands.OfType<EndTurn>().Select(c => c.Player), P0);
+            var move = moves.Commands.OfType<MovePlanet>().Single(m => m.CardId == dual.InstanceId);
+            Assert.AreEqual(StarSystemId.Phoenix, move.System);
         }
 
         // --- the query agrees with Execute ---
@@ -346,8 +345,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Executes every legal move on its own copy of the game: each command, paying with every payable card, paying
-        /// with just enough, discarding the first cards, and each Star System for each received Planet. Returns the first
-        /// rejection, or null.
+        /// with just enough and discarding the first cards. Returns the first rejection, or null.
         /// </summary>
         private static string EveryLegalMoveIsAccepted(Game game)
         {
@@ -362,13 +360,6 @@ namespace StarCartel.Tests
             }
             if (moves.Discard != null)
                 answers.Add(new DiscardCards(player, moves.Discard.Cards.Take(moves.Discard.Count).Select(c => c.InstanceId).ToArray()));
-            foreach (var placement in moves.Placements)
-                foreach (var system in placement.Systems)
-                {
-                    var systems = moves.Placements.ToDictionary(p => p.Card.InstanceId, p => p.Systems[0]);
-                    systems[placement.Card.InstanceId] = system;
-                    answers.Add(new PlaceReceivedPlanets(player, systems));
-                }
 
             foreach (var answer in answers)
             {

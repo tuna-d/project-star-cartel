@@ -168,8 +168,8 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// <see cref="Payer"/> handed <see cref="Cards"/> to <see cref="Creditor"/>: cash to the Vault, Planets to the table,
-    /// Dual Planets to a <see cref="PlacementDecision"/>. Empty when the payer had nothing payable.
+    /// <see cref="Payer"/> handed <see cref="Cards"/> to <see cref="Creditor"/>: cash to the Vault, Planets to the table
+    /// (a Dual Planet to the Star System it was in, see <see cref="DualPlanetJoined"/>). Empty when the payer had nothing payable.
     /// </summary>
     public sealed class PaymentMade : GameEvent
     {
@@ -251,22 +251,27 @@ namespace StarCartel.GameCore
         }
     }
 
-    /// <summary><see cref="Player"/> received Wildcard Planets and must choose where they go; a <see cref="PlacementDecision"/> is now pending.</summary>
-    public sealed class PlacementRequired : GameEvent
+    /// <summary>
+    /// <see cref="Player"/> received the Dual Planet <see cref="Card"/>, as payment or through a Spy Satellite or Planet
+    /// Swap, and it joined <see cref="System"/>, the Star System it was in on its previous owner's table (ADR-0004).
+    /// </summary>
+    public sealed class DualPlanetJoined : GameEvent
     {
         public PlayerId Player { get; }
-        public IReadOnlyList<Card> Cards { get; }
+        public Card Card { get; }
+        public StarSystemId System { get; }
 
-        public PlacementRequired(PlayerId player, IReadOnlyList<Card> cards)
+        public DualPlanetJoined(PlayerId player, Card card, StarSystemId system)
         {
             Player = player;
-            Cards = cards;
+            Card = card;
+            System = system;
         }
     }
 
     /// <summary>
     /// <see cref="Player"/> took <see cref="Card"/> from <see cref="Victim"/>'s <see cref="System"/> with a Spy Satellite.
-    /// A Planet joins the thief's Star System at once; a Wildcard Planet waits for a <see cref="PlacementDecision"/>.
+    /// The Planet joins the same Star System on the thief's table.
     /// </summary>
     public sealed class PlanetStolen : GameEvent
     {
@@ -286,8 +291,8 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// <see cref="Player"/> traded <see cref="Given"/> from their <see cref="GivenFrom"/> for <see cref="Opponent"/>'s
-    /// <see cref="Taken"/> from their <see cref="TakenFrom"/> with a Planet Swap. Planets join their receiver's Star
-    /// System at once; Wildcard Planets wait for a <see cref="PlacementDecision"/>, the player's first.
+    /// <see cref="Taken"/> from their <see cref="TakenFrom"/> with a Planet Swap. Each Planet joins the same Star
+    /// System on its receiver's table.
     /// </summary>
     public sealed class PlanetsSwapped : GameEvent
     {
@@ -328,7 +333,7 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// A Planet was placed on a table, from the hand or as a received Wildcard Planet; a Rogue Planet laid unassigned has
+    /// A Planet was placed on a table from the hand; a Rogue Planet laid unassigned has
     /// no <see cref="System"/>.
     /// </summary>
     public sealed class PlanetPlaced : GameEvent

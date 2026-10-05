@@ -55,9 +55,8 @@ namespace StarCartel.Interaction
                     return $"{Name(accepted.Action.Player)}'s {CardName(accepted.Action.Card)} against {Name(accepted.Action.Target)} goes through.";
                 case ActionCancelled cancelled:
                     return $"{Name(cancelled.Action.Player)}'s {CardName(cancelled.Action.Card)} against {Name(cancelled.Action.Target)} was cancelled.";
-                case PlacementRequired placement:
-                    var planets = placement.Cards.Count == 1 ? "1 received Planet" : $"{placement.Cards.Count} received Planets";
-                    return $"{Name(placement.Player)} must choose a Star System for {planets}.";
+                case DualPlanetJoined received:
+                    return $"{Name(received.Player)}'s new {PlanetName(received.Card.Definition)} joined {System(received.System)}.";
                 case PlanetStolen stolen:
                     return $"{Name(stolen.Player)} stole {CardName(stolen.Card)} from {Name(stolen.Victim)}'s {System(stolen.System)}.";
                 case PlanetsSwapped swapped:

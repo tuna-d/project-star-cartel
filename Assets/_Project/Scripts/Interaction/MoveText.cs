@@ -47,8 +47,6 @@ namespace StarCartel.Interaction
                     return "raise shields";
                 case DeclineShields _:
                     return "raise no shields";
-                case PlaceReceivedPlanets placement:
-                    return $"place {Notifications.Phrases(placement.Systems.Select(p => $"{Card(p.Key)} in {System(p.Value)}"))}";
                 case PlacePlanet place when place.System == null:
                     return $"place {Card(place.CardId)} unassigned";
                 case PlacePlanet place:
@@ -68,12 +66,10 @@ namespace StarCartel.Interaction
         /// <summary>The card with instance id <paramref name="id"/> wherever <paramref name="view"/> shows it, or null.</summary>
         private static Card CardIn(PlayerView view, int id)
         {
-            var received = (view.PendingDecision as PlacementDecision)?.Cards ?? Enumerable.Empty<Card>();
             return view.Hand
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(vault => vault))
-                .Concat(received)
                 .FirstOrDefault(c => c.InstanceId == id);
         }
 

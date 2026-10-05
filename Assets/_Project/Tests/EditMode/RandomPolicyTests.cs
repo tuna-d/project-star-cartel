@@ -91,17 +91,6 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, game.ActivePlayer);
         }
 
-        [Test]
-        public void Decide_PlacesReceivedWildcardPlanetsWhereTheGameAccepts()
-        {
-            var game = GameWhereP0MustPlaceAStolenDualPlanet(out var dual);
-            Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
-
-            GameAssert.Accepted(game, Decide(Policy(), game).Command);
-
-            Assert.AreSame(dual, game.ViewFor(P0).Tables[P0].Single().Cards.Single());
-        }
-
         [TestCase(11UL)]
         [TestCase(12UL)]
         public void Decide_IsTheSameForTheSameSeed(ulong seed)
