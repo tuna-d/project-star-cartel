@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -7,77 +6,97 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The last entries of the Move Log beside the piles, oldest at the top and the newest highlighted at the bottom.
-    /// The screen sets them from the <see cref="Interaction.ScreenModel.RecentMoves"/>; while events play, each event's
-    /// line joins at the bottom as it plays, fading in, and the header says which key speeds them up instead of offering
-    /// the whole log. Clicking it asks to open the whole Move Log. Built by Star Cartel → Build Game Scene.
+    /// Every entry the viewer may see, oldest first. Follows new entries only while at the bottom.
+    /// Built by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class MoveLogView : MonoBehaviour
     {
+        private const float LineHeight = 30f;
         private const float FadeDuration = 0.15f;
 
-        [Tooltip("The entry lines, top to bottom: the newest entry is on the last.")]
-        [SerializeField] private TMP_Text[] lines;
+        [SerializeField] private ScrollRect scroll;
         [SerializeField] private TMP_Text hint;
-        [SerializeField] private Button openButton;
         [SerializeField] private TMP_FontAsset newestFont;
         [SerializeField] private TMP_FontAsset olderFont;
 
         private readonly List<string> _entries = new List<string>();
-        private string _speedUpKey;
+        private readonly List<TMP_Text> _lines = new List<TMP_Text>();
         private float _fade = 1f;
 
-        /// <summary>The player asks to see the whole Move Log.</summary>
-        public event Action Opened;
-
-        private void Awake() => openButton.onClick.AddListener(() => Opened?.Invoke());
-
-        /// <summary>Shows <paramref name="entries"/>, the newest last, at once.</summary>
+        /// <summary>Reconciles the played history without moving a viewer who has scrolled back.</summary>
         public void Show(IReadOnlyList<string> entries)
         {
-            _entries.Clear();
-            _entries.AddRange(entries);
+            var prefix = entries.Count >= _entries.Count;
+            for (var i = 0; prefix && i < _entries.Count; i++) prefix = entries[i] == _entries[i];
+            if (prefix && entries.Count == _entries.Count) return;
+            var follow = AtBottom;
+            if (!prefix)
+            {
+                Ui.Clear(scroll.content);
+                _entries.Clear();
+                _lines.Clear();
+                scroll.StopMovement();
+                follow = true;
+            }
+            for (var i = _entries.Count; i < entries.Count; i++) Append(entries[i]);
             _fade = 1f;
-            Draw();
+            Layout(follow);
         }
 
-        /// <summary>Adds <paramref name="entry"/> as the newest, fading in, and drops the oldest past the lines there are.</summary>
+        /// <summary>Adds the next played event, fading it in and following it if the viewer is at the bottom.</summary>
         public void Add(string entry)
         {
-            _entries.Add(entry);
+            var follow = AtBottom;
+            Append(entry);
             _fade = 0f;
-            Draw();
+            Layout(follow);
         }
 
-        /// <summary>Shows the hint for the speed-up key, <paramref name="key"/>, in the header; null offers the whole log again.</summary>
-        public void ShowHint(string key)
-        {
-            _speedUpKey = string.IsNullOrEmpty(key) ? null : key.ToUpperInvariant();
-            hint.text = _speedUpKey == null ? "SEE ALL" : $"{_speedUpKey}: FASTER";
-        }
+        /// <summary>Names the speed-up key during playback; otherwise the hint is empty.</summary>
+        public void ShowHint(string key) =>
+            hint.text = string.IsNullOrEmpty(key) ? "" : $"{key.ToUpperInvariant()}: FASTER";
 
-        private void Draw()
+        private bool AtBottom => scroll.content.anchoredPosition.y >=
+            Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height) - 0.5f;
+
+        private void Append(string entry)
         {
-            var first = Mathf.Max(0, _entries.Count - lines.Length);
-            var shown = _entries.Count - first;
-            for (var i = 0; i < lines.Length; i++)
+            if (_lines.Count > 0)
             {
-                // The entries fill the lines from the bottom, so the newest is always on the last line.
-                var entry = i - (lines.Length - shown);
-                var line = lines[i];
-                line.text = entry >= 0 ? _entries[first + entry] : "";
-                var newest = i == lines.Length - 1;
-                line.font = newest ? newestFont : olderFont;
-                line.color = newest ? CardPalette.Text : CardPalette.TextMuted;
+                var older = _lines[_lines.Count - 1];
+                older.font = olderFont;
+                older.color = CardPalette.TextMuted;
+                older.alpha = 1f;
             }
-            lines[lines.Length - 1].alpha = _fade;
+            _entries.Add(entry);
+            var line = Ui.Text("Entry", scroll.content, newestFont, 19f, CardPalette.Text,
+                TextAlignmentOptions.Left, entry);
+            var rect = line.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+            rect.offsetMin = new Vector2(0f, -_entries.Count * LineHeight);
+            rect.offsetMax = new Vector2(0f, -(_entries.Count - 1) * LineHeight);
+            _lines.Add(line);
+        }
+
+        private void Layout(bool follow)
+        {
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                Mathf.Max(scroll.viewport.rect.height, _entries.Count * LineHeight));
+            if (follow)
+            {
+                scroll.StopMovement();
+                scroll.content.anchoredPosition = new Vector2(0f,
+                    Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height));
+            }
+            if (_lines.Count > 0) _lines[_lines.Count - 1].alpha = _fade;
         }
 
         private void Update()
         {
-            if (_fade >= 1f) return;
+            if (_fade >= 1f || _lines.Count == 0) return;
             _fade = Mathf.Min(1f, _fade + Time.deltaTime / FadeDuration);
-            lines[lines.Length - 1].alpha = _fade;
+            _lines[_lines.Count - 1].alpha = _fade;
         }
     }
 }
