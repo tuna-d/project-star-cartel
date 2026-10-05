@@ -194,5 +194,59 @@ namespace StarCartel.Tests
 
             Assert.IsFalse(session.Screen.MoveLogOpen);
         }
+
+        /// <summary>A two-player session of a Human Player against an AI Player, with a decision waiting on the AI Player.</summary>
+        private static HotSeatSession WaitingOnTheAIPlayer()
+        {
+            var session = HotSeatSession.Start(2, 7UL, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.WaitingOnAI);
+            return session;
+        }
+
+        [Test]
+        public void TheMoveLog_OpensWhileAnAIPlayerDecides_AndClosesAgain()
+        {
+            var session = WaitingOnTheAIPlayer();
+
+            session.OpenMoveLog();
+
+            Assert.IsTrue(session.Screen.MoveLogOpen);
+            Assert.IsTrue(session.Screen.CanCancel);
+
+            session.Cancel();
+
+            Assert.IsFalse(session.Screen.MoveLogOpen);
+        }
+
+        [Test]
+        public void TheMoveLog_StaysOpenWhileTheAIPlayerActs_AndClosesOnceADecisionWaitsOnTheViewer()
+        {
+            var session = WaitingOnTheAIPlayer();
+            session.OpenMoveLog();
+
+            for (var step = 0; step < 100 && session.Screen.WaitingOnAI == P1; step++)
+            {
+                Assert.IsTrue(session.Screen.MoveLogOpen, "The Move Log stays open while the AI Player acts.");
+                session.StepAI();
+                session.PlaybackFinished();
+            }
+
+            Assert.IsNull(session.Screen.WaitingOnAI);
+            Assert.IsFalse(session.Screen.MoveLogOpen, "It closes so it does not hide the viewer's own decision.");
+        }
+
+        [Test]
+        public void TheMoveLog_CannotBeOpenedWhileEventsPlay()
+        {
+            var session = HotSeatSession.Start(2, 7UL, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+
+            session.OpenMoveLog();
+
+            Assert.IsNotEmpty(session.Screen.EventsToPlay);
+            Assert.IsFalse(session.Screen.MoveLogOpen);
+        }
     }
 }
