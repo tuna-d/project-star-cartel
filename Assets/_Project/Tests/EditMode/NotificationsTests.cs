@@ -53,6 +53,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void AReceivedDualPlanet_NamesTheStarSystemItJoined()
+        {
+            Assert.AreEqual("Ada's new Phoenix / Orion Dual Planet joined Orion.",
+                Describe(new DualPlanetJoined(P0, C(PhoenixOrion), StarSystemId.Orion)));
+        }
+
+        [Test]
         public void PlanetMoves_NameBothStarSystems_OrUnassigned()
         {
             Assert.AreEqual("Ada moved a Phoenix / Orion Dual Planet from Phoenix to Orion.",
@@ -136,8 +143,6 @@ namespace StarCartel.Tests
                 Describe(new PlanetsSwapped(P0, P2, C(Lyra), StarSystemId.Lyra, C(Draco), StarSystemId.Draco)));
             Assert.AreEqual("Ada invaded Grace's Complete System Lyra.",
                 Describe(new SystemInvaded(P0, P1, new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) }))));
-            Assert.AreEqual("Ada must choose a Star System for 1 received Planet.", Describe(new PlacementRequired(P0, new[] { C(Rogue) })));
-            Assert.AreEqual("Ada must choose a Star System for 2 received Planets.", Describe(new PlacementRequired(P0, new[] { C(Rogue), C(PhoenixOrion) })));
         }
 
         [Test]

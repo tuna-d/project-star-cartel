@@ -14,7 +14,7 @@ namespace StarCartel.AI
     {
         /// <summary>
         /// The command to answer <paramref name="moves"/> with: one of its <see cref="LegalMoves.Commands"/>, or for a
-        /// payment, a discard or a placement one built from the cards and the amount, count or Star Systems it allows.
+        /// payment or a discard one built from the cards and the amount or count it allows.
         /// Null when there is no move, once the game is over.
         /// </summary>
         /// <param name="view">The Player View of <see cref="LegalMoves.Player"/>.</param>

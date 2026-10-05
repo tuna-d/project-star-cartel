@@ -27,7 +27,7 @@ A card that belongs to exactly one Star System.
 _Avoid_: Property
 
 **Dual Planet**:
-A wildcard Planet that can be placed in either of the two Star Systems printed on it.
+A wildcard Planet that can be placed in either of the two Star Systems printed on it. When it changes hands (payment, Spy Satellite, Planet Swap) it stays in the Star System it was in; nobody chooses again, and its new owner may move it later like any Wildcard Planet.
 _Avoid_: Multi-System Colony, two-color wild
 
 **Rogue Planet**:
@@ -135,7 +135,7 @@ _Avoid_: Draw (that is drawing cards), stalemate
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets, received Wildcard Planets waiting to be placed). Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
 
 **Determinization**:

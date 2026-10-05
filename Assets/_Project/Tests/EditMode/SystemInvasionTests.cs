@@ -115,7 +115,7 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
 
-            CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
+            CollectionAssert.IsEmpty(events.OfType<DualPlanetJoined>());
             Assert.IsNull(game.PendingDecision);
             var taken = Groups(game, P0).Single();
             Assert.AreEqual(StarSystemId.Phoenix, taken.System);

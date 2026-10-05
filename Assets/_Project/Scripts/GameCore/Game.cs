@@ -21,9 +21,6 @@ namespace StarCartel.GameCore
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
 
-        /// <summary>Wildcard Planets that changed hands and still need their receiver to choose a Star System, in the order to ask.</summary>
-        private readonly List<ReceivedPlanet> _planetsToPlace = new List<ReceivedPlanet>();
-
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
@@ -155,7 +152,6 @@ namespace StarCartel.GameCore
                 case PlayRaiseShields raise: return ExecutePlayRaiseShields(raise);
                 case DeclineShields decline: return ExecuteDeclineShields(decline);
                 case PayDebt pay: return ExecutePayDebt(pay);
-                case PlaceReceivedPlanets place: return ExecutePlaceReceivedPlanets(place);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
             }
         }
@@ -178,8 +174,7 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, unassignedRoguePlanets, vaults,
-                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(),
-                _planetsToPlace.ToArray(), Outcome);
+                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(), Outcome);
         }
 
         /// <summary>
@@ -197,9 +192,6 @@ namespace StarCartel.GameCore
                     return GameCore.LegalMoves.OfDiscard(player, new DiscardChoice(_hands[player.Index].ToArray(), discard.Count));
                 case PaymentDecision payment:
                     return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount));
-                case PlacementDecision placement:
-                    return GameCore.LegalMoves.OfPlacements(player,
-                        placement.Cards.Select(c => new PlanetPlacement(c, SystemsFor(c.Definition).ToArray())).ToArray());
                 case ShieldDecision shield:
                     // On their own turn a Raise Shields uses one of the player's plays.
                     var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
@@ -362,7 +354,6 @@ namespace StarCartel.GameCore
             _discardPile.AddRange(original._discardPile);
             _playsThisTurn = original._playsThisTurn;
             foreach (var action in original._actionsToResolve) _actionsToResolve.Enqueue(action);
-            _planetsToPlace.AddRange(original._planetsToPlace);
             ActivePlayer = original.ActivePlayer;
             PendingDecision = original.PendingDecision;
             Outcome = original.Outcome;
@@ -388,7 +379,6 @@ namespace StarCartel.GameCore
             _discardPile.AddRange(view.DiscardPile);
             _playsThisTurn = view.PlaysThisTurn;
             foreach (var action in view.ActionsToResolve) _actionsToResolve.Enqueue(action);
-            _planetsToPlace.AddRange(view.PlanetsToPlace);
             ActivePlayer = view.ActivePlayer;
             PendingDecision = view.PendingDecision;
             Outcome = view.Outcome;
@@ -397,7 +387,7 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons and
-        /// Unassigned Rogue Planets included) and received Wildcard Planets waiting for a Star System. For the simulation test's card accounting.
+        /// Unassigned Rogue Planets included). For the simulation test's card accounting.
         /// </summary>
         internal IEnumerable<(string Zone, Card Card)> CardLocations()
         {
@@ -410,9 +400,6 @@ namespace StarCartel.GameCore
             }
             foreach (var card in _drawPile) yield return ("draw pile", card);
             foreach (var card in _discardPile) yield return ("discard pile", card);
-            if (PendingDecision is PlacementDecision placement)
-                foreach (var card in placement.Cards) yield return ($"{placement.Player} placement", card);
-            foreach (var received in _planetsToPlace) yield return ($"{received.Receiver} placement queue", received.Card);
         }
 
         private static void ValidatePlayerCount(int playerCount)
@@ -669,40 +656,15 @@ namespace StarCartel.GameCore
             foreach (var card in chosen.OrderBy(TableRemovalOrder))
                 if (!_vaults[command.Player.Index].Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
 
+            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            events.AddRange(addOnsMoved);
             foreach (var card in chosen)
             {
-                if (card.Definition.IsPlanet) HandOver(decision.Creditor, card, systemsLeft[card]);
+                if (card.Definition.IsPlanet) HandOver(decision.Creditor, card, systemsLeft[card], events);
                 else _vaults[decision.Creditor.Index].Add(card);
             }
 
             PendingDecision = null;
-            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
-            events.AddRange(addOnsMoved);
-            ContinueResolving(events);
-            return GameResult.Accept(events);
-        }
-
-        private GameResult ExecutePlaceReceivedPlanets(PlaceReceivedPlanets command)
-        {
-            if (!(PendingDecision is PlacementDecision decision)) return GameResult.Reject("No placement is pending.");
-            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
-            if (command.Systems == null || command.Systems.Count != decision.Cards.Count)
-                return GameResult.Reject("Choose a Star System for each received Planet, and only for them.");
-            foreach (var card in decision.Cards)
-            {
-                if (!command.Systems.TryGetValue(card.InstanceId, out var system))
-                    return GameResult.Reject($"Choose a Star System for {card}.");
-                if (!card.Definition.FitsIn(system)) return GameResult.Reject($"{card} does not belong to {system}.");
-            }
-
-            PendingDecision = null;
-            var events = new List<GameEvent>();
-            foreach (var card in decision.Cards)
-            {
-                var system = command.Systems[card.InstanceId];
-                _tables[command.Player.Index].Place(card, system);
-                events.Add(new PlanetPlaced(command.Player, card, system));
-            }
             ContinueResolving(events);
             return GameResult.Accept(events);
         }
@@ -821,7 +783,7 @@ namespace StarCartel.GameCore
                     var from = _tables[target.Index].SystemOf(action.Planet);
                     events.Add(new PlanetStolen(action.Player, target, action.Planet, from));
                     RemoveFromTable(target, action.Planet, events);
-                    HandOver(action.Player, action.Planet, from);
+                    HandOver(action.Player, action.Planet, from, events);
                     break;
                 }
                 case ActionType.PlanetSwap:
@@ -831,8 +793,8 @@ namespace StarCartel.GameCore
                     events.Add(new PlanetsSwapped(action.Player, target, action.GivenPlanet, givenFrom, action.Planet, takenFrom));
                     RemoveFromTable(action.Player, action.GivenPlanet, events);
                     RemoveFromTable(target, action.Planet, events);
-                    HandOver(action.Player, action.Planet, takenFrom);
-                    HandOver(target, action.GivenPlanet, givenFrom);
+                    HandOver(action.Player, action.Planet, takenFrom, events);
+                    HandOver(target, action.GivenPlanet, givenFrom, events);
                     break;
                 }
                 case ActionType.SystemInvasion:
@@ -899,37 +861,22 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Gives a Planet that left another table to <paramref name="receiver"/>: a Planet joins its Star System at once,
-        /// a Wildcard Planet waits for the receiver to choose one (see <see cref="ContinueResolving"/>).
+        /// Gives a Planet that left another table to <paramref name="receiver"/>: it joins the Star System it was in,
+        /// <paramref name="from"/>, without anyone choosing (ADR-0004), starting a new Planet Group when the receiver's is
+        /// complete. A Dual Planet's new owner may move it later, using a play.
         /// </summary>
-        private void HandOver(PlayerId receiver, Card planet, StarSystemId from)
+        private void HandOver(PlayerId receiver, Card planet, StarSystemId from, List<GameEvent> events)
         {
-            if (planet.Definition.IsWildcardPlanet) _planetsToPlace.Add(new ReceivedPlanet(receiver, planet, from));
-            else _tables[receiver.Index].Place(planet, planet.Definition.Systems[0]);
+            _tables[receiver.Index].Place(planet, from);
+            if (planet.Definition.Kind == CardKind.DualPlanet) events.Add(new DualPlanetJoined(receiver, planet, from));
         }
 
         /// <summary>
-        /// Carries on resolving the card being played: opens a <see cref="PlacementDecision"/> for the next player who
-        /// received Wildcard Planets, otherwise a <see cref="ShieldDecision"/> for the action's next target. Once someone
-        /// has won, nobody is left to ask, so received Wildcard Planets stay in the Star System they came from, the
-        /// remaining targets are spared and the game ends with no decision open.
+        /// Carries on resolving the card being played: opens a <see cref="ShieldDecision"/> for the action's next target.
+        /// Once someone has won, the remaining targets are spared and the game ends with no decision open.
         /// </summary>
         private void ContinueResolving(List<GameEvent> events)
         {
-            if (_planetsToPlace.Count > 0 && AnyoneHasWon())
-            {
-                foreach (var received in _planetsToPlace) _tables[received.Receiver.Index].Place(received.Card, received.From);
-                _planetsToPlace.Clear();
-            }
-            if (_planetsToPlace.Count > 0)
-            {
-                var receiver = _planetsToPlace[0].Receiver;
-                var cards = _planetsToPlace.Where(p => p.Receiver == receiver).Select(p => p.Card).ToArray();
-                _planetsToPlace.RemoveAll(p => p.Receiver == receiver);
-                PendingDecision = new PlacementDecision(receiver, cards);
-                events.Add(new PlacementRequired(receiver, cards));
-                return;
-            }
             if (AnyoneHasWon()) _actionsToResolve.Clear();
             if (_actionsToResolve.Count == 0) return;
 

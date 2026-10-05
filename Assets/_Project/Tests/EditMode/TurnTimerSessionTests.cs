@@ -202,41 +202,6 @@ namespace StarCartel.Tests
             Assert.IsNull(session.Screen.TurnTimeLeft);
         }
 
-        // --- received Wildcard Planets ---
-
-        [Test]
-        public void ReceivedWildcardPlanets_ArePlacedInTheirFirstStarSystem_WhenTheTimeRunsOut()
-        {
-            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(GameWhere, out var given, out var taken);
-            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: Minute);
-            Assert.AreEqual(P0, session.Screen.Viewer);
-            Assert.AreEqual(DecisionPanel.Placement, session.Screen.Panel);
-
-            // P0's turn runs out while they place: the Planet goes into the first Star System offered, then the turn ends.
-            var first = session.Screen.SelectableSystems.First();
-            session.TimePassed(Minute);
-            Assert.IsNull(session.Screen.Rejection);
-            Assert.AreEqual(first, PlacedIn(game, P0, taken));
-            session.PlaybackFinished();
-
-            // P1 places on P0's turn, in half the time.
-            Assert.AreEqual(P1, session.Screen.Viewer);
-            Assert.AreEqual(DecisionPanel.Placement, session.Screen.Panel);
-            Assert.AreEqual(Minute / 2, session.Screen.TurnTimeLeft);
-            first = session.Screen.SelectableSystems.First();
-            session.TimePassed(Minute / 2);
-            Assert.AreEqual(first, PlacedIn(game, P1, given));
-            session.PlaybackFinished();
-
-            Assert.AreEqual(P0, session.Screen.Viewer);
-            Assert.AreEqual(0, session.Screen.TurnTimeLeft);
-            session.TimePassed(0.1f);
-            Assert.AreEqual(P0, session.Screen.EventsToPlay.OfType<TurnEnded>().Single().Player);
-        }
-
-        private static StarSystemId PlacedIn(Game game, PlayerId owner, Card planet) =>
-            game.ViewFor(owner).Tables[owner].Single(g => g.Cards.Any(c => c.InstanceId == planet.InstanceId)).System;
-
         // --- AI Players, the Handoff Screen ---
 
         [Test]

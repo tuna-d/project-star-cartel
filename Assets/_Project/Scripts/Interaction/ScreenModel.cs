@@ -12,7 +12,6 @@ namespace StarCartel.Interaction
         Discard,
         Payment,
         Shields,
-        Placement,
     }
 
     /// <summary>How fast the screen plays <see cref="ScreenModel.EventsToPlay"/>.</summary>
@@ -85,8 +84,7 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PlayOption> PlayOptions { get; }
 
         /// <summary>
-        /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
-        /// is being chosen.
+        /// The Star Systems to choose from for the play being made; empty unless one is being chosen.
         /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
 
@@ -107,8 +105,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
-        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr", "Player 2 raised shields against your
-        /// Bounty" or "Choose a Star System for the Phoenix / Orion Dual Planet you received"; null without a panel.
+        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr" or "Player 2 raised shields against
+        /// your Bounty"; null without a panel.
         /// </summary>
         public string PanelText { get; }
 
@@ -142,19 +140,12 @@ namespace StarCartel.Interaction
         /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
         public PlayerId? InspectedPlayer { get; }
 
-        /// <summary>
-        /// The received Wildcard Planet whose Star System is being chosen, among <see cref="SelectableSystems"/>, in the
-        /// placement panel; null once each has one, when the placement waits to be confirmed, or without a placement.
-        /// </summary>
-        public Card PlacingCard { get; }
-
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
-        /// cards is chosen, "Pay" once the chosen cards are a payment GameCore accepts, or "Place" once every received
-        /// Planet has a Star System.
+        /// cards is chosen, or "Pay" once the chosen cards are a payment GameCore accepts.
         /// </summary>
         public bool CanConfirm { get; }
 
@@ -174,9 +165,8 @@ namespace StarCartel.Interaction
         public ShieldPrompt ShieldPrompt { get; }
 
         /// <summary>
-        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
-        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table, the discard pile
-        /// or the Move Log.
+        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or else closes
+        /// the <see cref="InspectedPlayer"/>'s Table, the discard pile or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
@@ -290,7 +280,6 @@ namespace StarCartel.Interaction
             IReadOnlyList<string> moveLog,
             IReadOnlyList<string> recentMoves,
             bool moveLogOpen,
-            Card placingCard,
             bool canEndTurn,
             bool canConfirm,
             bool canAcceptAction,
@@ -336,7 +325,6 @@ namespace StarCartel.Interaction
             MoveLog = moveLog;
             RecentMoves = recentMoves;
             MoveLogOpen = moveLogOpen;
-            PlacingCard = placingCard;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;

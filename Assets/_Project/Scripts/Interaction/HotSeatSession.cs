@@ -40,15 +40,15 @@ namespace StarCartel.Interaction
     /// cards to pay with straight away, beside a Raise Shields button; otherwise the Shields Window lets the action
     /// through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
     /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
-    /// the cards to pay with, and a player who received Wildcard Planets chooses a Star System for each. The events of each accepted command join a queue the
+    /// the cards to pay with. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
     /// reports it has played them all. Each player arranges their own hand by moving its cards, and the order lasts the
     /// whole game: cards that leave drop out and new ones join on the right.
     /// </para>
     /// <para>
     /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard
-    /// and a payment or placement on another player's turn each having their own time; when it runs out the session
-    /// answers for them. AI Players have no Turn Timer.
+    /// and a payment on another player's turn each having their own time; when it runs out the session answers for
+    /// them. AI Players have no Turn Timer.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -144,9 +144,6 @@ namespace StarCartel.Interaction
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
-
-        /// <summary>The Star System chosen so far for each received Wildcard Planet, by instance id.</summary>
-        private readonly Dictionary<int, StarSystemId> _chosenSystems = new Dictionary<int, StarSystemId>();
 
         /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
@@ -366,21 +363,8 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>
-        /// The player picks one of <see cref="ScreenModel.SelectableSystems"/> for the play being made, or for the
-        /// <see cref="ScreenModel.PlacingCard"/>. Ignored otherwise.
-        /// </summary>
-        public void SelectSystem(StarSystemId system)
-        {
-            if (Placing is PlanetPlacement placing)
-            {
-                if (!placing.Systems.Contains(system)) return;
-                _chosenSystems[placing.Card.InstanceId] = system;
-                Refresh();
-                return;
-            }
-            SelectTarget(_targets.FirstOrDefault(t => t.System == system));
-        }
+        /// <summary>The player picks one of <see cref="ScreenModel.SelectableSystems"/> for the play being made. Ignored otherwise.</summary>
+        public void SelectSystem(StarSystemId system) => SelectTarget(_targets.FirstOrDefault(t => t.System == system));
 
         /// <summary>The player picks one of <see cref="ScreenModel.SelectablePlayers"/> as the target of the play being made. Ignored otherwise.</summary>
         public void SelectPlayer(PlayerId player) => SelectTarget(_targets.FirstOrDefault(t => t.Player == player));
@@ -400,8 +384,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player confirms the play waiting for it, the discard once the right cards are chosen, or the payment once
-        /// the chosen cards are enough (letting the demand through first, when it is still to be answered), or the
-        /// placement once every received Planet has a Star System. Ignored unless <see cref="ScreenModel.CanConfirm"/>.
+        /// the chosen cards are enough (letting the demand through first, when it is still to be answered). Ignored
+        /// unless <see cref="ScreenModel.CanConfirm"/>.
         /// </summary>
         public void Confirm()
         {
@@ -411,7 +395,6 @@ namespace StarCartel.Interaction
             else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
             else if (_moves.PaymentOnDecline != null)
                 Submit(new DeclineShields(Screen.Viewer), new PayDebt(Screen.Viewer, _chosen.ToArray()));
-            else Submit(new PlaceReceivedPlanets(Screen.Viewer, new Dictionary<int, StarSystemId>(_chosenSystems)));
         }
 
         /// <summary>
@@ -434,9 +417,8 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player abandons the play in progress, and nothing is played; or starts choosing Star Systems for the
-        /// received Planets over; or else closes the inspected Table, the discard pile or the Move Log. Ignored unless
-        /// <see cref="ScreenModel.CanCancel"/>.
+        /// The player abandons the play in progress, and nothing is played; or else closes the inspected Table, the
+        /// discard pile or the Move Log. Ignored unless <see cref="ScreenModel.CanCancel"/>.
         /// </summary>
         public void Cancel()
         {
@@ -446,7 +428,6 @@ namespace StarCartel.Interaction
                 if (_inspectedByPlay) _inspected = null;
                 ClearPlay();
             }
-            else if (_chosenSystems.Count > 0) _chosenSystems.Clear();
             else CloseInspected();
             Refresh();
         }
@@ -631,10 +612,9 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The Turn Timer ran out for the Human Player a decision waits on: what they are asked is answered for them. A
         /// discard drops the rightmost cards of their hand order, a payment is the cheapest that covers the debt (letting
-        /// the demand through first, when it is still to be answered), received Wildcard Planets go into the first Star
-        /// System each can (unless one was chosen), a question to restore their own action is declined, and otherwise
-        /// their turn ends. A turn whose time has run out goes on being answered so, once each answer has played, until
-        /// it ends.
+        /// the demand through first, when it is still to be answered), a question to restore their own action is
+        /// declined, and otherwise their turn ends. A turn whose time has run out goes on being answered so, once each
+        /// answer has played, until it ends.
         /// </summary>
         private void TimeRanOut()
         {
@@ -644,9 +624,6 @@ namespace StarCartel.Interaction
             else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, Ids(payment.Cheapest())));
             else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
                 Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
-            else if (_moves.Placements.Count > 0)
-                Submit(new PlaceReceivedPlanets(player, _moves.Placements.ToDictionary(p => p.Card.InstanceId,
-                    p => _chosenSystems.TryGetValue(p.Card.InstanceId, out var chosen) ? chosen : p.Systems[0])));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else Submit(new EndTurn(player));
         }
@@ -656,8 +633,8 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when the
         /// Turn Timer is off, the game is hidden or over, or the decision waits on an AI Player. The active player's turn
-        /// has the whole Turn Timer, and so has a discard of its own; a payment or a placement on another player's turn
-        /// has half of it. A Shields Window has its own time instead.
+        /// has the whole Turn Timer, and so has a discard of its own; a payment on another player's turn has half of it.
+        /// A Shields Window has its own time instead.
         /// </summary>
         private (float Limit, bool Turn)? Timed(bool hidden)
         {
@@ -704,7 +681,6 @@ namespace StarCartel.Interaction
             if (events.Count > 0)
             {
                 _chosen.Clear();
-                _chosenSystems.Clear();
                 _shieldsWindowTime = 0f;
                 _decisionTime = 0f;
                 if (events.OfType<TurnStarted>().Any()) _turnTime = 0f;
@@ -1109,15 +1085,12 @@ namespace StarCartel.Interaction
             var shieldsWindow = ShieldsWindowOpen;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
-            var placing = Placing;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
-                || (payment != null && payment.Accepts(ChosenCards))
-                || (_moves != null && _moves.Placements.Count > 0 && placing == null);
+                || (payment != null && payment.Accepts(ChosenCards));
             var choosing = _step == Step.ChoosingTarget;
             var targetCards = TargetCards;
-            var systems = placing != null ? placing.Systems
-                : choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
+            var systems = choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
             var moveLog = PlayedMoveLog(viewer, hidden);
@@ -1144,13 +1117,12 @@ namespace StarCartel.Interaction
                 moveLog,
                 moveLog.Skip(Math.Max(0, moveLog.Count - RecentMoveCount)).ToArray(),
                 !hidden && _moveLogOpen,
-                placing?.Card,
                 canEndTurn,
                 canConfirm,
                 shieldsWindow,
                 canRaiseShields,
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
-                _step != Step.Idle || _chosenSystems.Count > 0 || (!hidden && Inspecting),
+                _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
                     : Prompt(view),
@@ -1256,9 +1228,6 @@ namespace StarCartel.Interaction
         /// <summary>The cards chosen in the open discard or payment panel.</summary>
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
 
-        /// <summary>The received Wildcard Planet waiting for its Star System to be chosen; null once each has one, or without a placement.</summary>
-        private PlanetPlacement Placing => _moves?.Placements.FirstOrDefault(p => !_chosenSystems.ContainsKey(p.Card.InstanceId));
-
         /// <summary>What clicking one of the highlighted cards chooses, for the play being made.</summary>
         private string TargetText(PlayerView view)
         {
@@ -1273,19 +1242,6 @@ namespace StarCartel.Interaction
         /// <summary>What the open decision panel asks for, with the progress so far; null without a panel it describes.</summary>
         private string PanelText(PlayerView view)
         {
-            if (_moves?.Placements.Count > 0)
-            {
-                var placements = _moves.Placements;
-                if (Placing is PlanetPlacement placing)
-                {
-                    var progress = placements.Count > 1 ? $" ({_chosenSystems.Count + 1} of {placements.Count})" : "";
-                    return $"Choose a Star System for the {Notifications.PlanetName(placing.Card.Definition)} you received{progress}";
-                }
-                var each = placements.Select(p =>
-                    $"the {Notifications.PlanetName(p.Card.Definition)} in {StarSystems.Get(_chosenSystems[p.Card.InstanceId]).Name}").ToList();
-                return $"Place {string.Join(", ", each.Take(each.Count - 1))}{(each.Count > 1 ? " and " : "")}{each[each.Count - 1]}";
-            }
-
             if (_moves?.Discard is DiscardChoice discard)
                 return $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})";
 
@@ -1384,7 +1340,6 @@ namespace StarCartel.Interaction
                 case PaymentDecision _: return DecisionPanel.Payment;
                 case ShieldDecision _ when moves?.PaymentOnDecline != null: return DecisionPanel.Payment;
                 case ShieldDecision _: return DecisionPanel.Shields;
-                case PlacementDecision _: return DecisionPanel.Placement;
                 default: return DecisionPanel.None;
             }
         }

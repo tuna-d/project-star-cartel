@@ -54,7 +54,6 @@ namespace StarCartel.Interaction
                 case DecisionPanel.Discard: return Choose(session, screen, overchoose: false);
                 case DecisionPanel.Payment: return Choose(session, screen, overchoose: true);
                 case DecisionPanel.Shields: return AnswerShields(session, screen);
-                case DecisionPanel.Placement: return Place(session, screen);
                 default: return TakeTurn(session, screen);
             }
         }
@@ -86,15 +85,6 @@ namespace StarCartel.Interaction
         {
             if (screen.CanRaiseShields && (!screen.CanAcceptAction || _random.NextInt(RaiseShieldsOneIn) == 0)) session.RaiseShields();
             else if (screen.CanAcceptAction) session.AcceptAction();
-            else return false;
-            return true;
-        }
-
-        /// <summary>Chooses a Star System for each received Planet in turn, then confirms.</summary>
-        private bool Place(HotSeatSession session, ScreenModel screen)
-        {
-            if (screen.PlacingCard != null) session.SelectSystem(Pick(screen.SelectableSystems));
-            else if (screen.CanConfirm) session.Confirm();
             else return false;
             return true;
         }

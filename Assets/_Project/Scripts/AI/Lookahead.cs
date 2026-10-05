@@ -424,33 +424,8 @@ namespace StarCartel.AI
             foreach (var addOn in addOns) seat.AddAddOn(addOn, system.Value);
         }
 
-        /// <summary>
-        /// A Planet that changed hands joins the receiver's table: a Planet in its own Star System, a Wildcard Planet in
-        /// the one its receiver gains most from.
-        /// </summary>
-        private void Receive(Position position, PlayerId receiver, Card planet, StarSystemId from)
-        {
-            var seat = position.Edit(receiver);
-            if (!planet.Definition.IsWildcardPlanet)
-            {
-                seat.AddPlanet(planet, planet.Definition.Systems[0]);
-                return;
-            }
-            var best = from;
-            var bestStrength = double.NegativeInfinity;
-            foreach (var system in StarSystems.All)
-            {
-                if (!planet.Definition.FitsIn(system.Id)) continue;
-                seat.AddPlanet(planet, system.Id);
-                var strength = Heuristic.Strength(position, receiver);
-                seat.RemovePlanet(planet);
-                if (strength > bestStrength)
-                {
-                    bestStrength = strength;
-                    best = system.Id;
-                }
-            }
-            seat.AddPlanet(planet, best);
-        }
+        /// <summary>A Planet that changed hands joins the receiver's table in the Star System it was in (ADR-0004).</summary>
+        private static void Receive(Position position, PlayerId receiver, Card planet, StarSystemId from) =>
+            position.Edit(receiver).AddPlanet(planet, from);
     }
 }

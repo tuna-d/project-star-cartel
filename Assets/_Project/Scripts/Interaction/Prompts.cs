@@ -23,8 +23,6 @@ namespace StarCartel.Interaction
                     return $"{Name(shield.Player)}: raise shields to restore your action, or let it be cancelled.";
                 case ShieldDecision shield:
                     return $"{Name(shield.Player)}: raise shields against {Name(shield.Action.Player)}'s action, or let it through.";
-                case PlacementDecision placement:
-                    return $"{Name(placement.Player)}: choose a Star System for each Planet you received.";
             }
 
             var active = Name(view.ActivePlayer);
