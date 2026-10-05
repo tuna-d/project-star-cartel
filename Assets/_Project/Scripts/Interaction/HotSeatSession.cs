@@ -462,11 +462,12 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player opens the Move Log to see every entry back to the start, closing any enlarged Table or the discard
-        /// pile. Ignored while the game is hidden or events play.
+        /// pile. Ignored while the game is hidden or events play; unlike other intents it is taken while an AI Player
+        /// decides, since that is when the player follows what happens.
         /// </summary>
         public void OpenMoveLog()
         {
-            if (Screen.View == null || Screen.InputLocked) return;
+            if (Screen.View == null || Screen.EventsToPlay.Count > 0) return;
             _inspected = null;
             _inspectedByPlay = false;
             _discardPileOpen = false;
@@ -559,7 +560,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The AI Player a decision waits on decides from their Player View, and their command is submitted; its events
-        /// then play like any other. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
+        /// then play like any other. A Move Log the viewer opened stays open while AI Players decide, and closes once a
+        /// decision waits on a Human Player, so it hides nothing they must answer. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
         /// </summary>
         public void StepAI()
         {
@@ -568,7 +570,10 @@ namespace StarCartel.Interaction
             var view = _game.ViewFor(player);
             var decision = _policies[player.Index].Decide(view, _game.LegalMoves());
             AIDecided?.Invoke(new AIReasoning(player, _difficulties[player.Index].Value, decision, view, _names));
-            Submit(decision.Command);
+            Execute(decision.Command);
+            if (!_moveLogOpen || WaitingOnAI != null) return;
+            _moveLogOpen = false;
+            Refresh();
         }
 
         /// <summary>
@@ -665,11 +670,17 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>Submits <paramref name="commands"/> in order, stopping at the first GameCore refuses, and shows the events of those it accepted together.</summary>
+        /// <summary>Closes what the player inspects, then submits <paramref name="commands"/> (see <see cref="Execute"/>).</summary>
         private void Submit(params Command[] commands)
         {
-            ClearPlay();
             CloseInspected();
+            Execute(commands);
+        }
+
+        /// <summary>Submits <paramref name="commands"/> in order, stopping at the first GameCore refuses, and shows the events of those it accepted together.</summary>
+        private void Execute(params Command[] commands)
+        {
+            ClearPlay();
             var events = new List<GameEvent>();
             foreach (var command in commands)
             {
