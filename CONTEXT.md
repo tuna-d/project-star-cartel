@@ -39,7 +39,7 @@ A Rogue Planet that changed hands with its Complete System through System Invasi
 _Avoid_: Fixed Rogue Planet, locked wild
 
 **Unassigned Rogue Planet**:
-A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet its player chooses to place with them assigns them to its Star System, and any beyond that system's size stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
+A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet with room in its Planet Group may be placed on one of them, by its player's choice when played from the hand and its receiver's when it changes hands (asked for each Planet received): that one Rogue Planet joins it and the others stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
 _Avoid_: Colourless planet, blank wild
 
 **Wildcard Planet**:
@@ -160,6 +160,10 @@ _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play wi
 How well an AI Player plays: Easy, Normal or Hard. Chosen for each AI seat in the main menu, Normal by default, and shown next to the AI Player's name in the game. Easy is Normal with noise: it plays one of its best few moves, ignores who is about to win and spends Raise Shields at the first chance. Hard searches: it plays Normal's best few moves forward in many possible games, with Normal playing every seat, and picks the one that does best on average.
 _Avoid_: Level, skill
 
+**Starting Player**:
+The player who takes the first turn of a game. A game set up from the main menu starts with the first seat; each "Play again" from the winner screen passes the start to the next seat after the previous game's Starting Player.
+_Avoid_: First player, dealer
+
 **Policy**:
 How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
 _Avoid_: Strategy, brain
@@ -197,7 +201,7 @@ A toggle on the game screen, off at the start of every game: while it is on, the
 _Avoid_: Auto-arrange, sort button
 
 **Move Log**:
-The list of what happened in the game, as the viewer may see it: its last three entries are always shown on the table, and it opens to show every entry back to the start.
+The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
 ## Hot-seat play
