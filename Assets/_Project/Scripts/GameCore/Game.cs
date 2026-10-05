@@ -35,8 +35,10 @@ namespace StarCartel.GameCore
         public IReadOnlyList<GameEvent> InitialEventsFor(PlayerId viewer) => InitialEvents.Select(e => e.SeenBy(viewer)).ToArray();
 
         /// <param name="orderedDeck">The draw pile, index 0 on top.</param>
-        private Game(int playerCount, IReadOnlyList<Card> orderedDeck, IRandom random)
+        private Game(int playerCount, IReadOnlyList<Card> orderedDeck, IRandom random, int startingPlayer)
         {
+            if (startingPlayer < 0 || startingPlayer >= playerCount)
+                throw new ArgumentOutOfRangeException(nameof(startingPlayer), startingPlayer, "The Starting Player must be a seat in this game.");
             _random = random ?? throw new ArgumentNullException(nameof(random));
             for (var i = 0; i < playerCount; i++)
             {
@@ -48,31 +50,33 @@ namespace StarCartel.GameCore
 
             var events = new List<GameEvent>();
             Deal(events);
-            ActivePlayer = new PlayerId(0);
+            ActivePlayer = new PlayerId(startingPlayer);
             StartTurn(events);
             InitialEvents = events;
         }
 
         /// <summary>Creates a game with the full deck, shuffled by a random source seeded with <paramref name="seed"/>.</summary>
-        public static Game Create(int playerCount, ulong seed)
+        /// <param name="startingPlayer">The seat taking the first turn, drawing normally after the unchanged deal.</param>
+        public static Game Create(int playerCount, ulong seed, int startingPlayer = 0)
         {
             ValidatePlayerCount(playerCount);
             var random = new Pcg32(seed);
             // Ids are handed out before the shuffle, so a card's id says nothing about where it lay in the draw pile.
             var deck = DeckFactory.CreateDeck().Select((definition, i) => new Card(i, definition)).ToList();
             deck.Shuffle(random);
-            return new Game(playerCount, deck, random);
+            return new Game(playerCount, deck, random, startingPlayer);
         }
 
         /// <summary>
         /// Creates a game from an explicitly ordered deck (index 0 is the top of the draw pile), each card's id being its
         /// index. Intended for tests.
         /// </summary>
-        public static Game Create(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random)
+        /// <param name="startingPlayer">The seat taking the first turn; the deal still starts with seat 0.</param>
+        public static Game Create(int playerCount, IReadOnlyList<CardDefinition> orderedDeck, IRandom random, int startingPlayer = 0)
         {
             ValidatePlayerCount(playerCount);
             if (orderedDeck == null) throw new ArgumentNullException(nameof(orderedDeck));
-            return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random);
+            return new Game(playerCount, orderedDeck.Select((definition, i) => new Card(i, definition)).ToArray(), random, startingPlayer);
         }
 
         /// <summary>
@@ -95,7 +99,7 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// The full deck minus every card <paramref name="view"/> shows. A card's id says nothing about its definition
-        /// (see <see cref="Create(int, ulong)"/>), so the ids no shown card has go to the definitions no shown card has,
+        /// (see <see cref="Create(int, ulong, int)"/>), so the ids no shown card has go to the definitions no shown card has,
         /// both in deck factory order.
         /// </summary>
         private static List<Card> UnseenCards(PlayerView view)

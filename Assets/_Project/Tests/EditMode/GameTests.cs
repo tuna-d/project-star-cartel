@@ -42,6 +42,45 @@ namespace StarCartel.Tests
 
         // --- creation ---
 
+        [Test]
+        public void Create_WithALaterStartingPlayer_DealsInSeatOrderAndDrawsTwoForTheirFirstTurn()
+        {
+            var game = Game.Create(3, TestDeck(40), new Pcg32(7), startingPlayer: 2);
+
+            Assert.AreEqual(P2, game.ActivePlayer);
+            CollectionAssert.AreEqual(new[] { "t0", "t3", "t6", "t9", "t12" }, Ids(game.ViewFor(P0).Hand));
+            CollectionAssert.AreEqual(new[] { "t2", "t5", "t8", "t11", "t14", "t15", "t16" }, Ids(game.ViewFor(P2).Hand));
+            Assert.AreEqual(P2, game.InitialEvents.OfType<TurnStarted>().Single().Player);
+            Assert.AreEqual(P2, game.InitialEvents.OfType<CardsDrawn>().Single().Player);
+            PassTurn(game);
+            Assert.AreEqual(P0, game.ActivePlayer);
+        }
+
+        [Test]
+        public void Create_WithALaterStartingPlayer_IsDeterministicForAFixedSeed()
+        {
+            var first = Game.Create(3, 99UL, startingPlayer: 1);
+            var again = Game.Create(3, 99UL, startingPlayer: 1);
+            var defaultStart = Game.Create(3, 99UL);
+
+            Assert.AreEqual(P1, first.ActivePlayer);
+            for (var seat = 0; seat < 3; seat++)
+            {
+                var player = new PlayerId(seat);
+                CollectionAssert.AreEqual(InstanceIds(first.ViewFor(player).Hand), InstanceIds(again.ViewFor(player).Hand));
+                CollectionAssert.AreEqual(InstanceIds(defaultStart.ViewFor(player).Hand.Take(5)), InstanceIds(first.ViewFor(player).Hand.Take(5)));
+                Assert.AreEqual(seat == 1 ? 7 : 5, first.ViewFor(player).Hand.Count);
+            }
+        }
+
+        [TestCase(-1)]
+        [TestCase(3)]
+        public void Create_RejectsAStartingPlayerOutsideTheSeats(int startingPlayer)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Game.Create(3, 7UL, startingPlayer));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Game.Create(3, TestDeck(40), new Pcg32(7), startingPlayer));
+        }
+
         [TestCase(-1)]
         [TestCase(0)]
         [TestCase(1)]

@@ -233,6 +233,7 @@ namespace StarCartel.Presentation
         private void PlayAgain()
         {
             if (eventPlayer.IsPlaying) return;
+            _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
             Show();
         }

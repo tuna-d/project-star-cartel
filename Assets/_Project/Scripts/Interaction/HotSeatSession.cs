@@ -245,9 +245,11 @@ namespace StarCartel.Interaction
         /// <param name="seats">Each seat's kind, or null for Human Players only.</param>
         /// <param name="difficulties">Each seat's Difficulty, which only an AI Player's seat uses; null for Normal in every seat.</param>
         /// <param name="turnTimerSeconds">The Turn Timer, in seconds for each Human Player's turn; 0 for none.</param>
+        /// <param name="startingPlayer">The seat taking the first turn of the shuffled game.</param>
         public static HotSeatSession Start(int playerCount, ulong seed, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
-            new HotSeatSession(Game.Create(playerCount, seed), playerNames, openHands, seats, difficulties, seed, true, turnTimerSeconds);
+            IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0,
+            int startingPlayer = 0) =>
+            new HotSeatSession(Game.Create(playerCount, seed, startingPlayer), playerNames, openHands, seats, difficulties, seed, true, turnTimerSeconds);
 
         /// <summary>A game set up by <paramref name="scenario"/>, opening on the situation its script leads to.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
