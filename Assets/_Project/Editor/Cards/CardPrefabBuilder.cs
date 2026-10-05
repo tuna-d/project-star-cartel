@@ -121,6 +121,31 @@ namespace StarCartel.EditorTools
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
+            // Crystal cards use the M3 emblem instead of the name, rule and category layout.
+            var crystalHeading = Text("CrystalHeading", face, "Orbitron-ExtraBold", 14f * scale,
+                CardPalette.Background, TextAlignmentOptions.Center);
+            crystalHeading.text = "CRYSTAL";
+            TopStrip((RectTransform)crystalHeading.transform, 10f * scale, 30f * scale, 10f * scale);
+            ((RectTransform)crystalHeading.transform).offsetMin = new Vector2(54f * scale, -40f * scale);
+
+            var emblem = Child("CrystalEmblem", face, typeof(Image));
+            emblem.anchorMin = emblem.anchorMax = new Vector2(0.5f, 0.5f);
+            emblem.sizeDelta = new Vector2(168f, 168f) * scale;
+            emblem.anchoredPosition = new Vector2(0f, -16f) * scale;
+            var emblemImage = emblem.GetComponent<Image>();
+            emblemImage.preserveAspect = true;
+            emblemImage.raycastTarget = false;
+            var crystalValue = Text("CrystalValue", emblem, "Orbitron-Black", 40.8f * scale,
+                CardPalette.Crystal, TextAlignmentOptions.Center);
+            var crystalValueRect = (RectTransform)crystalValue.transform;
+            crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
+            // The sprite is a 140-unit square: centre the value below its y=52 girdle, around y=84.
+            crystalValueRect.sizeDelta = new Vector2(67.2f, 48f) * scale;
+            crystalValueRect.anchoredPosition = new Vector2(0f, -16.8f) * scale;
+            crystalValue.enableAutoSizing = true;
+            crystalValue.fontSizeMin = 31.2f * scale;
+            crystalValue.fontSizeMax = 40.8f * scale;
+
             // The Cash Value badge: a crystal (a rounded square turned 45°) over the top-left corner.
             var badge = Child("CashBadge", root.transform);
             badge.anchorMin = badge.anchorMax = new Vector2(0f, 1f);
@@ -154,6 +179,9 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("icon").objectReferenceValue = icon;
             serialized.FindProperty("ruleText").objectReferenceValue = rule;
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
+            serialized.FindProperty("crystalHeading").objectReferenceValue = crystalHeading;
+            serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
+            serialized.FindProperty("crystalValue").objectReferenceValue = crystalValue;
             serialized.FindProperty("zoomed").boolValue = zoomed;
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
             serialized.FindProperty("scale").floatValue = scale;

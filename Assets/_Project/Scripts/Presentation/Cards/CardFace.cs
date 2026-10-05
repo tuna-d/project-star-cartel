@@ -56,6 +56,7 @@ namespace StarCartel.Presentation
         OrbitalColony,
         RaiseShields,
         WarpJump,
+        FacetedCrystal,
     }
 
     /// <summary>Whether a Rogue Planet on a Table is still a wildcard, lies unassigned, or was captured.</summary>
@@ -210,6 +211,8 @@ namespace StarCartel.Presentation
         {
             switch (definition.Kind)
             {
+                case CardKind.Money:
+                    return CardIcon.FacetedCrystal;
                 case CardKind.RegionalTaxLevy:
                 case CardKind.UniversalTaxLevy:
                     return CardIcon.TaxLevy;

@@ -7,6 +7,7 @@ using StarCartel.EditorTools;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
@@ -171,6 +172,50 @@ namespace StarCartel.Tests
 
             Assert.AreEqual(CardLayout.Money, face.Layout);
             CollectionAssert.AreEqual(new[] { "#F2C14E" }, Hexes(face.TopBand));
+        }
+
+        [TestCase(false, 1f)]
+        [TestCase(false, 0.5f)]
+        [TestCase(false, 0.3f)]
+        [TestCase(true, 1f)]
+        public void CrystalCards_ShowTheirValueInsideTheCrystal_AndRestoreOtherCardLayouts(bool zoomed, float scale)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                card.transform.localScale = Vector3.one * scale;
+                foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+                {
+                    card.Show(definition, library.Find(definition.Id));
+                    var emblem = card.transform.Find("Face/CrystalEmblem");
+                    Assert.IsNotNull(emblem, "Crystal emblem exists in both generated prefabs");
+                    Assert.IsTrue(emblem.gameObject.activeSelf);
+                    var image = emblem.GetComponent<Image>();
+                    Assert.AreEqual("FacetedCrystal", image.sprite.name);
+                    Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), image.color);
+                    var value = emblem.GetComponentInChildren<TMP_Text>();
+                    Assert.AreEqual(definition.CashValue.ToString(), value.text);
+                    Assert.AreEqual(image.color, value.color);
+                    StringAssert.StartsWith("Orbitron", value.font.name);
+                    Assert.Less(((RectTransform)value.transform).anchoredPosition.y, 0f, "Below the girdle");
+                    Assert.AreEqual("CRYSTAL", card.transform.Find("Face/CrystalHeading").GetComponent<TMP_Text>().text);
+                    Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Body").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Category").gameObject.activeSelf);
+                }
+
+                card.Show(Andromeda, library.Find(Andromeda.Id));
+                Assert.IsFalse(card.transform.Find("Face/CrystalEmblem").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/CrystalHeading").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Name").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Body").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Category").gameObject.activeSelf);
+            }
+            finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]

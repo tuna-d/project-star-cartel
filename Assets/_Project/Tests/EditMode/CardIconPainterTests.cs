@@ -76,6 +76,22 @@ namespace StarCartel.Tests
         private static float At(float[] alpha, int x, int y) => alpha[(99 - y) * 100 + x];
 
         [Test]
+        public void FacetedCrystal_HasTheM3OutlineGirdleAndCrown_AndAnEmptyLowerPart()
+        {
+            var alpha = CardIconPainter.Paint(CardIcon.FacetedCrystal, 140);
+            float AtCrystal(int x, int y) => alpha[(139 - y) * 140 + x + 15];
+            Assert.Greater(AtCrystal(55, 8), 0.9f, "Top point");
+            Assert.Greater(AtCrystal(102, 52), 0.9f, "Right point");
+            Assert.Greater(AtCrystal(55, 132), 0.9f, "Bottom point");
+            Assert.Greater(AtCrystal(8, 52), 0.9f, "Left point");
+            Assert.Greater(AtCrystal(55, 52), 0.9f, "Girdle");
+            Assert.Greater(AtCrystal(44, 30), 0.9f, "Left crown facet");
+            Assert.Greater(AtCrystal(66, 30), 0.9f, "Right crown facet");
+            Assert.Less(AtCrystal(55, 98), 0.1f, "Clear space for the value");
+            Assert.Less(AtCrystal(55, 30), 0.1f, "Unfilled crown");
+        }
+
+        [Test]
         public void SystemInvasion_HasThreeFilledShips_APlanetOutline_AndAFilledCrater()
         {
             var alpha = CardIconPainter.Paint(CardIcon.SystemInvasion, 100);
