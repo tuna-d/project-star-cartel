@@ -45,14 +45,14 @@ namespace StarCartel.Tests
                 var playAgain = renderer.GetComponentsInChildren<Button>().Single(b => b.name == "PlayAgain");
                 yield return Click((RectTransform)playAgain.transform);
                 Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>()
-                    .Any(t => t.text == $"Pass the screen to {nextName}."));
+                    .Any(t => t.text == $"Only {nextName} should look at the screen now."));
             }
 
             GameLaunch.StartGame(new GameSetup(3, names, seed: 7UL, seats: seats));
             yield return null;
             yield return null;
             Assert.IsTrue(Object.FindFirstObjectByType<ScreenRenderer>().GetComponentsInChildren<TMP_Text>()
-                .Any(t => t.text == "Pass the screen to Ada."));
+                .Any(t => t.text == "Only Ada should look at the screen now."));
         }
 
         [UnityTest]
