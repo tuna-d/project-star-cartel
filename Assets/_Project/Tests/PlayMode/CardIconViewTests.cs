@@ -4,13 +4,14 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace StarCartel.Tests
 {
-    public class CardIconViewTests
+    public class CardIconViewTests : InputTestFixture
     {
         [UnityTest]
         public IEnumerator SystemInvasion_SimplifiesItsTrailsWhenShrunk_AndRestoresThemWhenEnlarged()
@@ -19,7 +20,10 @@ namespace StarCartel.Tests
             yield return null;
             var zoom = Object.FindFirstObjectByType<CardZoom>();
             var canvas = zoom.GetComponentInParent<Canvas>().rootCanvas;
-            canvas.GetComponent<CanvasScaler>().enabled = false;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            var originalScale = canvas.scaleFactor;
+            var scalerEnabled = scaler.enabled;
+            scaler.enabled = false;
             canvas.scaleFactor = 1f;
             var definition = DeckFactory.CreateDeck().First(d => d.Id == "action.system-invasion");
             var card = zoom.Create(zoom.transform, definition);
@@ -42,6 +46,8 @@ namespace StarCartel.Tests
             finally
             {
                 Object.Destroy(card.gameObject);
+                scaler.enabled = scalerEnabled;
+                canvas.scaleFactor = originalScale;
             }
         }
     }
