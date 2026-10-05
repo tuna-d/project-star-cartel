@@ -1131,7 +1131,8 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Payment)
             {
-                var pay = Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm);
+                var pay = SizedButton("PAY", CardPalette.Crystal, CardPalette.Background, 170f,
+                    () => Confirmed?.Invoke(), screen.CanConfirm);
                 if (screen.CanRaiseShields) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton());
                 else ShowBar(screen.PanelText, LowBarBottom, pay);
             }
