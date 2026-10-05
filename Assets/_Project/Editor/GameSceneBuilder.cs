@@ -71,22 +71,21 @@ namespace StarCartel.EditorTools
             TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
-            // The piles take the left of this central row and the Move Log the right of it, up to the Vault.
+            // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
             var piles = Ui.Rect("Piles", canvas);
-            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0.5f, 1f);
-            piles.anchoredPosition = new Vector2(0f, -346f);
-            // Widen to the left so the top discard's name and text fit, keeping the same row and right edge.
-            piles.sizeDelta = new Vector2(1100f, 128f);
+            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0f, 1f);
+            piles.anchoredPosition = new Vector2(Margin, -346f);
+            piles.sizeDelta = new Vector2(400f, 312f);
             var drawLabel = Ui.Text("Draw count", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center);
             Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
             var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
             var discardLabel = Ui.Text("Discard label", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center, "DISCARD");
-            Ui.Place(discardLabel.rectTransform, 150f, 0f, 350f, 28f);
-            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 150f, 32f, 350f, 96f);
+            Ui.Place(discardLabel.rectTransform, 110f, 0f, 280f, 28f);
+            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 110f, 32f, 280f, 280f);
             var moveLog = BuildMoveLog(canvas, body, bold, rounded);
 
             // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", canvas), Margin, 486f, Margin + VaultWidth + 16f, 264f);
+            var table = TopStretch(Ui.Rect("Table", canvas), 440f, 486f, Margin + VaultWidth + 16f, 264f);
             var vault = Ui.Rect("Vault", canvas);
             vault.anchorMin = new Vector2(1f, 0f);
             vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
