@@ -67,12 +67,12 @@ namespace StarCartel.Presentation
         Captured,
     }
 
-    /// <summary>Where a card lies, as far as it changes its look: only a Rogue Planet's state does.</summary>
+    /// <summary>Where a card lies, as far as it changes a Wildcard Planet's look.</summary>
     public readonly struct CardPlacement
     {
         public RoguePlanetState RoguePlanet { get; }
 
-        /// <summary>The Star System a placed Rogue Planet belongs to.</summary>
+        /// <summary>The Star System a placed Wildcard Planet belongs to.</summary>
         public StarSystemId System { get; }
 
         public bool IsInPlanetGroup { get; }
@@ -151,6 +151,10 @@ namespace StarCartel.Presentation
 
             switch (face.Layout)
             {
+                case CardLayout.Planet:
+                    if (definition.Kind == CardKind.DualPlanet && placement.IsInPlanetGroup)
+                        face.FrameColour = CardPalette.SystemColour(placement.System);
+                    break;
                 case CardLayout.Action:
                     face.FaceColour = CardPalette.Background;
                     break;

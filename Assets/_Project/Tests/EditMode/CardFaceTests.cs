@@ -55,6 +55,43 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, face.TaxTables);
         }
 
+        [TestCase(StarSystemId.Phoenix, "#B5E61D")]
+        [TestCase(StarSystemId.Orion, "#F1F4FA")]
+        public void PlacedDualPlanet_ShowsItsCurrentStarSystemFrame_AndKeepsBothBands(StarSystemId system, string colour)
+        {
+            var card = new Card(1, PhoenixOrion);
+            var face = Face(PhoenixOrion, CardPlacement.In(new PlanetGroup(system, new[] { card }), card));
+
+            Assert.AreEqual(colour, Hex(face.FrameColour));
+            CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" }, Hexes(face.TopBand));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DualPlanetView_UpdatesItsFrameWhenMoved_AndRestoresNeutralWhenUnplaced(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                var neutral = Face(PhoenixOrion).FrameColour;
+                card.Show(PhoenixOrion, null);
+                Assert.AreEqual(neutral, card.GetComponent<Image>().color);
+
+                card.Show(PhoenixOrion, null, CardPlacement.WildcardIn(StarSystemId.Phoenix));
+                Assert.AreEqual("#B5E61D", Hex(card.GetComponent<Image>().color));
+                card.Show(PhoenixOrion, null, CardPlacement.WildcardIn(StarSystemId.Orion));
+                Assert.AreEqual("#F1F4FA", Hex(card.GetComponent<Image>().color));
+
+                card.Show(PhoenixOrion, null);
+                Assert.AreEqual(neutral, card.GetComponent<Image>().color, "Hand, hand zoom and discard use no placement.");
+                CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" },
+                    card.transform.Find("Face/Bands").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
+            }
+            finally { Object.DestroyImmediate(canvas); }
+        }
+
         [Test]
         public void RegionalTaxLevy_ShowsItsStarSystemsAsARibbonAtTheBottom_WithTheLevyIcon()
         {

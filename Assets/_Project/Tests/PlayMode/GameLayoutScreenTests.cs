@@ -24,6 +24,62 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator PaymentButtons_ShowGoldPayAndAccentRaiseShields()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open();
+            var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+            var player = new PlayerId(0);
+            var bounty = game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.bounty");
+            Assert.IsTrue(game.Execute(new PlayAction(player, bounty.InstanceId, new PlayerId(1))).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            foreach (var choosePayment in new[] { false, true })
+            {
+                if (choosePayment)
+                    session.ClickCard(session.Screen.Vault.First(c => c.Definition.CashValue == 5).InstanceId);
+                renderer.Render(session.Screen, false);
+                yield return null;
+                var buttons = renderer.GetComponentsInChildren<Button>();
+                var pay = buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
+                var shields = buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS");
+                Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
+                Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.GetComponentInChildren<TMP_Text>().color));
+                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(((Image)shields.targetGraphic).color));
+                Assert.AreEqual(choosePayment, pay.interactable);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DualPlanetFrame_FollowsItsStarSystem_OnOwnAndOpponentTables()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open();
+            var game = Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame();
+            var player = new PlayerId(0);
+            var dual = game.ViewFor(player).Tables[player].SelectMany(g => g.Cards)
+                .Single(c => c.Definition.Kind == CardKind.DualPlanet);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+            Assert.AreEqual("F1F4FA", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
+
+            Assert.IsTrue(game.Execute(new MovePlanet(player, dual.InstanceId, StarSystemId.Phoenix)).Accepted);
+            renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+            Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
+
+            Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
+            renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+            var opponentCard = renderer.TableOf(player).GetComponentsInChildren<CardPointer>()
+                .Single(p => p.name == dual.ToString());
+            Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(opponentCard.GetComponent<Image>().color));
+        }
+
+        [UnityTest]
         public IEnumerator OpponentPanels_FollowTurnOrderLeftToRight_ForTwoThroughFivePlayers()
         {
             for (var count = 2; count <= 5; count++)
