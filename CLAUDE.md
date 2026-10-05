@@ -51,10 +51,11 @@ builds this have to make design decisions, or only carry out a spec?
 
 Every ticket gets one line, "Why this label", giving the reason for its label.
 
-Claude also adds `needs-claude-review` to tickets whose PR deserves a Claude review:
-changes to `GameCore` or `AI` rule logic, work spanning several modules, and anything
-hard to reverse (asmdef, `ProjectSettings`, scene structure). Tickets without it get no
-Claude review; the repo owner tests them in the Unity Editor. The owner can still ask
+Claude adds `needs-claude-review` only to `ready-for-codex` tickets whose PR deserves
+a Claude review: changes to `GameCore` or `AI` rule logic, work spanning several
+modules, and anything hard to reverse (asmdef, `ProjectSettings`, scene structure).
+A `ready-for-claude` ticket never gets it, since Claude builds that one itself. Codex
+tickets without it get no Claude review; the repo owner tests them in the Unity Editor. The owner can still ask
 for a review of any PR. Use `/code-review medium` at most; never `ultra`.
 
 Codex works only on `ready-for-codex` tickets, and never merges or closes issues. If
