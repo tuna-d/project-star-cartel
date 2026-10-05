@@ -215,13 +215,15 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Cancels a selected card on a click outside its menu, current play controls or target cards.
+        /// Cancels a selected card on a click outside its menu, current play controls or target players. A play choosing
+        /// its target cards is never cancelled this way, only by Cancel or Esc: a click on a target card picks it,
+        /// wherever it is drawn, even small in an opponent's panel, and a click elsewhere cancels nothing.
         /// Hand cards keep their own click and drag, so changing cards or reordering does not lose the pointer.
         /// </summary>
         public void CancelSelectionOutside(Vector2 position)
         {
             if (_screen == null || _screen.InputLocked || _screen.SelectedCard == null || !_screen.CanCancel
-                || zoom.IsOpen || EventSystem.current == null) return;
+                || ChoosingCards(_screen) || zoom.IsOpen || EventSystem.current == null) return;
             _pointerHits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
             if (_pointerHits.Count > 0)
@@ -229,8 +231,6 @@ namespace StarCartel.Presentation
                 var hit = _pointerHits[0].gameObject.transform;
                 if (_playControls.Any(control => hit.IsChildOf(control))) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
-                if (_screen.HighlightedCards.Concat(_screen.TargetedCards)
-                    .Any(id => _cards.TryGetValue(id, out var card) && hit.IsChildOf(card.transform))) return;
                 if (_screen.SelectablePlayers.Any(player => _opponentPanels.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
             }
