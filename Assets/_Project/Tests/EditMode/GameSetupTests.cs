@@ -13,6 +13,52 @@ namespace StarCartel.Tests
     {
         private static readonly SeatKind[] FiveHumans = Enumerable.Repeat(SeatKind.HumanPlayer, CoreInfo.MaxPlayers).ToArray();
 
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        public void PlayingAgain_RotatesTheStartingPlayerAndWrapsAround(int playerCount)
+        {
+            var setup = new GameSetup(playerCount, seed: 42UL, openHands: true, turnTimer: 90);
+            for (var seat = 0; seat < playerCount; seat++)
+            {
+                Assert.AreEqual(new PlayerId(seat), setup.Start(7UL).Screen.View.ActivePlayer);
+                var again = setup.ForNextGame();
+                CollectionAssert.AreEqual(setup.Seats, again.Seats);
+                CollectionAssert.AreEqual(setup.PlayerNames, again.PlayerNames);
+                CollectionAssert.AreEqual(setup.Difficulties, again.Difficulties);
+                Assert.AreEqual(42UL, again.Seed);
+                Assert.IsTrue(again.OpenHands);
+                Assert.AreEqual(90, again.TurnTimer);
+                setup = again;
+            }
+            Assert.AreEqual(P0, setup.Start(7UL).Screen.View.ActivePlayer);
+            Assert.AreEqual(P0, new GameSetup(playerCount, openHands: true).Start(7UL).Screen.View.ActivePlayer);
+        }
+
+        [Test]
+        public void PlayingAgain_AHumanPlayerInALaterSeatGetsTheHandoffScreen()
+        {
+            var setup = new GameSetup(3, new[] { "Ada", "Grace", "Linus" }, seats: FiveHumans).ForNextGame();
+            var session = setup.Start(7UL);
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual("Pass the screen to Grace.", session.Screen.Prompt);
+            session.ConfirmHandoff();
+            Assert.AreEqual(new PlayerId(1), session.Screen.View.ActivePlayer);
+            Assert.AreEqual(7, session.Screen.View.Hand.Count);
+        }
+
+        [Test]
+        public void PlayingAgain_WithOneHumanPlayerLetsTheNextAIPlayerStart()
+        {
+            var session = new GameSetup(3).ForNextGame().Start(7UL);
+            session.PlaybackFinished();
+
+            Assert.IsFalse(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual(new PlayerId(1), session.Screen.WaitingOnAI);
+        }
+
         [Test]
         public void ByDefault_TwoPlayers_TheFirstAHumanPlayerAndTheSecondAnAIPlayer()
         {

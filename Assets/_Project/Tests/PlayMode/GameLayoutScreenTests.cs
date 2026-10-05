@@ -24,6 +24,38 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator PlayAgainButton_RotatesStartingPlayerAndANewMenuSetupResetsIt()
+        {
+            var names = new[] { "Ada", "Grace", "Linus" };
+            var seats = Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray();
+            GameLaunch.Setup = new GameSetup(3, names, seed: 7UL, seats: seats);
+            yield return Open();
+
+            var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            var player = new PlayerId(0);
+            var draco = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(won.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
+            var winnerScreen = HotSeatSession.Start(won, openHands: true).Screen;
+
+            foreach (var nextName in new[] { "Grace", "Linus", "Ada" })
+            {
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                renderer.Render(winnerScreen, false);
+                yield return null;
+                var playAgain = renderer.GetComponentsInChildren<Button>().Single(b => b.name == "PlayAgain");
+                yield return Click((RectTransform)playAgain.transform);
+                Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>()
+                    .Any(t => t.text == $"Pass the screen to {nextName}."));
+            }
+
+            GameLaunch.StartGame(new GameSetup(3, names, seed: 7UL, seats: seats));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Object.FindFirstObjectByType<ScreenRenderer>().GetComponentsInChildren<TMP_Text>()
+                .Any(t => t.text == "Pass the screen to Ada."));
+        }
+
+        [UnityTest]
         public IEnumerator PaymentButtons_ShowGoldPayAndAccentRaiseShields()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
