@@ -30,6 +30,9 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text ruleText;
         [SerializeField] private RectTransform taxTables;
         [SerializeField] private TMP_Text categoryLabel;
+        [SerializeField] private TMP_Text crystalHeading;
+        [SerializeField] private Image crystalEmblem;
+        [SerializeField] private TMP_Text crystalValue;
 
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
@@ -63,6 +66,15 @@ namespace StarCartel.Presentation
             innerFrame.SetActive(look.InnerFrame);
             ShowStrip(bands, look.TopBand, look.HasRogueStripe);
             ShowStrip(ribbon, look.Ribbon);
+
+            var isCrystal = look.Layout == CardLayout.Money;
+            displayName.gameObject.SetActive(!isCrystal);
+            body.gameObject.SetActive(!isCrystal);
+            categoryLabel.gameObject.SetActive(!isCrystal);
+            crystalHeading.gameObject.SetActive(isCrystal);
+            ShowIcon(crystalEmblem, isCrystal && visual != null ? visual.Icon : null, CardPalette.ValueColour(definition.CashValue));
+            crystalValue.text = definition.CashValue.ToString();
+            crystalValue.color = CardPalette.ValueColour(definition.CashValue);
 
             cashBadge.SetActive(definition.CashValue > 0);
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);

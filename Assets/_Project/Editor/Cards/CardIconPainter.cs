@@ -52,8 +52,25 @@ namespace StarCartel.EditorTools
                 case CardIcon.OrbitalColony: return Colony;
                 case CardIcon.RaiseShields: return DoubleShield;
                 case CardIcon.WarpJump: return Chevrons;
+                case CardIcon.FacetedCrystal: return FacetedCrystal;
                 default: return null;
             }
+        }
+
+        /// <summary>The M3 Crystal outline and crown facets, from the ticket's 110x140 viewBox, with a 4-unit stroke.</summary>
+        private static float FacetedCrystal(float x, float y)
+        {
+            // Centre the 110-wide viewBox in the square sprite without changing its proportions.
+            x = (x + 1f) * 70f - 15f;
+            y = (1f - y) * 70f;
+            return Union(
+                Segment(x, y, 55f, 8f, 102f, 52f, 2f),
+                Segment(x, y, 102f, 52f, 55f, 132f, 2f),
+                Segment(x, y, 55f, 132f, 8f, 52f, 2f),
+                Segment(x, y, 8f, 52f, 55f, 8f, 2f),
+                Segment(x, y, 8f, 52f, 102f, 52f, 2f),
+                Segment(x, y, 33f, 52f, 55f, 8f, 2f),
+                Segment(x, y, 55f, 8f, 77f, 52f, 2f)) / 70f;
         }
 
         /// <summary>A receipt with a torn bottom edge, a crystal and two lines of print: a Tax bill.</summary>

@@ -108,7 +108,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Generate_GivesEveryTaxLevyTheLevyIcon_AndPlanetsAndCrystalsNone()
+        public void Generate_GivesEveryTaxLevyTheLevyIcon_AndPlanetsNone()
         {
             var library = Generate();
 
@@ -118,8 +118,19 @@ namespace StarCartel.Tests
             {
                 var icon = library.Find(definition.Id).Icon;
                 if (definition.Kind == CardKind.RegionalTaxLevy) Assert.AreEqual(levy, icon, definition.Id);
-                if (definition.IsPlanet || definition.Kind == CardKind.Money) Assert.IsNull(icon, definition.Id);
+                if (definition.IsPlanet) Assert.IsNull(icon, definition.Id);
             }
+        }
+
+        [Test]
+        public void Generate_GivesEveryCrystalTheSameFacetedIcon()
+        {
+            var library = Generate();
+            var crystal = library.Find("money.1").Icon;
+            Assert.IsNotNull(crystal);
+            Assert.AreEqual("FacetedCrystal", crystal.name);
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+                Assert.AreEqual(crystal, library.Find(definition.Id).Icon, definition.Id);
         }
 
         [Test]
