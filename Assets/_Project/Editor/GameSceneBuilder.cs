@@ -169,9 +169,7 @@ namespace StarCartel.EditorTools
         }
 
         /// <summary>
-        /// The Move Log's last entries, right of the piles on the central row up to the Vault: a header that opens the
-        /// whole log or names the speed-up key while events play, then one line per entry, the newest at the bottom. The
-        /// whole of it is a button.
+        /// The scrollable Move Log beside the piles, with a header naming the speed-up key while events play.
         /// </summary>
         private static MoveLogView BuildMoveLog(Transform canvas, TMP_FontAsset body, TMP_FontAsset bold, Sprite rounded)
         {
@@ -186,30 +184,33 @@ namespace StarCartel.EditorTools
             var background = Ui.Panel("Background", area, CardPalette.Surface, rounded);
             background.raycastTarget = true;
             Ui.Stretch(background.rectTransform);
-            var button = background.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
 
             var title = Ui.Text("Title", area, bold, 16f, CardPalette.TextMuted, TextAlignmentOptions.Left, "MOVE LOG");
             title.characterSpacing = 6f;
             TopStretch(title.rectTransform, padding, 8f, padding, 22f);
-            var hint = Ui.Text("Hint", area, bold, 16f, CardPalette.Accent, TextAlignmentOptions.Right, "SEE ALL");
+            var hint = Ui.Text("Hint", area, bold, 16f, CardPalette.Accent, TextAlignmentOptions.Right, "");
             hint.characterSpacing = 4f;
             TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
 
-            var lines = new TMP_Text[HotSeatSession.RecentMoveCount];
-            for (var i = 0; i < lines.Length; i++)
-            {
-                lines[i] = Ui.Text($"Entry {i + 1}", area, body, 19f, CardPalette.TextMuted, TextAlignmentOptions.Left);
-                TopStretch(lines[i].rectTransform, padding, 34f + i * 30f, padding, 28f);
-            }
+            var viewportImage = Ui.Panel("Entries", area, Color.clear);
+            viewportImage.raycastTarget = true;
+            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content = Ui.Rect("Content", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = content.pivot = new Vector2(1f, 1f);
+            content.sizeDelta = new Vector2(0f, 90f);
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30f;
 
             var view = area.gameObject.AddComponent<MoveLogView>();
             var m = new SerializedObject(view);
-            var lineArray = m.FindProperty("lines");
-            lineArray.arraySize = lines.Length;
-            for (var i = 0; i < lines.Length; i++) lineArray.GetArrayElementAtIndex(i).objectReferenceValue = lines[i];
+            m.FindProperty("scroll").objectReferenceValue = scroll;
             m.FindProperty("hint").objectReferenceValue = hint;
-            m.FindProperty("openButton").objectReferenceValue = button;
             m.FindProperty("newestFont").objectReferenceValue = bold;
             m.FindProperty("olderFont").objectReferenceValue = body;
             m.ApplyModifiedPropertiesWithoutUndo();

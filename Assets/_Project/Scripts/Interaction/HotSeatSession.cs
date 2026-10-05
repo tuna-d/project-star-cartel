@@ -76,8 +76,6 @@ namespace StarCartel.Interaction
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
 
-        /// <summary>How many of the Move Log's last entries are always shown on the table (<see cref="ScreenModel.RecentMoves"/>).</summary>
-        public const int RecentMoveCount = 3;
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -139,8 +137,6 @@ namespace StarCartel.Interaction
         /// <summary>Whether the player is looking at the discard pile's cards. Never at the same time as an enlarged Table.</summary>
         private bool _discardPileOpen;
 
-        /// <summary>Whether the player is looking at the whole Move Log. Never at the same time as an enlarged Table or the discard pile.</summary>
-        private bool _moveLogOpen;
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
@@ -442,7 +438,6 @@ namespace StarCartel.Interaction
             _inspected = player;
             _inspectedByPlay = false;
             _discardPileOpen = false;
-            _moveLogOpen = false;
             Refresh();
         }
 
@@ -456,26 +451,10 @@ namespace StarCartel.Interaction
             _inspected = null;
             _inspectedByPlay = false;
             _discardPileOpen = true;
-            _moveLogOpen = false;
             Refresh();
         }
 
-        /// <summary>
-        /// The player opens the Move Log to see every entry back to the start, closing any enlarged Table or the discard
-        /// pile. Ignored while the game is hidden or events play; unlike other intents it is taken while an AI Player
-        /// decides, since that is when the player follows what happens.
-        /// </summary>
-        public void OpenMoveLog()
-        {
-            if (Screen.View == null || Screen.EventsToPlay.Count > 0) return;
-            _inspected = null;
-            _inspectedByPlay = false;
-            _discardPileOpen = false;
-            _moveLogOpen = true;
-            Refresh();
-        }
-
-        /// <summary>The player closes the enlarged Table, the discard pile or the Move Log. Ignored while none is open.</summary>
+        /// <summary>The player closes the enlarged Table or the discard pile. Ignored while none is open.</summary>
         public void CloseInspection()
         {
             if (!Inspecting) return;
@@ -483,14 +462,13 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>Whether an enlarged Table, the discard pile or the Move Log is open.</summary>
-        private bool Inspecting => _inspected != null || _discardPileOpen || _moveLogOpen;
+        /// <summary>Whether an enlarged Table or the discard pile is open.</summary>
+        private bool Inspecting => _inspected != null || _discardPileOpen;
 
         private void CloseInspected()
         {
             _inspected = null;
             _discardPileOpen = false;
-            _moveLogOpen = false;
         }
 
         /// <summary>
@@ -560,8 +538,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The AI Player a decision waits on decides from their Player View, and their command is submitted; its events
-        /// then play like any other. A Move Log the viewer opened stays open while AI Players decide, and closes once a
-        /// decision waits on a Human Player, so it hides nothing they must answer. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
+        /// then play like any other. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
         /// </summary>
         public void StepAI()
         {
@@ -571,9 +548,6 @@ namespace StarCartel.Interaction
             var decision = _policies[player.Index].Decide(view, _game.LegalMoves());
             AIDecided?.Invoke(new AIReasoning(player, _difficulties[player.Index].Value, decision, view, _names));
             Execute(decision.Command);
-            if (!_moveLogOpen || WaitingOnAI != null) return;
-            _moveLogOpen = false;
-            Refresh();
         }
 
         /// <summary>
@@ -950,7 +924,6 @@ namespace StarCartel.Interaction
                 _inspected = owners[0];
                 _inspectedByPlay = true;
                 _discardPileOpen = false;
-                _moveLogOpen = false;
             }
             if (targets.Any(t => t.Cards.Count > 0))
             {
@@ -1126,8 +1099,6 @@ namespace StarCartel.Interaction
                 hidden ? null : _inspected,
                 !hidden && _discardPileOpen ? view.DiscardPile : null,
                 moveLog,
-                moveLog.Skip(Math.Max(0, moveLog.Count - RecentMoveCount)).ToArray(),
-                !hidden && _moveLogOpen,
                 canEndTurn,
                 canConfirm,
                 shieldsWindow,

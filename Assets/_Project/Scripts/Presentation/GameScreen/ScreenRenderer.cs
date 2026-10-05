@@ -147,10 +147,7 @@ namespace StarCartel.Presentation
         /// <summary>The piles in the middle were clicked: the discard pile's cards are to be shown.</summary>
         public event Action DiscardPileInspected;
 
-        /// <summary>The Move Log beside the piles was clicked: every entry is to be shown.</summary>
-        public event Action MoveLogOpened;
-
-        /// <summary>The enlarged Table, the discard pile or the Move Log was closed.</summary>
+        /// <summary>The enlarged Table or the discard pile was closed.</summary>
         public event Action InspectionClosed;
 
         /// <summary>"Play again" was clicked on the winner screen.</summary>
@@ -247,7 +244,7 @@ namespace StarCartel.Presentation
             _cards.Clear();
             ShowMiddle(screen, view);
             ShowPiles(view);
-            moveLogView.Show(screen.RecentMoves);
+            moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
             ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view);
@@ -279,7 +276,7 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
-            moveLogView.Show(screen.RecentMoves);
+            moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, CardPalette.Background);
             panel.raycastTarget = true;
@@ -763,7 +760,6 @@ namespace StarCartel.Presentation
         {
             _turnRowWidth = turnText.rectTransform.sizeDelta.x;
             _promptRight = promptText.rectTransform.offsetMax.x;
-            moveLogView.Opened += () => MoveLogOpened?.Invoke();
         }
 
         /// <summary>
@@ -848,56 +844,6 @@ namespace StarCartel.Presentation
             var root = panel.rectTransform;
             for (var c = 0; c < cards.Count; c++)
                 AddCard(root, cards[c], 20f + c % perRow * step, 76f + c / perRow * rowStep, scale, null);
-        }
-
-        /// <summary>
-        /// Every entry of the Move Log, over the opponents' panels and the middle, oldest first and scrolled to the newest,
-        /// which is highlighted, with a button to close it.
-        /// </summary>
-        private void ShowMoveLog(ScreenModel screen)
-        {
-            if (!screen.MoveLogOpen) return;
-
-            const float lineHeight = 30f;
-            const float listTop = 76f;
-            var entries = screen.MoveLog;
-            var top = TopLeft(opponentsArea).y;
-            var bottom = TopLeft(tableArea).y - Gap;
-            var width = opponentsArea.rect.width;
-            var height = bottom - top;
-            var panel = Ui.Panel("Move Log", overlayArea, CardPalette.Surface, roundedSprite);
-            panel.raycastTarget = true;
-            Highlight(panel.gameObject, 2f, CardPalette.Accent);
-            Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, width, height);
-
-            var label = Ui.Text("Label", panel.transform, boldFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left,
-                entries.Count == 0 ? "MOVE LOG  EMPTY" : $"MOVE LOG  {entries.Count}  ·  NEWEST LAST");
-            label.characterSpacing = 6f;
-            Ui.Place(label.rectTransform, 20f, 22f, width - 200f, 30f);
-            var close = SizedButton("CLOSE", CardPalette.SurfaceRaised, CardPalette.Text, 150f, () => InspectionClosed?.Invoke(), true);
-            close.transform.SetParent(panel.transform, false);
-            Ui.Place((RectTransform)close.transform, width - 150f - 12f, 12f, 150f, ButtonHeight);
-
-            // A list scrolled by drag or the mouse wheel, clipped to the panel, that opens on the newest entry.
-            var scrollImage = Ui.Panel("Entries", panel.transform, Color.clear);
-            scrollImage.raycastTarget = true;
-            var viewport = Ui.Place(scrollImage.rectTransform, 20f, listTop, width - 40f, height - listTop - 16f);
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var content = Ui.Place(Ui.Rect("Content", viewport), 0f, 0f, width - 40f, entries.Count * lineHeight);
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = lineHeight;
-            for (var i = 0; i < entries.Count; i++)
-            {
-                var newest = i == entries.Count - 1;
-                var line = Ui.Text("Entry", content, newest ? boldFont : bodyFont, 20f,
-                    newest ? CardPalette.Text : CardPalette.TextMuted, TextAlignmentOptions.Left, entries[i]);
-                Ui.Place(line.rectTransform, 0f, i * lineHeight, width - 40f, lineHeight);
-            }
-            content.anchoredPosition = new Vector2(0f, Mathf.Max(0f, content.sizeDelta.y - viewport.sizeDelta.y));
         }
 
         /// <summary>Where <paramref name="area"/>'s top-left corner is in the overlay, measured right and down from the overlay's.</summary>
@@ -1156,7 +1102,6 @@ namespace StarCartel.Presentation
             Ui.Clear(overlayArea);
             ShowInspectedTable(screen);
             ShowDiscardPile(screen);
-            ShowMoveLog(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
                 ShowPlayMenu(screen, screen.Hand.First(c => c.InstanceId == screen.SelectedCard), card);
 

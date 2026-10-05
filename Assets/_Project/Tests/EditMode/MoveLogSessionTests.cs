@@ -40,7 +40,6 @@ namespace StarCartel.Tests
 
             Assert.IsNotEmpty(session.Screen.EventsToPlay);
             CollectionAssert.IsEmpty(session.Screen.MoveLog);
-            CollectionAssert.IsEmpty(session.Screen.RecentMoves);
         }
 
         [Test]
@@ -54,25 +53,6 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
 
             CollectionAssert.AreEqual(new[] { "Player 1 played Warp Jump.", "Player 1 drew 2 cards." }, session.Screen.MoveLog);
-        }
-
-        [Test]
-        public void TheRecentMoves_AreTheLastThreeEntries_OldestFirst()
-        {
-            var session = SessionAfterTheDeal();
-
-            var log = session.Screen.MoveLog;
-            CollectionAssert.AreEqual(log.Skip(log.Count - 3), session.Screen.RecentMoves);
-        }
-
-        [Test]
-        public void WithFewerThanThreeEntries_TheRecentMovesAreAllOfThem()
-        {
-            var session = HotSeatSession.Start(GameWhereP0Holds(WarpJump), openHands: true);
-            Play(session, WarpJump, "Draw 2 cards");
-            session.PlaybackFinished();
-
-            CollectionAssert.AreEqual(session.Screen.MoveLog, session.Screen.RecentMoves);
         }
 
         [Test]
@@ -95,7 +75,6 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             CollectionAssert.IsEmpty(session.Screen.MoveLog);
-            CollectionAssert.IsEmpty(session.Screen.RecentMoves);
         }
 
         [Test]
@@ -127,126 +106,5 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(seen, session.Screen.MoveLog);
         }
 
-        [Test]
-        public void TheMoveLog_IsClosedAtFirst()
-        {
-            var session = SessionAfterTheDeal();
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-            Assert.IsFalse(session.Screen.CanCancel);
-        }
-
-        [Test]
-        public void OpenMoveLog_OpensIt_UntilClosed()
-        {
-            var session = SessionAfterTheDeal();
-
-            session.OpenMoveLog();
-
-            Assert.IsTrue(session.Screen.MoveLogOpen);
-            Assert.IsTrue(session.Screen.CanCancel);
-
-            session.CloseInspection();
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
-
-        [Test]
-        public void Cancel_ClosesTheMoveLog()
-        {
-            var session = SessionAfterTheDeal();
-            session.OpenMoveLog();
-
-            session.Cancel();
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
-
-        [Test]
-        public void OpeningTheMoveLog_ClosesTheDiscardPileAndTheInspectedTable_AndTheyCloseIt()
-        {
-            var session = SessionAfterTheDeal();
-            session.InspectDiscardPile();
-
-            session.OpenMoveLog();
-
-            Assert.IsNull(session.Screen.DiscardPile);
-            Assert.IsTrue(session.Screen.MoveLogOpen);
-
-            session.InspectPlayer(P1);
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-            Assert.AreEqual(P1, session.Screen.InspectedPlayer);
-
-            session.OpenMoveLog();
-            Assert.IsNull(session.Screen.InspectedPlayer);
-
-            session.InspectDiscardPile();
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
-
-        [Test]
-        public void TheMoveLog_CannotBeOpenedWhileTheHandoffScreenHidesTheGame()
-        {
-            var session = HotSeatSession.Start(2, 7UL);
-
-            session.OpenMoveLog();
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
-
-        /// <summary>A two-player session of a Human Player against an AI Player, with a decision waiting on the AI Player.</summary>
-        private static HotSeatSession WaitingOnTheAIPlayer()
-        {
-            var session = HotSeatSession.Start(2, 7UL, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
-            session.PlaybackFinished();
-            session.EndTurn();
-            session.PlaybackFinished();
-            Assert.AreEqual(P1, session.Screen.WaitingOnAI);
-            return session;
-        }
-
-        [Test]
-        public void TheMoveLog_OpensWhileAnAIPlayerDecides_AndClosesAgain()
-        {
-            var session = WaitingOnTheAIPlayer();
-
-            session.OpenMoveLog();
-
-            Assert.IsTrue(session.Screen.MoveLogOpen);
-            Assert.IsTrue(session.Screen.CanCancel);
-
-            session.Cancel();
-
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
-
-        [Test]
-        public void TheMoveLog_StaysOpenWhileTheAIPlayerActs_AndClosesOnceADecisionWaitsOnTheViewer()
-        {
-            var session = WaitingOnTheAIPlayer();
-            session.OpenMoveLog();
-
-            for (var step = 0; step < 100 && session.Screen.WaitingOnAI == P1; step++)
-            {
-                Assert.IsTrue(session.Screen.MoveLogOpen, "The Move Log stays open while the AI Player acts.");
-                session.StepAI();
-                session.PlaybackFinished();
-            }
-
-            Assert.IsNull(session.Screen.WaitingOnAI);
-            Assert.IsFalse(session.Screen.MoveLogOpen, "It closes so it does not hide the viewer's own decision.");
-        }
-
-        [Test]
-        public void TheMoveLog_CannotBeOpenedWhileEventsPlay()
-        {
-            var session = HotSeatSession.Start(2, 7UL, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
-
-            session.OpenMoveLog();
-
-            Assert.IsNotEmpty(session.Screen.EventsToPlay);
-            Assert.IsFalse(session.Screen.MoveLogOpen);
-        }
     }
 }

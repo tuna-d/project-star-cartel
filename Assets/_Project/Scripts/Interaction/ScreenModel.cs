@@ -222,15 +222,6 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<string> MoveLog { get; }
 
-        /// <summary>
-        /// The last <see cref="HotSeatSession.RecentMoveCount"/> entries of the <see cref="MoveLog"/>, oldest first, which
-        /// the table always shows, the newest highlighted.
-        /// </summary>
-        public IReadOnlyList<string> RecentMoves { get; }
-
-        /// <summary>Whether the whole <see cref="MoveLog"/> is open.</summary>
-        public bool MoveLogOpen { get; }
-
         /// <summary>The winner screen, once the game is over and the events that ended it have played; null before.</summary>
         public WinnerScreen WinnerScreen { get; }
 
@@ -278,8 +269,6 @@ namespace StarCartel.Interaction
             PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
             IReadOnlyList<string> moveLog,
-            IReadOnlyList<string> recentMoves,
-            bool moveLogOpen,
             bool canEndTurn,
             bool canConfirm,
             bool canAcceptAction,
@@ -323,8 +312,6 @@ namespace StarCartel.Interaction
             InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
             MoveLog = moveLog;
-            RecentMoves = recentMoves;
-            MoveLogOpen = moveLogOpen;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
