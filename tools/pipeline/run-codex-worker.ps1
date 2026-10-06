@@ -62,10 +62,14 @@ try {
     if ($TicketFile) {
         $ticket = Get-Content -LiteralPath $TicketFile -Raw -Encoding utf8 | ConvertFrom-Json
     } else {
+        # stderr goes to a file: gh prints notices there that would break the JSON.
+        $ghErrors = Join-Path ([IO.Path]::GetTempPath()) "sc-codex-gh-$Issue.txt"
         $ErrorActionPreference = 'Continue'
-        $json = & gh issue view $Issue --repo tuna-d/project-star-cartel --json number,title,state,body,labels,comments 2>&1
+        $json = & gh issue view $Issue --repo $script:PipelineRepo --json number,title,state,body,labels,comments 2>$ghErrors
         $ErrorActionPreference = 'Stop'
-        if ($LASTEXITCODE -ne 0) { throw "gh could not read issue #${Issue}:`n$($json -join "`n")" }
+        $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue
+        if ($LASTEXITCODE -ne 0) { throw "gh could not read issue #${Issue}:`n$ghMessage" }
         $ticket = ($json -join "`n") | ConvertFrom-Json
     }
     if ($ticket.number -ne $Issue) { throw "The ticket read is #$($ticket.number), not #$Issue." }
@@ -112,7 +116,8 @@ try {
 } catch {
     Stop-WithError "codex could not be started: $($_.Exception.Message)"
 } finally {
-    # Codex may have run Unity through the gate script, which rewrites these files.
+    # Codex may have run Unity through the gate script, which rewrites these files. A
+    # ticket that really changes one of them is not supported by the pipeline.
     try { Restore-EditorGeneratedFiles $Path } catch { Write-Host "WARNING: could not restore editor-generated files: $($_.Exception.Message)" }
 }
 

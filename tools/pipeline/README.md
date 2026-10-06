@@ -136,5 +136,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.T
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/CodexWorker.Tests.ps1
 ```
 
-Plain PowerShell, no Pester and no Unity needed. The Codex worker tests use
-`tests\fake-codex.cmd` in place of the real CLI, so they need no Codex and no network. Each exits 0 when every check passes.
+Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
+The Codex worker tests use `tests\fake-codex.cmd` in place of the real CLI, so they
+need no Codex and no network.

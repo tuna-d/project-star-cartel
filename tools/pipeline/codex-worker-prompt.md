@@ -21,8 +21,11 @@ and all of "Finishing a ticket"):
   (`status`, `diff`, `log`, `show`) are fine. Your sandbox cannot write `.git` anyway.
 - Do not open a pull request, merge, comment on or close the issue, or ask the owner
   the merge question. Do not use `gh` at all.
-- Stay on the branch that is checked out. Do not touch `Library`, `Temp` or `Logs`.
-- Do not launch the Unity Editor. To check your work you may run the EditMode tests:
+- Stay on the branch that is checked out. Do not edit or delete anything in `Library`,
+  `Temp` or `Logs` yourself (the test command below writes there, which is fine).
+- Do not launch the Unity Editor, and do not run Unity with `-testResults` pointing
+  into the project root: every file left in the working copy counts as your change.
+  To check your work you may run the EditMode tests, which keep their results in `Logs`:
 
       powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/run-gates.ps1 -Path . -Suites EditMode
 

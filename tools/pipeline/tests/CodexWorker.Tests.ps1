@@ -87,6 +87,12 @@ try {
         Assert-True ($prompt -like '*ready-for-codex*') 'no labels'
         Assert-True ($prompt -notlike '*{{*') 'a placeholder was left in'
     }
+    Check 'placeholders inside the ticket text are not filled in' {
+        $ticket = New-Ticket
+        $ticket.title = 'Show {{BODY}}'
+        $prompt = New-CodexWorkerPrompt $ticket
+        Assert-True ($prompt -like '*Show {{BODY}}*') 'a placeholder in the title was replaced'
+    }
     Check 'the prompt overrides committing, pull requests and merging' {
         $prompt = New-CodexWorkerPrompt (New-Ticket)
         foreach ($word in 'uncommitted', 'commit', 'pull request', 'merge', 'AGENTS.md') {

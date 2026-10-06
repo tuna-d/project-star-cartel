@@ -5,6 +5,7 @@
 
 $script:PipelineMarkerName = 'star-cartel-pipeline'
 $script:PipelineRepoUrl = 'https://github.com/tuna-d/project-star-cartel.git'
+$script:PipelineRepo = 'tuna-d/project-star-cartel'  # the same repository, as gh --repo takes it
 $script:PipelineScriptsRoot = $PSScriptRoot
 # Tracked files the Unity Editor rewrites every time it opens the project. The VS Code
 # package puts the folder name into dotnet.defaultSolution, so in a folder called
@@ -201,8 +202,10 @@ function Get-ChangedFiles([string]$Path) {
 
 # Throws unless the ticket (the JSON shape of `gh issue view --json`) is open and
 # labelled ready-for-codex. Other tickets are not the Codex worker's to build.
+function Get-TicketLabels($Ticket) { @($Ticket.labels | ForEach-Object { $_.name }) }
+
 function Assert-CodexTicket($Ticket) {
-    $labels = @($Ticket.labels | ForEach-Object { $_.name })
+    $labels = Get-TicketLabels $Ticket
     if ($Ticket.state -ne 'OPEN') { throw "Ticket #$($Ticket.number) is $($Ticket.state), not open." }
     if ($labels -notcontains 'ready-for-codex') {
         throw "Ticket #$($Ticket.number) is not labelled ready-for-codex (labels: $($labels -join ', '))."
@@ -217,12 +220,16 @@ function New-CodexWorkerPrompt($Ticket) {
     if (@($Ticket.comments).Count -gt 0) {
         $comments = "`n### Comments`n" + (@($Ticket.comments | ForEach-Object { "`n**$($_.author.login):**`n`n$($_.body)`n" }) -join '')
     }
-    return $template.
-        Replace('{{NUMBER}}', "$($Ticket.number)").
-        Replace('{{TITLE}}', "$($Ticket.title)").
-        Replace('{{LABELS}}', (@($Ticket.labels | ForEach-Object { $_.name }) -join ', ')).
-        Replace('{{BODY}}', "$($Ticket.body)").
-        Replace('{{COMMENTS}}', $comments)
+    $values = @{
+        'NUMBER'   = "$($Ticket.number)"
+        'TITLE'    = "$($Ticket.title)"
+        'LABELS'   = (Get-TicketLabels $Ticket) -join ', '
+        'BODY'     = "$($Ticket.body)"
+        'COMMENTS' = $comments
+    }
+    # One pass over the template, so a placeholder written inside the ticket text is
+    # left as it is instead of being filled in by a later replacement.
+    return [regex]::Replace($template, '\{\{([A-Z]+)\}\}', { param($m) $values[$m.Groups[1].Value] })
 }
 
 # The events of a `codex exec --json` run, one object per JSONL line. Lines that are
@@ -242,8 +249,8 @@ function Read-CodexEvents([string]$File) {
 function Read-CodexReport([string]$LastMessage) {
     if ([string]::IsNullOrWhiteSpace($LastMessage)) { return $null }
     try { $report = $LastMessage | ConvertFrom-Json } catch { return $null }
-    if (-not $report -or $report -isnot [pscustomobject]) { return $null }
-    $names = @($report.PSObject.Properties.Name)
+    if (-not $report) { return $null }
+    $names = @($report.PSObject.Properties | ForEach-Object { $_.Name })
     foreach ($name in 'status', 'failed_steps', 'summary', 'tests') { if ($names -notcontains $name) { return $null } }
     if ($report.status -notin 'done', 'failed') { return $null }
     return $report
