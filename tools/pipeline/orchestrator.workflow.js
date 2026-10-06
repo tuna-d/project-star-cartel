@@ -248,8 +248,8 @@ ${LONG_RUN} It runs the Codex CLI on the ticket and leaves the implementation as
 }
 
 // --- Gates -------------------------------------------------------------------------
-// Runs both suites on the working copy as it is; null when they are green, else the
-// failure report.
+// Runs both suites on the working copy as it is. Returns {gates} when they are green,
+// else {gates, failure} with the failure report to return.
 async function runGates(label, phaseTitle) {
   const gates = await agent(
     `Run the pipeline gates and report the result. Do nothing else; do not try to fix anything.
