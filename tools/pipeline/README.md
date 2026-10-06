@@ -56,8 +56,8 @@ first line of the assertion message) and a final verdict:
 | Last line      | Exit code | Meaning |
 |----------------|-----------|---------|
 | `GATES: PASS`  | 0 | Every suite ran and every test passed. |
-| `GATES: FAIL`  | 1 | A suite is red: failing tests, compile errors, no results file, zero tests, a non-zero Unity exit code or the timeout. |
-| `GATES: ERROR` | 2 | The gates could not run: the working copy is missing, has no marker, has no Unity project, or Unity has it open. |
+| `GATES: FAIL`  | 1 | A suite is red: failing tests, compile errors, no results file, zero tests, a non-zero Unity exit code, the timeout, or Unity opened the project between suites. |
+| `GATES: ERROR` | 2 | The gates could not run: the working copy is missing, has no marker, has no Unity project, Unity is not installed, or Unity has it open. |
 
 Green needs every sign to agree (Unity exit code 0, a results file that parses, at
 least one test, no failures, run result `Passed`), so a run that did not happen is
@@ -74,9 +74,8 @@ folder name into `dotnet.defaultSolution`), and creates the untracked
 `ProjectSettings/SceneTemplateSettings.json`. After every Unity run in the working copy,
 `Restore-EditorGeneratedFiles` restores the files listed in `$EditorGeneratedFiles` in
 `PipelineCommon.ps1` and deletes the untracked ones listed in `$EditorCreatedFiles`, so
-the copy does not look dirty. Any later
-step that runs Unity in the working copy (for example the gate script) should call it
-too.
+the copy does not look dirty. Every step that runs Unity in the working copy (the
+gate script does) calls it afterwards.
 
 ## The guard
 

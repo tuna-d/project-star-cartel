@@ -47,6 +47,8 @@ $failingCase = @'
 # Runs run-gates.ps1 in a child PowerShell, as the orchestrator would, and returns its
 # exit code and output.
 function Invoke-GateScript([string]$path) {
+    # Under 'Stop', Windows PowerShell would turn any stderr line of the child into an error.
+    $ErrorActionPreference = 'Continue'
     $output = & powershell -NoProfile -ExecutionPolicy Bypass -File $gateScript -Path $path 2>&1 | ForEach-Object { "$_" }
     return @{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
 }

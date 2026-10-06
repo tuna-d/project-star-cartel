@@ -127,15 +127,18 @@ function Compare-CheckoutSnapshot($Before, $After) {
     return @($keys | Where-Object { $Before[$_] -ne $After[$_] })
 }
 
+# A red suite result with no tests, the shape Read-TestResults returns. Callers set
+# Problem, or fill it in from a results file.
+function New-SuiteResult([string]$Suite, [string]$Problem) {
+    [ordered]@{ Suite = $Suite; Passed = $false; Total = 0; Failed = 0; Skipped = 0; FailedTests = @(); Problem = $Problem }
+}
+
 # The verdict on one Unity test run, from its NUnit results file and Unity's exit code.
 # Green only when every sign agrees: Unity exited 0, the file exists and parses, it ran
 # at least one test, none failed and the run's result is Passed. Anything else is red,
 # so a run that never happened can never be mistaken for a passing one.
 function Read-TestResults([string]$Suite, [string]$ResultsFile, [int]$UnityExitCode) {
-    $result = [ordered]@{
-        Suite = $Suite; Passed = $false; Total = 0; Failed = 0; Skipped = 0
-        FailedTests = @(); Problem = $null
-    }
+    $result = New-SuiteResult $Suite
     if (-not (Test-Path -LiteralPath $ResultsFile -PathType Leaf)) {
         $result.Problem = "Unity wrote no results file (exit code $UnityExitCode). Compile errors or a crash are likely; see the log."
         return [pscustomobject]$result

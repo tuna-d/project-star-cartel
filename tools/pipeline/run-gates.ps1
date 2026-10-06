@@ -8,11 +8,13 @@ results file and prints one line per suite plus the names of the failing tests. 
 last line is always one of:
 
   GATES: PASS    exit code 0  every suite ran and every test passed
-  GATES: FAIL    exit code 1  a suite ran and is red (failing tests, compile errors,
-                              no results file, zero tests, a non-zero Unity exit code)
+  GATES: FAIL    exit code 1  a suite is red (failing tests, compile errors, no results
+                              file, zero tests, a non-zero Unity exit code, the timeout,
+                              or Unity opened the project between suites)
   GATES: ERROR   exit code 2  the gates could not run: the working copy is missing, is
-                              not the pipeline's, has no Unity project, or Unity has it
-                              open (an Editor or another batchmode run)
+                              not the pipeline's, has no Unity project, Unity is not
+                              installed, or Unity has it open (an Editor or another
+                              batchmode run)
 
 Every suite runs even when an earlier one is red, so the list of failing tests is
 complete. Results and logs are written to Logs\gates-<suite>.xml and .log in the
@@ -63,7 +65,10 @@ try {
         $log = Join-Path $logDir "gates-$($suite.ToLowerInvariant()).log"
         # A stale file from an earlier run must never be read as this run's result.
         Remove-Item -LiteralPath $resultsFile -Force -ErrorAction SilentlyContinue
-        if (Test-UnityProjectOpen $Path) { Stop-WithError "Unity opened the project at '$Path' while the gates were running." }
+        if (Test-UnityProjectOpen $Path) {
+            $results += [pscustomobject](New-SuiteResult $suite "Not run: Unity opened the project at '$Path' while the gates were running.")
+            break
+        }
 
         Write-Host "Running $suite tests in $Path ..."
         $started = Get-Date
@@ -71,12 +76,10 @@ try {
         $process = Start-Process -FilePath $unity -ArgumentList $arguments -PassThru -NoNewWindow
         $null = $process.Handle  # Windows PowerShell only keeps ExitCode if the handle was opened.
         if (-not $process.WaitForExit($TimeoutMinutes * 60 * 1000)) {
-            $process.Kill()
+            # Kill the whole tree: Unity's helper processes would otherwise keep the project locked.
+            & cmd /c "taskkill /PID $($process.Id) /T /F >nul 2>&1"
             $process.WaitForExit()
-            $result = [pscustomobject]@{
-                Suite = $suite; Passed = $false; Total = 0; Failed = 0; Skipped = 0; FailedTests = @()
-                Problem = "Killed after the $TimeoutMinutes minute timeout."
-            }
+            $result = [pscustomobject](New-SuiteResult $suite "Killed after the $TimeoutMinutes minute timeout.")
         } else {
             $result = Read-TestResults -Suite $suite -ResultsFile $resultsFile -UnityExitCode $process.ExitCode
         }
@@ -93,7 +96,8 @@ foreach ($r in $results) {
     if ($r.Passed) {
         Write-Host "$($r.Suite): PASS  $($r.Total - $r.Skipped) passed, $($r.Skipped) skipped ($($r.Seconds)s)"
     } else {
-        Write-Host "$($r.Suite): FAIL  $($r.Problem) ($($r.Seconds)s, log: $($r.Log))"
+        $where = if ($r.Log) { " ($($r.Seconds)s, log: $($r.Log))" } else { '' }
+        Write-Host "$($r.Suite): FAIL  $($r.Problem)$where"
         foreach ($t in $r.FailedTests) {
             if ($t.Message) { Write-Host "  - $($t.Name): $($t.Message)" } else { Write-Host "  - $($t.Name)" }
         }
