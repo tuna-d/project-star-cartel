@@ -71,12 +71,10 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void RoguePlanetsAssignedOrUnassigned_CountThemAndNameTheStarSystem()
+        public void RoguePlanetAssignedOrUnassigned_NameTheStarSystem()
         {
             Assert.AreEqual("Ada's Unassigned Rogue Planet joined Orion.",
-                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Orion, new[] { C(Rogue) })));
-            Assert.AreEqual("Ada's 2 Unassigned Rogue Planets joined Draco.",
-                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Draco, new[] { C(Rogue), C(Rogue) })));
+                Describe(new RoguePlanetAssigned(P0, StarSystemId.Orion, C(Rogue))));
             Assert.AreEqual("Ada's Rogue Planet in Draco is unassigned again.",
                 Describe(new RoguePlanetsUnassigned(P0, StarSystemId.Draco, new[] { C(Rogue) })));
             Assert.AreEqual("Ada's 2 Rogue Planets in Draco are unassigned again.",

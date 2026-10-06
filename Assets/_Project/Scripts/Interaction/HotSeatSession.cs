@@ -739,8 +739,9 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The menu of a card in hand, from its legal plays: into each Star System it fits and as an action, then into
-        /// the Vault last, so the plays that use the card for what it does come first. A Planet or Dual Planet also offers each Star System together with the Unassigned Rogue Planets, where
-        /// any can join it. A Rogue Planet offers to lie unassigned, and one entry that goes on to choosing among the Star
+        /// the Vault last, so the plays that use the card for what it does come first. A Planet or Dual Planet also offers
+        /// each Star System on an Unassigned Rogue Planet, where its Planet Group has room for one. A Rogue Planet offers
+        /// to lie unassigned, and one entry that goes on to choosing among the Star
         /// Systems where a Planet has room for it; a Bounty offers one that goes on to choosing the player, and a Tax Levy
         /// one that goes on to choosing the Star System (and the player, for a Universal Tax Levy). An add-on offers each
         /// Star System whose Complete System can take it. A Spy Satellite goes on to choosing the Planet to take, a Planet
@@ -761,11 +762,11 @@ namespace StarCartel.Interaction
             }
             else
             {
-                // In the order the Star Systems are printed on the card, each without and then with the Unassigned Rogue Planets.
+                // In the order the Star Systems are printed on the card, each off and then on an Unassigned Rogue Planet.
                 var printed = card.Definition.Systems.ToList();
-                options.AddRange(placements.OrderBy(p => printed.IndexOf(p.System.Value)).ThenBy(p => p.WithUnassignedRoguePlanets)
+                options.AddRange(placements.OrderBy(p => printed.IndexOf(p.System.Value)).ThenBy(p => p.OnUnassignedRoguePlanet)
                     .Select(p => new MenuEntry(
-                        $"Place in {StarSystems.Get(p.System.Value).Name}{(p.WithUnassignedRoguePlanets ? " with Unassigned Rogue Planets" : "")}", p)));
+                        $"Place in {StarSystems.Get(p.System.Value).Name}{(p.OnUnassignedRoguePlanet ? " on an Unassigned Rogue Planet" : "")}", p)));
             }
 
             options.AddRange(plays.OfType<PlaceAddOn>().Select(p => new MenuEntry($"Place on {StarSystems.Get(p.System).Name}", p)));

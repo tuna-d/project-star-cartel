@@ -132,7 +132,7 @@ namespace StarCartel.AI
                 {
                     var after = Root.Copy();
                     var seat = after.Edit(Me);
-                    seat.PlacePlanet(seat.TakeFromHand(place.CardId), place.System, place.WithUnassignedRoguePlanets);
+                    seat.PlacePlanet(seat.TakeFromHand(place.CardId), place.System, place.OnUnassignedRoguePlanet);
                     return ScoreOnTurn(after);
                 }
                 case PlaceAddOn place:
