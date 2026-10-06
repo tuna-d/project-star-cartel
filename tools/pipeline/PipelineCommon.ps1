@@ -305,18 +305,27 @@ function Get-CodexVerdict {
     }
 }
 
-# Runs gh and returns its JSON output as objects; throws with gh's message on a non-zero
+# The GitHub CLI: $env:GH_EXE (the tests point it at tests\fake-gh.cmd), else gh on PATH.
+function Get-GhExe { if ($env:GH_EXE) { return $env:GH_EXE } else { return 'gh' } }
+
+# Runs gh and returns its stdout as one string; throws with gh's message on a non-zero
 # exit code. stderr goes to a file: gh prints notices there that would break the JSON.
-function Invoke-GhJson([string[]]$Arguments) {
+function Invoke-Gh([string[]]$Arguments) {
     $ErrorActionPreference = 'Continue'
+    $gh = Get-GhExe
     $ghErrors = Join-Path ([IO.Path]::GetTempPath()) ("sc-gh-" + [Guid]::NewGuid().ToString('N') + '.txt')
     try {
-        $json = & gh @Arguments 2>$ghErrors
+        $output = & $gh @Arguments 2>$ghErrors
         $code = $LASTEXITCODE
         $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
     } finally { Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue }
     if ($code -ne 0) { throw "gh $($Arguments[0..1] -join ' ') failed:`n$ghMessage" }
-    return ($json -join "`n") | ConvertFrom-Json
+    return ($output -join "`n")
+}
+
+# Runs gh and returns its JSON output as objects.
+function Invoke-GhJson([string[]]$Arguments) {
+    return (Invoke-Gh $Arguments) | ConvertFrom-Json
 }
 
 # --- Orchestrator ---------------------------------------------------------------------
@@ -467,9 +476,41 @@ function New-TicketCommitMessage([int]$Number, [string]$Title, [string]$Body) {
 # repo rule in CLAUDE.md holds under automation too, whatever a harness adds).
 function Assert-CommitMessage([string]$Message, [int]$Number) {
     if ($Message -notmatch "#$Number\b") { throw "The commit message does not reference #$Number." }
+    Assert-NoAiAttribution -Text $Message -What 'The commit message'
+}
+
+# Throws when the text carries AI attribution. Everything the pipeline writes to git or
+# GitHub (commits, PR text, issue comments) goes through it.
+function Assert-NoAiAttribution([string]$Text, [string]$What) {
     $attribution = @('Co-Authored-By:', 'Generated with \[?(Claude|Codex|ChatGPT|OpenAI)', 'noreply@anthropic\.com', [char]::ConvertFromUtf32(0x1F916))
     foreach ($pattern in $attribution) {
-        $found = [regex]::Match($Message, $pattern, 'IgnoreCase')
-        if ($found.Success) { throw "The commit message carries AI attribution ('$($found.Value)'), which the repo rules forbid." }
+        $found = [regex]::Match($Text, $pattern, 'IgnoreCase')
+        if ($found.Success) { throw "$What carries AI attribution ('$($found.Value)'), which the repo rules forbid." }
     }
+}
+
+# The description of the PR the orchestrator opens for a green ticket: the issue
+# reference, the worker's English summary and the commits on the branch.
+function New-PullRequestBody([int]$Number, [string]$Summary, [string[]]$Commits) {
+    $lines = @("Ticket: #$Number", '')
+    if (-not [string]::IsNullOrWhiteSpace($Summary)) { $lines += $Summary.Trim(), '' }
+    $lines += '## Commits', ''
+    $lines += @($Commits | ForEach-Object { "- $_" })
+    $lines += '', 'Opened and merged by the ticket pipeline after green EditMode and PlayMode gates.'
+    return ($lines -join "`n")
+}
+
+# The issue comment that hands a red ticket to the owner: which step failed, the reason
+# (failing tests, findings, the branch and PR), and what the pipeline did and did not do.
+function New-HumanHandoffComment([string]$Step, [string]$Reason) {
+    $quoted = (($Reason.Trim() -split "`r?`n") | ForEach-Object { "    $_" }) -join "`n"
+    return @"
+The ticket pipeline stopped at the **$Step** step and handed this ticket to a human (``ready-for-human``).
+
+What failed:
+
+$quoted
+
+The whole run has stopped: no later ticket was started. Nothing was force-pushed or deleted; the branch, any PR and the pipeline working copy are left as they are for a look. To put the ticket back in the queue, resolve it and remove ``ready-for-human``.
+"@
 }
