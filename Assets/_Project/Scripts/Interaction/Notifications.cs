@@ -70,6 +70,11 @@ namespace StarCartel.Interaction
                     return $"{Name(placed.Player)} placed {CardName(placed.Card)} in {System(placed.System.Value)}.";
                 case PlanetMoved moved:
                     return $"{Name(moved.Player)} moved {CardName(moved.Card)} from {SystemOrUnassigned(moved.From)} to {SystemOrUnassigned(moved.To)}.";
+                case RoguePlanetDecisionRequired required:
+                    return $"{Name(required.Player)} may place their new {PlanetName(required.Planet.Definition)} on an Unassigned Rogue Planet.";
+                case RoguePlanetAssigned assigned when assigned.ReceivedPlanet != null:
+                    return $"{Name(assigned.Player)} placed their new {PlanetName(assigned.ReceivedPlanet.Definition)} on an Unassigned Rogue Planet, " +
+                           $"which joined {System(assigned.System)}.";
                 case RoguePlanetAssigned assigned:
                     return $"{Name(assigned.Player)}'s Unassigned Rogue Planet joined {System(assigned.System)}.";
                 case RoguePlanetsUnassigned unassigned:

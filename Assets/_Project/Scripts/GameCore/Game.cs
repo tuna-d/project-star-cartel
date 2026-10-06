@@ -21,6 +21,9 @@ namespace StarCartel.GameCore
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
 
+        /// <summary>The Planets just received whose receiver is still to be asked for a <see cref="RoguePlanetDecision"/>, in order (see <see cref="PlayerView.ReceivedPlanets"/>).</summary>
+        private readonly Queue<RoguePlanetDecision> _receivedPlanets = new Queue<RoguePlanetDecision>();
+
         public int PlayerCount => _hands.Count;
         public PlayerId ActivePlayer { get; private set; }
         public PendingDecision PendingDecision { get; private set; }
@@ -156,6 +159,7 @@ namespace StarCartel.GameCore
                 case PlayRaiseShields raise: return ExecutePlayRaiseShields(raise);
                 case DeclineShields decline: return ExecuteDeclineShields(decline);
                 case PayDebt pay: return ExecutePayDebt(pay);
+                case PlaceReceivedPlanet place: return ExecutePlaceReceivedPlanet(place);
                 default: return GameResult.Reject($"{command.GetType().Name} is not supported.");
             }
         }
@@ -178,7 +182,7 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, unassignedRoguePlanets, vaults,
-                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(), Outcome);
+                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(), _receivedPlanets.ToArray(), Outcome);
         }
 
         /// <summary>
@@ -208,6 +212,9 @@ namespace StarCartel.GameCore
                         ? new PaymentChoice(payable.ToArray(), shield.Action.Amount)
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
+                case RoguePlanetDecision _:
+                    return GameCore.LegalMoves.OfCommands(player, new (Card, Command)[0],
+                        new Command[] { new PlaceReceivedPlanet(player, true), new PlaceReceivedPlanet(player, false) });
                 default:
                     return GameCore.LegalMoves.OfCommands(player, CardPlays(player), TableMoves(player));
             }
@@ -358,6 +365,7 @@ namespace StarCartel.GameCore
             _discardPile.AddRange(original._discardPile);
             _playsThisTurn = original._playsThisTurn;
             foreach (var action in original._actionsToResolve) _actionsToResolve.Enqueue(action);
+            foreach (var received in original._receivedPlanets) _receivedPlanets.Enqueue(received);
             ActivePlayer = original.ActivePlayer;
             PendingDecision = original.PendingDecision;
             Outcome = original.Outcome;
@@ -383,6 +391,7 @@ namespace StarCartel.GameCore
             _discardPile.AddRange(view.DiscardPile);
             _playsThisTurn = view.PlaysThisTurn;
             foreach (var action in view.ActionsToResolve) _actionsToResolve.Enqueue(action);
+            foreach (var received in view.ReceivedPlanets) _receivedPlanets.Enqueue(received);
             ActivePlayer = view.ActivePlayer;
             PendingDecision = view.PendingDecision;
             Outcome = view.Outcome;
@@ -673,6 +682,20 @@ namespace StarCartel.GameCore
             return GameResult.Accept(events);
         }
 
+        private GameResult ExecutePlaceReceivedPlanet(PlaceReceivedPlanet command)
+        {
+            if (!(PendingDecision is RoguePlanetDecision decision)) return GameResult.Reject("No received Planet is waiting to be placed.");
+            if (command.Player != decision.Player) return GameResult.Reject("It is not your decision.");
+
+            PendingDecision = null;
+            var events = new List<GameEvent>();
+            if (command.OnUnassignedRoguePlanet)
+                events.Add(new RoguePlanetAssigned(command.Player, decision.System,
+                    _tables[command.Player.Index].AssignRoguePlanet(decision.Planet), decision.Planet));
+            ContinueResolving(events);
+            return GameResult.Accept(events);
+        }
+
         private GameResult ExecutePlaySpySatellite(PlaySpySatellite command)
         {
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
@@ -867,21 +890,37 @@ namespace StarCartel.GameCore
         /// <summary>
         /// Gives a Planet that left another table to <paramref name="receiver"/>: it joins the Star System it was in,
         /// <paramref name="from"/>, without anyone choosing (ADR-0004), starting a new Planet Group when the receiver's is
-        /// complete. A Dual Planet's new owner may move it later, using a play.
+        /// complete. A Dual Planet's new owner may move it later, using a play. The receiver is asked later whether to
+        /// place it on an Unassigned Rogue Planet (see <see cref="ContinueResolving"/>).
         /// </summary>
         private void HandOver(PlayerId receiver, Card planet, StarSystemId from, List<GameEvent> events)
         {
             _tables[receiver.Index].Place(planet, from);
             if (planet.Definition.Kind == CardKind.DualPlanet) events.Add(new DualPlanetJoined(receiver, planet, from));
+            _receivedPlanets.Enqueue(new RoguePlanetDecision(receiver, planet, from));
         }
 
         /// <summary>
-        /// Carries on resolving the card being played: opens a <see cref="ShieldDecision"/> for the action's next target.
-        /// Once someone has won, the remaining targets are spared and the game ends with no decision open.
+        /// Carries on resolving the card being played: asks the receiver of each Planet just received, in turn, whether to
+        /// place it on an Unassigned Rogue Planet, as long as its Planet Group has room and they have one (ADR-0004); then
+        /// opens a <see cref="ShieldDecision"/> for the action's next target. Once someone has won, nobody is asked
+        /// anything more and the game ends with no decision open.
         /// </summary>
         private void ContinueResolving(List<GameEvent> events)
         {
-            if (AnyoneHasWon()) _actionsToResolve.Clear();
+            if (AnyoneHasWon())
+            {
+                _receivedPlanets.Clear();
+                _actionsToResolve.Clear();
+            }
+            while (_receivedPlanets.Count > 0)
+            {
+                var received = _receivedPlanets.Dequeue();
+                if (!_tables[received.Player.Index].CanAssignRoguePlanetTo(received.Planet)) continue;
+                PendingDecision = received;
+                events.Add(new RoguePlanetDecisionRequired(received.Player, received.Planet, received.System));
+                return;
+            }
             if (_actionsToResolve.Count == 0) return;
 
             var decision = new ShieldDecision(_actionsToResolve.Dequeue(), new Card[0]);

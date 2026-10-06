@@ -12,6 +12,9 @@ namespace StarCartel.Interaction
         Discard,
         Payment,
         Shields,
+
+        /// <summary>A Planet the viewer received goes on an Unassigned Rogue Planet or as usual (see <see cref="RoguePlanetDecision"/>).</summary>
+        RoguePlanet,
     }
 
     /// <summary>How fast the screen plays <see cref="ScreenModel.EventsToPlay"/>.</summary>
@@ -174,9 +177,9 @@ namespace StarCartel.Interaction
         public string Prompt { get; }
 
         /// <summary>
-        /// The open decision panel: <see cref="DecisionPanel.Shields"/> for the Shields Window, and
+        /// The open decision panel: <see cref="DecisionPanel.Shields"/> for the Shields Window,
         /// <see cref="DecisionPanel.Payment"/> for a payment, also while the demand behind it can still be shielded
-        /// against (<see cref="CanRaiseShields"/>).
+        /// against (<see cref="CanRaiseShields"/>), and <see cref="DecisionPanel.RoguePlanet"/> for a received Planet.
         /// </summary>
         public DecisionPanel Panel { get; }
 

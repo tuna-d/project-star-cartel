@@ -49,6 +49,13 @@ namespace StarCartel.GameCore
         /// </summary>
         public IReadOnlyList<TargetedAction> ActionsToResolve { get; }
 
+        /// <summary>
+        /// The Planets just received whose receiver is still to be asked, after the pending decision and in order, whether
+        /// to place them on an Unassigned Rogue Planet (ADR-0004); each is asked only if it still qualifies by then. The
+        /// rest of a payment, or the Planet Swap victim's Planet. Asked before <see cref="ActionsToResolve"/>.
+        /// </summary>
+        public IReadOnlyList<RoguePlanetDecision> ReceivedPlanets { get; }
+
         /// <summary>How the game ended and who won, or null while it is running.</summary>
         public GameOutcome Outcome { get; }
 
@@ -65,6 +72,7 @@ namespace StarCartel.GameCore
             int playsThisTurn,
             PendingDecision pendingDecision,
             IReadOnlyList<TargetedAction> actionsToResolve,
+            IReadOnlyList<RoguePlanetDecision> receivedPlanets,
             GameOutcome outcome)
         {
             Viewer = viewer;
@@ -79,6 +87,7 @@ namespace StarCartel.GameCore
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
             ActionsToResolve = actionsToResolve;
+            ReceivedPlanets = receivedPlanets;
             Outcome = outcome;
         }
 

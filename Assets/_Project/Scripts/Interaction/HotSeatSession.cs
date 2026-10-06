@@ -40,14 +40,14 @@ namespace StarCartel.Interaction
     /// cards to pay with straight away, beside a Raise Shields button; otherwise the Shields Window lets the action
     /// through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
     /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
-    /// the cards to pay with. The events of each accepted command join a queue the
+    /// the cards to pay with. A player who received a Planet is asked whether it goes on an Unassigned Rogue Planet. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
     /// reports it has played them all. Each player arranges their own hand by moving its cards, and the order lasts the
     /// whole game: cards that leave drop out and new ones join on the right.
     /// </para>
     /// <para>
-    /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard
-    /// and a payment on another player's turn each having their own time; when it runs out the session answers for
+    /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard,
+    /// a received Planet and a payment on another player's turn each having their own time; when it runs out the session answers for
     /// them. AI Players have no Turn Timer.
     /// </para>
     /// </remarks>
@@ -405,6 +405,15 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
+        /// The player who received a Planet places it on an Unassigned Rogue Planet, which joins its Planet Group, or as
+        /// usual. Ignored unless <see cref="ScreenModel.Panel"/> is <see cref="DecisionPanel.RoguePlanet"/>.
+        /// </summary>
+        public void PlaceReceivedPlanet(bool onUnassignedRoguePlanet)
+        {
+            if (Screen.Panel == DecisionPanel.RoguePlanet) Submit(new PlaceReceivedPlanet(Screen.Viewer, onUnassignedRoguePlanet));
+        }
+
+        /// <summary>
         /// The player to answer an action plays a Raise Shields from their hand: the target cancels the action, its
         /// player restores it. Ignored unless <see cref="ScreenModel.CanRaiseShields"/>.
         /// </summary>
@@ -594,7 +603,7 @@ namespace StarCartel.Interaction
         /// The Turn Timer ran out for the Human Player a decision waits on: what they are asked is answered for them. A
         /// discard drops the rightmost cards of their hand order, a payment is the cheapest that covers the debt (letting
         /// the demand through first, when it is still to be answered), a question to restore their own action is
-        /// declined, and otherwise their turn ends. A turn whose time has run out goes on being answered so, once each
+        /// declined, a received Planet is placed as usual, and otherwise their turn ends. A turn whose time has run out goes on being answered so, once each
         /// answer has played, until it ends.
         /// </summary>
         private void TimeRanOut()
@@ -606,6 +615,7 @@ namespace StarCartel.Interaction
             else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
                 Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
+            else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
             else Submit(new EndTurn(player));
         }
 
@@ -614,14 +624,15 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when the
         /// Turn Timer is off, the game is hidden or over, or the decision waits on an AI Player. The active player's turn
-        /// has the whole Turn Timer, and so has a discard of its own; a payment on another player's turn has half of it.
+        /// has the whole Turn Timer, and so have a discard and a received Planet of its own; a payment or a received
+        /// Planet on another player's turn has half of it.
         /// A Shields Window has its own time instead.
         /// </summary>
         private (float Limit, bool Turn)? Timed(bool hidden)
         {
             if (_turnTimer == 0 || hidden || _game.Outcome != null || IsAI(Decider)) return null;
             var decision = _game.PendingDecision;
-            if (decision is DiscardDecision) return (_turnTimer, false);
+            if (decision is DiscardDecision || (decision is RoguePlanetDecision && Decider == _game.ActivePlayer)) return (_turnTimer, false);
             if (Decider == _game.ActivePlayer) return (_turnTimer, true);
             if (decision is ShieldDecision && (_moves ?? _game.LegalMoves()).PaymentOnDecline == null) return null;
             return (_turnTimer / 2f, false);
@@ -1240,6 +1251,9 @@ namespace StarCartel.Interaction
                     : $"{owed} {chosen}";
             }
 
+            if (view.PendingDecision is RoguePlanetDecision received)
+                return $"You received {Notifications.CardName(received.Planet)}: place it on an Unassigned Rogue Planet, or as usual?";
+
             if (view.PendingDecision is ShieldDecision shield)
             {
                 var action = shield.Action;
@@ -1325,6 +1339,7 @@ namespace StarCartel.Interaction
                 case PaymentDecision _: return DecisionPanel.Payment;
                 case ShieldDecision _ when moves?.PaymentOnDecline != null: return DecisionPanel.Payment;
                 case ShieldDecision _: return DecisionPanel.Shields;
+                case RoguePlanetDecision _: return DecisionPanel.RoguePlanet;
                 default: return DecisionPanel.None;
             }
         }

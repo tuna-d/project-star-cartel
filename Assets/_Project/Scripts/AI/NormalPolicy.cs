@@ -28,7 +28,8 @@ namespace StarCartel.AI
 
         /// <summary>
         /// The moves Normal weighs for <paramref name="moves"/>, each scored by where it leads, best first; among moves
-        /// scored alike, the one listed first. Null when there is no move.
+        /// scored alike, the one listed first. A received Planet's answers come in the order
+        /// <see cref="ReceivedPlanetChoice"/> chooses them instead. Null when there is no move.
         /// </summary>
         /// <param name="leaderShare">How much of the opponents' threat comes from the strongest of them (see <see cref="Heuristic.Score"/>).</param>
         /// <exception cref="ArgumentException"><paramref name="view"/> is another player's.</exception>
@@ -40,6 +41,7 @@ namespace StarCartel.AI
 
             var lookahead = new Lookahead(view, leaderShare);
             List<ScoredMove> scored;
+            if (view.PendingDecision is RoguePlanetDecision received) return ReceivedPlanetChoice.Rank(lookahead, view, received);
             if (moves.Payment != null) scored = Payments(lookahead, moves.Payment, ((PaymentDecision)view.PendingDecision).Creditor);
             else if (moves.Discard != null) scored = Discards(lookahead, moves.Discard);
             else scored = KeptCards.Filter(view.Hand, moves.Commands).Select(c => new ScoredMove(c, lookahead.ScoreCommand(c))).ToList();

@@ -131,6 +131,12 @@ namespace StarCartel.GameCore
             _unassignedRoguePlanets.Count > 0 && StarSystems.Get(system).Size - (OpenGroup(system)?.Cards.Count ?? 0) >= 2;
 
         /// <summary>
+        /// Whether a Planet on this table, just received, can have an Unassigned Rogue Planet join it: there is one, and
+        /// the Planet's group has room for it.
+        /// </summary>
+        public bool CanAssignRoguePlanetTo(Card planet) => _unassignedRoguePlanets.Count > 0 && !GroupOf(planet).IsComplete;
+
+        /// <summary>
         /// Moves the first Unassigned Rogue Planet into the Planet Group holding <paramref name="planet"/>, which has room
         /// for it, and returns it.
         /// </summary>

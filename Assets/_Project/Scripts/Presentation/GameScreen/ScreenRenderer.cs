@@ -138,6 +138,9 @@ namespace StarCartel.Presentation
         /// <summary>The player to answer an action played a Raise Shields.</summary>
         public event Action ShieldsRaised;
 
+        /// <summary>The player who received a Planet chose where it goes: true on an Unassigned Rogue Planet, false as usual.</summary>
+        public event Action<bool> ReceivedPlanetPlaced;
+
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
 
@@ -1135,6 +1138,12 @@ namespace StarCartel.Presentation
                     () => Confirmed?.Invoke(), screen.CanConfirm);
                 if (screen.CanRaiseShields) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton());
                 else ShowBar(screen.PanelText, LowBarBottom, pay);
+            }
+            else if (screen.Panel == DecisionPanel.RoguePlanet)
+            {
+                ShowBar(screen.PanelText, LowBarBottom,
+                    SizedButton("ON ROGUE PLANET", CardPalette.Accent, CardPalette.Background, 250f, () => ReceivedPlanetPlaced?.Invoke(true), true),
+                    SizedButton("AS USUAL", CardPalette.SurfaceRaised, CardPalette.Text, 170f, () => ReceivedPlanetPlaced?.Invoke(false), true));
             }
             else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
             {

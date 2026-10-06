@@ -9,7 +9,8 @@ namespace StarCartel.AI
     /// The Easy AI Player (ADR-0003): Normal with noise, so it plays like a novice rather than at random. It weighs the
     /// moves as Normal does, but ignores who is about to win, judging the opponents' threat by their average strength
     /// alone; it makes a weighted choice among its <see cref="ChoiceCount"/> best moves, though it never misses a
-    /// winning move; and it spends Raise Shields at the first chance. It decides from its Player View alone and keeps no
+    /// winning move; it spends Raise Shields at the first chance; and it decides at random whether to place a received
+    /// Planet on an Unassigned Rogue Planet. It decides from its Player View alone and keeps no
     /// memory between decisions; its randomness comes from the seeded random source it was made with.
     /// </summary>
     public sealed class EasyPolicy : IPolicy
@@ -31,6 +32,13 @@ namespace StarCartel.AI
         {
             var ranked = NormalPolicy.Rank(view, moves, Heuristic.NoLeaderShare);
             if (ranked == null) return null;
+
+            // Where a received Planet's Rogue Planet waits is a coin toss for a novice.
+            if (view.PendingDecision is RoguePlanetDecision)
+            {
+                var answer = ranked[_random.NextInt(ranked.Count)];
+                return new AIDecision(answer.Command, new[] { answer }.Concat(ranked.Where(m => m != answer)).ToArray());
+            }
 
             var raise = ranked.FirstOrDefault(m => m.Command is PlayRaiseShields);
             if (raise != null) return new AIDecision(raise.Command, new[] { raise });

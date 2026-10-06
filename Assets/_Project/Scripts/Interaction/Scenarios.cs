@@ -147,12 +147,13 @@ namespace StarCartel.Interaction
 
             new Scenario(PlanetsToTake,
                 "Three players on Player 1's second turn. Player 1 has a Complete Lyra and an Orion Planet and holds Spy " +
-                "Satellite, Planet Swap, System Invasion, a Space Station and an Orbital Colony. Player 2 has an Andromeda " +
-                "Planet and a Phoenix / Orion Dual Planet in Phoenix; Player 3 has a Complete Draco with a Space Station.",
+                "Satellite, Planet Swap, System Invasion, a Space Station, an Orbital Colony and a Rogue Planet. Player 2 has an " +
+                "Andromeda Planet, a Phoenix / Orion Dual Planet in Phoenix and an Unassigned Rogue Planet; Player 3 has a " +
+                "Complete Draco with a Space Station.",
                 3,
                 DeckWhere(3,
-                    new[] { "planet.lyra", "planet.lyra", "planet.orion", "action.spy-satellite", "action.planet-swap", "action.system-invasion", "action.space-station", "action.orbital-colony", "money.1" },
-                    new[] { "planet.andromeda", "dual.phoenix-orion", "money.3", "money.1", "planet.cygnus", "money.2", "planet.pegasus" },
+                    new[] { "planet.lyra", "planet.lyra", "planet.orion", "action.spy-satellite", "action.planet-swap", "action.system-invasion", "action.space-station", "action.orbital-colony", "rogue.planet" },
+                    new[] { "planet.andromeda", "dual.phoenix-orion", "rogue.planet", "money.1", "planet.cygnus", "money.2", "planet.pegasus" },
                     new[] { "planet.draco", "planet.draco", "action.space-station", "money.2", "money.1", "planet.centaurus", "money.4" }),
                 new[]
                 {
@@ -162,7 +163,7 @@ namespace StarCartel.Interaction
                     End(P0),
                     Place(P1, "planet.andromeda", StarSystemId.Andromeda),
                     Place(P1, "dual.phoenix-orion", StarSystemId.Phoenix),
-                    ToVault(P1, "money.3"),
+                    Place(P1, "rogue.planet", null),
                     End(P1),
                     Place(P2, "planet.draco", StarSystemId.Draco),
                     Place(P2, "planet.draco", StarSystemId.Draco),

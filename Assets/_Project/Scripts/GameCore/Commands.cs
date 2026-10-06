@@ -181,6 +181,18 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
+    /// Answer to a <see cref="RoguePlanetDecision"/>: the received Planet is placed on one of the player's Unassigned Rogue
+    /// Planets, which joins its Planet Group, or as usual, leaving them unassigned (ADR-0004). Uses no play.
+    /// </summary>
+    public sealed class PlaceReceivedPlanet : Command
+    {
+        public bool OnUnassignedRoguePlanet { get; }
+
+        public PlaceReceivedPlanet(PlayerId player, bool onUnassignedRoguePlanet) : base(player) =>
+            OnUnassignedRoguePlanet = onUnassignedRoguePlanet;
+    }
+
+    /// <summary>
     /// Places a Space Station or Orbital Colony from the hand on one of the player's Complete Systems of
     /// <see cref="System"/>. Uses one of the turn's plays.
     /// </summary>

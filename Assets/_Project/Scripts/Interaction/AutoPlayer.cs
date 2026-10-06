@@ -54,6 +54,9 @@ namespace StarCartel.Interaction
                 case DecisionPanel.Discard: return Choose(session, screen, overchoose: false);
                 case DecisionPanel.Payment: return Choose(session, screen, overchoose: true);
                 case DecisionPanel.Shields: return AnswerShields(session, screen);
+                case DecisionPanel.RoguePlanet:
+                    session.PlaceReceivedPlanet(_random.NextInt(2) == 0);
+                    return true;
                 default: return TakeTurn(session, screen);
             }
         }
