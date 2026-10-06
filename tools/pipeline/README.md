@@ -102,6 +102,73 @@ the JSONL events (`.jsonl`), Codex's stderr (`.stderr.log`) and its raw report
 read the ticket JSON from a file instead of GitHub. Set `CODEX_EXE` if `codex.cmd` is
 not on `PATH`.
 
+## Run the orchestrator (dry-run)
+
+The orchestrator is the Workflow script `orchestrator.workflow.js`. The owner starts it
+explicitly, from a Claude session, by asking for the workflow with
+`{scriptPath: "tools/pipeline/orchestrator.workflow.js", args: {dryRun: true}}`
+(a `/run-pipeline` command follows in #185). Only dry-run exists so far: any other
+`args` are refused until real merge rights arrive (#184). Optional args: `issue` (only
+consider that ticket, the selection rules still apply) and `scriptsDir` (default
+`tools/pipeline`, relative to the session's folder).
+
+One run handles one ticket, each step in its own subagent so the orchestrator's context
+stays small:
+
+1. **Select.** `update-working-copy.ps1`, then `select-ticket.ps1`.
+2. **Build.** A Claude worker subagent implements the ticket test-first in the working
+   copy. It changes files and runs tests through `run-gates.ps1 -Suites ...` only: no
+   git or gh writes, no merge question. It writes its English summary to
+   `Logs\claude-<issue>.summary.md` and reports `done` or `failed`.
+3. **Commit.** `commit-ticket.ps1` creates the branch and the commit.
+4. **Gates.** `run-gates.ps1` on the result, both suites.
+
+The run returns a report: the selected ticket and the skipped ones with reasons, each
+step's result, the outcome (`green`, `red`, `nothing-to-do`, or `not-built` for a
+`ready-for-codex` ticket until #182 wires in the Codex worker) and `wouldHaveDone`, the
+push, PR, merge and `gh issue close` (green) or the `ready-for-human` label, issue
+comment, notification and stop (red) that a real run would do. Dry-run does none of
+them: nothing leaves the working copy.
+
+A dry-run leaves the working copy on the ticket branch with the commit. The next run's
+`update-working-copy.ps1` switches back to `development`; the local branch stays, and
+`commit-ticket.ps1` refuses to reuse it, so delete it by hand before running the same
+ticket again. A failed worker leaves its changes uncommitted, and the next update stops
+until they are cleared by hand. Nothing is deleted automatically.
+
+### Select the next ticket
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/select-ticket.ps1
+```
+
+Read-only. Reads every issue through `gh` and the branches on `origin`, and picks the
+lowest-numbered open ticket labelled `ready-for-claude` (worker `claude`) or
+`ready-for-codex` (worker `codex`) whose blockers (the `## Blocked by` list) are all
+closed. Skipped, with the reason printed: issues titled `Spec:`, tickets labelled
+`ready-for-human`, tickets labelled for both workers, tickets with a `ticket/<issue>-`
+branch on `origin`, and tickets with an open or unknown blocker. Only branches on
+GitHub count, so a local dry-run branch does not block a ticket. The last line is
+`SELECTED: #<n> <worker> <title>`, `SELECTED: none` (both exit 0) or `SELECTED: ERROR`
+(exit 2); the same data, with the branch name the ticket would get, is in
+`Logs\pipeline-selection.json`. `-Issue <n>` considers only that ticket.
+
+### Branch and commit
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/commit-ticket.ps1 -Issue <number> -BodyFile Logs\claude-<number>.summary.md
+```
+
+Checks that the working copy is on `development` and still equal to
+`origin/development` (so the worker committed nothing), restores the editor-generated
+files, creates `ticket/<issue>-<first five words of the title>` and commits every
+change. The message is `<ticket title> (#<issue>)` and the body file; a message without
+the issue reference or with AI attribution (`Co-Authored-By:`, `Generated with`, ...)
+is refused, and so are stray `TestResults*.xml` files. Nothing is pushed. The last
+line is `COMMIT: DONE` (0), `COMMIT: FAIL` (1: nothing to commit, HEAD moved, the
+branch exists, a stray file, a bad message) or `COMMIT: ERROR` (2: no working copy,
+Unity has it open, the ticket cannot be read).
+
 ## Editor-generated files
 
 Opening the project rewrites `.vscode/settings.json` (the VS Code package writes the
@@ -134,6 +201,7 @@ and `Get-UnityExe` (the Unity Hub install for `ProjectSettings\ProjectVersion.tx
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/WorkingCopy.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/CodexWorker.Tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Orchestrator.Tests.ps1
 ```
 
 Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
