@@ -1,5 +1,5 @@
-# Plain-PowerShell tests for the orchestrator's own steps: ticket selection and the
-# branch and commit it makes for a ticket. No Pester, no Unity and no network needed:
+# Plain-PowerShell tests for the orchestrator's own steps: ticket selection, the branch
+# and commit it makes for a ticket, the takeover of a PR and the review-fix commits. No Pester, no Unity and no network needed:
 # selection runs on fixture issues and branches, and commit-ticket.ps1 runs in a
 # throwaway marked clone of a local bare repo, with the ticket read from a file.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Orchestrator.Tests.ps1
@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $selectScript = Join-Path $PSScriptRoot '..\select-ticket.ps1'
 $commitScript = Join-Path $PSScriptRoot '..\commit-ticket.ps1'
 $takeoverScript = Join-Path $PSScriptRoot '..\takeover-pr.ps1'
+$commitFixScript = Join-Path $PSScriptRoot '..\commit-fix.ps1'
 
 $script:failures = 0
 function Check([string]$name, [scriptblock]$body) {
@@ -504,6 +505,105 @@ try {
         $run = Invoke-Script $takeoverScript @('-Issue', '42', '-PullRequest', '31', '-Path', $dir, '-PullRequestFile', (New-TicketFile (OpenPr 'x')))
         Assert-Equal 2 $run.ExitCode 'exit code'
         Assert-True ($run.Output -like '*TAKEOVER: ERROR*') 'no error verdict'
+    }
+
+    # --- commit-fix.ps1 ---------------------------------------------------------------
+    # A working copy on the ticket branch with the ticket's commit, the state after
+    # Commit (or Take over) and a green gate run. Returns the branch HEAD.
+    function New-TicketBranchClone {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        Read-Git $wc.Clone @('checkout', '-q', '-b', $prBranch) | Out-Null
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
+        Read-Git $wc.Clone @('add', '-A') | Out-Null
+        Read-Git $wc.Clone @('commit', '-q', '-m', 'Show the score (#42)') | Out-Null
+        $wc | Add-Member -NotePropertyName Head -NotePropertyValue (Read-Git $wc.Clone @('rev-parse', 'HEAD'))
+        return $wc
+    }
+    function Invoke-CommitFix($wc, [string]$expectedHead, [int]$round = 1, [string]$bodyFile) {
+        $arguments = @('-Issue', '42', '-Round', "$round", '-ExpectedHead', $expectedHead, '-Path', $wc.Clone)
+        if ($bodyFile) { $arguments += @('-BodyFile', $bodyFile) }
+        Invoke-Script $commitFixScript $arguments
+    }
+
+    Check 'commit-fix.ps1 commits the review fix on the ticket branch' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int value; }' -Encoding ascii
+        Set-Content -Path (Join-Path $wc.Clone '.vscode\settings.json') -Value '{"editor":1}' -Encoding ascii
+        New-Item -ItemType Directory -Path (Join-Path $wc.Clone 'Logs') | Out-Null
+        $bodyFile = Join-Path $wc.Clone 'Logs\review-fix-42-1.summary.md'
+        Set-Content -LiteralPath $bodyFile -Value 'Guards the score against a null player.' -Encoding utf8
+        $run = Invoke-CommitFix $wc $wc.Head 1 $bodyFile
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*COMMIT: DONE*') "no DONE verdict:`n$($run.Output)"
+        Assert-True ($run.Output -like "*BRANCH: $prBranch*") 'no BRANCH line'
+        $sha = Read-Git $wc.Clone @('rev-parse', '--short', 'HEAD')
+        Assert-True ($run.Output -like "*SHA: $sha*") "no SHA line for $sha"
+        Assert-Equal $prBranch (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'current branch'
+        Assert-Equal $wc.Head (Read-Git $wc.Clone @('rev-parse', 'HEAD~1')) 'parent of the fix commit'
+        Assert-Equal 0 @(Read-Git $wc.Clone @('status', '--porcelain')).Count 'files left uncommitted'
+        $files = @(Read-Git $wc.Clone @('show', '--name-only', '--format=', 'HEAD'))
+        Assert-True ($files -notcontains '.vscode/settings.json') 'the editor-generated file was committed'
+        $message = (Read-Git $wc.Clone @('log', '-1', '--format=%B')) -join "`n"
+        Assert-True ($message -like 'Fix review findings, round 1 (#42)*Guards the score against a null player.*') "message: $message"
+        Assert-Equal 0 @(Read-Git $wc.Bare @('branch', '--list', 'ticket/*')).Count 'something was pushed'
+    }
+    Check 'commit-fix.ps1 accepts the short SHA a step printed' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int value; }' -Encoding ascii
+        $run = Invoke-CommitFix $wc (Read-Git $wc.Clone @('rev-parse', '--short', 'HEAD')) 2
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        $message = (Read-Git $wc.Clone @('log', '-1', '--format=%B')) -join "`n"
+        Assert-True ($message -like 'Fix review findings, round 2 (#42)*') "message: $message"
+    }
+    Check 'commit-fix.ps1 fails when the fixer left no changes' {
+        $wc = New-TicketBranchClone
+        $run = Invoke-CommitFix $wc $wc.Head
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*COMMIT: FAIL*' -and $run.Output -like '*nothing to commit*') "no reason:`n$($run.Output)"
+    }
+    Check 'commit-fix.ps1 fails when the fixer moved HEAD' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int value; }' -Encoding ascii
+        Read-Git $wc.Clone @('commit', '-q', '-am', 'fixer commit') | Out-Null
+        Set-Content -Path (Join-Path $wc.Clone 'More.cs') -Value 'class More {}' -Encoding ascii
+        $run = Invoke-CommitFix $wc $wc.Head
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*must not commit*') "the reason does not say why:`n$($run.Output)"
+    }
+    Check 'commit-fix.ps1 fails when the working copy is not on the ticket branch' {
+        $wc = New-TicketBranchClone
+        Read-Git $wc.Clone @('checkout', '-q', 'development') | Out-Null
+        Set-Content -Path (Join-Path $wc.Clone 'More.cs') -Value 'class More {}' -Encoding ascii
+        $run = Invoke-CommitFix $wc (Read-Git $wc.Clone @('rev-parse', 'HEAD'))
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*ticket/42-*') "the reason does not name the expected branch:`n$($run.Output)"
+    }
+    Check 'commit-fix.ps1 refuses stray test result files and AI attribution' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int value; }' -Encoding ascii
+        Set-Content -Path (Join-Path $wc.Clone 'TestResults-42.xml') -Value '<x/>' -Encoding ascii
+        $run = Invoke-CommitFix $wc $wc.Head
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*TestResults-42.xml*') "the file is not named:`n$($run.Output)"
+        Remove-Item -LiteralPath (Join-Path $wc.Clone 'TestResults-42.xml')
+        $bodyFile = Join-Path $wc.Root 'body.md'
+        Set-Content -LiteralPath $bodyFile -Value "Fixes it.`n`nCo-Authored-By: Claude <noreply@anthropic.com>" -Encoding utf8
+        $run = Invoke-CommitFix $wc $wc.Head 1 $bodyFile
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-Equal $wc.Head (Read-Git $wc.Clone @('rev-parse', 'HEAD')) 'a commit was made'
+    }
+    Check 'commit-fix.ps1 refuses a round other than 1 or 2' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int value; }' -Encoding ascii
+        $run = Invoke-CommitFix $wc $wc.Head 3
+        Assert-Equal 2 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*COMMIT: ERROR*') 'no error verdict'
+    }
+    Check 'commit-fix.ps1 refuses a folder that is not the working copy' {
+        $dir = New-TempDir; $script:temp += $dir
+        $run = Invoke-Script $commitFixScript @('-Issue', '42', '-Round', '1', '-ExpectedHead', 'abc', '-Path', $dir)
+        Assert-Equal 2 $run.ExitCode 'exit code'
+        Assert-True ($run.Output -like '*COMMIT: ERROR*') 'no error verdict'
     }
 } finally {
     foreach ($dir in $script:temp) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }

@@ -122,6 +122,8 @@ stays small. The selection gives the ticket one of three routes:
 | `codex`    | `ready-for-codex` without a PR | Build (Codex worker), Commit, Gates |
 | `takeover` | `ready-for-codex` with an open PR (the owner ran it in the Codex app) | Take over, Gates |
 
+A ticket labelled `needs-claude-review` then goes through Review, whatever its route.
+
 1. **Select.** `update-working-copy.ps1`, then `select-ticket.ps1`.
 2. **Build** (`claude` and `codex`).
    - `claude`: a Claude worker subagent implements the ticket test-first in the working
@@ -135,20 +137,32 @@ stays small. The selection gives the ticket one of three routes:
 4. **Take over** (`takeover`, instead of Build and Commit). `takeover-pr.ps1` checks the
    PR's branch out in the working copy and merges a newer `development` into it locally.
 5. **Gates.** `run-gates.ps1` on the result, both suites.
+6. **Review** (`needs-claude-review` only; other tickets skip it). A Claude subagent
+   runs the `code-review` skill at `medium` on the ticket branch (the commits since
+   `origin/development`) and reports every finding. The level is always `medium`; a
+   review that reports another level, or could not run, is a failure. With findings, a
+   Claude fixer subagent fixes them on the same branch (Claude, also on a Codex
+   ticket) and leaves them uncommitted, `commit-fix.ps1` commits them, and the gates run
+   again on both suites. Then the next review. At most **two** fix rounds: if the
+   review after the second one still has findings, the ticket is a failure. A fixer
+   that cannot fix a finding (it is wrong, or needs a design decision) reports
+   `failed`, which is a failure too: there is no ping-pong over a disputed finding.
 
 The run returns a report: the selected ticket, its `route` and the skipped ones with
-reasons, each step's result, the outcome (`green`, `red` or `nothing-to-do`) and
-`wouldHaveDone`: what a real run would do. Green: push, PR, merge and `gh issue close`;
-for a takeover, the push of the development merge (if there was one), the merge of the
-existing PR and the close. Red: the `ready-for-human` label, issue comment,
+reasons, each step's result (the review as `steps.review.rounds`, each with its review, fix,
+fix commit and gates, and `steps.review.fixRounds`), the outcome (`green`, `red` or
+`nothing-to-do`) and `wouldHaveDone`: what a real run would do. Green: push (with the
+fix commits), PR, merge and `gh issue close`; for a takeover, the push of the
+development merge and the fix commits (if there were any), the merge of the existing
+PR and the close. Red: the `ready-for-human` label, issue comment,
 notification and stop. The orchestrator's own steps do none of them in dry-run. The
 Claude worker is kept from `git push` and `gh` writes by its prompt only:
 `commit-ticket.ps1` catches a commit or a branch switch afterwards, but a push or a
 relabel would already have happened. The Codex sandbox cannot write `.git` or reach the
 network at all.
 
-A dry-run leaves the working copy on the ticket branch with the commit (or the PR
-branch, for a takeover). The next run's `update-working-copy.ps1` switches back to
+A dry-run leaves the working copy on the ticket branch with the commit and any review
+fix commits (or the PR branch, for a takeover). The next run's `update-working-copy.ps1` switches back to
 `development`; the local branch stays and the selection skips that ticket, so delete the
 branch by hand to run it again. A failed worker leaves its changes uncommitted, and the
 next update stops until they are cleared by hand. Nothing is deleted automatically.
@@ -217,6 +231,22 @@ line is `COMMIT: DONE` (0), `COMMIT: FAIL` (1: nothing to commit, HEAD moved, th
 branch exists, a stray file, a bad message) or `COMMIT: ERROR` (2: no working copy,
 Unity has it open, the ticket cannot be read).
 
+### Commit a review fix
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/commit-fix.ps1 -Issue <number> -Round 1 -ExpectedHead <sha> -BodyFile Logseview-fix-<number>-1.summary.md
+```
+
+Checks that the working copy is on a `ticket/<issue>-` branch at `-ExpectedHead` (the
+`SHA:` the commit, takeover or previous fix step printed, so the fixer committed
+nothing), restores the editor-generated files and commits every change on that branch
+with the message `Fix review findings, round <n> (#<issue>)` and the body file. The same
+message rules and stray-file check as `commit-ticket.ps1` apply. `-Round` is 1 or 2.
+Nothing is pushed. The last line is `COMMIT: DONE` (0, with `SUBJECT:`, `BRANCH:` and
+`SHA:`), `COMMIT: FAIL` (1: nothing to commit, not on the ticket branch, HEAD moved, a
+stray file, a bad message) or `COMMIT: ERROR` (2: no working copy, Unity has it open, a
+round other than 1 or 2, a missing body file).
+
 ## Editor-generated files
 
 Opening the project rewrites `.vscode/settings.json` (the VS Code package writes the
@@ -250,8 +280,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Working
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/CodexWorker.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Orchestrator.Tests.ps1
+node --test tools/pipeline/tests/orchestrator-flow.test.mjs
 ```
 
 Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
+The flow tests run `orchestrator.workflow.js` in Node with scripted subagent results,
+so the order of steps, the review-fix loop and the dry-run report are checked without
+Claude, Unity or the network.
 The Codex worker tests use `tests\fake-codex.cmd` in place of the real CLI, so they
 need no Codex and no network.
