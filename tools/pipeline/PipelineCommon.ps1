@@ -305,6 +305,20 @@ function Get-CodexVerdict {
     }
 }
 
+# Runs gh and returns its JSON output as objects; throws with gh's message on a non-zero
+# exit code. stderr goes to a file: gh prints notices there that would break the JSON.
+function Invoke-GhJson([string[]]$Arguments) {
+    $ErrorActionPreference = 'Continue'
+    $ghErrors = Join-Path ([IO.Path]::GetTempPath()) ("sc-gh-" + [Guid]::NewGuid().ToString('N') + '.txt')
+    try {
+        $json = & gh @Arguments 2>$ghErrors
+        $code = $LASTEXITCODE
+        $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
+    } finally { Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { throw "gh $($Arguments[0..1] -join ' ') failed:`n$ghMessage" }
+    return ($json -join "`n") | ConvertFrom-Json
+}
+
 # --- Orchestrator ---------------------------------------------------------------------
 
 $script:WorkerLabels = [ordered]@{ 'ready-for-claude' = 'claude'; 'ready-for-codex' = 'codex' }
@@ -315,8 +329,9 @@ function Get-TicketBlockers($Ticket) {
     $match = [regex]::Match("$($Ticket.body)", '(?ms)^##\s*Blocked by\s*$(.*?)(?=^##?\s|\z)')
     if (-not $match.Success) { return @() }
     $blockers = foreach ($line in $match.Groups[1].Value -split "`r?`n") {
-        $ref = [regex]::Match($line, '^\s*[-*]\s*#(\d+)')
-        if ($ref.Success) { [int]$ref.Groups[1].Value }
+        if ($line -match '^\s*[-*]\s*#\d') {
+            [regex]::Matches($line, '#(\d+)') | ForEach-Object { [int]$_.Groups[1].Value }
+        }
     }
     return @($blockers)
 }
@@ -404,10 +419,9 @@ function New-TicketCommitMessage([int]$Number, [string]$Title, [string]$Body) {
 # repo rule in CLAUDE.md holds under automation too, whatever a harness adds).
 function Assert-CommitMessage([string]$Message, [int]$Number) {
     if ($Message -notmatch "#$Number\b") { throw "The commit message does not reference #$Number." }
-    $attribution = @('Co-Authored-By:', 'Generated with', 'noreply@anthropic.com', [char]::ConvertFromUtf32(0x1F916))
+    $attribution = @('Co-Authored-By:', 'Generated with \[?(Claude|Codex|ChatGPT|OpenAI)', 'noreply@anthropic\.com', [char]::ConvertFromUtf32(0x1F916))
     foreach ($pattern in $attribution) {
-        if ($Message.IndexOf($pattern, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-            throw "The commit message carries AI attribution ('$pattern'), which the repo rules forbid."
-        }
+        $found = [regex]::Match($Message, $pattern, 'IgnoreCase')
+        if ($found.Success) { throw "The commit message carries AI attribution ('$($found.Value)'), which the repo rules forbid." }
     }
 }

@@ -8,7 +8,7 @@ pipeline working copy), then applies the selection rules (Select-NextTicket in
 PipelineCommon.ps1): open tickets labelled ready-for-claude or ready-for-codex whose
 blockers are all closed, lowest issue number first. Issues titled "Spec:", tickets
 labelled ready-for-human, tickets labelled for both workers and tickets that already
-have a ticket/ branch on origin are skipped.
+have a ticket/ branch (on origin or in the working copy) are skipped.
 
 The output lists the skipped candidates with their reason and ends with one line:
 
@@ -45,22 +45,16 @@ try {
     if ($IssuesFile) {
         $issues = @(Get-Content -LiteralPath $IssuesFile -Raw -Encoding utf8 | ConvertFrom-Json)
     } else {
-        # stderr goes to a file: gh prints notices there that would break the JSON.
-        $ghErrors = Join-Path ([IO.Path]::GetTempPath()) 'sc-select-gh.txt'
-        $ErrorActionPreference = 'Continue'
-        $json = & gh issue list --repo $script:PipelineRepo --state all --limit 1000 --json number,title,state,labels,body 2>$ghErrors
-        $ErrorActionPreference = 'Stop'
-        $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue
-        if ($LASTEXITCODE -ne 0) { throw "gh could not list the issues:`n$ghMessage" }
-        $issues = @(($json -join "`n") | ConvertFrom-Json)
+        $issues = @(Invoke-GhJson @('issue', 'list', '--repo', $script:PipelineRepo, '--state', 'all', '--limit', '1000', '--json', 'number,title,state,labels,body'))
     }
     # ConvertFrom-Json in Windows PowerShell returns a JSON array as one object; unroll it.
     $issues = @($issues | ForEach-Object { $_ })
 
     if (-not $PSBoundParameters.ContainsKey('Branches')) {
-        # The branches on GitHub are what counts: a local dry-run branch does not block.
-        $Branches = @(Invoke-Git $Path @('ls-remote', '--heads', 'origin') | ForEach-Object { ("$_" -split '\s+')[-1] })
+        # The branches on GitHub, then the working copy's own: a local branch is usually
+        # a dry-run leftover, and commit-ticket.ps1 would refuse to reuse it anyway.
+        $Branches = @(Invoke-Git $Path @('ls-remote', '--heads', 'origin') | ForEach-Object { ("$_" -split '\s+')[-1] }) +
+            @(Invoke-Git $Path @('for-each-ref', '--format=%(refname)', 'refs/heads/ticket/'))
     }
     $selection = Select-NextTicket -Issues $issues -Branches $Branches -Only $Issue
 } catch {
@@ -85,7 +79,7 @@ $result = [ordered]@{
 }
 $logDir = Join-Path $Path 'Logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-$result | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $logDir 'pipeline-selection.json') -Encoding utf8
+[IO.File]::WriteAllText((Join-Path $logDir 'pipeline-selection.json'), ($result | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
 
 Write-Host "Working copy: $Path"
 if ($selection.Skipped.Count -gt 0) {

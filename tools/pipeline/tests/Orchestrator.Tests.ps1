@@ -66,7 +66,9 @@ function New-MarkedClone {
     return [pscustomobject]@{ Root = $root; Bare = $bare; Clone = $clone }
 }
 function New-TicketFile($ticket) {
-    $file = Join-Path (New-TempDir) 'ticket.json'
+    $dir = New-TempDir
+    $script:temp += $dir
+    $file = Join-Path $dir 'ticket.json'
     $ticket | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $file -Encoding utf8
     return $file
 }
@@ -80,12 +82,15 @@ function Read-Git([string]$path, [string[]]$arguments) {
     return (& git -C $path @arguments 2>$null)
 }
 
-$temp = @()
+$script:temp = @()
 try {
     # --- Blockers ---------------------------------------------------------------------
     Check 'blockers are read from the Blocked by section only' {
         $blockers = Get-TicketBlockers (Issue 10 -blockedBy 3, 4)
         Assert-Equal '3,4' ($blockers -join ',') 'blockers'
+        $ticket = Issue 10
+        $ticket.body = "## Blocked by`n`n- #12, #13`n- #14 (the API)`n`nSee #99."
+        Assert-Equal '12,13,14' ((Get-TicketBlockers $ticket) -join ',') 'several blockers on one bullet'
     }
     Check 'a ticket that can start immediately has no blockers' {
         Assert-Equal 0 @(Get-TicketBlockers (Issue 10)).Count 'blocker count'
@@ -160,7 +165,7 @@ try {
 
     # --- select-ticket.ps1 ------------------------------------------------------------
     Check 'select-ticket.ps1 prints the selection and writes it as JSON' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         $issuesFile = Join-Path $wc.Root 'issues.json'
         @((Issue 3 -state 'CLOSED'), (Issue 9 -blockedBy 3), (Issue 8 -title 'Spec: big')) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $issuesFile -Encoding utf8
         $run = Invoke-Script $selectScript @('-Path', $wc.Clone, '-IssuesFile', $issuesFile, '-Branches', 'ticket/2-old')
@@ -171,8 +176,18 @@ try {
         Assert-Equal $wc.Clone $json.workingCopy 'json working copy'
         Assert-Equal 8 $json.skipped[0].number 'json skipped'
     }
+    Check 'select-ticket.ps1 skips a ticket with a local ticket/ branch in the working copy' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        Read-Git $wc.Clone @('branch', 'ticket/9-dry-run-leftover') | Out-Null
+        $issuesFile = Join-Path $wc.Root 'issues.json'
+        @((Issue 9), (Issue 10)) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $issuesFile -Encoding utf8
+        $run = Invoke-Script $selectScript @('-Path', $wc.Clone, '-IssuesFile', $issuesFile)
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*#9*ticket/9-dry-run-leftover*') "the local branch was not named:`n$($run.Output)"
+        Assert-True ($run.Output -like '*SELECTED: #10 claude*') "#10 was not selected:`n$($run.Output)"
+    }
     Check 'select-ticket.ps1 says so when nothing is ready' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         $issuesFile = Join-Path $wc.Root 'issues.json'
         @((Issue 8 -title 'Spec: big')) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $issuesFile -Encoding utf8
         $run = Invoke-Script $selectScript @('-Path', $wc.Clone, '-IssuesFile', $issuesFile)
@@ -180,7 +195,7 @@ try {
         Assert-True ($run.Output -like '*SELECTED: none*') "no SELECTED: none line:`n$($run.Output)"
     }
     Check 'select-ticket.ps1 refuses a folder that is not the working copy' {
-        $dir = New-TempDir; $temp += $dir
+        $dir = New-TempDir; $script:temp += $dir
         $run = Invoke-Script $selectScript @('-Path', $dir, '-IssuesFile', (Join-Path $dir 'none.json'))
         Assert-Equal 2 $run.ExitCode 'exit code'
         Assert-True ($run.Output -like '*SELECTED: ERROR*') 'no error verdict'
@@ -212,14 +227,14 @@ try {
         $refused = $false
         try { Assert-CommitMessage -Message 'Fix the score' -Number 42 } catch { $refused = $true }
         Assert-True $refused 'a message without the issue reference was accepted'
-        Assert-CommitMessage -Message "Show the score (#42)`n`nAdds a label for Claude players." -Number 42
+        Assert-CommitMessage -Message "Show the score (#42)`n`nAdds a label for Claude players. Generated with the existing builder." -Number 42
     }
 
     # --- commit-ticket.ps1 ------------------------------------------------------------
     $ticket = [pscustomobject]@{ number = 42; title = 'Show the score'; state = 'OPEN'; labels = @([pscustomobject]@{ name = 'ready-for-claude' }); body = 'x' }
 
     Check 'commit-ticket.ps1 branches off development and commits every change' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         $base = Read-Git $wc.Clone @('rev-parse', 'HEAD')
         Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
         Set-Content -Path (Join-Path $wc.Clone 'README.md') -Value 'changed' -Encoding ascii
@@ -231,6 +246,7 @@ try {
         Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-True ($run.Output -like '*COMMIT: DONE*') "no DONE verdict:`n$($run.Output)"
         Assert-True ($run.Output -like '*BRANCH: ticket/42-show-the-score*') 'no BRANCH line'
+        Assert-Equal 1 @($run.Output -split "`n" | Where-Object { $_ -like 'COMMIT:*' }).Count 'COMMIT: lines (only the verdict)'
         Assert-Equal 'ticket/42-show-the-score' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'current branch'
         Assert-Equal $base (Read-Git $wc.Clone @('rev-parse', 'HEAD~1')) 'parent of the commit'
         Assert-Equal 0 @(Read-Git $wc.Clone @('status', '--porcelain')).Count 'files left uncommitted'
@@ -242,14 +258,14 @@ try {
         Assert-Equal 0 @(Read-Git $wc.Bare @('branch', '--list', 'ticket/*')).Count 'something was pushed'
     }
     Check 'commit-ticket.ps1 fails when there is nothing to commit' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         $run = Invoke-Script $commitScript @('-Issue', '42', '-Path', $wc.Clone, '-TicketFile', (New-TicketFile $ticket))
         Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-True ($run.Output -like '*COMMIT: FAIL*') 'no FAIL verdict'
         Assert-Equal 'development' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'a branch was created'
     }
     Check 'commit-ticket.ps1 fails when the worker moved HEAD' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
         Read-Git $wc.Clone @('add', '-A') | Out-Null
         Read-Git $wc.Clone @('commit', '-q', '-m', 'worker commit') | Out-Null
@@ -259,7 +275,7 @@ try {
         Assert-True ($run.Output -like '*origin/development*') "the reason does not say why:`n$($run.Output)"
     }
     Check 'commit-ticket.ps1 fails when the branch already exists' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         Read-Git $wc.Clone @('branch', 'ticket/42-show-the-score') | Out-Null
         Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
         $run = Invoke-Script $commitScript @('-Issue', '42', '-Path', $wc.Clone, '-TicketFile', (New-TicketFile $ticket))
@@ -268,7 +284,7 @@ try {
         Assert-True (Test-Path (Join-Path $wc.Clone 'Score.cs')) 'the change was lost'
     }
     Check 'commit-ticket.ps1 refuses stray test result files' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
         Set-Content -Path (Join-Path $wc.Clone 'TestResults-42.xml') -Value '<x/>' -Encoding ascii
         $run = Invoke-Script $commitScript @('-Issue', '42', '-Path', $wc.Clone, '-TicketFile', (New-TicketFile $ticket))
@@ -276,7 +292,7 @@ try {
         Assert-True ($run.Output -like '*TestResults-42.xml*') "the file is not named:`n$($run.Output)"
     }
     Check 'commit-ticket.ps1 refuses a summary with AI attribution' {
-        $wc = New-MarkedClone; $temp += $wc.Root
+        $wc = New-MarkedClone; $script:temp += $wc.Root
         Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score {}' -Encoding ascii
         $bodyFile = Join-Path $wc.Root 'body.md'
         Set-Content -LiteralPath $bodyFile -Value "Adds a label.`n`nCo-Authored-By: Claude <noreply@anthropic.com>" -Encoding utf8
@@ -285,13 +301,13 @@ try {
         Assert-Equal 'development' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'a branch was created'
     }
     Check 'commit-ticket.ps1 refuses a folder that is not the working copy' {
-        $dir = New-TempDir; $temp += $dir
+        $dir = New-TempDir; $script:temp += $dir
         $run = Invoke-Script $commitScript @('-Issue', '42', '-Path', $dir, '-TicketFile', (New-TicketFile $ticket))
         Assert-Equal 2 $run.ExitCode 'exit code'
         Assert-True ($run.Output -like '*COMMIT: ERROR*') 'no error verdict'
     }
 } finally {
-    foreach ($dir in $temp) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($dir in $script:temp) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 if ($script:failures -gt 0) { Write-Host "$script:failures check(s) failed."; exit 1 }

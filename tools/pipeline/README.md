@@ -127,13 +127,14 @@ The run returns a report: the selected ticket and the skipped ones with reasons,
 step's result, the outcome (`green`, `red`, `nothing-to-do`, or `not-built` for a
 `ready-for-codex` ticket until #182 wires in the Codex worker) and `wouldHaveDone`, the
 push, PR, merge and `gh issue close` (green) or the `ready-for-human` label, issue
-comment, notification and stop (red) that a real run would do. Dry-run does none of
-them: nothing leaves the working copy.
+comment, notification and stop (red) that a real run would do. The orchestrator's own
+steps do none of them in dry-run. The Claude worker is kept from `git push` and `gh`
+writes by its prompt only: `commit-ticket.ps1` catches a commit or a branch switch
+afterwards, but a push or a relabel would already have happened.
 
 A dry-run leaves the working copy on the ticket branch with the commit. The next run's
-`update-working-copy.ps1` switches back to `development`; the local branch stays, and
-`commit-ticket.ps1` refuses to reuse it, so delete it by hand before running the same
-ticket again. A failed worker leaves its changes uncommitted, and the next update stops
+`update-working-copy.ps1` switches back to `development`; the local branch stays and
+the selection skips that ticket, so delete the branch by hand to run it again. A failed worker leaves its changes uncommitted, and the next update stops
 until they are cleared by hand. Nothing is deleted automatically.
 
 ### Select the next ticket
@@ -147,8 +148,9 @@ lowest-numbered open ticket labelled `ready-for-claude` (worker `claude`) or
 `ready-for-codex` (worker `codex`) whose blockers (the `## Blocked by` list) are all
 closed. Skipped, with the reason printed: issues titled `Spec:`, tickets labelled
 `ready-for-human`, tickets labelled for both workers, tickets with a `ticket/<issue>-`
-branch on `origin`, and tickets with an open or unknown blocker. Only branches on
-GitHub count, so a local dry-run branch does not block a ticket. The last line is
+branch on `origin` or in the working copy, and tickets with an open or unknown blocker
+(a number missing from the issue list, such as a PR). Only the `## Blocked by` list in
+the ticket body counts, not GitHub's own issue relationships. The last line is
 `SELECTED: #<n> <worker> <title>`, `SELECTED: none` (both exit 0) or `SELECTED: ERROR`
 (exit 2); the same data, with the branch name the ticket would get, is in
 `Logs\pipeline-selection.json`. `-Issue <n>` considers only that ticket.
@@ -163,7 +165,7 @@ Checks that the working copy is on `development` and still equal to
 `origin/development` (so the worker committed nothing), restores the editor-generated
 files, creates `ticket/<issue>-<first five words of the title>` and commits every
 change. The message is `<ticket title> (#<issue>)` and the body file; a message without
-the issue reference or with AI attribution (`Co-Authored-By:`, `Generated with`, ...)
+the issue reference or with AI attribution (`Co-Authored-By:`, `Generated with Claude`, ...)
 is refused, and so are stray `TestResults*.xml` files. Nothing is pushed. The last
 line is `COMMIT: DONE` (0), `COMMIT: FAIL` (1: nothing to commit, HEAD moved, the
 branch exists, a stray file, a bad message) or `COMMIT: ERROR` (2: no working copy,

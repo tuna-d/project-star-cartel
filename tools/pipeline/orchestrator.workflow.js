@@ -26,6 +26,9 @@ const opts = args || {}
 if (opts.dryRun !== true) {
   throw new Error('Only dry-run exists so far (real merge rights arrive with #184). Start it with args {dryRun: true}.')
 }
+if (opts.issue !== undefined && !(Number.isInteger(opts.issue) && opts.issue > 0)) {
+  throw new Error(`args.issue must be a positive issue number, got ${JSON.stringify(opts.issue)}.`)
+}
 const scripts = opts.scriptsDir || 'tools/pipeline'
 const ps = (file, rest) => `powershell -NoProfile -ExecutionPolicy Bypass -File "${scripts}/${file}"${rest ? ' ' + rest : ''}`
 const LONG_RUN = 'It can take longer than the 10-minute limit of a foreground shell call, so start it with run_in_background and wait for its completion notification instead of polling.'
@@ -176,7 +179,7 @@ const commit = await agent(
 
   ${ps('commit-ticket.ps1', `-Issue ${ticket.number} -Path "${wc}" -BodyFile "${summaryFile}"`)}
 
-Its last line is "COMMIT: DONE", "COMMIT: FAIL" or "COMMIT: ERROR". Report that word as verdict, the SUBJECT:, BRANCH: and "COMMIT: <sha>" lines verbatim in lines, and the PROBLEM:/ERROR: lines as problem.`,
+Its last line is "COMMIT: DONE", "COMMIT: FAIL" or "COMMIT: ERROR". Report that word as verdict, the SUBJECT:, BRANCH: and SHA: lines verbatim in lines, and the PROBLEM:/ERROR: lines as problem.`,
   { label: `commit #${ticket.number}`, phase: 'Commit', schema: STEP_SCHEMA, effort: 'low' },
 )
 if (!commit) return stopAsFailure('commit', 'the commit agent did not return')
