@@ -304,3 +304,124 @@ function Get-CodexVerdict {
         FailedCommands = $failedCommands
     }
 }
+
+# Runs gh and returns its JSON output as objects; throws with gh's message on a non-zero
+# exit code. stderr goes to a file: gh prints notices there that would break the JSON.
+function Invoke-GhJson([string[]]$Arguments) {
+    $ErrorActionPreference = 'Continue'
+    $ghErrors = Join-Path ([IO.Path]::GetTempPath()) ("sc-gh-" + [Guid]::NewGuid().ToString('N') + '.txt')
+    try {
+        $json = & gh @Arguments 2>$ghErrors
+        $code = $LASTEXITCODE
+        $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
+    } finally { Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { throw "gh $($Arguments[0..1] -join ' ') failed:`n$ghMessage" }
+    return ($json -join "`n") | ConvertFrom-Json
+}
+
+# --- Orchestrator ---------------------------------------------------------------------
+
+$script:WorkerLabels = [ordered]@{ 'ready-for-claude' = 'claude'; 'ready-for-codex' = 'codex' }
+
+# The issue numbers listed under the ticket's "## Blocked by" heading, up to the next
+# heading. "None (can start immediately)" and a missing section both mean no blockers.
+function Get-TicketBlockers($Ticket) {
+    $match = [regex]::Match("$($Ticket.body)", '(?ms)^##\s*Blocked by\s*$(.*?)(?=^##?\s|\z)')
+    if (-not $match.Success) { return @() }
+    $blockers = foreach ($line in $match.Groups[1].Value -split "`r?`n") {
+        if ($line -match '^\s*[-*]\s*#\d') {
+            [regex]::Matches($line, '#(\d+)') | ForEach-Object { [int]$_.Groups[1].Value }
+        }
+    }
+    return @($blockers)
+}
+
+# The issue number a ticket/<number>-<slug> branch belongs to, or $null for any other branch.
+function Get-TicketBranchIssue([string]$Branch) {
+    $match = [regex]::Match($Branch, '^(?:refs/heads/|origin/)?ticket/(\d+)(?:-|$)')
+    if ($match.Success) { return [int]$match.Groups[1].Value }
+    return $null
+}
+
+# The next ticket to build, and why every other candidate was skipped. $Issues is every
+# issue (open and closed, the JSON of `gh issue list --state all --json
+# number,title,state,labels,body`): the candidates are the open ones labelled
+# ready-for-claude or ready-for-codex, and the closed ones are what resolves blockers.
+# A candidate is skipped when it is titled "Spec:", is labelled ready-for-human, carries
+# both worker labels, has a ticket/ branch in $Branches, or has a blocker that is open
+# or cannot be found. The lowest-numbered candidate left wins. $Only limits the
+# candidates to one issue, with the same rules.
+function Select-NextTicket {
+    param(
+        [object[]]$Issues = @(),
+        [string[]]$Branches = @(),
+        [int]$Only = 0
+    )
+    $state = @{}
+    foreach ($issue in $Issues) { $state[[int]$issue.number] = "$($issue.state)" }
+    $branchFor = @{}
+    foreach ($branch in $Branches) {
+        $number = Get-TicketBranchIssue $branch
+        if ($number -and -not $branchFor.ContainsKey($number)) { $branchFor[$number] = $branch -replace '^(refs/heads/|origin/)', '' }
+    }
+
+    $selected = $null
+    $skipped = @()
+    $candidates = $Issues | Where-Object {
+        $issue = $_
+        $workerLabels = @(Get-TicketLabels $issue | Where-Object { $script:WorkerLabels.Contains($_) })
+        $issue.state -eq 'OPEN' -and $workerLabels.Count -gt 0 -and ($Only -eq 0 -or [int]$issue.number -eq $Only)
+    } | Sort-Object { [int]$_.number }
+    foreach ($ticket in $candidates) {
+        $number = [int]$ticket.number
+        $labels = Get-TicketLabels $ticket
+        $workers = @($labels | Where-Object { $script:WorkerLabels.Contains($_) })
+        $openBlockers = @(Get-TicketBlockers $ticket | Where-Object { $state[$_] -ne 'CLOSED' })
+        $reason = if ("$($ticket.title)" -match '^\s*Spec:') { 'it is a parent spec (titled "Spec:")' }
+            elseif ($labels -contains 'ready-for-human') { 'it is labelled ready-for-human' }
+            elseif ($workers.Count -gt 1) { "it is labelled for both workers ($($workers -join ', '))" }
+            elseif ($branchFor.ContainsKey($number)) { "it already has the branch $($branchFor[$number])" }
+            elseif ($openBlockers.Count -gt 0) {
+                $named = $openBlockers | ForEach-Object { if ($state.ContainsKey($_)) { "#$_" } else { "#$_ (not found)" } }
+                "it is blocked by $($named -join ', ')"
+            }
+        if ($reason) {
+            $skipped += [pscustomobject]@{ Number = $number; Title = "$($ticket.title)"; Reason = $reason }
+        } elseif (-not $selected) {
+            $selected = [pscustomobject]@{
+                Number = $number
+                Title  = "$($ticket.title)"
+                Labels = $labels
+                Worker = $script:WorkerLabels[$workers[0]]
+            }
+        }
+    }
+    [pscustomobject]@{ Selected = $selected; Skipped = $skipped }
+}
+
+# ticket/<number>-<slug>: the first five words of the title, lowercase ASCII letters and
+# digits joined by hyphens.
+function Get-TicketBranchName([int]$Number, [string]$Title) {
+    $words = @([regex]::Matches($Title.ToLowerInvariant(), '[a-z0-9]+') | ForEach-Object { $_.Value } | Select-Object -First 5)
+    if ($words.Count -eq 0) { return "ticket/$Number" }
+    return "ticket/$Number-$($words -join '-')"
+}
+
+# The orchestrator's commit message for a ticket: "<title> (#<number>)", then the
+# worker's English summary.
+function New-TicketCommitMessage([int]$Number, [string]$Title, [string]$Body) {
+    $message = "$($Title.Trim()) (#$Number)"
+    if (-not [string]::IsNullOrWhiteSpace($Body)) { $message += "`n`n$($Body.Trim())" }
+    return $message
+}
+
+# Throws unless the message references the issue and carries no AI attribution (the
+# repo rule in CLAUDE.md holds under automation too, whatever a harness adds).
+function Assert-CommitMessage([string]$Message, [int]$Number) {
+    if ($Message -notmatch "#$Number\b") { throw "The commit message does not reference #$Number." }
+    $attribution = @('Co-Authored-By:', 'Generated with \[?(Claude|Codex|ChatGPT|OpenAI)', 'noreply@anthropic\.com', [char]::ConvertFromUtf32(0x1F916))
+    foreach ($pattern in $attribution) {
+        $found = [regex]::Match($Message, $pattern, 'IgnoreCase')
+        if ($found.Success) { throw "The commit message carries AI attribution ('$($found.Value)'), which the repo rules forbid." }
+    }
+}

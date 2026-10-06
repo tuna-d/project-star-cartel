@@ -62,15 +62,7 @@ try {
     if ($TicketFile) {
         $ticket = Get-Content -LiteralPath $TicketFile -Raw -Encoding utf8 | ConvertFrom-Json
     } else {
-        # stderr goes to a file: gh prints notices there that would break the JSON.
-        $ghErrors = Join-Path ([IO.Path]::GetTempPath()) "sc-codex-gh-$Issue.txt"
-        $ErrorActionPreference = 'Continue'
-        $json = & gh issue view $Issue --repo $script:PipelineRepo --json number,title,state,body,labels,comments 2>$ghErrors
-        $ErrorActionPreference = 'Stop'
-        $ghMessage = Get-Content -LiteralPath $ghErrors -Raw -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $ghErrors -Force -ErrorAction SilentlyContinue
-        if ($LASTEXITCODE -ne 0) { throw "gh could not read issue #${Issue}:`n$ghMessage" }
-        $ticket = ($json -join "`n") | ConvertFrom-Json
+        $ticket = Invoke-GhJson @('issue', 'view', "$Issue", '--repo', $script:PipelineRepo, '--json', 'number,title,state,body,labels,comments')
     }
     if ($ticket.number -ne $Issue) { throw "The ticket read is #$($ticket.number), not #$Issue." }
     Assert-CodexTicket $ticket
