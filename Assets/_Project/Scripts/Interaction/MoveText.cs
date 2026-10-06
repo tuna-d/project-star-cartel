@@ -47,6 +47,10 @@ namespace StarCartel.Interaction
                     return "raise shields";
                 case DeclineShields _:
                     return "raise no shields";
+                case PlaceReceivedPlanet received:
+                    var planet = view.PendingDecision is RoguePlanetDecision decision
+                        ? $"the new {Notifications.PlanetName(decision.Planet.Definition)}" : "the new Planet";
+                    return received.OnUnassignedRoguePlanet ? $"place {planet} on an Unassigned Rogue Planet" : $"place {planet} as usual";
                 case PlacePlanet place when place.System == null:
                     return $"place {Card(place.CardId)} unassigned";
                 case PlacePlanet place:

@@ -39,7 +39,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.IsSubsetOf(new[]
             {
-                "turn", nameof(DiscardDecision), nameof(PaymentDecision), nameof(ShieldDecision), "actions to resolve",
+                "turn", nameof(DiscardDecision), nameof(PaymentDecision), nameof(ShieldDecision), nameof(RoguePlanetDecision), "actions to resolve",
             }, situations);
         }
 
@@ -222,6 +222,7 @@ namespace StarCartel.Tests
                 $"draw pile {view.DrawPileSize}, discard pile {Cards(view.DiscardPile)}",
                 $"active {view.ActivePlayer}, plays {view.PlaysThisTurn}, pending {view.PendingDecision?.ToString() ?? "-"}, outcome {view.Outcome?.ToString() ?? "-"}",
                 $"actions to resolve {string.Join(" ", view.ActionsToResolve)}",
+                $"received Planets {string.Join(" ", view.ReceivedPlanets)}",
             };
             foreach (var player in view.Tables.Keys.OrderBy(p => p.Index))
             {

@@ -270,6 +270,24 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
+    /// <see cref="Player"/> received <see cref="Planet"/> into <see cref="System"/> and may place it on an Unassigned Rogue
+    /// Planet; a <see cref="RoguePlanetDecision"/> is now pending.
+    /// </summary>
+    public sealed class RoguePlanetDecisionRequired : GameEvent
+    {
+        public PlayerId Player { get; }
+        public Card Planet { get; }
+        public StarSystemId System { get; }
+
+        public RoguePlanetDecisionRequired(PlayerId player, Card planet, StarSystemId system)
+        {
+            Player = player;
+            Planet = planet;
+            System = system;
+        }
+    }
+
+    /// <summary>
     /// <see cref="Player"/> took <see cref="Card"/> from <see cref="Victim"/>'s <see cref="System"/> with a Spy Satellite.
     /// The Planet joins the same Star System on the thief's table.
     /// </summary>
@@ -407,20 +425,26 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// An Unassigned Rogue Planet of <see cref="Player"/> joined the Planet just placed on it in <see cref="System"/>
-    /// (ADR-0004).
+    /// An Unassigned Rogue Planet of <see cref="Player"/> joined the Planet just placed on it in <see cref="System"/>,
+    /// played from the hand or received (ADR-0004).
     /// </summary>
     public sealed class RoguePlanetAssigned : GameEvent
     {
         public PlayerId Player { get; }
         public StarSystemId System { get; }
+
+        /// <summary>The Rogue Planet that joined.</summary>
         public Card Card { get; }
 
-        public RoguePlanetAssigned(PlayerId player, StarSystemId system, Card card)
+        /// <summary>The received Planet its receiver placed on it (see <see cref="RoguePlanetDecision"/>); null for a Planet played from the hand.</summary>
+        public Card ReceivedPlanet { get; }
+
+        public RoguePlanetAssigned(PlayerId player, StarSystemId system, Card card, Card receivedPlanet = null)
         {
             Player = player;
             System = system;
             Card = card;
+            ReceivedPlanet = receivedPlanet;
         }
     }
 

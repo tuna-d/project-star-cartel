@@ -38,6 +38,26 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
+    /// <see cref="PendingDecision.Player"/> received <see cref="Planet"/>, which joined their Planet Group of
+    /// <see cref="System"/>; that group has room and they have an Unassigned Rogue Planet, so they choose whether the
+    /// Planet was placed as usual or on an Unassigned Rogue Planet, which then joins it (ADR-0004). Answered with
+    /// <see cref="PlaceReceivedPlanet"/>, which uses no play.
+    /// </summary>
+    public sealed class RoguePlanetDecision : PendingDecision
+    {
+        public Card Planet { get; }
+        public StarSystemId System { get; }
+
+        public RoguePlanetDecision(PlayerId receiver, Card planet, StarSystemId system) : base(receiver)
+        {
+            Planet = planet;
+            System = system;
+        }
+
+        public override string ToString() => $"RoguePlanet({Player},{Planet.InstanceId},{System})";
+    }
+
+    /// <summary>
     /// <see cref="Action"/> was played against its target, who may answer it with a Raise Shields; the player who played
     /// it may answer that with their own Raise Shields, and so on (the Shield Chain). <see cref="PendingDecision.Player"/> is the one to
     /// answer now: the target after an even number of <see cref="Shields"/>, the player who played the action after an
