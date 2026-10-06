@@ -67,6 +67,41 @@ Editor on their own checkout does not matter. Results and logs go to
 copy. Options: `-Path`, `-Suites EditMode` (or `PlayMode`) for a quicker check by a
 worker, `-TimeoutMinutes` (default 30 per suite).
 
+## Run the Codex worker
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/run-codex-worker.ps1 -Issue <number>
+```
+
+Runs the Codex CLI headless on one open `ready-for-codex` ticket in the working copy:
+`codex exec --sandbox workspace-write --json --output-schema codex-report.schema.json`,
+with the prompt from `codex-worker-prompt.md` on stdin. The prompt quotes the ticket in
+full (the sandbox has no network, so Codex cannot run `gh`), points Codex at the
+project rules, and overrides the finishing steps of `AGENTS.md`: change files and run
+tests only, no git writes, no PR, no merge, then stop with a JSON report (`status`,
+`failed_steps`, `summary`, `tests`). The implementation is left as uncommitted changes;
+the orchestrator does the branch, commit and PR. The working copy must have no local
+changes when the run starts, so every change afterwards is the run's.
+
+`codex exec` exits 0 even when a step failed, so the exit code is only one sign among
+several (`Get-CodexVerdict` in `PipelineCommon.ps1`):
+
+| Last line      | Exit code | Meaning |
+|----------------|-----------|---------|
+| `CODEX: DONE`  | 0 | The run left changes, completed its turn and reported `done` with no failed step. |
+| `CODEX: FAIL`  | 1 | The run changed nothing, reported `failed` or a failed step, ended with a `turn.failed` or `error` event, wrote no readable report, moved a git ref (commit, branch, stash, push), exited non-zero or hit the timeout. |
+| `CODEX: ERROR` | 2 | The run could not start: the working copy is missing, not the pipeline's or has local changes; the ticket cannot be read or is not an open `ready-for-codex` ticket; or `codex` is not installed. |
+
+Commands that exited non-zero during the session are counted and listed but do not
+decide the verdict: test-first runs red tests on purpose, and a search with no match
+exits 1. Before the verdict line the output lists the changed files, the problems on a
+failure, and `SUMMARY:` and `TESTS:` from Codex's report, for the final report. The
+same data is in `Logs\codex-<issue>.result.json`, next to the prompt (`.prompt.md`),
+the JSONL events (`.jsonl`), Codex's stderr (`.stderr.log`) and its raw report
+(`.last.json`). Options: `-Path`, `-TimeoutMinutes` (default 60), and `-TicketFile` to
+read the ticket JSON from a file instead of GitHub. Set `CODEX_EXE` if `codex.cmd` is
+not on `PATH`.
+
 ## Editor-generated files
 
 Opening the project rewrites `.vscode/settings.json` (the VS Code package writes the
@@ -98,6 +133,8 @@ and `Get-UnityExe` (the Unity Hub install for `ProjectSettings\ProjectVersion.tx
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/WorkingCopy.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.Tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/CodexWorker.Tests.ps1
 ```
 
-Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
+Plain PowerShell, no Pester and no Unity needed. The Codex worker tests use
+`tests\fake-codex.cmd` in place of the real CLI, so they need no Codex and no network. Each exits 0 when every check passes.
