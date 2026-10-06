@@ -167,16 +167,16 @@ namespace StarCartel.GameCore
         public StarSystemId? System { get; }
 
         /// <summary>
-        /// Whether the player's Unassigned Rogue Planets join the placed Planet, as many as fit its Planet Group; the rest
-        /// stay unassigned. Only for a Planet or Dual Planet, and only when at least one fits.
+        /// Whether the Planet is placed on one of the player's Unassigned Rogue Planets, which joins its Planet Group; any
+        /// other stays unassigned (ADR-0004). Only for a Planet or Dual Planet, and only when its Planet Group has room.
         /// </summary>
-        public bool WithUnassignedRoguePlanets { get; }
+        public bool OnUnassignedRoguePlanet { get; }
 
-        public PlacePlanet(PlayerId player, int cardId, StarSystemId? system, bool withUnassignedRoguePlanets = false) : base(player)
+        public PlacePlanet(PlayerId player, int cardId, StarSystemId? system, bool onUnassignedRoguePlanet = false) : base(player)
         {
             CardId = cardId;
             System = system;
-            WithUnassignedRoguePlanets = withUnassignedRoguePlanets;
+            OnUnassignedRoguePlanet = onUnassignedRoguePlanet;
         }
     }
 

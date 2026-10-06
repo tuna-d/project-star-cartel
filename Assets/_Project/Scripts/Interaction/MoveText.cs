@@ -50,7 +50,7 @@ namespace StarCartel.Interaction
                 case PlacePlanet place when place.System == null:
                     return $"place {Card(place.CardId)} unassigned";
                 case PlacePlanet place:
-                    var along = place.WithUnassignedRoguePlanets ? " with the Unassigned Rogue Planets" : "";
+                    var along = place.OnUnassignedRoguePlanet ? " on an Unassigned Rogue Planet" : "";
                     return $"place {Card(place.CardId)} in {System(place.System.Value)}{along}";
                 case PlaceAddOn addOn:
                     return $"place {Card(addOn.CardId)} on {System(addOn.System)}";

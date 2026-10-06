@@ -153,8 +153,8 @@ namespace StarCartel.Presentation
                     return Played(placed.Player, placed.Card, screenRenderer.TableOf(placed.Player));
                 case PlanetMoved moved:
                     return Pop(moved.Card, screenRenderer.TableOf(moved.Player));
-                case RoguePlanetsAssigned assigned:
-                    return Staggered(assigned.Cards, card => Pop(card, screenRenderer.TableOf(assigned.Player)));
+                case RoguePlanetAssigned assigned:
+                    return Pop(assigned.Card, screenRenderer.TableOf(assigned.Player));
                 case RoguePlanetsUnassigned unassigned:
                     return Staggered(unassigned.Cards, card => Pop(card, screenRenderer.TableOf(unassigned.Player)));
                 case PlanetStolen stolen:
@@ -301,7 +301,7 @@ namespace StarCartel.Presentation
                 case CardsDiscarded discarded: return discarded.Cards;
                 case PlanetPlaced placed: return new[] { placed.Card };
                 case PlanetMoved moved: return new[] { moved.Card };
-                case RoguePlanetsAssigned assigned: return assigned.Cards;
+                case RoguePlanetAssigned assigned: return new[] { assigned.Card };
                 case RoguePlanetsUnassigned unassigned: return unassigned.Cards;
                 case PaymentMade payment: return payment.Cards;
                 case PlanetStolen stolen: return new[] { stolen.Card };

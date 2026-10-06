@@ -79,7 +79,7 @@ namespace StarCartel.Tests
 
             var place = (PlacePlanet)decision.Command;
             Assert.AreEqual(StarSystemId.Draco, place.System);
-            Assert.IsTrue(place.WithUnassignedRoguePlanets);
+            Assert.IsTrue(place.OnUnassignedRoguePlanet);
             GameAssert.Accepted(game, place);
             Assert.IsTrue(game.ViewFor(P0).Tables[P0].Single().IsComplete);
         }

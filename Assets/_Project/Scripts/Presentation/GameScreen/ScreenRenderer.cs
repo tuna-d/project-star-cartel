@@ -1298,7 +1298,7 @@ namespace StarCartel.Presentation
             var cancel = CancelButton();
             cancel.transform.SetParent(menu.transform, false);
             buttons.Add((RectTransform)cancel.transform);
-            // Wide enough for the longest entry, such as a placement with the Unassigned Rogue Planets.
+            // Wide enough for the longest entry, such as a placement on an Unassigned Rogue Planet.
             var width = Mathf.Max(MenuWidth, 16f + buttons.Max(b =>
             {
                 var label = b.GetComponentInChildren<TextMeshProUGUI>();

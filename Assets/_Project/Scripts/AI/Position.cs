@@ -173,9 +173,9 @@ namespace StarCartel.AI
 
         /// <summary>
         /// Places a Planet in <paramref name="system"/>, or a Rogue Planet unassigned when it is null; with
-        /// <paramref name="withUnassignedRoguePlanets"/>, Unassigned Rogue Planets join it as far as its Planet Group has room.
+        /// <paramref name="onUnassignedRoguePlanet"/>, the first Unassigned Rogue Planet joins it.
         /// </summary>
-        public void PlacePlanet(Card planet, StarSystemId? system, bool withUnassignedRoguePlanets = false)
+        public void PlacePlanet(Card planet, StarSystemId? system, bool onUnassignedRoguePlanet = false)
         {
             if (system == null)
             {
@@ -183,13 +183,9 @@ namespace StarCartel.AI
                 return;
             }
             AddPlanet(planet, system.Value);
-            if (!withUnassignedRoguePlanets) return;
-            var s = (int)system.Value;
-            var size = StarSystems.All[s].Size;
-            var room = (size - _planets[s].Count % size) % size;
-            var joining = Math.Min(room, UnassignedRoguePlanets.Count);
-            _planets[s].AddRange(UnassignedRoguePlanets.Take(joining));
-            UnassignedRoguePlanets.RemoveRange(0, joining);
+            if (!onUnassignedRoguePlanet) return;
+            _planets[(int)system.Value].Add(UnassignedRoguePlanets[0]);
+            UnassignedRoguePlanets.RemoveAt(0);
         }
 
         /// <summary>Takes a Planet off the table, from a Star System or unassigned, and returns it.</summary>

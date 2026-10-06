@@ -405,7 +405,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APlanetsMenu_OffersToPlaceItWithTheUnassignedRoguePlanets()
+        public void APlanetsMenu_OffersToPlaceItOnAnUnassignedRoguePlanet()
         {
             var game = GameWhereP0Holds(Rogue, Orion);
             var rogue = InHand(game, P0, Rogue).InstanceId;
@@ -414,13 +414,13 @@ namespace StarCartel.Tests
             var orion = IdOf(session, Orion);
             session.SelectCard(orion);
 
-            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion with Unassigned Rogue Planets" }, session.Screen.PlayOptions.Select(o => o.Label));
-            Choose(session, "Place in Orion with Unassigned Rogue Planets");
+            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion on an Unassigned Rogue Planet" }, session.Screen.PlayOptions.Select(o => o.Label));
+            Choose(session, "Place in Orion on an Unassigned Rogue Planet");
 
             var group = session.Screen.View.Tables[P0].Single();
             CollectionAssert.AreEqual(new[] { orion, rogue }, group.Cards.Select(c => c.InstanceId));
             CollectionAssert.IsEmpty(session.Screen.View.UnassignedRoguePlanets[P0]);
-            Assert.AreEqual(rogue, session.Screen.EventsToPlay.OfType<RoguePlanetsAssigned>().Single().Cards.Single().InstanceId);
+            Assert.AreEqual(rogue, session.Screen.EventsToPlay.OfType<RoguePlanetAssigned>().Single().Card.InstanceId);
         }
 
         [Test]

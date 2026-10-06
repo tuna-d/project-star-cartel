@@ -305,7 +305,7 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// The placements of a Planet from the hand: in each Star System it may go to (see <see cref="DestinationsFor"/>),
-        /// for a Planet or Dual Planet also together with the player's Unassigned Rogue Planets where any fit, and for a
+        /// for a Planet or Dual Planet also on an Unassigned Rogue Planet where its Planet Group has room, and for a
         /// Rogue Planet also unassigned (ADR-0004).
         /// </summary>
         private IEnumerable<Command> PlanetPlacements(PlayerId player, Card planet)
@@ -315,7 +315,7 @@ namespace StarCartel.GameCore
             foreach (var system in DestinationsFor(table, planet))
             {
                 yield return new PlacePlanet(player, id, system);
-                if (planet.Definition.Kind != CardKind.RoguePlanet && table.RoguePlanetsJoining(system) > 0)
+                if (planet.Definition.Kind != CardKind.RoguePlanet && table.CanPlaceOnRoguePlanet(system))
                     yield return new PlacePlanet(player, id, system, true);
             }
             if (planet.Definition.Kind == CardKind.RoguePlanet) yield return new PlacePlanet(player, id, null);
@@ -931,11 +931,11 @@ namespace StarCartel.GameCore
             var table = _tables[command.Player.Index];
             rejection = CheckDestination(table, card, command.System);
             if (rejection != null) return rejection;
-            if (command.WithUnassignedRoguePlanets)
+            if (command.OnUnassignedRoguePlanet)
             {
                 if (command.System == null || card.Definition.Kind == CardKind.RoguePlanet)
-                    return GameResult.Reject("Unassigned Rogue Planets join only a Planet or Dual Planet placed in a Star System.");
-                if (table.RoguePlanetsJoining(command.System.Value) == 0)
+                    return GameResult.Reject("Only a Planet or Dual Planet placed in a Star System goes on an Unassigned Rogue Planet.");
+                if (!table.CanPlaceOnRoguePlanet(command.System.Value))
                     return GameResult.Reject($"No Unassigned Rogue Planet has room to join {card} in {command.System}.");
             }
 
@@ -948,8 +948,8 @@ namespace StarCartel.GameCore
                 return GameResult.Accept(events);
             }
             table.Place(card, command.System.Value);
-            if (command.WithUnassignedRoguePlanets)
-                events.Add(new RoguePlanetsAssigned(command.Player, command.System.Value, table.AssignRoguePlanets(card)));
+            if (command.OnUnassignedRoguePlanet)
+                events.Add(new RoguePlanetAssigned(command.Player, command.System.Value, table.AssignRoguePlanet(card)));
             return GameResult.Accept(events);
         }
 

@@ -124,26 +124,22 @@ namespace StarCartel.GameCore
         private static bool CanHostRoguePlanets(Card planet) => planet.Definition.Kind != CardKind.RoguePlanet;
 
         /// <summary>
-        /// How many Unassigned Rogue Planets a Planet placed in <paramref name="system"/> takes along when placed with
-        /// them: as many as its Planet Group has room for.
+        /// Whether a Planet placed in <paramref name="system"/> can go on an Unassigned Rogue Planet: there is one, and the
+        /// Planet Group the Planet would join has room for both.
         /// </summary>
-        public int RoguePlanetsJoining(StarSystemId system)
-        {
-            var room = StarSystems.Get(system).Size - (OpenGroup(system)?.Cards.Count ?? 0) - 1;
-            return Math.Max(0, Math.Min(room, _unassignedRoguePlanets.Count));
-        }
+        public bool CanPlaceOnRoguePlanet(StarSystemId system) =>
+            _unassignedRoguePlanets.Count > 0 && StarSystems.Get(system).Size - (OpenGroup(system)?.Cards.Count ?? 0) >= 2;
 
         /// <summary>
-        /// Moves Unassigned Rogue Planets, first come first, into the Planet Group holding <paramref name="planet"/> while
-        /// it has room, and returns them.
+        /// Moves the first Unassigned Rogue Planet into the Planet Group holding <paramref name="planet"/>, which has room
+        /// for it, and returns it.
         /// </summary>
-        public IReadOnlyList<Card> AssignRoguePlanets(Card planet)
+        public Card AssignRoguePlanet(Card planet)
         {
-            var group = GroupOf(planet);
-            var joining = _unassignedRoguePlanets.Take(StarSystems.Get(group.System).Size - group.Cards.Count).ToArray();
-            group.Cards.AddRange(joining);
-            _unassignedRoguePlanets.RemoveRange(0, joining.Length);
-            return joining;
+            var roguePlanet = _unassignedRoguePlanets[0];
+            _unassignedRoguePlanets.RemoveAt(0);
+            GroupOf(planet).Cards.Add(roguePlanet);
+            return roguePlanet;
         }
 
         /// <summary>

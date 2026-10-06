@@ -41,7 +41,7 @@ namespace StarCartel.Tests
                 Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda), view));
             Assert.AreEqual("move a Phoenix / Orion Dual Planet to Phoenix",
                 Describe(new MovePlanet(P0, OnTable(view, P0, "dual.phoenix-orion"), StarSystemId.Phoenix), view));
-            Assert.AreEqual("place an Andromeda Planet in Andromeda with the Unassigned Rogue Planets",
+            Assert.AreEqual("place an Andromeda Planet in Andromeda on an Unassigned Rogue Planet",
                 Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda, true), view));
         }
 

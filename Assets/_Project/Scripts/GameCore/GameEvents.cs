@@ -407,20 +407,20 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// Unassigned Rogue Planets of <see cref="Player"/> joined the Planet just placed in <see cref="System"/>, as many as
-    /// its Planet Group had room for (ADR-0004).
+    /// An Unassigned Rogue Planet of <see cref="Player"/> joined the Planet just placed on it in <see cref="System"/>
+    /// (ADR-0004).
     /// </summary>
-    public sealed class RoguePlanetsAssigned : GameEvent
+    public sealed class RoguePlanetAssigned : GameEvent
     {
         public PlayerId Player { get; }
         public StarSystemId System { get; }
-        public IReadOnlyList<Card> Cards { get; }
+        public Card Card { get; }
 
-        public RoguePlanetsAssigned(PlayerId player, StarSystemId system, IReadOnlyList<Card> cards)
+        public RoguePlanetAssigned(PlayerId player, StarSystemId system, Card card)
         {
             Player = player;
             System = system;
-            Cards = cards;
+            Card = card;
         }
     }
 

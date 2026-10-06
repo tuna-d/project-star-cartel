@@ -8,7 +8,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The house rule that a Rogue Planet can lie unassigned (ADR-0004): outside every Star System, alone or with others,
-    /// never complete and demanding no Tax, until a Planet placed with them assigns them to its Star System.
+    /// never complete and demanding no Tax, until a Planet placed on one assigns that one to its Star System.
     /// </summary>
     public class UnassignedRoguePlanetTests
     {
@@ -124,10 +124,10 @@ namespace StarCartel.Tests
             CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(InHand(game, P0, Universal)).OfType<PlayTaxLevy>());
         }
 
-        // --- placing a Planet with them ---
+        // --- placing a Planet on one ---
 
         [Test]
-        public void PlacingAPlanetWithUnassignedRoguePlanets_AssignsAsManyAsFitItsStarSystem_TheRestStayUnassigned()
+        public void PlacingAPlanetOnAnUnassignedRoguePlanet_AssignsThatOne_TheOtherStaysUnassigned()
         {
             var game = GameWhereP0Holds(Rogue, Rogue, Draco);
             var first = PlayUnassigned(game, P0);
@@ -142,15 +142,15 @@ namespace StarCartel.Tests
             Assert.IsTrue(group.IsComplete);
             Assert.IsTrue(group.IsWildcard(first));
             CollectionAssert.AreEqual(new[] { second }, Unassigned(game, P0));
-            var assigned = events.OfType<RoguePlanetsAssigned>().Single();
+            var assigned = events.OfType<RoguePlanetAssigned>().Single();
             Assert.AreEqual(P0, assigned.Player);
             Assert.AreEqual(StarSystemId.Draco, assigned.System);
-            CollectionAssert.AreEqual(new[] { first }, assigned.Cards);
+            Assert.AreEqual(first, assigned.Card);
             Assert.AreEqual(3, game.ViewFor(P0).PlaysThisTurn);
         }
 
         [Test]
-        public void APlanetJoiningAPlanetGroup_BringsUnassignedRoguePlanetsIntoThatGroup()
+        public void APlanetJoiningAPlanetGroup_BringsOneUnassignedRoguePlanetIntoThatGroup_EvenWithRoomForMore()
         {
             var game = GameWhereP0Holds(Orion, Rogue, Rogue, Orion);
             var firstOrion = Place(game, P0, Orion);
@@ -160,12 +160,14 @@ namespace StarCartel.Tests
             EndTurnDiscardingFiller(game, P1);
             var secondOrion = InHand(game, P0, Orion);
 
-            GameAssert.Accepted(game, new PlacePlanet(P0, secondOrion.InstanceId, StarSystemId.Orion, true));
+            var events = GameAssert.Accepted(game, new PlacePlanet(P0, secondOrion.InstanceId, StarSystemId.Orion, true)).Events;
 
             var group = game.ViewFor(P0).Tables[P0].Single();
-            CollectionAssert.AreEqual(new[] { firstOrion, secondOrion, first, second }, group.Cards);
-            Assert.IsTrue(group.IsComplete);
-            CollectionAssert.IsEmpty(Unassigned(game, P0));
+            CollectionAssert.AreEqual(new[] { firstOrion, secondOrion, first }, group.Cards);
+            Assert.IsFalse(group.IsComplete);
+            CollectionAssert.AreEqual(new[] { second }, Unassigned(game, P0));
+            Assert.AreEqual(first, events.OfType<RoguePlanetAssigned>().Single().Card);
+            Assert.AreEqual(1, game.ViewFor(P0).PlaysThisTurn);
         }
 
         [Test]
@@ -181,7 +183,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlacingAPlanetWithThem_IsOfferedOnlyWhenSomeCanJoin_AndRejectedOtherwise()
+        public void PlacingAPlanetOnOne_IsOfferedOnlyWhenItsPlanetGroupHasRoom_AndRejectedOtherwise()
         {
             var game = GameWhereP0Holds(Lyra, Lyra, Orion, Rogue);
             Place(game, P0, Lyra);
@@ -189,14 +191,14 @@ namespace StarCartel.Tests
             var orion = InHand(game, P0, Orion);
 
             // No Unassigned Rogue Planets yet.
-            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(orion).Cast<PlacePlanet>().Where(p => p.WithUnassignedRoguePlanets));
+            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(orion).Cast<PlacePlanet>().Where(p => p.OnUnassignedRoguePlanet));
             GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, orion.InstanceId, StarSystemId.Orion, true));
 
             PlayUnassigned(game, P0);
 
-            Assert.AreEqual(1, game.LegalMoves().PlaysOf(orion).Cast<PlacePlanet>().Count(p => p.WithUnassignedRoguePlanets));
+            Assert.AreEqual(1, game.LegalMoves().PlaysOf(orion).Cast<PlacePlanet>().Count(p => p.OnUnassignedRoguePlanet));
             // The second Lyra Planet completes Lyra: no room is left for a Rogue Planet.
-            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(lyra).Cast<PlacePlanet>().Where(p => p.WithUnassignedRoguePlanets));
+            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(lyra).Cast<PlacePlanet>().Where(p => p.OnUnassignedRoguePlanet));
             GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, lyra.InstanceId, StarSystemId.Lyra, true));
         }
 
