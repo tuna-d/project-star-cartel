@@ -5,6 +5,7 @@
 
 $script:PipelineMarkerName = 'star-cartel-pipeline'
 $script:PipelineRepoUrl = 'https://github.com/tuna-d/project-star-cartel.git'
+$script:PipelineRepo = 'tuna-d/project-star-cartel'  # the same repository, as gh --repo takes it
 $script:PipelineScriptsRoot = $PSScriptRoot
 # Tracked files the Unity Editor rewrites every time it opens the project. The VS Code
 # package puts the folder name into dotnet.defaultSolution, so in a folder called
@@ -174,4 +175,132 @@ function Read-TestResults([string]$Suite, [string]$ResultsFile, [int]$UnityExitC
         $result.Passed = $true
     }
     return [pscustomobject]$result
+}
+
+# --- Codex worker ---------------------------------------------------------------------
+
+# Refs and HEAD of a checkout, as a snapshot for Compare-CheckoutSnapshot. Any commit,
+# branch, tag, stash or push made during a run changes one of these entries.
+function Get-GitRefsSnapshot([string]$Path) {
+    $ErrorActionPreference = 'Continue'
+    $entries = [ordered]@{
+        'HEAD'        = "$(& git -C $Path --no-optional-locks rev-parse HEAD 2>$null)"
+        'HEAD branch' = "$(& git -C $Path --no-optional-locks symbolic-ref -q HEAD 2>$null)"
+    }
+    foreach ($line in @(& git -C $Path --no-optional-locks for-each-ref '--format=%(refname) %(objectname)')) {
+        $name, $sha = "$line".Split(' ', 2)
+        $entries[$name] = $sha
+    }
+    return $entries
+}
+
+# Changed and untracked files, one porcelain status line each; empty when the checkout
+# is clean. Ignored files (Library, Temp, Logs) are left out.
+function Get-ChangedFiles([string]$Path) {
+    @(Invoke-Git $Path @('--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=all') | Where-Object { $_ })
+}
+
+# Throws unless the ticket (the JSON shape of `gh issue view --json`) is open and
+# labelled ready-for-codex. Other tickets are not the Codex worker's to build.
+function Get-TicketLabels($Ticket) { @($Ticket.labels | ForEach-Object { $_.name }) }
+
+function Assert-CodexTicket($Ticket) {
+    $labels = Get-TicketLabels $Ticket
+    if ($Ticket.state -ne 'OPEN') { throw "Ticket #$($Ticket.number) is $($Ticket.state), not open." }
+    if ($labels -notcontains 'ready-for-codex') {
+        throw "Ticket #$($Ticket.number) is not labelled ready-for-codex (labels: $($labels -join ', '))."
+    }
+}
+
+# The prompt for `codex exec`: codex-worker-prompt.md with the ticket quoted in full,
+# because the Codex sandbox has no network and cannot fetch the issue itself.
+function New-CodexWorkerPrompt($Ticket) {
+    $template = Get-Content -LiteralPath (Join-Path $script:PipelineScriptsRoot 'codex-worker-prompt.md') -Raw -Encoding utf8
+    $comments = ''
+    if (@($Ticket.comments).Count -gt 0) {
+        $comments = "`n### Comments`n" + (@($Ticket.comments | ForEach-Object { "`n**$($_.author.login):**`n`n$($_.body)`n" }) -join '')
+    }
+    $values = @{
+        'NUMBER'   = "$($Ticket.number)"
+        'TITLE'    = "$($Ticket.title)"
+        'LABELS'   = (Get-TicketLabels $Ticket) -join ', '
+        'BODY'     = "$($Ticket.body)"
+        'COMMENTS' = $comments
+    }
+    # One pass over the template, so a placeholder written inside the ticket text is
+    # left as it is instead of being filled in by a later replacement.
+    return [regex]::Replace($template, '\{\{([A-Z]+)\}\}', { param($m) $values[$m.Groups[1].Value] })
+}
+
+# The events of a `codex exec --json` run, one object per JSONL line. Lines that are
+# not JSON objects are skipped.
+function Read-CodexEvents([string]$File) {
+    if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { return @() }
+    $events = foreach ($line in Get-Content -LiteralPath $File -Encoding utf8) {
+        if ("$line".TrimStart().StartsWith('{')) {
+            try { $line | ConvertFrom-Json } catch { }
+        }
+    }
+    return @($events)
+}
+
+# The final report Codex wrote (codex-report.schema.json), or $null when there is none
+# or it does not have the expected shape.
+function Read-CodexReport([string]$LastMessage) {
+    if ([string]::IsNullOrWhiteSpace($LastMessage)) { return $null }
+    try { $report = $LastMessage | ConvertFrom-Json } catch { return $null }
+    if (-not $report) { return $null }
+    $names = @($report.PSObject.Properties | ForEach-Object { $_.Name })
+    foreach ($name in 'status', 'failed_steps', 'summary', 'tests') { if ($names -notcontains $name) { return $null } }
+    if ($report.status -notin 'done', 'failed') { return $null }
+    return $report
+}
+
+# The verdict on one Codex worker run. The exit code of `codex exec` is 0 even when a
+# step failed, so it is only one sign among several. Green only when every sign agrees:
+# the process exited 0 within the timeout, the session completed its turn without an
+# error event, the report parses and says done with no failed step, the run left
+# changes in the working copy, and no git ref moved. Commands that exited non-zero are
+# listed but do not decide the verdict: test-first runs red tests on purpose, and a
+# search with no match exits 1.
+function Get-CodexVerdict {
+    param(
+        [object[]]$Events = @(),
+        [string]$LastMessage,
+        [int]$ExitCode,
+        [string[]]$ChangedFiles = @(),
+        [string[]]$RefsChanged = @(),
+        [switch]$TimedOut
+    )
+    $problems = @()
+    $Events = @($Events | Where-Object { $_ })
+    $report = Read-CodexReport $LastMessage
+    if ($TimedOut) { $problems += 'Codex was killed after the timeout.' }
+    elseif ($ExitCode -ne 0) { $problems += "codex exec exited with exit code $ExitCode." }
+    foreach ($e in $Events | Where-Object { $_.type -in 'turn.failed', 'error' }) {
+        $message = if ($e.error.message) { $e.error.message } else { $e.message }
+        $problems += "The Codex session reported $($e.type): $message"
+    }
+    if (-not ($Events | Where-Object { $_.type -eq 'turn.completed' })) {
+        $problems += 'The Codex session did not complete its turn (no turn.completed event).'
+    }
+    if (-not $report) {
+        $problems += 'Codex did not write a readable final report.'
+    } else {
+        if ($report.status -ne 'done') { $problems += "Codex reported status '$($report.status)'." }
+        foreach ($step in @($report.failed_steps)) { if ($step) { $problems += "Codex reported a failed step: $step" } }
+    }
+    if (@($ChangedFiles | Where-Object { $_ }).Count -eq 0) { $problems += 'The run changed nothing in the working copy.' }
+    if (@($RefsChanged).Count -gt 0) {
+        $problems += "Git refs changed during the run ($($RefsChanged -join ', ')): Codex must not commit, branch or push."
+    }
+    $failedCommands = @($Events | Where-Object {
+        $_.type -eq 'item.completed' -and $_.item.type -eq 'command_execution' -and $_.item.status -eq 'failed'
+    } | ForEach-Object { "exit $($_.item.exit_code): $($_.item.command)" })
+    [pscustomobject]@{
+        Passed         = ($problems.Count -eq 0)
+        Problems       = $problems
+        Report         = $report
+        FailedCommands = $failedCommands
+    }
 }
