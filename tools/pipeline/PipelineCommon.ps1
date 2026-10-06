@@ -443,6 +443,18 @@ function Get-TicketBranchName([int]$Number, [string]$Title) {
     return "ticket/$Number-$($words -join '-')"
 }
 
+# The TestResults*.xml files among `git status --porcelain` lines: a test run outside
+# run-gates.ps1 left them, and they are refused rather than committed.
+function Get-StrayTestResultFiles([string[]]$StatusLines) {
+    @($StatusLines | ForEach-Object { ($_.Substring(3) -split ' -> ')[-1].Trim('"') } | Where-Object { $_ -match '(^|/)TestResults[^/]*\.xml$' })
+}
+
+# The orchestrator's commit message for a review-fix round: "Fix review findings, round
+# <n> (#<number>)", then the fixer's English summary.
+function New-ReviewFixCommitMessage([int]$Number, [int]$Round, [string]$Body) {
+    New-TicketCommitMessage -Number $Number -Title "Fix review findings, round $Round" -Body $Body
+}
+
 # The orchestrator's commit message for a ticket: "<title> (#<number>)", then the
 # worker's English summary.
 function New-TicketCommitMessage([int]$Number, [string]$Title, [string]$Body) {

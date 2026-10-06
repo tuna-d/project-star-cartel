@@ -79,7 +79,7 @@ try {
 
     $changed = @(Get-ChangedFiles $Path)
     if ($changed.Count -eq 0) { Stop-With 'FAIL' 1 'There is nothing to commit: the worker left no changes.' }
-    $stray = @($changed | ForEach-Object { ($_.Substring(3) -split ' -> ')[-1].Trim('"') } | Where-Object { $_ -match '(^|/)TestResults[^/]*\.xml$' })
+    $stray = @(Get-StrayTestResultFiles $changed)
     if ($stray.Count -gt 0) {
         Stop-With 'FAIL' 1 "Stray test result files would be committed: $($stray -join ', '). Run tests through run-gates.ps1, which writes to Logs."
     }

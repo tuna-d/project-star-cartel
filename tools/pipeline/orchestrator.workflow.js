@@ -1,6 +1,6 @@
 export const meta = {
   name: 'star-cartel-pipeline',
-  description: 'Star Cartel ticket pipeline: pick the next ticket, build it with a worker (or take over its Codex PR), branch, commit and gate it (dry-run only)',
+  description: 'Star Cartel ticket pipeline: pick the next ticket, build it with a worker (or take over its Codex PR), branch, commit and gate it, review needs-claude-review tickets (dry-run only)',
   whenToUse: 'Only when the repo owner explicitly starts the ticket pipeline. Never on your own initiative.',
   phases: [
     { title: 'Select', detail: 'update the working copy and pick the next ticket' },
@@ -8,6 +8,7 @@ export const meta = {
     { title: 'Build', detail: 'a Claude worker or the Codex CLI implements the ticket' },
     { title: 'Commit', detail: 'the orchestrator creates the ticket branch and commits' },
     { title: 'Gates', detail: 'EditMode and PlayMode in the working copy' },
+    { title: 'Review', detail: 'needs-claude-review only: /code-review medium, Claude fixes, gates again; at most two fix rounds' },
   ],
 }
 
@@ -23,6 +24,7 @@ export const meta = {
 //   takeover  a ready-for-codex ticket that already has an open PR (the owner ran it in
 //             the Codex app): takeover-pr.ps1 checks the PR branch out, then gates
 // Any other ticket with a branch or PR is skipped by the selection and reported.
+// After green gates, a needs-claude-review ticket goes through the review stage (#183).
 //
 // args (all optional):
 //   dryRun      must be true for now. Real runs (push, PR, merge, close, relabel,
@@ -246,39 +248,173 @@ ${LONG_RUN} It runs the Codex CLI on the ticket and leaves the implementation as
 }
 
 // --- Gates -------------------------------------------------------------------------
-phase('Gates')
-const gates = await agent(
-  `Run the pipeline gates and report the result. Do nothing else; do not try to fix anything.
+// Runs both suites on the working copy as it is. Returns {gates} when they are green,
+// else {gates, failure} with the failure report to return.
+async function runGates(label, phaseTitle) {
+  const gates = await agent(
+    `Run the pipeline gates and report the result. Do nothing else; do not try to fix anything.
 
   ${ps('run-gates.ps1', `-Path "${wc}"`)}
 
 ${LONG_RUN} Its last line is "GATES: PASS", "GATES: FAIL" or "GATES: ERROR". Report that word as verdict, the one-line-per-suite result lines verbatim in lines, and the failing tests (full name and message) or the ERROR line as problem.`,
-  { label: `gates #${ticket.number}`, phase: 'Gates', schema: STEP_SCHEMA, effort: 'low' },
-)
-if (!gates) return stopAsFailure('gates', 'the gates agent did not return')
-report.steps.gates = gates
-if (gates.verdict !== 'PASS') return stopAsFailure('gates', gates.problem || `GATES: ${gates.verdict}`)
+    { label, phase: phaseTitle, schema: STEP_SCHEMA, effort: 'low' },
+  )
+  if (!gates) return { failure: stopAsFailure('gates', 'the gates agent did not return') }
+  if (gates.verdict !== 'PASS') return { gates, failure: stopAsFailure('gates', gates.problem || `GATES: ${gates.verdict}`) }
+  return { gates }
+}
+phase('Gates')
+const firstGates = await runGates(`gates #${ticket.number}`, 'Gates')
+if (firstGates.gates) report.steps.gates = firstGates.gates
+if (firstGates.failure) return firstGates.failure
+
+// The commit the last step left the branch at, from its "SHA:" line.
+const shaOf = (step) => (step.lines.map((line) => /^SHA:\s*([0-9a-f]{7,40})\b/i.exec(line)).find(Boolean) || [])[1]
+let head = shaOf(ticket.route === 'takeover' ? report.steps.takeover : report.steps.commit)
+
+// --- Review ------------------------------------------------------------------------
+// Only for needs-claude-review tickets. A Claude subagent runs /code-review at medium
+// (never higher, CLAUDE.md) on the ticket branch. Findings go to a Claude fixer on the
+// same branch (Claude, not Codex, fixes them even on a Codex ticket, so there is no
+// ping-pong), commit-fix.ps1 commits them, and the gates run again before the next
+// review. At most MAX_FIX_ROUNDS fix rounds: a review that still has findings after
+// them is a failure, so a bad ticket cannot loop. Each review sees the branch as the
+// previous fix left it, so the last review always judges what would be merged.
+const MAX_FIX_ROUNDS = 2
+const REVIEW_LEVEL = 'medium'
+let fixRounds = 0
+if (ticket.labels.includes('needs-claude-review')) {
+  if (!head) return stopAsFailure('review', 'the previous step reported no SHA: line, so the review has no commit to start from')
+  phase('Review')
+  const REVIEW_SCHEMA = {
+    type: 'object',
+    properties: {
+      ran: { type: 'boolean', description: 'true only when the code-review skill ran to the end on the ticket branch' },
+      level: { type: 'string', description: 'the effort level the code-review skill ran at, as passed in its args' },
+      findings: {
+        type: 'array',
+        description: 'every finding the review reported, none left out and none added; empty when it found nothing',
+        items: {
+          type: 'object',
+          properties: {
+            file: { type: 'string' },
+            line: { type: 'integer' },
+            summary: { type: 'string', description: 'the defect, one sentence' },
+            failureScenario: { type: 'string', description: 'the concrete inputs or state and the wrong result' },
+          },
+          required: ['file', 'line', 'summary', 'failureScenario'],
+        },
+      },
+      problem: { type: 'string', description: 'why the review could not run when ran is false, else empty' },
+    },
+    required: ['ran', 'level', 'findings', 'problem'],
+  }
+  const FIX_SCHEMA = {
+    type: 'object',
+    properties: {
+      status: { type: 'string', enum: ['done', 'failed'] },
+      failedSteps: { type: 'array', items: { type: 'string' }, description: 'which finding could not be fixed and why; empty when done' },
+      summary: { type: 'string', description: 'English, 1-5 sentences: what the fix changed and where. Same text as the summary file.' },
+      summaryTr: { type: 'string', description: 'Turkish, 1-3 sentences for the owner; CONTEXT.md terms stay in English' },
+    },
+    required: ['status', 'failedSteps', 'summary', 'summaryTr'],
+  }
+  const rounds = []
+  report.steps.review = { rounds, fixRounds: 0 }
+  for (let round = 1; ; round++) {
+    const review = await agent(
+      `You are the reviewer of the Star Cartel ticket pipeline. Review ticket #${ticket.number} ("${ticket.title}") as it stands on the branch ${ticket.branch} in the pipeline working copy:
+
+      ${wc}
+
+    Work only in that folder: cd into it first and check with git rev-parse --abbrev-ref HEAD and git rev-parse --short HEAD that it is on ${ticket.branch} at ${head}. If it is not, stop and report ran=false with what you found.
+
+    1. Invoke the code-review skill (the Skill tool, skill "code-review") with args "medium ${ticket.branch}". The level is always medium: never pass another level, and never --fix, --comment or --post. The changes to review are the commits on ${ticket.branch} since origin/development (git log origin/development..HEAD), so the base is development, not main. The ticket's acceptance criteria: gh issue view ${ticket.number} --repo tuna-d/project-star-cartel
+    2. Report ran=true, level "medium" and every finding the review reports (file, line, summary, failureScenario), exactly as it reports them. An empty list means the review found nothing.
+
+    If the code-review skill is not available or fails, do not review by hand: report ran=false and the reason as problem.
+    This is read-only: no file edits, no git command that writes (no add, commit, checkout, switch, stash, reset, merge, push) and no gh command that writes (no comment, review, label, close or merge).`,
+      { label: `review #${ticket.number} round ${round}`, phase: 'Review', schema: REVIEW_SCHEMA },
+    )
+    if (!review) return stopAsFailure('review', `the review agent of round ${round} did not return`)
+    const entry = { round, head, review }
+    rounds.push(entry)
+    if (!review.ran) return stopAsFailure('review', review.problem || `the review of round ${round} did not run`)
+    if (review.level !== REVIEW_LEVEL) return stopAsFailure('review', `the review of round ${round} ran at level "${review.level}", not ${REVIEW_LEVEL}`)
+    if (review.findings.length === 0) break
+    const list = review.findings.map((f, i) => `${i + 1}. ${f.file}:${f.line}: ${f.summary} (${f.failureScenario})`).join('\n')
+    if (fixRounds >= MAX_FIX_ROUNDS) {
+      return stopAsFailure('review', `${review.findings.length} findings left after ${MAX_FIX_ROUNDS} review-fix rounds:\n${list}`)
+    }
+
+    // --- Fix ---------------------------------------------------------------------
+    fixRounds = round
+    report.steps.review.fixRounds = fixRounds
+    const summaryFile = `Logs\\review-fix-${ticket.number}-${round}.summary.md`
+    const fix = await agent(
+      `You are the review fixer of the Star Cartel ticket pipeline. The code review of ticket #${ticket.number} ("${ticket.title}") found the problems below on the branch ${ticket.branch}, in the pipeline working copy:
+
+      ${wc}
+
+    Every file you read or change is inside that folder; the working copy's CLAUDE.md, CONTEXT.md and docs are the project rules. It is on ${ticket.branch} at ${head}. Read the ticket for context: gh issue view ${ticket.number} --repo tuna-d/project-star-cartel
+
+    Findings of review round ${round}:
+${list}
+
+    Fix every finding, test-first where it is a behaviour bug (a test that fails for the finding, then the fix), following the architecture rules. Change nothing the findings do not need.
+    - Run tests only through the gate script: ${ps('run-gates.ps1', `-Path "${wc}" -Suites EditMode`)} (or -Suites PlayMode). ${LONG_RUN} The orchestrator runs both suites afterwards.
+    - Nobody is watching. Do not ask questions. If a finding cannot be fixed responsibly (it is wrong, it contradicts docs/rules.md or the ticket, or the fix needs a design decision), stop and report status "failed" naming that finding in failedSteps.
+    - No git command that writes (no add, commit, branch, checkout, switch, stash, reset, restore, merge, rebase, push): leave the fix as uncommitted changes on ${ticket.branch}. No gh command that writes. Do not run /code-review. No stray files outside Logs.
+
+    When you finish, write your English summary of the fix (what changed and where, 1-5 sentences, plain text, no AI attribution) to:
+      ${wc}\\${summaryFile}
+    It becomes the body of the fix commit. Then return your report.`,
+      { label: `fix #${ticket.number} round ${round}`, phase: 'Review', schema: FIX_SCHEMA },
+    )
+    if (!fix) return stopAsFailure('review fix', `the fixer of round ${round} did not return`)
+    entry.fix = fix
+    if (fix.status !== 'done') return stopAsFailure('review fix', fix.failedSteps.join('; ') || `the fixer of round ${round} reported failed`)
+
+    const commit = await agent(
+      `Run this one command and report its result. Do nothing else; do not try to fix anything.
+
+    ${ps('commit-fix.ps1', `-Issue ${ticket.number} -Round ${round} -ExpectedHead ${head} -Path "${wc}" -BodyFile "${summaryFile}"`)}
+
+  Its last line is "COMMIT: DONE", "COMMIT: FAIL" or "COMMIT: ERROR". Report that word as verdict, the SUBJECT:, BRANCH: and SHA: lines verbatim in lines, and the PROBLEM:/ERROR: lines as problem.`,
+      { label: `commit fix #${ticket.number} round ${round}`, phase: 'Review', schema: STEP_SCHEMA, effort: 'low' },
+    )
+    if (!commit) return stopAsFailure('review fix', `the commit agent of round ${round} did not return`)
+    entry.commit = commit
+    if (commit.verdict !== 'DONE') return stopAsFailure('review fix', commit.problem || `COMMIT: ${commit.verdict}`)
+    head = shaOf(commit)
+    if (!head) return stopAsFailure('review fix', `the fix commit of round ${round} reported no SHA: line`)
+
+    const again = await runGates(`gates #${ticket.number} after fix ${round}`, 'Review')
+    entry.gates = again.gates
+    if (again.failure) return again.failure
+  }
+  log(`#${ticket.number} passed the review after ${fixRounds} fix round(s).`)
+}
 
 // --- Green: what a real run would do ------------------------------------------------
 report.outcome = 'green'
-const review = ticket.labels.includes('needs-claude-review') ? ['run the Claude review stage (#183) before merging'] : []
+const fixes = fixRounds > 0 ? `the ${fixRounds} review fix commit(s)` : null
 if (ticket.route === 'takeover') {
-  // The PR exists already. Only a merge of development into it is new, and the gates
-  // ran on that merge, so it has to reach the PR before the PR is merged.
+  // The PR exists already. Only a merge of development into it and review fixes are
+  // new, and the gates ran on them, so they have to reach the PR before it is merged.
   const pr = ticket.pullRequest
   const mergedDevelopment = report.steps.takeover.lines.some((line) => /^MERGED:\s*origin\/development/.test(line))
+  const pushed = [mergedDevelopment ? 'the merge of development into it' : null, fixes].filter(Boolean)
   report.wouldHaveDone.push(
-    ...(mergedDevelopment ? [`push ${pr.branch} to origin (the merge of development into it)`] : []),
-    ...review,
+    ...(pushed.length ? [`push ${pr.branch} to origin (${pushed.join(' and ')})`] : []),
     `merge PR #${pr.number} into development`,
     `gh issue close ${ticket.number}`,
     'update the working copy and continue with the next ticket',
   )
 } else {
   report.wouldHaveDone.push(
-    `push ${ticket.branch} to origin`,
+    `push ${ticket.branch} to origin${fixes ? ` (with ${fixes})` : ''}`,
     `open a PR from ${ticket.branch} into development that references #${ticket.number}`,
-    ...review,
     `merge the PR into development`,
     `gh issue close ${ticket.number}`,
     'update the working copy and continue with the next ticket',
