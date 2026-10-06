@@ -10,6 +10,8 @@ $script:PipelineScriptsRoot = $PSScriptRoot
 # package puts the folder name into dotnet.defaultSolution, so in a folder called
 # star-cartel-pipeline the file always differs from what is committed.
 $script:EditorGeneratedFiles = @('.vscode/settings.json')
+# Untracked files the Unity Editor creates in a project that does not have them yet.
+$script:EditorCreatedFiles = @('ProjectSettings/SceneTemplateSettings.json')
 
 # The dedicated working copy: $env:STAR_CARTEL_PIPELINE_DIR, or a folder named
 # star-cartel-pipeline next to the checkout these scripts are run from.
@@ -81,11 +83,16 @@ function Invoke-Git([string]$Path, [string[]]$Arguments) {
     return $output | ForEach-Object { "$_" }
 }
 
-# Puts the editor-generated files back to HEAD in the working copy, so a Unity run does
-# not leave it looking dirty. Guarded: never runs on the owner's checkout.
+# Puts the editor-generated files back to HEAD and deletes the editor-created ones that
+# are not tracked, so a Unity run does not leave the working copy looking dirty.
+# Guarded: never runs on the owner's checkout.
 function Restore-EditorGeneratedFiles([string]$Path) {
     Assert-PipelineWorkingCopy $Path
     Invoke-Git $Path (@('checkout', 'HEAD', '--') + $script:EditorGeneratedFiles) | Out-Null
+    foreach ($file in $script:EditorCreatedFiles) {
+        $tracked = Invoke-Git $Path @('ls-files', '--', $file)
+        if (-not $tracked) { Remove-Item -LiteralPath (Join-Path $Path $file) -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 # A read-only fingerprint of a checkout: HEAD, branch, status, the full diff against
@@ -118,4 +125,50 @@ function Get-CheckoutSnapshot([string]$Path) {
 function Compare-CheckoutSnapshot($Before, $After) {
     $keys = @($Before.Keys) + @($After.Keys) | Sort-Object -Unique
     return @($keys | Where-Object { $Before[$_] -ne $After[$_] })
+}
+
+# The verdict on one Unity test run, from its NUnit results file and Unity's exit code.
+# Green only when every sign agrees: Unity exited 0, the file exists and parses, it ran
+# at least one test, none failed and the run's result is Passed. Anything else is red,
+# so a run that never happened can never be mistaken for a passing one.
+function Read-TestResults([string]$Suite, [string]$ResultsFile, [int]$UnityExitCode) {
+    $result = [ordered]@{
+        Suite = $Suite; Passed = $false; Total = 0; Failed = 0; Skipped = 0
+        FailedTests = @(); Problem = $null
+    }
+    if (-not (Test-Path -LiteralPath $ResultsFile -PathType Leaf)) {
+        $result.Problem = "Unity wrote no results file (exit code $UnityExitCode). Compile errors or a crash are likely; see the log."
+        return [pscustomobject]$result
+    }
+    try { [xml]$xml = Get-Content -LiteralPath $ResultsFile -Raw -Encoding utf8 }
+    catch {
+        $result.Problem = "The results file could not be read: $($_.Exception.Message)"
+        return [pscustomobject]$result
+    }
+    $run = $xml.SelectSingleNode('/test-run')
+    if (-not $run) {
+        $result.Problem = 'The results file has no test-run element.'
+        return [pscustomobject]$result
+    }
+    $result.Total = [int]$run.GetAttribute('total')
+    $result.Failed = [int]$run.GetAttribute('failed')
+    $result.Skipped = [int]$run.GetAttribute('skipped')
+    $result.FailedTests = @($xml.SelectNodes("//test-case[starts-with(@result, 'Failed')]") | ForEach-Object {
+        $message = $_.SelectSingleNode('failure/message')
+        $firstLine = if ($message) { @($message.InnerText -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Select-Object -First 1 }
+        [pscustomobject]@{ Name = $_.GetAttribute('fullname'); Message = "$firstLine" }
+    })
+    $runResult = $run.GetAttribute('result')
+    if ($result.FailedTests.Count -gt 0 -or $result.Failed -gt 0) {
+        $result.Problem = "$([Math]::Max($result.Failed, $result.FailedTests.Count)) test(s) failed."
+    } elseif ($runResult -notlike 'Passed*') {
+        $result.Problem = "The run's result is '$runResult' although no test case failed (a setup or teardown failure?)."
+    } elseif ($result.Total -eq 0) {
+        $result.Problem = 'The run contains no tests.'
+    } elseif ($UnityExitCode -ne 0) {
+        $result.Problem = "Unity exited with exit code $UnityExitCode although the results file says passed."
+    } else {
+        $result.Passed = $true
+    }
+    return [pscustomobject]$result
 }
