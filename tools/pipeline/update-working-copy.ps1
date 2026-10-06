@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PipelineCommon.ps1')
 
 if (-not $Path) { $Path = Get-PipelineWorkingCopyPath }
-$Path = [IO.Path]::GetFullPath($Path)
+$Path = [IO.Path]::GetFullPath($Path).TrimEnd('\')
 Assert-PipelineWorkingCopy $Path
 
 if (Test-UnityProjectOpen $Path) { throw "Unity has $Path open. Wait for it to close before updating." }

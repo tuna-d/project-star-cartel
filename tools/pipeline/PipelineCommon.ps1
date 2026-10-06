@@ -71,9 +71,11 @@ function Test-UnityProjectOpen([string]$ProjectPath) {
 
 # Runs git in $Path and throws on a non-zero exit code. Returns its output lines.
 # Windows PowerShell turns git's stderr progress into errors under 'Stop', so only the
-# exit code decides failure here.
+# exit code decides failure here. A trailing backslash is trimmed because Windows
+# PowerShell would let it escape the closing quote of a path with spaces.
 function Invoke-Git([string]$Path, [string[]]$Arguments) {
     $ErrorActionPreference = 'Continue'
+    $Path = $Path.TrimEnd('\')
     $output = & git -C $Path @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) { throw "git $($Arguments -join ' ') failed in '$Path':`n$($output -join "`n")" }
     return $output | ForEach-Object { "$_" }

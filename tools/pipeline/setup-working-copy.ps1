@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PipelineCommon.ps1')
 
 if (-not $Path) { $Path = Get-PipelineWorkingCopyPath }
-$Path = [IO.Path]::GetFullPath($Path)
+$Path = [IO.Path]::GetFullPath($Path).TrimEnd('\')
 $ownerCheckout = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 
 if ($Path.TrimEnd('\') -ieq $ownerCheckout.TrimEnd('\')) {
