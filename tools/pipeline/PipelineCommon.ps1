@@ -347,22 +347,39 @@ function Get-TicketBranchIssue([string]$Branch) {
 # issue (open and closed, the JSON of `gh issue list --state all --json
 # number,title,state,labels,body`): the candidates are the open ones labelled
 # ready-for-claude or ready-for-codex, and the closed ones are what resolves blockers.
+# $Branches are the branches on origin, $LocalBranches the working copy's own, and
+# $PullRequests the open PRs (`gh pr list --json
+# number,headRefName,baseRefName,isCrossRepository,isDraft,url`); a branch or PR belongs
+# to a ticket by its ticket/<number>- name.
+#
 # A candidate is skipped when it is titled "Spec:", is labelled ready-for-human, carries
-# both worker labels, has a ticket/ branch in $Branches, or has a blocker that is open
-# or cannot be found. The lowest-numbered candidate left wins. $Only limits the
-# candidates to one issue, with the same rules.
+# both worker labels, has a blocker that is open or cannot be found, or already has a
+# ticket/ branch or PR. The one exception is a ready-for-codex ticket with exactly one
+# open PR (the owner ran it in the Codex app): it is taken over at the gates, as long as
+# the PR is a ready PR from this repository into development and the working copy has no
+# leftover local branch of that name. The lowest-numbered candidate left wins, with
+# Route claude or codex (build it with that worker) or takeover (gate the PR). $Only
+# limits the candidates to one issue, with the same rules.
 function Select-NextTicket {
     param(
         [object[]]$Issues = @(),
         [string[]]$Branches = @(),
+        [string[]]$LocalBranches = @(),
+        [object[]]$PullRequests = @(),
         [int]$Only = 0
     )
     $state = @{}
     foreach ($issue in $Issues) { $state[[int]$issue.number] = "$($issue.state)" }
     $branchFor = @{}
-    foreach ($branch in $Branches) {
+    foreach ($branch in @($Branches) + @($LocalBranches)) {
         $number = Get-TicketBranchIssue $branch
         if ($number -and -not $branchFor.ContainsKey($number)) { $branchFor[$number] = $branch -replace '^(refs/heads/|origin/)', '' }
+    }
+    $localBranches = @($LocalBranches | ForEach-Object { $_ -replace '^refs/heads/', '' })
+    $prsFor = @{}
+    foreach ($pr in $PullRequests | Where-Object { $_ }) {
+        $number = Get-TicketBranchIssue "$($pr.headRefName)"
+        if ($number) { $prsFor[$number] = @($prsFor[$number]) + @($pr) | Where-Object { $_ } }
     }
 
     $selected = $null
@@ -376,23 +393,42 @@ function Select-NextTicket {
         $number = [int]$ticket.number
         $labels = Get-TicketLabels $ticket
         $workers = @($labels | Where-Object { $script:WorkerLabels.Contains($_) })
+        $worker = if ($workers.Count -eq 1) { $script:WorkerLabels[$workers[0]] }
         $openBlockers = @(Get-TicketBlockers $ticket | Where-Object { $state[$_] -ne 'CLOSED' })
+        $prs = @($prsFor[$number] | Where-Object { $_ } | Sort-Object { [int]$_.number })
+        $takeover = $null
         $reason = if ("$($ticket.title)" -match '^\s*Spec:') { 'it is a parent spec (titled "Spec:")' }
             elseif ($labels -contains 'ready-for-human') { 'it is labelled ready-for-human' }
             elseif ($workers.Count -gt 1) { "it is labelled for both workers ($($workers -join ', '))" }
-            elseif ($branchFor.ContainsKey($number)) { "it already has the branch $($branchFor[$number])" }
             elseif ($openBlockers.Count -gt 0) {
                 $named = $openBlockers | ForEach-Object { if ($state.ContainsKey($_)) { "#$_" } else { "#$_ (not found)" } }
                 "it is blocked by $($named -join ', ')"
             }
+            elseif ($prs.Count -gt 0 -and $worker -ne 'codex') {
+                "it already has the open PR #$($prs[0].number) ($($prs[0].headRefName)); only ready-for-codex PRs are taken over"
+            }
+            elseif ($prs.Count -gt 1) { "it has several open PRs ($(($prs | ForEach-Object { "#$($_.number)" }) -join ', ')); take over one by hand" }
+            elseif ($prs.Count -eq 1) {
+                $pr = $prs[0]
+                if ($pr.isCrossRepository) { "its PR #$($pr.number) comes from a fork" }
+                elseif ("$($pr.baseRefName)" -ne 'development') { "its PR #$($pr.number) targets $($pr.baseRefName), not development" }
+                elseif ($pr.isDraft) { "its PR #$($pr.number) is a draft" }
+                elseif ($localBranches -contains "$($pr.headRefName)") {
+                    "the working copy already has the local branch $($pr.headRefName) (a dry-run leftover?); delete it by hand to take over PR #$($pr.number)"
+                }
+                else { $takeover = [pscustomobject]@{ Number = [int]$pr.number; Branch = "$($pr.headRefName)"; Url = "$($pr.url)" } }
+            }
+            elseif ($branchFor.ContainsKey($number)) { "it already has the branch $($branchFor[$number]) but no open PR" }
         if ($reason) {
             $skipped += [pscustomobject]@{ Number = $number; Title = "$($ticket.title)"; Reason = $reason }
         } elseif (-not $selected) {
             $selected = [pscustomobject]@{
-                Number = $number
-                Title  = "$($ticket.title)"
-                Labels = $labels
-                Worker = $script:WorkerLabels[$workers[0]]
+                Number      = $number
+                Title       = "$($ticket.title)"
+                Labels      = $labels
+                Worker      = $worker
+                Route       = if ($takeover) { 'takeover' } else { $worker }
+                PullRequest = $takeover
             }
         }
     }

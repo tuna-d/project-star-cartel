@@ -98,7 +98,8 @@ exits 1. Before the verdict line the output lists the changed files, the problem
 failure, and `SUMMARY:` and `TESTS:` from Codex's report, for the final report. The
 same data is in `Logs\codex-<issue>.result.json`, next to the prompt (`.prompt.md`),
 the JSONL events (`.jsonl`), Codex's stderr (`.stderr.log`) and its raw report
-(`.last.json`). Options: `-Path`, `-TimeoutMinutes` (default 60), and `-TicketFile` to
+(`.last.json`). On `CODEX: DONE` the summary alone also goes to `.summary.md`, the
+commit body for `commit-ticket.ps1`. Options: `-Path`, `-TimeoutMinutes` (default 60), and `-TicketFile` to
 read the ticket JSON from a file instead of GitHub. Set `CODEX_EXE` if `codex.cmd` is
 not on `PATH`.
 
@@ -113,29 +114,44 @@ consider that ticket, the selection rules still apply) and `scriptsDir` (default
 `tools/pipeline`, relative to the session's folder).
 
 One run handles one ticket, each step in its own subagent so the orchestrator's context
-stays small:
+stays small. The selection gives the ticket one of three routes:
+
+| Route      | Ticket | Steps after Select |
+|------------|--------|--------------------|
+| `claude`   | `ready-for-claude` | Build (Claude worker), Commit, Gates |
+| `codex`    | `ready-for-codex` without a PR | Build (Codex worker), Commit, Gates |
+| `takeover` | `ready-for-codex` with an open PR (the owner ran it in the Codex app) | Take over, Gates |
 
 1. **Select.** `update-working-copy.ps1`, then `select-ticket.ps1`.
-2. **Build.** A Claude worker subagent implements the ticket test-first in the working
-   copy. It changes files and runs tests through `run-gates.ps1 -Suites ...` only: no
-   git or gh writes, no merge question. It writes its English summary to
-   `Logs\claude-<issue>.summary.md` and reports `done` or `failed`.
-3. **Commit.** `commit-ticket.ps1` creates the branch and the commit.
-4. **Gates.** `run-gates.ps1` on the result, both suites.
+2. **Build** (`claude` and `codex`).
+   - `claude`: a Claude worker subagent implements the ticket test-first in the working
+     copy. It changes files and runs tests through `run-gates.ps1 -Suites ...` only: no
+     git or gh writes, no merge question. It writes its English summary to
+     `Logs\claude-<issue>.summary.md` and reports `done` or `failed`.
+   - `codex`: `run-codex-worker.ps1` runs the Codex CLI on the ticket; on
+     `CODEX: DONE` it writes Codex's summary to `Logs\codex-<issue>.summary.md`.
+3. **Commit** (`claude` and `codex`). `commit-ticket.ps1` creates the branch and the
+   commit, with the summary file as the body.
+4. **Take over** (`takeover`, instead of Build and Commit). `takeover-pr.ps1` checks the
+   PR's branch out in the working copy and merges a newer `development` into it locally.
+5. **Gates.** `run-gates.ps1` on the result, both suites.
 
-The run returns a report: the selected ticket and the skipped ones with reasons, each
-step's result, the outcome (`green`, `red`, `nothing-to-do`, or `not-built` for a
-`ready-for-codex` ticket until #182 wires in the Codex worker) and `wouldHaveDone`, the
-push, PR, merge and `gh issue close` (green) or the `ready-for-human` label, issue
-comment, notification and stop (red) that a real run would do. The orchestrator's own
-steps do none of them in dry-run. The Claude worker is kept from `git push` and `gh`
-writes by its prompt only: `commit-ticket.ps1` catches a commit or a branch switch
-afterwards, but a push or a relabel would already have happened.
+The run returns a report: the selected ticket, its `route` and the skipped ones with
+reasons, each step's result, the outcome (`green`, `red` or `nothing-to-do`) and
+`wouldHaveDone`: what a real run would do. Green: push, PR, merge and `gh issue close`;
+for a takeover, the push of the development merge (if there was one), the merge of the
+existing PR and the close. Red: the `ready-for-human` label, issue comment,
+notification and stop. The orchestrator's own steps do none of them in dry-run. The
+Claude worker is kept from `git push` and `gh` writes by its prompt only:
+`commit-ticket.ps1` catches a commit or a branch switch afterwards, but a push or a
+relabel would already have happened. The Codex sandbox cannot write `.git` or reach the
+network at all.
 
-A dry-run leaves the working copy on the ticket branch with the commit. The next run's
-`update-working-copy.ps1` switches back to `development`; the local branch stays and
-the selection skips that ticket, so delete the branch by hand to run it again. A failed worker leaves its changes uncommitted, and the next update stops
-until they are cleared by hand. Nothing is deleted automatically.
+A dry-run leaves the working copy on the ticket branch with the commit (or the PR
+branch, for a takeover). The next run's `update-working-copy.ps1` switches back to
+`development`; the local branch stays and the selection skips that ticket, so delete the
+branch by hand to run it again. A failed worker leaves its changes uncommitted, and the
+next update stops until they are cleared by hand. Nothing is deleted automatically.
 
 ### Select the next ticket
 
@@ -143,17 +159,47 @@ until they are cleared by hand. Nothing is deleted automatically.
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/select-ticket.ps1
 ```
 
-Read-only. Reads every issue through `gh` and the branches on `origin`, and picks the
-lowest-numbered open ticket labelled `ready-for-claude` (worker `claude`) or
-`ready-for-codex` (worker `codex`) whose blockers (the `## Blocked by` list) are all
-closed. Skipped, with the reason printed: issues titled `Spec:`, tickets labelled
-`ready-for-human`, tickets labelled for both workers, tickets with a `ticket/<issue>-`
-branch on `origin` or in the working copy, and tickets with an open or unknown blocker
-(a number missing from the issue list, such as a PR). Only the `## Blocked by` list in
-the ticket body counts, not GitHub's own issue relationships. The last line is
-`SELECTED: #<n> <worker> <title>`, `SELECTED: none` (both exit 0) or `SELECTED: ERROR`
-(exit 2); the same data, with the branch name the ticket would get, is in
+Read-only. Reads every issue and the open PRs through `gh` and the branches on `origin`
+and in the working copy, and picks the lowest-numbered open ticket labelled
+`ready-for-claude` (worker `claude`) or `ready-for-codex` (worker `codex`) whose blockers
+(the `## Blocked by` list) are all closed. A branch or PR belongs to a ticket by its
+`ticket/<issue>-` name; a PR from any other branch is not seen. Skipped, with the reason
+printed: issues titled `Spec:`, tickets labelled `ready-for-human`, tickets labelled for
+both workers, tickets with an open or unknown blocker (a number missing from the issue
+list, such as a PR), and tickets that already have a `ticket/<issue>-` branch or PR.
+
+The one exception is a `ready-for-codex` ticket with an open PR: it is selected with the
+route `takeover`, so the orchestrator gates that PR instead of building the ticket again.
+Only a plain PR qualifies: exactly one, from this repository, into `development`, not a
+draft, and no local branch of that name left in the working copy; anything else is
+skipped with the reason. A `ready-for-claude` ticket with a PR, or any ticket with a
+branch but no open PR, is skipped and reported.
+
+Only the `## Blocked by` list in the ticket body counts, not GitHub's own issue
+relationships. Before the last line comes `ROUTE: claude`, `ROUTE: codex` or
+`ROUTE: takeover PR #<n> <branch>`. The last line is `SELECTED: #<n> <worker> <title>`,
+`SELECTED: none` (both exit 0) or `SELECTED: ERROR` (exit 2); the same data, with the
+branch name the ticket would get (the PR's branch for a takeover) and the PR, is in
 `Logs\pipeline-selection.json`. `-Issue <n>` considers only that ticket.
+
+### Take over a PR
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/takeover-pr.ps1 -Issue <number> -PullRequest <number>
+```
+
+Reads the PR again and checks it is still what the selection saw: open, from this
+repository, into `development`, on a `ticket/<issue>-` branch, with its head on `origin`
+at the commit GitHub reports. Then, in a working copy that is clean and on
+`development`, it checks the branch out from `origin`. When `development` has moved on
+since the PR was made, it merges `origin/development` into the branch with the message
+`Merge development into <branch> (#<issue>)`, so the gates test what the merge would
+produce. Nothing is pushed. The last line is `TAKEOVER: DONE` (0, with `BRANCH:`,
+`MERGED: none` or `MERGED: origin/development`, and `SHA:`), `TAKEOVER: FAIL` (1: the PR
+changed or does not qualify, the working copy is dirty or not on `development`, the
+local branch exists, or `development` conflicts with the PR; a conflicting merge is
+aborted) or `TAKEOVER: ERROR` (2: no working copy, Unity has it open, the PR cannot be
+read).
 
 ### Branch and commit
 

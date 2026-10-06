@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\PipelineCommon.ps1')
 $selectScript = Join-Path $PSScriptRoot '..\select-ticket.ps1'
 $commitScript = Join-Path $PSScriptRoot '..\commit-ticket.ps1'
+$takeoverScript = Join-Path $PSScriptRoot '..\takeover-pr.ps1'
 
 $script:failures = 0
 function Check([string]$name, [scriptblock]$body) {
@@ -35,6 +36,18 @@ function Issue([int]$number, [string[]]$labels = @('ready-for-claude'), [int[]]$
         state  = $state
         labels = @($labels | ForEach-Object { [pscustomobject]@{ name = $_ } })
         body   = "## Parent`n`n#1`n`n## What to build`n`nSee #99.`n`n## Blocked by`n`n$blockers`n`nWhy this label: because."
+    }
+}
+# A pull request in the JSON shape of `gh pr list --json
+# number,headRefName,baseRefName,isCrossRepository,isDraft,url`.
+function PullRequest([int]$number, [string]$branch, [string]$base = 'development', [switch]$draft, [switch]$fork) {
+    [pscustomobject]@{
+        number            = $number
+        headRefName       = $branch
+        baseRefName       = $base
+        isCrossRepository = [bool]$fork
+        isDraft           = [bool]$draft
+        url               = "https://github.com/tuna-d/project-star-cartel/pull/$number"
     }
 }
 function Skipped($selection, [int]$number) { @($selection.Skipped | Where-Object { $_.Number -eq $number }) | Select-Object -First 1 }
@@ -80,6 +93,36 @@ function Invoke-Script([string]$script, [string[]]$arguments) {
 function Read-Git([string]$path, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
     return (& git -C $path @arguments 2>$null)
+}
+# Commits one file on $branch in the seed repo (a new branch starts from development)
+# and pushes it to the bare origin, the way the Codex app or a merge would. Returns the
+# commit's SHA.
+function Push-SeedCommit($wc, [string]$branch, [string]$file, [string]$content) {
+    $ErrorActionPreference = 'Continue'
+    $seed = Join-Path $wc.Root 'seed'
+    & git -C $seed show-ref --verify --quiet "refs/heads/$branch" 2>$null
+    if ($LASTEXITCODE -eq 0) { git -C $seed checkout --quiet $branch 2>$null | Out-Null }
+    else { git -C $seed checkout --quiet -b $branch development 2>$null | Out-Null }
+    Set-Content -Path (Join-Path $seed $file) -Value $content -Encoding ascii
+    git -C $seed add -A 2>$null | Out-Null
+    git -C $seed commit --quiet -m "change $file on $branch" 2>$null | Out-Null
+    git -C $seed push --quiet $wc.Bare $branch 2>$null | Out-Null
+    $sha = git -C $seed rev-parse HEAD
+    git -C $seed checkout --quiet development 2>$null | Out-Null
+    return "$sha"
+}
+# An open PR for #42, the JSON of `gh pr view --json
+# number,state,headRefName,baseRefName,isCrossRepository,headRefOid,url`.
+function OpenPr([string]$sha, [string]$state = 'OPEN', [string]$base = 'development', [string]$branch = 'ticket/42-show-the-score') {
+    [pscustomobject]@{
+        number            = 31
+        state             = $state
+        headRefName       = $branch
+        baseRefName       = $base
+        isCrossRepository = $false
+        headRefOid        = $sha
+        url               = 'https://github.com/tuna-d/project-star-cartel/pull/31'
+    }
 }
 
 $script:temp = @()
@@ -151,6 +194,57 @@ try {
         Assert-Equal 6 $selection.Selected.Number 'selected (ticket/60 must not count as #6)'
         Assert-True ((Skipped $selection 5).Reason -like '*ticket/5-show-score*') 'the reason does not name the branch'
     }
+    Check 'a ticket without a branch or PR takes the route of its worker' {
+        $selection = Select-NextTicket -Issues @((Issue 5), (Issue 6 -labels 'ready-for-codex'))
+        Assert-Equal 'claude' $selection.Selected.Route 'route of a ready-for-claude ticket'
+        Assert-True ($null -eq $selection.Selected.PullRequest) 'a pull request was attached'
+        Assert-Equal 'codex' (Select-NextTicket -Issues @((Issue 6 -labels 'ready-for-codex'))).Selected.Route 'route of a ready-for-codex ticket'
+    }
+    Check 'a ready-for-codex ticket with an open PR is taken over at the gates' {
+        $issues = @((Issue 5 -labels 'ready-for-codex'), (Issue 6))
+        $selection = Select-NextTicket -Issues $issues -Branches @('ticket/5-show-score') -PullRequests @(PullRequest 31 'ticket/5-show-score')
+        Assert-Equal 5 $selection.Selected.Number 'selected'
+        Assert-Equal 'takeover' $selection.Selected.Route 'route'
+        Assert-Equal 'codex' $selection.Selected.Worker 'worker'
+        Assert-Equal 31 $selection.Selected.PullRequest.Number 'pull request'
+        Assert-Equal 'ticket/5-show-score' $selection.Selected.PullRequest.Branch 'pull request branch'
+    }
+    Check 'a ready-for-claude ticket with an open PR is skipped and the PR named' {
+        $selection = Select-NextTicket -Issues @((Issue 5), (Issue 6)) -Branches @('ticket/5-x') -PullRequests @(PullRequest 31 'ticket/5-x')
+        Assert-Equal 6 $selection.Selected.Number 'selected'
+        Assert-True ((Skipped $selection 5).Reason -like '*PR #31*') "the reason does not name the PR: $((Skipped $selection 5).Reason)"
+    }
+    Check 'a ready-for-codex ticket with a branch but no open PR is skipped' {
+        $selection = Select-NextTicket -Issues @((Issue 5 -labels 'ready-for-codex')) -Branches @('ticket/5-x')
+        Assert-True ($null -eq $selection.Selected) 'it was picked'
+        Assert-True ((Skipped $selection 5).Reason -like '*ticket/5-x*no open PR*') "reason: $((Skipped $selection 5).Reason)"
+    }
+    Check 'a PR is only taken over when it is a plain PR into development' {
+        $cases = @(
+            @{ Prs = @((PullRequest 31 'ticket/5-x'), (PullRequest 32 'ticket/5-y')); Reason = '*#31*#32*' },
+            @{ Prs = @(PullRequest 31 'ticket/5-x' -base 'main'); Reason = '*#31*main*' },
+            @{ Prs = @(PullRequest 31 'ticket/5-x' -draft); Reason = '*#31*draft*' },
+            @{ Prs = @(PullRequest 31 'ticket/5-x' -fork); Reason = '*#31*fork*' })
+        foreach ($case in $cases) {
+            $selection = Select-NextTicket -Issues @((Issue 5 -labels 'ready-for-codex')) -Branches @('ticket/5-x') -PullRequests $case.Prs
+            Assert-True ($null -eq $selection.Selected) "picked with $($case.Reason)"
+            Assert-True ((Skipped $selection 5).Reason -like $case.Reason) "reason: $((Skipped $selection 5).Reason)"
+        }
+    }
+    Check 'a PR is not taken over while a local branch of that name is left in the working copy' {
+        $selection = Select-NextTicket -Issues @((Issue 5 -labels 'ready-for-codex')) -Branches @('ticket/5-x') -LocalBranches @('refs/heads/ticket/5-x') -PullRequests @(PullRequest 31 'ticket/5-x')
+        Assert-True ($null -eq $selection.Selected) 'it was picked'
+        Assert-True ((Skipped $selection 5).Reason -like '*local branch ticket/5-x*') "reason: $((Skipped $selection 5).Reason)"
+    }
+    Check 'a blocked ready-for-codex ticket with an open PR is not taken over' {
+        $selection = Select-NextTicket -Issues @((Issue 4), (Issue 5 -labels 'ready-for-codex' -blockedBy 4)) -Branches @('ticket/5-x') -PullRequests @(PullRequest 31 'ticket/5-x') -Only 5
+        Assert-True ($null -eq $selection.Selected) 'it was picked'
+        Assert-True ((Skipped $selection 5).Reason -like '*#4*') "reason: $((Skipped $selection 5).Reason)"
+    }
+    Check 'PRs from branches that are not ticket branches belong to no ticket' {
+        $selection = Select-NextTicket -Issues @((Issue 5 -labels 'ready-for-codex')) -PullRequests @(PullRequest 31 'feature/5-x')
+        Assert-Equal 'codex' $selection.Selected.Route 'route'
+    }
     Check 'nothing is selected when no ticket is ready' {
         $selection = Select-NextTicket -Issues @((Issue 5 -labels 'ready-for-human'))
         Assert-True ($null -eq $selection.Selected) 'something was selected'
@@ -185,6 +279,34 @@ try {
         Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-True ($run.Output -like '*#9*ticket/9-dry-run-leftover*') "the local branch was not named:`n$($run.Output)"
         Assert-True ($run.Output -like '*SELECTED: #10 claude*') "#10 was not selected:`n$($run.Output)"
+    }
+    Check 'select-ticket.ps1 reports the takeover route and the PR' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $issuesFile = Join-Path $wc.Root 'issues.json'
+        @((Issue 9 -labels 'ready-for-codex' -title 'Show the score'), (Issue 10)) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $issuesFile -Encoding utf8
+        $prsFile = Join-Path $wc.Root 'prs.json'
+        @((PullRequest 31 'ticket/9-show-the-score-codex')) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $prsFile -Encoding utf8
+        $run = Invoke-Script $selectScript @('-Path', $wc.Clone, '-IssuesFile', $issuesFile, '-PullRequestsFile', $prsFile, '-Branches', 'ticket/9-show-the-score-codex')
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*ROUTE: takeover PR #31*') "no ROUTE line:`n$($run.Output)"
+        Assert-True ($run.Output -like '*SELECTED: #9 codex*') "no SELECTED line:`n$($run.Output)"
+        $json = Get-Content -LiteralPath (Join-Path $wc.Clone 'Logs\pipeline-selection.json') -Raw | ConvertFrom-Json
+        Assert-Equal 'takeover' $json.selected.route 'json route'
+        Assert-Equal 31 $json.selected.pullRequest.number 'json pull request'
+        Assert-Equal 'ticket/9-show-the-score-codex' $json.selected.branch 'json branch (the PR branch, not a new name)'
+    }
+    Check 'select-ticket.ps1 reports the route of a ticket to build' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $issuesFile = Join-Path $wc.Root 'issues.json'
+        @((Issue 9 -labels 'ready-for-codex')) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $issuesFile -Encoding utf8
+        $prsFile = Join-Path $wc.Root 'prs.json'
+        '[]' | Set-Content -LiteralPath $prsFile -Encoding utf8
+        $run = Invoke-Script $selectScript @('-Path', $wc.Clone, '-IssuesFile', $issuesFile, '-PullRequestsFile', $prsFile)
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*ROUTE: codex*') "no ROUTE line:`n$($run.Output)"
+        $json = Get-Content -LiteralPath (Join-Path $wc.Clone 'Logs\pipeline-selection.json') -Raw | ConvertFrom-Json
+        Assert-Equal 'codex' $json.selected.route 'json route'
+        Assert-True ($null -eq $json.selected.pullRequest) 'json pull request'
     }
     Check 'select-ticket.ps1 says so when nothing is ready' {
         $wc = New-MarkedClone; $script:temp += $wc.Root
@@ -305,6 +427,83 @@ try {
         $run = Invoke-Script $commitScript @('-Issue', '42', '-Path', $dir, '-TicketFile', (New-TicketFile $ticket))
         Assert-Equal 2 $run.ExitCode 'exit code'
         Assert-True ($run.Output -like '*COMMIT: ERROR*') 'no error verdict'
+    }
+
+    # --- takeover-pr.ps1 --------------------------------------------------------------
+    $prBranch = 'ticket/42-show-the-score'
+    function Invoke-Takeover($wc, $pr) {
+        Invoke-Script $takeoverScript @('-Issue', '42', '-PullRequest', "$($pr.number)", '-Path', $wc.Clone, '-PullRequestFile', (New-TicketFile $pr))
+    }
+
+    Check 'takeover-pr.ps1 checks out the PR branch without changing it' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $sha = Push-SeedCommit $wc $prBranch 'Score.cs' 'class Score {}'
+        $run = Invoke-Takeover $wc (OpenPr $sha)
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*TAKEOVER: DONE*') "no DONE verdict:`n$($run.Output)"
+        Assert-True ($run.Output -like "*BRANCH: $prBranch*") 'no BRANCH line'
+        Assert-True ($run.Output -like '*MERGED: none*') "a merge was reported:`n$($run.Output)"
+        Assert-Equal $prBranch (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'current branch'
+        Assert-Equal $sha (Read-Git $wc.Clone @('rev-parse', 'HEAD')) 'HEAD'
+        Assert-Equal 0 @(Read-Git $wc.Clone @('status', '--porcelain')).Count 'the working copy is dirty'
+    }
+    Check 'takeover-pr.ps1 merges a newer development into the branch, locally only' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $sha = Push-SeedCommit $wc $prBranch 'Score.cs' 'class Score {}'
+        $dev = Push-SeedCommit $wc 'development' 'Other.cs' 'class Other {}'
+        $run = Invoke-Takeover $wc (OpenPr $sha)
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*MERGED: origin/development*') "the merge was not reported:`n$($run.Output)"
+        Assert-Equal $sha (Read-Git $wc.Clone @('rev-parse', 'HEAD^1')) 'first parent'
+        Assert-Equal $dev (Read-Git $wc.Clone @('rev-parse', 'HEAD^2')) 'second parent'
+        Assert-True (Test-Path (Join-Path $wc.Clone 'Other.cs')) 'the development change is missing'
+        Assert-Equal $sha (Read-Git $wc.Bare @('rev-parse', $prBranch)) 'the merge was pushed'
+        $message = (Read-Git $wc.Clone @('log', '-1', '--format=%B')) -join "`n"
+        Assert-True ($message -like '*#42*' -and $message -notlike '*Co-Authored-By*') "merge message: $message"
+    }
+    Check 'takeover-pr.ps1 fails on a conflict with development and leaves nothing half-merged' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $sha = Push-SeedCommit $wc $prBranch 'README.md' 'from the PR'
+        Push-SeedCommit $wc 'development' 'README.md' 'from development' | Out-Null
+        $run = Invoke-Takeover $wc (OpenPr $sha)
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*TAKEOVER: FAIL*' -and $run.Output -like '*conflict*') "no conflict failure:`n$($run.Output)"
+        Assert-Equal $sha (Read-Git $wc.Clone @('rev-parse', 'HEAD')) 'HEAD'
+        Assert-Equal 0 @(Read-Git $wc.Clone @('status', '--porcelain')).Count 'the merge was left half-done'
+    }
+    Check 'takeover-pr.ps1 fails when the PR is not what the selection saw' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $sha = Push-SeedCommit $wc $prBranch 'Score.cs' 'class Score {}'
+        $cases = @(
+            @{ Pr = (OpenPr 'ffffffffffffffffffffffffffffffffffffffff'); Reason = '*moved*' },
+            @{ Pr = (OpenPr $sha -state 'MERGED'); Reason = '*MERGED*' },
+            @{ Pr = (OpenPr $sha -base 'main'); Reason = '*main*' },
+            @{ Pr = (OpenPr $sha -branch 'ticket/43-other'); Reason = '*#42*' })
+        foreach ($case in $cases) {
+            $run = Invoke-Takeover $wc $case.Pr
+            Assert-Equal 1 $run.ExitCode "exit code for $($case.Reason); output:`n$($run.Output)"
+            Assert-True ($run.Output -like $case.Reason) "reason not given:`n$($run.Output)"
+            Assert-Equal 'development' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'the branch was checked out'
+        }
+    }
+    Check 'takeover-pr.ps1 fails on a working copy with local changes or a leftover branch' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $sha = Push-SeedCommit $wc $prBranch 'Score.cs' 'class Score {}'
+        Set-Content -Path (Join-Path $wc.Clone 'Dirty.cs') -Value 'x' -Encoding ascii
+        $run = Invoke-Takeover $wc (OpenPr $sha)
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*Dirty.cs*') "the change is not named:`n$($run.Output)"
+        Remove-Item -LiteralPath (Join-Path $wc.Clone 'Dirty.cs')
+        Read-Git $wc.Clone @('branch', $prBranch, 'HEAD') | Out-Null
+        $run = Invoke-Takeover $wc (OpenPr $sha)
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*already exists*') "the leftover branch is not named:`n$($run.Output)"
+    }
+    Check 'takeover-pr.ps1 refuses a folder that is not the working copy' {
+        $dir = New-TempDir; $script:temp += $dir
+        $run = Invoke-Script $takeoverScript @('-Issue', '42', '-PullRequest', '31', '-Path', $dir, '-PullRequestFile', (New-TicketFile (OpenPr 'x')))
+        Assert-Equal 2 $run.ExitCode 'exit code'
+        Assert-True ($run.Output -like '*TAKEOVER: ERROR*') 'no error verdict'
     }
 } finally {
     foreach ($dir in $script:temp) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }

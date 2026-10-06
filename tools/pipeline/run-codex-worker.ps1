@@ -23,7 +23,8 @@ in PipelineCommon.ps1). The output ends with Codex's summary and a verdict line:
                               not installed
 
 The prompt, the JSONL events, Codex's stderr, its final report and a result file for
-the orchestrator are written to Logs\codex-<issue>.* in the working copy.
+the orchestrator are written to Logs\codex-<issue>.* in the working copy. On DONE,
+Logs\codex-<issue>.summary.md holds Codex's summary for the commit body.
 
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/run-codex-worker.ps1 -Issue 142
@@ -79,8 +80,9 @@ $eventsFile = "$prefix.jsonl"
 $stderrFile = "$prefix.stderr.log"
 $lastFile = "$prefix.last.json"
 $resultFile = "$prefix.result.json"
+$summaryFile = "$prefix.summary.md"
 # A stale file from an earlier run must never be read as this run's result.
-foreach ($file in $promptFile, $eventsFile, $stderrFile, $lastFile, $resultFile) {
+foreach ($file in $promptFile, $eventsFile, $stderrFile, $lastFile, $resultFile, $summaryFile) {
     Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
 }
 [IO.File]::WriteAllText($promptFile, (New-CodexWorkerPrompt $ticket), (New-Object Text.UTF8Encoding $false))
@@ -135,6 +137,9 @@ $word = if ($verdict.Passed) { 'DONE' } else { 'FAIL' }
     events         = $eventsFile
     stderr         = $stderrFile
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $resultFile -Encoding utf8
+# Codex's English summary becomes the commit body (commit-ticket.ps1 -BodyFile), so it
+# is only written for a run the orchestrator will commit.
+if ($verdict.Passed) { [IO.File]::WriteAllText($summaryFile, "$($report.summary.Trim())`n", (New-Object Text.UTF8Encoding $false)) }
 
 Write-Host ''
 Write-Host "Changed files ($($changed.Count)):"
