@@ -135,7 +135,11 @@ function Remote-Head($wc, [string]$branch) {
     $ErrorActionPreference = 'Continue'
     return "$(& git -C $wc.Bare rev-parse --verify --quiet "refs/heads/$branch" 2>$null)"
 }
-function To-Base64([string]$text) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)) }
+function New-ReasonFile($wc, [string]$text) {
+    $file = Join-Path $wc.Root 'reason.md'
+    [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $false))
+    return $file
+}
 
 $script:temp = @()
 $env:GH_EXE = $fakeGh
@@ -166,6 +170,16 @@ try {
         Assert-True ($run.Output -match '(?m)^PR: #50 ') "no PR: line:`n$($run.Output)"
         Assert-True ($run.Output -match '(?m)^CLOSED: #42') "no CLOSED: line:`n$($run.Output)"
         Assert-True ($null -ne (Read-Git $wc.Clone @('rev-parse', '--verify', '--quiet', "refs/heads/$($wc.Branch)"))) 'the local branch was deleted'
+    }
+    Check 'a ticket title with double quotes reaches gh as one argument' {
+        $wc = New-TicketClone
+        $file = New-GhState $wc
+        $state = Read-GhState
+        $state.issues.'42'.title = 'Show the "Paid" toast'
+        $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $file -Encoding utf8
+        $run = Invoke-Finish $wc
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-Equal 'Show the "Paid" toast (#42)' (Read-GhState).prs.'50'.title 'PR title'
     }
     Check 'the scripts never force-push, delete a branch or merge into main' {
         foreach ($file in $finishScript, $flagScript) {
@@ -280,7 +294,7 @@ try {
         $wc = New-MarkedClone
         New-GhState $wc | Out-Null
         $reason = "ScoreTests.Null failed: expected 0 -> got null`nBranch: ticket/42-show-the-score"
-        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonBase64', (To-Base64 $reason))
+        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonFile', (New-ReasonFile $wc $reason))
         Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-True ($run.Output.TrimEnd() -like '*FLAG: DONE') "no DONE verdict:`n$($run.Output)"
         $state = Read-GhState
@@ -295,14 +309,14 @@ try {
     Check 'a failing gh call is reported as FLAG: FAIL' {
         $wc = New-MarkedClone
         New-GhState $wc -fail 'issue comment' | Out-Null
-        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonBase64', (To-Base64 'red'))
+        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonFile', (New-ReasonFile $wc 'red'))
         Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-True ($run.Output -like '*FLAG: FAIL*') 'no FAIL verdict'
     }
-    Check 'a reason that is not base64 is an error and nothing is written' {
+    Check 'a missing reason file is an error and nothing is written' {
         $wc = New-MarkedClone
         New-GhState $wc | Out-Null
-        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonBase64', 'not base64!')
+        $run = Invoke-Script $flagScript @('-Issue', '42', '-Step', 'gates', '-ReasonFile', (Join-Path $wc.Root 'missing.md'))
         Assert-Equal 2 $run.ExitCode "exit code; output:`n$($run.Output)"
         Assert-Equal 0 @((Read-GhState).calls).Count 'gh was called'
     }

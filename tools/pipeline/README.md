@@ -356,16 +356,16 @@ body file).
 ### Hand a ticket to a human
 
 ```bash
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/flag-for-human.ps1 -Issue <number> -Step gates -ReasonBase64 <base64>
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/flag-for-human.ps1 -Issue <number> -Step gates -ReasonFile Logs\flag-<number>.reason.md
 ```
 
 Real runs only. Adds `ready-for-human` to the issue and comments (in English, from
 `New-HumanHandoffComment`) with the failed step, the reason quoted, and that the run
-stopped and nothing was force-pushed or deleted. The worker label stays. The reason is
-UTF-8 text in base64, since several lines of test names and findings survive no command
-line quoting otherwise. The last line is `FLAG: DONE` (0), `FLAG: FAIL` (1: gh refused
-the label or the comment) or `FLAG: ERROR` (2: the reason is not base64, or the comment
-would carry AI attribution).
+stopped and nothing was force-pushed or deleted. The worker label stays. The reason
+comes in a UTF-8 file, since several lines of test names and findings survive no
+command line quoting; the orchestrator's agent writes it to `Logs\flag-<issue>.reason.md`. The last line is `FLAG: DONE` (0), `FLAG: FAIL` (1: gh refused
+the label or the comment) or `FLAG: ERROR` (2: no reason file, or the comment would carry
+AI attribution).
 
 ## Editor-generated files
 

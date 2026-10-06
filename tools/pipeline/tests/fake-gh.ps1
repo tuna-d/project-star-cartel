@@ -13,8 +13,9 @@
 $ErrorActionPreference = 'Stop'
 # fake-gh.cmd hands the command line over in FAKE_GH_ARGS: passed as arguments, Windows
 # PowerShell would try to bind '--repo' and the like as parameters of this script.
-$tokens = @([regex]::Matches("$env:FAKE_GH_ARGS", '"([^"]*)"|(\S+)') | ForEach-Object {
-        if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }
+# Inside an argument, a double quote arrives escaped as \".
+$tokens = @([regex]::Matches("$env:FAKE_GH_ARGS", '"((?:\\"|[^"])*)"|((?:\\"|\S)+)') | ForEach-Object {
+        $(if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }) -replace '\\"', '"'
     })
 $stateFile = $env:FAKE_GH_STATE
 $state = Get-Content -LiteralPath $stateFile -Raw -Encoding utf8 | ConvertFrom-Json

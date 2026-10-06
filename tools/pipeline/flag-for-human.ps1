@@ -12,18 +12,18 @@ stopped and nothing was force-pushed or deleted. The worker label stays; the sel
 skips any ticket labelled ready-for-human, so the ticket stays out of the queue until
 the owner removes the label.
 
-The reason comes base64-encoded (UTF-8): it is several lines of test names, findings and
-messages, which survive no command line quoting otherwise.
+The reason comes in a UTF-8 file (-ReasonFile): it is several lines of test names,
+findings and messages, which survive no command line quoting.
 
 The last line is always one of:
 
   FLAG: DONE    exit code 0  the label is added and the comment written
   FLAG: FAIL    exit code 1  gh refused the label or the comment
-  FLAG: ERROR   exit code 2  the step could not run: the reason is not base64, or the
-                             comment would carry AI attribution
+  FLAG: ERROR   exit code 2  the step could not run: no reason file, or the comment
+                             would carry AI attribution
 
 .EXAMPLE
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/flag-for-human.ps1 -Issue 142 -Step gates -ReasonBase64 U2NvcmVUZXN0cy5OdWxsIGZhaWxlZA==
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/flag-for-human.ps1 -Issue 142 -Step gates -ReasonFile Logs\flag-142.reason.md
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -32,9 +32,9 @@ param(
     # review fix, finish or orchestrator.
     [Parameter(Mandatory = $true)]
     [string]$Step,
-    # What failed and where, UTF-8 text in base64.
+    # A UTF-8 file with what failed and where.
     [Parameter(Mandatory = $true)]
-    [string]$ReasonBase64
+    [string]$ReasonFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,8 +47,9 @@ function Stop-With([string]$word, [int]$code, [string]$message) {
 }
 
 try {
-    try { $reason = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ReasonBase64)) }
-    catch { throw "The reason is not base64: $($_.Exception.Message)" }
+    if (-not (Test-Path -LiteralPath $ReasonFile -PathType Leaf)) { throw "The reason file $ReasonFile does not exist." }
+    $reason = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $ReasonFile).ProviderPath, [Text.Encoding]::UTF8)
+    if ([string]::IsNullOrWhiteSpace($reason)) { throw "The reason file $ReasonFile is empty." }
     $comment = New-HumanHandoffComment -Step $Step -Reason $reason
     Assert-NoAiAttribution -Text $comment -What 'The issue comment'
     $commentFile = Join-Path ([IO.Path]::GetTempPath()) ("sc-flag-$Issue-" + [Guid]::NewGuid().ToString('N') + '.md')

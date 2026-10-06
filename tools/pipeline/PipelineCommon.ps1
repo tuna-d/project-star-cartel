@@ -313,6 +313,10 @@ function Get-GhExe { if ($env:GH_EXE) { return $env:GH_EXE } else { return 'gh' 
 function Invoke-Gh([string[]]$Arguments) {
     $ErrorActionPreference = 'Continue'
     $gh = Get-GhExe
+    # Windows PowerShell (and PowerShell before 7.3) quotes an argument with spaces but
+    # does not escape the double quotes inside it, so a title like 'Show the "Paid"
+    # toast' would reach gh as several arguments.
+    if ($PSVersionTable.PSVersion -lt [version]'7.3') { $Arguments = @($Arguments | ForEach-Object { $_ -replace '"', '\"' }) }
     $ghErrors = Join-Path ([IO.Path]::GetTempPath()) ("sc-gh-" + [Guid]::NewGuid().ToString('N') + '.txt')
     try {
         $output = & $gh @Arguments 2>$ghErrors

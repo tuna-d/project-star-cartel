@@ -80,7 +80,8 @@ async function run({ selected, selections, reviews = [], on = {}, args = { dryRu
   return { report, calls, labels, allLabels: calls.map((c) => c.label), phases, logs }
 }
 const real = (extra = {}) => ({ dryRun: false, ...extra })
-const decodeReason = (prompt) => Buffer.from(/-ReasonBase64 (\S+)/.exec(prompt)[1], 'base64').toString('utf8')
+// The reason the flag agent is told to write to the reason file, verbatim.
+const decodeReason = (prompt) => /<<<REASON\n([\s\S]*?)\nREASON>>>/.exec(prompt)[1]
 const SIDE_EFFECTS = /^(finish|flag|notify)/
 
 test('a ticket without needs-claude-review skips the review stage', async () => {
@@ -283,7 +284,8 @@ for (const [name, on, step] of [
     assert.deepEqual(report.merged, [])
     const flag = calls.find((c) => c.label === 'flag #42')
     assert.ok(flag, labels.join(' | '))
-    assert.match(flag.prompt, new RegExp(`flag-for-human\\.ps1" -Issue 42 -Step "${step}"`))
+    assert.match(flag.prompt, new RegExp(`flag-for-human\\.ps1" -Issue 42 -Step "${step}" -ReasonFile "C:\\\\wc\\\\Logs\\\\flag-42\\.reason\\.md"`))
+    assert.doesNotMatch(flag.prompt, /base64/i, 'the reason must not have to be copied as base64')
     const reason = decodeReason(flag.prompt)
     assert.match(reason, /Branch: ticket\/42-show-the-score/)
     assert.deepEqual(labels.slice(-2), ['flag #42', 'notify the owner'])

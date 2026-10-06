@@ -65,24 +65,6 @@ const LONG_RUN = 'It can take longer than the 10-minute limit of a foreground sh
 // lists the side effects it left out in wouldHaveDone.
 const report = { mode: dryRun ? 'dry-run' : 'real', tickets: [], merged: [], outcome: null, wouldHaveDone: [] }
 
-// UTF-8 text as base64, for the multi-line reason flag-for-human.ps1 takes.
-function base64(text) {
-  const bytes = []
-  for (const ch of text) {
-    const c = ch.codePointAt(0)
-    if (c < 0x80) bytes.push(c)
-    else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63))
-    else if (c < 0x10000) bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63))
-    else bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63))
-  }
-  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-  let out = ''
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0)
-    out += abc[n >> 18] + abc[(n >> 12) & 63] + (i + 1 < bytes.length ? abc[(n >> 6) & 63] : '=') + (i + 2 < bytes.length ? abc[n & 63] : '=')
-  }
-  return out
-}
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 const STEP_SCHEMA = {
@@ -257,12 +239,24 @@ async function stopAsFailure(entry, step, what) {
     return
   }
   phase('Report')
+  // The reason goes through a file the agent writes: several lines of tests and
+  // findings survive no command line quoting, and a slip in copying them is harmless.
   const reason = clip(`${what}\n\n${whereItStands(entry)}`, 6000)
-  const flag = await runStep(
-    ps('flag-for-human.ps1', `-Issue ${number} -Step "${step}" -ReasonBase64 ${base64(reason)}`),
-    '"FLAG: DONE", "FLAG: FAIL" or "FLAG: ERROR"',
-    'the LABELLED: and COMMENTED: lines',
-    `flag #${number}`, 'Report',
+  const reasonFile = `${entry.workingCopy}\\Logs\\flag-${number}.reason.md`
+  const flag = await agent(
+    `Hand a red ticket of the pipeline to a human. Do nothing else; do not try to fix anything.
+
+1. Write the text between the <<<REASON and REASON>>> lines (not those lines themselves), exactly as it is, as UTF-8 to the file
+   ${reasonFile}
+<<<REASON
+${reason}
+REASON>>>
+2. Run this one command:
+
+  ${ps('flag-for-human.ps1', `-Issue ${number} -Step "${step}" -ReasonFile "${reasonFile}"`)}
+
+Its last line is "FLAG: DONE", "FLAG: FAIL" or "FLAG: ERROR". Report that word as verdict, the LABELLED: and COMMENTED: lines verbatim in lines, and the PROBLEM:/ERROR: lines as problem.`,
+    { label: `flag #${number}`, phase: 'Report', schema: STEP_SCHEMA, effort: 'low' },
   )
   entry.steps.flag = flag || { verdict: 'ERROR', lines: [], problem: 'the flag agent did not return' }
   if (entry.steps.flag.verdict !== 'DONE') log(`Could not hand #${number} to a human: ${entry.steps.flag.problem}`)
