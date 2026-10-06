@@ -211,6 +211,8 @@ try {
         Assert-True ((git -C $repo status --porcelain) -like '*Score.cs*') 'the change is not uncommitted'
         $result = Get-Content -LiteralPath (Join-Path $repo 'Logs\codex-42.result.json') -Raw | ConvertFrom-Json
         Assert-True ($result.verdict -eq 'DONE' -and $result.summary -eq 'Added a score label.') 'result file wrong'
+        $summary = Get-Content -LiteralPath (Join-Path $repo 'Logs\codex-42.summary.md') -Raw
+        Assert-True ($summary.Trim() -eq 'Added a score label.') "summary file for the commit body wrong: $summary"
         $prompt = Get-Content -LiteralPath (Join-Path $repo 'Logs\codex-42.prompt.md') -Raw
         Assert-True ($prompt -like '*Show the score*') 'prompt not saved'
     }
@@ -235,6 +237,7 @@ try {
         Assert-True ($r.ExitCode -eq 1) "exit code $($r.ExitCode): $($r.Output)"
         Assert-True ($r.Output -like '*Could not write Assets/Score.cs*') 'failed step not shown'
         Assert-True ($r.Output -like '*SUMMARY:*') 'summary not printed on failure'
+        Assert-True (-not (Test-Path (Join-Path $repo 'Logs\codex-42.summary.md'))) 'a failed run wrote a summary file for the commit'
     }
     Check 'a run that commits is a failure' {
         $repo = New-MarkedRepo; $script:temp += $repo
