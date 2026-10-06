@@ -27,20 +27,33 @@ function ticket(labels, route = 'claude') {
   }
 }
 
-// Runs the workflow in dry-run. `reviews` are the review results in order; `on` overrides
-// the result of any step by label prefix. Returns the report and every agent call.
-async function run({ selected, reviews = [], on = {} }) {
+const KEEP_AWAKE = ['keep awake', 'let the computer sleep']
+
+// Runs the workflow, in dry-run unless `args` says otherwise. `selections` are the
+// selected tickets in order (null: the queue is empty; the default is `selected` once,
+// then empty); `reviews` the review results in order; `on` overrides the result of any
+// step by label prefix. Returns the report, every agent call and the labels without the
+// keep-awake steps.
+async function run({ selected, selections, reviews = [], on = {}, args = { dryRun: true } }) {
   const calls = []
   const phases = []
+  const logs = []
   let reviewIndex = 0
+  let selectIndex = 0
+  const queue = selections || [selected]
   const respond = (label) => {
     for (const [prefix, result] of Object.entries(on)) {
       if (label.startsWith(prefix)) return typeof result === 'function' ? result(label) : result
     }
-    if (label === 'select ticket') return { ok: true, error: '', workingCopy: 'C:\\wc', skipped: [], selected }
+    if (label.startsWith('select ticket')) {
+      const next = queue[selectIndex++] || undefined
+      return { ok: true, error: '', paused: false, workingCopy: 'C:\\wc', skipped: [], ...(next ? { selected: next } : {}) }
+    }
+    if (label === 'keep awake') return { verdict: 'ON', lines: [], problem: '' }
+    if (label === 'let the computer sleep') return { verdict: 'OFF', lines: [], problem: '' }
     if (label.startsWith('worker ')) return { status: 'done', failedSteps: [], summary: 'Adds a score.', summaryTr: 'Skor ekler.', tests: 'green', openPoints: '' }
     if (label.startsWith('codex ')) return { verdict: 'DONE', lines: [], problem: '', summary: 'Adds a score.', summaryTr: 'Skor ekler.' }
-    if (label.startsWith('take over ')) return { verdict: 'DONE', lines: ['PR: #31', 'BRANCH: ticket/42-show-the-score', 'MERGED: none', 'SHA: 1111111'], problem: '', summary: 's', summaryTr: 't' }
+    if (label.startsWith('take over ')) return { verdict: 'DONE', lines: ['PR: #31', 'BRANCH: ticket/42-show-the-score', 'MERGED: none', 'SHA: 1111111'], problem: '', summary: 's', summaryTr: 'Codex PR skor ekler.' }
     if (label.startsWith('commit fix ')) return { verdict: 'DONE', lines: ['BRANCH: ticket/42-show-the-score', `SHA: fade00${label.slice(-1)}`], problem: '' }
     if (label.startsWith('commit ')) return { verdict: 'DONE', lines: ['SUBJECT: Show the score (#42)', 'BRANCH: ticket/42-show-the-score', 'SHA: abc1234'], problem: '' }
     if (label.startsWith('gates ')) return GREEN
@@ -50,15 +63,26 @@ async function run({ selected, reviews = [], on = {} }) {
       return result
     }
     if (label.startsWith('fix ')) return { status: 'done', failedSteps: [], summary: 'Guards the score.', summaryTr: 'Skoru korur.' }
+    if (label.startsWith('finish ')) {
+      const n = label.slice('finish #'.length)
+      return { verdict: 'DONE', lines: [`PUSHED: ticket/${n}-x abc1234`, `PR: #5${n.slice(-1)} https://x/5${n.slice(-1)}`, `MERGED: #5${n.slice(-1)} into development m000000`, `CLOSED: #${n}`], problem: '' }
+    }
+    if (label.startsWith('flag ')) return { verdict: 'DONE', lines: ['LABELLED: #42 ready-for-human', 'COMMENTED: #42'], problem: '' }
+    if (label === 'notify the owner') return { sent: true, detail: 'sent' }
     throw new Error(`unexpected agent call ${label}`)
   }
   const agent = async (prompt, opts) => {
     calls.push({ prompt, opts, label: opts.label })
     return respond(opts.label)
   }
-  const report = await workflow({ dryRun: true }, agent, (p) => phases.push(p), () => {})
-  return { report, calls, labels: calls.map((c) => c.label), phases }
+  const report = await workflow(args, agent, (p) => phases.push(p), (m) => logs.push(m))
+  const labels = calls.map((c) => c.label).filter((l) => !KEEP_AWAKE.includes(l))
+  return { report, calls, labels, allLabels: calls.map((c) => c.label), phases, logs }
 }
+const real = (extra = {}) => ({ dryRun: false, ...extra })
+// The reason the flag agent is told to write to the reason file, verbatim.
+const decodeReason = (prompt) => /<<<REASON\n([\s\S]*?)\nREASON>>>/.exec(prompt)[1]
+const SIDE_EFFECTS = /^(finish|flag|notify)/
 
 test('a ticket without needs-claude-review skips the review stage', async () => {
   const { report, labels, phases } = await run({ selected: ticket(['ready-for-claude']) })
@@ -180,4 +204,193 @@ test('a takeover with review fixes would push the fix commits to the PR', async 
   const merge = report.wouldHaveDone.findIndex((w) => w.startsWith('merge PR #31'))
   assert.ok(push >= 0 && push < merge, report.wouldHaveDone.join(' | '))
   assert.match(report.wouldHaveDone[push], /review fix/)
+})
+
+// --- Real runs (#184) ----------------------------------------------------------------
+const second = { ...ticket(['ready-for-claude']), number: 43, title: 'Show the round', branch: 'ticket/43-show-the-round' }
+
+test('dryRun has to be passed explicitly', async () => {
+  for (const args of [undefined, {}, { dryRun: 'yes' }]) {
+    await assert.rejects(workflow(args, async () => null, () => {}, () => {}), /dryRun/, JSON.stringify(args))
+  }
+})
+
+test('a dry-run performs no push, merge, close, relabel or notification, green or red', async () => {
+  const green = await run({ selected: ticket(['ready-for-claude']) })
+  const red = await run({ selected: ticket(['ready-for-claude']), on: { 'gates ': { verdict: 'FAIL', lines: [], problem: 'X failed' } } })
+  const empty = await run({ selections: [null] })
+  for (const { labels, report } of [green, red, empty]) {
+    assert.deepEqual(labels.filter((l) => SIDE_EFFECTS.test(l)), [], labels.join(' | '))
+    assert.equal(report.mode, 'dry-run')
+    assert.equal(report.notified, undefined)
+  }
+  assert.ok(green.report.wouldHaveDone.some((w) => w.startsWith('merge')))
+  assert.ok(red.report.wouldHaveDone.includes('label #42 ready-for-human'))
+})
+
+test('a dry-run stops after one ticket, even when more are ready', async () => {
+  const { labels, report } = await run({ selections: [ticket(['ready-for-claude']), second] })
+  assert.equal(labels.filter((l) => l.startsWith('select ticket')).length, 1)
+  assert.equal(report.tickets.length, 1)
+})
+
+test('a real run merges each green ticket, closes it and goes on until the queue is empty', async () => {
+  const { report, labels, calls } = await run({ args: real(), selections: [ticket(['ready-for-claude']), second, null] })
+  assert.equal(report.mode, 'real')
+  assert.equal(report.outcome, 'nothing-to-do')
+  assert.deepEqual(report.merged, [42, 43])
+  assert.deepEqual(labels, [
+    'select ticket', 'worker #42', 'commit #42', 'gates #42', 'finish #42',
+    'select ticket 2', 'worker #43', 'commit #43', 'gates #43', 'finish #43',
+    'select ticket 3', 'notify the owner',
+  ])
+  const finish = calls.find((c) => c.label === 'finish #42')
+  assert.match(finish.prompt, /finish-ticket\.ps1/)
+  assert.match(finish.prompt, /-ExpectedHead abc1234/, 'the merge is not pinned to the gated commit')
+  assert.match(finish.prompt, /-BodyFile "Logs\\claude-42\.summary\.md"/)
+  assert.doesNotMatch(finish.prompt, /-PullRequest/)
+  assert.deepEqual(report.wouldHaveDone, [], 'a real run has nothing it would have done')
+})
+
+test('the final report is Turkish, one short summary per merged ticket', async () => {
+  const { report } = await run({ args: real(), selections: [ticket(['ready-for-claude']), second, null] })
+  const lines = report.summaryTr.split('\n')
+  assert.match(report.summaryTr, /2 ticket development'a merge edildi/)
+  assert.ok(lines.some((l) => l.startsWith('- #42 Show the score, PR #52: Skor ekler.')), report.summaryTr)
+  assert.ok(lines.some((l) => l.startsWith('- #43 Show the round, PR #53: Skor ekler.')), report.summaryTr)
+  assert.match(report.summaryTr, /Hazır ticket kalmadı/)
+})
+
+test('the owner is notified once, in under 200 characters, when the run ends', async () => {
+  const { calls, report } = await run({ args: real(), selections: [ticket(['ready-for-claude']), null] })
+  const notify = calls.filter((c) => c.label === 'notify the owner')
+  assert.equal(notify.length, 1)
+  assert.match(notify[0].prompt, /PushNotification/)
+  assert.ok(notify[0].prompt.includes(report.notification))
+  assert.ok(report.notification.length <= 200)
+  assert.match(report.notification, /#42/)
+})
+
+for (const [name, on, step] of [
+  ['a red gate', { 'gates ': { verdict: 'FAIL', lines: [], problem: 'ScoreTests.Null failed: expected 0' } }, 'gates'],
+  ['a worker that cannot finish', { 'worker ': { status: 'failed', failedSteps: ['the spec has a gap'], summary: '', summaryTr: '', tests: '', openPoints: '' } }, 'worker'],
+  ['a refused merge', { 'finish ': { verdict: 'FAIL', lines: ['PUSHED: ticket/42-show-the-score abc1234', 'PR: #52 https://x/52'], problem: 'gh pr merge failed' } }, 'finish'],
+  ['an agent that died', { 'commit ': null }, 'commit'],
+]) {
+  test(`${name} labels the ticket ready-for-human, comments, notifies and stops the run`, async () => {
+    const { report, labels, calls } = await run({ args: real(), selections: [ticket(['ready-for-claude']), second], on })
+    assert.equal(report.outcome, 'red')
+    assert.equal(report.failedStep, step)
+    assert.deepEqual(report.merged, [])
+    const flag = calls.find((c) => c.label === 'flag #42')
+    assert.ok(flag, labels.join(' | '))
+    assert.match(flag.prompt, new RegExp(`flag-for-human\\.ps1" -Issue 42 -Step "${step}" -ReasonFile "C:\\\\wc\\\\Logs\\\\flag-42\\.reason\\.md"`))
+    assert.doesNotMatch(flag.prompt, /base64/i, 'the reason must not have to be copied as base64')
+    const reason = decodeReason(flag.prompt)
+    assert.match(reason, /Branch: ticket\/42-show-the-score/)
+    assert.deepEqual(labels.slice(-2), ['flag #42', 'notify the owner'])
+    assert.ok(!labels.includes('select ticket 2'), 'the run went on after a red ticket')
+    assert.match(report.notification, /#42/)
+    assert.match(report.summaryTr, /Run durdu: #42/)
+  })
+}
+
+test('the reason in the issue comment carries the failing tests and survives non-ASCII text', async () => {
+  const problem = 'ScoreTests.Null failed: expected 0 → got null, ölçü'
+  const { calls } = await run({ args: real(), selected: ticket(['ready-for-claude']), on: { 'gates ': { verdict: 'FAIL', lines: [], problem } } })
+  const reason = decodeReason(calls.find((c) => c.label === 'flag #42').prompt)
+  assert.ok(reason.startsWith(problem), reason)
+})
+
+test('a refused merge tells the issue what was already done', async () => {
+  const { calls } = await run({
+    args: real(), selected: ticket(['ready-for-claude']),
+    on: { 'finish ': { verdict: 'FAIL', lines: ['PUSHED: ticket/42-show-the-score abc1234', 'PR: #52 https://x/52'], problem: 'gh pr merge failed' } },
+  })
+  const reason = decodeReason(calls.find((c) => c.label === 'flag #42').prompt)
+  assert.match(reason, /gh pr merge failed/)
+  assert.match(reason, /PR: #52/)
+})
+
+test('an unresolved review finding is a failure in a real run too', async () => {
+  const { report, labels } = await run({
+    args: real(),
+    selected: ticket(['ready-for-claude', 'needs-claude-review']),
+    reviews: [review(finding('a')), review(finding('b')), review(finding('c'))],
+  })
+  assert.equal(report.outcome, 'red')
+  assert.equal(report.failedStep, 'review')
+  assert.ok(!labels.some((l) => l.startsWith('finish')))
+  assert.ok(labels.includes('flag #42'))
+})
+
+test('a failed selection notifies the owner without labelling any ticket', async () => {
+  const { report, labels } = await run({ args: real(), on: { 'select ticket': { ok: false, error: 'development cannot be fast-forwarded', paused: false, workingCopy: '', skipped: [] } } })
+  assert.equal(report.outcome, 'red')
+  assert.deepEqual(labels, ['select ticket', 'notify the owner'])
+})
+
+test('after review fixes the merge is pinned to the last fix commit', async () => {
+  const { calls } = await run({
+    args: real(),
+    selected: ticket(['ready-for-claude', 'needs-claude-review']),
+    reviews: [review(finding('a')), review()],
+  })
+  assert.match(calls.find((c) => c.label === 'finish #42').prompt, /-ExpectedHead fade001/)
+})
+
+test('a takeover merges the existing PR instead of opening one', async () => {
+  const { calls, report } = await run({ args: real(), selections: [ticket(['ready-for-codex'], 'takeover'), null] })
+  const finish = calls.find((c) => c.label === 'finish #42')
+  assert.match(finish.prompt, /-PullRequest 31/)
+  assert.match(finish.prompt, /-ExpectedHead 1111111/)
+  assert.doesNotMatch(finish.prompt, /-BodyFile/)
+  assert.deepEqual(report.merged, [42])
+})
+
+test('a pause stops the run before the next ticket and notifies the owner', async () => {
+  let selects = 0
+  const { report, labels, calls } = await run({
+    args: real(),
+    on: {
+      'select ticket': () => (++selects === 1
+        ? { ok: true, error: '', paused: false, workingCopy: 'C:\\wc', skipped: [], selected: ticket(['ready-for-claude']) }
+        : { ok: true, error: '', paused: true, workingCopy: '', skipped: [] }),
+    },
+  })
+  assert.equal(report.outcome, 'paused')
+  assert.deepEqual(report.merged, [42])
+  assert.deepEqual(labels.slice(-2), ['select ticket 2', 'notify the owner'])
+  assert.match(calls[1].prompt, /pause-pipeline\.ps1" -Status/, 'the selection does not check the pause')
+  assert.match(report.summaryTr, /pause-pipeline\.ps1 -Resume/)
+})
+
+test('maxTickets stops a real run after that many tickets', async () => {
+  const { report, labels } = await run({ args: real({ maxTickets: 1 }), selections: [ticket(['ready-for-claude']), second] })
+  assert.equal(report.outcome, 'green')
+  assert.deepEqual(report.merged, [42])
+  assert.equal(labels.filter((l) => l.startsWith('select ticket')).length, 1)
+})
+
+test('the computer is kept awake from the first step to the last, also on a red run', async () => {
+  for (const on of [{}, { 'gates ': { verdict: 'FAIL', lines: [], problem: 'red' } }, { 'select ticket': null }]) {
+    const { allLabels, calls } = await run({ args: real(), selected: ticket(['ready-for-claude']), on })
+    assert.equal(allLabels[0], 'keep awake', JSON.stringify(on))
+    assert.equal(allLabels.at(-1), 'let the computer sleep', JSON.stringify(on))
+    assert.match(calls[0].prompt, /keep-awake\.ps1" -Action Start/)
+    assert.match(calls.at(-1).prompt, /keep-awake\.ps1" -Action Stop/)
+  }
+})
+
+test('an exception in the script is an unexpected state: flagged, notified, and the computer may sleep again', async () => {
+  const { report, labels, allLabels } = await run({
+    args: real(),
+    selected: ticket(['ready-for-claude']),
+    on: { 'gates ': () => { throw new Error('boom') } },
+  })
+  assert.equal(report.outcome, 'red')
+  assert.equal(report.failedStep, 'orchestrator')
+  assert.ok(labels.includes('flag #42'))
+  assert.ok(labels.includes('notify the owner'))
+  assert.equal(allLabels.at(-1), 'let the computer sleep')
 })

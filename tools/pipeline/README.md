@@ -103,18 +103,19 @@ commit body for `commit-ticket.ps1`. Options: `-Path`, `-TimeoutMinutes` (defaul
 read the ticket JSON from a file instead of GitHub. Set `CODEX_EXE` if `codex.cmd` is
 not on `PATH`.
 
-## Run the orchestrator (dry-run)
+## Run the orchestrator
 
 The orchestrator is the Workflow script `orchestrator.workflow.js`. The owner starts it
 explicitly, from a Claude session, by asking for the workflow with
-`{scriptPath: "tools/pipeline/orchestrator.workflow.js", args: {dryRun: true}}`
-(a `/run-pipeline` command follows in #185). Only dry-run exists so far: any other
-`args` are refused until real merge rights arrive (#184). Optional args: `issue` (only
-consider that ticket, the selection rules still apply) and `scriptsDir` (default
-`tools/pipeline`, relative to the session's folder).
+`{scriptPath: "tools/pipeline/orchestrator.workflow.js", args: {dryRun: true}}` for a
+dry-run or `args: {dryRun: false}` for a real run (a `/run-pipeline` command follows in
+#185). `dryRun` is required, so a run never merges by default. Optional args:
+`maxTickets` (real runs: stop after that many tickets; a dry-run always stops after
+one), `issue` (only consider that ticket, the selection rules still apply) and
+`scriptsDir` (default `tools/pipeline`, relative to the session's folder).
 
-One run handles one ticket, each step in its own subagent so the orchestrator's context
-stays small. The selection gives the ticket one of three routes:
+A run works the queue one ticket at a time, each step in its own subagent so the
+orchestrator's context stays small. The selection gives each ticket one of three routes:
 
 | Route      | Ticket | Steps after Select |
 |------------|--------|--------------------|
@@ -122,9 +123,13 @@ stays small. The selection gives the ticket one of three routes:
 | `codex`    | `ready-for-codex` without a PR | Build (Codex worker), Commit, Gates |
 | `takeover` | `ready-for-codex` with an open PR (the owner ran it in the Codex app) | Take over, Gates |
 
-A ticket labelled `needs-claude-review` then goes through Review, whatever its route.
+A ticket labelled `needs-claude-review` then goes through Review, whatever its route,
+and in a real run every green ticket ends with Finish.
 
-1. **Select.** `update-working-copy.ps1`, then `select-ticket.ps1`.
+0. **Keep awake.** `keep-awake.ps1 -Action Start` once at the start of the run, and
+   `-Action Stop` once at the end, whatever the outcome.
+1. **Select.** `pause-pipeline.ps1 -Status` (a pause stops the run here), then
+   `update-working-copy.ps1`, then `select-ticket.ps1`.
 2. **Build** (`claude` and `codex`).
    - `claude`: a Claude worker subagent implements the ticket test-first in the working
      copy. It changes files and runs tests through `run-gates.ps1 -Suites ...` only: no
@@ -147,16 +152,51 @@ A ticket labelled `needs-claude-review` then goes through Review, whatever its r
    review after the second one still has findings, the ticket is a failure. A fixer
    that cannot fix a finding (it is wrong, or needs a design decision) reports
    `failed`, which is a failure too: there is no ping-pong over a disputed finding.
+7. **Finish** (real runs only). `finish-ticket.ps1` pushes the branch, opens the PR
+   into `development` (or uses the taken-over one), merges it pinned to the commit the
+   gates tested, and runs `gh issue close`. Then back to Select for the next ticket.
 
-The run returns a report: the selected ticket, its `route` and the skipped ones with
-reasons, each step's result (the review as `steps.review.rounds`, each with its review, fix,
-fix commit and gates, and `steps.review.fixRounds`), the outcome (`green`, `red` or
-`nothing-to-do`) and `wouldHaveDone`: what a real run would do. Green: push (with the
-fix commits), PR, merge and `gh issue close`; for a takeover, the push of the
-development merge and the fix commits (if there were any), the merge of the existing
-PR and the close. Red: the `ready-for-human` label, issue comment,
-notification and stop. The orchestrator's own steps do none of them in dry-run. The
-Claude worker is kept from `git push` and `gh` writes by its prompt only:
+The run stops at the first of:
+
+| Outcome | When |
+|---------|------|
+| `nothing-to-do` | no ticket is ready: the queue is done |
+| `paused` | the owner paused the pipeline (see below) |
+| `green` | `maxTickets` tickets are done, or the one ticket of a dry-run is green |
+| `red` | any step failed: a red gate, a worker that cannot finish, a review finding left after two rounds, a refused push or merge, a selection error, an agent that did not return, or an exception in the script |
+
+**Red** in a real run: `flag-for-human.ps1` labels the ticket `ready-for-human` and
+comments on the issue with the failed step, the reason (failing tests, findings, what
+was already pushed or opened) and where the branch and PR stand. Then the whole run
+stops: no later ticket is started, and nothing is retried beyond the review-fix rounds.
+A failure outside a ticket (the selection) has no issue to label and only notifies.
+Nothing is ever force-pushed or deleted: the branch, any PR and the working copy are
+left as they are for a look. To put the ticket back in the queue, resolve it and
+remove `ready-for-human` (and a leftover branch without a PR, which the selection
+would otherwise skip).
+
+**Notification and report.** At the end of a real run, whatever the outcome, a subagent
+sends one push notification (`PushNotification`, Turkish, under 200 characters: how the
+run ended and which tickets were merged). The returned report has `summaryTr`, the
+final report for the owner in Turkish: one short summary per merged ticket (with its
+PR and review fix rounds) and why the run stopped; `CONTEXT.md` terms and code names
+stay English. Everything the pipeline writes to git or GitHub (commits, the PR title
+and description, issue comments) is English and carries no AI attribution
+(`Assert-NoAiAttribution`). The report also has `tickets` (one entry per ticket with
+its `steps`, `outcome` (`merged`, `green` or `red`) and `head`), `merged` (the issue
+numbers), `skipped` (the last selection's skipped tickets with reasons), `failure`,
+`notification` and `keepAwake`. The last ticket's `ticket`, `route` and `steps` are
+repeated at the top.
+
+**Dry-run** (`dryRun: true`) runs one ticket through Select, Build or Take over,
+Commit, Gates and Review exactly like a real run, and then performs no push, PR, merge,
+close, relabel or notification: `wouldHaveDone` lists them instead. Green: push (with
+the fix commits), PR, merge and `gh issue close`; for a takeover, the push of the
+development merge and the fix commits (if there were any), the merge of the existing PR
+and the close. Red: the `ready-for-human` label, issue comment, notification and stop.
+`summaryTr` is written for a dry-run too.
+
+The Claude worker is kept from `git push` and `gh` writes by its prompt only:
 `commit-ticket.ps1` catches a commit or a branch switch afterwards, but a push or a
 relabel would already have happened. The Codex sandbox cannot write `.git` or reach the
 network at all.
@@ -166,6 +206,40 @@ fix commits (or the PR branch, for a takeover). The next run's `update-working-c
 `development`; the local branch stays and the selection skips that ticket, so delete the
 branch by hand to run it again. A failed worker leaves its changes uncommitted, and the
 next update stops until they are cleared by hand. Nothing is deleted automatically.
+
+### Pause between tickets
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/pause-pipeline.ps1
+```
+
+Pauses the pipeline. The orchestrator checks the pause before it selects each ticket
+(the first one too), so the ticket in progress is finished (merged, or handed to a
+human) and then the run stops with the outcome `paused` and a notification. A pause
+never interrupts a ticket halfway. It is the file `Logs\pipeline.pause` in the working
+copy (ignored by git, so the copy stays clean); the script finds the working copy by
+itself, so it can be run from the owner's own checkout while a run is going. To go on:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/pause-pipeline.ps1 -Resume
+```
+
+and start the pipeline again. `-Status` only reports. The last line is `PAUSE: ON`,
+`PAUSE: OFF` or `PAUSE: ERROR` (no working copy, exit code 2).
+
+### Keep the computer awake
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/keep-awake.ps1 -Action Start
+```
+
+`-Action Start` launches a hidden holder process that keeps Windows from idle-sleeping
+(`SetThreadExecutionState` with `ES_SYSTEM_REQUIRED`; the display may still turn off)
+and writes its process id to `Logs\pipeline-awake.lock`. `-Action Stop` removes the
+lock file and the holder lets go. A holder nobody stops lets go by itself after
+`-MaxHours` (default 12). A second Start keeps the running holder. It prevents idle
+sleep only: closing the lid or choosing Sleep still sleeps. The last line is
+`AWAKE: ON`, `AWAKE: OFF` or `AWAKE: ERROR`.
 
 ### Select the next ticket
 
@@ -234,7 +308,8 @@ Unity has it open, the ticket cannot be read).
 ### Commit a review fix
 
 ```bash
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/commit-fix.ps1 -Issue <number> -Round 1 -ExpectedHead <sha> -BodyFile Logseview-fix-<number>-1.summary.md
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/commit-fix.ps1 -Issue <number> -Round 1 -ExpectedHead <sha> -BodyFile Logs
+eview-fix-<number>-1.summary.md
 ```
 
 Checks that the working copy is on a `ticket/<issue>-` branch at `-ExpectedHead` (the
@@ -246,6 +321,51 @@ Nothing is pushed. The last line is `COMMIT: DONE` (0, with `SUBJECT:`, `BRANCH:
 `SHA:`), `COMMIT: FAIL` (1: nothing to commit, not on the ticket branch, HEAD moved, a
 stray file, a bad message) or `COMMIT: ERROR` (2: no working copy, Unity has it open, a
 round other than 1 or 2, a missing body file).
+
+### Finish a green ticket
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/finish-ticket.ps1 -Issue <number> -ExpectedHead <sha> -BodyFile Logs\claude-<number>.summary.md
+```
+
+Real runs only. Checks that the ticket is open and the working copy is clean and on its
+`ticket/<issue>-` branch at `-ExpectedHead` (the `SHA:` of the last commit, takeover or
+fix step), and that `origin/development` is still in the branch: if `development` moved
+on since the gates ran, the merge would produce code nobody tested, so it stops before
+pushing. Then:
+
+1. `git push origin <branch>`, never forced: a branch on origin with commits the working
+   copy does not have makes the push fail.
+2. Without `-PullRequest`: `gh pr create --base development` with the title
+   `<ticket title> (#<issue>)` and a body with `Ticket: #<issue>`, the worker's summary
+   (`-BodyFile`) and the branch's commits. An open PR that already exists for the
+   branch is an unexpected state. With `-PullRequest <n>` (a takeover), that PR must be
+   open, from this repository, into `development` and on this branch.
+3. `gh pr merge --merge --match-head-commit <sha>`: a merge commit, and only while the PR
+   head is still the pushed commit. The base must be `development`: nothing is ever
+   merged into `main`, and no branch is deleted.
+4. `gh issue close <issue>` with a comment naming the PR (a merge into `development`
+   does not close the issue).
+
+Each step prints a line as it happens (`PUSHED:`, `PR:`, `MERGED:`, `CLOSED:`), so a
+failure halfway says what is already done. The last line is `FINISH: DONE` (0),
+`FINISH: FAIL` (1: a check failed, or git or gh refused the push, PR, merge or close) or
+`FINISH: ERROR` (2: no working copy, Unity has it open, the ticket cannot be read, no
+body file).
+
+### Hand a ticket to a human
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/flag-for-human.ps1 -Issue <number> -Step gates -ReasonFile Logs\flag-<number>.reason.md
+```
+
+Real runs only. Adds `ready-for-human` to the issue and comments (in English, from
+`New-HumanHandoffComment`) with the failed step, the reason quoted, and that the run
+stopped and nothing was force-pushed or deleted. The worker label stays. The reason
+comes in a UTF-8 file, since several lines of test names and findings survive no
+command line quoting; the orchestrator's agent writes it to `Logs\flag-<issue>.reason.md`. The last line is `FLAG: DONE` (0), `FLAG: FAIL` (1: gh refused
+the label or the comment) or `FLAG: ERROR` (2: no reason file, or the comment would carry
+AI attribution).
 
 ## Editor-generated files
 
@@ -280,6 +400,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Working
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/CodexWorker.Tests.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Orchestrator.Tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Finish.Tests.ps1
 node --test tools/pipeline/tests/orchestrator-flow.test.mjs
 ```
 
@@ -288,4 +409,6 @@ The flow tests run `orchestrator.workflow.js` in Node with scripted subagent res
 so the order of steps, the review-fix loop and the dry-run report are checked without
 Claude, Unity or the network.
 The Codex worker tests use `tests\fake-codex.cmd` in place of the real CLI, so they
-need no Codex and no network.
+need no Codex and no network. The finish tests use `tests\fake-gh.cmd` in place of the
+GitHub CLI (the scripts find gh through `GH_EXE`, default `gh`), which keeps a test's
+issues and PRs in a JSON file, and they push to a local bare repo.
