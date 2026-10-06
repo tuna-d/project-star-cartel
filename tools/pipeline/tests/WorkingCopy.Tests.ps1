@@ -60,6 +60,16 @@ try {
     Check 'restoring editor-generated files refuses an unmarked checkout' {
         Assert-Throws { Restore-EditorGeneratedFiles -Path $plain } 'not the pipeline working copy'
     }
+    Check 'restoring editor-generated files deletes the untracked ones Unity creates' {
+        New-Item -ItemType Directory -Force -Path (Join-Path $marked '.vscode'), (Join-Path $marked 'ProjectSettings') | Out-Null
+        Set-Content -Path (Join-Path $marked '.vscode\settings.json') -Value '{}' -Encoding ascii
+        git -C $marked add .vscode/settings.json 2>$null | Out-Null
+        git -C $marked -c user.name=test -c user.email=test@example.com commit --quiet -m vscode 2>$null | Out-Null
+        Set-Content -Path (Join-Path $marked 'ProjectSettings\SceneTemplateSettings.json') -Value '{}' -Encoding ascii
+        Restore-EditorGeneratedFiles -Path $marked
+        $status = git -C $marked status --porcelain=v1 --untracked-files=all
+        Assert-True (-not $status) "working copy still dirty: $status"
+    }
     Check 'default working copy sits next to the owner checkout, not inside it' {
         $default = Get-PipelineWorkingCopyPath
         Assert-True ((Split-Path -Leaf $default) -eq 'star-cartel-pipeline') "unexpected default $default"

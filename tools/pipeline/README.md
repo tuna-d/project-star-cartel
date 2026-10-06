@@ -41,14 +41,41 @@ Fetches `origin`, checks out `development` and fast-forwards it to
 anything: if the working copy has local changes
 or `development` cannot be fast-forwarded, it stops with an error.
 
+## Run the gates
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/run-gates.ps1
+```
+
+Runs the EditMode and then the PlayMode tests in the working copy with the batchmode
+command from `CLAUDE.md` (`-batchmode -runTests -testPlatform <suite> -testResults`),
+one Unity run per suite. Both suites always run, so the list of failing tests is
+complete. The output ends with one line per suite, the failing tests (full name and the
+first line of the assertion message) and a final verdict:
+
+| Last line      | Exit code | Meaning |
+|----------------|-----------|---------|
+| `GATES: PASS`  | 0 | Every suite ran and every test passed. |
+| `GATES: FAIL`  | 1 | A suite is red: failing tests, compile errors, no results file, zero tests, a non-zero Unity exit code, the timeout, or Unity opened the project between suites. |
+| `GATES: ERROR` | 2 | The gates could not run: the working copy is missing, has no marker, has no Unity project, Unity is not installed, or Unity has it open. |
+
+Green needs every sign to agree (Unity exit code 0, a results file that parses, at
+least one test, no failures, run result `Passed`), so a run that did not happen is
+never reported as green. The working copy must not be open in an Editor; the owner's
+Editor on their own checkout does not matter. Results and logs go to
+`Logs\gates-editmode.xml`/`.log` and `Logs\gates-playmode.xml`/`.log` in the working
+copy. Options: `-Path`, `-Suites EditMode` (or `PlayMode`) for a quicker check by a
+worker, `-TimeoutMinutes` (default 30 per suite).
+
 ## Editor-generated files
 
 Opening the project rewrites `.vscode/settings.json` (the VS Code package writes the
-folder name into `dotnet.defaultSolution`). The pipeline restores the files listed in
-`$EditorGeneratedFiles` in `PipelineCommon.ps1` after every Unity run in the working
-copy, with `Restore-EditorGeneratedFiles`, so the copy does not look dirty. Any later
-step that runs Unity in the working copy (for example the gate script) should call it
-too.
+folder name into `dotnet.defaultSolution`), and creates the untracked
+`ProjectSettings/SceneTemplateSettings.json`. After every Unity run in the working copy,
+`Restore-EditorGeneratedFiles` restores the files listed in `$EditorGeneratedFiles` in
+`PipelineCommon.ps1` and deletes the untracked ones listed in `$EditorCreatedFiles`, so
+the copy does not look dirty. Every step that runs Unity in the working copy (the
+gate script does) calls it afterwards.
 
 ## The guard
 
@@ -70,6 +97,7 @@ and `Get-UnityExe` (the Unity Hub install for `ProjectSettings\ProjectVersion.tx
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/WorkingCopy.Tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/tests/Gates.Tests.ps1
 ```
 
-Plain PowerShell, no Pester needed. Exits 0 when every check passes.
+Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
