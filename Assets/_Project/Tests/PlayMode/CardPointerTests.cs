@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace StarCartel.Tests
 {
     /// <summary>Card gestures through their pointer events and the Game scene's real CardZoom.</summary>
-    public class CardPointerTests : InputTestFixture
+    public class CardPointerTests : PlayModeInputFixture
     {
         private CardPointer _pointer;
         private CardZoom _zoom;

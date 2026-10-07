@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 namespace StarCartel.Tests
 {
     /// <summary>The MainMenu scene as a player uses it, with a simulated mouse.</summary>
-    public class MainMenuTests : InputTestFixture
+    public class MainMenuTests : PlayModeInputFixture
     {
         [UnityTest]
         public IEnumerator EverySeatsNameField_CanBeClickedAndTypedInto()

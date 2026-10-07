@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace StarCartel.Tests
 {
     /// <summary>The Move Log beside the piles on the Game scene, with a simulated mouse and keyboard.</summary>
-    public class MoveLogScreenTests : InputTestFixture
+    public class MoveLogScreenTests : PlayModeInputFixture
     {
         private Mouse _mouse;
 
