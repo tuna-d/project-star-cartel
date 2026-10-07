@@ -16,7 +16,7 @@ using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
 {
-    public class GameLayoutScreenTests : InputTestFixture
+    public class GameLayoutScreenTests : PlayModeInputFixture
     {
         private Mouse _mouse;
 

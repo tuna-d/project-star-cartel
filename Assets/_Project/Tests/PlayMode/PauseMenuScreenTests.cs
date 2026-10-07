@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace StarCartel.Tests
 {
     /// <summary>The pause menu on the Game scene and the Settings screen on the MainMenu scene, with a simulated mouse and keyboard.</summary>
-    public class PauseMenuScreenTests : InputTestFixture
+    public class PauseMenuScreenTests : PlayModeInputFixture
     {
         private Mouse _mouse;
         private Keyboard _keyboard;

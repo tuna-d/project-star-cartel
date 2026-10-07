@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace StarCartel.Tests
 {
-    public class CardIconViewTests : InputTestFixture
+    public class CardIconViewTests : PlayModeInputFixture
     {
         [UnityTest]
         public IEnumerator SystemInvasion_SimplifiesItsTrailsWhenShrunk_AndRestoresThemWhenEnlarged()

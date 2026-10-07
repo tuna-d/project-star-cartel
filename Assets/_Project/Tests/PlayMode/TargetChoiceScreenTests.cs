@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace StarCartel.Tests
 {
     /// <summary>Choosing the target of a play on the Game scene, with a simulated mouse.</summary>
-    public class TargetChoiceScreenTests : InputTestFixture
+    public class TargetChoiceScreenTests : PlayModeInputFixture
     {
         private Mouse _mouse;
 
