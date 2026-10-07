@@ -24,6 +24,166 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator HowItWorks_OnAnEnlargedBounty_OpensItsPage_AndEscapeResumes()
+        {
+            yield return OpenBountyExplanation();
+            yield return Tap(_keyboard.escapeKey);
+            AssertReturnedToGame();
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_BesideASelectedCardsPlayMenu_ClosesTheSelectionBeforeResuming()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            yield return Click((RectTransform)card.transform);
+            Assert.IsTrue(ShowsBountyPlay());
+            yield return Click("HOW IT WORKS");
+            Assert.IsTrue(Shows("14 / 22"));
+            yield return Tap(_keyboard.escapeKey);
+            AssertReturnedToGame();
+            Assert.IsFalse(ShowsBountyPlay() || Shows("HOW IT WORKS"));
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_BesideASelectedCardsPlayMenu_StandsAboveTheHand()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            var hand = (RectTransform)card.transform.parent;
+            yield return Click((RectTransform)card.transform);
+
+            var button = (RectTransform)HowItWorksButtons().Single().transform;
+            var corners = new Vector3[4];
+            button.GetWorldCorners(corners);
+            var buttonBottom = corners[0].y;
+            hand.GetWorldCorners(corners);
+            Assert.GreaterOrEqual(buttonBottom, corners[1].y, "The HOW IT WORKS button covers nothing in the hand.");
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_OnACardEnlargedInTheMiddle_KeepsTheSelection()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            yield return Click((RectTransform)card.transform);
+            yield return Click((RectTransform)card.transform, _mouse.rightButton);
+            Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+
+            var middle = HowItWorksButtons().Single(b => b.GetComponentsInParent<Transform>().Any(t => t.name == "Backdrop"));
+            yield return Click((RectTransform)middle.transform);
+            Assert.IsTrue(Shows("14 / 22"));
+            yield return Tap(_keyboard.escapeKey);
+            AssertReturnedToGame();
+            Assert.IsTrue(ShowsBountyPlay(), "Only the play menu's own HOW IT WORKS gives up the selection.");
+        }
+
+        private static Button[] HowItWorksButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .Where(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "HOW IT WORKS").ToArray();
+
+        private static bool ShowsBountyPlay() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+            .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
+
+        [UnityTest]
+        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAnOpponentPanel()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var table = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(card => card.isActiveAndEnabled && card.Definition.Id == "planet.orion"
+                    && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
+            yield return ExplainPlanet((RectTransform)table.transform);
+
+            var opponent = Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
+                .First(pointer => pointer.isActiveAndEnabled && pointer.GetComponent<CardView>() == null
+                    && pointer.name.StartsWith("planet.lyra#"));
+            yield return ExplainPlanet((RectTransform)opponent.transform);
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_IsAvailableInTheDiscardPile()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile.GetComponentsInChildren<CardView>().Last();
+            yield return Click((RectTransform)card.transform, _mouse.rightButton);
+            Assert.IsTrue(Shows("HOW IT WORKS"));
+            yield return Click("HOW IT WORKS");
+            Assert.IsTrue(Shows("14 / 22"));
+            yield return Tap(_keyboard.escapeKey);
+            AssertReturnedToGame();
+        }
+
+        private IEnumerator ExplainPlanet(RectTransform card)
+        {
+            // The top edge stays visible when Planets are fanned over each other.
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null,
+                card.TransformPoint(new Vector2(card.rect.center.x, card.rect.yMax - 10f))));
+            yield return null;
+            Press(_mouse.rightButton);
+            yield return null;
+            Release(_mouse.rightButton);
+            yield return null;
+            Assert.IsTrue(Shows("HOW IT WORKS"));
+            yield return Click("HOW IT WORKS");
+            Assert.IsTrue(Shows("6 / 22"));
+            Assert.AreEqual(0f, Time.timeScale);
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_OnAnEnlargedBounty_TheXResumes_AndSampleCardsNeverEnlarge()
+        {
+            yield return OpenBountyExplanation();
+            var sample = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .Single(card => card.isActiveAndEnabled && card.name == "Card action.bounty");
+            yield return Click((RectTransform)sample.transform, _mouse.rightButton);
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+            Assert.IsFalse(Shows("HOW IT WORKS"));
+            Assert.IsTrue(Shows("14 / 22"));
+            yield return Click("X");
+            AssertReturnedToGame();
+        }
+
+        private IEnumerator OpenBountyExplanation()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            yield return Click((RectTransform)card.transform, _mouse.rightButton);
+            Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+            Assert.IsTrue(Shows("HOW IT WORKS"));
+            yield return Click("HOW IT WORKS");
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+            Assert.IsTrue(Shows("14 / 22") && Shows("Bounty"));
+            Assert.IsTrue(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+            Assert.AreEqual(0f, Time.timeScale);
+        }
+
+        private static void AssertReturnedToGame()
+        {
+            Assert.IsFalse(Shows("14 / 22") || Shows("PAUSED"));
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
         public IEnumerator Escape_PausesTheGame_AndClosesThePauseMenuAgain()
         {
             yield return Open(GameLaunch.GameScene);
@@ -196,13 +356,14 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)button.transform);
         }
 
-        private IEnumerator Click(RectTransform target)
+        private IEnumerator Click(RectTransform target, ButtonControl button = null)
         {
+            button = button ?? _mouse.leftButton;
             Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
             yield return null;
-            Press(_mouse.leftButton);
+            Press(button);
             yield return null;
-            Release(_mouse.leftButton);
+            Release(button);
             yield return null;
             yield return null;
         }

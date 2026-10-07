@@ -1,4 +1,6 @@
+using System;
 using StarCartel.GameCore;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,14 +8,28 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Shows a card enlarged, with its full rule text and Tax tables: the card the player clicked to look at, in the
-    /// middle of the screen over a dimmed backdrop until they click or tap anywhere, and the zoomed card the
+    /// middle of the screen over a dimmed backdrop until they click or tap it, and the zoomed card the
     /// <see cref="ScreenRenderer"/> draws beside the selected card's play menu. Lies over the whole canvas; only the
-    /// backdrop catches the pointer. Built by Star Cartel → Build Game Scene.
+    /// backdrop and the HOW IT WORKS button catch the pointer. Built by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed class CardZoom : MonoBehaviour
     {
         [SerializeField] private CardView zoomedCardPrefab;
         [SerializeField] private CardVisualLibrary library;
+        [SerializeField] private TMP_FontAsset headingFont;
+        [SerializeField] private Sprite roundedSprite;
+
+        private const float ButtonGap = 8f;
+        private const float ButtonHeight = 44f;
+
+        /// <summary>How far the HOW IT WORKS button reaches below a zoomed card, at the card's own scale.</summary>
+        public const float ButtonSpace = ButtonGap + ButtonHeight;
+
+        /// <summary>
+        /// The player wants the How to Play page explaining an enlarged card; the flag says whether it was the card beside
+        /// the selected card's play menu rather than the one in the middle of the screen.
+        /// </summary>
+        public event Action<CardDefinition, bool> HowItWorksChosen;
 
         private Image _backdrop;
         private CardView _zoomed;
@@ -62,7 +78,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// A zoomed card showing <paramref name="definition"/> lying at <paramref name="placement"/> under
-        /// <paramref name="parent"/>, catching no clicks.
+        /// <paramref name="parent"/>, with a HOW IT WORKS button at its bottom right. The card itself catches no clicks.
         /// </summary>
         public CardView Create(Transform parent, CardDefinition definition, CardPlacement placement = default)
         {
@@ -72,6 +88,19 @@ namespace StarCartel.Presentation
             group.blocksRaycasts = false;
             group.interactable = false;
             card.Show(definition, Visual(definition), placement);
+            var button = Ui.Button("How it works", card.transform, headingFont, 18f, "HOW IT WORKS",
+                CardPalette.Accent, CardPalette.Background, roundedSprite, () =>
+                {
+                    var shown = card.Definition;
+                    var besidePlayMenu = card != _zoomed;
+                    Close();
+                    HowItWorksChosen?.Invoke(shown, besidePlayMenu);
+                });
+            // Only this button catches clicks; the enlarged card remains a picture.
+            var buttonGroup = button.gameObject.AddComponent<CanvasGroup>();
+            buttonGroup.ignoreParentGroups = true;
+            var size = ((RectTransform)card.transform).sizeDelta;
+            Ui.Place((RectTransform)button.transform, size.x - 220f, size.y + ButtonGap, 220f, ButtonHeight);
             return card;
         }
 

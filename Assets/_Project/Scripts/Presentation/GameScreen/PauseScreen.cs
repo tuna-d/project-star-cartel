@@ -1,4 +1,5 @@
 using System;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
@@ -75,6 +76,14 @@ namespace StarCartel.Presentation
 
         /// <summary>The pause button: opens the menu.</summary>
         public void Open() => Do(_menu.Open);
+
+        /// <summary>Opens a card's explanation directly over the game; Back resumes it.</summary>
+        public void OpenHowToPlay(CardDefinition card)
+        {
+            if (_menu.Page != PausePage.Closed) return;
+            _howToPlay.Model.GoTo(card);
+            Do(_menu.OpenHowToPlayFromCard);
+        }
 
         private void Update()
         {
