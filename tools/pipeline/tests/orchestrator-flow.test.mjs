@@ -1,15 +1,22 @@
-// Flow tests for orchestrator.workflow.js: the script runs against scripted subagent
-// results, so the order of steps, the review-fix loop and the dry-run report can be
-// checked without Claude, Unity or the network.
+// Flow tests for the orchestrator (.claude/workflows/star-cartel-pipeline.js): the script
+// runs against scripted subagent results, so the order of steps, the review-fix loop and
+// the dry-run report can be checked without Claude, Unity or the network.
 //   node --test tools/pipeline/tests/orchestrator-flow.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const source = readFileSync(fileURLToPath(new URL('../orchestrator.workflow.js', import.meta.url)), 'utf8')
+const source = readFileSync(fileURLToPath(new URL('../../../.claude/workflows/star-cartel-pipeline.js', import.meta.url)), 'utf8')
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
-const workflow = new AsyncFunction('args', 'agent', 'phase', 'log', source.replace(/^export const meta\b/m, 'const meta'))
+// The script with MERGE_RIGHTS set either way, so the real-run tests hold before and
+// after the pilot (#186) switches merge rights on.
+const MERGE_RIGHTS_LINE = /^const MERGE_RIGHTS = (true|false)\r?$/m
+assert.match(source, MERGE_RIGHTS_LINE, 'the orchestrator declares MERGE_RIGHTS on a line of its own')
+const compile = (mergeRights) => new AsyncFunction('args', 'agent', 'phase', 'log',
+  source.replace(/^export const meta\b/m, 'const meta').replace(MERGE_RIGHTS_LINE, `const MERGE_RIGHTS = ${mergeRights}`))
+const workflow = compile(true)
+const workflowWithoutMergeRights = compile(false)
 
 const GREEN = { verdict: 'PASS', lines: ['EditMode: 900 passed', 'PlayMode: 40 passed'], problem: '' }
 const finding = (summary) => ({ file: 'Assets/Score.cs', line: 3, summary, failureScenario: 'a null player throws' })
@@ -213,6 +220,15 @@ test('dryRun has to be passed explicitly', async () => {
   for (const args of [undefined, {}, { dryRun: 'yes' }]) {
     await assert.rejects(workflow(args, async () => null, () => {}, () => {}), /dryRun/, JSON.stringify(args))
   }
+})
+
+test('without merge rights a real run is refused before any step, and a dry-run still runs', async () => {
+  const labels = []
+  const agent = async (prompt, opts) => { labels.push(opts.label); return null }
+  await assert.rejects(workflowWithoutMergeRights({ dryRun: false }, agent, () => {}, () => {}), /merge rights.*#186.*dry-run/is)
+  assert.deepEqual(labels, [])
+  await workflowWithoutMergeRights({ dryRun: true }, agent, () => {}, () => {})
+  assert.ok(labels.includes('select ticket'), labels.join(', '))
 })
 
 test('a dry-run performs no push, merge, close, relabel or notification, green or red', async () => {

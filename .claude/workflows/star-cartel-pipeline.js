@@ -56,6 +56,13 @@ if (opts.issue !== undefined && !(Number.isInteger(opts.issue) && opts.issue > 0
 if (opts.maxTickets !== undefined && !(Number.isInteger(opts.maxTickets) && opts.maxTickets > 0)) {
   throw new Error(`args.maxTickets must be a positive number, got ${JSON.stringify(opts.maxTickets)}.`)
 }
+// Merge rights: whether a real run may push, merge, close and relabel at all. Off until
+// the pilot (#186) has dry-run a ready-for-claude and a ready-for-codex ticket and the
+// owner approved both reports; the owner switches it on by setting it to true.
+const MERGE_RIGHTS = false
+if (!opts.dryRun && !MERGE_RIGHTS) {
+  throw new Error('Merge rights are off until the pilot (#186) switches them on (MERGE_RIGHTS in .claude/workflows/star-cartel-pipeline.js). Use /run-pipeline --dry-run until then.')
+}
 const dryRun = opts.dryRun
 const maxTickets = dryRun ? 1 : (opts.maxTickets || Infinity)
 const scripts = opts.scriptsDir || 'tools/pipeline'

@@ -78,15 +78,18 @@ Before the first commit of a ticket, branch off `development`:
 Commit to that branch only, then open a pull request against `development` and
 reference the ticket's issue in the description.
 
-**Never merge on your own initiative.** Approval to merge one PR is not approval to
-merge the next one.
+**Never merge on your own initiative.** A merge needs the repo owner's approval for
+that PR, and approval to merge one PR is not approval to merge the next one. The one
+standing approval is the pipeline below: inside an orchestrator run its gates decide
+the merge, and nowhere else.
 
 ### When a ticket is done
 
-This section applies to tickets Claude implemented. For a Codex PR, Codex writes the
-Turkish summary and stops; the repo owner then tests it, or asks Claude to review it
-when the ticket has `needs-claude-review`. After that review, ask the merge question
-below.
+This section applies to tickets Claude implemented in a hand-started session; a
+ticket inside a pipeline run ends as "Autonomous ticket pipeline" describes. For a
+Codex PR, Codex writes the Turkish summary and stops; the repo owner then tests it, or
+asks Claude to review it when the ticket has `needs-claude-review`. After that review,
+ask the merge question below.
 
 Once the PR is open, always do these steps in this order:
 
@@ -114,6 +117,40 @@ options, so they pick one instead of typing an answer:
    three-option question again.
 3. **I'll merge it myself.** Do nothing more for this ticket, not merge, not close, not
    follow up, until the repo owner gives a new instruction.
+
+## Autonomous ticket pipeline
+
+The orchestrator (spec #177) works the ticket queue unattended: the workflow
+`.claude/workflows/star-cartel-pipeline.js`, its scripts and how it runs are in
+`tools/pipeline/README.md`.
+
+**The owner starts it, nobody else.** A run exists only when the repo owner typed
+`/run-pipeline` (or `/run-pipeline --dry-run`) in a session started in the pipeline
+working copy. Never start it on your own initiative, never suggest that a ticket be run
+through it to skip the merge question, and never start a second run when one ends.
+
+**Inside a run**, and only there, the owner has authorized the orchestrator to push,
+open the PR, merge it into `development` and close the issue (`gh issue close`) for a
+ticket whose gates are green (EditMode and PlayMode) and, for `needs-claude-review`,
+whose `/code-review medium` has no finding left after at most two fix rounds. Any red
+step labels the ticket `ready-for-human` with a comment and stops the whole run. The
+orchestrator never merges into `main`, never force-pushes and never deletes anything.
+This authorization covers only those steps of that run: not the subagents' own
+choices, not a fix the owner asks for afterwards, and not any other session.
+
+**Merge rights** are off (`MERGE_RIGHTS = false` in the workflow) until the pilot
+(#186) has dry-run a `ready-for-claude` and a `ready-for-codex` ticket and the owner has
+approved both reports. Until then only `/run-pipeline --dry-run` runs. Only the owner
+switches merge rights on.
+
+**Workers inside a run** change files and run tests only. A Claude worker or fixer runs
+no git or `gh` write commands, opens no PR, writes no Turkish summary for the owner
+and asks no merge question; the orchestrator does those steps. A Codex worker does the
+same under `AGENTS.md` "Inside the pipeline".
+
+**Every other session**, Claude or Codex, is hand-started and keeps the rules above
+unchanged: its own branch, its PR, the Turkish summary and the three-option merge
+question. Approval that a pipeline run had is never a reason to merge outside it.
 
 ## Language
 
