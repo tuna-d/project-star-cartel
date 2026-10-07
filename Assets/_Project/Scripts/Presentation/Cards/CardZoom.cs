@@ -19,8 +19,17 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset headingFont;
         [SerializeField] private Sprite roundedSprite;
 
-        /// <summary>The player wants the How to Play page explaining an enlarged card.</summary>
-        public event Action<CardDefinition> HowItWorksChosen;
+        private const float ButtonGap = 8f;
+        private const float ButtonHeight = 44f;
+
+        /// <summary>How far the HOW IT WORKS button reaches below a zoomed card, at the card's own scale.</summary>
+        public const float ButtonSpace = ButtonGap + ButtonHeight;
+
+        /// <summary>
+        /// The player wants the How to Play page explaining an enlarged card; the flag says whether it was the card beside
+        /// the selected card's play menu rather than the one in the middle of the screen.
+        /// </summary>
+        public event Action<CardDefinition, bool> HowItWorksChosen;
 
         private Image _backdrop;
         private CardView _zoomed;
@@ -83,14 +92,15 @@ namespace StarCartel.Presentation
                 CardPalette.Accent, CardPalette.Background, roundedSprite, () =>
                 {
                     var shown = card.Definition;
+                    var besidePlayMenu = card != _zoomed;
                     Close();
-                    HowItWorksChosen?.Invoke(shown);
+                    HowItWorksChosen?.Invoke(shown, besidePlayMenu);
                 });
             // Only this button catches clicks; the enlarged card remains a picture.
             var buttonGroup = button.gameObject.AddComponent<CanvasGroup>();
             buttonGroup.ignoreParentGroups = true;
             var size = ((RectTransform)card.transform).sizeDelta;
-            Ui.Place((RectTransform)button.transform, size.x - 220f, size.y + 8f, 220f, 44f);
+            Ui.Place((RectTransform)button.transform, size.x - 220f, size.y + ButtonGap, 220f, ButtonHeight);
             return card;
         }
 

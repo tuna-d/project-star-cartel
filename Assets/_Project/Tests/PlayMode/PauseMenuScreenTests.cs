@@ -48,6 +48,48 @@ namespace StarCartel.Tests
             Assert.IsFalse(ShowsBountyPlay() || Shows("HOW IT WORKS"));
         }
 
+        [UnityTest]
+        public IEnumerator HowItWorks_BesideASelectedCardsPlayMenu_StandsAboveTheHand()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            var hand = (RectTransform)card.transform.parent;
+            yield return Click((RectTransform)card.transform);
+
+            var button = (RectTransform)HowItWorksButtons().Single().transform;
+            var corners = new Vector3[4];
+            button.GetWorldCorners(corners);
+            var buttonBottom = corners[0].y;
+            hand.GetWorldCorners(corners);
+            Assert.GreaterOrEqual(buttonBottom, corners[1].y, "The HOW IT WORKS button covers nothing in the hand.");
+        }
+
+        [UnityTest]
+        public IEnumerator HowItWorks_OnACardEnlargedInTheMiddle_KeepsTheSelection()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
+            yield return Click((RectTransform)card.transform);
+            yield return Click((RectTransform)card.transform, _mouse.rightButton);
+            Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+
+            var middle = HowItWorksButtons().Single(b => b.GetComponentsInParent<Transform>().Any(t => t.name == "Backdrop"));
+            yield return Click((RectTransform)middle.transform);
+            Assert.IsTrue(Shows("14 / 22"));
+            yield return Tap(_keyboard.escapeKey);
+            AssertReturnedToGame();
+            Assert.IsTrue(ShowsBountyPlay(), "Only the play menu's own HOW IT WORKS gives up the selection.");
+        }
+
+        private static Button[] HowItWorksButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .Where(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "HOW IT WORKS").ToArray();
+
         private static bool ShowsBountyPlay() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
 

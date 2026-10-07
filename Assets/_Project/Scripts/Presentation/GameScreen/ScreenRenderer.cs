@@ -1328,7 +1328,9 @@ namespace StarCartel.Presentation
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
             _playControls.Add(enlarged);
             enlarged.SetAsFirstSibling();
-            Ui.Place(enlarged, left, Mathf.Max(8f, bottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
+            // Its HOW IT WORKS button hangs below it, so the card stands that much higher to keep the button off the hand.
+            var cardBottom = bottom - CardZoom.ButtonSpace * SelectedCardScale;
+            Ui.Place(enlarged, left, Mathf.Max(8f, cardBottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
             enlarged.localScale = new Vector3(SelectedCardScale, SelectedCardScale, 1f);
 
             Ui.Place(menu.rectTransform, left + cardSize.x + Gap, Mathf.Max(8f, bottom - height), width, height);
