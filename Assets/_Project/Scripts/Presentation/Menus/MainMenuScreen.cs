@@ -18,7 +18,8 @@ namespace StarCartel.Presentation
     /// reasoning, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices. Settings opens
-    /// the same <see cref="SettingsPanel"/> as the pause menu, over the menu; Esc closes it.
+    /// the same <see cref="SettingsPanel"/> as the pause menu, over the menu; Esc closes it. How to Play opens the
+    /// <see cref="HowToPlayPanel"/> over the menu at its first page; the arrow keys turn its pages and Esc closes it.
     /// <para>
     /// A release build has no developer settings (see <see cref="DeveloperTools"/>): the players panel stands alone and
     /// every game is shuffled anew with the Handoff Screen on.
@@ -36,13 +37,22 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
 
+        [Header("Cards")]
+        [Tooltip("The game's card, drawn on the How to Play pages.")]
+        [SerializeField] private CardView cardPrefab;
+        [SerializeField] private CardVisualLibrary library;
+
         [Header("Areas")]
         [Tooltip("Where the menu is built, stretched over the canvas.")]
         [SerializeField] private RectTransform root;
 
         [Header("Input")]
-        [Tooltip("Closes Settings. The Android back button is Escape.")]
+        [Tooltip("Closes Settings or How to Play. The Android back button is Escape.")]
         [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+        [Tooltip("Turns How to Play to its previous page.")]
+        [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
+        [Tooltip("Turns How to Play to its next page.")]
+        [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
 
         private const float SeatKindWidth = 120f;
         private const float DifficultyWidth = 130f;
@@ -71,6 +81,8 @@ namespace StarCartel.Presentation
         private Vector2Int _builtForScreenSize;
         private SettingsPanel _settings;
         private bool _settingsOpen;
+        private HowToPlayPanel _howToPlay;
+        private bool _howToPlayOpen;
 
         private void Start()
         {
@@ -93,20 +105,43 @@ namespace StarCartel.Presentation
                 var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
-            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), GameLaunch.Settings, () => ShowSettings(false));
+            var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _settings = new SettingsPanel(style, GameLaunch.Settings, () => ShowSettings(false));
+            _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
             Build();
         }
 
-        private void OnEnable() => back.Enable();
+        private void OnEnable()
+        {
+            back.Enable();
+            previousPage.Enable();
+            nextPage.Enable();
+        }
 
-        private void OnDisable() => back.Disable();
+        private void OnDisable()
+        {
+            back.Disable();
+            previousPage.Disable();
+            nextPage.Disable();
+        }
 
         /// <summary>
-        /// Closes Settings on the back action (Escape) (the Android back button too), and builds the menu again when the window is resized,
-        /// since the layout depends on the canvas size.
+        /// Closes How to Play or Settings on the back action (Escape) (the Android back button too), turns How to Play's
+        /// pages on the arrow keys, and builds the menu again when the window is resized, since the layout depends on the
+        /// canvas size.
         /// </summary>
         private void Update()
         {
+            if (_howToPlayOpen)
+            {
+                if (back.WasPressedThisFrame())
+                {
+                    ShowHowToPlay(false);
+                    return;
+                }
+                if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
+                if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
+            }
             if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
             else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
         }
@@ -114,6 +149,14 @@ namespace StarCartel.Presentation
         private void ShowSettings(bool open)
         {
             _settingsOpen = open;
+            Build();
+        }
+
+        /// <summary>Opens How to Play over the menu at its first page, or closes it back to the menu.</summary>
+        private void ShowHowToPlay(bool open)
+        {
+            _howToPlayOpen = open;
+            if (open) _howToPlay.Model.Restart();
             Build();
         }
 
@@ -154,14 +197,20 @@ namespace StarCartel.Presentation
             }
             ShowPlayerCount();
 
+            // Read left to right after START GAME: HOW TO PLAY, SETTINGS, QUIT.
             const float quitWidth = 160f;
             const float settingsWidth = 220f;
+            const float howToPlayWidth = 260f;
             var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
             Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+            var settingsLeft = width - quitWidth - Gap - settingsWidth - 32f;
             var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
-            Ui.Place((RectTransform)settings.transform, width - quitWidth - Gap - settingsWidth - 32f, 32f, settingsWidth, 48f);
+            Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);
+            var howToPlay = Button(root, "HOW TO PLAY", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowHowToPlay(true));
+            Ui.Place((RectTransform)howToPlay.transform, settingsLeft - Gap - howToPlayWidth, 32f, howToPlayWidth, 48f);
 
             if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect("Settings", root)));
+            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect("How to Play", root)));
         }
 
         /// <summary>
