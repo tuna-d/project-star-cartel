@@ -10,7 +10,7 @@ export const meta = {
     { title: 'Gates', detail: 'EditMode and PlayMode in the working copy' },
     { title: 'Review', detail: 'needs-claude-review only: /code-review medium, Claude fixes, gates again; at most two fix rounds' },
     { title: 'Finish', detail: 'real runs only: push, PR into development, merge, gh issue close' },
-    { title: 'Report', detail: 'hand a red ticket to a human, notify the owner, let the computer sleep again' },
+    { title: 'Report', detail: 'hand a red ticket to a human, park a dry-run on a dry-run/ branch, notify the owner, let the computer sleep again' },
   ],
 }
 
@@ -40,7 +40,9 @@ export const meta = {
 // args:
 //   dryRun      required, true or false. true runs one ticket through every step up to
 //               the merge and reports what a real run would do, without any push, PR,
-//               merge, close, relabel or notification. false is the real run.
+//               merge, close, relabel or notification, then parks its result on a local
+//               dry-run/ branch so the working copy is back on a clean development.
+//               false is the real run.
 //   maxTickets  real runs only: stop after this many tickets (default: until the queue
 //               is empty). A dry-run always stops after one ticket.
 //   issue       only consider this issue number (the selection rules still apply).
@@ -67,7 +69,16 @@ const dryRun = opts.dryRun
 const maxTickets = dryRun ? 1 : (opts.maxTickets || Infinity)
 const scripts = opts.scriptsDir || 'tools/pipeline'
 const ps = (file, rest) => `powershell -NoProfile -ExecutionPolicy Bypass -File "${scripts}/${file}"${rest ? ' ' + rest : ''}`
-const LONG_RUN = 'It can take longer than the 10-minute limit of a foreground shell call, so start it with run_in_background and wait for its completion notification instead of polling.'
+// The Codex worker can run up to an hour, longer than any foreground shell call.
+const LONG_RUN = 'It can take longer than the 10-minute limit of a foreground shell call, so start it with run_in_background and wait for its completion notification instead of polling. Do not end your turn before that notification arrives: a background command is stopped when your turn ends. If you never see its last line, report ERROR with the last lines of its output; never guess a result.'
+// Gates run in the foreground, one suite per shell call (#195): a background command is
+// stopped when the subagent's turn ends, which killed Unity mid-run in the first pilot.
+// A suite stops itself after GATE_SUITE_MINUTES, inside the 10-minute shell limit, so the
+// call always gets to print its GATES: line.
+const GATE_SUITES = ['EditMode', 'PlayMode']
+const GATE_SUITE_MINUTES = 9
+const gateCommand = (wc, suite) => ps('run-gates.ps1', `-Path "${wc}" -Suites ${suite} -TimeoutMinutes ${GATE_SUITE_MINUTES}`)
+const FOREGROUND = `Run it in the foreground with the shell tool's timeout set to 600000 (the maximum, 10 minutes), never with run_in_background: a background command is stopped when your turn ends, and Unity with it. The suite stops itself after ${GATE_SUITE_MINUTES} minutes, so the call ends inside that limit.`
 // tickets: one entry per selected ticket, in order. merged: the real merges. A dry-run
 // lists the side effects it left out in wouldHaveDone.
 const report = { mode: dryRun ? 'dry-run' : 'real', tickets: [], merged: [], outcome: null, wouldHaveDone: [] }
@@ -82,6 +93,31 @@ const STEP_SCHEMA = {
     problem: { type: 'string', description: 'the ERROR/PROBLEM lines or failing tests when the verdict is not green, else empty' },
   },
   required: ['verdict', 'lines', 'problem'],
+}
+// One gate suite. The verdict is read from the GATES: line the agent copied, not from the
+// agent's own judgement, so an agent that never saw the line cannot report a result.
+const GATE_SCHEMA = {
+  type: 'object',
+  properties: {
+    verdictLine: { type: 'string', description: 'the last output line starting with "GATES:", copied exactly; empty when the output has none' },
+    lines: { type: 'array', items: { type: 'string' }, description: 'the suite result line, verbatim' },
+    problem: { type: 'string', description: 'the failing tests or ERROR line; without a GATES: line, the last lines of the output and the log. Empty when green.' },
+  },
+  required: ['verdictLine', 'lines', 'problem'],
+}
+// {verdict, lines, problem} of one suite: PASS only with "GATES: PASS" and the suite's own
+// "<suite>: PASS" line, FAIL or ERROR as the line says, and ERROR for anything else.
+function gateVerdict(suite, result) {
+  if (!result) return { verdict: 'ERROR', lines: [], problem: `the ${suite} gate agent did not return` }
+  const lines = result.lines || []
+  const match = /^GATES:\s*(PASS|FAIL|ERROR)\s*$/.exec((result.verdictLine || '').trim())
+  if (!match) {
+    return { verdict: 'ERROR', lines, problem: `no "GATES:" line was seen: the run did not finish or its output was lost. Last lines:\n${result.problem || '(none reported)'}` }
+  }
+  if (match[1] === 'PASS' && !lines.some((line) => line.startsWith(`${suite}: PASS`))) {
+    return { verdict: 'ERROR', lines, problem: `GATES: PASS without a "${suite}: PASS" result line` }
+  }
+  return { verdict: match[1], lines, problem: match[1] === 'PASS' ? '' : (result.problem || `GATES: ${match[1]}`) }
 }
 // STEP_SCHEMA plus the English summary and its Turkish version for the final report.
 const withSummary = (what) => ({
@@ -297,6 +333,16 @@ function turkishSummary() {
       : `Run durdu: ${failure.step} adımı kırmızı: ${clip(failure.what, 400)}`),
   }[report.outcome]
   if (stop) out.push(stop)
+  const parked = report.parked
+  if (parked) {
+    const wc = report.tickets.at(-1).workingCopy
+    const branches = parked.lines.filter((line) => /^PARKED:\s*dry-run\//.test(line)).map((line) => line.replace(/^PARKED:\s*/, ''))
+    out.push(parked.verdict !== 'DONE'
+      ? `Working copy temizlenemedi (${wc}), olduğu gibi bırakıldı; sonraki run update-working-copy adımında durur: ${clip(parked.problem || `PARK: ${parked.verdict}`, 300)}`
+      : branches.length
+        ? `Working copy temiz development'a döndü. Dry-run sonucu push edilmedi; incelemek için ${wc} içindeki yerel dal(lar): ${branches.join(', ')}.`
+        : `Working copy temiz development'a döndü; dry-run'dan saklanacak commit kalmadı.`)
+  }
   return out.join('\n')
 }
 // The push notification: under 200 characters, one line, Turkish.
@@ -383,8 +429,8 @@ async function runTicket(entry) {
         Read its parent spec too if it names one.
       - Implement it the way a hand-started /implement would: test-first (red, green, refactor, at the seams the ticket and the code suggest; use the tdd skill if you have it), following the architecture rules (GameCore and AI stay pure C#, every rule gets an EditMode test). Meet every acceptance criterion.
       - Run tests only through the gate script, which runs Unity in batchmode and writes results to Logs:
-          ${ps('run-gates.ps1', `-Path "${wc}" -Suites EditMode`)}
-        (or -Suites PlayMode). ${LONG_RUN} Its last line is GATES: PASS, FAIL or ERROR. Leave the full gate run to the orchestrator, but make sure the suites your change touches are green before you finish.
+          ${gateCommand(wc, 'EditMode')}
+        (or -Suites PlayMode). ${FOREGROUND} Its last line is GATES: PASS, FAIL or ERROR. Leave the full gate run to the orchestrator, but make sure the suites your change touches are green before you finish.
       - Nobody is watching this run. Do not ask questions. If the ticket leaves a decision open, take the one the rules, CONTEXT.md and the existing code point to, and name it in openPoints. If you cannot finish (a decision you cannot take responsibly, a test you cannot make green, a blocker), stop and report status "failed" with failedSteps.
 
       What you must not do (the orchestrator does all of it):
@@ -419,19 +465,33 @@ async function runTicket(entry) {
   }
 
   // --- Gates -------------------------------------------------------------------------
-  // Runs both suites on the working copy as it is. Returns {gates} when they are green,
-  // else {gates, failure} with the failure report to return.
+  // Runs both suites on the working copy as it is, one agent and one foreground call per
+  // suite; the second suite runs even when the first is red, so the list of failing
+  // tests is complete. Returns {gates} when they are green, else {gates, failure} with the
+  // failure report to return.
   async function runGates(label, phaseTitle) {
-    const gates = await agent(
-      `Run the pipeline gates and report the result. Do nothing else; do not try to fix anything.
+    const suites = {}
+    for (const suite of GATE_SUITES) {
+      const result = await agent(
+        `Run the ${suite} gate of the pipeline and report the result. Do nothing else; do not try to fix anything.
 
-    ${ps('run-gates.ps1', `-Path "${wc}"`)}
+    ${gateCommand(wc, suite)}
 
-  ${LONG_RUN} Its last line is "GATES: PASS", "GATES: FAIL" or "GATES: ERROR". Report that word as verdict, the one-line-per-suite result lines verbatim in lines, and the failing tests (full name and message) or the ERROR line as problem.`,
-      { label, phase: phaseTitle, schema: STEP_SCHEMA, effort: 'low' },
-    )
-    if (!gates) return { failure: failed('gates', 'the gates agent did not return') }
-    if (gates.verdict !== 'PASS') return { gates, failure: failed('gates', gates.problem || `GATES: ${gates.verdict}`) }
+  ${FOREGROUND} Its last line is "GATES: PASS", "GATES: FAIL" or "GATES: ERROR". Copy that line exactly as verdictLine, the "${suite}: ..." result line verbatim in lines, and the failing tests (full name and message) or the ERROR line as problem.
+  If the output has no line starting with "GATES:" (the call timed out, was stopped, or its output is cut off), leave verdictLine empty and put the last 20 lines of the output and of ${wc}\\Logs\\gates-${suite.toLowerCase()}.log in problem. Never guess a result, a duration or a cause you did not see.`,
+        { label: `${label} ${suite}`, phase: phaseTitle, schema: GATE_SCHEMA, effort: 'low' },
+      )
+      suites[suite] = gateVerdict(suite, result)
+    }
+    const all = Object.values(suites)
+    const verdict = ['ERROR', 'FAIL'].find((v) => all.some((s) => s.verdict === v)) || 'PASS'
+    const gates = {
+      verdict,
+      lines: all.flatMap((s) => s.lines),
+      problem: GATE_SUITES.filter((s) => suites[s].verdict !== 'PASS').map((s) => `${s}: ${suites[s].problem || `GATES: ${suites[s].verdict}`}`).join('\n'),
+      suites,
+    }
+    if (verdict !== 'PASS') return { gates, failure: failed('gates', gates.problem) }
     return { gates }
   }
   phase('Gates')
@@ -533,7 +593,7 @@ async function runTicket(entry) {
   ${list}
 
       Fix every finding, test-first where it is a behaviour bug (a test that fails for the finding, then the fix), following the architecture rules. Change nothing the findings do not need.
-      - Run tests only through the gate script: ${ps('run-gates.ps1', `-Path "${wc}" -Suites EditMode`)} (or -Suites PlayMode). ${LONG_RUN} The orchestrator runs both suites afterwards.
+      - Run tests only through the gate script: ${gateCommand(wc, 'EditMode')} (or -Suites PlayMode). ${FOREGROUND} The orchestrator runs both suites afterwards.
       - Nobody is watching. Do not ask questions. If a finding cannot be fixed responsibly (it is wrong, it contradicts docs/rules.md or the ticket, or the fix needs a design decision), stop and report status "failed" naming that finding in failedSteps.
       - No git command that writes (no add, commit, branch, checkout, switch, stash, reset, restore, merge, rebase, push): leave the fix as uncommitted changes on ${ticket.branch}. No gh command that writes. Do not run /code-review. No stray files outside Logs.
 
@@ -631,6 +691,24 @@ try {
 phase('Report')
 // Compatibility with the one-ticket report: the dry-run's ticket and steps at the top.
 const last = report.tickets.at(-1)
+// A dry-run never pushes, so its commits live only in the working copy. park-dry-run.ps1
+// keeps them on a dry-run/ branch and puts the working copy back on a clean development,
+// so the next run can update it and select the ticket again (#195). A real run leaves
+// a red ticket's working copy as it is for a look, as the issue comment says.
+if (dryRun && last) {
+  try {
+    report.parked = await runStep(
+      ps('park-dry-run.ps1', `-Issue ${last.ticket.number} -Branch "${last.ticket.branch}" -Path "${last.workingCopy}"`),
+      '"PARK: DONE", "PARK: FAIL" or "PARK: ERROR"',
+      'the PARKED: and WORKING COPY: lines',
+      `park #${last.ticket.number}`, 'Report',
+    )
+  } catch (error) {
+    report.parked = { verdict: 'ERROR', lines: [], problem: `the park agent failed: ${error && error.message ? error.message : error}` }
+  }
+  if (!report.parked) report.parked = { verdict: 'ERROR', lines: [], problem: 'the park agent did not return' }
+  if (report.parked.verdict !== 'DONE') log(`Could not park the dry-run: ${report.parked.problem}`)
+}
 if (last) {
   report.ticket = last.ticket
   report.route = last.route
