@@ -113,3 +113,5 @@ InitTestScene*.unity*
 /[Bb]uilds/
 .DS_Store
 Thumbs.db
+# Claude Code per-machine permissions (a pipeline session in the working copy writes it)
+/.claude/settings.local.json

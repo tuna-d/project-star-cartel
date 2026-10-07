@@ -105,14 +105,30 @@ not on `PATH`.
 
 ## Run the orchestrator
 
-The orchestrator is the Workflow script `orchestrator.workflow.js`. The owner starts it
-explicitly, from a Claude session, by asking for the workflow with
-`{scriptPath: "tools/pipeline/orchestrator.workflow.js", args: {dryRun: true}}` for a
-dry-run or `args: {dryRun: false}` for a real run (a `/run-pipeline` command follows in
-#185). `dryRun` is required, so a run never merges by default. Optional args:
+The orchestrator is the saved workflow `star-cartel-pipeline`
+(`.claude/workflows/star-cartel-pipeline.js`). The owner starts it from a Claude
+session started in the working copy, with the command `.claude/commands/run-pipeline.md`:
+
+```text
+/run-pipeline --dry-run
+/run-pipeline
+/run-pipeline --issue 185 --max-tickets 2
+```
+
+The command refuses to start in a folder without the working-copy marker (the owner's
+own checkout), and turns its flags into the workflow's args: `--dry-run` is
+`dryRun: true`, no `--dry-run` is `dryRun: false` (a real run), `--issue` is `issue`
+(only consider that ticket, the selection rules still apply) and `--max-tickets` is
 `maxTickets` (real runs: stop after that many tickets; a dry-run always stops after
-one), `issue` (only consider that ticket, the selection rules still apply) and
-`scriptsDir` (default `tools/pipeline`, relative to the session's folder).
+one). The workflow itself requires `dryRun` explicitly, so starting it by name without
+args never merges. `scriptsDir` (default `tools/pipeline`, relative to the session's
+folder) can only be passed to the workflow directly. The rules that authorize a run to
+merge are in `CLAUDE.md` "Autonomous ticket pipeline".
+
+**Merge rights.** `MERGE_RIGHTS` near the top of the workflow is `false` until the
+pilot (#186): a real run is then refused before its first step, and only dry-runs run.
+The owner sets it to `true` once the dry-run reports on a `ready-for-claude` and a
+`ready-for-codex` ticket are approved.
 
 A run works the queue one ticket at a time, each step in its own subagent so the
 orchestrator's context stays small. The selection gives each ticket one of three routes:
@@ -405,7 +421,7 @@ node --test tools/pipeline/tests/orchestrator-flow.test.mjs
 ```
 
 Plain PowerShell, no Pester and no Unity needed. Each exits 0 when every check passes.
-The flow tests run `orchestrator.workflow.js` in Node with scripted subagent results,
+The flow tests run `.claude/workflows/star-cartel-pipeline.js` in Node with scripted subagent results,
 so the order of steps, the review-fix loop and the dry-run report are checked without
 Claude, Unity or the network.
 The Codex worker tests use `tests\fake-codex.cmd` in place of the real CLI, so they
