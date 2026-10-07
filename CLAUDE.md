@@ -19,7 +19,7 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 - Tam kart tablosu, değerler ve kurallar: `docs/rules.md` (tek doğru kaynak budur, değerleri buradan al).
 
 ## Görsel
-- Oyun dili İngilizce: tüm oyun içi metinler, kart isimleri ve kod İngilizce. (`docs/rules.md` tasarım dokümanı Türkçe; kartların ve kavramların İngilizce isimleri `CONTEXT.md` sözlüğündedir.)
+- Oyun dili İngilizce: tüm oyun içi metinler, kart isimleri ve kod İngilizce. (`docs/rules.md` tasarım dokümanı Türkçe; kartların ve kavramların İngilizce isimleri `GLOSSARY.md` sözlüğündedir.)
 - Fontlar: `Assets/_Project/Art/Fonts` (Orbitron = başlık/değer, Rajdhani = gövde). TMP font asset'leri: Unity menüsü → Star Cartel → Font Asset'lerini Olustur.
 - Renkler: BG #0A0E1A, yüzey #121A30/#1A2440, accent #2FE6C4, metin #EEF1FB. Sistem renkleri `docs/rules.md` içinde.
 
@@ -33,7 +33,7 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 ## Roles: Claude and Codex
 
 The project is built with two agents to save Claude tokens. Planning always stays with
-Claude: grilling, specs, ticket writing, `CONTEXT.md`, ADRs. Implementation is split by
+Claude: grilling, specs, ticket writing, `GLOSSARY.md`, ADRs. Implementation is split by
 ticket, and the ticket's label says who builds it.
 
 When writing a ticket (`to-tickets`), Claude picks the label by asking: will whoever
@@ -118,12 +118,12 @@ options, so they pick one instead of typing an answer:
 ## Language
 
 Everything that lives in the repo or on GitHub is written in English: code, comments,
-commit messages, PR descriptions, issues, specs, ADRs and `CONTEXT.md`. All in-game
+commit messages, PR descriptions, issues, specs, ADRs and `GLOSSARY.md`. All in-game
 text is English too. The exceptions are the existing Turkish design docs
 (`docs/rules.md` and this file's Turkish sections).
 
 Talk to the repo owner in Turkish: summaries after implementing a ticket, questions,
-progress reports, review answers. Glossary terms from `CONTEXT.md` stay in English
+progress reports, review answers. Glossary terms from `GLOSSARY.md` stay in English
 inside Turkish sentences, so the words match what the code says.
 
 ## Commit and PR messages
@@ -144,4 +144,4 @@ Vocabulary: `needs-triage`, `needs-info`, `ready-for-claude`, `ready-for-codex`,
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
