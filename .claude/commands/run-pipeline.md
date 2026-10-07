@@ -8,8 +8,9 @@ The repo owner typed `/run-pipeline $ARGUMENTS`. That is their explicit request 
 the `star-cartel-pipeline` workflow: the orchestrator run that "Autonomous ticket
 pipeline" in `CLAUDE.md` describes. Only this command, typed by the owner, starts it.
 
-1. **Check the folder.** Run `test -f .git/star-cartel-pipeline && git rev-parse --show-toplevel`
-   in the session's folder. If the marker is missing, this session is not in the
+1. **Check the folder.** With the Bash tool (not PowerShell), run
+   `test -f .git/star-cartel-pipeline && git rev-parse --show-toplevel` in the session's
+   folder. If the marker is missing, this session is not in the
    pipeline working copy (most likely it is the owner's own checkout): stop and tell the
    owner, in Turkish, that `/run-pipeline` only runs from a session started in the
    working copy (`tools/pipeline/README.md`, default `..\star-cartel-pipeline`), and that

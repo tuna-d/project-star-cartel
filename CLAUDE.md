@@ -144,9 +144,10 @@ approved both reports. Until then only `/run-pipeline --dry-run` runs. Only the 
 switches merge rights on.
 
 **Workers inside a run** change files and run tests only. A Claude worker or fixer runs
-no git or `gh` write commands, opens no PR, writes no Turkish summary for the owner
-and asks no merge question; the orchestrator does those steps. A Codex worker does the
-same under `AGENTS.md` "Inside the pipeline".
+no git or `gh` write commands, opens no PR and skips "When a ticket is done": it
+returns the report its prompt asks for (including the summaries the orchestrator puts
+in the owner's report), and the orchestrator does the rest. A Codex worker does the
+same under the pipeline prompt (`tools/pipeline/codex-worker-prompt.md`).
 
 **Every other session**, Claude or Codex, is hand-started and keeps the rules above
 unchanged: its own branch, its PR, the Turkish summary and the three-option merge
