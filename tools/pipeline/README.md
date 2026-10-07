@@ -67,6 +67,15 @@ Editor on their own checkout does not matter. Results and logs go to
 copy. Options: `-Path`, `-Suites EditMode` (or `PlayMode`) for a quicker check by a
 worker, `-TimeoutMinutes` (default 30 per suite).
 
+Inside a pipeline run every gate call is `-Suites <one suite> -TimeoutMinutes 9`, run in
+the foreground with the shell tool's maximum timeout (600000 ms). A command started
+with `run_in_background` is stopped when the subagent's turn ends, which killed Unity
+mid-run in the first pilot dry-run (#195); a suite that stops itself after 9 minutes
+always prints its `GATES:` line inside the 10-minute shell limit. The orchestrator
+reads the verdict from the `GATES:` line the subagent copies, not from the subagent's
+own judgement: no such line (or `GATES: PASS` without the suite's `PASS` line) is
+`ERROR`, with the last lines of the output and the log.
+
 ## Run the Codex worker
 
 ```bash
@@ -157,7 +166,9 @@ and in a real run every green ticket ends with Finish.
    commit, with the summary file as the body.
 4. **Take over** (`takeover`, instead of Build and Commit). `takeover-pr.ps1` checks the
    PR's branch out in the working copy and merges a newer `development` into it locally.
-5. **Gates.** `run-gates.ps1` on the result, both suites.
+5. **Gates.** `run-gates.ps1` on the result, both suites, one foreground call per suite
+   (see [Run the gates](#run-the-gates)). Both always run; the gates are green only
+   when both suites are.
 6. **Review** (`needs-claude-review` only; other tickets skip it). A Claude subagent
    runs the `code-review` skill at `medium` on the ticket branch (the commits since
    `origin/development`) and reports every finding. The level is always `medium`; a
@@ -217,11 +228,25 @@ The Claude worker is kept from `git push` and `gh` writes by its prompt only:
 relabel would already have happened. The Codex sandbox cannot write `.git` or reach the
 network at all.
 
-A dry-run leaves the working copy on the ticket branch with the commit and any review
-fix commits (or the PR branch, for a takeover). The next run's `update-working-copy.ps1` switches back to
-`development`; the local branch stays and the selection skips that ticket, so delete the
-branch by hand to run it again. A failed worker leaves its changes uncommitted, and the
-next update stops until they are cleared by hand. Nothing is deleted automatically.
+**Park.** A dry-run that selected a ticket ends, green or red, with `park-dry-run.ps1`:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pipeline/park-dry-run.ps1 -Issue <number> -Branch <ticket branch>
+```
+
+It commits anything left uncommitted as `Dry-run leftovers (#<issue>)` (on the ticket
+branch, or on a new `dry-run/<number>-<slug>-<stamp>-uncommitted` branch when a failed
+worker left it on `development`), checks out `development` and renames the local ticket
+branch (or the PR branch, for a takeover) to `dry-run/<number>-<slug>-<stamp>`. The
+working copy is then on a clean `development`, the next run can update it, and the
+selection no longer skips the ticket for its local branch. The dry-run's result is
+never pushed: it can be inspected on the `dry-run/` branches the report names
+(`parked`, and a line in `summaryTr`), and they can be deleted by hand when they are no
+longer needed. Nothing is deleted automatically. The last line is `PARK: DONE`,
+`PARK: FAIL` (the working copy is on an unexpected branch, which is left alone, or
+`development` has commits origin does not) or `PARK: ERROR`; a failed park is in the
+report and leaves the working copy for a look. A real run does not park: a red ticket's
+branch and working copy stay as they are, as its issue comment says.
 
 ### Pause between tickets
 

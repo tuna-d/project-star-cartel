@@ -11,6 +11,7 @@ $selectScript = Join-Path $PSScriptRoot '..\select-ticket.ps1'
 $commitScript = Join-Path $PSScriptRoot '..\commit-ticket.ps1'
 $takeoverScript = Join-Path $PSScriptRoot '..\takeover-pr.ps1'
 $commitFixScript = Join-Path $PSScriptRoot '..\commit-fix.ps1'
+$parkScript = Join-Path $PSScriptRoot '..\park-dry-run.ps1'
 
 $script:failures = 0
 function Check([string]$name, [scriptblock]$body) {
@@ -604,6 +605,93 @@ try {
         $run = Invoke-Script $commitFixScript @('-Issue', '42', '-Round', '1', '-ExpectedHead', 'abc', '-Path', $dir)
         Assert-Equal 2 $run.ExitCode 'exit code'
         Assert-True ($run.Output -like '*COMMIT: ERROR*') 'no error verdict'
+    }
+
+    # --- park-dry-run.ps1 (#195) ------------------------------------------------------
+    function Invoke-Park($wc, [string]$branch = $prBranch) {
+        Invoke-Script $parkScript @('-Issue', '42', '-Branch', $branch, '-Path', $wc.Clone)
+    }
+    function Get-ParkedBranches($wc) { ,@(Read-Git $wc.Clone @('for-each-ref', '--format=%(refname:short)', 'refs/heads/dry-run/')) }
+    function Assert-CleanDevelopment($wc) {
+        Assert-Equal 'development' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'branch after parking'
+        Assert-Equal '' ((Read-Git $wc.Clone @('status', '--porcelain=v1', '--untracked-files=all')) -join ' ') 'status after parking'
+        Assert-Equal (Read-Git $wc.Clone @('rev-parse', 'origin/development')) (Read-Git $wc.Clone @('rev-parse', 'development')) 'development moved'
+    }
+
+    Check 'park-dry-run.ps1 commits the leftovers on the ticket branch, renames it to dry-run/ and returns to a clean development' {
+        $wc = New-TicketBranchClone
+        Set-Content -Path (Join-Path $wc.Clone 'Score.cs') -Value 'class Score { int half; }' -Encoding ascii
+        Set-Content -Path (Join-Path $wc.Clone 'Leftover.cs') -Value 'class Leftover {}' -Encoding ascii
+        Set-Content -Path (Join-Path $wc.Clone '.vscode\settings.json') -Value '{"unity": 1}' -Encoding ascii
+        $run = Invoke-Park $wc
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output.TrimEnd() -like '*PARK: DONE') "no DONE verdict:`n$($run.Output)"
+        Assert-CleanDevelopment $wc
+        Assert-Equal '' (Read-Git $wc.Clone @('for-each-ref', 'refs/heads/ticket/')) 'the ticket branch is still there, so the selection would skip #42'
+        $parked = Get-ParkedBranches $wc
+        Assert-Equal 1 $parked.Count "parked branches: $($parked -join ', ')"
+        Assert-True ($parked[0] -match '^dry-run/42-show-the-score-\d{8}-\d{6}$') "parked name: $($parked[0])"
+        Assert-True ($run.Output -like "*PARKED: $($parked[0]) *") "the parked branch is not reported:`n$($run.Output)"
+        Assert-Equal $wc.Head (Read-Git $wc.Clone @('rev-parse', "$($parked[0])~1")) 'the ticket commit is not under the leftovers commit'
+        $files = @(Read-Git $wc.Clone @('show', '--name-only', '--format=', $parked[0]))
+        Assert-Equal 'Leftover.cs Score.cs' (($files | Sort-Object) -join ' ') 'files of the leftovers commit'
+        Assert-True ((Read-Git $wc.Clone @('log', '-1', '--format=%B', $parked[0])) -match '#42') 'the leftovers commit does not reference #42'
+    }
+    Check 'park-dry-run.ps1 renames a clean ticket branch without adding a commit' {
+        $wc = New-TicketBranchClone
+        $run = Invoke-Park $wc
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-CleanDevelopment $wc
+        $parked = Get-ParkedBranches $wc
+        Assert-Equal 1 $parked.Count 'parked branches'
+        Assert-Equal $wc.Head (Read-Git $wc.Clone @('rev-parse', $parked[0])) 'the parked branch tip'
+    }
+    Check 'park-dry-run.ps1 parks the uncommitted work of a failed worker on development' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        Set-Content -Path (Join-Path $wc.Clone 'Half.cs') -Value 'class Half {}' -Encoding ascii
+        $run = Invoke-Park $wc
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-CleanDevelopment $wc
+        $parked = Get-ParkedBranches $wc
+        Assert-Equal 1 $parked.Count 'parked branches'
+        Assert-True ($parked[0] -match '^dry-run/42-show-the-score-\d{8}-\d{6}-uncommitted$') "parked name: $($parked[0])"
+        Assert-Equal 'Half.cs' ((Read-Git $wc.Clone @('show', '--name-only', '--format=', $parked[0])) -join ' ') 'files of the leftovers commit'
+    }
+    Check 'park-dry-run.ps1 has nothing to park on a clean development' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        $run = Invoke-Park $wc
+        Assert-Equal 0 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*PARKED: nothing*') "no 'nothing' line:`n$($run.Output)"
+        Assert-Equal 0 (Get-ParkedBranches $wc).Count 'parked branches'
+    }
+    Check 'park-dry-run.ps1 leaves an unexpected branch alone' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        Read-Git $wc.Clone @('checkout', '-q', '-b', 'ticket/7-other') | Out-Null
+        Set-Content -Path (Join-Path $wc.Clone 'Other.cs') -Value 'class Other {}' -Encoding ascii
+        $run = Invoke-Park $wc
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output.TrimEnd() -like '*PARK: FAIL') "no FAIL verdict:`n$($run.Output)"
+        Assert-Equal 'ticket/7-other' (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'the branch was switched'
+        Assert-True ((Read-Git $wc.Clone @('status', '--porcelain=v1')) -like '*Other.cs*') 'the leftover was touched'
+    }
+    Check 'park-dry-run.ps1 says when development has commits origin does not' {
+        $wc = New-MarkedClone; $script:temp += $wc.Root
+        Set-Content -Path (Join-Path $wc.Clone 'Sneaky.cs') -Value 'class Sneaky {}' -Encoding ascii
+        Read-Git $wc.Clone @('add', '-A') | Out-Null
+        Read-Git $wc.Clone @('commit', '-q', '-m', 'worker commit') | Out-Null
+        $run = Invoke-Park $wc
+        Assert-Equal 1 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-True ($run.Output -like '*origin/development*') "the reason does not say why:`n$($run.Output)"
+    }
+    Check 'park-dry-run.ps1 refuses a branch of another ticket and a folder that is not the working copy' {
+        $wc = New-TicketBranchClone
+        $run = Invoke-Park $wc 'ticket/7-other'
+        Assert-Equal 2 $run.ExitCode "exit code; output:`n$($run.Output)"
+        Assert-Equal $prBranch (Read-Git $wc.Clone @('rev-parse', '--abbrev-ref', 'HEAD')) 'the branch was switched'
+        $dir = New-TempDir; $script:temp += $dir
+        $run = Invoke-Script $parkScript @('-Issue', '42', '-Branch', $prBranch, '-Path', $dir)
+        Assert-Equal 2 $run.ExitCode 'exit code'
+        Assert-True ($run.Output -like '*PARK: ERROR*') 'no error verdict'
     }
 } finally {
     foreach ($dir in $script:temp) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
