@@ -8,6 +8,7 @@ namespace StarCartel.Interaction
         Settings,
         ConfirmMainMenu,
         ConfirmQuit,
+        HowToPlay,
     }
 
     /// <summary>Where a confirmed choice of the pause menu leaves the game for.</summary>
@@ -20,8 +21,8 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// The pause menu over a game: which of its pages shows, and so whether the game is paused. Esc (and the Android back
-    /// button) opens it and closes it again, stepping back from Settings or a confirmation to the menu first; the pause
-    /// button opens it. The menu offers Resume, Settings, Main Menu and Quit, the last two asking for confirmation. The
+    /// button) opens it and closes it again, stepping back from Settings, How to Play or a confirmation to the menu first; the pause
+    /// button opens it. The menu offers Resume, Settings, How to Play, Main Menu and Quit, the last two asking for confirmation. The
     /// game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
     /// </summary>
     public sealed class PauseMenu
@@ -43,6 +44,8 @@ namespace StarCartel.Interaction
         public void Resume() => Page = PausePage.Closed;
 
         public void OpenSettings() => FromMenu(PausePage.Settings);
+
+        public void OpenHowToPlay() => FromMenu(PausePage.HowToPlay);
 
         /// <summary>Asks whether to leave the game for the main menu.</summary>
         public void ChooseMainMenu() => FromMenu(PausePage.ConfirmMainMenu);

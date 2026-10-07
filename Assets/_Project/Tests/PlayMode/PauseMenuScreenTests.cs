@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
@@ -18,6 +19,9 @@ namespace StarCartel.Tests
     {
         private Mouse _mouse;
         private Keyboard _keyboard;
+
+        [TearDown]
+        public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
         public IEnumerator Escape_PausesTheGame_AndClosesThePauseMenuAgain()
@@ -62,6 +66,85 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator HowToPlay_OpensAtPageOne_AndEscapeAndXReturnToThePauseMenu()
+        {
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("HOW TO PLAY");
+
+            Assert.IsTrue(Shows("Goal") && Shows("1 / 22"));
+            Assert.AreEqual(0f, Time.timeScale);
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("2 / 22"));
+            yield return Tap(_keyboard.leftArrowKey);
+            Assert.IsTrue(Shows("1 / 22"));
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.IsFalse(Shows("1 / 22"));
+            Assert.AreEqual(0f, Time.timeScale);
+
+            yield return Click("HOW TO PLAY");
+            yield return Click("Actions");
+            Assert.IsTrue(Shows("11 / 22"));
+            yield return Click("X");
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.AreEqual(0f, Time.timeScale);
+
+            yield return Click("HOW TO PLAY");
+            Assert.IsTrue(Shows("1 / 22"), "Every opening starts at page 1.");
+            yield return Click("X");
+            yield return Tap(_keyboard.escapeKey);
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator HowToPlay_KeepsTheHumanPlayersTurnTimerStill_UntilResuming()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, turnTimer: 60);
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("HOW TO PLAY");
+            var turn = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                .Single(label => label.name == "Turn");
+            var pausedTime = turn.text;
+            StringAssert.Contains(":", pausedTime, "The Turn Timer is displayed.");
+
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreEqual(pausedTime, turn.text, "Reading How to Play costs no time.");
+
+            yield return Click("X");
+            yield return Click("RESUME");
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreNotEqual(pausedTime, turn.text, "The Turn Timer runs again after resuming.");
+        }
+
+        [UnityTest]
+        public IEnumerator HowToPlay_KeepsAIPlayersStill_EvenAfterTheirDelayAndTheSpeedUpKey()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, aiPlayersOnly: true);
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("HOW TO PLAY");
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            var before = log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray();
+
+            yield return Tap(_keyboard.spaceKey);
+            yield return new WaitForSecondsRealtime(3f);
+            CollectionAssert.AreEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+                "No AI move or playback advances while How to Play is open.");
+
+            yield return Click("X");
+            yield return Click("RESUME");
+            yield return Tap(_keyboard.spaceKey);
+            yield return new WaitForSecondsRealtime(3f);
+            CollectionAssert.AreNotEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+                "AI Players continue after resuming.");
+        }
+
+        [UnityTest]
         public IEnumerator TheMainMenu_OpensTheSettingsScreen()
         {
             yield return Open(GameLaunch.MainMenuScene);
@@ -89,6 +172,14 @@ namespace StarCartel.Tests
 
         private static bool Shows(string text) =>
             Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
+
+        private IEnumerator FinishPlayback()
+        {
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var frame = 0; playback.IsPlaying && frame < 120; frame++)
+                yield return Tap(_keyboard.spaceKey);
+            Assert.IsFalse(playback.IsPlaying, "The initial deal has finished before testing the timer or AI wait.");
+        }
 
         private IEnumerator Tap(ButtonControl key)
         {
