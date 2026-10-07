@@ -1,0 +1,162 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace StarCartel.Tests
+{
+    /// <summary>How to Play opened from the main menu, with a simulated mouse and keyboard.</summary>
+    public class HowToPlayScreenTests : PlayModeInputFixture
+    {
+        private Mouse _mouse;
+        private Keyboard _keyboard;
+
+        [UnityTest]
+        public IEnumerator TheMainMenu_HasHowToPlay_BetweenStartGameAndSettings_OpeningAtPageOne()
+        {
+            yield return OpenMainMenu();
+
+            var start = ButtonLabelled("START GAME");
+            var howToPlay = ButtonLabelled("HOW TO PLAY");
+            var settings = ButtonLabelled("SETTINGS");
+            Assert.IsNotNull(howToPlay, "The main menu has a HOW TO PLAY button.");
+            Assert.Less(X(start), X(howToPlay), "HOW TO PLAY comes after START GAME.");
+            Assert.Less(X(howToPlay), X(settings), "HOW TO PLAY comes before SETTINGS.");
+
+            yield return Click("HOW TO PLAY");
+
+            Assert.IsTrue(Shows("Goal"), "How to Play opens at its first page.");
+            Assert.IsTrue(Shows("1 / 22"), "The counter reads page 1 of 22.");
+            foreach (var section in new[] { "Basics", "Paying", "Planets", "Actions", "Tax Levies", "Fine print" })
+                Assert.IsNotNull(ButtonLabelled(section), $"The section list shows {section}.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheNextButton_TheArrowKeys_AndTheSections_TurnThePages()
+        {
+            yield return OpenMainMenu();
+            yield return Click("HOW TO PLAY");
+
+            yield return Click((RectTransform)ButtonNamed("Next").transform);
+            Assert.IsTrue(Shows("2 / 22") && Shows("Your turn"), "Clicking > moves to page 2.");
+
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("3 / 22") && Shows("Three ways to play a card"), "The right arrow key turns to the next page.");
+
+            yield return Tap(_keyboard.leftArrowKey);
+            Assert.IsTrue(Shows("2 / 22"), "The left arrow key turns to the previous page.");
+
+            yield return Click("Actions");
+            Assert.IsTrue(Shows("11 / 22") && Shows("System Invasion"), "Clicking a section opens its first page.");
+
+            yield return Click("Basics");
+            yield return Tap(_keyboard.leftArrowKey);
+            Assert.IsTrue(Shows("1 / 22"), "The first page has no page before it.");
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeAndTheX_CloseHowToPlay_BackToTheMainMenu()
+        {
+            yield return OpenMainMenu();
+            yield return Click("HOW TO PLAY");
+            yield return Click((RectTransform)ButtonNamed("Next").transform);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(Shows("2 / 22"), "Escape closes How to Play.");
+            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+
+            yield return Click("HOW TO PLAY");
+            Assert.IsTrue(Shows("1 / 22"), "How to Play opens at page 1 again.");
+
+            yield return Click((RectTransform)ButtonNamed("Close").transform);
+            Assert.IsFalse(Shows("1 / 22"), "The X closes How to Play.");
+            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCardsOnAPage_CatchNoClicks()
+        {
+            yield return OpenMainMenu();
+            yield return Click("HOW TO PLAY");
+
+            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Where(card => card.isActiveAndEnabled).ToArray();
+            Assert.AreEqual(2, cards.Length, "The Goal page shows two cards.");
+            foreach (var card in cards)
+            {
+                var rect = (RectTransform)card.transform;
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)),
+                }, hits);
+                Assert.IsFalse(hits.Any(hit => hit.gameObject.transform.IsChildOf(card.transform)), $"{card.name} catches no pointer.");
+
+                yield return Click(rect);
+                yield return Click(rect, _mouse.rightButton);
+                Assert.IsTrue(Shows("1 / 22") && Shows("Goal"), $"Clicking {card.name} leaves How to Play as it is.");
+            }
+        }
+
+        private IEnumerator OpenMainMenu()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            // The input module picks up the mouse added after it was enabled.
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            yield return null;
+        }
+
+        private static bool Shows(string text) =>
+            Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
+
+        private static Button ButtonLabelled(string label) =>
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        private static Button ButtonNamed(string name) =>
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).First(b => b.isActiveAndEnabled && b.name == name);
+
+        private static float X(Component button)
+        {
+            var rect = (RectTransform)button.transform;
+            return rect.TransformPoint(rect.rect.center).x;
+        }
+
+        private IEnumerator Tap(ButtonControl key)
+        {
+            Press(key);
+            yield return null;
+            Release(key);
+            yield return null;
+        }
+
+        private IEnumerator Click(string label) => Click((RectTransform)ButtonLabelled(label).transform);
+
+        private IEnumerator Click(RectTransform target, ButtonControl button = null)
+        {
+            button = button ?? _mouse.leftButton;
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
+            yield return null;
+            Press(button);
+            yield return null;
+            Release(button);
+            yield return null;
+            yield return null;
+        }
+    }
+}

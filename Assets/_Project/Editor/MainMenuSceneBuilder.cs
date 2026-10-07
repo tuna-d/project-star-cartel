@@ -7,7 +7,8 @@ namespace StarCartel.EditorTools
 {
     /// <summary>
     /// Builds the MainMenu scene: Star Cartel → Build Main Menu Scene. The menu itself is built in code by its
-    /// <see cref="MainMenuScreen"/>; re-running overwrites the scene. Also puts MainMenu and Game in the build, MainMenu first.
+    /// <see cref="MainMenuScreen"/>, which also draws the cards of How to Play with the card prefab and visuals built by
+    /// Star Cartel → Cards; re-running overwrites the scene. Also puts MainMenu and Game in the build, MainMenu first.
     /// </summary>
     public static class MainMenuSceneBuilder
     {
@@ -28,6 +29,8 @@ namespace StarCartel.EditorTools
             m.FindProperty("bodyFont").objectReferenceValue = CardPrefabBuilder.Font("Rajdhani-Medium");
             m.FindProperty("boldFont").objectReferenceValue = CardPrefabBuilder.Font("Rajdhani-Bold");
             m.FindProperty("roundedSprite").objectReferenceValue = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+            m.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
+            m.FindProperty("library").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
             m.FindProperty("root").objectReferenceValue = root;
             m.ApplyModifiedPropertiesWithoutUndo();
 

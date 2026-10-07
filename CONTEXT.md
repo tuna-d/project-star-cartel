@@ -204,6 +204,10 @@ _Avoid_: Auto-arrange, sort button
 The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
+**How to Play**:
+The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Six sections (Basics, Paying, Planets, Actions, Tax Levies, Fine print) of 22 short pages, each with a title, the cards it talks about and a few points, turned one page at a time with the previous and next buttons or the arrow keys and counted (`3 / 22`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
+_Avoid_: Tutorial (kept for a possible played tutorial), rulebook, help
+
 ## Hot-seat play
 
 **Handoff Screen**:
