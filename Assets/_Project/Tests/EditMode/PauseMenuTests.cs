@@ -10,6 +10,22 @@ namespace StarCartel.Tests
     public class PauseMenuTests
     {
         [Test]
+        public void HowToPlay_FromAnEnlargedCard_PausesAndBackReturnsStraightToTheGame()
+        {
+            var menu = new PauseMenu();
+            menu.OpenHowToPlayFromCard();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+            menu.Back();
+            Assert.AreEqual(PausePage.Closed, menu.Page);
+            Assert.IsFalse(menu.IsPaused);
+
+            menu.Open();
+            menu.OpenHowToPlay();
+            menu.Back();
+            Assert.AreEqual(PausePage.Menu, menu.Page, "A later opening from the menu returns to the menu.");
+        }
+        [Test]
         public void AtFirst_TheGameIsNotPaused()
         {
             var menu = new PauseMenu();

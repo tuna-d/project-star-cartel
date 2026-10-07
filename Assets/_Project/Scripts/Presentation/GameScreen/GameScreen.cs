@@ -126,6 +126,11 @@ namespace StarCartel.Presentation
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
+            FindFirstObjectByType<CardZoom>().HowItWorksChosen += card =>
+            {
+                Act(_session.Cancel);
+                pauseScreen.OpenHowToPlay(card);
+            };
             _pointerClick = FindFirstObjectByType<InputSystemUIInputModule>().leftClick.action;
             _pointerClick.performed += OnPointerClickChanged;
             Show();

@@ -15,6 +15,61 @@ namespace StarCartel.Tests
     {
         private static readonly IReadOnlyList<CardDefinition> Deck = DeckFactory.CreateDeck();
 
+        [TestCase(CardKind.Planet, null, 6)]
+        [TestCase(CardKind.DualPlanet, null, 7)]
+        [TestCase(CardKind.RoguePlanet, null, 8)]
+        [TestCase(CardKind.Action, ActionType.SpaceStation, 10)]
+        [TestCase(CardKind.Action, ActionType.OrbitalColony, 10)]
+        [TestCase(CardKind.Action, ActionType.SystemInvasion, 11)]
+        [TestCase(CardKind.Action, ActionType.SpySatellite, 12)]
+        [TestCase(CardKind.Action, ActionType.PlanetSwap, 13)]
+        [TestCase(CardKind.Action, ActionType.Bounty, 14)]
+        [TestCase(CardKind.Action, ActionType.GalacticGala, 15)]
+        [TestCase(CardKind.Action, ActionType.WarpJump, 16)]
+        [TestCase(CardKind.Action, ActionType.RaiseShields, 17)]
+        [TestCase(CardKind.Action, ActionType.DoubleTax, 18)]
+        [TestCase(CardKind.RegionalTaxLevy, null, 19)]
+        [TestCase(CardKind.UniversalTaxLevy, null, 20)]
+        public void EachCardKindAndAction_OpensItsPage(CardKind kind, ActionType? action, int page)
+        {
+            var model = new HowToPlay();
+            var cards = Deck.Where(card => card.Kind == kind && card.ActionType == action).ToArray();
+            Assert.IsNotEmpty(cards);
+            foreach (var card in cards)
+            {
+                model.GoTo(card);
+                Assert.AreEqual(page, model.PageNumber, card.Id);
+            }
+            model.GoTo(new CardDefinition("another-id", kind, 0, actionType: action));
+            Assert.AreEqual(page, model.PageNumber, "The lookup does not depend on card id.");
+        }
+
+        [Test]
+        public void EveryPlayableCard_OpensExactlyOneExplanation()
+        {
+            var model = new HowToPlay();
+            Assert.AreEqual(106, Deck.Count);
+            foreach (var card in Deck)
+            {
+                Assert.DoesNotThrow(() => model.GoTo(card), card.Id);
+                Assert.Contains(model.Page, model.Pages.ToArray());
+            }
+        }
+
+        [Test]
+        public void MoneyCards_OpenTheirExplanation_RegardlessOfIdOrValue()
+        {
+            var model = new HowToPlay();
+            foreach (var card in Deck.Where(card => card.Kind == CardKind.Money))
+            {
+                model.GoTo(card);
+                Assert.AreEqual(5, model.PageNumber);
+                Assert.AreEqual("Money cards", model.Page.Title);
+            }
+            model.GoTo(new CardDefinition("another-id", CardKind.Money, 2));
+            Assert.AreEqual(5, model.PageNumber);
+        }
+
         [Test]
         public void ItHasTheSixSections_InOrder()
         {

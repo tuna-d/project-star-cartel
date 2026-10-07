@@ -145,6 +145,39 @@ namespace StarCartel.Interaction
         /// <summary>Back to the first page, as How to Play opens.</summary>
         public void Restart() => _index = 0;
 
+        /// <summary>Opens the page explaining a card, by kind and action type rather than id.</summary>
+        public void GoTo(CardDefinition card) => _index = PageFor(card) - 1;
+
+        private static int PageFor(CardDefinition card)
+        {
+            if (card == null) throw new ArgumentNullException(nameof(card));
+            switch (card.Kind)
+            {
+                case CardKind.Money: return 5;
+                case CardKind.Planet: return 6;
+                case CardKind.DualPlanet: return 7;
+                case CardKind.RoguePlanet: return 8;
+                case CardKind.RegionalTaxLevy: return 19;
+                case CardKind.UniversalTaxLevy: return 20;
+                case CardKind.Action:
+                    switch (card.ActionType)
+                    {
+                        case ActionType.SpaceStation:
+                        case ActionType.OrbitalColony: return 10;
+                        case ActionType.SystemInvasion: return 11;
+                        case ActionType.SpySatellite: return 12;
+                        case ActionType.PlanetSwap: return 13;
+                        case ActionType.Bounty: return 14;
+                        case ActionType.GalacticGala: return 15;
+                        case ActionType.WarpJump: return 16;
+                        case ActionType.RaiseShields: return 17;
+                        case ActionType.DoubleTax: return 18;
+                        default: throw new ArgumentException("The action has no How to Play page.", nameof(card));
+                    }
+                default: throw new ArgumentException("The card has no How to Play page.", nameof(card));
+            }
+        }
+
         public static string SectionName(HowToPlaySection section)
         {
             switch (section)

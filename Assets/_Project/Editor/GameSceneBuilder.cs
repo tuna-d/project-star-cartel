@@ -110,6 +110,8 @@ namespace StarCartel.EditorTools
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
+            z.FindProperty("headingFont").objectReferenceValue = heading;
+            z.FindProperty("roundedSprite").objectReferenceValue = rounded;
             z.ApplyModifiedPropertiesWithoutUndo();
 
             var renderer = canvasObject.AddComponent<ScreenRenderer>();

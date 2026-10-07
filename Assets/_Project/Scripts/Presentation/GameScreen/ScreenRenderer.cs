@@ -1326,6 +1326,7 @@ namespace StarCartel.Presentation
             var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
 
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
+            _playControls.Add(enlarged);
             enlarged.SetAsFirstSibling();
             Ui.Place(enlarged, left, Mathf.Max(8f, bottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
             enlarged.localScale = new Vector3(SelectedCardScale, SelectedCardScale, 1f);
