@@ -71,6 +71,55 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void HowToPlay_OpensFromTheMenu_AndBackReturnsToItBeforeResuming()
+        {
+            var menu = new PauseMenu();
+            menu.Open();
+
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+
+            menu.Back();
+            Assert.AreEqual(PausePage.Menu, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+
+            menu.Back();
+            Assert.IsFalse(menu.IsPaused);
+        }
+
+        [Test]
+        public void HowToPlay_DoesNothing_WhileClosedOrOnAnotherPage()
+        {
+            var menu = new PauseMenu();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.Closed, menu.Page);
+
+            menu.Open();
+            menu.OpenSettings();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.Settings, menu.Page);
+
+            menu.Back();
+            menu.ChooseMainMenu();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.ConfirmMainMenu, menu.Page);
+
+            menu.Back();
+            menu.ChooseQuit();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.ConfirmQuit, menu.Page);
+
+            menu.Back();
+            menu.OpenHowToPlay();
+            menu.OpenSettings();
+            menu.ChooseMainMenu();
+            menu.ChooseQuit();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
+        }
+
+        [Test]
         public void MainMenu_AsksForConfirmation_BeforeLeaving()
         {
             var menu = new PauseMenu();

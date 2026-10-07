@@ -151,6 +151,8 @@ namespace StarCartel.EditorTools
             ps.FindProperty("bodyFont").objectReferenceValue = body;
             ps.FindProperty("boldFont").objectReferenceValue = bold;
             ps.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            ps.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
+            ps.FindProperty("library").objectReferenceValue = library;
             ps.FindProperty("area").objectReferenceValue = pauseArea;
             ps.ApplyModifiedPropertiesWithoutUndo();
 
