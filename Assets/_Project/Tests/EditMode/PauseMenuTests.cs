@@ -10,6 +10,22 @@ namespace StarCartel.Tests
     public class PauseMenuTests
     {
         [Test]
+        public void HowToPlay_FromAnEnlargedCard_PausesAndBackReturnsStraightToTheGame()
+        {
+            var menu = new PauseMenu();
+            menu.OpenHowToPlayFromCard();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+            menu.Back();
+            Assert.AreEqual(PausePage.Closed, menu.Page);
+            Assert.IsFalse(menu.IsPaused);
+
+            menu.Open();
+            menu.OpenHowToPlay();
+            menu.Back();
+            Assert.AreEqual(PausePage.Menu, menu.Page, "A later opening from the menu returns to the menu.");
+        }
+        [Test]
         public void AtFirst_TheGameIsNotPaused()
         {
             var menu = new PauseMenu();
@@ -68,6 +84,55 @@ namespace StarCartel.Tests
 
             menu.Back();
             Assert.AreEqual(PausePage.Menu, menu.Page);
+        }
+
+        [Test]
+        public void HowToPlay_OpensFromTheMenu_AndBackReturnsToItBeforeResuming()
+        {
+            var menu = new PauseMenu();
+            menu.Open();
+
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+
+            menu.Back();
+            Assert.AreEqual(PausePage.Menu, menu.Page);
+            Assert.IsTrue(menu.IsPaused);
+
+            menu.Back();
+            Assert.IsFalse(menu.IsPaused);
+        }
+
+        [Test]
+        public void HowToPlay_DoesNothing_WhileClosedOrOnAnotherPage()
+        {
+            var menu = new PauseMenu();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.Closed, menu.Page);
+
+            menu.Open();
+            menu.OpenSettings();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.Settings, menu.Page);
+
+            menu.Back();
+            menu.ChooseMainMenu();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.ConfirmMainMenu, menu.Page);
+
+            menu.Back();
+            menu.ChooseQuit();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.ConfirmQuit, menu.Page);
+
+            menu.Back();
+            menu.OpenHowToPlay();
+            menu.OpenSettings();
+            menu.ChooseMainMenu();
+            menu.ChooseQuit();
+            menu.OpenHowToPlay();
+            Assert.AreEqual(PausePage.HowToPlay, menu.Page);
         }
 
         [Test]

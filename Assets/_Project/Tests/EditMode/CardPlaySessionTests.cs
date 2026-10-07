@@ -40,6 +40,21 @@ namespace StarCartel.Tests
             session.Screen.View.UnassignedRoguePlanets[session.Screen.Viewer].Single().InstanceId;
 
         [Test]
+        public void PlaysLeft_CountsDownToZeroAsHandCardsArePlayed()
+        {
+            var session = SessionWhereP0Holds(Money3, Money3, Money3);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+            for (var left = 2; left >= 0; left--)
+            {
+                session.ClickCard(IdOf(session, Money3));
+                Choose(session, "Put in Vault (3 Cr)");
+                session.PlaybackFinished();
+
+                Assert.AreEqual(left, session.Screen.View.PlaysLeft);
+            }
+        }
+
+        [Test]
         public void SelectingACard_OpensAMenuOfItsPlays()
         {
             var session = SessionWhereP0Holds(Money3);
@@ -390,7 +405,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APlanetsMenu_OffersToPlaceItWithTheUnassignedRoguePlanets()
+        public void APlanetsMenu_OffersToPlaceItOnAnUnassignedRoguePlanet()
         {
             var game = GameWhereP0Holds(Rogue, Orion);
             var rogue = InHand(game, P0, Rogue).InstanceId;
@@ -399,13 +414,13 @@ namespace StarCartel.Tests
             var orion = IdOf(session, Orion);
             session.SelectCard(orion);
 
-            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion with Unassigned Rogue Planets" }, session.Screen.PlayOptions.Select(o => o.Label));
-            Choose(session, "Place in Orion with Unassigned Rogue Planets");
+            CollectionAssert.AreEqual(new[] { "Place in Orion", "Place in Orion on an Unassigned Rogue Planet" }, session.Screen.PlayOptions.Select(o => o.Label));
+            Choose(session, "Place in Orion on an Unassigned Rogue Planet");
 
             var group = session.Screen.View.Tables[P0].Single();
             CollectionAssert.AreEqual(new[] { orion, rogue }, group.Cards.Select(c => c.InstanceId));
             CollectionAssert.IsEmpty(session.Screen.View.UnassignedRoguePlanets[P0]);
-            Assert.AreEqual(rogue, session.Screen.EventsToPlay.OfType<RoguePlanetsAssigned>().Single().Cards.Single().InstanceId);
+            Assert.AreEqual(rogue, session.Screen.EventsToPlay.OfType<RoguePlanetAssigned>().Single().Card.InstanceId);
         }
 
         [Test]

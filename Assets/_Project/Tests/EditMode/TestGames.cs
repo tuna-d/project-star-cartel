@@ -27,6 +27,7 @@ namespace StarCartel.Tests
         public static readonly CardDefinition Phoenix = new CardDefinition("planet.phoenix", CardKind.Planet, 2, new[] { StarSystemId.Phoenix });
         public static readonly CardDefinition Orion = new CardDefinition("planet.orion", CardKind.Planet, 2, new[] { StarSystemId.Orion });
         public static readonly CardDefinition PhoenixOrion = new CardDefinition("dual.phoenix-orion", CardKind.DualPlanet, 2, new[] { StarSystemId.Phoenix, StarSystemId.Orion });
+        public static readonly CardDefinition DracoAndromeda = new CardDefinition("dual.draco-andromeda", CardKind.DualPlanet, 4, new[] { StarSystemId.Draco, StarSystemId.Andromeda });
         public static readonly CardDefinition CygnusLyra = new CardDefinition("dual.cygnus-lyra", CardKind.DualPlanet, 1, new[] { StarSystemId.Cygnus, StarSystemId.Lyra });
         public static readonly CardDefinition Rogue = new CardDefinition("rogue.planet", CardKind.RoguePlanet, 0);
         public static readonly CardDefinition Regional = new CardDefinition("tax.regional.draco-andromeda", CardKind.RegionalTaxLevy, 1, new[] { StarSystemId.Draco, StarSystemId.Andromeda });
@@ -108,41 +109,6 @@ namespace StarCartel.Tests
             var firstDraw = CoreInfo.StartingHandSize * playerCount + CoreInfo.CardsDrawnPerTurn * player;
             var secondDraw = firstDraw + CoreInfo.CardsDrawnPerTurn * playerCount;
             return dealt.Concat(new[] { firstDraw, firstDraw + 1, secondDraw, secondDraw + 1 }).ToArray();
-        }
-
-        /// <summary>
-        /// A two-player game in which P0 has just stolen <paramref name="dual"/>, a Cygnus/Lyra Dual Planet P1 placed in
-        /// Cygnus, with a Spy Satellite: a <see cref="PlacementDecision"/> for it is pending.
-        /// </summary>
-        public static Game GameWhereP0MustPlaceAStolenDualPlanet(out Card dual)
-        {
-            var game = GameWhere(new[] { SpySatellite }, new[] { CygnusLyra });
-            GameAssert.Accepted(game, new EndTurn(P0));
-            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, CygnusLyra).InstanceId, StarSystemId.Cygnus));
-            GameAssert.Accepted(game, new EndTurn(P1));
-            dual = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
-            GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, dual.InstanceId));
-            return game;
-        }
-
-        /// <summary>
-        /// A two-player game made by <paramref name="gameWhere"/> (<see cref="GameWhere(CardDefinition[][])"/> or
-        /// <see cref="FullDeckGameWhere"/>) in which P0 has swapped <paramref name="given"/>, their Phoenix-Orion Dual
-        /// Planet in Phoenix, for <paramref name="taken"/>, P1's Cygnus-Lyra Dual Planet in Cygnus: P0 is asked to place
-        /// the one they received, and P1's waits for them.
-        /// </summary>
-        public static Game GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(Func<CardDefinition[][], Game> gameWhere,
-            out Card given, out Card taken)
-        {
-            var game = gameWhere(new[] { new[] { PlanetSwap, PhoenixOrion }, new[] { CygnusLyra } });
-            given = InHand(game, P0, PhoenixOrion);
-            GameAssert.Accepted(game, new PlacePlanet(P0, given.InstanceId, StarSystemId.Phoenix));
-            GameAssert.Accepted(game, new EndTurn(P0));
-            taken = InHand(game, P1, CygnusLyra);
-            GameAssert.Accepted(game, new PlacePlanet(P1, taken.InstanceId, StarSystemId.Cygnus));
-            GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId, given.InstanceId, taken.InstanceId));
-            return game;
         }
 
         /// <summary>A two-player game P0 has won on their second turn with Complete Systems of Lyra, Phoenix and Draco.</summary>

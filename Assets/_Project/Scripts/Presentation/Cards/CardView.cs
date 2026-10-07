@@ -30,6 +30,9 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text ruleText;
         [SerializeField] private RectTransform taxTables;
         [SerializeField] private TMP_Text categoryLabel;
+        [SerializeField] private TMP_Text crystalHeading;
+        [SerializeField] private Image crystalEmblem;
+        [SerializeField] private TMP_Text crystalValue;
 
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
@@ -37,6 +40,9 @@ namespace StarCartel.Presentation
 
         [Header("Zoomed")]
         [SerializeField] private bool zoomed;
+
+        private CardVisual _visual;
+        private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
 
@@ -50,6 +56,7 @@ namespace StarCartel.Presentation
         public void Show(CardDefinition definition, CardVisual visual, CardPlacement placement = default)
         {
             Definition = definition;
+            _visual = visual;
             Placement = placement;
             var defaults = CardVisualDefaults.For(definition);
             var look = CardFace.For(definition, visual != null && visual.HasCurrentLayout ? visual.Colours : defaults.Colours, placement);
@@ -57,8 +64,17 @@ namespace StarCartel.Presentation
             frame.color = look.FrameColour;
             face.color = look.FaceColour;
             innerFrame.SetActive(look.InnerFrame);
-            ShowStrip(bands, look.TopBand);
+            ShowStrip(bands, look.TopBand, look.HasRogueStripe);
             ShowStrip(ribbon, look.Ribbon);
+
+            var isCrystal = look.Layout == CardLayout.Money;
+            displayName.gameObject.SetActive(!isCrystal);
+            body.gameObject.SetActive(!isCrystal);
+            categoryLabel.gameObject.SetActive(!isCrystal);
+            crystalHeading.gameObject.SetActive(isCrystal);
+            ShowIcon(crystalEmblem, isCrystal && visual != null ? visual.Icon : null, CardPalette.ValueColour(definition.CashValue));
+            crystalValue.text = definition.CashValue.ToString();
+            crystalValue.color = CardPalette.ValueColour(definition.CashValue);
 
             cashBadge.SetActive(definition.CashValue > 0);
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
@@ -83,11 +99,23 @@ namespace StarCartel.Presentation
             // The zoomed card gives its room to the full rule text, so its icons are smaller.
             var iconSize = look.LargeIcon ? (zoomed ? 50f : 84f) : (zoomed ? 40f : 64f);
             icon.GetComponent<LayoutElement>().preferredHeight = iconSize * scale;
+            _iconHeight = iconSize * scale;
+            UpdateIconDetail();
 
             // Leave room for the ribbon and its badge at the bottom.
             body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? 70f : 34f) * scale);
 
             ShowTaxTables(look.TaxTables);
+        }
+
+        private void LateUpdate() => UpdateIconDetail();
+
+        private void UpdateIconDetail()
+        {
+            if (_visual == null || _visual.SmallIcon == null) return;
+            // The game uses screen-space uGUI; lossyScale includes the Canvas scale and the card's current scale.
+            var sprite = _visual.IconForSize(_iconHeight * Mathf.Abs(icon.transform.lossyScale.y));
+            if (icon.sprite != sprite) icon.sprite = sprite;
         }
 
         private static void ShowIcon(Image image, Sprite sprite, Color colour)
@@ -97,7 +125,7 @@ namespace StarCartel.Presentation
             image.gameObject.SetActive(sprite != null);
         }
 
-        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours)
+        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false)
         {
             Clear(strip);
             strip.gameObject.SetActive(colours.Count > 0);
@@ -109,6 +137,13 @@ namespace StarCartel.Presentation
                 image.color = colour;
                 image.raycastTarget = false;
                 band.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            }
+            if (rogueStripe)
+            {
+                var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand), typeof(LayoutElement));
+                rainbow.transform.SetParent(strip, false);
+                rainbow.GetComponent<RainbowBand>().raycastTarget = false;
+                rainbow.GetComponent<LayoutElement>().flexibleWidth = 1f;
             }
         }
 

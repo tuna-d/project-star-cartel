@@ -163,7 +163,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Draco, levied.System);
             Assert.AreEqual(3, levied.Amount);
             Assert.IsEmpty(levied.DoubleTaxes);
-            Assert.AreEqual(P1, ((ShieldDecision)screen.View.PendingDecision).Action.Target);
+            // Player 2 holds no Raise Shields, so the levy is let through for them at once.
+            Assert.AreEqual(P1, screen.EventsToPlay.OfType<ActionAccepted>().First().Action.Target);
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
         }
 
@@ -176,9 +177,9 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var shield = (ShieldDecision)session.Screen.View.PendingDecision;
-            Assert.AreEqual(P2, shield.Action.Target);
-            Assert.AreEqual(3, shield.Action.Amount);
+            var action = session.Screen.EventsToPlay.OfType<ActionAccepted>().Single().Action;
+            Assert.AreEqual(P2, action.Target);
+            Assert.AreEqual(3, action.Amount);
         }
 
         // --- Double Tax ---
@@ -295,12 +296,10 @@ namespace StarCartel.Tests
             Play(session, Regional, "Charge every opponent Tax");
             session.ClickCard(IdOf(session, DoubleTax));
             session.Confirm();
-            session.PlaybackFinished();
-            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
 
-            session.AcceptAction();
             session.PlaybackFinished();
 
+            // Player 2 holds no Raise Shields, so the payment opens straight after the levy plays.
             var screen = session.Screen;
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
@@ -314,8 +313,6 @@ namespace StarCartel.Tests
             Play(session, Regional, "Charge every opponent Tax");
             session.Confirm();
             session.PlaybackFinished();
-            session.AcceptAction();
-            session.PlaybackFinished();
             Assert.AreEqual(P1, session.Screen.Viewer);
             Assert.AreEqual("Pay Player 1 3 Cr (0 Cr chosen)", session.Screen.PanelText);
 
@@ -325,7 +322,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(P2, screen.Viewer);
-            Assert.AreEqual("Player 1 played Regional Tax Levy on you: 3 Cr", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 3 Cr (0 Cr chosen)", screen.PanelText);
             Assert.AreEqual(3, screen.View.VaultValue(P0));
         }
     }

@@ -82,6 +82,7 @@ crashlytics-build.properties
 
 # TestRunner generated files
 InitTestScene*.unity*
+/TestResults*.xml
 
 # Addressables default ignores, before user customizations
 /ServerData
@@ -113,3 +114,5 @@ InitTestScene*.unity*
 /[Bb]uilds/
 .DS_Store
 Thumbs.db
+# Claude Code per-machine permissions
+/.claude/settings.local.json

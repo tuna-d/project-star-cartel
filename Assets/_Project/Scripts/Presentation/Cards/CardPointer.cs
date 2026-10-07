@@ -2,13 +2,13 @@ using System;
 using StarCartel.GameCore;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Forwards a click or tap on a drawn card: reports it when clicking the card does something now, and otherwise shows
-    /// the card enlarged in the <see cref="CardZoom"/>. Holding the card down (a long press), or a right click, always
-    /// shows it enlarged, so a card whose click does something can still be read on a touch screen. Hovering does
+    /// Forwards a click or tap on a drawn card when it has a click action. A touch long press or a right click
+    /// shows it enlarged in the <see cref="CardZoom"/>. Holding a mouse button never enlarges it. Hovering does
     /// nothing. The pointer comes from the Input System's UI actions (Point, Click, RightClick) through the scene's
     /// InputSystemUIInputModule, so mouse and touch work alike. Decides nothing about what a click means. Works on a
     /// <see cref="CardView"/> or on any drawing of a card that catches the pointer, such as an opponent panel's small card.
@@ -30,8 +30,10 @@ namespace StarCartel.Presentation
         /// <summary>Whether the press that ends with the next click was a long press, which shows the card enlarged instead.</summary>
         private bool _longPressed;
 
+        private PointerEventData _press;
+
         /// <summary>Forwards clicks on the <see cref="CardView"/> beside this component, enlarging the card it shows.</summary>
-        /// <param name="clicked">Called on a left click or tap, or null when clicking the card only enlarges it.</param>
+        /// <param name="clicked">Called on a left click or tap, or null when clicking does nothing.</param>
         public void Init(CardZoom zoom, Action clicked)
         {
             var card = GetComponent<CardView>();
@@ -39,7 +41,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Forwards clicks on a drawing of <paramref name="definition"/> lying at <paramref name="placement"/>.</summary>
-        /// <param name="clicked">Called on a left click or tap, or null when clicking the card only enlarges it.</param>
+        /// <param name="clicked">Called on a left click or tap, or null when clicking does nothing.</param>
         public void Init(CardZoom zoom, Action clicked, CardDefinition definition, CardPlacement placement)
         {
             _definition = definition;
@@ -51,21 +53,44 @@ namespace StarCartel.Presentation
         public void OnPointerDown(PointerEventData eventData)
         {
             _longPressed = false;
-            _pressedAt = eventData.button == PointerEventData.InputButton.Left ? Time.unscaledTime : (float?)null;
+            _press = eventData;
+            _pressedAt = eventData.button == PointerEventData.InputButton.Left
+                && eventData is ExtendedPointerEventData { pointerType: UIPointerType.Touch }
+                ? Time.unscaledTime : (float?)null;
         }
 
-        public void OnPointerUp(PointerEventData eventData) => _pressedAt = null;
+        public void OnPointerUp(PointerEventData eventData) => CancelPress();
 
         /// <summary>The press became a drag: it neither shows the card enlarged nor clicks it.</summary>
-        public void CancelPress() => _pressedAt = null;
+        public void CancelPress()
+        {
+            _pressedAt = null;
+            _press = null;
+        }
 
         /// <summary>A finger or pointer sliding off the card stops the long press.</summary>
-        public void OnPointerExit(PointerEventData eventData) => _pressedAt = null;
+        public void OnPointerExit(PointerEventData eventData) => CancelPress();
+
+        private void OnDisable()
+        {
+            CancelPress();
+            _longPressed = false;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            CancelPress();
+            _longPressed = false;
+        }
 
         private void Update()
         {
+            // The pointer may still be inside the card after crossing the drag threshold.
+            if (_press != null && (_press.dragging || (_press.position - _press.pressPosition).sqrMagnitude
+                >= EventSystem.current.pixelDragThreshold * EventSystem.current.pixelDragThreshold))
+                CancelPress();
             if (_pressedAt == null || Time.unscaledTime < _pressedAt.Value + LongPress) return;
-            _pressedAt = null;
+            CancelPress();
             _longPressed = true;
             if (_zoom != null) _zoom.Open(_definition, _placement);
         }
@@ -81,7 +106,7 @@ namespace StarCartel.Presentation
             }
             var left = eventData.button == PointerEventData.InputButton.Left;
             if (left && _clicked != null) _clicked();
-            else if ((left || eventData.button == PointerEventData.InputButton.Right) && _zoom != null) _zoom.Open(_definition, _placement);
+            else if (eventData.button == PointerEventData.InputButton.Right && _zoom != null) _zoom.Open(_definition, _placement);
         }
     }
 }

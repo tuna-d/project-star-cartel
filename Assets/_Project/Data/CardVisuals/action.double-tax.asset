@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: action.double-tax
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.double-tax
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Double Tax
-  themeColour: {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  themeColour: {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   topBand:
-  - {r: 0.9411765, g: 0.2784314, b: 0.3529412, a: 1}
+  - {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   ribbon: []
   ruleText: Play with a Tax Levy to double it.
   fullRuleText: Play together with a Tax Levy to double the Tax it charges; two Double
     Taxes quadruple it. Can't be played on its own. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: edc49f71a0c127142805993161fc1555, type: 3}
+  smallIcon: {fileID: 0}

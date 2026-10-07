@@ -1,3 +1,4 @@
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEditor;
@@ -23,10 +24,13 @@ namespace StarCartel.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            var library = CardVisualGenerator.Generate(CardVisualGenerator.VisualsFolder, CardVisualGenerator.LibraryPath, CardVisualGenerator.IconFolder);
+            CardVisualGenerator.Generate(CardVisualGenerator.VisualsFolder, CardVisualGenerator.LibraryPath, CardVisualGenerator.IconFolder);
             CardPrefabBuilder.BuildAll();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Loaded only now: the new scene unloads the assets nothing open holds, so a library kept from before it
+            // would be saved as a missing reference and every card would show without its icon.
+            var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
 
             var canvasObject = UiSceneSetup.CreateUiScene();
             var canvas = canvasObject.transform;
@@ -41,19 +45,17 @@ namespace StarCartel.EditorTools
             var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
 
             var middle = TopStretch(Ui.Panel("Middle", canvas, CardPalette.Surface, rounded).rectTransform, Margin, 238f, Margin, 96f);
-            // The pause button opens the middle panel's row, the piles beside it.
+            // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(middle, rounded);
-            var piles = Ui.Text("Piles", middle, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Left);
-            Ui.Place(piles.rectTransform, 88f, 16f, 144f, 64f);
-            // The turn title and the plays pips share the top row up to the notifications; the title shrinks for a long
-            // name and the pips follow it. The prompt has the row below to itself.
+            // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
+            // it. The prompt has the row below to itself.
             var turn = Ui.Text("Turn", middle, heading, 28f, CardPalette.Accent, TextAlignmentOptions.Left);
             turn.fontStyle = FontStyles.UpperCase;
             turn.enableAutoSizing = true;
             turn.fontSizeMin = 16f;
             turn.fontSizeMax = 28f;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            Ui.Place(turn.rectTransform, 240f, 12f, 450f, 40f);
+            Ui.Place(turn.rectTransform, 88f, 12f, 602f, 40f);
             var plays = Ui.Rect("Plays", turn.rectTransform);
             plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
             plays.pivot = new Vector2(0f, 0.5f);
@@ -64,14 +66,26 @@ namespace StarCartel.EditorTools
             prompt.fontSizeMin = 16f;
             prompt.fontSizeMax = 22f;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            TopStretch(prompt.rectTransform, 240f, 54f, 300f, 30f);
+            TopStretch(prompt.rectTransform, 88f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, 18f, CardPalette.Action, TextAlignmentOptions.Right);
             TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
-            var strip = BuildNotificationStrip(middle, body, bold);
             var endTurn = EndTurnButton(middle, heading, rounded);
 
+            // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
+            var piles = Ui.Rect("Piles", canvas);
+            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0f, 1f);
+            piles.anchoredPosition = new Vector2(Margin, -346f);
+            piles.sizeDelta = new Vector2(400f, 312f);
+            var drawLabel = Ui.Text("Draw count", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center);
+            Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
+            var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
+            var discardLabel = Ui.Text("Discard label", piles, body, 20f, CardPalette.TextMuted, TextAlignmentOptions.Center, "DISCARD");
+            Ui.Place(discardLabel.rectTransform, 110f, 0f, 280f, 28f);
+            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 110f, 32f, 280f, 280f);
+            var moveLog = BuildMoveLog(canvas, body, bold, rounded);
+
             // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", canvas), Margin, 346f, Margin + VaultWidth + 16f, 360f);
+            var table = TopStretch(Ui.Rect("Table", canvas), 440f, 486f, Margin + VaultWidth + 16f, 264f);
             var vault = Ui.Rect("Vault", canvas);
             vault.anchorMin = new Vector2(1f, 0f);
             vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
@@ -82,8 +96,9 @@ namespace StarCartel.EditorTools
             hand.anchorMin = new Vector2(0f, 0f);
             hand.anchorMax = new Vector2(1f, 0f);
             hand.pivot = new Vector2(0.5f, 0f);
-            hand.offsetMin = new Vector2(Margin, 12f);
-            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 12f + 330f);
+            // Tall enough for a full-size card under the hand's label (36 + 280), which ends just above the Table.
+            hand.offsetMin = new Vector2(Margin, 6f);
+            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 6f + 316f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
@@ -95,6 +110,8 @@ namespace StarCartel.EditorTools
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
+            z.FindProperty("headingFont").objectReferenceValue = heading;
+            z.FindProperty("roundedSprite").objectReferenceValue = rounded;
             z.ApplyModifiedPropertiesWithoutUndo();
 
             var renderer = canvasObject.AddComponent<ScreenRenderer>();
@@ -111,7 +128,10 @@ namespace StarCartel.EditorTools
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
-            r.FindProperty("pilesText").objectReferenceValue = piles;
+            r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
+            r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
+            r.FindProperty("drawPileText").objectReferenceValue = drawLabel;
+            r.FindProperty("moveLogView").objectReferenceValue = moveLog;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
             r.FindProperty("endTurnButton").objectReferenceValue = endTurn;
@@ -123,7 +143,7 @@ namespace StarCartel.EditorTools
             var player = canvasObject.AddComponent<EventPlayer>();
             var p = new SerializedObject(player);
             p.FindProperty("screenRenderer").objectReferenceValue = renderer;
-            p.FindProperty("strip").objectReferenceValue = strip;
+            p.FindProperty("moveLog").objectReferenceValue = moveLog;
             p.FindProperty("flightLayer").objectReferenceValue = flights;
             p.ApplyModifiedPropertiesWithoutUndo();
 
@@ -133,6 +153,8 @@ namespace StarCartel.EditorTools
             ps.FindProperty("bodyFont").objectReferenceValue = body;
             ps.FindProperty("boldFont").objectReferenceValue = bold;
             ps.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            ps.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
+            ps.FindProperty("library").objectReferenceValue = library;
             ps.FindProperty("area").objectReferenceValue = pauseArea;
             ps.ApplyModifiedPropertiesWithoutUndo();
 
@@ -150,21 +172,53 @@ namespace StarCartel.EditorTools
             Debug.Log($"[Star Cartel] Game scene saved to {ScenePath}; enter Play mode to play.");
         }
 
-        /// <summary>The line saying what just happened, on the middle panel's top row between the turn and End turn, with the speed-up hint.</summary>
-        private static NotificationStrip BuildNotificationStrip(RectTransform middle, TMP_FontAsset body, TMP_FontAsset bold)
+        /// <summary>
+        /// The scrollable Move Log beside the piles, with a header naming the speed-up key while events play.
+        /// </summary>
+        private static MoveLogView BuildMoveLog(Transform canvas, TMP_FontAsset body, TMP_FontAsset bold, Sprite rounded)
         {
-            var area = TopStretch(Ui.Rect("Notifications", middle), 700f, 10f, 290f, 40f);
-            var line = Ui.Text("Line", area, bold, 22f, CardPalette.Text, TextAlignmentOptions.Left);
-            Ui.Stretch(line.rectTransform, 0f, 0f, 150f, 0f);
-            var hint = Ui.Text("Hint", area, body, 18f, CardPalette.TextMuted, TextAlignmentOptions.Right);
-            Ui.Stretch(hint.rectTransform);
+            const float padding = 16f;
+            var area = Ui.Rect("Move log", canvas);
+            // From the screen's middle to just left of the Vault, beside the piles' left column.
+            area.anchorMin = new Vector2(0.5f, 1f);
+            area.anchorMax = area.pivot = new Vector2(1f, 1f);
+            area.offsetMin = new Vector2(-10f, -346f - 128f);
+            area.offsetMax = new Vector2(-Margin - VaultWidth - 16f - 24f, -346f);
 
-            var strip = area.gameObject.AddComponent<NotificationStrip>();
-            var n = new SerializedObject(strip);
-            n.FindProperty("line").objectReferenceValue = line;
-            n.FindProperty("hint").objectReferenceValue = hint;
-            n.ApplyModifiedPropertiesWithoutUndo();
-            return strip;
+            var background = Ui.Panel("Background", area, CardPalette.Surface, rounded);
+            background.raycastTarget = true;
+            Ui.Stretch(background.rectTransform);
+
+            var title = Ui.Text("Title", area, bold, 16f, CardPalette.TextMuted, TextAlignmentOptions.Left, "MOVE LOG");
+            title.characterSpacing = 6f;
+            TopStretch(title.rectTransform, padding, 8f, padding, 22f);
+            var hint = Ui.Text("Hint", area, bold, 16f, CardPalette.Accent, TextAlignmentOptions.Right, "");
+            hint.characterSpacing = 4f;
+            TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
+
+            var viewportImage = Ui.Panel("Entries", area, Color.clear);
+            viewportImage.raycastTarget = true;
+            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content = Ui.Rect("Content", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = content.pivot = new Vector2(1f, 1f);
+            content.sizeDelta = new Vector2(0f, 90f);
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30f;
+
+            var view = area.gameObject.AddComponent<MoveLogView>();
+            var m = new SerializedObject(view);
+            m.FindProperty("scroll").objectReferenceValue = scroll;
+            m.FindProperty("hint").objectReferenceValue = hint;
+            m.FindProperty("newestFont").objectReferenceValue = bold;
+            m.FindProperty("olderFont").objectReferenceValue = body;
+            m.ApplyModifiedPropertiesWithoutUndo();
+            return view;
         }
 
         private static Button EndTurnButton(RectTransform parent, TMP_FontAsset font, Sprite rounded)

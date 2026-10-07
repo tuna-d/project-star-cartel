@@ -153,14 +153,6 @@ namespace StarCartel.GameCore
         public DeclineShields(PlayerId player) : base(player) { }
     }
 
-    /// <summary>Answer to a <see cref="PlacementDecision"/>: the Star System for each received Wildcard Planet, keyed by instance id.</summary>
-    public sealed class PlaceReceivedPlanets : Command
-    {
-        public IReadOnlyDictionary<int, StarSystemId> Systems { get; }
-
-        public PlaceReceivedPlanets(PlayerId player, IReadOnlyDictionary<int, StarSystemId> systems) : base(player) => Systems = systems;
-    }
-
     /// <summary>
     /// Places a Planet, Dual Planet or Rogue Planet from the hand into one of the player's Star Systems, or a Rogue Planet
     /// outside every Star System as an Unassigned Rogue Planet when <see cref="System"/> is null (ADR-0004). A Rogue
@@ -175,17 +167,29 @@ namespace StarCartel.GameCore
         public StarSystemId? System { get; }
 
         /// <summary>
-        /// Whether the player's Unassigned Rogue Planets join the placed Planet, as many as fit its Planet Group; the rest
-        /// stay unassigned. Only for a Planet or Dual Planet, and only when at least one fits.
+        /// Whether the Planet is placed on one of the player's Unassigned Rogue Planets, which joins its Planet Group; any
+        /// other stays unassigned (ADR-0004). Only for a Planet or Dual Planet, and only when its Planet Group has room.
         /// </summary>
-        public bool WithUnassignedRoguePlanets { get; }
+        public bool OnUnassignedRoguePlanet { get; }
 
-        public PlacePlanet(PlayerId player, int cardId, StarSystemId? system, bool withUnassignedRoguePlanets = false) : base(player)
+        public PlacePlanet(PlayerId player, int cardId, StarSystemId? system, bool onUnassignedRoguePlanet = false) : base(player)
         {
             CardId = cardId;
             System = system;
-            WithUnassignedRoguePlanets = withUnassignedRoguePlanets;
+            OnUnassignedRoguePlanet = onUnassignedRoguePlanet;
         }
+    }
+
+    /// <summary>
+    /// Answer to a <see cref="RoguePlanetDecision"/>: the received Planet is placed on one of the player's Unassigned Rogue
+    /// Planets, which joins its Planet Group, or as usual, leaving them unassigned (ADR-0004). Uses no play.
+    /// </summary>
+    public sealed class PlaceReceivedPlanet : Command
+    {
+        public bool OnUnassignedRoguePlanet { get; }
+
+        public PlaceReceivedPlanet(PlayerId player, bool onUnassignedRoguePlanet) : base(player) =>
+            OnUnassignedRoguePlanet = onUnassignedRoguePlanet;
     }
 
     /// <summary>

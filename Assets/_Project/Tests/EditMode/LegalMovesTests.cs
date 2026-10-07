@@ -41,7 +41,6 @@ namespace StarCartel.Tests
             CollectionAssert.IsEmpty(moves.Commands);
             Assert.IsNull(moves.Payment);
             Assert.IsNull(moves.Discard);
-            CollectionAssert.IsEmpty(moves.Placements);
         }
 
         // --- a turn ---
@@ -226,6 +225,55 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void LegalMoves_ForAShieldDecisionOnADemand_NameThePaymentDecliningLeadsTo()
+        {
+            var game = GameWhere(new[] { Bounty }, new[] { Money1, Lyra, Rogue, RaiseShields });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money1).InstanceId));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Rogue).InstanceId, null));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
+            var view = game.ViewFor(P1);
+
+            var moves = game.LegalMoves();
+
+            Assert.IsNull(moves.Payment);
+            Assert.AreEqual(CoreInfo.BountyAmount, moves.PaymentOnDecline.Amount);
+            var lyra = view.Tables[P1].Single(g => g.System == StarSystemId.Lyra).Cards.Single();
+            CollectionAssert.AreEquivalent(view.Vaults[P1].Append(lyra), moves.PaymentOnDecline.Cards);
+        }
+
+        [Test]
+        public void LegalMoves_ForAShieldDecisionNameNoPayment_WhenDecliningDemandsNone()
+        {
+            // Nothing to pay with.
+            var broke = GameWhere(new[] { Bounty }, new[] { RaiseShields });
+            GameAssert.Accepted(broke, new PlayAction(P0, InHand(broke, P0, Bounty).InstanceId, P1));
+            Assert.IsNull(broke.LegalMoves().PaymentOnDecline);
+
+            // An action that takes Planets.
+            var spied = GameWhere(new[] { SpySatellite }, new[] { Orion, Money5 });
+            GameAssert.Accepted(spied, new EndTurn(P0));
+            GameAssert.Accepted(spied, new PlacePlanet(P1, InHand(spied, P1, Orion).InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(spied, new PlayToVault(P1, InHand(spied, P1, Money5).InstanceId));
+            GameAssert.Accepted(spied, new EndTurn(P1));
+            var orion = spied.ViewFor(P0).Tables[P1].Single().Cards.Single();
+            GameAssert.Accepted(spied, new PlaySpySatellite(P0, InHand(spied, P0, SpySatellite).InstanceId, orion.InstanceId));
+            Assert.IsNull(spied.LegalMoves().PaymentOnDecline);
+
+            // The player of a cancelled demand lets it stay cancelled.
+            var cancelled = GameWhere(new[] { Bounty, RaiseShields, Money5 }, new[] { RaiseShields });
+            GameAssert.Accepted(cancelled, new PlayToVault(P0, InHand(cancelled, P0, Money5).InstanceId));
+            GameAssert.Accepted(cancelled, new PlayAction(P0, InHand(cancelled, P0, Bounty).InstanceId, P1));
+            GameAssert.Accepted(cancelled, new PlayRaiseShields(P1, InHand(cancelled, P1, RaiseShields).InstanceId));
+            Assert.IsNull(cancelled.LegalMoves().PaymentOnDecline);
+
+            // Outside a Shield Chain.
+            Assert.IsNull(GameWhereP0Holds(Money5).LegalMoves().PaymentOnDecline);
+        }
+
+        [Test]
         public void APaymentChoice_AcceptsCardsWorthTheAmount_OrEverythingWhenThatIsWorthLess()
         {
             Card Card(int id, CardDefinition definition) => new Card(id, definition);
@@ -263,7 +311,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void LegalMoves_ForAPlacementAreTheStarSystemsEachReceivedPlanetFits()
+        public void LegalMoves_AfterStealingADualPlanet_AreTheThiefsTurn_WithMovingItToItsOtherStarSystem()
         {
             var game = GameWhere(new[] { SpySatellite }, new[] { PhoenixOrion });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -274,10 +322,10 @@ namespace StarCartel.Tests
 
             var moves = game.LegalMoves();
 
-            var placement = moves.Placements.Single();
-            Assert.AreSame(dual, placement.Card);
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, placement.Systems);
-            CollectionAssert.IsEmpty(moves.Commands);
+            Assert.AreEqual(P0, moves.Player);
+            CollectionAssert.Contains(moves.Commands.OfType<EndTurn>().Select(c => c.Player), P0);
+            var move = moves.Commands.OfType<MovePlanet>().Single(m => m.CardId == dual.InstanceId);
+            Assert.AreEqual(StarSystemId.Phoenix, move.System);
         }
 
         // --- the query agrees with Execute ---
@@ -297,8 +345,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Executes every legal move on its own copy of the game: each command, paying with every payable card, paying
-        /// with just enough, discarding the first cards, and each Star System for each received Planet. Returns the first
-        /// rejection, or null.
+        /// with just enough and discarding the first cards. Returns the first rejection, or null.
         /// </summary>
         private static string EveryLegalMoveIsAccepted(Game game)
         {
@@ -313,13 +360,6 @@ namespace StarCartel.Tests
             }
             if (moves.Discard != null)
                 answers.Add(new DiscardCards(player, moves.Discard.Cards.Take(moves.Discard.Count).Select(c => c.InstanceId).ToArray()));
-            foreach (var placement in moves.Placements)
-                foreach (var system in placement.Systems)
-                {
-                    var systems = moves.Placements.ToDictionary(p => p.Card.InstanceId, p => p.Systems[0]);
-                    systems[placement.Card.InstanceId] = system;
-                    answers.Add(new PlaceReceivedPlanets(player, systems));
-                }
 
             foreach (var answer in answers)
             {

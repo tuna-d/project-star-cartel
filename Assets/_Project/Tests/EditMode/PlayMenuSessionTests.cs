@@ -98,6 +98,55 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void CancellingTheSelection_ClosesTheMenuWithoutPlayingTheCard()
+        {
+            var session = Ready(OwnTable, Money3);
+            var money = session.Screen.Hand.First(c => c.Definition == Money3).InstanceId;
+            session.ClickCard(money);
+
+            session.Cancel();
+
+            Assert.IsNull(session.Screen.SelectedCard);
+            Assert.IsEmpty(session.Screen.PlayOptions);
+            Assert.IsFalse(session.Screen.CanCancel);
+            Assert.IsTrue(session.Screen.Hand.Any(c => c.InstanceId == money));
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+
+        [Test]
+        public void ClickingAnotherHandCard_ReplacesTheSelection()
+        {
+            var session = Ready(OwnTable, Money3);
+            var hand = session.Screen.Hand;
+            session.ClickCard(hand[0].InstanceId);
+
+            session.ClickCard(hand[1].InstanceId);
+
+            Assert.AreEqual(hand[1].InstanceId, session.Screen.SelectedCard);
+            Assert.IsNotEmpty(session.Screen.PlayOptions);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+        }
+
+        [Test]
+        public void ClickingAnotherHandCard_WhileConfirmingAPlay_ReplacesThePlay()
+        {
+            var session = Ready(OwnTable, Bounty);
+            var bounty = session.Screen.Hand.First(c => c.Definition == Bounty).InstanceId;
+            var other = session.Screen.Hand.First(c => c.InstanceId != bounty);
+            session.ClickCard(bounty);
+            session.ChoosePlay(0);
+
+            session.ClickCard(other.InstanceId);
+
+            Assert.AreEqual(other.InstanceId, session.Screen.SelectedCard);
+            Assert.IsEmpty(session.Screen.SelectablePlayers);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.IsNotEmpty(session.Screen.PlayOptions);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+        }
+
+        [Test]
         public void SelectingTheSelectedCardAgain_ClosesItsMenu()
         {
             var session = Ready(OwnTable, Money3);

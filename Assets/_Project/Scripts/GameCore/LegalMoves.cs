@@ -5,14 +5,13 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What the player a decision waits on may do now (see <see cref="Game.LegalMoves"/>). On their turn and in a Shield
-    /// Chain the moves are ready <see cref="Commands"/>; a payment, a discard or a placement is described instead by
-    /// <see cref="Payment"/>, <see cref="Discard"/> or <see cref="Placements"/>, from which the player builds their answer.
+    /// Chain the moves are ready <see cref="Commands"/>; a payment or a discard is described instead by
+    /// <see cref="Payment"/> or <see cref="Discard"/>, from which the player builds their answer.
     /// A snapshot: later commands do not change it.
     /// </summary>
     public sealed class LegalMoves
     {
         private static readonly Command[] NoCommands = new Command[0];
-        private static readonly PlanetPlacement[] NoPlacements = new PlanetPlacement[0];
         private static readonly (Card, Command)[] NoPlays = new (Card, Command)[0];
 
         private readonly IReadOnlyDictionary<int, IReadOnlyList<Command>> _playsByCard;
@@ -30,14 +29,18 @@ namespace StarCartel.GameCore
         /// <summary>The payment the player must make, or null.</summary>
         public PaymentChoice Payment { get; }
 
+        /// <summary>
+        /// In a Shield Chain, the payment declining leads to: the target of a Bounty, Galactic Gala or Tax Levy who lets it
+        /// through must pay with these cards next. Null when declining demands no payment: the action takes Planets, it
+        /// stays cancelled, or the target has nothing to pay with.
+        /// </summary>
+        public PaymentChoice PaymentOnDecline { get; }
+
         /// <summary>The discard the player must make at the end of their turn, or null.</summary>
         public DiscardChoice Discard { get; }
 
-        /// <summary>For each Wildcard Planet the player received, the Star Systems it can go to; empty unless a placement is pending.</summary>
-        public IReadOnlyList<PlanetPlacement> Placements { get; }
-
         private LegalMoves(PlayerId? player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands,
-            PaymentChoice payment, DiscardChoice discard, IReadOnlyList<PlanetPlacement> placements)
+            PaymentChoice payment, DiscardChoice discard, PaymentChoice paymentOnDecline = null)
         {
             Player = player;
             Commands = otherCommands.Concat(plays.Select(p => p.Play)).ToArray();
@@ -45,7 +48,7 @@ namespace StarCartel.GameCore
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<Command>)g.Select(p => p.Play).ToArray());
             Payment = payment;
             Discard = discard;
-            Placements = placements ?? NoPlacements;
+            PaymentOnDecline = paymentOnDecline;
         }
 
         /// <summary>
@@ -56,20 +59,22 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Command> PlaysOf(Card card) =>
             _playsByCard.TryGetValue(card.InstanceId, out var plays) ? plays : NoCommands;
 
-        internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null, null);
+        internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null);
 
         /// <summary>Moves given as commands: the plays of cards in hand, and the commands that play no card.</summary>
         internal static LegalMoves OfCommands(PlayerId player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands) =>
-            new LegalMoves(player, plays, otherCommands, null, null, null);
+            new LegalMoves(player, plays, otherCommands, null, null);
+
+        /// <summary>The answers in a Shield Chain, with the payment declining leads to, if any.</summary>
+        internal static LegalMoves OfShieldDecision(PlayerId player, IReadOnlyList<(Card Card, Command Play)> raiseShieldsPlays,
+            Command decline, PaymentChoice paymentOnDecline) =>
+            new LegalMoves(player, raiseShieldsPlays, new[] { decline }, null, null, paymentOnDecline);
 
         internal static LegalMoves OfPayment(PlayerId player, PaymentChoice payment) =>
-            new LegalMoves(player, NoPlays, NoCommands, payment, null, null);
+            new LegalMoves(player, NoPlays, NoCommands, payment, null);
 
         internal static LegalMoves OfDiscard(PlayerId player, DiscardChoice discard) =>
-            new LegalMoves(player, NoPlays, NoCommands, null, discard, null);
-
-        internal static LegalMoves OfPlacements(PlayerId player, IReadOnlyList<PlanetPlacement> placements) =>
-            new LegalMoves(player, NoPlays, NoCommands, null, null, placements);
+            new LegalMoves(player, NoPlays, NoCommands, null, discard);
     }
 
     /// <summary>
@@ -98,6 +103,40 @@ namespace StarCartel.GameCore
         /// </summary>
         public bool Accepts(IReadOnlyCollection<Card> chosen) =>
             chosen.Sum(c => c.Definition.CashValue) >= Amount || chosen.Count == Cards.Count;
+
+        /// <summary>
+        /// The cheapest cards that settle the payment: the smallest total Cash Value of at least <see cref="Amount"/>,
+        /// keeping as many Planets on the Table as that allows and then paying with as few cards as it allows; all of
+        /// <see cref="Cards"/> when they are worth less.
+        /// </summary>
+        public IReadOnlyList<Card> Cheapest()
+        {
+            if (Value <= Amount) return Cards.Where(c => Value < Amount || c.Definition.CashValue > 0).ToArray();
+            // For each total, the best cards found so far that add up to exactly it; null for a total not reached yet.
+            var best = new List<Card>[Value + 1];
+            best[0] = new List<Card>();
+            foreach (var card in Cards)
+            {
+                var value = card.Definition.CashValue;
+                if (value == 0) continue;
+                for (var total = Value; total >= value; total--)
+                {
+                    var without = best[total - value];
+                    if (without == null) continue;
+                    var with = new List<Card>(without) { card };
+                    if (best[total] == null || IsBetter(with, best[total])) best[total] = with;
+                }
+            }
+            return Enumerable.Range(Amount, Value - Amount + 1).Select(total => best[total]).First(cards => cards != null);
+        }
+
+        /// <summary>Whether paying with <paramref name="cards"/> keeps more Planets than <paramref name="other"/> of the same total, or uses fewer cards.</summary>
+        private static bool IsBetter(List<Card> cards, List<Card> other)
+        {
+            var planets = cards.Count(c => c.Definition.IsPlanet);
+            var otherPlanets = other.Count(c => c.Definition.IsPlanet);
+            return planets != otherPlanets ? planets < otherPlanets : cards.Count < other.Count;
+        }
     }
 
     /// <summary>A discard to choose (answered with <see cref="DiscardCards"/>): exactly <see cref="Count"/> of <see cref="Cards"/>.</summary>
@@ -112,19 +151,6 @@ namespace StarCartel.GameCore
         {
             Cards = cards;
             Count = count;
-        }
-    }
-
-    /// <summary>A received Wildcard Planet and the Star Systems it can go to (answered with <see cref="PlaceReceivedPlanets"/>).</summary>
-    public sealed class PlanetPlacement
-    {
-        public Card Card { get; }
-        public IReadOnlyList<StarSystemId> Systems { get; }
-
-        public PlanetPlacement(Card card, IReadOnlyList<StarSystemId> systems)
-        {
-            Card = card;
-            Systems = systems;
         }
     }
 }

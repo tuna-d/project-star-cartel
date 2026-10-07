@@ -132,7 +132,7 @@ namespace StarCartel.AI
                 {
                     var after = Root.Copy();
                     var seat = after.Edit(Me);
-                    seat.PlacePlanet(seat.TakeFromHand(place.CardId), place.System, place.WithUnassignedRoguePlanets);
+                    seat.PlacePlanet(seat.TakeFromHand(place.CardId), place.System, place.OnUnassignedRoguePlanet);
                     return ScoreOnTurn(after);
                 }
                 case PlaceAddOn place:
@@ -166,20 +166,20 @@ namespace StarCartel.AI
             }
         }
 
-        /// <summary>The position once the viewer ends their turn, having discarded their least valuable cards beyond seven.</summary>
+        /// <summary>The position once the viewer ends their turn, having discarded the cards beyond seven they give up first.</summary>
         private Position AfterTurnEnds(Position position)
         {
             var excess = position[Me].Hand.Count - CoreInfo.MaxHandSizeAtTurnEnd;
             if (excess <= 0) return position;
             var after = position.Copy();
             var seat = after.Edit(Me);
-            foreach (var card in LeastValuable(seat.Hand, excess)) seat.TakeFromHand(card.InstanceId);
+            foreach (var card in FirstDiscarded(seat.Hand, excess)) seat.TakeFromHand(card.InstanceId);
             return after;
         }
 
-        /// <summary>The <paramref name="count"/> cards worth least in hand, the earlier first among equals.</summary>
-        public static List<Card> LeastValuable(IEnumerable<Card> hand, int count) =>
-            hand.OrderBy(c => Heuristic.InHand(c.Definition)).Take(count).ToList();
+        /// <summary>The <paramref name="count"/> cards the viewer gives up first (see <see cref="KeptCards.DiscardOrder"/>).</summary>
+        public static List<Card> FirstDiscarded(IEnumerable<Card> hand, int count) =>
+            KeptCards.DiscardOrder(hand).Take(count).ToList();
 
         private double ScoreAction(PlayAction play)
         {
@@ -424,33 +424,8 @@ namespace StarCartel.AI
             foreach (var addOn in addOns) seat.AddAddOn(addOn, system.Value);
         }
 
-        /// <summary>
-        /// A Planet that changed hands joins the receiver's table: a Planet in its own Star System, a Wildcard Planet in
-        /// the one its receiver gains most from.
-        /// </summary>
-        private void Receive(Position position, PlayerId receiver, Card planet, StarSystemId from)
-        {
-            var seat = position.Edit(receiver);
-            if (!planet.Definition.IsWildcardPlanet)
-            {
-                seat.AddPlanet(planet, planet.Definition.Systems[0]);
-                return;
-            }
-            var best = from;
-            var bestStrength = double.NegativeInfinity;
-            foreach (var system in StarSystems.All)
-            {
-                if (!planet.Definition.FitsIn(system.Id)) continue;
-                seat.AddPlanet(planet, system.Id);
-                var strength = Heuristic.Strength(position, receiver);
-                seat.RemovePlanet(planet);
-                if (strength > bestStrength)
-                {
-                    bestStrength = strength;
-                    best = system.Id;
-                }
-            }
-            seat.AddPlanet(planet, best);
-        }
+        /// <summary>A Planet that changed hands joins the receiver's table in the Star System it was in (ADR-0004).</summary>
+        private static void Receive(Position position, PlayerId receiver, Card planet, StarSystemId from) =>
+            position.Edit(receiver).AddPlanet(planet, from);
     }
 }

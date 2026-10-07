@@ -79,7 +79,7 @@ namespace StarCartel.Tests
 
             var place = (PlacePlanet)decision.Command;
             Assert.AreEqual(StarSystemId.Draco, place.System);
-            Assert.IsTrue(place.WithUnassignedRoguePlanets);
+            Assert.IsTrue(place.OnUnassignedRoguePlanet);
             GameAssert.Accepted(game, place);
             Assert.IsTrue(game.ViewFor(P0).Tables[P0].Single().IsComplete);
         }
@@ -150,9 +150,9 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Decide_PlacesAReceivedDualPlanetWhereItCompletesAStarSystem()
+        public void Decide_MovesAReceivedDualPlanetWhereItCompletesAStarSystem()
         {
-            // P0 holds one Lyra; the stolen Cygnus/Lyra Dual Planet completes Lyra, while Cygnus would hold only it.
+            // P0 holds one Lyra; the stolen Cygnus/Lyra Dual Planet joins Cygnus, where P1 had it, and completes Lyra if moved.
             var game = GameWhere(new[] { SpySatellite, Lyra }, new[] { CygnusLyra });
             Place(game, P0, Lyra);
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -160,11 +160,12 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             var dual = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
             GameAssert.AcceptedUnshielded(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, dual.InstanceId));
-            Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
+            Assert.IsNull(game.PendingDecision);
 
-            var place = (PlaceReceivedPlanets)Decide(game).Command;
+            var move = (MovePlanet)Decide(game).Command;
 
-            Assert.AreEqual(StarSystemId.Lyra, place.Systems[dual.InstanceId]);
+            Assert.AreEqual(dual.InstanceId, move.CardId);
+            Assert.AreEqual(StarSystemId.Lyra, move.System);
         }
 
         [Test]
@@ -239,7 +240,7 @@ namespace StarCartel.Tests
             }
 
             CollectionAssert.IsSubsetOf(
-                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(PlacementDecision) }, kinds);
+                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision) }, kinds);
         }
 
         [TestCase(21UL)]

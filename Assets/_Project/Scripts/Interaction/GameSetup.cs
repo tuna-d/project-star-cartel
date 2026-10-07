@@ -15,15 +15,24 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// A game as the main menu sets it up: the seats, each a Human Player or an AI Player with a name, each AI Player's
-    /// Difficulty, and the developer settings. It can start any number of games, so "Play again" on the winner screen
-    /// starts the same setup over with the same seats.
+    /// Difficulty, the Turn Timer, and the developer settings. It can start any number of games, so "Play again" on the winner screen
+    /// keeps the same seats and passes the Starting Player to the next seat.
     /// </summary>
     public sealed class GameSetup
     {
         /// <summary>The themed names AI Players get until the Human Player enters others, in the order of the AI seats.</summary>
         public static readonly IReadOnlyList<string> AINames = new[] { "Vex", "Nyra", "Korr", "Zael", "Orrin" };
 
+        /// <summary>The Turn Timers a game can be set up with, in seconds: Off (0, the default), 60, 90 and 120.</summary>
+        public static readonly IReadOnlyList<int> TurnTimers = new[] { 0, 60, 90, 120 };
+
         public int PlayerCount { get; }
+
+        /// <summary>The seat taking the first turn of a shuffled game; a fresh menu setup starts with seat 0.</summary>
+        public int StartingPlayer { get; }
+
+        /// <summary>The Turn Timer, in seconds for each Human Player's turn, one of <see cref="TurnTimers"/>; 0 when it is off.</summary>
+        public int TurnTimer { get; }
 
         /// <summary>
         /// Each seat's kind; by default the first seat is a Human Player and every other an AI Player, and with
@@ -70,14 +79,22 @@ namespace StarCartel.Interaction
         /// <param name="seed">Shuffle every game with this seed instead of a new one.</param>
         /// <param name="seats">Kinds by seat; missing ones are defaults, ones beyond the player count ignored.</param>
         /// <param name="difficulties">Difficulties by seat; missing ones are defaults, ones beyond the player count ignored.</param>
+        /// <param name="startingPlayer">The seat taking the first turn; menu setups leave it at 0.</param>
         public GameSetup(int playerCount = CoreInfo.MinPlayers, IReadOnlyList<string> playerNames = null, ulong? seed = null,
             bool openHands = false, bool autoPlay = false, IReadOnlyList<SeatKind> seats = null,
-            IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false, bool logAIReasoning = false)
+            IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false, bool logAIReasoning = false, int turnTimer = 0,
+            int startingPlayer = 0)
         {
+            if (!TurnTimers.Contains(turnTimer))
+                throw new ArgumentOutOfRangeException(nameof(turnTimer), turnTimer, "The Turn Timer is off, 60, 90 or 120 seconds.");
+            TurnTimer = turnTimer;
             if (playerCount < CoreInfo.MinPlayers || playerCount > CoreInfo.MaxPlayers)
                 throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount,
                     $"A game has {CoreInfo.MinPlayers} to {CoreInfo.MaxPlayers} players.");
             PlayerCount = playerCount;
+            if (startingPlayer < 0 || startingPlayer >= playerCount)
+                throw new ArgumentOutOfRangeException(nameof(startingPlayer), startingPlayer, "The Starting Player must be a seat in this game.");
+            StartingPlayer = startingPlayer;
             Seats = Enumerable.Range(0, playerCount)
                 .Select(seat => aiPlayersOnly ? SeatKind.AIPlayer : At(seats, seat) ?? DefaultSeat(seat)).ToArray();
             Difficulties = Enumerable.Range(0, playerCount).Select(seat => At(difficulties, seat) ?? AI.Difficulties.Default).ToArray();
@@ -93,8 +110,8 @@ namespace StarCartel.Interaction
         /// <summary>A setup starting from <paramref name="scenario"/>, whose player count wins over the menu's.</summary>
         public GameSetup(Scenario scenario, IReadOnlyList<string> playerNames = null, bool openHands = false, bool autoPlay = false,
             IReadOnlyList<SeatKind> seats = null, IReadOnlyList<Difficulty> difficulties = null, bool aiPlayersOnly = false,
-            bool logAIReasoning = false)
-            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties, aiPlayersOnly, logAIReasoning)
+            bool logAIReasoning = false, int turnTimer = 0)
+            : this(scenario.PlayerCount, playerNames, null, openHands, autoPlay, seats, difficulties, aiPlayersOnly, logAIReasoning, turnTimer)
         {
             Scenario = scenario;
         }
@@ -118,11 +135,19 @@ namespace StarCartel.Interaction
         /// <summary>The seed a shuffled game shuffles with: the fixed <see cref="Seed"/>, or else <paramref name="randomSeed"/>.</summary>
         public ulong SeedFor(ulong randomSeed) => Seed ?? randomSeed;
 
+        /// <summary>
+        /// The same seats and settings for "Play again", with the next seat as Starting Player, wrapping around.
+        /// Developer scenarios replay their scripted situation instead of starting a new shuffled game.
+        /// </summary>
+        public GameSetup ForNextGame() => Scenario != null ? this
+            : new GameSetup(PlayerCount, PlayerNames, Seed, OpenHands, AutoPlay, Seats, Difficulties, AIPlayersOnly,
+                LogAIReasoning, TurnTimer, (StartingPlayer + 1) % PlayerCount);
+
         /// <summary>A new game of this setup; a shuffled one uses <see cref="SeedFor"/> <paramref name="randomSeed"/>.</summary>
         /// <remarks>The AI Players of a scenario decide with <paramref name="randomSeed"/>, as its deck is never shuffled.</remarks>
         public HotSeatSession Start(ulong randomSeed) => Scenario != null
-            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed, Difficulties)
-            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats, Difficulties);
+            ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed, Difficulties, TurnTimer)
+            : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats, Difficulties, TurnTimer, StartingPlayer);
 
         private static string NameFor(int seat, IReadOnlyList<string> names, IReadOnlyList<string> defaults)
         {

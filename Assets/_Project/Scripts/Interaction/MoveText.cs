@@ -47,12 +47,14 @@ namespace StarCartel.Interaction
                     return "raise shields";
                 case DeclineShields _:
                     return "raise no shields";
-                case PlaceReceivedPlanets placement:
-                    return $"place {Notifications.Phrases(placement.Systems.Select(p => $"{Card(p.Key)} in {System(p.Value)}"))}";
+                case PlaceReceivedPlanet received:
+                    var planet = view.PendingDecision is RoguePlanetDecision decision
+                        ? $"the new {Notifications.PlanetName(decision.Planet.Definition)}" : "the new Planet";
+                    return received.OnUnassignedRoguePlanet ? $"place {planet} on an Unassigned Rogue Planet" : $"place {planet} as usual";
                 case PlacePlanet place when place.System == null:
                     return $"place {Card(place.CardId)} unassigned";
                 case PlacePlanet place:
-                    var along = place.WithUnassignedRoguePlanets ? " with the Unassigned Rogue Planets" : "";
+                    var along = place.OnUnassignedRoguePlanet ? " on an Unassigned Rogue Planet" : "";
                     return $"place {Card(place.CardId)} in {System(place.System.Value)}{along}";
                 case PlaceAddOn addOn:
                     return $"place {Card(addOn.CardId)} on {System(addOn.System)}";
@@ -68,12 +70,10 @@ namespace StarCartel.Interaction
         /// <summary>The card with instance id <paramref name="id"/> wherever <paramref name="view"/> shows it, or null.</summary>
         private static Card CardIn(PlayerView view, int id)
         {
-            var received = (view.PendingDecision as PlacementDecision)?.Cards ?? Enumerable.Empty<Card>();
             return view.Hand
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(vault => vault))
-                .Concat(received)
                 .FirstOrDefault(c => c.InstanceId == id);
         }
 

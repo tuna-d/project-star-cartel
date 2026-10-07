@@ -33,6 +33,7 @@ namespace StarCartel.EditorTools
         {
             EnsureFolder(folder);
             var icons = GenerateIcons(iconFolder);
+            var smallInvasion = GenerateIcon(CardIcon.SystemInvasion, $"{iconFolder}/SystemInvasionSmall.png", CardIconPainter.SmallIconSize);
 
             var visuals = new List<CardVisual>();
             var ids = new HashSet<string>();
@@ -42,6 +43,7 @@ namespace StarCartel.EditorTools
                 var defaults = CardVisualDefaults.For(definition);
                 var path = $"{folder}/{definition.Id}.asset";
                 var icon = icons[CardFace.IconOf(definition)];
+                var smallIcon = CardFace.IconOf(definition) == CardIcon.SystemInvasion ? smallInvasion : null;
                 var visual = AssetDatabase.LoadAssetAtPath<CardVisual>(path);
 
                 if (visual == null)
@@ -49,7 +51,7 @@ namespace StarCartel.EditorTools
                     visual = ScriptableObject.CreateInstance<CardVisual>();
                     visual.Initialise(definition.Id);
                     visual.Edit(defaults.DisplayName, defaults.RuleText, defaults.FullRuleText);
-                    visual.EditLook(defaults.Colours, icon);
+                    visual.EditLook(defaults.Colours, icon, smallIcon);
                     AssetDatabase.CreateAsset(visual, path);
                 }
                 else
@@ -60,7 +62,7 @@ namespace StarCartel.EditorTools
                         CardVisualDefaults.OrDefault(visual.RuleText, defaults.RuleText),
                         CardVisualDefaults.OrDefault(visual.FullRuleText, defaults.FullRuleText));
                     var colours = visual.HasCurrentLayout ? visual.Colours : defaults.Colours;
-                    visual.EditLook(colours, visual.Icon != null ? visual.Icon : icon);
+                    visual.EditLook(colours, visual.Icon != null ? visual.Icon : icon, visual.SmallIcon != null ? visual.SmallIcon : smallIcon);
                     EditorUtility.SetDirty(visual);
                 }
                 visuals.Add(visual);
@@ -88,38 +90,42 @@ namespace StarCartel.EditorTools
             foreach (CardIcon icon in Enum.GetValues(typeof(CardIcon)))
             {
                 if (icon == CardIcon.None) continue;
-                var path = $"{iconFolder}/{icon}.png";
-                // Only a changed icon is written and imported again, so regenerating leaves the files alone.
-                var png = IconPng(icon);
-                if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(png))
-                {
-                    File.WriteAllBytes(path, png);
-                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                }
-
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled)
-                {
-                    importer.textureType = TextureImporterType.Sprite;
-                    importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.alphaIsTransparency = true;
-                    importer.mipmapEnabled = false;
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-                    importer.SaveAndReimport();
-                }
-
-                sprites[icon] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                sprites[icon] = GenerateIcon(icon, $"{iconFolder}/{icon}.png", IconSize);
             }
             return sprites;
         }
 
-        private static byte[] IconPng(CardIcon icon)
+        private static Sprite GenerateIcon(CardIcon icon, string path, int size)
         {
-            var alpha = CardIconPainter.Paint(icon, IconSize);
+            // Only a changed icon is written and imported again, so regenerating leaves the files alone.
+            var png = IconPng(icon, size);
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(png))
+            {
+                File.WriteAllBytes(path, png);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single || importer.mipmapEnabled)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        private static byte[] IconPng(CardIcon icon, int size)
+        {
+            var alpha = CardIconPainter.Paint(icon, size);
             var pixels = new Color32[alpha.Length];
             for (var i = 0; i < alpha.Length; i++) pixels[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha[i] * 255f));
 
-            var texture = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, false);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             texture.SetPixels32(pixels);
             texture.Apply();
             var png = texture.EncodeToPNG();

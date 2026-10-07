@@ -4,7 +4,7 @@ using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
-    /// <summary>The English line the notification strip shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
+    /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
         /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
@@ -55,9 +55,8 @@ namespace StarCartel.Interaction
                     return $"{Name(accepted.Action.Player)}'s {CardName(accepted.Action.Card)} against {Name(accepted.Action.Target)} goes through.";
                 case ActionCancelled cancelled:
                     return $"{Name(cancelled.Action.Player)}'s {CardName(cancelled.Action.Card)} against {Name(cancelled.Action.Target)} was cancelled.";
-                case PlacementRequired placement:
-                    var planets = placement.Cards.Count == 1 ? "1 received Planet" : $"{placement.Cards.Count} received Planets";
-                    return $"{Name(placement.Player)} must choose a Star System for {planets}.";
+                case DualPlanetJoined received:
+                    return $"{Name(received.Player)}'s new {PlanetName(received.Card.Definition)} joined {System(received.System)}.";
                 case PlanetStolen stolen:
                     return $"{Name(stolen.Player)} stole {CardName(stolen.Card)} from {Name(stolen.Victim)}'s {System(stolen.System)}.";
                 case PlanetsSwapped swapped:
@@ -71,9 +70,13 @@ namespace StarCartel.Interaction
                     return $"{Name(placed.Player)} placed {CardName(placed.Card)} in {System(placed.System.Value)}.";
                 case PlanetMoved moved:
                     return $"{Name(moved.Player)} moved {CardName(moved.Card)} from {SystemOrUnassigned(moved.From)} to {SystemOrUnassigned(moved.To)}.";
-                case RoguePlanetsAssigned assigned:
-                    var joined = assigned.Cards.Count == 1 ? "Unassigned Rogue Planet" : $"{assigned.Cards.Count} Unassigned Rogue Planets";
-                    return $"{Name(assigned.Player)}'s {joined} joined {System(assigned.System)}.";
+                case RoguePlanetDecisionRequired required:
+                    return $"{Name(required.Player)} may place their new {PlanetName(required.Planet.Definition)} on an Unassigned Rogue Planet.";
+                case RoguePlanetAssigned assigned when assigned.ReceivedPlanet != null:
+                    return $"{Name(assigned.Player)} placed their new {PlanetName(assigned.ReceivedPlanet.Definition)} on an Unassigned Rogue Planet, " +
+                           $"which joined {System(assigned.System)}.";
+                case RoguePlanetAssigned assigned:
+                    return $"{Name(assigned.Player)}'s Unassigned Rogue Planet joined {System(assigned.System)}.";
                 case RoguePlanetsUnassigned unassigned:
                     return unassigned.Cards.Count == 1
                         ? $"{Name(unassigned.Player)}'s Rogue Planet in {System(unassigned.From)} is unassigned again."

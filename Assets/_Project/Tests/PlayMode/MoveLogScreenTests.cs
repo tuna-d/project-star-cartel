@@ -1,0 +1,186 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace StarCartel.Tests
+{
+    /// <summary>The Move Log beside the piles on the Game scene, with a simulated mouse and keyboard.</summary>
+    public class MoveLogScreenTests : PlayModeInputFixture
+    {
+        private Mouse _mouse;
+
+        [TearDown]
+        public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator WhileEventsPlay_TheHeaderNamesTheSpeedUpKey_ThenClears()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+
+            Assert.IsTrue(Object.FindFirstObjectByType<EventPlayer>().IsPlaying, "The deal plays as the game opens.");
+            StringAssert.EndsWith(": FASTER", Hint().text);
+
+            yield return WaitForEventsToPlay();
+            Assert.AreEqual("", Hint().text);
+        }
+
+        [UnityTest]
+        public IEnumerator TheTableMoveLog_ScrollsBackToTheDeal_WithoutASeeAllButton()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsFalse(Shows("SEE ALL"));
+            var scroll = log.GetComponentInChildren<ScrollRect>();
+            Assert.IsNotNull(scroll, "The table Move Log scrolls through its full history.");
+            Assert.AreEqual(128f, ((RectTransform)log.transform).rect.height, 0.1f);
+            scroll.verticalNormalizedPosition = 1f;
+            yield return null;
+            Assert.AreEqual("Player 1 was dealt 5 cards.", scroll.content.GetComponentsInChildren<TMP_Text>().First().text);
+            Assert.Greater(scroll.content.rect.height, scroll.viewport.rect.height);
+        }
+
+        [UnityTest]
+        public IEnumerator NewEntries_FollowAtTheBottom_AndPreserveTheViewWhenScrolledBack()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            var scroll = log.GetComponentInChildren<ScrollRect>();
+            var entries = Enumerable.Range(1, 20).Select(i => $"Move {i}").ToList();
+            log.Show(entries);
+            yield return null;
+            Assert.AreEqual(0f, scroll.verticalNormalizedPosition, 0.001f);
+
+            log.Add("Move 21");
+            yield return null;
+            Assert.AreEqual(0f, scroll.verticalNormalizedPosition, 0.001f);
+            scroll.verticalNormalizedPosition = 0.6f;
+            yield return null;
+            var position = scroll.content.anchoredPosition.y;
+            log.Add("Move 22");
+            yield return null;
+            Assert.AreEqual(position, scroll.content.anchoredPosition.y, 0.1f);
+
+            entries.AddRange(new[] { "Move 21", "Move 22", "Move 23" });
+            log.Show(entries);
+            yield return null;
+            Assert.AreEqual(position, scroll.content.anchoredPosition.y, 0.1f, "A screen refresh preserves the entry being read.");
+            scroll.verticalNormalizedPosition = 0f;
+            yield return null;
+            entries.Add("Move 24");
+            log.Show(entries);
+            yield return null;
+            Assert.AreEqual(0f, scroll.verticalNormalizedPosition, 0.001f, "Returning to the bottom restores following.");
+        }
+
+        [UnityTest]
+        public IEnumerator MouseWheelAndPointerDrag_ScrollTheTableMoveLog()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            var scroll = log.GetComponentInChildren<ScrollRect>();
+            log.Show(Enumerable.Range(1, 20).Select(i => $"Move {i}").ToArray());
+            yield return null;
+            var centre = RectTransformUtility.WorldToScreenPoint(null, scroll.viewport.TransformPoint(scroll.viewport.rect.center));
+            Set(_mouse.position, centre);
+            yield return null;
+            Set(_mouse.scroll, new Vector2(0f, 120f));
+            yield return null;
+            Set(_mouse.scroll, Vector2.zero);
+            yield return null;
+            Assert.Greater(scroll.verticalNormalizedPosition, 0f, "The mouse wheel scrolls back.");
+
+            scroll.verticalNormalizedPosition = 0f;
+            Press(_mouse.leftButton);
+            yield return null;
+            Set(_mouse.position, centre - new Vector2(0f, 20f));
+            yield return null;
+            Set(_mouse.position, centre - new Vector2(0f, 40f));
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.Greater(scroll.verticalNormalizedPosition, 0f, "Pointer dragging uses the same ScrollRect path as touch.");
+        }
+
+        [UnityTest]
+        public IEnumerator HotSeat_ClearsThePreviousViewersLog_UntilHandoffIsConfirmed()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return Open(GameLaunch.GameScene);
+            yield return Click("I'M PLAYER 1");
+            yield return WaitForEventsToPlay();
+            yield return Click("END TURN");
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsEmpty(log.GetComponentInChildren<ScrollRect>().content.GetComponentsInChildren<TMP_Text>());
+            yield return Click("I'M PLAYER 2");
+            yield return WaitForEventsToPlay();
+            var lines = log.GetComponentInChildren<ScrollRect>().content.GetComponentsInChildren<TMP_Text>();
+            Assert.AreEqual("Player 1 was dealt 5 cards.", lines.First().text);
+            Assert.AreEqual("Player 2 drew 2 cards.", lines.Last().text);
+        }
+
+        private IEnumerator Open(string scene)
+        {
+            SceneManager.LoadScene(scene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            // The input module picks up the mouse added after it was enabled.
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            yield return null;
+        }
+
+        private static IEnumerator WaitForEventsToPlay()
+        {
+            var player = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; player.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(player.IsPlaying, "The opening events finish playing.");
+            yield return null;
+        }
+
+        /// <summary>The Move Log header's playback hint.</summary>
+        private static TMP_Text Hint() =>
+            Object.FindFirstObjectByType<MoveLogView>().GetComponentsInChildren<TMP_Text>().First(t => t.name == "Hint");
+
+        private static bool Shows(string text) =>
+            Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
+
+        private IEnumerator Click(string label)
+        {
+            var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+            yield return Click((RectTransform)button.transform);
+        }
+
+        private IEnumerator Click(RectTransform target) => Click(target, target.rect.center);
+
+        private IEnumerator Click(RectTransform target, Vector2 local)
+        {
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(local)));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+    }
+}

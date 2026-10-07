@@ -1,13 +1,15 @@
 using System;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Draws the <see cref="PauseMenu"/> over the Game scene: the menu (Resume, Settings, Main Menu, Quit), the
-    /// <see cref="SettingsPanel"/> or the question confirming Main Menu or Quit, over a dimmed backdrop that keeps clicks
+    /// Draws the <see cref="PauseMenu"/> over the Game scene: the menu (Resume, Settings, How to Play, Main Menu, Quit), the
+    /// <see cref="SettingsPanel"/>, <see cref="HowToPlayPanel"/> or the question confirming Main Menu or Quit, over a dimmed backdrop that keeps clicks
     /// from the game. Holds no rules: the <see cref="GameScreen"/> stops the game while it is <see cref="IsPaused"/> and
     /// leaves when a choice is confirmed. Built in code in the area laid out by Star Cartel → Build Game Scene, again when
     /// the window is resized.
@@ -25,12 +27,21 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
 
+        [Header("Cards")]
+        [SerializeField] private CardView cardPrefab;
+        [SerializeField] private CardVisualLibrary library;
+
         [Header("Areas")]
         [Tooltip("Covers the whole screen, over everything else.")]
         [SerializeField] private RectTransform area;
 
+        [Header("Input")]
+        [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
+        [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
+
         private readonly PauseMenu _menu = new PauseMenu();
         private SettingsPanel _settings;
+        private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
 
         /// <summary>The menu opened or closed.</summary>
@@ -43,7 +54,21 @@ namespace StarCartel.Presentation
 
         private void Awake()
         {
-            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), GameLaunch.Settings, () => Do(_menu.Back));
+            var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _settings = new SettingsPanel(style, GameLaunch.Settings, () => Do(_menu.Back));
+            _howToPlay = new HowToPlayPanel(style, cardPrefab, library, Back);
+        }
+
+        private void OnEnable()
+        {
+            previousPage.Enable();
+            nextPage.Enable();
+        }
+
+        private void OnDisable()
+        {
+            previousPage.Disable();
+            nextPage.Disable();
         }
 
         /// <summary>Esc or the Android back button: opens the menu, closes it, or steps back to it.</summary>
@@ -52,9 +77,29 @@ namespace StarCartel.Presentation
         /// <summary>The pause button: opens the menu.</summary>
         public void Open() => Do(_menu.Open);
 
+        /// <summary>Opens a card's explanation directly over the game; Back resumes it.</summary>
+        public void OpenHowToPlay(CardDefinition card)
+        {
+            if (_menu.Page != PausePage.Closed) return;
+            _howToPlay.Model.GoTo(card);
+            Do(_menu.OpenHowToPlayFromCard);
+        }
+
         private void Update()
         {
+            if (_menu.Page == PausePage.HowToPlay)
+            {
+                if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
+                if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
+            }
             if (IsPaused && new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Draw();
+        }
+
+        private void OpenHowToPlay()
+        {
+            if (_menu.Page != PausePage.Menu) return;
+            _howToPlay.Model.Restart();
+            Do(_menu.OpenHowToPlay);
         }
 
         private void Do(Action change)
@@ -83,11 +128,15 @@ namespace StarCartel.Presentation
                     Panel("PAUSED", null,
                         ("RESUME", ButtonStyle.Primary, () => Do(_menu.Resume)),
                         ("SETTINGS", ButtonStyle.Plain, () => Do(_menu.OpenSettings)),
+                        ("HOW TO PLAY", ButtonStyle.Plain, OpenHowToPlay),
                         ("MAIN MENU", ButtonStyle.Plain, () => Do(_menu.ChooseMainMenu)),
                         ("QUIT", ButtonStyle.Plain, () => Do(_menu.ChooseQuit)));
                     break;
                 case PausePage.Settings:
                     _settings.Build(area);
+                    break;
+                case PausePage.HowToPlay:
+                    _howToPlay.Build(area);
                     break;
                 case PausePage.ConfirmMainMenu:
                     Panel("MAIN MENU?", "The game in progress will be lost.",

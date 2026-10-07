@@ -39,8 +39,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.IsSubsetOf(new[]
             {
-                "turn", nameof(DiscardDecision), nameof(PaymentDecision), nameof(PlacementDecision), nameof(ShieldDecision),
-                "actions to resolve", "planets to place",
+                "turn", nameof(DiscardDecision), nameof(PaymentDecision), nameof(ShieldDecision), nameof(RoguePlanetDecision), "actions to resolve",
             }, situations);
         }
 
@@ -132,19 +131,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PossibleGame_AsksTheNextReceiverToPlaceTheirWildcardPlanetToo()
-        {
-            var game = GameWhereBothReceiveWildcardPlanetsFromAPlanetSwap(FullDeckGameWhere, out var given, out var taken);
-            var possible = Game.Determinize(game.ViewFor(P0), new Pcg32(1));
-
-            GameAssert.Accepted(possible, new PlaceReceivedPlanets(P0, new Dictionary<int, StarSystemId> { [taken.InstanceId] = StarSystemId.Lyra }));
-
-            var placement = (PlacementDecision)possible.PendingDecision;
-            Assert.AreEqual(P1, placement.Player);
-            CollectionAssert.AreEqual(new[] { given }, placement.Cards);
-        }
-
-        [Test]
         public void Determinize_RejectsAViewOfAGameNotPlayedWithTheFullDeck()
         {
             var view = GameWhereP0Holds(Money3).ViewFor(P0);
@@ -162,7 +148,7 @@ namespace StarCartel.Tests
         /// Plays <see cref="GameCount"/> seeded games and every <see cref="StepsBetweenChecks"/> steps builds a possible
         /// game from the Player View of each of the <paramref name="viewers"/>, then runs <paramref name="check"/> on the
         /// real game, that view and the possible game; it returns what is wrong, or null. Returns the situations checked:
-        /// "turn" or the pending decision's type, "actions to resolve" and "planets to place".
+        /// "turn" or the pending decision's type, and "actions to resolve".
         /// </summary>
         private static HashSet<string> CheckDecisionPoints(Func<Game, IEnumerable<PlayerId>> viewers, Func<Game, PlayerView, Game, string> check)
         {
@@ -180,7 +166,6 @@ namespace StarCartel.Tests
                         var view = game.ViewFor(viewer);
                         situations.Add(view.PendingDecision?.GetType().Name ?? "turn");
                         if (view.ActionsToResolve.Count > 0) situations.Add("actions to resolve");
-                        if (view.PlanetsToPlace.Count > 0) situations.Add("planets to place");
                         var problem = check(game, view, Game.Determinize(view, new Pcg32(possibleSeed++)));
                         if (problem != null) return $"{viewer}'s possible game: {problem}";
                     }
@@ -210,8 +195,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Every card the view shows: the viewer's hand, the tables, the Vaults, the discard pile and received Wildcard
-        /// Planets. Restates ADR-0003 on purpose rather than calling <see cref="PlayerView.ShownCards"/>, so a zone that
+        /// Every card the view shows: the viewer's hand, the tables, the Vaults and the discard pile. Restates ADR-0003 on purpose rather than calling <see cref="PlayerView.ShownCards"/>, so a zone that
         /// one leaves out fails the test.
         /// </summary>
         private static IEnumerable<Card> Shown(PlayerView view) =>
@@ -219,9 +203,7 @@ namespace StarCartel.Tests
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(v => v))
-                .Concat(view.DiscardPile)
-                .Concat((view.PendingDecision as PlacementDecision)?.Cards ?? new Card[0])
-                .Concat(view.PlanetsToPlace.Select(p => p.Card));
+                .Concat(view.DiscardPile);
 
         /// <summary>Who holds which card and the draw pile's order.</summary>
         private static string Deal(Game game) =>
@@ -240,7 +222,7 @@ namespace StarCartel.Tests
                 $"draw pile {view.DrawPileSize}, discard pile {Cards(view.DiscardPile)}",
                 $"active {view.ActivePlayer}, plays {view.PlaysThisTurn}, pending {view.PendingDecision?.ToString() ?? "-"}, outcome {view.Outcome?.ToString() ?? "-"}",
                 $"actions to resolve {string.Join(" ", view.ActionsToResolve)}",
-                $"planets to place {string.Join(" ", view.PlanetsToPlace.Select(p => $"{p.Receiver}:{p.Card}:{p.From}"))}",
+                $"received Planets {string.Join(" ", view.ReceivedPlanets)}",
             };
             foreach (var player in view.Tables.Keys.OrderBy(p => p.Index))
             {
@@ -258,7 +240,6 @@ namespace StarCartel.Tests
             lines.AddRange(moves.Commands.Select(Simulation.Describe));
             if (moves.Payment != null) lines.Add($"pay {moves.Payment.Amount} from {Cards(moves.Payment.Cards)}");
             if (moves.Discard != null) lines.Add($"discard {moves.Discard.Count} from {Cards(moves.Discard.Cards)}");
-            lines.AddRange(moves.Placements.Select(p => $"place {p.Card} in {string.Join(",", p.Systems)}"));
             return string.Join("\n", lines);
         }
 

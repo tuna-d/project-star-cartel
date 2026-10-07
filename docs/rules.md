@@ -23,16 +23,16 @@ Vergi = sahip olunan gezegen sayısına göre talep edilen tutar. Nakit değeri 
 
 | Sistem | Orijinal | Renk | Gezegen | Nakit | Vergi 1 | Vergi 2 | Vergi 3 | Vergi 4 |
 |---|---|---|---|---|---|---|---|---|
-| Orion | Railroad | #B9C6DE | 4 | 2 | 1 | 2 | 3 | 4 (tam) |
-| Andromeda | Green | #2FBD76 | 3 | 4 | 2 | 4 | 7 (tam) | — |
-| Cassiopeia | Red | #E2445C | 3 | 3 | 2 | 3 | 6 (tam) | — |
-| Centaurus | Yellow | #EEC24D | 3 | 3 | 2 | 4 | 6 (tam) | — |
-| Pegasus | Orange | #EF8A4C | 3 | 2 | 1 | 3 | 5 (tam) | — |
-| Aquila | Pink/Purple | #CF5CAD | 3 | 2 | 1 | 2 | 4 (tam) | — |
-| Cygnus | Light Blue | #63C9F2 | 3 | 1 | 1 | 2 | 3 (tam) | — |
-| Draco (premium) | Dark Blue | #3A4BB0 | 2 | 4 | 3 | 8 (tam) | — | — |
-| Lyra | Brown | #A3713F | 2 | 1 | 1 | 2 (tam) | — | — |
-| Phoenix | Utility | #6FA39A | 2 | 2 | 1 | 2 (tam) | — | — |
+| Orion | Railroad | #F1F4FA | 4 | 2 | 1 | 2 | 3 | 4 (tam) |
+| Andromeda | Green | #2ECC71 | 3 | 4 | 2 | 4 | 7 (tam) | — |
+| Cassiopeia | Red | #D63AF9 | 3 | 3 | 2 | 3 | 6 (tam) | — |
+| Centaurus | Yellow | #FFD43B | 3 | 3 | 2 | 4 | 6 (tam) | — |
+| Pegasus | Orange | #FF8C2B | 3 | 2 | 1 | 3 | 5 (tam) | — |
+| Aquila | Pink/Purple | #FF7EB6 | 3 | 2 | 1 | 2 | 4 (tam) | — |
+| Cygnus | Light Blue | #4CC9F0 | 3 | 1 | 1 | 2 | 3 (tam) | — |
+| Draco (premium) | Dark Blue | #4361EE | 2 | 4 | 3 | 8 (tam) | — | — |
+| Lyra | Brown | #A0683A | 2 | 1 | 1 | 2 (tam) | — | — |
+| Phoenix | Utility | #B5E61D | 2 | 2 | 1 | 2 (tam) | — | — |
 
 ## Gezegen wildcard'ları
 Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = Orion, Green = Andromeda, Dark Blue = Draco, Utility = Phoenix, Light Blue = Cygnus, Brown = Lyra, Pink = Aquila, Orange = Pegasus, Red = Cassiopeia, Yellow = Centaurus).
@@ -50,11 +50,11 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 **Bağımsız Filo / Rogue Planet (2)**: herhangi bir sisteme konur, ama yalnızca o sistemde Rogue Planet olmayan bir gezegeninin bulunduğu ve yeri olan bir gruba; ya da hiçbir sisteme ait olmadan masaya konur (aşağıya bak). Nakit değeri 0; nakit olarak oynanamaz, ödemede kullanılamaz.
 
-**Unassigned Rogue Planet (ev kuralı, ADR-0004):** Rogue Planet, hiçbir yıldız sistemine atanmadan masaya tek başına ya da diğer Unassigned Rogue Planet'lerle birlikte konabilir. Unassigned Rogue Planet'ler kendi başlarına asla tam sistem oluşturmaz ve vergi getirmez. Bir gezegeni (Planet ya da Dual Planet) elden oynarken onu Unassigned Rogue Planet'lerinle birlikte koymayı seçebilirsin: o gezegenin grubuna, sistemin boyutu kadar yer olduğu sürece Unassigned Rogue Planet'ler katılır, fazlası unassigned kalır; bu tek bir hak kullanır. Bir Rogue Planet'i bir gruptan unassigned'a ya da unassigned'dan bir gruba taşımak wildcard taşımasıdır ve bir hak kullanır. Grubundaki diğer gezegenleri giden (ödeme, Uydu Casusluğu, Gezegen Takası ya da bir Dual Planet'in taşınmasıyla) wildcard Rogue Planet yeniden unassigned olur; Sistem İstilası ile alınmış (captured) Rogue Planet ise olmaz. Sadece Rogue Planet'lerden oluşan bir grup kurulamaz. Resmi kurallarda çok renkli joker tek başına masaya konamaz.
+**Unassigned Rogue Planet (ev kuralı, ADR-0004):** Rogue Planet, hiçbir yıldız sistemine atanmadan masaya tek başına ya da diğer Unassigned Rogue Planet'lerle birlikte konabilir. Unassigned Rogue Planet'ler kendi başlarına asla tam sistem oluşturmaz ve vergi getirmez. Bir gezegeni (Planet ya da Dual Planet) elden oynarken, grubunda yer varsa onu bir Unassigned Rogue Planet'in üstüne koymayı seçebilirsin: o tek Rogue Planet gezegenin grubuna katılır, diğerleri unassigned kalır; bu tek bir hak kullanır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile sana bir gezegen geldiğinde ve Unassigned Rogue Planet'lerinden en az biri onun grubunda yer bulabiliyorsa, sana o gezegeni normal şekilde mi yoksa bir Unassigned Rogue Planet'in üstüne mi koymak istediğin sorulur (her gelen gezegen için ayrı ayrı). Üstüne koyarsan o tek Rogue Planet gezegenin grubuna katılır ve hak kullanılmaz; diğer Unassigned Rogue Planet'ler yerinde kalır, istersen onları sonra bir hak kullanarak taşıyabilirsin. Süre (Turn Timer) dolarsa katılmazlar. Bir Rogue Planet'i bir gruptan unassigned'a ya da unassigned'dan bir gruba taşımak wildcard taşımasıdır ve bir hak kullanır. Grubundaki diğer gezegenleri giden (ödeme, Uydu Casusluğu, Gezegen Takası ya da bir Dual Planet'in taşınmasıyla) wildcard Rogue Planet yeniden unassigned olur; Sistem İstilası ile alınmış (captured) Rogue Planet ise olmaz. Sadece Rogue Planet'lerden oluşan bir grup kurulamaz. Resmi kurallarda çok renkli joker tek başına masaya konamaz.
 
 **Rogue Planet tek başına alınmaz (ev kuralı, ADR-0004):** Uydu Casusluğu ve Gezegen Takası bir Rogue Planet'i ne alabilir ne verebilir; ödemede de kullanılamaz. Rogue Planet el değiştirmenin tek yolu, içinde bulunduğu tamamlanmış sistemin Sistem İstilası ile alınmasıdır. Bu şekilde alınan Rogue Planet artık wildcard değildir (captured): taşınamaz ve o sistemde kalıcı olarak kalır, sistemin diğer gezegenleri gitse ve tek başına kalsa bile. Resmi kurallarda Rogue Planet (çok renkli joker) Sly Deal ve Forced Deal ile alınabilir.
 
-**Wildcard taşıma (ev kuralı, ADR-0004):** Kendi turunda masandaki bir Dual Planet'i ya da Rogue Planet'i uyduğu başka bir sisteme taşıyabilirsin; her taşıma turun 3 hakkından birini kullanır, hakkın kalmadıysa taşıyamazsın. Resmi kurallarda bu taşıma bedavadır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile eline geçen wildcard'ları yerleştirmek, kimin turunda olursa olsun, hak kullanmaz.
+**Wildcard taşıma (ev kuralı, ADR-0004):** Kendi turunda masandaki bir Dual Planet'i ya da Rogue Planet'i uyduğu başka bir sisteme taşıyabilirsin; her taşıma turun 3 hakkından birini kullanır, hakkın kalmadıysa taşıyamazsın. Resmi kurallarda bu taşıma bedavadır. Ödeme, Uydu Casusluğu ya da Gezegen Takası ile el değiştiren Dual Planet, önceki sahibinin masasında bulunduğu yıldız sistemine doğrudan geçer; kimseye sorulmaz ve hak kullanılmaz. Yeni sahibinde o sistem zaten tamamlanmışsa ikinci bir gezegen grubu başlatır; üçüncü tam sistemi tamamlıyorsa oyun hemen kazanılır. Yeni sahibi onu daha sonra kendi turunda, her wildcard taşıması gibi bir hak kullanarak diğer sistemine taşıyabilir. Resmi kurallarda alan oyuncu joker kartın rengini seçer.
 
 ## Vergi faturaları
 **Bölgesel Vergi Faturası / Regional Tax Levy (10 = 5 çift × 2, nakit 1):** Draco/Andromeda, Cassiopeia/Centaurus, Aquila/Pegasus, Cygnus/Lyra, Orion/Phoenix. Karttaki iki sistemden birinin güncel vergisini **tüm rakiplerden** alırsın.

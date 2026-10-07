@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: action.raise-shields
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: action.raise-shields
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Raise Shields
   themeColour: {r: 0.18431373, g: 0.9019608, b: 0.76862746, a: 1}
   topBand: []
@@ -24,3 +24,4 @@ MonoBehaviour:
     Played on someone else's turn it doesn't use one of your plays; played on your
     own turn it does. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: 3de1c05c33de44e478d5e493b63d5256, type: 3}
+  smallIcon: {fileID: 0}

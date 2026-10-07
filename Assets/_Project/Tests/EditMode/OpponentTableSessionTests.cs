@@ -9,7 +9,7 @@ namespace StarCartel.Tests
     /// <summary>
     /// The opponents' Tables as the <see cref="HotSeatSession"/>'s Screen Model describes them: in turn order from the
     /// viewer, with their Planet Groups, Unassigned Rogue Planets, hand size, Vault total, Complete Systems, the plays the
-    /// active player used and who plays next.
+    /// active player has left and who plays next.
     /// </summary>
     public class OpponentTableSessionTests
     {
@@ -35,8 +35,27 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P1, P2, P3 }, opponents.Select(o => o.Player));
             CollectionAssert.AreEqual(new[] { true, false, false }, opponents.Select(o => o.IsNext));
-            // The active player is the viewer, so no panel shows plays used.
-            Assert.IsTrue(opponents.All(o => o.PlaysUsed == null));
+            // The active player is the viewer, so no panel shows plays left.
+            Assert.IsTrue(opponents.All(o => o.PlaysLeft == null));
+        }
+
+        [TestCase(2, 0, new[] { 1 })]
+        [TestCase(2, 1, new[] { 0 })]
+        [TestCase(3, 0, new[] { 1, 2 })]
+        [TestCase(3, 2, new[] { 0, 1 })]
+        [TestCase(4, 0, new[] { 1, 2, 3 })]
+        [TestCase(4, 2, new[] { 3, 0, 1 })]
+        [TestCase(5, 0, new[] { 1, 2, 3, 4 })]
+        [TestCase(5, 3, new[] { 4, 0, 1, 2 })]
+        public void OpponentOrder_StartsAfterTheViewer_AndWrapsAround(int playerCount, int viewer, int[] expected)
+        {
+            var game = GameWhere(Enumerable.Range(0, playerCount).Select(_ => new CardDefinition[0]).ToArray());
+            for (var i = 0; i < viewer; i++) GameAssert.Accepted(game, new EndTurn(new PlayerId(i)));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            Assert.AreEqual(new PlayerId(viewer), session.Screen.Viewer);
+            CollectionAssert.AreEqual(expected, session.Screen.Opponents.Select(o => o.Player.Index));
+            Assert.IsTrue(session.Screen.Opponents[0].IsNext);
         }
 
         [Test]
@@ -63,6 +82,9 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(view.Tables[P1], table.Groups.Select(g => g.Group));
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco }, table.Groups.Select(g => g.Group.System));
             CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, table.Groups.Select(g => g.Tax));
+            CollectionAssert.AreEqual(new[] { 2, 1 }, table.Groups.Select(g => g.PlanetCount));
+            CollectionAssert.AreEqual(new[] { 2, 2 }, table.Groups.Select(g => g.SystemSize));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr" }, table.Groups.Select(g => g.Label));
             CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], table.UnassignedRoguePlanets);
             Assert.AreEqual(Rogue, table.UnassignedRoguePlanets.Single().Definition);
             Assert.AreEqual(view.OpponentHandSizes[P1], table.HandSize);
@@ -71,18 +93,84 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheActiveOpponentsTable_ShowsThePlaysTheyUsed_AndThePlayerAfterThemIsNext()
+        public void AnOpponentsPlanetGroups_OfAStarSystemWithMoreThanOne_AreNumbered()
         {
-            var game = GameWhere(new CardDefinition[0], new[] { Money3 }, new CardDefinition[0]);
+            var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, Draco, Lyra });
             GameAssert.Accepted(game, new EndTurn(P0));
-            Play(game, P1, Money3);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Draco, StarSystemId.Draco);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var card in game.ViewFor(P0).Hand.Take(2).ToList()) GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            var groups = session.Screen.Opponents.Single().Groups;
+
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
+            CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr", "1/2 · 2 Cr" }, groups.Select(g => g.Label));
+        }
+
+        [TestCase(0, "2/2 · 2 Cr")]
+        [TestCase(1, "2/2 · 5 Cr")]
+        [TestCase(2, "2/2 · 9 Cr")]
+        public void ACompleteSystemsLabel_IncludesItsAddOns_ButCountsOnlyPlanets(int addOns, string label)
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, SpaceStation, OrbitalColony, Rogue });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            Play(game, P1, Lyra, StarSystemId.Lyra);
+            if (addOns > 0)
+                GameAssert.Accepted(game, new PlaceAddOn(P1, InHand(game, P1, SpaceStation).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var card in game.ViewFor(P0).Hand.Take(2).ToList())
+                GameAssert.Accepted(game, new PlayToVault(P0, card.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            if (addOns > 1)
+                GameAssert.Accepted(game, new PlaceAddOn(P1, InHand(game, P1, OrbitalColony).InstanceId, StarSystemId.Lyra));
+            Play(game, P1, Rogue);
+            GameAssert.Accepted(game, new EndTurn(P1));
+
+            var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
+
+            Assert.AreEqual(label, table.Groups.Single().Label);
+            Assert.AreEqual(1, table.UnassignedRoguePlanets.Count);
+            Assert.AreEqual(1, table.Groups.Count, "Unassigned Rogue Planets have no group label.");
+        }
+
+        [Test]
+        public void NumberOf_CountsThePlanetGroupsOfTheSameStarSystemUpToTheGroup_NullForTheOnlyOne()
+        {
+            var groups = new[]
+            {
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Lyra, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+            };
+
+            CollectionAssert.AreEqual(new int?[] { 1, null, 2, 3 }, groups.Select((_, i) => TableGroup.NumberOf(groups, i)));
+        }
+
+        [TestCase(0, 3)]
+        [TestCase(1, 2)]
+        [TestCase(2, 1)]
+        [TestCase(3, 0)]
+        public void TheActiveOpponentsTable_ShowsThePlaysTheyHaveLeft_AndThePlayerAfterThemIsNext(int plays, int left)
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Money3, Money3, Money3 }, new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            for (var i = 0; i < plays; i++) Play(game, P1, Money3);
             var session = HotSeatSession.Start(game, seats: new[] { Human, AI, AI });
 
             var opponents = session.Screen.Opponents;
 
             Assert.AreEqual(P0, session.Screen.Viewer);
             CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
-            CollectionAssert.AreEqual(new int?[] { 1, null }, opponents.Select(o => o.PlaysUsed));
+            CollectionAssert.AreEqual(new int?[] { left, null }, opponents.Select(o => o.PlaysLeft));
             CollectionAssert.AreEqual(new[] { false, true }, opponents.Select(o => o.IsNext));
         }
 
@@ -98,7 +186,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P1, P2 }, opponents.Select(o => o.Player));
             CollectionAssert.AreEqual(new[] { false, false }, opponents.Select(o => o.IsNext));
-            CollectionAssert.AreEqual(new int?[] { null, 0 }, opponents.Select(o => o.PlaysUsed));
+            CollectionAssert.AreEqual(new int?[] { null, 3 }, opponents.Select(o => o.PlaysLeft));
         }
 
         [Test]

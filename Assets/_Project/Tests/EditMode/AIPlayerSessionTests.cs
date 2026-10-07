@@ -319,7 +319,7 @@ namespace StarCartel.Tests
                 if (playerCount > 2) Assert.Greater(outcome.Handoffs, 0, $"Seed {seed}: the Human Players should pass the screen.");
             }
 
-            CollectionAssert.IsSupersetOf(answered, new[] { typeof(ShieldDecision), typeof(PaymentDecision), typeof(PlacementDecision) });
+            CollectionAssert.IsSupersetOf(answered, new[] { typeof(ShieldDecision), typeof(PaymentDecision) });
         }
 
         [Test]

@@ -108,7 +108,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Generate_GivesEveryTaxLevyTheLevyIcon_AndPlanetsAndCrystalsNone()
+        public void Generate_GivesEveryTaxLevyTheLevyIcon_AndPlanetsNone()
         {
             var library = Generate();
 
@@ -118,8 +118,19 @@ namespace StarCartel.Tests
             {
                 var icon = library.Find(definition.Id).Icon;
                 if (definition.Kind == CardKind.RegionalTaxLevy) Assert.AreEqual(levy, icon, definition.Id);
-                if (definition.IsPlanet || definition.Kind == CardKind.Money) Assert.IsNull(icon, definition.Id);
+                if (definition.IsPlanet) Assert.IsNull(icon, definition.Id);
             }
+        }
+
+        [Test]
+        public void Generate_GivesEveryCrystalTheSameFacetedIcon()
+        {
+            var library = Generate();
+            var crystal = library.Find("money.1").Icon;
+            Assert.IsNotNull(crystal);
+            Assert.AreEqual("FacetedCrystal", crystal.name);
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+                Assert.AreEqual(crystal, library.Find(definition.Id).Icon, definition.Id);
         }
 
         [Test]
@@ -130,6 +141,22 @@ namespace StarCartel.Tests
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{IconFolder}/{CardIcon.RaiseShields}.png");
             Assert.IsNotNull(sprite);
             Assert.AreEqual(CardVisualGenerator.IconSize, sprite.texture.width);
+        }
+
+        [Test]
+        public void Generate_GivesSystemInvasionASimplifiedIconOnlyAtSmallSizes()
+        {
+            var library = Generate();
+            var invasion = library.Find("action.system-invasion");
+            Assert.IsNotNull(invasion.SmallIcon);
+            Assert.AreEqual(new Rect(0f, 0f, 64f, 64f), invasion.SmallIcon.rect, "Keep the entire icon in one sprite");
+            Assert.AreNotEqual(invasion.Icon, invasion.IconForSize(32f));
+            Assert.AreEqual(invasion.SmallIcon, invasion.IconForSize(64f));
+            Assert.AreEqual(invasion.Icon, invasion.IconForSize(84f));
+            foreach (var visual in library.Visuals.Where(v => v != invasion))
+                Assert.AreEqual(visual.Icon, visual.IconForSize(32f), visual.CardId);
+
+            Assert.AreEqual(invasion.SmallIcon, Generate().Find(invasion.CardId).SmallIcon);
         }
 
         [Test]
@@ -167,16 +194,16 @@ namespace StarCartel.Tests
         {
             var bounty = Generate().Find("action.bounty");
             var serialized = new SerializedObject(bounty);
-            serialized.FindProperty("layoutVersion").intValue = 0;
-            serialized.FindProperty("themeColour").colorValue = Color.magenta;
+            serialized.FindProperty("layoutVersion").intValue = 2;
+            serialized.FindProperty("themeColour").colorValue = CardPalette.Hex("#F0475A");
             serialized.FindProperty("topBand").ClearArray();
             serialized.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
 
             var regenerated = Generate().Find("action.bounty");
 
-            Assert.AreEqual(CardPalette.Attack, regenerated.Colours.Theme);
-            CollectionAssert.AreEqual(new[] { CardPalette.Attack }, regenerated.Colours.TopBand);
+            Assert.AreEqual(CardPalette.Hex("#FF3B47"), regenerated.Colours.Theme);
+            CollectionAssert.AreEqual(new[] { CardPalette.Hex("#FF3B47") }, regenerated.Colours.TopBand);
         }
 
         [Test]

@@ -22,9 +22,9 @@ namespace StarCartel.Interaction
                 case ShieldDecision shield when shield.ActionIsCancelled:
                     return $"{Name(shield.Player)}: raise shields to restore your action, or let it be cancelled.";
                 case ShieldDecision shield:
-                    return $"{Name(shield.Player)}: raise shields against {Name(shield.Action.Player)}'s action, or accept it.";
-                case PlacementDecision placement:
-                    return $"{Name(placement.Player)}: choose a Star System for each Planet you received.";
+                    return $"{Name(shield.Player)}: raise shields against {Name(shield.Action.Player)}'s action, or let it through.";
+                case RoguePlanetDecision received:
+                    return $"{Name(received.Player)}: place your new {Notifications.PlanetName(received.Planet.Definition)} on an Unassigned Rogue Planet, or as usual.";
             }
 
             var active = Name(view.ActivePlayer);

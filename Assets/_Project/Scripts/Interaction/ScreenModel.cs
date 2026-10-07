@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.AI;
 using StarCartel.GameCore;
 
@@ -11,7 +12,9 @@ namespace StarCartel.Interaction
         Discard,
         Payment,
         Shields,
-        Placement,
+
+        /// <summary>A Planet the viewer received goes on an Unassigned Rogue Planet or as usual (see <see cref="RoguePlanetDecision"/>).</summary>
+        RoguePlanet,
     }
 
     /// <summary>How fast the screen plays <see cref="ScreenModel.EventsToPlay"/>.</summary>
@@ -61,6 +64,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> Hand { get; }
 
         /// <summary>
+        /// Whether the <see cref="Viewer"/> has Auto-sort on, which keeps their <see cref="Hand"/> in a fixed order with
+        /// new cards in their place; off at the start of every game.
+        /// </summary>
+        public bool AutoSort { get; }
+
+        /// <summary>
         /// Instance ids of the cards the viewer may click now: on their turn, cards in hand with a legal play and
         /// Wildcard Planets on their Table that can move; while a Tax Levy waits to be confirmed, the Double Taxes in hand
         /// that can be added to it or taken off; during a discard, every card in hand; during a payment, the cards of
@@ -78,8 +87,7 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PlayOption> PlayOptions { get; }
 
         /// <summary>
-        /// The Star Systems to choose from for the play being made, or for the <see cref="PlacingCard"/>; empty unless one
-        /// is being chosen.
+        /// The Star Systems to choose from for the play being made; empty unless one is being chosen.
         /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
 
@@ -100,8 +108,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
-        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr", "Player 2 raised shields against your
-        /// Bounty" or "Choose a Star System for the Phoenix / Orion Dual Planet you received"; null without a panel.
+        /// "Pay Player 1 5 Cr (3 Cr chosen)", "Player 1 played Bounty on you: 5 Cr" or "Player 2 raised shields against
+        /// your Bounty"; null without a panel.
         /// </summary>
         public string PanelText { get; }
 
@@ -135,44 +143,59 @@ namespace StarCartel.Interaction
         /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
         public PlayerId? InspectedPlayer { get; }
 
-        /// <summary>
-        /// The received Wildcard Planet whose Star System is being chosen, among <see cref="SelectableSystems"/>, in the
-        /// placement panel; null once each has one, when the placement waits to be confirmed, or without a placement.
-        /// </summary>
-        public Card PlacingCard { get; }
-
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
-        /// cards is chosen, "Pay" once the chosen cards are a payment GameCore accepts, or "Place" once every received
-        /// Planet has a Star System.
+        /// cards is chosen, or "Pay" once the chosen cards are a payment GameCore accepts.
         /// </summary>
         public bool CanConfirm { get; }
 
         /// <summary>
-        /// Whether the "Accept" button is enabled: the viewer is to answer an action in a Shield Chain and may raise no
-        /// shields, letting the action take effect as its target or be cancelled as its player.
+        /// Whether the Shields Window's "Continue" button is enabled: the viewer is to answer an action in a Shield Chain
+        /// and may raise no shields, letting the action take effect as its target or be cancelled as its player.
         /// </summary>
         public bool CanAcceptAction { get; }
 
-        /// <summary>Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields.</summary>
+        /// <summary>
+        /// Whether the "Raise Shields" button is enabled: the viewer is to answer an action and may play a Raise Shields,
+        /// in the Shields Window or beside the payment a demand leads to.
+        /// </summary>
         public bool CanRaiseShields { get; }
 
-        /// <summary>The Shield Chain the viewer is to answer, as the shield prompt shows it; null outside one.</summary>
+        /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
 
         /// <summary>
-        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or starts the
-        /// placement of received Planets over, or else closes the <see cref="InspectedPlayer"/>'s Table.
+        /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or else closes
+        /// the <see cref="InspectedPlayer"/>'s Table, the discard pile or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
         /// <summary>What the player a decision waits on is asked to do, in English.</summary>
         public string Prompt { get; }
 
+        /// <summary>
+        /// The open decision panel: <see cref="DecisionPanel.Shields"/> for the Shields Window,
+        /// <see cref="DecisionPanel.Payment"/> for a payment, also while the demand behind it can still be shielded
+        /// against (<see cref="CanRaiseShields"/>), and <see cref="DecisionPanel.RoguePlanet"/> for a received Planet.
+        /// </summary>
         public DecisionPanel Panel { get; }
+
+        /// <summary>
+        /// The seconds left before the Shields Window lets the action through, out of
+        /// <see cref="HotSeatSession.ShieldsWindowSeconds"/>; null while it is not open.
+        /// </summary>
+        public float? ShieldsWindowTimeLeft { get; }
+
+        /// <summary>
+        /// The whole seconds the Turn Timer has left for the decision waiting on the Human Player at the screen, rounded
+        /// up: their turn's, their discard's, or their payment's on another player's turn. Null while the Turn Timer is
+        /// off or times nothing: on an AI Player's decision, in a Shields Window, while the game is hidden. It stands
+        /// still while events play.
+        /// </summary>
+        public int? TurnTimeLeft { get; }
 
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
@@ -194,6 +217,13 @@ namespace StarCartel.Interaction
 
         /// <summary>The discard pile's cards in the order they were discarded, while the player looks at them; null while it is closed.</summary>
         public IReadOnlyList<Card> DiscardPile { get; }
+
+        /// <summary>
+        /// The Move Log: one line per event the <see cref="Viewer"/> may see since the game started, oldest first, such as
+        /// "Player 2 drew 2 cards."; the lines of <see cref="EventsToPlay"/> join once they have played. Empty while the
+        /// Handoff Screen hides the game.
+        /// </summary>
+        public IReadOnlyList<string> MoveLog { get; }
 
         /// <summary>The winner screen, once the game is over and the events that ended it have played; null before.</summary>
         public WinnerScreen WinnerScreen { get; }
@@ -227,6 +257,7 @@ namespace StarCartel.Interaction
             IReadOnlyList<OpponentTable> opponents,
             IReadOnlyList<Card> vault,
             IReadOnlyList<Card> hand,
+            bool autoSort,
             IReadOnlyCollection<int> selectableCards,
             int? selectedCard,
             IReadOnlyList<PlayOption> playOptions,
@@ -240,7 +271,7 @@ namespace StarCartel.Interaction
             string targetText,
             PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
-            Card placingCard,
+            IReadOnlyList<string> moveLog,
             bool canEndTurn,
             bool canConfirm,
             bool canAcceptAction,
@@ -250,6 +281,8 @@ namespace StarCartel.Interaction
             string prompt,
             DecisionPanel panel,
             string panelText,
+            float? shieldsWindowTimeLeft,
+            int? turnTimeLeft,
             IReadOnlyList<GameEvent> eventsToPlay,
             PlaybackSpeed playback,
             bool showsHandoffScreen,
@@ -267,6 +300,7 @@ namespace StarCartel.Interaction
             Opponents = opponents;
             Vault = vault;
             Hand = hand;
+            AutoSort = autoSort;
             SelectableCards = selectableCards;
             SelectedCard = selectedCard;
             PlayOptions = playOptions;
@@ -280,7 +314,7 @@ namespace StarCartel.Interaction
             TargetText = targetText;
             InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
-            PlacingCard = placingCard;
+            MoveLog = moveLog;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
@@ -290,6 +324,8 @@ namespace StarCartel.Interaction
             Prompt = prompt;
             Panel = panel;
             PanelText = panelText;
+            ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
+            TurnTimeLeft = turnTimeLeft;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
@@ -309,7 +345,7 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// An opponent's Table as their panel shows it: their Planet Groups and Unassigned Rogue Planets, and in the header
-    /// their hand size, Vault total and Complete Systems, the plays they used while it is their turn, and whether they play next.
+    /// their hand size, Vault total and Complete Systems, the plays they have left while it is their turn, and whether they play next.
     /// </summary>
     public sealed class OpponentTable
     {
@@ -328,14 +364,14 @@ namespace StarCartel.Interaction
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
         public int CompleteSystems { get; }
 
-        /// <summary>The plays they have used this turn while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
-        public int? PlaysUsed { get; }
+        /// <summary>The plays they have left while it is their turn, out of <see cref="CoreInfo.MaxPlaysPerTurn"/>; null otherwise.</summary>
+        public int? PlaysLeft { get; }
 
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, int completeSystems, int? playsUsed, bool isNext)
+            int handSize, int vaultTotal, int completeSystems, int? playsLeft, bool isNext)
         {
             Player = player;
             Groups = groups;
@@ -343,7 +379,7 @@ namespace StarCartel.Interaction
             HandSize = handSize;
             VaultTotal = vaultTotal;
             CompleteSystems = completeSystems;
-            PlaysUsed = playsUsed;
+            PlaysLeft = playsLeft;
             IsNext = isNext;
         }
     }
@@ -356,10 +392,32 @@ namespace StarCartel.Interaction
 
         public int Tax { get; }
 
-        public TableGroup(PlanetGroup group, int tax)
+        public int PlanetCount => Group.Cards.Count;
+        public int SystemSize => StarSystems.Get(Group.System).Size;
+
+        /// <summary>Planets against the Star System's size and the current Tax, for the opponent panel.</summary>
+        public string Label => $"{PlanetCount}/{SystemSize} · {Tax} Cr";
+
+        /// <summary>Its number among the Planet Groups of its Star System on the Table (see <see cref="NumberOf"/>), or null when it is the only one.</summary>
+        public int? Number { get; }
+
+        public TableGroup(PlanetGroup group, int tax, int? number = null)
         {
             Group = group;
             Tax = tax;
+            Number = number;
+        }
+
+        /// <summary>
+        /// The number of <c>groups[index]</c> among the Planet Groups of its Star System in <paramref name="groups"/>,
+        /// counting from 1 in Table order, or null when it is the only one; so two Planet Groups of one Star System read
+        /// as separate groups, such as the Complete System System Invasion can take and the Planets beside it.
+        /// </summary>
+        public static int? NumberOf(IReadOnlyList<PlanetGroup> groups, int index)
+        {
+            var system = groups[index].System;
+            if (groups.Count(g => g.System == system) < 2) return null;
+            return groups.Take(index + 1).Count(g => g.System == system);
         }
     }
 

@@ -8,6 +8,7 @@ namespace StarCartel.Interaction
         Settings,
         ConfirmMainMenu,
         ConfirmQuit,
+        HowToPlay,
     }
 
     /// <summary>Where a confirmed choice of the pause menu leaves the game for.</summary>
@@ -20,19 +21,21 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// The pause menu over a game: which of its pages shows, and so whether the game is paused. Esc (and the Android back
-    /// button) opens it and closes it again, stepping back from Settings or a confirmation to the menu first; the pause
-    /// button opens it. The menu offers Resume, Settings, Main Menu and Quit, the last two asking for confirmation. The
+    /// button) opens it and closes it again, stepping back from Settings, How to Play or a confirmation to the menu first; the pause
+    /// button opens it. The menu offers Resume, Settings, How to Play, Main Menu and Quit, the last two asking for confirmation. The
     /// game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
     /// </summary>
     public sealed class PauseMenu
     {
+        private PausePage _howToPlayBack = PausePage.Menu;
         public PausePage Page { get; private set; } = PausePage.Closed;
 
         /// <summary>Whether the menu shows, so nothing in the game may happen.</summary>
         public bool IsPaused => Page != PausePage.Closed;
 
         /// <summary>Esc or the Android back button: opens the menu, closes it, or steps back to it from a page of its own.</summary>
-        public void Back() => Page = Page == PausePage.Menu ? PausePage.Closed : PausePage.Menu;
+        public void Back() => Page = Page == PausePage.HowToPlay ? _howToPlayBack
+            : Page == PausePage.Menu ? PausePage.Closed : PausePage.Menu;
 
         /// <summary>The pause button: opens the menu, leaving it as it is when it already shows.</summary>
         public void Open()
@@ -43,6 +46,21 @@ namespace StarCartel.Interaction
         public void Resume() => Page = PausePage.Closed;
 
         public void OpenSettings() => FromMenu(PausePage.Settings);
+
+        public void OpenHowToPlay()
+        {
+            if (Page != PausePage.Menu) return;
+            _howToPlayBack = PausePage.Menu;
+            Page = PausePage.HowToPlay;
+        }
+
+        /// <summary>Opens How to Play directly from an enlarged card; Back resumes the game.</summary>
+        public void OpenHowToPlayFromCard()
+        {
+            if (Page != PausePage.Closed) return;
+            _howToPlayBack = PausePage.Closed;
+            Page = PausePage.HowToPlay;
+        }
 
         /// <summary>Asks whether to leave the game for the main menu.</summary>
         public void ChooseMainMenu() => FromMenu(PausePage.ConfirmMainMenu);

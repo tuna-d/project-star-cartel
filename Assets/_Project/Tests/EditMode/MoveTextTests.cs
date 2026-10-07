@@ -41,7 +41,7 @@ namespace StarCartel.Tests
                 Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda), view));
             Assert.AreEqual("move a Phoenix / Orion Dual Planet to Phoenix",
                 Describe(new MovePlanet(P0, OnTable(view, P0, "dual.phoenix-orion"), StarSystemId.Phoenix), view));
-            Assert.AreEqual("place an Andromeda Planet in Andromeda with the Unassigned Rogue Planets",
+            Assert.AreEqual("place an Andromeda Planet in Andromeda on an Unassigned Rogue Planet",
                 Describe(new PlacePlanet(P0, InHand(view, "planet.andromeda"), StarSystemId.Andromeda, true), view));
         }
 
@@ -83,20 +83,6 @@ namespace StarCartel.Tests
             Assert.AreEqual("pay with nothing", Describe(new PayDebt(P0, new int[0]), view));
             Assert.AreEqual("discard Bounty and 1 Cr",
                 Describe(new DiscardCards(P0, new[] { InHand(view, "action.bounty"), InHand(view, "money.1") }), view));
-        }
-
-        [Test]
-        public void APlacementOfReceivedPlanets_NamesEachPlanetsStarSystem()
-        {
-            var view = View();
-            var systems = new Dictionary<int, StarSystemId>
-            {
-                [InHand(view, "planet.andromeda")] = StarSystemId.Andromeda,
-                [OnTable(view, P0, "dual.phoenix-orion")] = StarSystemId.Phoenix,
-            };
-
-            Assert.AreEqual("place an Andromeda Planet in Andromeda and a Phoenix / Orion Dual Planet in Phoenix",
-                Describe(new PlaceReceivedPlanets(P0, systems), view));
         }
     }
 }

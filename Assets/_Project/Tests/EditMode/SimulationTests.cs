@@ -26,18 +26,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void CardLocations_IncludeWildcardPlanetsWaitingForAStarSystem()
-        {
-            var game = GameWhereP0MustPlaceAStolenDualPlanet(out var dual);
-            Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
-
-            var locations = game.CardLocations().ToList();
-
-            Assert.AreEqual(DefaultDeckSize, locations.Count);
-            Assert.AreEqual(1, locations.Count(l => l.Card == dual));
-        }
-
-        [Test]
         public void ThousandsOfSeededGames_KeepEveryInvariant_AndEndWithAResult()
         {
             var failures = new List<string>();
@@ -73,7 +61,7 @@ namespace StarCartel.Tests
             }
 
             CollectionAssert.IsSubsetOf(
-                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(PlacementDecision) }, kinds);
+                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(RoguePlanetDecision) }, kinds);
         }
 
         [TestCase(1UL)]

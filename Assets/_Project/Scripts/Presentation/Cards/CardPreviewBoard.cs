@@ -31,8 +31,10 @@ namespace StarCartel.Presentation
                 AddSection(section.Key, section.Value, cardPrefab, columns);
             var rogue = definitions.First(d => d.Kind == CardKind.RoguePlanet);
             AddSection("Rogue Planet on a Table", new[] { rogue, rogue, rogue }, cardPrefab, columns,
-                new[] { default(CardPlacement), CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) });
+                new[] { CardPlacement.WildcardIn(StarSystemId.Cygnus), CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) });
             AddSection("Zoomed", definitions, zoomedCardPrefab, zoomedColumns);
+            AddSection("Rogue Planet on a Table (enlarged)", new[] { rogue, rogue, rogue }, zoomedCardPrefab, zoomedColumns,
+                new[] { CardPlacement.WildcardIn(StarSystemId.Cygnus), CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) });
         }
 
         private static List<KeyValuePair<string, List<CardDefinition>>> Sections(IReadOnlyList<CardDefinition> definitions)

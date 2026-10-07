@@ -13,12 +13,13 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The MainMenu scene: the players choose how many seats the game has, whether each is a Human Player or an AI Player
-    /// (and an AI Player's Difficulty) and its name, and start the game; the developer
+    /// (and an AI Player's Difficulty) and its name, and the Turn Timer, and start the game; the developer
     /// settings fix the seed, open the hands, turn auto-play on, make every seat an AI Player, log the AI Players'
     /// reasoning, or launch one of the named <see cref="Scenarios"/>. It turns the choices
     /// into a <see cref="GameSetup"/>, which checks them, and opens the Game scene with it. Built in code on start, in
     /// the canvas laid out by Star Cartel → Build Main Menu Scene; it opens with the last game's choices. Settings opens
-    /// the same <see cref="SettingsPanel"/> as the pause menu, over the menu; Esc closes it.
+    /// the same <see cref="SettingsPanel"/> as the pause menu, over the menu; Esc closes it. How to Play opens the
+    /// <see cref="HowToPlayPanel"/> over the menu at its first page; the arrow keys turn its pages and Esc closes it.
     /// <para>
     /// A release build has no developer settings (see <see cref="DeveloperTools"/>): the players panel stands alone and
     /// every game is shuffled anew with the Handoff Screen on.
@@ -36,18 +37,28 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
 
+        [Header("Cards")]
+        [Tooltip("The game's card, drawn on the How to Play pages.")]
+        [SerializeField] private CardView cardPrefab;
+        [SerializeField] private CardVisualLibrary library;
+
         [Header("Areas")]
         [Tooltip("Where the menu is built, stretched over the canvas.")]
         [SerializeField] private RectTransform root;
 
         [Header("Input")]
-        [Tooltip("Closes Settings. The Android back button is Escape.")]
+        [Tooltip("Closes Settings or How to Play. The Android back button is Escape.")]
         [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+        [Tooltip("Turns How to Play to its previous page.")]
+        [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
+        [Tooltip("Turns How to Play to its next page.")]
+        [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
 
         private const float SeatKindWidth = 120f;
         private const float DifficultyWidth = 130f;
 
         private int _playerCount = CoreInfo.MinPlayers;
+        private int _turnTimer;
         private bool _fixedSeed;
         private string _seed = "1";
         private bool _openHands;
@@ -59,6 +70,7 @@ namespace StarCartel.Presentation
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
         private readonly Difficulty[] _difficulties = Enumerable.Repeat(Difficulties.Default, CoreInfo.MaxPlayers).ToArray();
         private readonly List<Image> _countButtons = new List<Image>();
+        private readonly List<Image> _turnTimerButtons = new List<Image>();
         private readonly List<GameObject> _nameRows = new List<GameObject>();
         private readonly List<TMP_Text> _seatKindLabels = new List<TMP_Text>();
         private readonly List<Button> _difficultyButtons = new List<Button>();
@@ -69,12 +81,15 @@ namespace StarCartel.Presentation
         private Vector2Int _builtForScreenSize;
         private SettingsPanel _settings;
         private bool _settingsOpen;
+        private HowToPlayPanel _howToPlay;
+        private bool _howToPlayOpen;
 
         private void Start()
         {
             if (GameLaunch.Setup is GameSetup last)
             {
                 _playerCount = last.PlayerCount;
+                _turnTimer = last.TurnTimer;
                 for (var i = 0; i < last.PlayerNames.Count; i++) _names[i] = last.PlayerNames[i];
                 for (var i = 0; i < last.Seats.Count; i++) _seats[i] = last.Seats[i];
                 for (var i = 0; i < last.Difficulties.Count; i++) _difficulties[i] = last.Difficulties[i];
@@ -90,20 +105,43 @@ namespace StarCartel.Presentation
                 var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
-            _settings = new SettingsPanel(new UiStyle(headingFont, bodyFont, boldFont, roundedSprite), GameLaunch.Settings, () => ShowSettings(false));
+            var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _settings = new SettingsPanel(style, GameLaunch.Settings, () => ShowSettings(false));
+            _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
             Build();
         }
 
-        private void OnEnable() => back.Enable();
+        private void OnEnable()
+        {
+            back.Enable();
+            previousPage.Enable();
+            nextPage.Enable();
+        }
 
-        private void OnDisable() => back.Disable();
+        private void OnDisable()
+        {
+            back.Disable();
+            previousPage.Disable();
+            nextPage.Disable();
+        }
 
         /// <summary>
-        /// Closes Settings on the back action (Escape) (the Android back button too), and builds the menu again when the window is resized,
-        /// since the layout depends on the canvas size.
+        /// Closes How to Play or Settings on the back action (Escape) (the Android back button too), turns How to Play's
+        /// pages on the arrow keys, and builds the menu again when the window is resized, since the layout depends on the
+        /// canvas size.
         /// </summary>
         private void Update()
         {
+            if (_howToPlayOpen)
+            {
+                if (back.WasPressedThisFrame())
+                {
+                    ShowHowToPlay(false);
+                    return;
+                }
+                if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
+                if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
+            }
             if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
             else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
         }
@@ -114,12 +152,21 @@ namespace StarCartel.Presentation
             Build();
         }
 
+        /// <summary>Opens How to Play over the menu at its first page, or closes it back to the menu.</summary>
+        private void ShowHowToPlay(bool open)
+        {
+            _howToPlayOpen = open;
+            if (open) _howToPlay.Model.Restart();
+            Build();
+        }
+
         private void Build()
         {
             _builtForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
             Ui.Clear(root);
             _countButtons.Clear();
+            _turnTimerButtons.Clear();
             _nameRows.Clear();
             _seatKindLabels.Clear();
             _difficultyButtons.Clear();
@@ -150,20 +197,26 @@ namespace StarCartel.Presentation
             }
             ShowPlayerCount();
 
+            // Read left to right after START GAME: HOW TO PLAY, SETTINGS, QUIT.
             const float quitWidth = 160f;
             const float settingsWidth = 220f;
+            const float howToPlayWidth = 260f;
             var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
             Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+            var settingsLeft = width - quitWidth - Gap - settingsWidth - 32f;
             var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
-            Ui.Place((RectTransform)settings.transform, width - quitWidth - Gap - settingsWidth - 32f, 32f, settingsWidth, 48f);
+            Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);
+            var howToPlay = Button(root, "HOW TO PLAY", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowHowToPlay(true));
+            Ui.Place((RectTransform)howToPlay.transform, settingsLeft - Gap - howToPlayWidth, 32f, howToPlayWidth, 48f);
 
             if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect("Settings", root)));
+            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect("How to Play", root)));
         }
 
         /// <summary>
         /// The player count buttons, a row per seat (only the seats in play shown) with a button switching it between
-        /// Human Player and AI Player, for an AI Player a button switching its Difficulty, and its name field, and Start
-        /// game.
+        /// Human Player and AI Player, for an AI Player a button switching its Difficulty, and its name field, the Turn
+        /// Timer buttons, and Start game.
         /// </summary>
         private void BuildPlayers(RectTransform panel)
         {
@@ -217,6 +270,22 @@ namespace StarCartel.Presentation
                 _nameRows.Add(row.gameObject);
             }
             ShowSeats();
+
+            const float timerTop = 528f;
+            Label(panel, "TURN TIMER", 32f, timerTop);
+            var timerWidth = (width - 64f - (GameSetup.TurnTimers.Count - 1) * Gap) / GameSetup.TurnTimers.Count;
+            for (var i = 0; i < GameSetup.TurnTimers.Count; i++)
+            {
+                var seconds = GameSetup.TurnTimers[i];
+                var button = Button(panel, seconds == 0 ? "OFF" : $"{seconds}s", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () =>
+                {
+                    _turnTimer = seconds;
+                    ShowTurnTimer();
+                });
+                Ui.Place((RectTransform)button.transform, 32f + i * (timerWidth + Gap), timerTop + 40f, timerWidth, ButtonHeight);
+                _turnTimerButtons.Add((Image)button.targetGraphic);
+            }
+            ShowTurnTimer();
 
             var start = Button(panel, "START GAME", CardPalette.Accent, CardPalette.Background, headingFont, StartGame);
             Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
@@ -284,13 +353,20 @@ namespace StarCartel.Presentation
         /// <summary>Highlights the chosen player count and shows a name field per seat in play.</summary>
         private void ShowPlayerCount()
         {
-            for (var i = 0; i < _countButtons.Count; i++)
-            {
-                var chosen = i + CoreInfo.MinPlayers == _playerCount;
-                _countButtons[i].color = chosen ? CardPalette.Accent : CardPalette.SurfaceRaised;
-                _countButtons[i].GetComponentInChildren<TMP_Text>().color = chosen ? CardPalette.Background : CardPalette.Text;
-            }
+            for (var i = 0; i < _countButtons.Count; i++) Highlight(_countButtons[i], i + CoreInfo.MinPlayers == _playerCount);
             for (var seat = 0; seat < _nameRows.Count; seat++) _nameRows[seat].SetActive(seat < _playerCount);
+        }
+
+        /// <summary>Highlights the chosen Turn Timer.</summary>
+        private void ShowTurnTimer()
+        {
+            for (var i = 0; i < _turnTimerButtons.Count; i++) Highlight(_turnTimerButtons[i], GameSetup.TurnTimers[i] == _turnTimer);
+        }
+
+        private static void Highlight(Image button, bool chosen)
+        {
+            button.color = chosen ? CardPalette.Accent : CardPalette.SurfaceRaised;
+            button.GetComponentInChildren<TMP_Text>().color = chosen ? CardPalette.Background : CardPalette.Text;
         }
 
         /// <summary>
@@ -316,7 +392,7 @@ namespace StarCartel.Presentation
             // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
-                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties));
+                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties, turnTimer: _turnTimer));
                 return;
             }
 
@@ -331,11 +407,13 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
+            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+                _turnTimer));
         }
 
         private void StartScenario(Scenario scenario) =>
-            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning));
+            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+                _turnTimer));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {

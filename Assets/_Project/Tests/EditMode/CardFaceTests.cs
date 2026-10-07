@@ -3,7 +3,11 @@ using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
+using StarCartel.EditorTools;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
@@ -27,7 +31,7 @@ namespace StarCartel.Tests
             var face = Face(Andromeda);
 
             Assert.AreEqual(CardLayout.Planet, face.Layout);
-            CollectionAssert.AreEqual(new[] { "#2FBD76" }, Hexes(face.TopBand));
+            CollectionAssert.AreEqual(new[] { "#2ECC71" }, Hexes(face.TopBand));
             CollectionAssert.IsEmpty(face.Ribbon);
             CollectionAssert.AreEqual(new[] { StarSystemId.Andromeda }, face.TaxTables);
             Assert.AreEqual(CardIcon.None, face.Icon);
@@ -46,9 +50,46 @@ namespace StarCartel.Tests
             var face = Face(PhoenixOrion);
 
             Assert.AreEqual(CardLayout.Planet, face.Layout);
-            CollectionAssert.AreEqual(new[] { "#6FA39A", "#B9C6DE" }, Hexes(face.TopBand));
+            CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" }, Hexes(face.TopBand));
             CollectionAssert.IsEmpty(face.Ribbon);
             CollectionAssert.AreEqual(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, face.TaxTables);
+        }
+
+        [TestCase(StarSystemId.Phoenix, "#B5E61D")]
+        [TestCase(StarSystemId.Orion, "#F1F4FA")]
+        public void PlacedDualPlanet_ShowsItsCurrentStarSystemFrame_AndKeepsBothBands(StarSystemId system, string colour)
+        {
+            var card = new Card(1, PhoenixOrion);
+            var face = Face(PhoenixOrion, CardPlacement.In(new PlanetGroup(system, new[] { card }), card));
+
+            Assert.AreEqual(colour, Hex(face.FrameColour));
+            CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" }, Hexes(face.TopBand));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DualPlanetView_UpdatesItsFrameWhenMoved_AndRestoresNeutralWhenUnplaced(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                var neutral = Face(PhoenixOrion).FrameColour;
+                card.Show(PhoenixOrion, null);
+                Assert.AreEqual(neutral, card.GetComponent<Image>().color);
+
+                card.Show(PhoenixOrion, null, CardPlacement.WildcardIn(StarSystemId.Phoenix));
+                Assert.AreEqual("#B5E61D", Hex(card.GetComponent<Image>().color));
+                card.Show(PhoenixOrion, null, CardPlacement.WildcardIn(StarSystemId.Orion));
+                Assert.AreEqual("#F1F4FA", Hex(card.GetComponent<Image>().color));
+
+                card.Show(PhoenixOrion, null);
+                Assert.AreEqual(neutral, card.GetComponent<Image>().color, "Hand, hand zoom and discard use no placement.");
+                CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" },
+                    card.transform.Find("Face/Bands").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
+            }
+            finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]
@@ -58,7 +99,7 @@ namespace StarCartel.Tests
 
             Assert.AreEqual(CardLayout.TaxLevy, face.Layout);
             CollectionAssert.IsEmpty(face.TopBand);
-            CollectionAssert.AreEqual(new[] { "#3A4BB0", "#2FBD76" }, Hexes(face.Ribbon));
+            CollectionAssert.AreEqual(new[] { "#4361EE", "#2ECC71" }, Hexes(face.Ribbon));
             Assert.AreEqual(CardIcon.TaxLevy, face.Icon);
             CollectionAssert.IsEmpty(face.TaxTables);
         }
@@ -162,12 +203,56 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Crystals_ShowATopBandInTheirValueColour()
+        public void Crystals_ShowAGoldTopBand()
         {
             var face = Face(Money5);
 
             Assert.AreEqual(CardLayout.Money, face.Layout);
-            CollectionAssert.AreEqual(new[] { "#E257C8" }, Hexes(face.TopBand));
+            CollectionAssert.AreEqual(new[] { "#F2C14E" }, Hexes(face.TopBand));
+        }
+
+        [TestCase(false, 1f)]
+        [TestCase(false, 0.5f)]
+        [TestCase(false, 0.3f)]
+        [TestCase(true, 1f)]
+        public void CrystalCards_ShowTheirValueInsideTheCrystal_AndRestoreOtherCardLayouts(bool zoomed, float scale)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                card.transform.localScale = Vector3.one * scale;
+                foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+                {
+                    card.Show(definition, library.Find(definition.Id));
+                    var emblem = card.transform.Find("Face/CrystalEmblem");
+                    Assert.IsNotNull(emblem, "Crystal emblem exists in both generated prefabs");
+                    Assert.IsTrue(emblem.gameObject.activeSelf);
+                    var image = emblem.GetComponent<Image>();
+                    Assert.AreEqual("FacetedCrystal", image.sprite.name);
+                    Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), image.color);
+                    var value = emblem.GetComponentInChildren<TMP_Text>();
+                    Assert.AreEqual(definition.CashValue.ToString(), value.text);
+                    Assert.AreEqual(image.color, value.color);
+                    StringAssert.StartsWith("Orbitron", value.font.name);
+                    Assert.Less(((RectTransform)value.transform).anchoredPosition.y, 0f, "Below the girdle");
+                    Assert.AreEqual("CRYSTAL", card.transform.Find("Face/CrystalHeading").GetComponent<TMP_Text>().text);
+                    Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Body").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("Face/Category").gameObject.activeSelf);
+                }
+
+                card.Show(Andromeda, library.Find(Andromeda.Id));
+                Assert.IsFalse(card.transform.Find("Face/CrystalEmblem").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/CrystalHeading").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Name").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Body").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/Category").gameObject.activeSelf);
+            }
+            finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]
@@ -178,6 +263,30 @@ namespace StarCartel.Tests
             Assert.AreEqual(CardLayout.RoguePlanet, face.Layout);
             CollectionAssert.AreEqual(Hexes(StarSystems.All.Select(s => CardPalette.SystemColour(s.Id))), Hexes(face.TopBand));
             Assert.AreEqual("Rogue Planet", face.Label);
+            Assert.IsFalse(face.HasRogueStripe);
+        }
+
+        [TestCase(StarSystemId.Orion)]
+        [TestCase(StarSystemId.Andromeda)]
+        [TestCase(StarSystemId.Cassiopeia)]
+        [TestCase(StarSystemId.Centaurus)]
+        [TestCase(StarSystemId.Pegasus)]
+        [TestCase(StarSystemId.Aquila)]
+        [TestCase(StarSystemId.Cygnus)]
+        [TestCase(StarSystemId.Draco)]
+        [TestCase(StarSystemId.Lyra)]
+        [TestCase(StarSystemId.Phoenix)]
+        public void RoguePlanetInAPlanetGroup_ShowsItsStarSystemBand(StarSystemId system)
+        {
+            var rogue = new Card(1, Rogue);
+            var planet = new Card(2, new CardDefinition("planet", CardKind.Planet, 1, new[] { system }));
+            var group = new PlanetGroup(system, new[] { planet, rogue });
+
+            var face = Face(Rogue, CardPlacement.In(group, rogue));
+
+            CollectionAssert.AreEqual(new[] { CardPalette.SystemColour(system) }, face.TopBand);
+            Assert.IsTrue(face.HasRogueStripe);
+            Assert.AreEqual("Rogue Planet", face.Label);
         }
 
         [Test]
@@ -187,6 +296,7 @@ namespace StarCartel.Tests
             var unassigned = Face(Rogue, CardPlacement.Unassigned);
 
             Assert.AreEqual("Unassigned", unassigned.Label);
+            Assert.IsFalse(unassigned.HasRogueStripe);
             Assert.AreNotEqual(Hex(wildcard.FrameColour), Hex(unassigned.FrameColour));
             Assert.IsTrue(unassigned.TopBand.All(c => c.a < 1f), "its bands are faded");
         }
@@ -195,11 +305,14 @@ namespace StarCartel.Tests
         public void CapturedRoguePlanet_ShowsOnlyItsStarSystem_AndSaysItWasCaptured()
         {
             var wildcard = Face(Rogue);
-            var captured = Face(Rogue, CardPlacement.CapturedIn(StarSystemId.Cygnus));
+            var rogue = new Card(1, Rogue);
+            var group = new PlanetGroup(StarSystemId.Cygnus, new[] { rogue }, capturedRoguePlanets: new[] { rogue });
+            var captured = Face(Rogue, CardPlacement.In(group, rogue));
 
-            CollectionAssert.AreEqual(new[] { "#63C9F2" }, Hexes(captured.TopBand));
-            Assert.AreEqual("#63C9F2", Hex(captured.FrameColour));
+            CollectionAssert.AreEqual(new[] { "#4CC9F0" }, Hexes(captured.TopBand));
+            Assert.AreEqual("#4CC9F0", Hex(captured.FrameColour));
             Assert.AreEqual("Captured", captured.Label);
+            Assert.IsFalse(captured.HasRogueStripe);
             Assert.AreNotEqual(wildcard.Label, captured.Label);
         }
 
@@ -211,6 +324,51 @@ namespace StarCartel.Tests
 
             Assert.AreEqual(planet.Label, unassigned.Label);
             Assert.AreEqual(Hex(planet.FrameColour), Hex(unassigned.FrameColour));
+            Assert.IsFalse(Face(Orion, CardPlacement.WildcardIn(StarSystemId.Orion)).HasRogueStripe);
+        }
+
+        [TestCase(false, 1f)]
+        [TestCase(false, 0.5f)]
+        [TestCase(true, 1f)]
+        public void PlacedRoguePlanet_DrawsHalfSystemHalfRainbow_AndClearsTheStripeWhenItsStateChanges(bool zoomed, float scale)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var path = zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath;
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(path);
+                Assert.IsNotNull(prefab);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                card.transform.localScale = Vector3.one * scale;
+                card.Show(Rogue, null, CardPlacement.WildcardIn(StarSystemId.Cygnus));
+                var bands = (RectTransform)card.transform.Find("Face/Bands");
+                LayoutRebuilder.ForceRebuildLayoutImmediate(bands);
+                var solid = bands.GetComponentInChildren<Image>();
+                var rainbow = bands.GetComponentInChildren<RainbowBand>();
+                Assert.IsNotNull(rainbow);
+                Assert.AreEqual("#4CC9F0", Hex(solid.color));
+                Assert.That(solid.rectTransform.rect.width, Is.EqualTo(bands.rect.width / 2f).Within(0.01f));
+                Assert.That(rainbow.rectTransform.rect.width, Is.EqualTo(bands.rect.width / 2f).Within(0.01f));
+                Assert.IsFalse(rainbow.raycastTarget);
+
+                rainbow.Rebuild(CanvasUpdate.PreRender);
+                var mesh = rainbow.canvasRenderer.GetMesh();
+                CollectionAssert.AreEqual(new[]
+                {
+                    "#FF4D4D", "#FFB547", "#FFE14D", "#5FD36A", "#4CC9F0", "#8C7BFF", "#E257C8",
+                }, mesh.colors32.Select(c => Hex(c)).Distinct());
+                Assert.That(mesh.bounds.size.x, Is.EqualTo(rainbow.rectTransform.rect.width).Within(0.01f));
+
+                foreach (var placement in new[] { CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus), default })
+                {
+                    card.Show(Rogue, null, placement);
+                    Assert.IsEmpty(bands.GetComponentsInChildren<RainbowBand>());
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+            }
         }
 
         [Test]

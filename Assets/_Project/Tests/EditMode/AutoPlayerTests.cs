@@ -102,7 +102,7 @@ namespace StarCartel.Tests
             Assert.IsEmpty(failures, string.Join("\n", failures.Take(20)));
             Assert.LessOrEqual(exhausted, GameCount / 20, "Too many games ended by Deck Exhaustion to call it a soak of the whole game.");
             CollectionAssert.IsSupersetOf(panels,
-                new[] { DecisionPanel.Discard, DecisionPanel.Payment, DecisionPanel.Shields, DecisionPanel.Placement },
+                new[] { DecisionPanel.Discard, DecisionPanel.Payment, DecisionPanel.Shields, DecisionPanel.RoguePlanet },
                 "Auto-play should meet every decision panel over this many games.");
             if (openHands) Assert.AreEqual(0, handoffs);
             else Assert.Greater(handoffs, 0);

@@ -115,7 +115,7 @@ namespace StarCartel.Tests
 
             var events = GameAssert.AcceptedUnshielded(game, Invade(game, GroupOf(game, P1, StarSystemId.Phoenix).Cards[0])).Events;
 
-            CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
+            CollectionAssert.IsEmpty(events.OfType<DualPlanetJoined>());
             Assert.IsNull(game.PendingDecision);
             var taken = Groups(game, P0).Single();
             Assert.AreEqual(StarSystemId.Phoenix, taken.System);
@@ -171,6 +171,70 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(equipped.Cards, taken.Cards);
             Assert.AreSame(equipped.SpaceStation, taken.SpaceStation);
             Assert.AreEqual(1, lyraGroups.Single(g => !g.IsComplete).Cards.Count);
+        }
+
+        /// <summary>
+        /// P1 has placed <paramref name="planets"/> in Draco, in order, then a Space Station when <paramref name="withSpaceStation"/>:
+        /// two Draco Planets and the Draco/Andromeda Dual Planet make one Complete System and a second Planet Group of Draco.
+        /// </summary>
+        private static Game GameWhereP1HoldsAThirdDracoPlanet(CardDefinition[] planets, bool withSpaceStation)
+        {
+            var game = GameWhere(new[] { SystemInvasion }, planets.Concat(new[] { SpaceStation }).ToArray());
+            EndTurn(game, P0);
+            foreach (var planet in planets) Place(game, P1, planet, StarSystemId.Draco);
+            EndTurn(game, P1);
+            if (!withSpaceStation) return game;
+            EndTurn(game, P0);
+            Place(game, P1, SpaceStation, StarSystemId.Draco);
+            EndTurn(game, P1);
+            return game;
+        }
+
+        private static readonly object[] ThirdDracoPlanetCases =
+        {
+            new object[] { new[] { Draco, Draco, DracoAndromeda }, false },
+            new object[] { new[] { Draco, Draco, DracoAndromeda }, true },
+            new object[] { new[] { DracoAndromeda, Draco, Draco }, false },
+            new object[] { new[] { DracoAndromeda, Draco, Draco }, true },
+            new object[] { new[] { Draco, DracoAndromeda, Draco }, true },
+        };
+
+        [TestCaseSource(nameof(ThirdDracoPlanetCases))]
+        public void SystemInvasion_TakesOnlyTheTargetedCompleteSystem_WhenASecondPlanetGroupOfItsStarSystemIsOnTheTable(
+            CardDefinition[] planets, bool withSpaceStation)
+        {
+            for (var target = 0; target < 2; target++)
+            {
+                var game = GameWhereP1HoldsAThirdDracoPlanet(planets, withSpaceStation);
+                var complete = GroupOf(game, P1, StarSystemId.Draco);
+                var second = GroupOf(game, P1, StarSystemId.Draco, 1);
+                Assert.IsTrue(complete.IsComplete);
+                Assert.AreEqual(withSpaceStation, complete.SpaceStation != null);
+                Assert.AreEqual(1, second.Cards.Count);
+                Assert.AreSame(planets[2], second.Cards[0].Definition);
+
+                var invaded = GameAssert.AcceptedUnshielded(game, Invade(game, complete.Cards[target])).Events.OfType<SystemInvaded>().Single();
+
+                CollectionAssert.AreEqual(complete.Cards, invaded.Group.Cards);
+                Assert.AreSame(complete.SpaceStation, invaded.Group.SpaceStation);
+                var taken = Groups(game, P0).Single();
+                CollectionAssert.AreEqual(complete.Cards, taken.Cards);
+                Assert.AreSame(complete.SpaceStation, taken.SpaceStation);
+                var kept = Groups(game, P1).Single();
+                Assert.AreEqual(StarSystemId.Draco, kept.System);
+                CollectionAssert.AreEqual(second.Cards, kept.Cards);
+                Assert.IsNull(kept.SpaceStation);
+                CollectionAssert.IsEmpty(game.ViewFor(P1).Vaults[P1].Where(c => c.Definition.IsAddOn));
+                Assert.AreEqual(StarSystems.Get(StarSystemId.Draco).GetTax(1), game.ViewFor(P0).Tax(P1, StarSystemId.Draco));
+            }
+        }
+
+        [TestCaseSource(nameof(ThirdDracoPlanetCases))]
+        public void SystemInvasion_OnThePlanetGroupThatIsNotComplete_IsRejected(CardDefinition[] planets, bool withSpaceStation)
+        {
+            var game = GameWhereP1HoldsAThirdDracoPlanet(planets, withSpaceStation);
+
+            GameAssert.RejectedWithoutChange(game, Invade(game, GroupOf(game, P1, StarSystemId.Draco, 1).Cards[0]));
         }
 
         // --- rejections ---

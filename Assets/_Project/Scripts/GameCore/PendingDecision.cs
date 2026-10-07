@@ -38,16 +38,23 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// <see cref="PendingDecision.Player"/> received Wildcard Planets, as payment or through a Spy Satellite or Planet
-    /// Swap, and must choose a Star System for each.
+    /// <see cref="PendingDecision.Player"/> received <see cref="Planet"/>, which joined their Planet Group of
+    /// <see cref="System"/>; that group has room and they have an Unassigned Rogue Planet, so they choose whether the
+    /// Planet was placed as usual or on an Unassigned Rogue Planet, which then joins it (ADR-0004). Answered with
+    /// <see cref="PlaceReceivedPlanet"/>, which uses no play.
     /// </summary>
-    public sealed class PlacementDecision : PendingDecision
+    public sealed class RoguePlanetDecision : PendingDecision
     {
-        public IReadOnlyList<Card> Cards { get; }
+        public Card Planet { get; }
+        public StarSystemId System { get; }
 
-        public PlacementDecision(PlayerId player, IReadOnlyList<Card> cards) : base(player) => Cards = cards;
+        public RoguePlanetDecision(PlayerId receiver, Card planet, StarSystemId system) : base(receiver)
+        {
+            Planet = planet;
+            System = system;
+        }
 
-        public override string ToString() => $"Placement({Player},{string.Join(",", Cards.Select(c => c.InstanceId))})";
+        public override string ToString() => $"RoguePlanet({Player},{Planet.InstanceId},{System})";
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -13,11 +14,11 @@ namespace StarCartel.Presentation
     /// Draws a <see cref="ScreenModel"/> on the Game scene: the opponents' compact panels along the top, the turn and
     /// piles in the middle, the viewer's Table above their hand along the bottom and their Vault as one stack down the
     /// right edge beside both, and over them the inspected
-    /// opponent's Table enlarged or the discard pile's cards, the selected card enlarged beside its play menu and the
-    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding, paying or placing
-    /// received Planets, or the shield prompt, or once the game is over the winner screen; or, instead of all that, the
+    /// opponent's Table enlarged, the discard pile's cards or the whole Move Log, the selected card enlarged beside its play menu and the
+    /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
+    /// the shield prompt, or once the game is over the winner screen; or, instead of all that, the
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
-    /// whose click does nothing now is shown enlarged in the <see cref="CardZoom"/> instead. While auto-play is on, a
+    /// can be enlarged in the <see cref="CardZoom"/> with right click or a touch long press. While auto-play is on, a
     /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
@@ -26,6 +27,7 @@ namespace StarCartel.Presentation
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
         private const float TableCardScale = 0.5f;
+        private const float DiscardCardScale = 0.8f;
 
         /// <summary>The width of the outline on a card an AI Player played, as it shows: that of a selected Table card.</summary>
         private const float PlayedOutlineWidth = 8f * TableCardScale;
@@ -92,7 +94,10 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text turnText;
         [Tooltip("The pips of the plays this turn, a child of the turn title that follows its right edge.")]
         [SerializeField] private RectTransform playsArea;
-        [SerializeField] private TMP_Text pilesText;
+        [SerializeField] private RectTransform drawPileArea;
+        [SerializeField] private RectTransform discardPileArea;
+        [SerializeField] private TMP_Text drawPileText;
+        [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
         [SerializeField] private Button endTurnButton;
@@ -110,6 +115,9 @@ namespace StarCartel.Presentation
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
+        /// <summary>The Auto-sort toggle over the hand was clicked: Auto-sort is to be turned on (true) or off.</summary>
+        public event Action<bool> AutoSortToggled;
+
         /// <summary>An entry of the play menu was clicked, by index.</summary>
         public event Action<int> PlayChosen;
 
@@ -124,11 +132,14 @@ namespace StarCartel.Presentation
         public event Action Confirmed;
         public event Action Cancelled;
 
-        /// <summary>The player to answer an action raised no shields.</summary>
+        /// <summary>The player continued from the Shields Window, raising no shields.</summary>
         public event Action ActionAccepted;
 
         /// <summary>The player to answer an action played a Raise Shields.</summary>
         public event Action ShieldsRaised;
+
+        /// <summary>The player who received a Planet chose where it goes: true on an Unassigned Rogue Planet, false as usual.</summary>
+        public event Action<bool> ReceivedPlanetPlaced;
 
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
@@ -149,6 +160,10 @@ namespace StarCartel.Presentation
         public event Action MainMenuChosen;
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
+        private Coroutine _handSlide;
+
+        /// <summary>A landing slot opens quickly, independently of game event playback.</summary>
+        private const float HandSlideDuration = 0.12f;
 
 
         /// <summary>Every card drawn face up on the screen, by instance id.</summary>
@@ -156,6 +171,9 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
         private PlayerId _viewer;
+        private ScreenModel _screen;
+        private readonly List<RectTransform> _playControls = new List<RectTransform>();
+        private readonly List<RaycastResult> _pointerHits = new List<RaycastResult>();
 
         /// <summary>The width the scene gives the turn title, which it shares with the plays pips.</summary>
         private float _turnRowWidth;
@@ -163,9 +181,16 @@ namespace StarCartel.Presentation
         /// <summary>Where the scene ends the prompt's row, as the prompt's right offset, without a rejection beside it.</summary>
         private float _promptRight;
 
+        /// <summary>The Shields Window's time bar, which shrinks as its time runs out; null while the window is not shown.</summary>
+        private RectTransform _shieldsWindowBar;
+
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            StopHandSlide();
+            _screen = screen;
+            _playControls.Clear();
+            _shieldsWindowBar = null;
             // A card enlarged for the last player must not stay on screen for the next.
             if (screen.ShowsHandoffScreen) zoom.Close();
             Ui.Clear(handoffArea);
@@ -176,6 +201,43 @@ namespace StarCartel.Presentation
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
         }
 
+        /// <summary>
+        /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
+        /// Turn Timer beside the turn title, without drawing anything else again: the screen is otherwise the one drawn
+        /// last.
+        /// </summary>
+        public void ShowTimeLeft(ScreenModel screen)
+        {
+            _screen = screen;
+            if (screen.View != null) ShowTurn(screen, screen.View);
+            if (_shieldsWindowBar == null || screen.ShieldsWindowTimeLeft == null) return;
+            var left = Mathf.Clamp01(screen.ShieldsWindowTimeLeft.Value / HotSeatSession.ShieldsWindowSeconds);
+            _shieldsWindowBar.anchorMax = new Vector2(left, 1f);
+        }
+
+        /// <summary>
+        /// Cancels a selected card on a click outside its menu, current play controls or target players. A play choosing
+        /// its target cards is never cancelled this way, only by Cancel or Esc: a click on a target card picks it,
+        /// wherever it is drawn, even small in an opponent's panel, and a click elsewhere cancels nothing.
+        /// Hand cards keep their own click and drag, so changing cards or reordering does not lose the pointer.
+        /// </summary>
+        public void CancelSelectionOutside(Vector2 position)
+        {
+            if (_screen == null || _screen.InputLocked || _screen.SelectedCard == null || !_screen.CanCancel
+                || ChoosingCards(_screen) || zoom.IsOpen || EventSystem.current == null) return;
+            _pointerHits.Clear();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
+            if (_pointerHits.Count > 0)
+            {
+                var hit = _pointerHits[0].gameObject.transform;
+                if (_playControls.Any(control => hit.IsChildOf(control))) return;
+                if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
+                if (_screen.SelectablePlayers.Any(player => _opponentPanels.TryGetValue(player, out var panel)
+                    && hit.IsChildOf(panel))) return;
+            }
+            Cancelled?.Invoke();
+        }
+
         private void ShowGame(ScreenModel screen)
         {
             var view = screen.View;
@@ -184,6 +246,8 @@ namespace StarCartel.Presentation
             _viewer = screen.Viewer;
             _cards.Clear();
             ShowMiddle(screen, view);
+            ShowPiles(view);
+            moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
             ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
             ShowVault(screen, view);
@@ -211,10 +275,11 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHandoff(ScreenModel screen)
         {
-            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea }) Ui.Clear(area);
+            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
+            moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, CardPalette.Background);
             panel.raycastTarget = true;
@@ -241,7 +306,6 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            pilesText.text = $"Draw pile {view.DrawPileSize}\n<u>Discard pile {view.DiscardPileSize}</u>";
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             // The prompt shares its row with a rejection, right-aligned at its end, and stops short of it.
@@ -253,12 +317,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The turn title, as wide as its text but leaving room for the plays pips beside it, shrinking a long name to
-        /// fit; then a pip per play this turn, filled for each the active player used.
+        /// The turn title with the Turn Timer's time left beside it, as wide as its text but leaving room for the plays
+        /// pips beside it, shrinking a long name to fit; then a pip per play this turn, filled for each the active player
+        /// has left.
         /// </summary>
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
-            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn";
+            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn{TurnTime(screen)}";
             var title = turnText.rectTransform;
             var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
             title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
@@ -266,23 +331,36 @@ namespace StarCartel.Presentation
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
-            Pips(playsArea, view.PlaysThisTurn, 0f, 0f, pip, gap);
+            Pips(playsArea, view.PlaysLeft, 0f, 0f, pip, gap);
         }
 
-        /// <summary>A row of pips, one per play this turn: filled in the accent colour for each of the <paramref name="used"/>, hollow for each left.</summary>
-        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
+        /// <summary>
+        /// The Turn Timer's time left as minutes and seconds, after a gap: muted, then bold in the Attack colour for the
+        /// last <see cref="HotSeatSession.TurnTimerWarningSeconds"/>. Empty while it times nothing.
+        /// </summary>
+        private static string TurnTime(ScreenModel screen)
+        {
+            if (!(screen.TurnTimeLeft is int left)) return "";
+            var time = $"{left / 60}:{left % 60:00}";
+            return left <= HotSeatSession.TurnTimerWarningSeconds
+                ? $"  <b><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.Attack)}>{time}</color></b>"
+                : $"  <color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{time}</color>";
+        }
+
+        /// <summary>A row of pips, one per play this turn: filled in the accent colour for each of the <paramref name="left"/>, hollow for each used.</summary>
+        private void Pips(Transform parent, int left, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
-                if (p >= used) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
+                var dot = Ui.Panel(p < left ? "Left" : "Used", parent, p < left ? CardPalette.Accent : CardPalette.SurfaceRaised, roundedSprite);
+                if (p >= left) Highlight(dot.gameObject, 1f, CardPalette.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
             }
         }
 
         /// <summary>
-        /// One panel per opponent, laid out right to left in the turn order the screen lists them, from the right edge:
-        /// a header with their name, the NEXT tag and the plays they used while it is their turn, and their hand size,
+        /// One panel per opponent, laid out left to right in the turn order the screen lists them, along the right edge:
+        /// a header with their name, the NEXT tag and the plays they have left while it is their turn, and their hand size,
         /// Vault total and Complete Systems; below it their Planet Groups and Unassigned Rogue Planets as small fanned
         /// cards. Clicking a panel chooses them as the target of the play being made when they are one to choose, and
         /// enlarges their Table otherwise. The panels holding cards to choose are highlighted.
@@ -296,13 +374,14 @@ namespace StarCartel.Presentation
             var areaWidth = opponentsArea.rect.width;
             var width = Mathf.Min(MaxPanelWidth, (areaWidth - Gap * (opponents.Count - 1)) / opponents.Count);
             var height = opponentsArea.rect.height;
+            var left = areaWidth - opponents.Count * width - (opponents.Count - 1) * Gap;
 
             for (var i = 0; i < opponents.Count; i++)
             {
                 var table = opponents[i];
                 var player = table.Player;
                 var panel = Ui.Panel(screen.NameOf(player), opponentsArea, CardPalette.Surface, roundedSprite);
-                Ui.Place(panel.rectTransform, areaWidth - (i + 1) * width - i * Gap, 0f, width, height);
+                Ui.Place(panel.rectTransform, left + i * (width + Gap), 0f, width, height);
                 _opponentPanels[player] = panel.rectTransform;
                 var holdsTargets = TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
                 if (screen.SelectablePlayers.Contains(player))
@@ -341,7 +420,7 @@ namespace StarCartel.Presentation
             if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.TextMuted)}>{difficulty}</color></size>";
 
             // The tags follow the name, which leaves them room when it is long.
-            var tagsWidth = (table.IsNext ? nextWidth + 10f : 0f) + (table.PlaysUsed != null ? 10f + CoreInfo.MaxPlaysPerTurn * (pip + 4f) : 0f);
+            var tagsWidth = (table.IsNext ? nextWidth + 10f : 0f) + (table.PlaysLeft != null ? 10f + CoreInfo.MaxPlaysPerTurn * (pip + 4f) : 0f);
             var nameWidth = Mathf.Min(name.GetPreferredValues(name.text).x + 4f, textWidth - tagsWidth);
             Ui.Place(name.rectTransform, 16f, 8f, nameWidth, 30f);
             var x = 16f + nameWidth + 10f;
@@ -354,7 +433,7 @@ namespace StarCartel.Presentation
                 Ui.Stretch(label.rectTransform);
                 x += nextWidth + 10f;
             }
-            if (table.PlaysUsed is int used) Pips(panel, used, x, 17f, pip, 4f);
+            if (table.PlaysLeft is int left) Pips(panel, left, x, 17f, pip, 4f);
 
             var stats = Ui.Text("Stats", panel, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Left,
                 $"Hand {table.HandSize}  Vault {Crystals.Format(table.VaultTotal)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
@@ -363,38 +442,55 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
-        /// a column of small cards fanned downwards under a caption with its Planets against the Star System's size and
-        /// its Tax, a Complete System framed in the accent colour. Columns narrow to fit the panel.
+        /// a column of small cards fanned downwards with its Planets against the Star System's size and its Tax below,
+        /// and its number above when its Star System has more than one Planet Group. Every Planet Group is framed, a
+        /// Complete System in the accent colour and the others muted, so two groups of one Star System read apart.
+        /// Columns keep enough width to read the labels; crowded Tables scroll horizontally within the panel.
         /// </summary>
         private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float width, float height)
         {
             var columns = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (columns == 0) return;
-            var columnWidth = Mathf.Min(MiniCardWidth, (width - 2f * MiniPadding - MiniGap * (columns - 1)) / columns);
-            var top = OpponentTableTop + MiniCaptionHeight;
-            var bottom = height - 8f;
+            var columnWidth = MiniCardWidth;
+            var contentWidth = 2f * MiniPadding + columns * columnWidth + (columns - 1) * MiniGap;
+            var viewportImage = Ui.Panel("Table viewport", panel, Color.clear);
+            viewportImage.raycastTarget = true;
+            var viewport = viewportImage.rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            Ui.Place(viewport, 0f, OpponentTableTop, width, height - OpponentTableTop);
+            var content = Ui.Rect("Table contents", viewport);
+            Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewport.rect.height);
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = contentWidth > width;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            panel = content;
+            var top = MiniCaptionHeight;
+            var bottom = viewport.rect.height - MiniCaptionHeight - 8f;
             var cardHeight = Mathf.Min(MiniCardHeight, bottom - top);
 
             for (var g = 0; g < table.Groups.Count; g++)
             {
                 var group = table.Groups[g].Group;
+                var number = table.Groups[g].Number;
                 var x = MiniPadding + g * (columnWidth + MiniGap);
-                MiniCaption(panel, $"{group.Cards.Count}/{StarSystems.Get(group.System).Size} · {Crystals.Format(table.Groups[g].Tax)}",
-                    group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, columnWidth);
+                if (number != null) MiniCaption(panel, $"#{number}", CardPalette.TextMuted, x, 0f, columnWidth);
                 var cards = TableCards(new[] { group }).ToList();
-                if (group.IsComplete)
-                {
-                    var frame = Ui.Panel("Complete", panel, CardPalette.Accent, roundedSprite);
-                    var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
-                    Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
-                }
+                var frame = Ui.Panel(group.IsComplete ? "Complete" : "Group", panel, group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted,
+                    roundedSprite);
+                var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
+                Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
+                MiniCaption(panel, table.Groups[g].Label,
+                    group.IsComplete ? CardPalette.Accent : CardPalette.TextMuted, x, top + fan + 4f, columnWidth);
             }
 
             var unassigned = table.UnassignedRoguePlanets;
             if (unassigned.Count == 0) return;
             var left = MiniPadding + table.Groups.Count * (columnWidth + MiniGap);
-            MiniCaption(panel, "Unassigned", CardPalette.TextMuted, left, columnWidth);
+            MiniCaption(panel, "Unassigned", CardPalette.TextMuted, left, 0f, columnWidth);
             ShowFan(screen, panel, unassigned, _ => CardPlacement.Unassigned, left, top, columnWidth, cardHeight, bottom);
         }
 
@@ -441,8 +537,16 @@ namespace StarCartel.Presentation
             Ui.Stretch(face.rectTransform, 2f, 2f, 2f, 2f);
 
             var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
+            var bandCount = colours.Count + (look.HasRogueStripe ? 1 : 0);
             for (var b = 0; b < colours.Count; b++)
-                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / colours.Count, (float)(b + 1) / colours.Count, 3f, 4f, 3f);
+                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / bandCount, (float)(b + 1) / bandCount, 3f, 4f, 3f);
+            if (look.HasRogueStripe)
+            {
+                var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand));
+                rainbow.transform.SetParent(face.transform, false);
+                rainbow.GetComponent<RainbowBand>().raycastTarget = false;
+                TopStrip((RectTransform)rainbow.transform, 0.5f, 1f, 3f, 4f, 3f);
+            }
 
             var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
                 CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));
@@ -467,12 +571,14 @@ namespace StarCartel.Presentation
             rect.offsetMax = new Vector2(to == 1f ? -inset : 0f, -top);
         }
 
-        /// <summary>A line of small text above a column of an opponent's Table.</summary>
-        private void MiniCaption(Transform panel, string text, Color colour, float x, float width)
+        /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
+        private void MiniCaption(Transform panel, string text, Color colour, float x, float top, float width)
         {
             var caption = Ui.Text("Caption", panel, boldFont, 15f, colour, TextAlignmentOptions.Left, text);
-            caption.fontStyle = FontStyles.UpperCase;
-            Ui.Place(caption.rectTransform, x, OpponentTableTop, width, MiniCaptionHeight);
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 10f;
+            caption.fontSizeMax = 15f;
+            Ui.Place(caption.rectTransform, x, top, width, MiniCaptionHeight);
         }
 
         /// <summary>
@@ -488,8 +594,12 @@ namespace StarCartel.Presentation
             for (var i = 0; i < hand.Count; i++) AddCard(panel, hand[i], left + i * step, 6f, OpenHandScale, null);
         }
 
-        /// <summary>A Planet Group at a glance: its Star System's colour and name, Planets against the system's size, Tax and add-ons.</summary>
-        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax)
+        /// <summary>
+        /// A Planet Group at a glance: its Star System's colour and name, with its <paramref name="number"/> when the Star
+        /// System has more than one Planet Group (see <see cref="TableGroup.NumberOf"/>), Planets against the system's
+        /// size, Tax and add-ons.
+        /// </summary>
+        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null)
         {
             var system = StarSystems.Get(group.System);
             var chip = Ui.Panel(system.Name, parent, CardPalette.SurfaceRaised, roundedSprite);
@@ -498,7 +608,8 @@ namespace StarCartel.Presentation
             var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
             Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
 
-            var name = Ui.Text("System", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left, system.Name);
+            var name = Ui.Text("System", chip.transform, boldFont, 16f, CardPalette.Text, TextAlignmentOptions.Left,
+                number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
             Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
 
@@ -549,7 +660,7 @@ namespace StarCartel.Presentation
             for (var g = 0; g < groups.Count; g++)
             {
                 var group = groups[g];
-                var chip = GroupChip(area, group, view.Tax(owner, group.System));
+                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g));
                 var system = group.System;
                 ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
@@ -575,6 +686,7 @@ namespace StarCartel.Presentation
             Ui.Place(chip, x, 32f, ChipWidth, ChipHeight);
             if (chosen != null)
             {
+                _playControls.Add(chip);
                 Highlight(chip.gameObject, 3f, CardPalette.Accent);
                 Clickable(chip.GetComponent<Image>(), chosen);
             }
@@ -646,15 +758,58 @@ namespace StarCartel.Presentation
             ShowTable(table, TableTitle(screen, owner), screen, screen.View, owner);
         }
 
-        /// <summary>Clicking the piles' counts in the middle opens the discard pile.</summary>
+        /// <summary>Remembers the scene's space for the turn title and prompt, and listens to the Move Log.</summary>
         private void Awake()
         {
             _turnRowWidth = turnText.rectTransform.sizeDelta.x;
             _promptRight = promptText.rectTransform.offsetMax.x;
-            pilesText.raycastTarget = true;
-            var button = pilesText.gameObject.AddComponent<Button>();
-            button.targetGraphic = pilesText;
-            button.onClick.AddListener(() => DiscardPileInspected?.Invoke());
+        }
+
+        /// <summary>
+        /// The draw pile's back and count, and the last three discards fanned out as card faces, newest in front;
+        /// an empty pile shows an empty slot. Clicking the discard opens the whole pile.
+        /// </summary>
+        private void ShowPiles(PlayerView view)
+        {
+            Ui.Clear(drawPileArea);
+            Ui.Clear(discardPileArea);
+            drawPileText.text = $"DRAW  {view.DrawPileSize}";
+            if (view.DrawPileSize > 0)
+            {
+                var back = CreateCardBack(drawPileArea);
+                back.localScale = Vector3.one * 0.32f;
+            }
+            else EmptySlot(drawPileArea);
+
+            if (view.DiscardPileSize == 0)
+            {
+                var slot = EmptySlot(discardPileArea);
+                Clickable(slot, () => DiscardPileInspected?.Invoke());
+                var empty = Ui.Text("Empty", slot.transform, bodyFont, 18f, CardPalette.TextMuted, TextAlignmentOptions.Center, "EMPTY");
+                Ui.Stretch(empty.rectTransform);
+            }
+            else
+            {
+                for (var i = Mathf.Max(0, view.DiscardPileSize - 3); i < view.DiscardPileSize; i++)
+                {
+                    var depth = view.DiscardPileSize - 1 - i;
+                    var card = AddCard(discardPileArea, view.DiscardPile[i], 0f, 0f, DiscardCardScale,
+                        () => DiscardPileInspected?.Invoke());
+                    var rect = (RectTransform)card.transform;
+                    rect.pivot = new Vector2(0.5f, 0.5f);
+                    rect.anchoredPosition = new Vector2(discardPileArea.rect.width / 2f + 24f - depth * 24f,
+                        -16f - CardHeight * DiscardCardScale / 2f - depth * 8f);
+                    rect.localRotation = Quaternion.Euler(0f, 0f, depth * 8f);
+                }
+            }
+        }
+
+        /// <summary>A pile's slot filling <paramref name="area"/>, seen when the pile is empty.</summary>
+        private Image EmptySlot(RectTransform area)
+        {
+            var slot = Ui.Panel("Empty slot", area, CardPalette.SurfaceRaised, roundedSprite);
+            Ui.Stretch(slot.rectTransform);
+            return slot;
         }
 
         /// <summary>
@@ -749,11 +904,14 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(handArea);
             AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {screen.Hand.Count}");
+            if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
             var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
+            var cards = new RectTransform[hand.Count];
+            var positions = new Vector2[hand.Count];
             _handCards.Clear();
             for (var i = 0; i < hand.Count; i++)
             {
@@ -763,13 +921,76 @@ namespace StarCartel.Presentation
                 var y = selected || chosen ? 36f - Raised : 36f;
                 var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
+                cards[i] = (RectTransform)card.transform;
+                positions[i] = cards[i].anchoredPosition;
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
+                {
+                    var from = i;
+                    var previewIndex = i;
+                    int LandingIndex(Vector2 position) => Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1);
                     card.gameObject.AddComponent<CardDrag>().Init(dropped =>
-                        HandCardMoved?.Invoke(id, Mathf.RoundToInt((dropped.x - start) / step)));
+                    {
+                        var index = LandingIndex(dropped);
+                        StopHandSlide();
+                        // Restore even on a no-op drop, which need not produce a new screen model.
+                        for (var c = 0; c < cards.Length; c++)
+                        {
+                            cards[c].anchoredPosition = positions[c];
+                            cards[c].SetAsLastSibling();
+                        }
+                        HandCardMoved?.Invoke(id, index);
+                    }, dragged =>
+                    {
+                        var index = LandingIndex(dragged);
+                        if (index == previewIndex) return;
+                        previewIndex = index;
+                        PreviewHandMove(cards, positions, from, index);
+                    });
+                }
                 if (selected) Highlight(card.gameObject, 4f, CardPalette.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
-                else if (!screen.InputLocked && !screen.SelectableCards.Contains(id)) Dim(card.gameObject);
+                else if (!screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        /// <summary>
+        /// The Auto-sort toggle at the right end of the hand's label row, lit while it is on; it waits while events play.
+        /// </summary>
+        private void ShowAutoSortToggle(ScreenModel screen)
+        {
+            const float width = 190f;
+            var on = screen.AutoSort;
+            var toggle = Ui.Button("AutoSort", handArea, boldFont, 16f, on ? "AUTO-SORT  ON" : "AUTO-SORT  OFF",
+                on ? CardPalette.Accent : CardPalette.SurfaceRaised, on ? CardPalette.Background : CardPalette.TextMuted,
+                roundedSprite, () => AutoSortToggled?.Invoke(!on), screen.EventsToPlay.Count == 0);
+            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, -2f, width, 30f);
+        }
+
+        private void StopHandSlide()
+        {
+            if (_handSlide != null) StopCoroutine(_handSlide);
+            _handSlide = null;
+        }
+
+        private void OnDisable() => StopHandSlide();
+
+        /// <summary>Slides the other cards to the slots they would occupy after the existing hand move.</summary>
+        private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to)
+        {
+            StopHandSlide();
+            var starts = cards.Select(card => card.anchoredPosition).ToArray();
+            _handSlide = StartCoroutine(Tween.Run(HandSlideDuration, new PlaybackClock(), progress =>
+            {
+                for (var i = 0; i < cards.Length; i++)
+                {
+                    if (i == from || cards[i] == null) continue;
+                    var slot = i;
+                    if (from < to && i > from && i <= to) slot--;
+                    else if (to < from && i >= to && i < from) slot++;
+                    var target = new Vector2(positions[slot].x, positions[i].y);
+                    cards[i].anchoredPosition = Vector2.LerpUnclamped(starts[i], target, progress);
+                }
+            }));
         }
 
         /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>
@@ -787,12 +1008,14 @@ namespace StarCartel.Presentation
         private Action ClickFor(ScreenModel screen, Card card)
         {
             var id = card.InstanceId;
-            return screen.SelectableCards.Contains(id) ? () => CardClicked?.Invoke(id) : (Action)null;
+            var canReplace = !screen.InputLocked && screen.SelectedCard != null && screen.SelectedCard != id
+                && screen.Hand.Any(c => c.InstanceId == id);
+            return screen.SelectableCards.Contains(id) || canReplace ? () => CardClicked?.Invoke(id) : (Action)null;
         }
 
         /// <summary>
         /// A card lying at <paramref name="placement"/> that reports left clicks and taps to <paramref name="clicked"/>,
-        /// if any, and is otherwise enlarged when clicked.
+        /// if any, and otherwise ignores left clicks.
         /// </summary>
         private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked,
             CardPlacement placement = default)
@@ -828,8 +1051,11 @@ namespace StarCartel.Presentation
         /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or the opponent's panel.</summary>
         public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : OpponentPanel(player);
 
-        /// <summary>The draw and discard piles' counts, where drawn cards come from and discarded cards go.</summary>
-        public RectTransform Piles => pilesText.rectTransform;
+        /// <summary>Where cards leave the draw pile.</summary>
+        public RectTransform DrawPile => drawPileArea;
+
+        /// <summary>Where played actions and discarded cards land.</summary>
+        public RectTransform DiscardPile => discardPileArea;
 
         public RectTransform TurnText => turnText.rectTransform;
 
@@ -886,10 +1112,6 @@ namespace StarCartel.Presentation
             {
                 ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
-            else if (screen.Panel == DecisionPanel.Placement)
-            {
-                ShowPlacement(screen);
-            }
             else if (screen.HighlightedCards.Count > 0)
             {
                 ShowBar(screen.TargetText, CancelButton());
@@ -912,11 +1134,20 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Payment)
             {
-                ShowBar(screen.PanelText, LowBarBottom, Primary("PAY", () => Confirmed?.Invoke(), screen.CanConfirm));
+                var pay = SizedButton("PAY", CardPalette.Crystal, CardPalette.Background, 170f,
+                    () => Confirmed?.Invoke(), screen.CanConfirm);
+                if (screen.CanRaiseShields) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton());
+                else ShowBar(screen.PanelText, LowBarBottom, pay);
+            }
+            else if (screen.Panel == DecisionPanel.RoguePlanet)
+            {
+                ShowBar(screen.PanelText, LowBarBottom,
+                    SizedButton("ON ROGUE PLANET", CardPalette.Accent, CardPalette.Background, 250f, () => ReceivedPlanetPlaced?.Invoke(true), true),
+                    SizedButton("AS USUAL", CardPalette.SurfaceRaised, CardPalette.Text, 170f, () => ReceivedPlanetPlaced?.Invoke(false), true));
             }
             else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
             {
-                ShowShieldPrompt(screen);
+                ShowShieldsWindow(screen);
             }
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
@@ -999,13 +1230,14 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The shield prompt above the hand: the action played, each Raise Shields of the chain so far, where the action
-        /// stands, and the buttons to raise shields (only while the viewer can) or accept.
+        /// The Shields Window above the hand: the action played, each Raise Shields of the chain so far, where the action
+        /// stands, the buttons to raise shields or continue, and a bar along its bottom edge that runs out with its time.
         /// </summary>
-        private void ShowShieldPrompt(ScreenModel screen)
+        private void ShowShieldsWindow(ScreenModel screen)
         {
             const float width = 880f;
             const float lineHeight = 32f;
+            const float timeBarHeight = 6f;
             var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, CardPalette.Text) };
             var prompt = screen.ShieldPrompt;
             lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, CardPalette.TextMuted)));
@@ -1013,7 +1245,7 @@ namespace StarCartel.Presentation
 
             var height = 20f + lines.Count * lineHeight + Gap + ButtonHeight + 20f;
             var area = overlayArea.rect;
-            var panel = Ui.Panel("Shield prompt", overlayArea, CardPalette.Surface, roundedSprite);
+            var panel = Ui.Panel("Shields Window", overlayArea, CardPalette.Surface, roundedSprite);
             panel.raycastTarget = true;
             Highlight(panel.gameObject, 2f, CardPalette.Accent);
             Ui.Place(panel.rectTransform, (area.width - width) / 2f, area.height - BarBottom - height, width, height);
@@ -1025,8 +1257,8 @@ namespace StarCartel.Presentation
             }
 
             var buttons = new List<Button>();
-            if (screen.CanRaiseShields) buttons.Add(SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true));
-            buttons.Add(Primary("ACCEPT", () => ActionAccepted?.Invoke()));
+            if (screen.CanRaiseShields) buttons.Add(RaiseShieldsButton());
+            buttons.Add(SizedButton("CONTINUE", CardPalette.SurfaceRaised, CardPalette.Text, 170f, () => ActionAccepted?.Invoke(), true));
             var x = width - 24f;
             for (var i = buttons.Count - 1; i >= 0; i--)
             {
@@ -1036,29 +1268,17 @@ namespace StarCartel.Presentation
                 Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
                 x -= Gap;
             }
+
+            var track = Ui.Panel("Time", panel.transform, CardPalette.SurfaceRaised).rectTransform;
+            Ui.Place(track, 24f, height - 10f - timeBarHeight, width - 48f, timeBarHeight);
+            _shieldsWindowBar = Ui.Panel("Left", track, CardPalette.Shield).rectTransform;
+            _shieldsWindowBar.anchorMin = _shieldsWindowBar.pivot = Vector2.zero;
+            _shieldsWindowBar.offsetMin = _shieldsWindowBar.offsetMax = Vector2.zero;
+            ShowTimeLeft(screen);
         }
 
-        /// <summary>
-        /// The placement of received Planets: the Planet whose Star System is being chosen above a bar with a button per
-        /// Star System it can go to; once each has one, the placement to confirm. Cancel starts it over.
-        /// </summary>
-        private void ShowPlacement(ScreenModel screen)
-        {
-            var cancel = screen.CanCancel ? new[] { CancelButton() } : new Button[0];
-            if (screen.PlacingCard == null)
-            {
-                ShowBar(screen.PanelText, new[] { Primary("PLACE", () => Confirmed?.Invoke(), screen.CanConfirm) }.Concat(cancel).ToArray());
-                return;
-            }
-
-            // A Rogue Planet's ten Star Systems leave no room for the full text; the Planet shows above the bar anyway.
-            var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id)).ToList();
-            ShowBar(systems.Count > 5 ? "Choose a Star System" : screen.PanelText, systems.Concat(cancel).ToArray());
-            var area = overlayArea.rect;
-            var scale = TableCardScale * 1.4f;
-            AddCard(overlayArea, screen.PlacingCard, (area.width - CardWidth * scale) / 2f,
-                area.height - BarBottom - BarHeight - Gap - CardHeight * scale, scale, null);
-        }
+        private Button RaiseShieldsButton() =>
+            SizedButton("RAISE SHIELDS", CardPalette.Shield, CardPalette.Background, 230f, () => ShieldsRaised?.Invoke(), true);
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu
@@ -1068,6 +1288,7 @@ namespace StarCartel.Presentation
         private void ShowPlayMenu(ScreenModel screen, Card selected, RectTransform inHand)
         {
             var menu = Ui.Panel("PlayMenu", overlayArea, CardPalette.Surface, roundedSprite);
+            _playControls.Add(menu.rectTransform);
             menu.raycastTarget = true;
             Highlight(menu.gameObject, 2f, CardPalette.Accent);
             var entries = screen.PlayOptions.Count + 1;
@@ -1086,7 +1307,7 @@ namespace StarCartel.Presentation
             var cancel = CancelButton();
             cancel.transform.SetParent(menu.transform, false);
             buttons.Add((RectTransform)cancel.transform);
-            // Wide enough for the longest entry, such as a placement with the Unassigned Rogue Planets.
+            // Wide enough for the longest entry, such as a placement on an Unassigned Rogue Planet.
             var width = Mathf.Max(MenuWidth, 16f + buttons.Max(b =>
             {
                 var label = b.GetComponentInChildren<TextMeshProUGUI>();
@@ -1105,8 +1326,11 @@ namespace StarCartel.Presentation
             var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
 
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
+            _playControls.Add(enlarged);
             enlarged.SetAsFirstSibling();
-            Ui.Place(enlarged, left, Mathf.Max(8f, bottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
+            // Its HOW IT WORKS button hangs below it, so the card stands that much higher to keep the button off the hand.
+            var cardBottom = bottom - CardZoom.ButtonSpace * SelectedCardScale;
+            Ui.Place(enlarged, left, Mathf.Max(8f, cardBottom - cardSize.y), cardSize.x / SelectedCardScale, cardSize.y / SelectedCardScale);
             enlarged.localScale = new Vector3(SelectedCardScale, SelectedCardScale, 1f);
 
             Ui.Place(menu.rectTransform, left + cardSize.x + Gap, Mathf.Max(8f, bottom - height), width, height);
@@ -1122,6 +1346,7 @@ namespace StarCartel.Presentation
         {
             var area = overlayArea.rect;
             var bar = Ui.Panel("Bar", overlayArea, CardPalette.Surface, roundedSprite);
+            _playControls.Add(bar.rectTransform);
             bar.raycastTarget = true;
             Highlight(bar.gameObject, 2f, CardPalette.Accent);
 

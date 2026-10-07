@@ -27,7 +27,7 @@ A card that belongs to exactly one Star System.
 _Avoid_: Property
 
 **Dual Planet**:
-A wildcard Planet that can be placed in either of the two Star Systems printed on it.
+A wildcard Planet that can be placed in either of the two Star Systems printed on it. When it changes hands (payment, Spy Satellite, Planet Swap) it stays in the Star System it was in; nobody chooses again, and its new owner may move it later like any Wildcard Planet.
 _Avoid_: Multi-System Colony, two-color wild
 
 **Rogue Planet**:
@@ -39,7 +39,7 @@ A Rogue Planet that changed hands with its Complete System through System Invasi
 _Avoid_: Fixed Rogue Planet, locked wild
 
 **Unassigned Rogue Planet**:
-A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet its player chooses to place with them assigns them to its Star System, and any beyond that system's size stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
+A Rogue Planet on a table that belongs to no Star System and demands no Tax. Several may lie together, never forming a Complete System on their own; a Planet with room in its Planet Group may be placed on one of them, by its player's choice when played from the hand and its receiver's when it changes hands (asked for each Planet received): that one Rogue Planet joins it and the others stay unassigned. A Rogue Planet that is still a wildcard and whose Planet Group loses its other Planets becomes unassigned again.
 _Avoid_: Colourless planet, blank wild
 
 **Wildcard Planet**:
@@ -135,7 +135,7 @@ _Avoid_: Draw (that is drawing cards), stalemate
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets, received Wildcard Planets waiting to be placed). Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
 
 **Determinization**:
@@ -153,12 +153,16 @@ A player whose decisions are made by a person at the screen.
 _Avoid_: User, local player
 
 **AI Player**:
-A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty.
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and it discards them after every other card.
 _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:
 How well an AI Player plays: Easy, Normal or Hard. Chosen for each AI seat in the main menu, Normal by default, and shown next to the AI Player's name in the game. Easy is Normal with noise: it plays one of its best few moves, ignores who is about to win and spends Raise Shields at the first chance. Hard searches: it plays Normal's best few moves forward in many possible games, with Normal playing every seat, and picks the one that does best on average.
 _Avoid_: Level, skill
+
+**Starting Player**:
+The player who takes the first turn of a game. A game set up from the main menu starts with the first seat; each "Play again" from the winner screen passes the start to the next seat after the previous game's Starting Player.
+_Avoid_: First player, dealer
 
 **Policy**:
 How the computer picks a move from a Player View and the legal moves: the Random policy (random legal moves, a developer tool for the simulation and tournaments) or an AI Player's policy at its Difficulty.
@@ -176,6 +180,14 @@ _Avoid_: Auto pass, auto skip
 A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
 
+**Turn Timer**:
+A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the cheapest payment that covers the debt is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
+_Avoid_: Clock, time limit, chess clock
+
+**Shields Window**:
+The few seconds a Human Player holding Raise Shields gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. A Human Player without Raise Shields is never asked.
+_Avoid_: Accept prompt, shield question, reaction window
+
 **Pause menu**:
 The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
 _Avoid_: Options menu, escape menu
@@ -183,6 +195,18 @@ _Avoid_: Options menu, escape menu
 **Hand order**:
 The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
 _Avoid_: Sorting, hand layout
+
+**Auto-sort**:
+A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dragging a card turns it off and leaves the hand as it is, which becomes the Hand order.
+_Avoid_: Auto-arrange, sort button
+
+**Move Log**:
+The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
+_Avoid_: History, feed, notification strip
+
+**How to Play**:
+The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Six sections (Basics, Paying, Planets, Actions, Tax Levies, Fine print) of 22 short pages, each with a title, the cards it talks about and a few points, turned one page at a time with the previous and next buttons or the arrow keys and counted (`3 / 22`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
+_Avoid_: Tutorial (kept for a possible played tutorial), rulebook, help
 
 ## Hot-seat play
 

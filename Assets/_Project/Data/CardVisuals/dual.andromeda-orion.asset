@@ -13,14 +13,15 @@ MonoBehaviour:
   m_Name: dual.andromeda-orion
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: dual.andromeda-orion
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Andromeda / Orion
-  themeColour: {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
+  themeColour: {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
   topBand:
-  - {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
-  - {r: 0.7254902, g: 0.7764706, b: 0.87058824, a: 1}
+  - {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
+  - {r: 0.94509804, g: 0.95686275, b: 0.98039216, a: 1}
   ribbon: []
   ruleText: Place in Andromeda or Orion.
   fullRuleText: Place in Andromeda or Orion. On your turn you may move it to the
     other Star System, using a play.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

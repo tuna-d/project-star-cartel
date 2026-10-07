@@ -54,17 +54,25 @@ namespace StarCartel.Interaction
                 case DecisionPanel.Discard: return Choose(session, screen, overchoose: false);
                 case DecisionPanel.Payment: return Choose(session, screen, overchoose: true);
                 case DecisionPanel.Shields: return AnswerShields(session, screen);
-                case DecisionPanel.Placement: return Place(session, screen);
+                case DecisionPanel.RoguePlanet:
+                    session.PlaceReceivedPlanet(_random.NextInt(2) == 0);
+                    return true;
                 default: return TakeTurn(session, screen);
             }
         }
 
         /// <summary>
         /// Chooses a card to discard or pay with until the panel can be confirmed, then confirms; a payment may choose a
-        /// card more now and then, paying more than it owes.
+        /// card more now and then, paying more than it owes. Before choosing anything, a payment that Raise Shields can
+        /// still answer raises shields instead as often as a Shield Chain does.
         /// </summary>
         private bool Choose(HotSeatSession session, ScreenModel screen, bool overchoose)
         {
+            if (screen.CanRaiseShields && screen.ChosenCards.Count == 0 && _random.NextInt(RaiseShieldsOneIn) == 0)
+            {
+                session.RaiseShields();
+                return true;
+            }
             var unchosen = screen.SelectableCards.Except(screen.ChosenCards).ToList();
             if (screen.CanConfirm && (!overchoose || unchosen.Count == 0 || _random.NextInt(OverpayOneIn) != 0))
             {
@@ -80,15 +88,6 @@ namespace StarCartel.Interaction
         {
             if (screen.CanRaiseShields && (!screen.CanAcceptAction || _random.NextInt(RaiseShieldsOneIn) == 0)) session.RaiseShields();
             else if (screen.CanAcceptAction) session.AcceptAction();
-            else return false;
-            return true;
-        }
-
-        /// <summary>Chooses a Star System for each received Planet in turn, then confirms.</summary>
-        private bool Place(HotSeatSession session, ScreenModel screen)
-        {
-            if (screen.PlacingCard != null) session.SelectSystem(Pick(screen.SelectableSystems));
-            else if (screen.CanConfirm) session.Confirm();
             else return false;
             return true;
         }

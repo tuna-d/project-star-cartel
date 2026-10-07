@@ -155,7 +155,7 @@ namespace StarCartel.Tests
         [Test]
         public void ADecisionInTheMiddleOfAnotherPlayersTurn_HidesTheGameForThePlayerItWaitsOn()
         {
-            var game = GameWhereP0Holds(Bounty);
+            var game = GameWhere(new[] { Bounty }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             var session = HotSeatSession.Start(game);
 

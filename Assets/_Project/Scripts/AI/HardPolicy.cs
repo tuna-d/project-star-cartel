@@ -10,7 +10,7 @@ namespace StarCartel.AI
     /// <see cref="MovesSearched"/> best moves in every one of them and plays on with Normal in every seat for
     /// <see cref="PlayOutTurns"/> more turns, and picks the move whose play-outs go best on average. Every move is tried
     /// on the same possible games, so the moves are compared on the same luck. It takes a winning move straight away and
-    /// does not search a decision with only one move.
+    /// does not search a decision with only one move, nor where a received Planet goes (see <see cref="ReceivedPlanetChoice"/>).
     /// It decides from its Player View alone and keeps no memory between decisions. Its randomness comes from the seeded
     /// random source it was made with, and it plays out a fixed number of possible games rather than searching for a
     /// fixed time, so its decisions are the same for the same seed on every machine.
@@ -45,13 +45,14 @@ namespace StarCartel.AI
 
         /// <summary>
         /// The searched move that does best; its candidates are the searched moves best first, each scored by how its
-        /// play-outs went on average. A winning move, or the only move, comes with Normal's scores instead.
+        /// play-outs went on average. A winning move, the only move, or the answer about a received Planet comes with
+        /// Normal's scores instead.
         /// </summary>
         public AIDecision Decide(PlayerView view, LegalMoves moves)
         {
             var ranked = NormalPolicy.Rank(view, moves, Heuristic.LeaderShare);
             if (ranked == null) return null;
-            if (ranked.Count == 1 || ranked[0].Score >= Heuristic.Winning)
+            if (ranked.Count == 1 || ranked[0].Score >= Heuristic.Winning || view.PendingDecision is RoguePlanetDecision)
                 return new AIDecision(ranked[0].Command, ranked.Take(NormalPolicy.CandidateCount).ToArray());
 
             var searched = ranked.Take(MovesSearched).Select(m => m.Command).ToArray();

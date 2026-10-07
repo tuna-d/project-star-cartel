@@ -13,12 +13,13 @@ MonoBehaviour:
   m_Name: planet.andromeda
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CardVisual
   cardId: planet.andromeda
-  layoutVersion: 2
+  layoutVersion: 3
   displayName: Andromeda
-  themeColour: {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
+  themeColour: {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
   topBand:
-  - {r: 0.18431373, g: 0.7411765, b: 0.4627451, a: 1}
+  - {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
   ribbon: []
   ruleText: 3 Planets complete Andromeda.
   fullRuleText: Place in Andromeda. 3 Planets make it a Complete System.
   icon: {fileID: 0}
+  smallIcon: {fileID: 0}

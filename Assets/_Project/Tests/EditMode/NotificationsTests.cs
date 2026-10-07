@@ -53,6 +53,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void AReceivedDualPlanet_NamesTheStarSystemItJoined()
+        {
+            Assert.AreEqual("Ada's new Phoenix / Orion Dual Planet joined Orion.",
+                Describe(new DualPlanetJoined(P0, C(PhoenixOrion), StarSystemId.Orion)));
+        }
+
+        [Test]
         public void PlanetMoves_NameBothStarSystems_OrUnassigned()
         {
             Assert.AreEqual("Ada moved a Phoenix / Orion Dual Planet from Phoenix to Orion.",
@@ -64,12 +71,10 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void RoguePlanetsAssignedOrUnassigned_CountThemAndNameTheStarSystem()
+        public void RoguePlanetAssignedOrUnassigned_NameTheStarSystem()
         {
             Assert.AreEqual("Ada's Unassigned Rogue Planet joined Orion.",
-                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Orion, new[] { C(Rogue) })));
-            Assert.AreEqual("Ada's 2 Unassigned Rogue Planets joined Draco.",
-                Describe(new RoguePlanetsAssigned(P0, StarSystemId.Draco, new[] { C(Rogue), C(Rogue) })));
+                Describe(new RoguePlanetAssigned(P0, StarSystemId.Orion, C(Rogue))));
             Assert.AreEqual("Ada's Rogue Planet in Draco is unassigned again.",
                 Describe(new RoguePlanetsUnassigned(P0, StarSystemId.Draco, new[] { C(Rogue) })));
             Assert.AreEqual("Ada's 2 Rogue Planets in Draco are unassigned again.",
@@ -136,8 +141,6 @@ namespace StarCartel.Tests
                 Describe(new PlanetsSwapped(P0, P2, C(Lyra), StarSystemId.Lyra, C(Draco), StarSystemId.Draco)));
             Assert.AreEqual("Ada invaded Grace's Complete System Lyra.",
                 Describe(new SystemInvaded(P0, P1, new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) }))));
-            Assert.AreEqual("Ada must choose a Star System for 1 received Planet.", Describe(new PlacementRequired(P0, new[] { C(Rogue) })));
-            Assert.AreEqual("Ada must choose a Star System for 2 received Planets.", Describe(new PlacementRequired(P0, new[] { C(Rogue), C(PhoenixOrion) })));
         }
 
         [Test]

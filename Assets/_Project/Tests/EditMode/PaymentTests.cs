@@ -360,71 +360,81 @@ namespace StarCartel.Tests
         // --- received Dual Planets ---
 
         [Test]
-        public void ReceivedDualPlanets_WaitForTheCreditorToChooseTheirStarSystem()
+        public void AReceivedDualPlanet_JoinsTheStarSystemItWasIn_WithoutAskingTheCreditor()
         {
-            var game = BountyReady(CygnusLyra, Money3);
+            var game = GameWhere(new[] { Bounty }, new[] { CygnusLyra, Money3 });
+            var dual = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, dual.InstanceId, StarSystemId.Lyra));
+            Play(game, P1, Money3);
+            GameAssert.Accepted(game, new EndTurn(P1));
             PlayBounty(game, P1);
-            var dual = Owned(game, P1, CygnusLyra);
             var money3 = Owned(game, P1, Money3);
 
             var events = GameAssert.Accepted(game, Pay(P1, dual, money3)).Events;
 
             Assert.IsInstanceOf<PaymentMade>(events[0]);
-            var required = (PlacementRequired)events[1];
-            Assert.AreEqual(P0, required.Player);
-            CollectionAssert.AreEqual(new[] { dual }, required.Cards);
-            var decision = (PlacementDecision)game.PendingDecision;
-            Assert.AreEqual(P0, decision.Player);
-            CollectionAssert.AreEqual(new[] { dual }, decision.Cards);
-            CollectionAssert.IsEmpty(TableCards(game, P0));
+            var joined = events.OfType<DualPlanetJoined>().Single();
+            Assert.AreEqual(P0, joined.Player);
+            Assert.AreSame(dual, joined.Card);
+            Assert.AreEqual(StarSystemId.Lyra, joined.System);
+            Assert.IsNull(game.PendingDecision);
+            var group = game.ViewFor(P0).Tables[P0].Single();
+            Assert.AreEqual(StarSystemId.Lyra, group.System);
+            CollectionAssert.AreEqual(new[] { dual }, group.Cards);
             CollectionAssert.IsEmpty(TableCards(game, P1));
             CollectionAssert.AreEqual(new[] { money3 }, game.ViewFor(P0).Vaults[P0]);
-
-            var placed = GameAssert.Accepted(game, new PlaceReceivedPlanets(P0,
-                new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Cygnus })).Events;
-
-            var planetPlaced = (PlanetPlaced)placed.Single();
-            Assert.AreSame(dual, planetPlaced.Card);
-            Assert.AreEqual(StarSystemId.Cygnus, planetPlaced.System);
-            Assert.IsNull(game.PendingDecision);
-            Assert.AreEqual(StarSystemId.Cygnus, game.ViewFor(P0).Tables[P0].Single().System);
         }
 
         [Test]
-        public void PlacingReceivedPlanets_Wrongly_IsRejected()
-        {
-            var game = BountyReady(CygnusLyra, Money5);
-            PlayBounty(game, P1);
-            var dual = Owned(game, P1, CygnusLyra);
-            var money5 = Owned(game, P1, Money5);
-            GameAssert.Accepted(game, Pay(P1, dual, money5));
-
-            GameAssert.RejectedWithoutChange(game, new PlaceReceivedPlanets(P0,
-                new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Draco }));
-            GameAssert.RejectedWithoutChange(game, new PlaceReceivedPlanets(P0, new Dictionary<int, StarSystemId>()));
-            GameAssert.RejectedWithoutChange(game, new PlaceReceivedPlanets(P0, new Dictionary<int, StarSystemId>
-                { [dual.InstanceId] = StarSystemId.Lyra, [money5.InstanceId] = StarSystemId.Lyra }));
-            GameAssert.RejectedWithoutChange(game, new PlaceReceivedPlanets(P0, null));
-            GameAssert.RejectedWithoutChange(game, new PlaceReceivedPlanets(P1,
-                new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Lyra }));
-            GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
-        }
-
-        [Test]
-        public void GalacticGala_AfterTheCreditorPlacesReceivedDualPlanets_MovesOnToTheNextTarget()
+        public void GalacticGala_AfterACreditorReceivesADualPlanet_MovesOnToTheNextTarget()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { CygnusLyra }, new[] { Money2 });
             OpponentsPrepare(game, new[] { CygnusLyra }, new[] { Money2 });
             GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
             var dual = Owned(game, P1, CygnusLyra);
-            GameAssert.Accepted(game, Pay(P1, dual));
-            Assert.IsInstanceOf<PlacementDecision>(game.PendingDecision);
 
-            var events = GameAssert.Accepted(game, new PlaceReceivedPlanets(P0,
-                new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Lyra })).Events;
+            var events = GameAssert.Accepted(game, Pay(P1, dual)).Events;
 
+            Assert.AreEqual(StarSystemId.Cygnus, events.OfType<DualPlanetJoined>().Single().System);
             Assert.AreEqual(P2, ((ShieldDecisionRequired)events.Last()).Player);
             Assert.AreEqual(P2, game.PendingDecision.Player);
+        }
+
+        [Test]
+        public void AReceivedDualPlanet_JoiningAStarSystemTheCreditorHasComplete_StartsASecondPlanetGroup()
+        {
+            var game = GameWhere(new[] { Lyra, Lyra, Bounty }, new[] { CygnusLyra });
+            Play(game, P0, Lyra);
+            Play(game, P0, Lyra);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var dual = InHand(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, new PlacePlanet(P1, dual.InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            PlayBounty(game, P1);
+
+            GameAssert.Accepted(game, Pay(P1, dual));
+
+            var groups = game.ViewFor(P0).Tables[P0];
+            Assert.AreEqual(2, groups.Count);
+            Assert.IsTrue(groups.All(g => g.System == StarSystemId.Lyra));
+            CollectionAssert.AreEqual(new[] { dual }, groups.Single(g => !g.IsComplete).Cards);
+        }
+
+        [Test]
+        public void AReceivedDualPlanet_CanBeMovedToItsOtherStarSystem_OnTheReceiversTurn_UsingAPlay()
+        {
+            var game = BountyReady(CygnusLyra);
+            PlayBounty(game, P1);
+            var dual = Owned(game, P1, CygnusLyra);
+            GameAssert.Accepted(game, Pay(P1, dual));
+            var plays = game.ViewFor(P0).PlaysThisTurn;
+
+            var events = GameAssert.Accepted(game, new MovePlanet(P0, dual.InstanceId, StarSystemId.Lyra)).Events;
+
+            Assert.AreEqual(StarSystemId.Lyra, ((PlanetMoved)events.Single()).To);
+            Assert.AreEqual(StarSystemId.Lyra, game.ViewFor(P0).Tables[P0].Single().System);
+            Assert.AreEqual(plays + 1, game.ViewFor(P0).PlaysThisTurn);
         }
 
         // --- winning by receiving a payment ---
@@ -460,18 +470,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void CompletingTheThirdSystemByPlacingAReceivedDualPlanet_WinsImmediately()
+        public void CompletingTheThirdSystemByReceivingADualPlanet_WinsImmediately()
         {
             var game = GameWhereP1OwesP0TheirLastPhoenixPlanet(PhoenixOrion);
-            var dual = Owned(game, P1, PhoenixOrion);
-            GameAssert.Accepted(game, Pay(P1, dual));
-            Assert.IsNull(game.Outcome);
 
-            var events = GameAssert.Accepted(game, new PlaceReceivedPlanets(P0,
-                new Dictionary<int, StarSystemId> { [dual.InstanceId] = StarSystemId.Phoenix })).Events;
+            var events = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, PhoenixOrion))).Events;
 
             CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
             CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
+            Assert.IsNull(game.PendingDecision);
         }
 
         [Test]
@@ -483,7 +490,6 @@ namespace StarCartel.Tests
             var events = GameAssert.Accepted(game, Pay(P1, Owned(game, P1, Phoenix), Owned(game, P1, CygnusLyra))).Events;
 
             CollectionAssert.AreEqual(new[] { P0 }, ((GameEnded)events.Last()).Outcome.Winners);
-            CollectionAssert.IsEmpty(events.OfType<PlacementRequired>());
             Assert.IsNull(game.PendingDecision);
             Assert.IsNull(game.ViewFor(P0).PendingDecision);
             CollectionAssert.Contains(TableCards(game, P0).Select(c => c.Definition), CygnusLyra);

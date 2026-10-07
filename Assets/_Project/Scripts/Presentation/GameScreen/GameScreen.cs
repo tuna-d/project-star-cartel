@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -89,6 +92,8 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+        private InputAction _pointerClick;
+        private readonly Dictionary<InputControl, Vector2> _pointerPresses = new Dictionary<InputControl, Vector2>();
 
 
         private void Start()
@@ -102,6 +107,7 @@ namespace StarCartel.Presentation
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
             screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);
@@ -110,6 +116,7 @@ namespace StarCartel.Presentation
             screenRenderer.Cancelled += () => Act(_session.Cancel);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
+            screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
             screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
@@ -119,7 +126,44 @@ namespace StarCartel.Presentation
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
+            FindFirstObjectByType<CardZoom>().HowItWorksChosen += (card, besidePlayMenu) =>
+            {
+                // Only the play menu's card gives up the selection; a card enlarged in the middle of the screen
+                // must not close an inspected Table or the discard pile, nor drop a play being set up.
+                if (besidePlayMenu) Act(_session.Cancel);
+                pauseScreen.OpenHowToPlay(card);
+            };
+            _pointerClick = FindFirstObjectByType<InputSystemUIInputModule>().leftClick.action;
+            _pointerClick.performed += OnPointerClickChanged;
             Show();
+        }
+
+        private void OnDestroy()
+        {
+            if (_pointerClick != null) _pointerClick.performed -= OnPointerClickChanged;
+        }
+
+        private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
+
+        private void OnPointerClickChanged(InputAction.CallbackContext context)
+        {
+            Vector2 position;
+            if (context.control.parent is TouchControl touch) position = touch.position.ReadValue();
+            else if (context.control.device is Pointer pointer) position = pointer.position.ReadValue();
+            else return;
+            if (context.ReadValue<float>() > 0f)
+            {
+                _pointerPresses[context.control] = position;
+                return;
+            }
+            if (!_pointerPresses.TryGetValue(context.control, out var pressed)) return;
+            _pointerPresses.Remove(context.control);
+            if (eventPlayer.IsPlaying || pauseScreen.IsPaused || EventSystem.current == null) return;
+            var threshold = EventSystem.current.pixelDragThreshold;
+            if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
+            // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
+            // so an outside click cannot also select or activate whatever was under it.
+            screenRenderer.CancelSelectionOutside(position);
         }
 
         private void OnEnable()
@@ -131,6 +175,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            _pointerPresses.Clear();
             speedUp.Disable();
             toggleAutoPlay.Disable();
             back.Disable();
@@ -196,13 +241,15 @@ namespace StarCartel.Presentation
         private void PlayAgain()
         {
             if (eventPlayer.IsPlaying) return;
+            _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
             Show();
         }
 
         /// <summary>
         /// On the back action (Escape) closes the pause menu or steps back in it, or else closes the enlarged card,
-        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise turns
+        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise passes the
+        /// frame's time to the session unless the Handoff Screen waits, turns
         /// auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space), steps the
         /// AI Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move
         /// when it is due, and redraws when the window is resized, since the layout depends on the canvas size.
@@ -222,6 +269,7 @@ namespace StarCartel.Presentation
                 return;
             }
             if (pauseScreen.IsPaused) return;
+            if (!_session.Screen.ShowsHandoffScreen) PassTime();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -242,6 +290,23 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
+        }
+
+        /// <summary>
+        /// Reports this frame's unscaled time to the session. While only the time left changes (the Shields Window's time
+        /// bar, the Turn Timer) only that is redrawn; once the time runs out and something is played the screen is drawn
+        /// again.
+        /// </summary>
+        private void PassTime()
+        {
+            var before = _session.Screen;
+            _session.TimePassed(Time.unscaledDeltaTime);
+            var after = _session.Screen;
+            if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
+            var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == before.Rejection
+                && after.Viewer == before.Viewer && after.Panel == before.Panel;
+            if (onlyTimePassed) screenRenderer.ShowTimeLeft(after);
+            else Show();
         }
 
         /// <summary>
