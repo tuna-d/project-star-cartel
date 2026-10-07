@@ -26,7 +26,7 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 ## Çalışma
 - Git akışı: geliştirme `development` dalında yapılır; `main` sadece çalışan/kararlı sürümler için.
 - Testler: Unity → Window → General → Test Runner → EditMode → Run All.
-- Komut satırından: `Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults.xml` (Editor açıkken çalışmaz).
+- Komut satırından: `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Logs/TestResults.xml` (Editor açıkken çalışmaz).
 - Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu): aynı komut `-testPlatform PlayMode` ile.
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
 
@@ -34,29 +34,8 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 
 The project is built with two agents to save Claude tokens. Planning always stays with
 Claude: grilling, specs, ticket writing, `GLOSSARY.md`, ADRs. Implementation is split by
-ticket, and the ticket's label says who builds it.
-
-When writing a ticket (`to-tickets`), Claude picks the label by asking: will whoever
-builds this have to make design decisions, or only carry out a spec?
-
-- `ready-for-codex`: the work is execution. The ticket already states the acceptance
-  criteria, the files to touch and the expected behaviour. Examples: UI layout and
-  screens, builder scripts, scene and prefab regeneration, text, colours and fonts,
-  adding tests around an existing rule, narrow single-module work with a clear spec.
-- `ready-for-claude`: the builder has to decide something. Examples: new game rules or
-  card effect logic, AI decision logic, architecture or module-boundary changes, work
-  spanning several modules, any ticket whose spec has gaps.
-- When unsure, label it `ready-for-claude`. Fixing a hard ticket that went to Codex
-  costs more than doing an easy one in Claude.
-
-Every ticket gets one line, "Why this label", giving the reason for its label.
-
-Claude adds `needs-claude-review` only to `ready-for-codex` tickets whose PR deserves
-a Claude review: changes to `GameCore` or `AI` rule logic, work spanning several
-modules, and anything hard to reverse (asmdef, `ProjectSettings`, scene structure).
-A `ready-for-claude` ticket never gets it, since Claude builds that one itself. Codex
-tickets without it get no Claude review; the repo owner tests them in the Unity Editor. The owner can still ask
-for a review of any PR. Use `/code-review medium` at most; never `ultra`.
+ticket, and the ticket's label says who builds it: `ready-for-claude` or
+`ready-for-codex`. When writing tickets, pick labels with `docs/agents/triage-labels.md`.
 
 Codex works only on `ready-for-codex` tickets, and never merges or closes issues. If
 the repo owner explicitly asks Claude to implement a `ready-for-codex` ticket, or to
@@ -78,81 +57,12 @@ Before the first commit of a ticket, branch off `development`:
 Commit to that branch only, then open a pull request against `development` and
 reference the ticket's issue in the description.
 
-**Merging.** Claude merges the PRs of tickets it implemented itself, without asking
-(see below). Any other PR, including every Codex PR, needs the repo owner's approval
-for that PR, and approval to merge one PR is not approval to merge the next one.
+**Merging.** Claude merges the PRs of tickets it implemented itself, without asking.
+Any other PR, including every Codex PR, needs the repo owner's approval for that PR,
+and approval to merge one PR is not approval to merge the next one.
 
-### When a ticket is done
-
-For a ticket Claude implemented, once the PR is open:
-
-1. **Summary.** Write the repo owner a summary in Turkish of what was done for the
-   ticket: what changed, where, and anything notable (decisions, trade-offs, open
-   points). Never skip it.
-2. **Merge and close.** Don't ask a merge question. Merge the PR into `development`,
-   then close the ticket's issue with `gh issue close <number>`. Merging into
-   `development` does not close the issue by itself, since GitHub only auto-closes on
-   merges into the default branch. Tell the repo owner once it is merged.
-
-### After reviewing a Codex PR
-
-For a Codex PR, Codex writes the Turkish summary and stops; the repo owner then tests
-it, or asks Claude to review it when the ticket has `needs-claude-review`. After that
-review, ask the merge question with `AskUserQuestion`: one question with exactly these
-three options, so they pick one instead of typing an answer:
-
-1. **Merge and close the issue.** Merge the PR into `development`, then close the
-   ticket's issue with `gh issue close <number>`, as above.
-2. **I'll test it first.** The repo owner tests the branch in the Unity Editor (there
-   is no dev server to start). Tell them which branch to check out and, if relevant,
-   which scene to open or which EditMode tests to run. Then show an interactive
-   checklist with `show_widget` (load it with `read_me` first). List the concrete
-   things to check for this ticket, taken from its acceptance criteria and what the
-   change touches, one checkbox each. When every box is ticked, the widget calls
-   `sendPrompt` with a message saying all checks passed, and that message is the
-   go-ahead: merge the PR and close the issue as in option 1. Until then, do nothing.
-   If the owner reports a problem instead, fix it on the same branch and ask the
-   three-option question again.
-3. **I'll merge it myself.** Do nothing more for this ticket, not merge, not close, not
-   follow up, until the repo owner gives a new instruction.
-
-## Implementing a spec
-
-When running `/implement-spec`, these rules apply on top of the skill:
-
-1. **Scope.** Implement only the spec's `ready-for-claude` tickets. Skip
-   `ready-for-codex` tickets; Codex builds those on their own branches and PRs when the
-   repo owner starts them.
-2. **Branches.** The integration branch is `spec/<spec-issue-number>-<short-slug>`, cut
-   from `development`. This replaces the per-ticket `ticket/...` branches and PRs;
-   implementer worktree branches are temporary and deleted at the end.
-3. **Codex blockers.** Keep working every Claude ticket that is not blocked. When the
-   only tickets left are blocked by an open Codex ticket, stop and list the waiting
-   Claude tickets with the Codex tickets blocking them, then wait for the repo owner's
-   go-ahead.
-4. **Resuming.** On the go-ahead, check with `gh` that the Codex ticket's PR is merged
-   into `development`. If it is, merge `development` into the integration branch and
-   continue. If not, say so and keep waiting.
-5. **Getting stuck.** Don't guess. If an implementer hits a gap or contradiction in the
-   spec, a conflict with an ADR or `docs/rules.md`, a test that stays red after two
-   attempts, or a design choice with more than one reasonable answer, ask the repo
-   owner, naming the ticket and the options briefly. Unrelated tickets keep going
-   meanwhile.
-6. **Model choice is the orchestrator's.** Give each subagent the cheapest model that
-   can do its job safely:
-   - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.x if
-     available, otherwise Sonnet 5.5.
-   - Default for implementers, mergers and review fixes: Sonnet 5.5.
-   - Opus only with the repo owner's approval: before starting, list the tickets that
-     need it with a one-sentence reason each and wait. Ask again before moving a ticket
-     to Opus after it fails twice on Sonnet.
-   - Subagents inherit the session's effort level; don't change it.
-7. **Finishing.** Open one PR from the integration branch into `development` that lists
-   the spec issue and every Claude ticket it implements. After the code review, merge it
-   without asking, then close the implemented Claude tickets with `gh issue close`, and
-   the spec issue too unless a Codex ticket of the spec is still open.
-8. **Summary.** End with one short Turkish summary as bullet points: what each ticket
-   did, decisions, open points, skipped Codex tickets. Keep it brief.
+**Finishing a ticket, reviewing a Codex PR, or running `/implement-spec`:** follow
+`docs/agents/workflow.md`.
 
 ## Language
 
