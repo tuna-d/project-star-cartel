@@ -73,10 +73,8 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
-            var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-                .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
-            yield return Click((RectTransform)card.transform);
-            yield return Click((RectTransform)card.transform, _mouse.rightButton);
+            yield return Click((RectTransform)HandBounty().transform);
+            yield return Click((RectTransform)HandBounty().transform, _mouse.rightButton);
             Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
 
             var middle = HowItWorksButtons().Single(b => b.GetComponentsInParent<Transform>().Any(t => t.name == "Backdrop"));
@@ -86,6 +84,10 @@ namespace StarCartel.Tests
             AssertReturnedToGame();
             Assert.IsTrue(ShowsBountyPlay(), "Only the play menu's own HOW IT WORKS gives up the selection.");
         }
+
+        /// <summary>The Bounty in the hand as drawn now; selecting a card redraws the hand.</summary>
+        private static CardView HandBounty() => Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+            .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
 
         private static Button[] HowItWorksButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
             .Where(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "HOW IT WORKS").ToArray();
