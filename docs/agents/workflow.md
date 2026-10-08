@@ -61,9 +61,9 @@ When running `/implement-spec`, these rules apply on top of the skill:
    meanwhile.
 6. **Model choice is the orchestrator's.** Give each subagent the cheapest model that
    can do its job safely:
-   - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.x if
-     available, otherwise Sonnet 5.5.
-   - Default for implementers, mergers and review fixes: Sonnet 5.5.
+   - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.5
+     (Agent tool `model: "haiku"`).
+   - Default for implementers and review fixes: Sonnet 5.5.
    - Opus only with the repo owner's approval: before starting, list the tickets that
      need it with a one-sentence reason each and wait. Ask again before moving a ticket
      to Opus after it fails twice on Sonnet.
