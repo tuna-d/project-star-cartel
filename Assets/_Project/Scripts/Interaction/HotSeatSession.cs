@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using StarCartel.AI;
 using StarCartel.GameCore;
@@ -89,6 +90,9 @@ namespace StarCartel.Interaction
 
         /// <summary>Each seat's AI Player's Difficulty; null for a Human Player.</summary>
         private readonly Difficulty?[] _difficulties;
+
+        /// <summary>Whether <see cref="BeginAIThinking"/> was sent for the decision now waiting.</summary>
+        private bool _aiThinking;
 
         /// <summary>The Human Player in the first such seat, who takes the screen when an AI Player moves before anyone has it; null without one.</summary>
         private readonly PlayerId? _firstHuman;
@@ -198,6 +202,12 @@ namespace StarCartel.Interaction
         /// moves they weighed, for the "AI reasoning" developer setting.
         /// </summary>
         public event Action<AIReasoning> AIDecided;
+
+        /// <summary>
+        /// An AI Player decided, with the policy's name and how long deciding took, for the developer tools' timing log.
+        /// Raised just before <see cref="AIDecided"/>.
+        /// </summary>
+        public event Action<AIDecisionTiming> AIDecisionTimed;
 
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
             IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents, int turnTimerSeconds)
@@ -548,15 +558,40 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
+        /// Before <see cref="StepAI"/>, when the AI Player's decision takes a real search (a Hard AI Player choosing among
+        /// several moves): the screen now says they are thinking (<see cref="ScreenModel.AIThinking"/>), so the Unity layer
+        /// can draw it and send "step AI" a frame later, as the search freezes the screen. Returns whether it does; a
+        /// decision with a single option, or by an AI Player who does not search, shows nothing. Ignored unless
+        /// <see cref="ScreenModel.AIStepDue"/>.
+        /// </summary>
+        public bool BeginAIThinking()
+        {
+            if (!Screen.AIStepDue) return false;
+            if (_aiThinking) return true;
+            var player = Decider;
+            if (_difficulties[player.Index] != Difficulty.Hard) return false;
+            var moves = _game.LegalMoves();
+            if (moves.Payment != null || moves.Discard != null || moves.Commands.Count <= 1) return false;
+            _aiThinking = true;
+            Refresh();
+            return true;
+        }
+
+        /// <summary>
         /// The AI Player a decision waits on decides from their Player View, and their command is submitted; its events
         /// then play like any other. Ignored unless <see cref="ScreenModel.AIStepDue"/>.
         /// </summary>
         public void StepAI()
         {
             if (!Screen.AIStepDue) return;
+            _aiThinking = false;
             var player = Decider;
             var view = _game.ViewFor(player);
-            var decision = _policies[player.Index].Decide(view, _game.LegalMoves());
+            var policy = _policies[player.Index];
+            var clock = Stopwatch.StartNew();
+            var decision = policy.Decide(view, _game.LegalMoves());
+            clock.Stop();
+            AIDecisionTimed?.Invoke(new AIDecisionTiming(policy.GetType().Name, clock.Elapsed.TotalMilliseconds));
             AIDecided?.Invoke(new AIReasoning(player, _difficulties[player.Index].Value, decision, view, _names));
             Execute(decision.Command);
         }
@@ -1072,6 +1107,8 @@ namespace StarCartel.Interaction
             var waitingOnAI = WaitingOnAI;
             var playing = _eventsToPlay.Count > 0;
             var inputLocked = playing || waitingOnAI != null;
+            var aiStepDue = waitingOnAI != null && !hidden && !playing;
+            var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : _game.LegalMoves();
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
@@ -1120,6 +1157,7 @@ namespace StarCartel.Interaction
                 shield != null ? PromptFor(shield, canRaiseShields) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
+                    : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
                     : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
                     : Prompt(view),
                 PanelFor(decision, _moves),
@@ -1129,7 +1167,8 @@ namespace StarCartel.Interaction
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
-                waitingOnAI != null && !hidden && !playing,
+                aiStepDue,
+                aiThinking,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
 

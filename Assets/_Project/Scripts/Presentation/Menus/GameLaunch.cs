@@ -20,6 +20,26 @@ namespace StarCartel.Presentation
         /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
         public static GameSetup Setup { get; internal set; }
 
+        private static PlatformCapabilities? _capabilities;
+
+        /// <summary>What the platform lets the player do, decided once from the platform the game runs on.</summary>
+        public static PlatformCapabilities Capabilities
+        {
+            get => _capabilities ??= Application.platform == RuntimePlatform.WebGLPlayer ? PlatformCapabilities.Web
+                : Application.isMobilePlatform ? PlatformCapabilities.Mobile : PlatformCapabilities.Windows;
+            internal set => _capabilities = value;
+        }
+
+        private static IThinkingSignal _thinkingSignal;
+
+        /// <summary>Tells the page an AI Player is thinking in the browser; does nothing anywhere else.</summary>
+        public static IThinkingSignal ThinkingSignal
+        {
+            get => _thinkingSignal ??= Application.platform == RuntimePlatform.WebGLPlayer
+                ? (IThinkingSignal)new WebThinkingSignal() : new NoThinkingSignal();
+            internal set => _thinkingSignal = value;
+        }
+
         /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
         public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
 
@@ -29,8 +49,9 @@ namespace StarCartel.Presentation
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyDisplaySettings()
         {
-            // The editor's Game view keeps its own size.
-            if (!Application.isEditor) DisplaySettings.Apply(Settings);
+            // The editor's Game view keeps its own size. A browser refuses fullscreen without a user gesture, so there it
+            // changes only when the player chooses it in Settings; start-up applies only where a resolution can be chosen.
+            if (!Application.isEditor && Capabilities.CanChooseResolution) DisplaySettings.Apply(Settings, Capabilities);
         }
 
         /// <summary>A seed for a game shuffled anew.</summary>

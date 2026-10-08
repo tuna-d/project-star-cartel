@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
@@ -39,7 +40,7 @@ namespace StarCartel.Presentation
         [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
         [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
 
-        private readonly PauseMenu _menu = new PauseMenu();
+        private PauseMenu _menu;
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
@@ -54,8 +55,9 @@ namespace StarCartel.Presentation
 
         private void Awake()
         {
+            _menu = new PauseMenu(GameLaunch.Capabilities);
             var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
-            _settings = new SettingsPanel(style, GameLaunch.Settings, () => Do(_menu.Back));
+            _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => Do(_menu.Back));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, Back);
         }
 
@@ -132,12 +134,15 @@ namespace StarCartel.Presentation
             switch (_menu.Page)
             {
                 case PausePage.Menu:
-                    Panel("PAUSED", null,
+                    var buttons = new List<(string, ButtonStyle, Action)>
+                    {
                         ("RESUME", ButtonStyle.Primary, () => Do(_menu.Resume)),
                         ("SETTINGS", ButtonStyle.Plain, () => Do(_menu.OpenSettings)),
                         ("HOW TO PLAY", ButtonStyle.Plain, OpenHowToPlay),
                         ("MAIN MENU", ButtonStyle.Plain, () => Do(_menu.ChooseMainMenu)),
-                        ("QUIT", ButtonStyle.Plain, () => Do(_menu.ChooseQuit)));
+                    };
+                    if (_menu.OffersQuit) buttons.Add(("QUIT", ButtonStyle.Plain, () => Do(_menu.ChooseQuit)));
+                    Panel("PAUSED", null, buttons.ToArray());
                     break;
                 case PausePage.Settings:
                     _settings.Build(area);

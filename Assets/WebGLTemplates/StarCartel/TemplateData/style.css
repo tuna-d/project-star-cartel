@@ -1,0 +1,43 @@
+@font-face { font-family: "Orbitron"; font-weight: 800; src: url("Orbitron-ExtraBold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Rajdhani"; font-weight: 500; src: url("Rajdhani-Medium.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Rajdhani"; font-weight: 700; src: url("Rajdhani-Bold.ttf") format("truetype"); font-display: block; }
+
+:root { --bg: #0A0E1A; --surface: #121A30; --accent: #2FE6C4; --text: #EEF1FB; }
+
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: "Rajdhani", sans-serif; font-weight: 500; }
+body { display: flex; align-items: center; justify-content: center; }
+
+/* The largest 16:9 box that fits the window, centred over the background colour. */
+#game-box { position: relative; container-type: size; aspect-ratio: 16 / 9; width: min(100vw, 177.7778vh); background: var(--bg); overflow: hidden; }
+@supports (height: 100dvh) { #game-box { width: min(100vw, 177.7778dvh); } }
+
+#unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--bg); outline: none; visibility: hidden; }
+#game-box.running #unity-canvas { visibility: visible; }
+
+/* Shown while an AI Player thinks, just after the end of the game's status text (the game sets left, top and --size).
+   The outer element only positions and sizes; the ring inside spins. Only transform and opacity change, so the browser
+   can keep it spinning on the compositor while the game's main thread is busy searching. */
+#thinking { position: absolute; left: 0; top: 0; width: var(--size, 3cqh); height: var(--size, 3cqh);
+  margin: calc(var(--size, 3cqh) / -2) 0 0 calc(var(--size, 3cqh) / 3); opacity: 0; pointer-events: none; }
+#thinking.active { opacity: 1; }
+#thinking::before { content: ""; display: block; width: 100%; height: 100%; box-sizing: border-box;
+  border: calc(var(--size, 3cqh) / 8) solid rgba(47, 230, 196, 0.25); border-top-color: var(--accent); border-radius: 50%;
+  will-change: transform; animation: thinking-spin 0.8s linear infinite; }
+@keyframes thinking-spin { to { transform: rotate(360deg); } }
+
+.panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--bg); text-align: center; padding: 0 6%; box-sizing: border-box; }
+.panel[hidden] { display: none; }
+.title { font-family: "Orbitron", sans-serif; font-weight: 800; font-size: 5.2vmin; letter-spacing: 0.25em; margin: 0 0 4vmin 0; color: var(--text); }
+#progress-track { width: 40%; height: 1.2vmin; min-height: 6px; background: var(--surface); border-radius: 999px; overflow: hidden; }
+#progress-fill { width: 0%; height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.15s linear; }
+#progress-text, #mobile-message, #error-text { font-size: 2.6vmin; margin: 2.5vmin 0 0 0; color: var(--text); max-width: 60ch; }
+#play-anyway { margin-top: 3vmin; font-size: 2vmin; font-weight: 700; color: var(--accent); text-decoration: underline; cursor: pointer; }
+#play-anyway:hover, #play-anyway:focus { color: var(--text); }
+
+@media (max-aspect-ratio: 1/1) {
+  .title { font-size: 4.2vw; }
+  #progress-text, #mobile-message, #error-text { font-size: 3.4vw; }
+  #play-anyway { font-size: 3vw; }
+}

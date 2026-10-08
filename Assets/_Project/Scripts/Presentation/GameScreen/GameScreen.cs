@@ -186,6 +186,7 @@ namespace StarCartel.Presentation
             togglePause.Disable();
             // Leaving the scene while paused must not leave game time stopped for the next one.
             Time.timeScale = 1f;
+            SetThinkingSignal(false);
         }
 
         private GameSetup SetupFromDeveloperSettings()
@@ -216,8 +217,12 @@ namespace StarCartel.Presentation
                 Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
-            if (setup.LogAIReasoning && DeveloperTools.Available)
-                session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            if (DeveloperTools.Available)
+            {
+                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
+                if (setup.LogAIReasoning)
+                    session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
             return session;
         }
@@ -230,7 +235,19 @@ namespace StarCartel.Presentation
         private void OnPausedChanged(bool paused)
         {
             Time.timeScale = paused ? 0f : 1f;
-            if (!paused) Act(TakeUpAutoEndTurn);
+            // The page's spinner is for a search about to run; it must not sit there over the pause menu.
+            if (paused) SetThinkingSignal(false);
+            else Act(TakeUpAutoEndTurn);
+        }
+
+        private bool _signalledThinking;
+
+        /// <summary>Tells the page whether an AI Player is thinking, when that changed.</summary>
+        private void SetThinkingSignal(bool thinking)
+        {
+            if (_signalledThinking == thinking) return;
+            _signalledThinking = thinking;
+            GameLaunch.ThinkingSignal.Set(thinking, thinking ? screenRenderer.PromptEnd() : default);
         }
 
         private void TakeUpAutoEndTurn() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
@@ -297,8 +314,19 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            if (_session.Screen.AIStepDue && _session.Screen.AIThinking)
+            {
+                // The thinking label was drawn last frame; the search freezes the screen, so it starts only now.
                 Act(_session.StepAI);
+                SetThinkingSignal(false);
+            }
+            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            {
+                var thinking = false;
+                Act(() => thinking = _session.BeginAIThinking());
+                if (thinking) SetThinkingSignal(true);
+                else Act(_session.StepAI);
+            }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
         }
