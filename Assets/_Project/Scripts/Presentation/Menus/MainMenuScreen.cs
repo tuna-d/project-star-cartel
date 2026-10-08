@@ -106,7 +106,7 @@ namespace StarCartel.Presentation
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
             var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
-            _settings = new SettingsPanel(style, GameLaunch.Settings, () => ShowSettings(false));
+            _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => ShowSettings(false));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
             Build();
         }
@@ -198,11 +198,14 @@ namespace StarCartel.Presentation
             ShowPlayerCount();
 
             // Read left to right after START GAME: HOW TO PLAY, SETTINGS, QUIT.
-            const float quitWidth = 160f;
+            var quitWidth = GameLaunch.Capabilities.CanQuit ? 160f : -Gap;
             const float settingsWidth = 220f;
             const float howToPlayWidth = 260f;
-            var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
-            Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+            if (GameLaunch.Capabilities.CanQuit)
+            {
+                var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
+                Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+            }
             var settingsLeft = width - quitWidth - Gap - settingsWidth - 32f;
             var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
             Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);

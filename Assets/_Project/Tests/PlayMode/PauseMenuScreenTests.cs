@@ -21,7 +21,11 @@ namespace StarCartel.Tests
         private Keyboard _keyboard;
 
         [TearDown]
-        public void ForgetSetup() => GameLaunch.Setup = null;
+        public void ForgetSetup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+        }
 
         [UnityTest]
         public IEnumerator HowItWorks_OnAnEnlargedBounty_OpensItsPage_AndEscapeResumes()
@@ -316,6 +320,46 @@ namespace StarCartel.Tests
 
             yield return Click("BACK");
             Assert.IsFalse(Shows("AI SPEED"), "Back closes it.");
+        }
+
+        [UnityTest]
+        public IEnumerator OnTheWeb_TheMainMenuHasNoQuit_TheSettingsHaveDisplayButNoResolution()
+        {
+            GameLaunch.Capabilities = PlatformCapabilities.Web;
+            yield return Open(GameLaunch.MainMenuScene);
+            Assert.IsTrue(Shows("SETTINGS"));
+            Assert.IsFalse(Shows("QUIT"), "A browser cannot quit.");
+
+            yield return Click("SETTINGS");
+            Assert.IsTrue(Shows("DISPLAY"), "Fullscreen and Windowed can be chosen.");
+            Assert.IsFalse(Shows("RESOLUTION"), "No resolution can be chosen.");
+        }
+
+        [UnityTest]
+        public IEnumerator OnTheWeb_ThePauseMenuHasNoQuit()
+        {
+            GameLaunch.Capabilities = PlatformCapabilities.Web;
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.IsTrue(Shows("MAIN MENU") && Shows("RESUME"));
+            Assert.IsFalse(Shows("QUIT"), "A browser cannot quit.");
+        }
+
+        [UnityTest]
+        public IEnumerator OnWindows_TheMainMenuPauseMenuAndSettingsOfferEverything()
+        {
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            yield return Open(GameLaunch.MainMenuScene);
+            Assert.IsTrue(Shows("QUIT"));
+            yield return Click("SETTINGS");
+            Assert.IsTrue(Shows("DISPLAY") && Shows("RESOLUTION"));
+
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(Shows("QUIT"));
+            yield return Click("SETTINGS");
+            Assert.IsTrue(Shows("DISPLAY") && Shows("RESOLUTION"));
         }
 
         private IEnumerator Open(string scene)

@@ -22,12 +22,19 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The pause menu over a game: which of its pages shows, and so whether the game is paused. Esc (and the Android back
     /// button) opens it and closes it again, stepping back from Settings, How to Play or a confirmation to the menu first; the pause
-    /// button opens it. The menu offers Resume, Settings, How to Play, Main Menu and Quit, the last two asking for confirmation. The
+    /// button opens it. The menu offers Resume, Settings, How to Play, Main Menu and, where the platform can quit, Quit, the last two asking for confirmation. The
     /// game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
     /// </summary>
     public sealed class PauseMenu
     {
+        private readonly PlatformCapabilities _platform;
         private PausePage _howToPlayBack = PausePage.Menu;
+
+        public PauseMenu(PlatformCapabilities platform) => _platform = platform;
+
+        /// <summary>Whether the menu offers Quit: only where the game can quit.</summary>
+        public bool OffersQuit => _platform.CanQuit;
+
         public PausePage Page { get; private set; } = PausePage.Closed;
 
         /// <summary>Whether the menu shows, so nothing in the game may happen.</summary>
@@ -66,7 +73,10 @@ namespace StarCartel.Interaction
         public void ChooseMainMenu() => FromMenu(PausePage.ConfirmMainMenu);
 
         /// <summary>Asks whether to quit the game.</summary>
-        public void ChooseQuit() => FromMenu(PausePage.ConfirmQuit);
+        public void ChooseQuit()
+        {
+            if (OffersQuit) FromMenu(PausePage.ConfirmQuit);
+        }
 
         /// <summary>Confirms leaving the game, closing the menu; says where to, or none when nothing waited on confirmation.</summary>
         public PauseExit Confirm()

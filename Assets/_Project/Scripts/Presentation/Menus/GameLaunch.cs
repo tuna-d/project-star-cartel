@@ -20,6 +20,16 @@ namespace StarCartel.Presentation
         /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
         public static GameSetup Setup { get; internal set; }
 
+        private static PlatformCapabilities? _capabilities;
+
+        /// <summary>What the platform lets the player do, decided once from the platform the game runs on.</summary>
+        public static PlatformCapabilities Capabilities
+        {
+            get => _capabilities ??= Application.platform == RuntimePlatform.WebGLPlayer ? PlatformCapabilities.Web
+                : Application.isMobilePlatform ? PlatformCapabilities.Mobile : PlatformCapabilities.Windows;
+            internal set => _capabilities = value;
+        }
+
         /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
         public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
 

@@ -7,14 +7,11 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Applies the display mode and resolution of the <see cref="Settings"/> to the game's window, and tells the Settings
-    /// screen what the screen supports. A mobile screen is always the device's own, so there they are neither shown nor
-    /// applied.
+    /// screen what the screen supports. What can be changed depends on the <see cref="GameLaunch.Capabilities"/>: a mobile screen is
+    /// always the device's own, and a browser only goes fullscreen or back.
     /// </summary>
     public static class DisplaySettings
     {
-        /// <summary>Whether the window can be changed at all: not on a mobile device.</summary>
-        public static bool Adjustable => !Application.isMobilePlatform;
-
         /// <summary>The resolution the game runs at now.</summary>
         public static DisplayResolution Current => new DisplayResolution(Screen.width, Screen.height);
 
@@ -29,8 +26,14 @@ namespace StarCartel.Presentation
         /// </summary>
         public static void Apply(Settings settings)
         {
-            if (!Adjustable) return;
+            var capabilities = GameLaunch.Capabilities;
+            if (!capabilities.CanChangeDisplayMode) return;
             var fullscreen = settings.DisplayMode == DisplayMode.Fullscreen;
+            if (!capabilities.CanChooseResolution)
+            {
+                Screen.fullScreenMode = fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+                return;
+            }
             var screen = new DisplayResolution(Display.main.systemWidth, Display.main.systemHeight);
             var resolution = settings.Resolution ?? (fullscreen ? screen : WindowSize(screen));
             Screen.SetResolution(resolution.Width, resolution.Height, fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);

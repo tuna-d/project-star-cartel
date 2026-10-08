@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, and on a computer
+    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, and where the platform allows it
     /// the display mode and resolution. Each change is saved at once, and a display change applied to the window. Built
     /// in code over a dimmed backdrop that keeps clicks from what lies behind; the screen that opens it builds it again
     /// when the window is resized.
@@ -24,15 +24,18 @@ namespace StarCartel.Presentation
 
         private readonly UiStyle _style;
         private readonly Settings _settings;
+        private readonly PlatformCapabilities _platform;
         private readonly Action _back;
         private RectTransform _parent;
 
         /// <param name="settings">The player's settings the screen changes; each change is saved through <see cref="GameLaunch"/>.</param>
         /// <param name="back">Runs when the player leaves the Settings screen.</param>
-        public SettingsPanel(UiStyle style, Settings settings, Action back)
+        /// <param name="platform">What the platform lets the player change; the display rows show only for what it allows.</param>
+        public SettingsPanel(UiStyle style, Settings settings, PlatformCapabilities platform, Action back)
         {
             _style = style;
             _settings = settings;
+            _platform = platform;
             _back = back;
         }
 
@@ -44,7 +47,7 @@ namespace StarCartel.Presentation
             Ui.Backdrop(parent);
 
             var settings = _settings;
-            var rows = DisplaySettings.Adjustable ? 4 : 2;
+            var rows = 2 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
             var area = Ui.Centred("Settings", parent, CardPalette.Surface, _style.RoundedSprite, PanelWidth, height);
 
@@ -56,12 +59,10 @@ namespace StarCartel.Presentation
                 settings.AISpeed, speed => settings.AISpeed = speed);
             Choices(area, ref top, "AUTO END TURN", new[] { (true, "ON"), (false, "OFF") }, settings.AutoEndTurn,
                 on => settings.AutoEndTurn = on);
-            if (DisplaySettings.Adjustable)
-            {
+            if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
-                Resolution(area, ref top, settings);
-            }
+            if (_platform.CanChooseResolution) Resolution(area, ref top, settings);
 
             var back = Ui.Button("Back", area, _style.HeadingFont, 24f, "BACK", CardPalette.Accent, CardPalette.Background,
                 _style.RoundedSprite, () => _back());
