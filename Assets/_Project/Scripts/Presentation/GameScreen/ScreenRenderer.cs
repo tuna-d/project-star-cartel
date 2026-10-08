@@ -216,6 +216,27 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
+        /// Where the status text (the prompt, left-aligned) ends on the screen, vertically centred on it, and its line
+        /// height, as fractions of the screen with the origin at the top left.
+        /// </summary>
+        public ThinkingSpot PromptEnd()
+        {
+            var rect = promptText.rectTransform;
+            var canvas = promptText.canvas.rootCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var bottomLeft = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+            var topLeft = RectTransformUtility.WorldToScreenPoint(camera, corners[1]);
+            var pixelsPerUnit = rect.rect.height > 0f ? (topLeft.y - bottomLeft.y) / rect.rect.height : 1f;
+            var preferred = promptText.GetPreferredValues(promptText.text);
+            var width = Mathf.Min(preferred.x, rect.rect.width) * pixelsPerUnit;
+            var line = Mathf.Min(preferred.y, rect.rect.height) * pixelsPerUnit;
+            return new ThinkingSpot((bottomLeft.x + width) / Screen.width,
+                1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
+        }
+
+        /// <summary>
         /// Cancels a selected card on a click outside its menu, current play controls or target players. A play choosing
         /// its target cards is never cancelled this way, only by Cancel or Esc: a click on a target card picks it,
         /// wherever it is drawn, even small in an opponent's panel, and a click elsewhere cancels nothing.

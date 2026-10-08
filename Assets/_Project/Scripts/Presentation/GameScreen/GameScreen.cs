@@ -28,7 +28,8 @@ namespace StarCartel.Presentation
     /// </para>
     /// <para>
     /// Esc (the Android back button too) closes the enlarged card, else cancels the play in progress, else opens the
-    /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. While it is open nothing in the game
+    /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. P toggles the whole pause menu without
+    /// closing an enlarged card or cancelling a play in progress. While it is open nothing in the game
     /// happens: playback stands still (game time is stopped), no AI Player steps, auto-play waits and the game takes no
     /// input. Resuming draws the screen again, starting the AI Player's pause afresh at the AI speed now set, unless
     /// events still play, which carry on where they stood. A changed Auto end turn setting is taken up once no events play.
@@ -80,6 +81,8 @@ namespace StarCartel.Presentation
         [SerializeField] private InputAction toggleAutoPlay = new InputAction("Toggle auto-play", InputActionType.Button, "<Keyboard>/a");
         [Tooltip("Closes the enlarged card, cancels the play in progress or opens the pause menu, and closes it again. The Android back button is Escape.")]
         [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+        [Tooltip("Opens or closes the whole pause menu without closing the enlarged card or cancelling the play in progress.")]
+        [SerializeField] private InputAction togglePause = new InputAction("Toggle pause", InputActionType.Button, "<Keyboard>/p");
 
         private GameSetup _setup;
         private HotSeatSession _session;
@@ -171,6 +174,7 @@ namespace StarCartel.Presentation
             speedUp.Enable();
             toggleAutoPlay.Enable();
             back.Enable();
+            togglePause.Enable();
         }
 
         private void OnDisable()
@@ -179,8 +183,10 @@ namespace StarCartel.Presentation
             speedUp.Disable();
             toggleAutoPlay.Disable();
             back.Disable();
+            togglePause.Disable();
             // Leaving the scene while paused must not leave game time stopped for the next one.
             Time.timeScale = 1f;
+            SetThinkingSignal(false);
         }
 
         private GameSetup SetupFromDeveloperSettings()
@@ -211,8 +217,12 @@ namespace StarCartel.Presentation
                 Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
-            if (setup.LogAIReasoning && DeveloperTools.Available)
-                session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            if (DeveloperTools.Available)
+            {
+                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
+                if (setup.LogAIReasoning)
+                    session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
+            }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
             return session;
         }
@@ -225,7 +235,19 @@ namespace StarCartel.Presentation
         private void OnPausedChanged(bool paused)
         {
             Time.timeScale = paused ? 0f : 1f;
-            if (!paused) Act(TakeUpAutoEndTurn);
+            // The page's spinner is for a search about to run; it must not sit there over the pause menu.
+            if (paused) SetThinkingSignal(false);
+            else Act(TakeUpAutoEndTurn);
+        }
+
+        private bool _signalledThinking;
+
+        /// <summary>Tells the page whether an AI Player is thinking, when that changed.</summary>
+        private void SetThinkingSignal(bool thinking)
+        {
+            if (_signalledThinking == thinking) return;
+            _signalledThinking = thinking;
+            GameLaunch.ThinkingSignal.Set(thinking, thinking ? screenRenderer.PromptEnd() : default);
         }
 
         private void TakeUpAutoEndTurn() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
@@ -248,7 +270,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// On the back action (Escape) closes the pause menu or steps back in it, or else closes the enlarged card,
-        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise passes the
+        /// cancels the play in progress or opens the pause menu. P opens or closes the whole pause menu, preserving the
+        /// enlarged card and play in progress; while paused does nothing else. Otherwise passes the
         /// frame's time to the session unless the Handoff Screen waits, turns
         /// auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space), steps the
         /// AI Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move
@@ -257,6 +280,11 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            if (togglePause.WasPressedThisFrame())
+            {
+                pauseScreen.Toggle();
+                return;
+            }
             if (back.WasPressedThisFrame())
             {
                 // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
@@ -286,8 +314,19 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            if (_session.Screen.AIStepDue && _session.Screen.AIThinking)
+            {
+                // The thinking label was drawn last frame; the search freezes the screen, so it starts only now.
                 Act(_session.StepAI);
+                SetThinkingSignal(false);
+            }
+            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            {
+                var thinking = false;
+                Act(() => thinking = _session.BeginAIThinking());
+                if (thinking) SetThinkingSignal(true);
+                else Act(_session.StepAI);
+            }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
         }

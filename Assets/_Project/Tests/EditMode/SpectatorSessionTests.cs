@@ -102,6 +102,22 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void EachAIDecision_ReportsThePolicyAndHowLongItTook()
+        {
+            var session = AIPlayersOnly(2, 7UL);
+            var timings = new List<AIDecisionTiming>();
+            session.AIDecisionTimed += timings.Add;
+            session.PlaybackFinished();
+
+            session.StepAI();
+
+            Assert.AreEqual(1, timings.Count);
+            Assert.AreEqual("NormalPolicy", timings[0].Policy);
+            Assert.GreaterOrEqual(timings[0].Milliseconds, 0.0);
+            StringAssert.StartsWith("[AI timing] policy=NormalPolicy ms=", timings[0].ToString());
+        }
+
+        [Test]
         public void NoDecisionIsExposed_WhenTheAIStepIsIgnored()
         {
             var session = AIPlayersOnly(2, 7UL);
