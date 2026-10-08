@@ -186,6 +186,101 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator P_PausesTheGame_AndResumesIt()
+        {
+            yield return Open(GameLaunch.GameScene);
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.AreEqual(0f, Time.timeScale);
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+            Assert.IsFalse(Shows("PAUSED"));
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator P_ResumesFromEveryPauseSubpage()
+        {
+            yield return Open(GameLaunch.GameScene);
+            var pages = new[]
+            {
+                (button: "SETTINGS", marker: "AI SPEED"),
+                (button: "HOW TO PLAY", marker: "1 / 22"),
+                (button: "MAIN MENU", marker: "MAIN MENU?"),
+                (button: "QUIT", marker: "QUIT?")
+            };
+            foreach (var page in pages)
+            {
+                yield return Tap(_keyboard.pKey);
+                yield return Click(page.button);
+                Assert.IsTrue(Shows(page.marker));
+                Assert.AreEqual(0f, Time.timeScale);
+
+                yield return Tap(_keyboard.pKey);
+                Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+                Assert.IsFalse(Shows(page.marker) || Shows("PAUSED"));
+                Assert.AreEqual(1f, Time.timeScale);
+                Assert.AreEqual(GameLaunch.GameScene, SceneManager.GetActiveScene().name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator P_KeepsTheEnlargedCardOpen_WhilePausingAndResuming()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            yield return Click((RectTransform)HandBounty().transform, _mouse.rightButton);
+            var zoom = Object.FindFirstObjectByType<CardZoom>();
+            Assert.IsTrue(zoom.IsOpen);
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.IsTrue(zoom.IsOpen, "P leaves the enlarged card open behind the pause menu.");
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsTrue(zoom.IsOpen);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(zoom.IsOpen, "Escape still closes the enlarged card before pausing.");
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator P_KeepsThePlayInProgress_AndEscapeStillCancelsIt()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            yield return Click((RectTransform)HandBounty().transform);
+            Assert.IsTrue(ShowsBountyPlay());
+            var charge = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .Single(button => button.isActiveAndEnabled
+                    && button.GetComponentInChildren<TMP_Text>()?.text.StartsWith("Charge a player ") == true);
+            yield return Click((RectTransform)charge.transform);
+            Assert.IsTrue(Shows("Choose a player"));
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsTrue(Shows("PAUSED"));
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.IsTrue(Shows("Choose a player"), "P preserves the play's pending target selection.");
+
+            yield return Tap(_keyboard.pKey);
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsTrue(Shows("Choose a player"));
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(Shows("Choose a player") || ShowsBountyPlay(), "Escape still cancels the play before pausing.");
+            Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+        }
+
+        [UnityTest]
         public IEnumerator Escape_PausesTheGame_AndClosesThePauseMenuAgain()
         {
             yield return Open(GameLaunch.GameScene);
