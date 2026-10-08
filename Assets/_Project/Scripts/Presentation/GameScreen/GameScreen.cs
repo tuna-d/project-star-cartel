@@ -247,7 +247,7 @@ namespace StarCartel.Presentation
         {
             if (_signalledThinking == thinking) return;
             _signalledThinking = thinking;
-            GameLaunch.ThinkingSignal.Set(thinking);
+            GameLaunch.ThinkingSignal.Set(thinking, thinking ? screenRenderer.PromptEnd() : default);
         }
 
         private void TakeUpAutoEndTurn() => _session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;

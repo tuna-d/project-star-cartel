@@ -37,8 +37,15 @@
 
   // The game calls this (through its StarCartelThinking.jslib plugin) when an AI Player starts and stops thinking.
   var thinking = document.getElementById("thinking");
-  window.starCartelSetThinking = function (on) {
-    if (thinking) thinking.className = on ? "active" : "";
+  // x and y are where the status text ends and height is its line height, as fractions of the game box from its top left.
+  window.starCartelSetThinking = function (on, x, y, height) {
+    if (!thinking) return;
+    if (on) {
+      thinking.style.left = (x * 100) + "%";
+      thinking.style.top = (y * 100) + "%";
+      thinking.style.setProperty("--size", (height * 100) + "cqh");
+    }
+    thinking.className = on ? "active" : "";
   };
 
   function showError(message) {
