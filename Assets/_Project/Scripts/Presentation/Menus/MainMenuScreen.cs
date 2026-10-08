@@ -79,6 +79,7 @@ namespace StarCartel.Presentation
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
+        private PlatformCapabilities _platform;
         private SettingsPanel _settings;
         private bool _settingsOpen;
         private HowToPlayPanel _howToPlay;
@@ -106,7 +107,8 @@ namespace StarCartel.Presentation
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
             var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
-            _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => ShowSettings(false));
+            _platform = GameLaunch.Capabilities;
+            _settings = new SettingsPanel(style, GameLaunch.Settings, _platform, () => ShowSettings(false));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
             Build();
         }
@@ -198,15 +200,17 @@ namespace StarCartel.Presentation
             ShowPlayerCount();
 
             // Read left to right after START GAME: HOW TO PLAY, SETTINGS, QUIT.
-            var quitWidth = GameLaunch.Capabilities.CanQuit ? 160f : -Gap;
+            const float quitWidth = 160f;
             const float settingsWidth = 220f;
             const float howToPlayWidth = 260f;
-            if (GameLaunch.Capabilities.CanQuit)
+            var right = width - 32f;
+            if (_platform.CanQuit)
             {
                 var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
-                Ui.Place((RectTransform)quit.transform, width - quitWidth - 32f, 32f, quitWidth, 48f);
+                Ui.Place((RectTransform)quit.transform, right - quitWidth, 32f, quitWidth, 48f);
+                right -= quitWidth + Gap;
             }
-            var settingsLeft = width - quitWidth - Gap - settingsWidth - 32f;
+            var settingsLeft = right - settingsWidth;
             var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
             Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);
             var howToPlay = Button(root, "HOW TO PLAY", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowHowToPlay(true));

@@ -120,7 +120,7 @@ namespace StarCartel.Presentation
         {
             change();
             GameLaunch.SaveSettings();
-            if (applyDisplay) DisplaySettings.Apply(_settings);
+            if (applyDisplay) DisplaySettings.Apply(_settings, _platform);
             Build(_parent);
         }
     }

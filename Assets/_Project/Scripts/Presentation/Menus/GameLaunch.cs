@@ -39,8 +39,9 @@ namespace StarCartel.Presentation
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyDisplaySettings()
         {
-            // The editor's Game view keeps its own size.
-            if (!Application.isEditor) DisplaySettings.Apply(Settings);
+            // The editor's Game view keeps its own size. A browser refuses fullscreen without a user gesture, so there it
+            // changes only when the player chooses it in Settings; start-up applies only where a resolution can be chosen.
+            if (!Application.isEditor && Capabilities.CanChooseResolution) DisplaySettings.Apply(Settings, Capabilities);
         }
 
         /// <summary>A seed for a game shuffled anew.</summary>

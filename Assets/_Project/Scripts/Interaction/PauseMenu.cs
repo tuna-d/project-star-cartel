@@ -21,9 +21,9 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// The pause menu over a game: which of its pages shows, and so whether the game is paused. Esc (and the Android back
-    /// button) opens it and closes it again, stepping back from Settings, How to Play or a confirmation to the menu first; the pause
-    /// button opens it. The menu offers Resume, Settings, How to Play, Main Menu and, where the platform can quit, Quit, the last two asking for confirmation. The
-    /// game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
+    /// button) opens it and closes it again, stepping back from Settings, How to Play or a confirmation to the menu
+    /// first; the pause button opens it. The menu offers Resume, Settings, How to Play, Main Menu and, where the
+    /// platform can quit, Quit, the last two asking for confirmation. The game itself is not touched: whoever shows the menu stops the game while <see cref="IsPaused"/>.
     /// </summary>
     public sealed class PauseMenu
     {
