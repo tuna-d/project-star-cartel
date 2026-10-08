@@ -30,6 +30,16 @@ namespace StarCartel.Presentation
             internal set => _capabilities = value;
         }
 
+        private static IThinkingSignal _thinkingSignal;
+
+        /// <summary>Tells the page an AI Player is thinking in the browser; does nothing anywhere else.</summary>
+        public static IThinkingSignal ThinkingSignal
+        {
+            get => _thinkingSignal ??= Application.platform == RuntimePlatform.WebGLPlayer
+                ? (IThinkingSignal)new WebThinkingSignal() : new NoThinkingSignal();
+            internal set => _thinkingSignal = value;
+        }
+
         /// <summary>The player's settings, loaded from PlayerPrefs the first time they are asked for.</summary>
         public static Settings Settings => _settings ??= Settings.Load(SettingsStore);
 

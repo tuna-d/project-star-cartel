@@ -35,6 +35,12 @@
   canvas.addEventListener("mousedown", function () { canvas.focus(); });
   canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+  // The game calls this (through its StarCartelThinking.jslib plugin) when an AI Player starts and stops thinking.
+  var thinking = document.getElementById("thinking");
+  window.starCartelSetThinking = function (on) {
+    if (thinking) thinking.className = on ? "active" : "";
+  };
+
   function showError(message) {
     loading.hidden = true;
     notice.hidden = true;

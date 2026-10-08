@@ -238,6 +238,12 @@ namespace StarCartel.Interaction
         public bool AIStepDue { get; }
 
         /// <summary>
+        /// Whether the AI Player a step is due for is about to make a decision that takes a real search; the
+        /// <see cref="Prompt"/> then says they are thinking. The Unity layer draws it, then sends the step a frame later.
+        /// </summary>
+        public bool AIThinking { get; }
+
+        /// <summary>
         /// Every player's hand, by player, in the Spectator View of a game with no Human Player; null otherwise, when only
         /// the <see cref="Viewer"/>'s hand is open.
         /// </summary>
@@ -291,6 +297,7 @@ namespace StarCartel.Interaction
             WinnerScreen winnerScreen,
             PlayerId? waitingOnAI,
             bool aiStepDue,
+            bool aiThinking,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands)
         {
             Viewer = viewer;
@@ -334,6 +341,7 @@ namespace StarCartel.Interaction
             WinnerScreen = winnerScreen;
             WaitingOnAI = waitingOnAI;
             AIStepDue = aiStepDue;
+            AIThinking = aiThinking;
             Hands = hands;
         }
 
