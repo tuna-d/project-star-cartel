@@ -20,7 +20,6 @@ namespace StarCartel.EditorTools
     /// </summary>
     public static class WindowsBuild
     {
-        private const string Version = "0.5";
         private const string OutputFolder = "Builds/Windows";
         private const string OutputPath = OutputFolder + "/StarCartel.exe";
 
@@ -65,7 +64,7 @@ namespace StarCartel.EditorTools
                 Debug.LogError($"[Star Cartel] Windows build {summary.result} with {summary.totalErrors} error(s).");
                 return false;
             }
-            Debug.Log($"[Star Cartel] {(development ? "Development" : "Release")} Windows build {Version} saved to {OutputPath} " +
+            Debug.Log($"[Star Cartel] {(development ? "Development" : "Release")} Windows build {ReleaseVersion.Current} saved to {OutputPath} " +
                       $"({summary.totalSize / (1024 * 1024)} MB).");
             return true;
         }
@@ -76,7 +75,7 @@ namespace StarCartel.EditorTools
         /// </summary>
         private static void ApplyPlayerSettings()
         {
-            PlayerSettings.bundleVersion = Version;
+            PlayerSettings.bundleVersion = ReleaseVersion.Current;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.defaultScreenWidth = 1920;
