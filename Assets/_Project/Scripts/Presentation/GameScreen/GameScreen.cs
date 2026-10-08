@@ -28,7 +28,8 @@ namespace StarCartel.Presentation
     /// </para>
     /// <para>
     /// Esc (the Android back button too) closes the enlarged card, else cancels the play in progress, else opens the
-    /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. While it is open nothing in the game
+    /// <see cref="PauseScreen"/>, as the pause button does; Esc closes it again. P toggles the whole pause menu without
+    /// closing an enlarged card or cancelling a play in progress. While it is open nothing in the game
     /// happens: playback stands still (game time is stopped), no AI Player steps, auto-play waits and the game takes no
     /// input. Resuming draws the screen again, starting the AI Player's pause afresh at the AI speed now set, unless
     /// events still play, which carry on where they stood. A changed Auto end turn setting is taken up once no events play.
@@ -80,6 +81,8 @@ namespace StarCartel.Presentation
         [SerializeField] private InputAction toggleAutoPlay = new InputAction("Toggle auto-play", InputActionType.Button, "<Keyboard>/a");
         [Tooltip("Closes the enlarged card, cancels the play in progress or opens the pause menu, and closes it again. The Android back button is Escape.")]
         [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+        [Tooltip("Opens or closes the whole pause menu without closing the enlarged card or cancelling the play in progress.")]
+        [SerializeField] private InputAction togglePause = new InputAction("Toggle pause", InputActionType.Button, "<Keyboard>/p");
 
         private GameSetup _setup;
         private HotSeatSession _session;
@@ -171,6 +174,7 @@ namespace StarCartel.Presentation
             speedUp.Enable();
             toggleAutoPlay.Enable();
             back.Enable();
+            togglePause.Enable();
         }
 
         private void OnDisable()
@@ -179,6 +183,7 @@ namespace StarCartel.Presentation
             speedUp.Disable();
             toggleAutoPlay.Disable();
             back.Disable();
+            togglePause.Disable();
             // Leaving the scene while paused must not leave game time stopped for the next one.
             Time.timeScale = 1f;
         }
@@ -248,7 +253,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// On the back action (Escape) closes the pause menu or steps back in it, or else closes the enlarged card,
-        /// cancels the play in progress or opens the pause menu; while it is open does nothing else. Otherwise passes the
+        /// cancels the play in progress or opens the pause menu. P opens or closes the whole pause menu, preserving the
+        /// enlarged card and play in progress; while paused does nothing else. Otherwise passes the
         /// frame's time to the session unless the Handoff Screen waits, turns
         /// auto-play on or off on its action (A), speeds up the events playing on the speed-up action (Space), steps the
         /// AI Player a decision waits on when their pause is over or on the speed-up action, makes auto-play's next move
@@ -257,6 +263,11 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            if (togglePause.WasPressedThisFrame())
+            {
+                pauseScreen.Toggle();
+                return;
+            }
             if (back.WasPressedThisFrame())
             {
                 // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.

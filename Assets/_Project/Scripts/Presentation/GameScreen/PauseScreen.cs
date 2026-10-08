@@ -77,6 +77,13 @@ namespace StarCartel.Presentation
         /// <summary>The pause button: opens the menu.</summary>
         public void Open() => Do(_menu.Open);
 
+        /// <summary>P: opens the menu, or resumes from any of its pages.</summary>
+        public void Toggle() => Do(() =>
+        {
+            if (IsPaused) _menu.Resume();
+            else _menu.Open();
+        });
+
         /// <summary>Opens a card's explanation directly over the game; Back resumes it.</summary>
         public void OpenHowToPlay(CardDefinition card)
         {
