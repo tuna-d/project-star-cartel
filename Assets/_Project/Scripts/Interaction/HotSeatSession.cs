@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.AI;
@@ -198,6 +199,12 @@ namespace StarCartel.Interaction
         /// moves they weighed, for the "AI reasoning" developer setting.
         /// </summary>
         public event Action<AIReasoning> AIDecided;
+
+        /// <summary>
+        /// An AI Player decided, with the policy's name and how long deciding took, for the developer tools' timing log.
+        /// Raised just before <see cref="AIDecided"/>.
+        /// </summary>
+        public event Action<AIDecisionTiming> AIDecisionTimed;
 
         private HotSeatSession(Game game, IReadOnlyList<string> playerNames, bool openHands, IReadOnlyList<SeatKind> seats,
             IReadOnlyList<Difficulty> difficulties, ulong aiSeed, bool playOpeningEvents, int turnTimerSeconds)
@@ -556,7 +563,11 @@ namespace StarCartel.Interaction
             if (!Screen.AIStepDue) return;
             var player = Decider;
             var view = _game.ViewFor(player);
-            var decision = _policies[player.Index].Decide(view, _game.LegalMoves());
+            var policy = _policies[player.Index];
+            var clock = Stopwatch.StartNew();
+            var decision = policy.Decide(view, _game.LegalMoves());
+            clock.Stop();
+            AIDecisionTimed?.Invoke(new AIDecisionTiming(policy.GetType().Name, clock.Elapsed.TotalMilliseconds));
             AIDecided?.Invoke(new AIReasoning(player, _difficulties[player.Index].Value, decision, view, _names));
             Execute(decision.Command);
         }

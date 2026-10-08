@@ -216,6 +216,8 @@ namespace StarCartel.Presentation
                 Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
+            if (DeveloperTools.Available)
+                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
             if (setup.LogAIReasoning && DeveloperTools.Available)
                 session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
