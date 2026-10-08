@@ -5,8 +5,12 @@ A space-themed card game built on Monopoly Deal mechanics: players collect Plane
 ## Currency and cards
 
 **Crystal**:
-The game's currency, written `5◆` (text fallback `5 Cr`). There is no "M" multiplier.
+The game's currency, written as the amount followed by the Cut Gem symbol (`5◆` where only plain text is possible, `5 Cr` as the last fallback). Cards never spell out the word. There is no "M" multiplier.
 _Avoid_: Kristal, Kr, credits, money unit
+
+**Cut Gem**:
+The Crystal's symbol: a cut gem seen from the side, drawn after every Crystal amount in the game.
+_Avoid_: Diamond, currency icon
 
 **Cash Value**:
 The Crystal amount a card is worth when it sits in a Vault or is used for payment.
@@ -132,6 +136,10 @@ _Avoid_: Stalemate, deck-out, running out
 The result of a Deck Exhaustion in which several players share the most Complete Systems and the highest Vault value; they all win together.
 _Avoid_: Draw (that is drawing cards), stalemate
 
+**Game Summary**:
+The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
+_Avoid_: Stats, scoreboard, match report
+
 ## Hidden information
 
 **Player View**:
@@ -169,7 +177,7 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
@@ -179,6 +187,10 @@ _Avoid_: Auto pass, auto skip
 **AI speed**:
 A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
 _Avoid_: Game speed, animation speed
+
+**Reduce Motion**:
+A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, and cards stop swaying in the hand. Cards still move to where they go, so every move can be followed.
+_Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
 A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the cheapest payment that covers the debt is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.

@@ -1,0 +1,3 @@
+# PrimeTween for presentation animation
+
+The production polish milestone adds juice everywhere: cards that sway and bounce, screen shakes, counting numbers, chained effects. The home-grown `Tween.cs` helper was enough for a few card flights but would have to grow into a tweening engine to carry that, which adds nothing to the game. We use PrimeTween instead: free and MIT-licensed, so it can live in the repo, with no allocations during play, which keeps garbage-collection stutters out of mobile and web builds, and it runs on every target (Windows, WebGL, Android, iOS). We passed on DOTween, the better-known choice, because its source is closed and its sequences allocate. PrimeTween stays in Presentation; GameCore and AI never reference it.
