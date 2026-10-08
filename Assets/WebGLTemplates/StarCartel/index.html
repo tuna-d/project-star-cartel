@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0A0E1A">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="TemplateData/style.css">
+</head>
+<body>
+  <div id="game-box">
+    <canvas id="unity-canvas" tabindex="0" aria-label="Star Cartel"></canvas>
+
+    <div id="loading" class="panel">
+      <h1 class="title">STAR CARTEL</h1>
+      <div id="progress-track"><div id="progress-fill"></div></div>
+      <p id="progress-text">Loading...</p>
+    </div>
+
+    <div id="mobile-notice" class="panel" hidden>
+      <h1 class="title">STAR CARTEL</h1>
+      <p id="mobile-message">Star Cartel is coming soon to mobile browsers. Play it on a desktop browser for now.</p>
+      <a id="play-anyway" href="#">Play anyway</a>
+    </div>
+
+    <div id="error" class="panel" hidden>
+      <h1 class="title">STAR CARTEL</h1>
+      <p id="error-text"></p>
+    </div>
+  </div>
+
+  <script>
+    // Nothing heavy is requested until the mobile check has run: page.js only injects the Unity loader script from start().
+    var STAR_CARTEL_BUILD = {
+      loaderUrl: "Build/{{{ LOADER_FILENAME }}}",
+      config: {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+        memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}}
+      }
+    };
+  </script>
+  <script src="TemplateData/page.js"></script>
+</body>
+</html>
