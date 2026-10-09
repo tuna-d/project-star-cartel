@@ -47,9 +47,13 @@ namespace StarCartel.Presentation
         /// <summary>Writes the player's settings out to PlayerPrefs, after the Settings screen changed them.</summary>
         public static void SaveSettings() => Settings.Save(SettingsStore);
 
+        /// <summary>Makes the card illustrations drift and glint, or hold still, as Reduce Motion says.</summary>
+        public static void ApplyMotionSettings() => CardIllustration.MotionEnabled = !Settings.ReduceMotion;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyDisplaySettings()
         {
+            ApplyMotionSettings();
             // The editor's Game view keeps its own size. A browser refuses fullscreen without a user gesture, so there it
             // changes only when the player chooses it in Settings; start-up applies only where a resolution can be chosen.
             if (!Application.isEditor && Capabilities.CanChooseResolution) DisplaySettings.Apply(Settings, Capabilities);

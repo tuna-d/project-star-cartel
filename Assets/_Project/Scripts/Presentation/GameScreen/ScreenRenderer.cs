@@ -163,6 +163,9 @@ namespace StarCartel.Presentation
         /// <summary>"Main menu" was clicked on the winner screen.</summary>
         public event Action MainMenuChosen;
 
+        /// <summary>Whether the cards in the viewer's hand sway; the game screen turns it off for Reduce Motion (see <see cref="Feedback.HandSways"/>).</summary>
+        public bool HandSways { get; set; } = true;
+
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
         private Sequence _handSlide;
 
@@ -953,6 +956,7 @@ namespace StarCartel.Presentation
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
                 positions[i] = cards[i].anchoredPosition;
+                if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
                 {
                     var from = i;

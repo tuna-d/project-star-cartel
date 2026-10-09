@@ -281,9 +281,9 @@ namespace StarCartel.Presentation
             var group = ghost.GetComponent<CanvasGroup>();
             var sequence = Sequence.Create()
                 .ChainCallback(() => ghost.gameObject.SetActive(true))
-                .Group(Tween.Position(ghost, start, to.Position, MoveDuration, Ease.OutCubic))
+                .Group(Tween.Position(ghost, start, to.Position, MoveDuration, to.Fades ? Ease.OutCubic : Ease.OutBack))
                 .Group(Tween.Scale(ghost, new Vector3(startScale, startScale, 1f),
-                    new Vector3(to.Scale, to.Scale, 1f), MoveDuration, Ease.OutCubic));
+                    new Vector3(to.Scale, to.Scale, 1f), MoveDuration, to.Fades ? Ease.OutCubic : Ease.OutBack));
             if (to.Fades && hold <= 0f)
                 sequence.Group(Tween.Alpha(group, 1f, 0f, MoveDuration, Ease.OutCubic));
             if (hold > 0f)

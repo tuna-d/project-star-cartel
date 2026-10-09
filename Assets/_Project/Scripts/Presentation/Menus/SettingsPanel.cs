@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, and where the platform allows it
+    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, Reduce Motion, and where the platform allows it
     /// the display mode and resolution. Each change is saved at once, and a display change applied to the window. Built
     /// in code over a dimmed backdrop that keeps clicks from what lies behind; the screen that opens it builds it again
     /// when the window is resized.
@@ -47,7 +47,7 @@ namespace StarCartel.Presentation
             Ui.Backdrop(parent);
 
             var settings = _settings;
-            var rows = 4 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
+            var rows = 5 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
             var area = _style.CentredPanel("Settings", parent, PanelWidth, height);
 
@@ -61,6 +61,8 @@ namespace StarCartel.Presentation
                 on => settings.AutoEndTurn = on);
             Volume(area, ref top, "MUSIC VOLUME", settings.MusicVolume, percent => settings.MusicVolume = percent);
             Volume(area, ref top, "SOUND VOLUME", settings.SoundVolume, percent => settings.SoundVolume = percent);
+            Choices(area, ref top, "REDUCE MOTION", new[] { (true, "ON"), (false, "OFF") }, settings.ReduceMotion,
+                on => settings.ReduceMotion = on);
             if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
@@ -153,6 +155,7 @@ namespace StarCartel.Presentation
         {
             change();
             GameLaunch.SaveSettings();
+            GameLaunch.ApplyMotionSettings();
             if (applyDisplay) DisplaySettings.Apply(_settings, _platform);
             Build(_parent);
         }

@@ -67,7 +67,7 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
     /// Player's name, which the main menu prefills and remembers when a game starts, Auto end turn, AI speed, and the
-    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes.
+    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, and Reduce Motion.
     /// </summary>
     public sealed class Settings
     {
@@ -78,6 +78,7 @@ namespace StarCartel.Interaction
         private const string ResolutionKey = "Resolution";
         private const string MusicVolumeKey = "MusicVolume";
         private const string SoundVolumeKey = "SoundVolume";
+        private const string ReduceMotionKey = "ReduceMotion";
 
         private int _musicVolume = 60;
         private int _soundVolume = 80;
@@ -123,6 +124,12 @@ namespace StarCartel.Interaction
             set => _soundVolume = Clamp(value);
         }
 
+        /// <summary>
+        /// Keep the screen calm: cards stop swaying and drifting, and <see cref="Feedback"/> leaves out shakes, flashes and
+        /// bursts, while card flights stay; off by default.
+        /// </summary>
+        public bool ReduceMotion { get; set; }
+
         /// <summary><see cref="MusicVolume"/> as a gain from 0 (silent) to 1.</summary>
         public float MusicLevel => _musicVolume / 100f;
 
@@ -144,6 +151,7 @@ namespace StarCartel.Interaction
             if (store.TryGet(ResolutionKey, out var resolution)) settings.Resolution = DisplayResolution.Parse(resolution);
             if (store.TryGet(MusicVolumeKey, out var music) && int.TryParse(music, out var musicVolume)) settings.MusicVolume = musicVolume;
             if (store.TryGet(SoundVolumeKey, out var sound) && int.TryParse(sound, out var soundVolume)) settings.SoundVolume = soundVolume;
+            if (store.TryGet(ReduceMotionKey, out var reduceMotion) && bool.TryParse(reduceMotion, out var reduced)) settings.ReduceMotion = reduced;
             return settings;
         }
 
@@ -157,6 +165,7 @@ namespace StarCartel.Interaction
             store.Set(ResolutionKey, Resolution?.Store() ?? "");
             store.Set(MusicVolumeKey, MusicVolume.ToString());
             store.Set(SoundVolumeKey, SoundVolume.ToString());
+            store.Set(ReduceMotionKey, ReduceMotion.ToString());
             store.Save();
         }
 
