@@ -28,14 +28,20 @@ namespace StarCartel.Presentation
     public sealed class MainMenuScreen : MonoBehaviour
     {
         private const float ButtonHeight = 56f;
-        private const float Gap = 12f;
+        private const float Gap = Tokens.Space.M;
         private const float FieldHeight = 52f;
+        private const float WordmarkHeight = 100f;
+        private const string SettingsPage = "Settings page";
+        private const string HowToPlayPage = "How to Play page";
 
         [Header("Style")]
         [SerializeField] private TMP_FontAsset headingFont;
         [SerializeField] private TMP_FontAsset bodyFont;
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
+
+        [Tooltip("The Star Cartel wordmark shown as the menu's title; the title is plain text while it is empty.")]
+        [SerializeField] private Sprite wordmark;
 
         [Header("Cards")]
         [Tooltip("The game's card, drawn on the How to Play pages.")]
@@ -69,17 +75,18 @@ namespace StarCartel.Presentation
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
         private readonly Difficulty[] _difficulties = Enumerable.Repeat(Difficulties.Default, CoreInfo.MaxPlayers).ToArray();
-        private readonly List<Image> _countButtons = new List<Image>();
-        private readonly List<Image> _turnTimerButtons = new List<Image>();
+        private readonly List<HoloButton> _countButtons = new List<HoloButton>();
+        private readonly List<HoloButton> _turnTimerButtons = new List<HoloButton>();
         private readonly List<GameObject> _nameRows = new List<GameObject>();
         private readonly List<TMP_Text> _seatKindLabels = new List<TMP_Text>();
-        private readonly List<Button> _difficultyButtons = new List<Button>();
+        private readonly List<HoloButton> _difficultyButtons = new List<HoloButton>();
         private readonly List<RectTransform> _nameAreas = new List<RectTransform>();
         private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
         private PlatformCapabilities _platform;
+        private UiStyle _style;
         private SettingsPanel _settings;
         private bool _settingsOpen;
         private HowToPlayPanel _howToPlay;
@@ -106,7 +113,8 @@ namespace StarCartel.Presentation
                 var prefilled = GameLaunch.Settings.PrefilledNames(_seats);
                 for (var i = 0; i < prefilled.Count; i++) _names[i] = prefilled[i];
             }
-            var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            var style = _style;
             _platform = GameLaunch.Capabilities;
             _settings = new SettingsPanel(style, GameLaunch.Settings, _platform, () => ShowSettings(false));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
@@ -151,7 +159,7 @@ namespace StarCartel.Presentation
         private void ShowSettings(bool open)
         {
             _settingsOpen = open;
-            Build();
+            Transition(SettingsPage, open);
         }
 
         /// <summary>Opens How to Play over the menu at its first page, or closes it back to the menu.</summary>
@@ -159,14 +167,24 @@ namespace StarCartel.Presentation
         {
             _howToPlayOpen = open;
             if (open) _howToPlay.Model.Restart();
-            Build();
+            Transition(HowToPlayPage, open);
         }
 
-        private void Build()
+        /// <summary>Builds the menu again with the page <paramref name="name"/> opened (fading in) or closed (fading out).</summary>
+        private void Transition(string name, bool open)
+        {
+            var closing = open ? null : root.Find(name) as RectTransform;
+            if (closing != null) PanelMotion.Close(closing);
+            Build(closing);
+            if (closing != null) closing.SetAsLastSibling();
+            else if (root.Find(name) is RectTransform opened) PanelMotion.Open(opened);
+        }
+
+        private void Build(Transform keep = null)
         {
             _builtForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
-            Ui.Clear(root);
+            Ui.Clear(root, keep);
             _countButtons.Clear();
             _turnTimerButtons.Clear();
             _nameRows.Clear();
@@ -174,12 +192,23 @@ namespace StarCartel.Presentation
             _difficultyButtons.Clear();
             _nameAreas.Clear();
             _namePlaceholders.Clear();
-            Ui.Stretch(Ui.Panel("Background", root, CardPalette.Background).rectTransform);
+            Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
             var width = root.rect.width;
 
-            var title = Ui.Text("Title", root, headingFont, 88f, CardPalette.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
-            Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
-            var tagline = Ui.Text("Tagline", root, bodyFont, 26f, CardPalette.TextMuted, TextAlignmentOptions.Center,
+            if (wordmark != null)
+            {
+                var logo = Ui.Panel("Title", root, Color.white);
+                logo.sprite = wordmark;
+                logo.preserveAspect = true;
+                var logoWidth = WordmarkHeight * wordmark.rect.width / wordmark.rect.height;
+                Ui.Place(logo.rectTransform, (width - logoWidth) / 2f, 75f, logoWidth, WordmarkHeight);
+            }
+            else
+            {
+                var title = Ui.Text("Title", root, headingFont, Tokens.Type.Display, Tokens.Colors.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
+                Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
+            }
+            var tagline = Ui.Text("Tagline", root, bodyFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
 
@@ -206,18 +235,18 @@ namespace StarCartel.Presentation
             var right = width - 32f;
             if (_platform.CanQuit)
             {
-                var quit = Button(root, "QUIT", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, Application.Quit);
+                var quit = _style.SecondaryButton(root, "QUIT", Application.Quit);
                 Ui.Place((RectTransform)quit.transform, right - quitWidth, 32f, quitWidth, 48f);
                 right -= quitWidth + Gap;
             }
             var settingsLeft = right - settingsWidth;
-            var settings = Button(root, "SETTINGS", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowSettings(true));
+            var settings = _style.SecondaryButton(root, "SETTINGS", () => ShowSettings(true));
             Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);
-            var howToPlay = Button(root, "HOW TO PLAY", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () => ShowHowToPlay(true));
+            var howToPlay = _style.SecondaryButton(root, "HOW TO PLAY", () => ShowHowToPlay(true));
             Ui.Place((RectTransform)howToPlay.transform, settingsLeft - Gap - howToPlayWidth, 32f, howToPlayWidth, 48f);
 
-            if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect("Settings", root)));
-            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect("How to Play", root)));
+            if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect(SettingsPage, root)));
+            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect(HowToPlayPage, root)));
         }
 
         /// <summary>
@@ -234,13 +263,13 @@ namespace StarCartel.Presentation
             for (var count = CoreInfo.MinPlayers; count <= CoreInfo.MaxPlayers; count++)
             {
                 var chosen = count;
-                var button = Button(panel, count.ToString(), CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () =>
+                var button = _style.SecondaryButton(panel, count.ToString(), () =>
                 {
                     _playerCount = chosen;
                     ShowPlayerCount();
                 });
                 Ui.Place((RectTransform)button.transform, 32f + (count - CoreInfo.MinPlayers) * (countWidth + Gap), 72f, countWidth, ButtonHeight);
-                _countButtons.Add((Image)button.targetGraphic);
+                _countButtons.Add(button);
             }
 
             Label(panel, "SEATS", 32f, 156f);
@@ -250,20 +279,20 @@ namespace StarCartel.Presentation
                 var row = Ui.Rect($"Seat {seat + 1}", panel);
                 Ui.Place(row, 32f, 196f + seat * (FieldHeight + Gap), width - 64f, FieldHeight);
 
-                var kind = Button(row, "Kind", CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () =>
+                var kind = _style.SecondaryButton(row, "Kind", () =>
                 {
                     _seats[index] = _seats[index] == SeatKind.HumanPlayer ? SeatKind.AIPlayer : SeatKind.HumanPlayer;
                     ShowSeats();
-                });
+                }, font: boldFont);
                 Ui.Place((RectTransform)kind.transform, 0f, 0f, SeatKindWidth, FieldHeight);
                 _seatKindLabels.Add(kind.GetComponentInChildren<TMP_Text>());
 
-                var difficulty = Button(row, "Difficulty", CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () =>
+                var difficulty = _style.SecondaryButton(row, "Difficulty", () =>
                 {
                     var all = (Difficulty[])System.Enum.GetValues(typeof(Difficulty));
                     _difficulties[index] = all[(System.Array.IndexOf(all, _difficulties[index]) + 1) % all.Length];
                     ShowSeats();
-                });
+                }, font: boldFont);
                 Ui.Place((RectTransform)difficulty.transform, SeatKindWidth + Gap, 0f, DifficultyWidth, FieldHeight);
                 _difficultyButtons.Add(difficulty);
 
@@ -284,17 +313,17 @@ namespace StarCartel.Presentation
             for (var i = 0; i < GameSetup.TurnTimers.Count; i++)
             {
                 var seconds = GameSetup.TurnTimers[i];
-                var button = Button(panel, seconds == 0 ? "OFF" : $"{seconds}s", CardPalette.SurfaceRaised, CardPalette.Text, headingFont, () =>
+                var button = _style.SecondaryButton(panel, seconds == 0 ? "OFF" : $"{seconds}s", () =>
                 {
                     _turnTimer = seconds;
                     ShowTurnTimer();
                 });
                 Ui.Place((RectTransform)button.transform, 32f + i * (timerWidth + Gap), timerTop + 40f, timerWidth, ButtonHeight);
-                _turnTimerButtons.Add((Image)button.targetGraphic);
+                _turnTimerButtons.Add(button);
             }
             ShowTurnTimer();
 
-            var start = Button(panel, "START GAME", CardPalette.Accent, CardPalette.Background, headingFont, StartGame);
+            var start = _style.PrimaryButton(panel, "START GAME", StartGame);
             Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
         }
 
@@ -343,14 +372,14 @@ namespace StarCartel.Presentation
             for (var i = 0; i < scenarios.Count; i++)
             {
                 var scenario = scenarios[i];
-                var button = Button(panel, scenario.Name, CardPalette.SurfaceRaised, CardPalette.Text, boldFont, () => StartScenario(scenario));
+                var button = _style.SecondaryButton(panel, scenario.Name, () => StartScenario(scenario), font: boldFont);
                 Ui.Place((RectTransform)button.transform, 32f + i % columns * (buttonWidth + Gap), scenariosTop + 40f + i / columns * (48f + 8f), buttonWidth, 48f);
                 OnHover(button.gameObject, () => _scenarioText.text = scenario.Description);
             }
 
             var rows = (scenarios.Count + columns - 1) / columns;
             var descriptionTop = scenariosTop + 40f + rows * (48f + 8f) + Gap;
-            _scenarioText = Ui.Text("Description", panel, bodyFont, 20f, CardPalette.TextMuted, TextAlignmentOptions.TopLeft,
+            _scenarioText = Ui.Text("Description", panel, bodyFont, Tokens.Type.Label, Tokens.Colors.TextMuted, TextAlignmentOptions.TopLeft,
                 "Hover over a scenario to read what it sets up; click it to start it with the seats on the left.");
             _scenarioText.textWrappingMode = TextWrappingModes.Normal;
             _scenarioText.overflowMode = TextOverflowModes.Truncate;
@@ -370,11 +399,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < _turnTimerButtons.Count; i++) Highlight(_turnTimerButtons[i], GameSetup.TurnTimers[i] == _turnTimer);
         }
 
-        private static void Highlight(Image button, bool chosen)
-        {
-            button.color = chosen ? CardPalette.Accent : CardPalette.SurfaceRaised;
-            button.GetComponentInChildren<TMP_Text>().color = chosen ? CardPalette.Background : CardPalette.Text;
-        }
+        private static void Highlight(HoloButton button, bool chosen) => button.Chosen = chosen;
 
         /// <summary>
         /// Shows each seat's kind on its button, an AI Player's Difficulty on the button beside it (the name field taking
@@ -399,7 +424,7 @@ namespace StarCartel.Presentation
             // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
-                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties, turnTimer: _turnTimer));
+                GameLaunch.FadeToGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties, turnTimer: _turnTimer));
                 return;
             }
 
@@ -414,51 +439,30 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+            GameLaunch.FadeToGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
                 _turnTimer));
         }
 
         private void StartScenario(Scenario scenario) =>
-            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+            GameLaunch.FadeToGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
                 _turnTimer));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)
         {
-            var panel = Ui.Panel(name, root, CardPalette.Surface, roundedSprite);
+            var panel = _style.Panel(name, root);
             Ui.Place(panel.rectTransform, x, y, width, height);
             return panel.rectTransform;
         }
 
         private void Label(RectTransform parent, string text, float x, float y)
         {
-            var label = Ui.Text(text, parent, boldFont, 22f, CardPalette.TextMuted, TextAlignmentOptions.Left, text);
-            label.characterSpacing = 6f;
+            var label = _style.SectionLabel(text, parent, text);
             Ui.Place(label.rectTransform, x, y, parent.rect.width - 2f * x, 30f);
         }
 
-        private Button Button(RectTransform parent, string label, Color colour, Color labelColour, TMP_FontAsset font,
-            UnityEngine.Events.UnityAction clicked) =>
-            Ui.Button(label, parent, font, 22f, label, colour, labelColour, roundedSprite, clicked);
-
         /// <summary>A checkbox with a label; <paramref name="changed"/> runs when it is switched.</summary>
-        private RectTransform Toggle(RectTransform parent, string label, bool on, System.Action<bool> changed)
-        {
-            var rect = Ui.Rect(label, parent);
-            var box = Ui.Panel("Box", rect, CardPalette.SurfaceRaised, roundedSprite);
-            box.raycastTarget = true;
-            Ui.Place(box.rectTransform, 0f, (ButtonHeight - 36f) / 2f, 36f, 36f);
-            var check = Ui.Panel("Check", box.transform, CardPalette.Accent, roundedSprite);
-            Ui.Stretch(check.rectTransform, 7f, 7f, 7f, 7f);
-            var text = Ui.Text("Label", rect, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Left, label);
-            Ui.Stretch(text.rectTransform, 50f, 0f, 0f, 0f);
-
-            var toggle = rect.gameObject.AddComponent<Toggle>();
-            toggle.targetGraphic = box;
-            toggle.graphic = check;
-            toggle.isOn = on;
-            toggle.onValueChanged.AddListener(value => changed(value));
-            return rect;
-        }
+        private RectTransform Toggle(RectTransform parent, string label, bool on, System.Action<bool> changed) =>
+            (RectTransform)_style.Toggle(parent, label, on, value => changed(value), ButtonHeight).transform;
 
         /// <summary>A text field over <paramref name="parent"/> showing <paramref name="placeholder"/> while empty.</summary>
         /// <remarks>
@@ -468,27 +472,30 @@ namespace StarCartel.Presentation
         /// </remarks>
         private TMP_InputField InputField(RectTransform parent, string placeholder, string value, TMP_InputField.ContentType contentType)
         {
-            var background = Ui.Panel("Field", parent, CardPalette.SurfaceRaised, roundedSprite);
+            var background = _style.Panel("Field", parent, raised: true);
             background.gameObject.SetActive(false);
             background.raycastTarget = true;
-            var area = Ui.Stretch(Ui.Rect("Text Area", background.transform, typeof(RectMask2D)), 16f, 6f, 16f, 6f);
+            background.color = Color.white; // the field's tints are the colours in full, not multiplied into SurfaceRaised again
+            var area = Ui.Stretch(Ui.Rect("Text Area", background.transform, typeof(RectMask2D)), Tokens.Space.L, 6f, Tokens.Space.L, 6f);
 
-            var hint = Ui.Text("Placeholder", area, bodyFont, 24f, CardPalette.TextMuted, TextAlignmentOptions.Left, placeholder);
+            var hint = Ui.Text("Placeholder", area, bodyFont, Tokens.Type.Body, Tokens.Colors.TextMuted, TextAlignmentOptions.Left, placeholder);
             hint.fontStyle = FontStyles.Italic;
             Ui.Stretch(hint.rectTransform);
-            var text = Ui.Text("Text", area, bodyFont, 24f, CardPalette.Text, TextAlignmentOptions.Left);
+            var text = Ui.Text("Text", area, bodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left);
             Ui.Stretch(text.rectTransform);
 
             var field = background.gameObject.AddComponent<TMP_InputField>();
             field.targetGraphic = background;
+            field.transition = Selectable.Transition.ColorTint;
+            field.colors = Tokens.Tint(Tokens.Colors.SurfaceRaised);
             field.textViewport = area;
             field.textComponent = text;
             field.placeholder = hint;
             field.fontAsset = bodyFont;
-            field.pointSize = 24f;
-            field.caretColor = CardPalette.Accent;
+            field.pointSize = Tokens.Type.Body;
+            field.caretColor = Tokens.Colors.Accent;
             field.customCaretColor = true;
-            field.selectionColor = CardPalette.WithAlpha(CardPalette.Accent, 0.35f);
+            field.selectionColor = Tokens.Colors.Selection;
             field.contentType = contentType;
             field.lineType = TMP_InputField.LineType.SingleLine;
             field.text = value ?? "";

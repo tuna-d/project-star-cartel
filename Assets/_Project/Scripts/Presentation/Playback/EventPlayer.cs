@@ -58,6 +58,7 @@ namespace StarCartel.Presentation
 
         private float _speed = 1f;
         private Sequence _animation;
+        private GameEffects _effects;
         private readonly Dictionary<int, CanvasGroup> _hidden = new Dictionary<int, CanvasGroup>();
 
         private PlayerId _viewer;
@@ -65,6 +66,7 @@ namespace StarCartel.Presentation
         private ScreenModel _screen;
         private float _aiPlayHold;
         private IReadOnlyList<GameEvent> _events;
+        private IReadOnlyList<IReadOnlyList<FeedbackCue>> _cues;
         private int _next;
         private Coroutine _playing;
         private Action _finished;
@@ -74,6 +76,7 @@ namespace StarCartel.Presentation
         private void OnDisable()
         {
             _animation.Stop();
+            _effects?.Stop();
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _finished = null;
@@ -81,8 +84,9 @@ namespace StarCartel.Presentation
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
         /// <param name="speedUpKey">The key that speeds playback up, named in the Move Log's header while events play.</param>
+        /// <param name="feedback">What the cues of the events depend on (see <see cref="Feedback"/>).</param>
         /// <param name="aiStepDelay">The seconds AI Players wait before each step, which a card they play stays highlighted for a share of.</param>
-        public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, Action finished)
+        public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, FeedbackContext feedback, Action finished)
         {
             if (IsPlaying) throw new InvalidOperationException("Events are already playing.");
             _viewer = screen.Viewer;
@@ -90,8 +94,11 @@ namespace StarCartel.Presentation
             _screen = screen;
             _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _events = screen.EventsToPlay;
+            _cues = Feedback.Plan(_events, screen.View, feedback);
             _next = 0;
             _finished = finished;
+            _effects ??= new GameEffects(screenRenderer);
+            _effects.Begin(_cues.SelectMany(c => c));
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -105,14 +112,16 @@ namespace StarCartel.Presentation
         {
             _speed = speed == PlaybackSpeed.Fast ? FastSpeed : 1f;
             if (_animation.isAlive) _animation.timeScale = _speed;
-            if (speed == PlaybackSpeed.Skip && IsPlaying) Finish();
+            _effects?.SetSpeed(_speed);
+            if (speed == PlaybackSpeed.Skip && IsPlaying) Finish(true);
         }
 
         private IEnumerator PlayAll()
         {
             while (_next < _events.Count)
             {
-                var gameEvent = _events[_next++];
+                var gameEvent = _events[_next];
+                Perform(_cues[_next++]);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
                 _animation = Sequence.Create().ChainDelay(MinimumEventTime);
@@ -122,18 +131,31 @@ namespace StarCartel.Presentation
                 yield return _animation.ToYieldInstruction();
             }
             _playing = null;
-            Finish();
+            Finish(false);
+        }
+
+        /// <summary>
+        /// Performs the cues <see cref="Feedback"/> gave an event as it starts. Sounds play through the audio service; the
+        /// motion cues (shake, flash, burst, count, pop-up, glow, shield, turn banner) are performed by the juice tickets.
+        /// </summary>
+        private void Perform(IReadOnlyList<FeedbackCue> cues)
+        {
+            AudioService.Play(cues);
+            _effects.Play(cues);
         }
 
         /// <summary>
         /// Ends playback at once: every card shows in its place. The lines of the events skipped join the Move Log as the
         /// screen is drawn again once playback is reported finished.
         /// </summary>
-        private void Finish()
+        private void Finish(bool skipped)
         {
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _animation.Stop();
+            // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
+            if (skipped) _effects.Stop();
+            else _effects.Settle();
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
@@ -271,9 +293,9 @@ namespace StarCartel.Presentation
             var group = ghost.GetComponent<CanvasGroup>();
             var sequence = Sequence.Create()
                 .ChainCallback(() => ghost.gameObject.SetActive(true))
-                .Group(Tween.Position(ghost, start, to.Position, MoveDuration, Ease.OutCubic))
+                .Group(Tween.Position(ghost, start, to.Position, MoveDuration, to.Fades ? Ease.OutCubic : Ease.OutBack))
                 .Group(Tween.Scale(ghost, new Vector3(startScale, startScale, 1f),
-                    new Vector3(to.Scale, to.Scale, 1f), MoveDuration, Ease.OutCubic));
+                    new Vector3(to.Scale, to.Scale, 1f), MoveDuration, to.Fades ? Ease.OutCubic : Ease.OutBack));
             if (to.Fades && hold <= 0f)
                 sequence.Group(Tween.Alpha(group, 1f, 0f, MoveDuration, Ease.OutCubic));
             if (hold > 0f)

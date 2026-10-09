@@ -88,14 +88,14 @@ namespace StarCartel.Presentation
             group.blocksRaycasts = false;
             group.interactable = false;
             card.Show(definition, Visual(definition), placement);
-            var button = Ui.Button("How it works", card.transform, headingFont, 18f, "HOW IT WORKS",
-                CardPalette.Accent, CardPalette.Background, roundedSprite, () =>
+            var button = new UiStyle(headingFont, null, null, roundedSprite).PrimaryButton(card.transform, "HOW IT WORKS", () =>
                 {
                     var shown = card.Definition;
                     var besidePlayMenu = card != _zoomed;
                     Close();
                     HowItWorksChosen?.Invoke(shown, besidePlayMenu);
-                });
+                }, size: Tokens.Type.Caption);
+            button.name = "How it works";
             // Only this button catches clicks; the enlarged card remains a picture.
             var buttonGroup = button.gameObject.AddComponent<CanvasGroup>();
             buttonGroup.ignoreParentGroups = true;

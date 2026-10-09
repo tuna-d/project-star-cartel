@@ -86,6 +86,7 @@ namespace StarCartel.Presentation
 
         private GameSetup _setup;
         private HotSeatSession _session;
+        private bool _reduceMotionApplied;
         private Vector2Int _drawnForScreenSize;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
@@ -280,6 +281,9 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            // Reduce Motion may be changed on the Settings screen from the pause menu.
+            if (GameLaunch.Settings.ReduceMotion != _reduceMotionApplied)
+                ApplyMotion(FeedbackContext.For(_session.Screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed));
             if (togglePause.WasPressedThisFrame())
             {
                 pauseScreen.Toggle();
@@ -402,13 +406,25 @@ namespace StarCartel.Presentation
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
+            var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
+            ApplyMotion(feedback);
             screenRenderer.Render(screen, _autoPlaying);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
-                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, OnPlaybackFinished);
+            {
+                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
+            }
+        }
+
+        /// <summary>Makes the hand sway and the card illustrations drift, or not, as Reduce Motion says.</summary>
+        private void ApplyMotion(FeedbackContext feedback)
+        {
+            _reduceMotionApplied = feedback.ReduceMotion;
+            screenRenderer.HandSways = Feedback.HandSways(feedback);
+            CardIllustration.MotionEnabled = !feedback.ReduceMotion;
         }
 
         private void OnPlaybackFinished()

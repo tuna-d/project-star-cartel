@@ -1,0 +1,378 @@
+using System.Collections.Generic;
+using System.Linq;
+using PrimeTween;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// Performs the motion cues <see cref="Feedback"/> plans (shake, flash, burst, count, pop-up, glow, shield, turn banner)
+    /// with PrimeTween. Decides nothing: which cues play, how strongly and how long (<see cref="FeedbackCue.DurationScale"/>)
+    /// is all in the cue, and Reduce Motion has already left out the shakes, flashes and bursts. Effects are drawn on a layer
+    /// of their own under the overlay, which holds prompts, payment choices and the Shields Window, and none of them catches
+    /// clicks, so none covers or blocks what waits for input. Every effect is a handful of plain images or one text, driven by
+    /// one tween, so it stays cheap on WebGL and mobile; <see cref="Stop"/> ends all of them and puts everything back.
+    /// </summary>
+    public sealed class GameEffects
+    {
+        private const float ShakeDuration = 0.35f;
+        private const float ShakeSize = 12f;
+        private const float BurstDuration = 0.55f;
+        private const int BurstParticles = 12;
+        private const float BurstSpread = 150f;
+        private const float ParticleSize = 12f;
+        private const float FlashDuration = 0.4f;
+        private const float FlashOpacity = 0.3f;
+        private const float GlowDuration = 1.1f;
+        private const float ShieldDuration = 1f;
+        private const float CountDuration = 0.6f;
+        private const float PopUpDuration = 1.2f;
+        private const float PopUpRise = 70f;
+        private const float PopUpSize = 34f;
+        private const float BannerDuration = 1.1f;
+        private const float BannerHeight = 96f;
+        private const float BannerOpacity = 0.85f;
+        private const float BannerEdge = 3f;
+        private const float BannerTextSize = 52f;
+        private const float BannerLetterSpacing = 12f;
+        private const float PopUpWidth = 220f;
+        private const float PopUpHeight = 50f;
+
+        // The glow of a Complete System, and the shield of Raise Shields: a frame of this thickness (and a fill of this opacity), starting at this scale.
+        private const float GlowThickness = 5f;
+        private const float GlowFill = 0f;
+        private const float GlowStartScale = 1.04f;
+        private const float ShieldThickness = 8f;
+        private const float ShieldFill = 0.22f;
+        private const float ShieldStartScale = 1f;
+
+        private readonly ScreenRenderer _renderer;
+        private readonly List<Sequence> _running = new List<Sequence>();
+        private readonly List<Sequence> _counting = new List<Sequence>();
+        private readonly Dictionary<PlayerId, int> _shown = new Dictionary<PlayerId, int>();
+        private readonly List<(RectTransform Area, Vector2 Home)> _shaken = new List<(RectTransform, Vector2)>();
+        private RectTransform _layer;
+        private Tween _shake;
+        private float _speed = 1f;
+
+        public GameEffects(ScreenRenderer renderer)
+        {
+            _renderer = renderer;
+        }
+
+        /// <summary>The layer the effects are drawn on, or null before the first one.</summary>
+        public RectTransform Layer => _layer;
+
+        /// <summary>
+        /// Starts a playback of <paramref name="cues"/>: Vault totals show what they were before the moves that change them
+        /// (the screen was drawn in their outcome), so <see cref="MotionCueKind.Count"/> can count them to what they are.
+        /// </summary>
+        public void Begin(IEnumerable<FeedbackCue> cues)
+        {
+            Stop();
+            foreach (var group in cues.Where(c => c.Motion == MotionCueKind.Count && c.Player.HasValue).GroupBy(c => c.Player.Value))
+            {
+                var before = _renderer.DrawnVaultTotal(group.Key) - group.Sum(c => c.Amount);
+                _shown[group.Key] = before;
+                _renderer.ShowVaultTotal(group.Key, before);
+            }
+        }
+
+        /// <summary>Performs the motion cues among <paramref name="cues"/>; sounds are not its business.</summary>
+        public void Play(IEnumerable<FeedbackCue> cues)
+        {
+            foreach (var cue in cues)
+                if (cue.IsMotion) Play(cue);
+        }
+
+        /// <summary>Plays the rest of the effects faster by <paramref name="speed"/> times.</summary>
+        public void SetSpeed(float speed)
+        {
+            _speed = speed;
+            _running.RemoveAll(s => !s.isAlive);
+            foreach (var sequence in _running) sequence.timeScale = speed;
+            if (_shake.isAlive) _shake.timeScale = speed;
+        }
+
+        /// <summary>
+        /// Playback has ended and the screen is drawn again: Vault totals show what they are, and the effects still playing
+        /// (they never hold the game back) finish on their own.
+        /// </summary>
+        public void Settle()
+        {
+            foreach (var sequence in _counting) sequence.Stop();
+            _counting.Clear();
+            foreach (var player in _shown.Keys) _renderer.ShowVaultTotal(player, _renderer.DrawnVaultTotal(player));
+            _shown.Clear();
+        }
+
+        /// <summary>Ends every effect at once: the screen holds still, the layer is empty and Vault totals show what they are.</summary>
+        public void Stop()
+        {
+            foreach (var sequence in _running) sequence.Stop();
+            _running.Clear();
+            StopShake();
+            if (_layer != null) Ui.Clear(_layer);
+            Settle();
+        }
+
+        private void Play(FeedbackCue cue)
+        {
+            var strength = Mathf.Clamp01(cue.Strength);
+            var scale = Mathf.Max(cue.DurationScale, 0.1f);
+            var player = cue.Player ?? _renderer.Viewer;
+            switch (cue.Motion)
+            {
+                case MotionCueKind.Shake:
+                    Shake(strength, scale);
+                    break;
+                case MotionCueKind.Flash:
+                    Flash(Area(cue, player), scale);
+                    break;
+                case MotionCueKind.Burst:
+                    Burst(Area(cue, player), strength, scale);
+                    break;
+                case MotionCueKind.Glow:
+                    Frame(Area(cue, player), Tokens.Colors.Accent, GlowThickness, GlowFill, GlowDuration * scale, GlowStartScale, Ease.OutCubic);
+                    break;
+                case MotionCueKind.Shield:
+                    Frame(_renderer.TableOf(player), Tokens.Colors.Accent, ShieldThickness, ShieldFill, ShieldDuration * scale, ShieldStartScale, Ease.OutBack);
+                    break;
+                case MotionCueKind.Count:
+                    Count(player, cue.Amount, scale);
+                    break;
+                case MotionCueKind.PopUp:
+                    PopUp(_renderer.VaultOf(player), cue.Amount, scale);
+                    break;
+                case MotionCueKind.TurnBanner:
+                    TurnBanner(scale);
+                    break;
+            }
+        }
+
+        /// <summary>The area a cue is aimed at.</summary>
+        private RectTransform Area(FeedbackCue cue, PlayerId player)
+        {
+            switch (cue.Target)
+            {
+                case CueTarget.Vault: return _renderer.VaultOf(player);
+                case CueTarget.Table:
+                    // A cue about one Star System marks that Planet Group, not the whole Table.
+                    return cue.System.HasValue ? _renderer.GroupAreaOf(player, cue.System.Value) : _renderer.TableOf(player);
+                case CueTarget.Player: return _renderer.TableOf(player);
+                default: return EnsureLayer();
+            }
+        }
+
+        private RectTransform EnsureLayer()
+        {
+            if (_layer != null) return _layer;
+            var overlay = _renderer.OverlayArea;
+            _layer = Ui.Stretch(Ui.Rect("Effects", overlay.parent));
+            // Under the overlay: what waits for input is always drawn over every effect.
+            _layer.SetSiblingIndex(overlay.GetSiblingIndex());
+            return _layer;
+        }
+
+        private void Run(Sequence sequence)
+        {
+            _running.RemoveAll(s => !s.isAlive);
+            sequence.timeScale = _speed;
+            _running.Add(sequence);
+        }
+
+        /// <summary>A transparent root for one effect, fading with its <see cref="CanvasGroup"/>, centred on <paramref name="area"/> and as large.</summary>
+        private RectTransform Root(string name, RectTransform area, out CanvasGroup group)
+        {
+            var layer = EnsureLayer();
+            var root = Ui.Rect(name, layer, typeof(CanvasGroup));
+            group = root.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            root.position = Centre(area);
+            var size = new Vector2(area.rect.width * area.lossyScale.x / layer.lossyScale.x,
+                area.rect.height * area.lossyScale.y / layer.lossyScale.y);
+            root.sizeDelta = size;
+            return root;
+        }
+
+        private static Vector3 Centre(RectTransform rect) => rect.TransformPoint(rect.rect.center);
+
+        // The screen shakes: everything but the backdrop and what lies over it moves together, then comes back to rest.
+        private void Shake(float strength, float scale)
+        {
+            StopShake();
+            foreach (var area in _renderer.ShakeTargets) _shaken.Add((area, area.anchoredPosition));
+            var size = ShakeSize * Mathf.Max(strength, 0.2f);
+            _shake = Tween.Custom(0f, 1f, ShakeDuration * scale, t =>
+            {
+                var falloff = 1f - t;
+                var offset = new Vector2(Mathf.Sin(t * 70f), Mathf.Cos(t * 53f)) * (size * falloff);
+                foreach (var (area, rest) in _shaken)
+                    if (area != null) area.anchoredPosition = rest + offset;
+            }, Ease.Linear);
+            _shake.timeScale = _speed;
+            _shake.OnComplete(RestShake);
+        }
+
+        private void StopShake()
+        {
+            if (_shake.isAlive) _shake.Stop();
+            RestShake();
+        }
+
+        private void RestShake()
+        {
+            foreach (var (area, rest) in _shaken)
+                if (area != null) area.anchoredPosition = rest;
+            _shaken.Clear();
+        }
+
+        // A flash of light over the area, once and not bright.
+        private void Flash(RectTransform area, float scale)
+        {
+            var root = Root("Flash", area, out var group);
+            var fill = Ui.Panel("Fill", root, Color.white);
+            Ui.Stretch(fill.rectTransform);
+            Run(Sequence.Create(Tween.Alpha(group, FlashOpacity, 0f, FlashDuration * scale, Ease.OutCubic))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        // Sparks flying out from the middle of the area.
+        private void Burst(RectTransform area, float strength, float scale)
+        {
+            var root = Root("Burst", area, out var group);
+            root.sizeDelta = Vector2.zero;
+            var count = Mathf.Max(4, Mathf.RoundToInt(BurstParticles * Mathf.Max(strength, 0.3f)));
+            var spread = BurstSpread * Mathf.Max(strength, 0.3f);
+            var particles = new RectTransform[count];
+            var directions = new Vector2[count];
+            // Crystal gold is the Tax Levy's own colour (the Crystals taken), so it stays among the sparks.
+            var colours = new[] { Tokens.Colors.Danger, Tokens.Colors.Accent, CardPalette.Crystal, Color.white };
+            for (var i = 0; i < count; i++)
+            {
+                var angle = (i + 0.5f * (i % 2)) / count * Mathf.PI * 2f;
+                directions[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (spread * (0.6f + 0.4f * ((i * 7) % 5) / 4f));
+                var spark = Ui.Panel("Spark", root, colours[i % colours.Length]);
+                spark.rectTransform.sizeDelta = new Vector2(ParticleSize, ParticleSize);
+                spark.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                particles[i] = spark.rectTransform;
+            }
+            var burst = Tween.Custom(0f, 1f, BurstDuration * scale, t =>
+            {
+                var eased = 1f - (1f - t) * (1f - t);
+                var size = Mathf.Lerp(1f, 0.2f, t);
+                for (var i = 0; i < particles.Length; i++)
+                {
+                    if (particles[i] == null) return;
+                    particles[i].anchoredPosition = directions[i] * eased;
+                    particles[i].localScale = new Vector3(size, size, 1f);
+                }
+                group.alpha = 1f - t * t;
+            }, Ease.Linear);
+            Run(Sequence.Create(burst).ChainCallback(() => Destroy(root)));
+        }
+
+        // A frame around the area, with a faint fill, that settles to the area's size and fades: the glow of a Complete System and the shield of Raise Shields.
+        private void Frame(RectTransform area, Color colour, float thickness, float fill, float duration, float startScale, Ease ease)
+        {
+            var root = Root("Frame", area, out var group);
+            if (fill > 0f)
+            {
+                var back = Ui.Panel("Fill", root, CardPalette.WithAlpha(colour, fill));
+                Ui.Stretch(back.rectTransform);
+            }
+            AddBar(root, colour, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, thickness));
+            AddBar(root, colour, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, thickness));
+            AddBar(root, colour, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(thickness, 0f));
+            AddBar(root, colour, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(thickness, 0f));
+            root.localScale = new Vector3(startScale, startScale, 1f);
+            Run(Sequence.Create(Tween.Scale(root, new Vector3(startScale, startScale, 1f), Vector3.one, duration * 0.4f, ease))
+                .Insert(duration * 0.3f, Tween.Alpha(group, 1f, 0f, duration * 0.7f, Ease.InQuad))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        private static void AddBar(RectTransform root, Color colour, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)
+        {
+            var bar = Ui.Panel("Edge", root, colour);
+            var rect = bar.rectTransform;
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.pivot = new Vector2(Mathf.Approximately(anchorMin.x, 1f) ? 1f : 0f, Mathf.Approximately(anchorMin.y, 1f) ? 1f : 0f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+        }
+
+        // A Vault total counting from what it shows to what the move makes it.
+        private void Count(PlayerId player, int amount, float scale)
+        {
+            if (amount == 0) return;
+            if (!_shown.TryGetValue(player, out var from)) from = _renderer.DrawnVaultTotal(player);
+            var to = from + amount;
+            _shown[player] = to;
+            var counting = Sequence.Create(Tween.Custom(from, to, CountDuration * scale,
+                value => _renderer.ShowVaultTotal(player, Mathf.RoundToInt(value)), Ease.OutCubic))
+                .ChainCallback(() => _renderer.ShowVaultTotal(player, to));
+            _counting.RemoveAll(s => !s.isAlive);
+            _counting.Add(counting);
+            Run(counting);
+        }
+
+        // The amount paid or received, rising over the Vault and fading.
+        private void PopUp(RectTransform area, int amount, float scale)
+        {
+            if (amount == 0) return;
+            var root = Root("Pop-up", area, out var group);
+            root.sizeDelta = new Vector2(PopUpWidth, PopUpHeight);
+            var paid = amount < 0;
+            var text = Ui.Text("Amount", root, _renderer.HeadingFont, PopUpSize, paid ? Tokens.Colors.Danger : CardPalette.Crystal, // received Crystals show in Crystal gold
+                TextAlignmentOptions.Center, (paid ? "-" : "+") + Crystals.Format(Mathf.Abs(amount)));
+            text.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(text.rectTransform);
+            var start = root.position;
+            Run(Sequence.Create(Tween.Custom(0f, 1f, PopUpDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    root.position = start + Vector3.up * (PopUpRise * t * root.lossyScale.y);
+                    group.alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+                }, Ease.OutCubic))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        // The viewer's turn starting: a strip across the middle of the screen that fades in, holds and out.
+        private void TurnBanner(float scale)
+        {
+            var layer = EnsureLayer();
+            var root = Ui.Rect("Turn banner", layer, typeof(CanvasGroup));
+            var group = root.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            root.anchorMin = new Vector2(0f, 0.5f);
+            root.anchorMax = new Vector2(1f, 0.5f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.anchoredPosition = Vector2.zero;
+            root.sizeDelta = new Vector2(0f, BannerHeight);
+            var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, BannerOpacity));
+            Ui.Stretch(strip.rectTransform);
+            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, BannerEdge));
+            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, BannerEdge));
+            var text = Ui.Text("Title", root, _renderer.HeadingFont, BannerTextSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, "YOUR TURN");
+            text.characterSpacing = BannerLetterSpacing;
+            Ui.Stretch(text.rectTransform);
+            var duration = BannerDuration * scale;
+            Run(Sequence.Create(Tween.Alpha(group, 0f, 1f, duration * 0.2f, Ease.OutCubic))
+                .ChainDelay(duration * 0.5f)
+                .Chain(Tween.Alpha(group, 1f, 0f, duration * 0.3f, Ease.InQuad))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        private static void Destroy(RectTransform root)
+        {
+            if (root != null) Object.Destroy(root.gameObject);
+        }
+    }
+}

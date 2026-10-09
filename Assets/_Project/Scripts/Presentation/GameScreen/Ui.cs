@@ -83,7 +83,7 @@ namespace StarCartel.Presentation
         /// <summary>A dimmed layer over all of <paramref name="parent"/> that keeps clicks from what lies behind, for a menu over a screen.</summary>
         public static Image Backdrop(Transform parent)
         {
-            var backdrop = Panel("Backdrop", parent, CardPalette.WithAlpha(CardPalette.Background, 0.85f));
+            var backdrop = Panel("Backdrop", parent, Tokens.Colors.Overlay);
             backdrop.raycastTarget = true;
             Stretch(backdrop.rectTransform);
             return backdrop;
@@ -98,10 +98,11 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
-        public static void Clear(Transform parent)
+        public static void Clear(Transform parent, Transform keep = null)
         {
             for (var i = parent.childCount - 1; i >= 0; i--)
             {
+                if (parent.GetChild(i) == keep) continue;
                 var child = parent.GetChild(i).gameObject;
                 child.SetActive(false);
                 if (Application.isPlaying) Object.Destroy(child);
