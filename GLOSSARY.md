@@ -137,7 +137,7 @@ The result of a Deck Exhaustion in which several players share the most Complete
 _Avoid_: Draw (that is drawing cards), stalemate
 
 **Game Summary**:
-The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
+The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion; a Planet Swap counts only for the player who played it, and a System Invasion counts every Planet of the taken Complete System, Rogue Planets included) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
 _Avoid_: Stats, scoreboard, match report
 
 ## Hidden information

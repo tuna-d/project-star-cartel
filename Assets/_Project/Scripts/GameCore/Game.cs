@@ -17,6 +17,10 @@ namespace StarCartel.GameCore
         private readonly List<List<Card>> _vaults = new List<List<Card>>();
         private readonly List<Table> _tables = new List<Table>();
         private int _playsThisTurn;
+        private readonly GameSummary _summary;
+
+        /// <summary>A snapshot of public Game Summary numbers, in seat order.</summary>
+        public IReadOnlyList<GameSummaryRow> Summary => _summary.Snapshot();
 
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
@@ -56,6 +60,8 @@ namespace StarCartel.GameCore
             ActivePlayer = new PlayerId(startingPlayer);
             StartTurn(events);
             InitialEvents = events;
+            _summary = new GameSummary(playerCount);
+            _summary.Record(events);
         }
 
         /// <summary>Creates a game with the full deck, shuffled by a random source seeded with <paramref name="seed"/>.</summary>
@@ -138,7 +144,9 @@ namespace StarCartel.GameCore
             if (!result.Accepted) return result;
 
             var ended = CheckForWinner(command.Player) ?? CheckForDeckExhaustion();
-            return ended == null ? result : GameResult.Accept(result.Events.Append(ended).ToArray());
+            var completed = ended == null ? result : GameResult.Accept(result.Events.Append(ended).ToArray());
+            _summary.Record(completed.Events);
+            return completed;
         }
 
         private GameResult Dispatch(Command command)
@@ -370,6 +378,7 @@ namespace StarCartel.GameCore
             PendingDecision = original.PendingDecision;
             Outcome = original.Outcome;
             InitialEvents = original.InitialEvents;
+            _summary = original._summary.Copy();
         }
 
         /// <summary>A game where <paramref name="view"/> shows it and the <paramref name="unseen"/> cards are dealt, in order, into the opponents' hands and then the draw pile.</summary>
@@ -396,6 +405,7 @@ namespace StarCartel.GameCore
             PendingDecision = view.PendingDecision;
             Outcome = view.Outcome;
             InitialEvents = new GameEvent[0];
+            _summary = new GameSummary(playerCount);
         }
 
         /// <summary>

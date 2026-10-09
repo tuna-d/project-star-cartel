@@ -1232,7 +1232,8 @@ namespace StarCartel.Interaction
             if (outcome == null) return null;
             var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
             return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
-                WinnerNote(view, outcome, completeSystems), completeSystems);
+                WinnerNote(view, outcome, completeSystems), completeSystems,
+                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray());
         }
 
         /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>
