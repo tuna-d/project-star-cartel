@@ -65,6 +65,7 @@ namespace StarCartel.Presentation
         private ScreenModel _screen;
         private float _aiPlayHold;
         private IReadOnlyList<GameEvent> _events;
+        private IReadOnlyList<IReadOnlyList<FeedbackCue>> _cues;
         private int _next;
         private Coroutine _playing;
         private Action _finished;
@@ -81,8 +82,9 @@ namespace StarCartel.Presentation
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
         /// <param name="speedUpKey">The key that speeds playback up, named in the Move Log's header while events play.</param>
+        /// <param name="feedback">What the cues of the events depend on (see <see cref="Feedback"/>).</param>
         /// <param name="aiStepDelay">The seconds AI Players wait before each step, which a card they play stays highlighted for a share of.</param>
-        public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, Action finished)
+        public void Play(ScreenModel screen, string speedUpKey, float aiStepDelay, FeedbackContext feedback, Action finished)
         {
             if (IsPlaying) throw new InvalidOperationException("Events are already playing.");
             _viewer = screen.Viewer;
@@ -90,6 +92,7 @@ namespace StarCartel.Presentation
             _screen = screen;
             _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _events = screen.EventsToPlay;
+            _cues = Feedback.Plan(_events, screen.View, feedback);
             _next = 0;
             _finished = finished;
             SetSpeed(screen.Playback);
@@ -112,7 +115,8 @@ namespace StarCartel.Presentation
         {
             while (_next < _events.Count)
             {
-                var gameEvent = _events[_next++];
+                var gameEvent = _events[_next];
+                Perform(_cues[_next++]);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
                 _animation = Sequence.Create().ChainDelay(MinimumEventTime);
@@ -124,6 +128,12 @@ namespace StarCartel.Presentation
             _playing = null;
             Finish();
         }
+
+        /// <summary>
+        /// Performs the cues <see cref="Feedback"/> gave an event as it starts. Sounds play through the audio service; the
+        /// motion cues (shake, flash, burst, count, pop-up, glow, shield, turn banner) are performed by the juice tickets.
+        /// </summary>
+        private void Perform(IReadOnlyList<FeedbackCue> cues) => AudioService.Play(cues);
 
         /// <summary>
         /// Ends playback at once: every card shows in its place. The lines of the events skipped join the Move Log as the
