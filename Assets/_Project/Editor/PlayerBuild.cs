@@ -10,8 +10,8 @@ namespace StarCartel.EditorTools
     /// <summary>
     /// The build flow every platform's build command shares. It rebuilds the MainMenu and Game scenes from their builders
     /// first, so the build always matches the code and the Game scene's developer settings are at their defaults, puts
-    /// the scenes the builders registered in the build (MainMenu first), applies the platform's player settings and
-    /// builds. A release build leaves the developer tools out (see <see cref="Presentation.DeveloperTools"/>); a
+    /// the scenes the builders registered in the build (MainMenu first), applies the platform's player settings,
+    /// applies the app icons and builds. A release build leaves the developer tools out (see <see cref="Presentation.DeveloperTools"/>); a
     /// development build keeps them.
     /// </summary>
     public sealed class PlayerBuild
@@ -61,6 +61,7 @@ namespace StarCartel.EditorTools
             MainMenuSceneBuilder.Build();
             SplashSceneBuilder.Build();
             ProjectSetup.HideUnitySplash();
+            BrandAssets.ApplyAppIcons(); // so the icons are in the player settings whatever the project setup last ran
             PlayerSettings.bundleVersion = ReleaseVersion.Current;
             applyPlayerSettings();
             AssetDatabase.SaveAssets();

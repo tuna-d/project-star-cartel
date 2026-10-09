@@ -30,9 +30,6 @@ namespace StarCartel.Interaction
 
         /// <summary>The announcement of a turn starting.</summary>
         TurnBanner,
-
-        /// <summary>The hands' gentle sway; see <see cref="Feedback.HandSways"/>.</summary>
-        HandSway,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -181,7 +178,7 @@ namespace StarCartel.Interaction
         public static FeedbackCue ForButton(ButtonInteraction interaction) =>
             FeedbackCue.PlaySound(interaction == ButtonInteraction.Hover ? SoundCue.ButtonHover : SoundCue.ButtonPress);
 
-        /// <summary>Whether the cards in hand sway; they do not with Reduce Motion.</summary>
+        /// <summary>Whether the cards in hand sway; they do not with Reduce Motion. The sway is not a cue: the hand asks here.</summary>
         public static bool HandSways(FeedbackContext context) => !context.ReduceMotion;
 
         private static List<FeedbackCue> CuesOf(GameEvent gameEvent, FeedbackContext context)
@@ -213,7 +210,7 @@ namespace StarCartel.Interaction
                     break;
                 case ShieldsRaised shields:
                     cues.Add(FeedbackCue.PlaySound(SoundCue.RaiseShields));
-                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shield, CueTarget.Player, shields.Player));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shield, CueTarget.Table, shields.Action.Target));
                     break;
                 case ActionAccepted accepted when accepted.Action.Target == context.Viewer && Hits(accepted.Action.Card.Definition):
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Screen));
@@ -331,7 +328,7 @@ namespace StarCartel.Interaction
 
         private static bool IsLeftOutByReduceMotion(FeedbackCue cue) =>
             cue.IsMotion && (cue.Motion == MotionCueKind.Shake || cue.Motion == MotionCueKind.Flash
-                || cue.Motion == MotionCueKind.Burst || cue.Motion == MotionCueKind.HandSway);
+                || cue.Motion == MotionCueKind.Burst);
 
         /// <summary>The player whose move an event is, or null for an event no one moves.</summary>
         private static PlayerId? ActorOf(GameEvent gameEvent)

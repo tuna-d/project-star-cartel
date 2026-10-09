@@ -101,22 +101,20 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A checkbox with a label; <paramref name="changed"/> runs when it is switched.</summary>
-        public Toggle Toggle(Transform parent, string label, bool on, UnityAction<bool> changed, float height = 56f)
+        public Toggle Toggle(Transform parent, string label, bool on, UnityAction<bool> changed, float height = Tokens.Size.Row)
         {
-            const float boxSize = 36f;
+            const float boxSize = Tokens.Size.CheckBox;
             var rect = Ui.Rect(label, parent);
             var box = Panel("Box", rect, raised: true, catchesClicks: true);
+            box.color = Color.white; // the toggle's tints are the box's colours in full, not multiplied into SurfaceRaised again
             Ui.Place(box.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
             var check = Ui.Panel("Check", box.transform, Tokens.Colors.Accent, RoundedSprite);
             Ui.Stretch(check.rectTransform, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f);
             var text = Ui.Text("Label", rect, BodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, label);
             Ui.Stretch(text.rectTransform, boxSize + Tokens.Space.L, 0f, 0f, 0f);
 
-            var toggle = rect.gameObject.AddComponent<Toggle>();
-            toggle.targetGraphic = box;
-            toggle.transition = Selectable.Transition.ColorTint;
-            toggle.colors = Tokens.Tint(Tokens.Colors.SurfaceRaised);
-            toggle.graphic = check;
+            var toggle = rect.gameObject.AddComponent<HoloToggle>();
+            toggle.Setup(box, check, text);
             toggle.isOn = on;
             if (changed != null) toggle.onValueChanged.AddListener(changed);
             return toggle;
@@ -125,8 +123,8 @@ namespace StarCartel.Presentation
         /// <summary>A horizontal slider between <paramref name="min"/> and <paramref name="max"/>; <paramref name="changed"/> runs as it is dragged.</summary>
         public Slider Slider(Transform parent, float min, float max, float value, UnityAction<float> changed)
         {
-            const float trackHeight = 12f;
-            const float handleSize = 32f;
+            const float trackHeight = Tokens.Size.SliderTrack;
+            const float handleSize = Tokens.Size.SliderHandle;
             var rect = Ui.Rect("Slider", parent);
 
             var track = Panel("Track", rect, raised: true);
@@ -140,17 +138,15 @@ namespace StarCartel.Presentation
             fill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
 
             var handleArea = Ui.Stretch(Ui.Rect("Handle Slide Area", rect), handleSize / 2f, 0f, handleSize / 2f, 0f);
-            var handle = Ui.Panel("Handle", handleArea, Tokens.Colors.Text, RoundedSprite);
+            var handle = Ui.Panel("Handle", handleArea, Color.white, RoundedSprite); // tinted by the slider's states (see HoloSlider)
             handle.raycastTarget = true;
             handle.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             handle.rectTransform.sizeDelta = new Vector2(handleSize, handleSize);
 
-            var slider = rect.gameObject.AddComponent<Slider>();
+            var slider = rect.gameObject.AddComponent<HoloSlider>();
             slider.fillRect = fill.rectTransform;
             slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-            slider.transition = Selectable.Transition.ColorTint;
-            slider.colors = Tokens.Tint(Tokens.Colors.Text);
+            slider.Setup(handle);
             slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
             slider.minValue = min;
             slider.maxValue = max;

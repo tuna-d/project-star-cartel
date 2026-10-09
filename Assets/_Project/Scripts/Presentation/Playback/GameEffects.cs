@@ -36,6 +36,19 @@ namespace StarCartel.Presentation
         private const float BannerDuration = 1.1f;
         private const float BannerHeight = 96f;
         private const float BannerOpacity = 0.85f;
+        private const float BannerEdge = 3f;
+        private const float BannerTextSize = 52f;
+        private const float BannerLetterSpacing = 12f;
+        private const float PopUpWidth = 220f;
+        private const float PopUpHeight = 50f;
+
+        // The glow of a Complete System, and the shield of Raise Shields: a frame of this thickness (and a fill of this opacity), starting at this scale.
+        private const float GlowThickness = 5f;
+        private const float GlowFill = 0f;
+        private const float GlowStartScale = 1.04f;
+        private const float ShieldThickness = 8f;
+        private const float ShieldFill = 0.22f;
+        private const float ShieldStartScale = 1f;
 
         private readonly ScreenRenderer _renderer;
         private readonly List<Sequence> _running = new List<Sequence>();
@@ -124,10 +137,10 @@ namespace StarCartel.Presentation
                     Burst(Area(cue, player), strength, scale);
                     break;
                 case MotionCueKind.Glow:
-                    Frame(Area(cue, player), CardPalette.Crystal, 5f, 0f, GlowDuration * scale, 1.04f, Ease.OutCubic);
+                    Frame(Area(cue, player), Tokens.Colors.Accent, GlowThickness, GlowFill, GlowDuration * scale, GlowStartScale, Ease.OutCubic);
                     break;
                 case MotionCueKind.Shield:
-                    Frame(_renderer.TableOf(player), Tokens.Colors.Accent, 8f, 0.22f, ShieldDuration * scale, 1f, Ease.OutBack);
+                    Frame(_renderer.TableOf(player), Tokens.Colors.Accent, ShieldThickness, ShieldFill, ShieldDuration * scale, ShieldStartScale, Ease.OutBack);
                     break;
                 case MotionCueKind.Count:
                     Count(player, cue.Amount, scale);
@@ -147,7 +160,9 @@ namespace StarCartel.Presentation
             switch (cue.Target)
             {
                 case CueTarget.Vault: return _renderer.VaultOf(player);
-                case CueTarget.Table: return _renderer.TableOf(player);
+                case CueTarget.Table:
+                    // A cue about one Star System marks that Planet Group, not the whole Table.
+                    return cue.System.HasValue ? _renderer.GroupAreaOf(player, cue.System.Value) : _renderer.TableOf(player);
                 case CueTarget.Player: return _renderer.TableOf(player);
                 default: return EnsureLayer();
             }
@@ -236,7 +251,8 @@ namespace StarCartel.Presentation
             var spread = BurstSpread * Mathf.Max(strength, 0.3f);
             var particles = new RectTransform[count];
             var directions = new Vector2[count];
-            var colours = new[] { Tokens.Colors.Danger, CardPalette.Action, CardPalette.Crystal, Color.white };
+            // Crystal gold is the Tax Levy's own colour (the Crystals taken), so it stays among the sparks.
+            var colours = new[] { Tokens.Colors.Danger, Tokens.Colors.Accent, CardPalette.Crystal, Color.white };
             for (var i = 0; i < count; i++)
             {
                 var angle = (i + 0.5f * (i % 2)) / count * Mathf.PI * 2f;
@@ -311,9 +327,9 @@ namespace StarCartel.Presentation
         {
             if (amount == 0) return;
             var root = Root("Pop-up", area, out var group);
-            root.sizeDelta = new Vector2(220f, 50f);
+            root.sizeDelta = new Vector2(PopUpWidth, PopUpHeight);
             var paid = amount < 0;
-            var text = Ui.Text("Amount", root, _renderer.HeadingFont, PopUpSize, paid ? Tokens.Colors.Danger : CardPalette.Crystal,
+            var text = Ui.Text("Amount", root, _renderer.HeadingFont, PopUpSize, paid ? Tokens.Colors.Danger : CardPalette.Crystal, // received Crystals show in Crystal gold
                 TextAlignmentOptions.Center, (paid ? "-" : "+") + Crystals.Format(Mathf.Abs(amount)));
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
@@ -342,10 +358,10 @@ namespace StarCartel.Presentation
             root.sizeDelta = new Vector2(0f, BannerHeight);
             var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, BannerOpacity));
             Ui.Stretch(strip.rectTransform);
-            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 3f));
-            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 3f));
-            var text = Ui.Text("Title", root, _renderer.HeadingFont, 52f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "YOUR TURN");
-            text.characterSpacing = 12f;
+            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, BannerEdge));
+            AddBar(root, Tokens.Colors.Accent, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, BannerEdge));
+            var text = Ui.Text("Title", root, _renderer.HeadingFont, BannerTextSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, "YOUR TURN");
+            text.characterSpacing = BannerLetterSpacing;
             Ui.Stretch(text.rectTransform);
             var duration = BannerDuration * scale;
             Run(Sequence.Create(Tween.Alpha(group, 0f, 1f, duration * 0.2f, Ease.OutCubic))

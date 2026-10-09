@@ -15,12 +15,15 @@ namespace StarCartel.Presentation
     public sealed class SettingsPanel
     {
         private const float PanelWidth = 760f;
-        private const float RowHeight = 56f;
+        private const float RowHeight = Tokens.Size.Row;
         private const float RowGap = 20f;
         private const float LabelWidth = 250f;
         private const float Gap = Tokens.Space.M;
         private const float Padding = Tokens.Space.Xxxl;
         private const float ArrowWidth = 64f;
+        private const float ValueWidth = 90f;
+        private const float TitleHeight = 56f;
+        private const float TitleBlock = 60f;
 
         private readonly UiStyle _style;
         private readonly Settings _settings;
@@ -48,28 +51,40 @@ namespace StarCartel.Presentation
 
             var settings = _settings;
             var rows = 5 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
-            var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
+            var height = Padding + TitleBlock + rows * (RowHeight + RowGap) + RowGap + Tokens.Size.BigButton + Padding;
             var area = _style.CentredPanel("Settings", parent, PanelWidth, height);
 
             var title = _style.Heading("Title", area, "SETTINGS");
-            Ui.Place(title.rectTransform, Padding, Padding - 8f, PanelWidth - 2f * Padding, 56f);
+            Ui.Place(title.rectTransform, Padding, Padding - Tokens.Space.S, PanelWidth - 2f * Padding, TitleHeight);
 
-            var top = Padding + 60f + RowGap;
+            var top = Padding + TitleBlock + RowGap;
             Choices(area, ref top, "AI SPEED", new[] { (AISpeed.Slow, "SLOW"), (AISpeed.Normal, "NORMAL"), (AISpeed.Fast, "FAST") },
                 settings.AISpeed, speed => settings.AISpeed = speed);
             Choices(area, ref top, "AUTO END TURN", new[] { (true, "ON"), (false, "OFF") }, settings.AutoEndTurn,
                 on => settings.AutoEndTurn = on);
             Volume(area, ref top, "MUSIC VOLUME", settings.MusicVolume, percent => settings.MusicVolume = percent);
             Volume(area, ref top, "SOUND VOLUME", settings.SoundVolume, percent => settings.SoundVolume = percent);
-            Choices(area, ref top, "REDUCE MOTION", new[] { (true, "ON"), (false, "OFF") }, settings.ReduceMotion,
-                on => settings.ReduceMotion = on);
+            ReduceMotion(area, ref top, settings);
             if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
             if (_platform.CanChooseResolution) Resolution(area, ref top, settings);
 
             var back = _style.PrimaryButton(area, "BACK", () => _back());
-            Ui.Place((RectTransform)back.transform, Padding, height - Padding - 64f, PanelWidth - 2f * Padding, 64f);
+            Ui.Place((RectTransform)back.transform, Padding, height - Padding - Tokens.Size.BigButton, PanelWidth - 2f * Padding, Tokens.Size.BigButton);
+        }
+
+        /// <summary>The Reduce Motion checkbox. Switching it saves the setting and applies it at once; the screen is not built again.</summary>
+        private void ReduceMotion(RectTransform area, ref float top, Settings settings)
+        {
+            var toggle = _style.Toggle(area, "REDUCE MOTION", settings.ReduceMotion, on =>
+            {
+                settings.ReduceMotion = on;
+                GameLaunch.SaveSettings();
+                GameLaunch.ApplyMotionSettings();
+            });
+            Ui.Place((RectTransform)toggle.transform, Padding, top, PanelWidth - 2f * Padding, RowHeight);
+            top += RowHeight + RowGap;
         }
 
         /// <summary>A row of buttons, one per choice, the chosen one in the accent colour.</summary>
@@ -99,9 +114,8 @@ namespace StarCartel.Presentation
         {
             Label(area, label, top);
             var left = Padding + LabelWidth;
-            var valueWidth = 90f;
             var shown = Ui.Text("Value", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Right, percent + "%");
-            Ui.Place(shown.rectTransform, PanelWidth - Padding - valueWidth, top, valueWidth, RowHeight);
+            Ui.Place(shown.rectTransform, PanelWidth - Padding - ValueWidth, top, ValueWidth, RowHeight);
 
             var slider = _style.Slider(area, 0f, 100f, percent, value =>
             {
@@ -112,7 +126,7 @@ namespace StarCartel.Presentation
             });
             slider.wholeNumbers = true;
             slider.gameObject.AddComponent<SaveOnRelease>();
-            Ui.Place((RectTransform)slider.transform, left, top, PanelWidth - Padding - valueWidth - Gap - left, RowHeight);
+            Ui.Place((RectTransform)slider.transform, left, top, PanelWidth - Padding - ValueWidth - Gap - left, RowHeight);
             top += RowHeight + RowGap;
         }
 

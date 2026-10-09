@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
@@ -106,6 +107,58 @@ namespace StarCartel.Tests
             Assert.AreEqual(0.25f, slider.value, 0.001f);
             slider.value = 0.75f;
             Assert.AreEqual(0.75f, level, 0.001f);
+        }
+
+        [Test]
+        public void ToggleAndSlider_HaveDistinctHoverPressedAndDisabledLooks()
+        {
+            var toggle = _style.Toggle(_canvas, "Option", true, null);
+            var slider = _style.Slider(_canvas, 0f, 1f, 0.5f, null);
+
+            foreach (var (name, colours) in new[] { ("toggle", toggle.colors), ("slider", slider.colors) })
+            {
+                var looks = new[] { colours.normalColor, colours.highlightedColor, colours.pressedColor, colours.disabledColor };
+                Assert.AreEqual(4, looks.Distinct().Count(), $"The {name}'s normal, hover, pressed and disabled tints differ.");
+                Assert.AreEqual(Tokens.Colors.Hovered(colours.normalColor), colours.highlightedColor, $"The {name}'s hover is the Tokens one.");
+                Assert.AreEqual(Tokens.Colors.Pressed(colours.normalColor), colours.pressedColor, $"The {name}'s pressed look is the Tokens one.");
+                Assert.AreEqual(Tokens.Colors.Disabled(colours.normalColor), colours.disabledColor, $"The {name}'s disabled look is the Tokens one.");
+            }
+            Assert.AreEqual(Color.white, ((Image)toggle.targetGraphic).color, "The tints are shown in full, not multiplied into the box colour again.");
+            Assert.AreEqual(Color.white, ((Image)slider.targetGraphic).color, "The tints are shown in full, not multiplied into the handle colour again.");
+
+            var label = toggle.GetComponentInChildren<TMP_Text>();
+            var check = (Image)toggle.graphic;
+            var fill = slider.fillRect.GetComponent<Image>();
+            var labelBefore = label.color;
+            var checkBefore = check.color;
+            var fillBefore = fill.color;
+
+            toggle.interactable = false;
+            slider.interactable = false;
+
+            Assert.AreNotEqual(labelBefore, label.color, "A disabled toggle's label fades.");
+            Assert.AreNotEqual(checkBefore, check.color, "A disabled toggle's check mark fades.");
+            Assert.AreNotEqual(fillBefore, fill.color, "A disabled slider's fill fades.");
+            toggle.interactable = true;
+            slider.interactable = true;
+            Assert.AreEqual(labelBefore, label.color);
+            Assert.AreEqual(fillBefore, fill.color);
+        }
+
+        [Test]
+        public void ReduceMotionInSettings_IsADesignSystemToggle_ThatChangesTheSetting()
+        {
+            var settings = new Settings();
+            new SettingsPanel(_style, settings, PlatformCapabilities.Windows, () => { }).Build(_canvas);
+
+            var toggles = _canvas.GetComponentsInChildren<Toggle>();
+            Assert.AreEqual(1, toggles.Length, "Reduce Motion is the screen's one toggle.");
+            Assert.IsInstanceOf<HoloToggle>(toggles[0]);
+            Assert.IsFalse(toggles[0].isOn);
+
+            toggles[0].isOn = true;
+
+            Assert.IsTrue(settings.ReduceMotion);
         }
 
         [UnityTest]
