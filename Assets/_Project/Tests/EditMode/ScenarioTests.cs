@@ -127,7 +127,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
-            Assert.AreEqual("Pay Player 1 5 Cr (0 Cr chosen)", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", screen.PanelText);
             var rogue = screen.View.Tables[P1].Single().Cards.Single(c => c.Definition.Kind == CardKind.RoguePlanet);
             Assert.IsFalse(screen.SelectableCards.Contains(rogue.InstanceId));
             Assert.AreEqual(2, screen.SelectableCards.Count);
@@ -205,7 +205,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(6, screen.View.VaultValue(P2));
 
             session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
             session.SelectPlayer(P1);
             session.Confirm();
             session.PlaybackFinished();

@@ -136,14 +136,14 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, screen.Viewer);
             Assert.IsInstanceOf<ShieldDecision>(screen.View.PendingDecision);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
-            Assert.AreEqual("Pay Player 1 5 Cr (0 Cr chosen)", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", screen.PanelText);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsFalse(screen.CanAcceptAction);
             Assert.IsFalse(screen.CanConfirm);
             Assert.IsNull(screen.ShieldsWindowTimeLeft);
             CollectionAssert.AreEquivalent(screen.View.Vaults[P1].Concat(screen.View.Tables[P1].Single().Cards).Select(c => c.InstanceId),
                 screen.SelectableCards);
-            StringAssert.Contains("pay Player 1 5 Cr, or raise shields", screen.Prompt);
+            StringAssert.Contains("pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, or raise shields", screen.Prompt);
         }
 
         [Test]

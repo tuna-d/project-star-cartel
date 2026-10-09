@@ -158,7 +158,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(GameEnding.DeckExhaustion, screen.WinnerScreen.Ending);
             CollectionAssert.AreEqual(new[] { P1 }, screen.WinnerScreen.Winners);
             Assert.AreEqual("Grace wins!", screen.WinnerScreen.Title);
-            Assert.AreEqual("The cards ran out: 1 Complete System and 15 Cr in the Vault", screen.WinnerScreen.Note);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 15<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault", screen.WinnerScreen.Note);
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, screen.WinnerScreen.CompleteSystems[P1].Select(g => g.System));
             Assert.AreEqual("Grace wins!", screen.Prompt);
         }
@@ -176,7 +176,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P0, P1 }, winner.Winners);
             Assert.AreEqual("Ada and Grace tie!", winner.Title);
-            Assert.AreEqual("The cards ran out: 1 Complete System and 9 Cr in the Vault each", winner.Note);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 9<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault each", winner.Note);
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra }, winner.CompleteSystems[P0].Select(g => g.System));
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, winner.CompleteSystems[P1].Select(g => g.System));
         }

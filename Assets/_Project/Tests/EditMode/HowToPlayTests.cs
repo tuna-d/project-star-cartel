@@ -471,8 +471,8 @@ namespace StarCartel.Tests
             var draco = HowToPlay.StarSystemTable.Single(row => row.Id == StarSystemId.Draco);
             var orion = HowToPlay.StarSystemTable.Single(row => row.Id == StarSystemId.Orion);
 
-            Assert.AreEqual($"3 / {Crystals.Format(8)}", draco.TaxText);
-            Assert.AreEqual($"1 / 2 / 3 / {Crystals.Format(4)}", orion.TaxText);
+            Assert.AreEqual($"{Crystals.Format(3)} / {Crystals.Format(8)}", draco.TaxText);
+            Assert.AreEqual($"{Crystals.Format(1)} / {Crystals.Format(2)} / {Crystals.Format(3)} / {Crystals.Format(4)}", orion.TaxText);
         }
 
         [Test]

@@ -58,22 +58,22 @@ namespace StarCartel.Tests
 
         private static IEnumerable<TestCaseData> EveryCardKind()
         {
-            yield return Case("A Crystal card", Money3, OwnTable, "Vault: Put in Vault (3 Cr)");
+            yield return Case("A Crystal card", Money3, OwnTable, "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
             yield return Case("A Planet", Orion, OwnTable, "Primary: Place in Orion");
             yield return Case("A Dual Planet", PhoenixOrion, OwnTable, "Primary: Place in Phoenix", "Primary: Place in Orion");
             yield return Case("A Rogue Planet", Rogue, OwnTable, "Primary: Place unassigned", "Primary: Place in a Star System");
-            yield return Case("A Regional Tax Levy", Regional, OwnTable, "Primary: Charge every opponent Tax", "Vault: Put in Vault (1 Cr)");
-            yield return Case("A Universal Tax Levy", Universal, OwnTable, "Primary: Charge a player Tax", "Vault: Put in Vault (3 Cr)");
-            yield return Case("A Bounty", Bounty, OwnTable, "Primary: Charge a player 5 Cr", "Vault: Put in Vault (3 Cr)");
-            yield return Case("A Galactic Gala", GalacticGala, OwnTable, "Primary: Charge every opponent 2 Cr", "Vault: Put in Vault (2 Cr)");
-            yield return Case("A Warp Jump", WarpJump, OwnTable, "Primary: Draw 2 cards", "Vault: Put in Vault (1 Cr)");
-            yield return Case("A Spy Satellite", SpySatellite, OwnTable, "Primary: Steal a Planet", "Vault: Put in Vault (3 Cr)");
-            yield return Case("A Planet Swap", PlanetSwap, OwnTable, "Primary: Swap Planets", "Vault: Put in Vault (3 Cr)");
-            yield return Case("A System Invasion", SystemInvasion, OwnTable, "Primary: Invade a Complete System", "Vault: Put in Vault (5 Cr)");
-            yield return Case("A Space Station", SpaceStation, OwnTable, "Primary: Place on Lyra", "Vault: Put in Vault (3 Cr)");
-            yield return Case("An Orbital Colony", OrbitalColony, OwnTableWithASpaceStation, "Primary: Place on Lyra", "Vault: Put in Vault (4 Cr)");
-            yield return Case("A Double Tax", DoubleTax, OwnTable, "Vault: Put in Vault (1 Cr)");
-            yield return Case("A Raise Shields", RaiseShields, OwnTable, "Vault: Put in Vault (4 Cr)");
+            yield return Case("A Regional Tax Levy", Regional, OwnTable, "Primary: Charge every opponent Tax", "Vault: Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Universal Tax Levy", Universal, OwnTable, "Primary: Charge a player Tax", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Bounty", Bounty, OwnTable, "Primary: Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Galactic Gala", GalacticGala, OwnTable, "Primary: Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "Vault: Put in Vault (2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Warp Jump", WarpJump, OwnTable, "Primary: Draw 2 cards", "Vault: Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Spy Satellite", SpySatellite, OwnTable, "Primary: Steal a Planet", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Planet Swap", PlanetSwap, OwnTable, "Primary: Swap Planets", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A System Invasion", SystemInvasion, OwnTable, "Primary: Invade a Complete System", "Vault: Put in Vault (5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Space Station", SpaceStation, OwnTable, "Primary: Place on Lyra", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("An Orbital Colony", OrbitalColony, OwnTableWithASpaceStation, "Primary: Place on Lyra", "Vault: Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Double Tax", DoubleTax, OwnTable, "Vault: Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Raise Shields", RaiseShields, OwnTable, "Vault: Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
         }
 
         private static TestCaseData Case(string name, CardDefinition card, CardDefinition[] p0Table, params string[] menu) =>
