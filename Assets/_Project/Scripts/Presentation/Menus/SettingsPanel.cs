@@ -18,8 +18,8 @@ namespace StarCartel.Presentation
         private const float RowHeight = 56f;
         private const float RowGap = 20f;
         private const float LabelWidth = 250f;
-        private const float Gap = 12f;
-        private const float Padding = 40f;
+        private const float Gap = Tokens.Space.M;
+        private const float Padding = Tokens.Space.Xxxl;
         private const float ArrowWidth = 64f;
 
         private readonly UiStyle _style;
@@ -49,9 +49,9 @@ namespace StarCartel.Presentation
             var settings = _settings;
             var rows = 2 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
-            var area = Ui.Centred("Settings", parent, CardPalette.Surface, _style.RoundedSprite, PanelWidth, height);
+            var area = _style.CentredPanel("Settings", parent, PanelWidth, height);
 
-            var title = Ui.Text("Title", area, _style.HeadingFont, 40f, CardPalette.Accent, TextAlignmentOptions.Left, "SETTINGS");
+            var title = _style.Heading("Title", area, "SETTINGS");
             Ui.Place(title.rectTransform, Padding, Padding - 8f, PanelWidth - 2f * Padding, 56f);
 
             var top = Padding + 60f + RowGap;
@@ -64,8 +64,7 @@ namespace StarCartel.Presentation
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
             if (_platform.CanChooseResolution) Resolution(area, ref top, settings);
 
-            var back = Ui.Button("Back", area, _style.HeadingFont, 24f, "BACK", CardPalette.Accent, CardPalette.Background,
-                _style.RoundedSprite, () => _back());
+            var back = _style.PrimaryButton(area, "BACK", () => _back());
             Ui.Place((RectTransform)back.transform, Padding, height - Padding - 64f, PanelWidth - 2f * Padding, 64f);
         }
 
@@ -79,8 +78,9 @@ namespace StarCartel.Presentation
             {
                 var (value, text) = choices[i];
                 var on = Equals(value, chosen);
-                var button = Ui.Button(text, area, _style.BoldFont, 22f, text, on ? CardPalette.Accent : CardPalette.SurfaceRaised,
-                    on ? CardPalette.Background : CardPalette.Text, _style.RoundedSprite, () => Change(() => choose(value), applyDisplay));
+                var button = _style.SecondaryButton(area, text, () => Change(() => choose(value), applyDisplay), size: Tokens.Type.Label,
+                    font: _style.BoldFont);
+                button.Chosen = on;
                 Ui.Place((RectTransform)button.transform, Padding + LabelWidth + i * (width + Gap), top, width, RowHeight);
             }
             top += RowHeight + RowGap;
@@ -96,22 +96,19 @@ namespace StarCartel.Presentation
             var current = DisplaySettings.Current;
             var stepper = choices.Count > 1;
 
-            var previous = Ui.Button("Previous", area, _style.HeadingFont, 24f, "<", CardPalette.SurfaceRaised, CardPalette.Text,
-                _style.RoundedSprite, () => Change(() => settings.StepResolution(choices, current, -1), true), stepper);
+            var previous = _style.IconButton(area, "<", () => Change(() => settings.StepResolution(choices, current, -1), true), stepper);
             Ui.Place((RectTransform)previous.transform, left, top, ArrowWidth, RowHeight);
-            var shown = Ui.Text("Resolution", area, _style.BoldFont, 26f, CardPalette.Text, TextAlignmentOptions.Center,
+            var shown = Ui.Text("Resolution", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 (settings.Resolution ?? current).ToString());
             Ui.Place(shown.rectTransform, left + ArrowWidth + Gap, top, width - 2f * (ArrowWidth + Gap), RowHeight);
-            var next = Ui.Button("Next", area, _style.HeadingFont, 24f, ">", CardPalette.SurfaceRaised, CardPalette.Text,
-                _style.RoundedSprite, () => Change(() => settings.StepResolution(choices, current, 1), true), stepper);
+            var next = _style.IconButton(area, ">", () => Change(() => settings.StepResolution(choices, current, 1), true), stepper);
             Ui.Place((RectTransform)next.transform, left + width - ArrowWidth, top, ArrowWidth, RowHeight);
             top += RowHeight + RowGap;
         }
 
         private void Label(RectTransform area, string text, float top)
         {
-            var label = Ui.Text(text, area, _style.BoldFont, 22f, CardPalette.TextMuted, TextAlignmentOptions.Left, text);
-            label.characterSpacing = 6f;
+            var label = _style.SectionLabel(text, area, text);
             Ui.Place(label.rectTransform, Padding, top, LabelWidth - Gap, RowHeight);
         }
 

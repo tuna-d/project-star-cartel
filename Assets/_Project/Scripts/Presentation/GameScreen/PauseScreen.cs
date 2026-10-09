@@ -19,8 +19,8 @@ namespace StarCartel.Presentation
     {
         private const float PanelWidth = 520f;
         private const float ButtonHeight = 64f;
-        private const float Gap = 16f;
-        private const float Padding = 40f;
+        private const float Gap = Tokens.Space.L;
+        private const float Padding = Tokens.Space.Xxxl;
 
         [Header("Style")]
         [SerializeField] private TMP_FontAsset headingFont;
@@ -44,6 +44,7 @@ namespace StarCartel.Presentation
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
+        private UiStyle _style;
 
         /// <summary>The menu opened or closed.</summary>
         public event Action<bool> PausedChanged;
@@ -56,7 +57,8 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _menu = new PauseMenu(GameLaunch.Capabilities);
-            var style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            var style = _style;
             _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => Do(_menu.Back));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, Back);
         }
@@ -171,30 +173,20 @@ namespace StarCartel.Presentation
             Danger,
         }
 
-        private static (Color colour, Color label) ColoursOf(ButtonStyle style)
-        {
-            switch (style)
-            {
-                case ButtonStyle.Primary: return (CardPalette.Accent, CardPalette.Background);
-                case ButtonStyle.Danger: return (CardPalette.Attack, CardPalette.Text);
-                default: return (CardPalette.SurfaceRaised, CardPalette.Text);
-            }
-        }
-
         /// <summary>A centred panel with a title, an optional line under it and a column of buttons.</summary>
         private void Panel(string title, string line, params (string label, ButtonStyle style, Action clicked)[] buttons)
         {
             Ui.Backdrop(area);
             var lineHeight = line != null ? 40f : 0f;
             var height = Padding + 64f + lineHeight + Gap + buttons.Length * (ButtonHeight + Gap) - Gap + Padding;
-            var rect = Ui.Centred("Pause", area, CardPalette.Surface, roundedSprite, PanelWidth, height);
+            var rect = _style.CentredPanel("Pause", area, PanelWidth, height);
 
-            var heading = Ui.Text("Title", rect, headingFont, 40f, CardPalette.Accent, TextAlignmentOptions.Center, title);
+            var heading = _style.Heading("Title", rect, title, alignment: TextAlignmentOptions.Center);
             Ui.Place(heading.rectTransform, Padding, Padding - 4f, PanelWidth - 2f * Padding, 56f);
             var top = Padding + 64f;
             if (line != null)
             {
-                var text = Ui.Text("Line", rect, bodyFont, 24f, CardPalette.TextMuted, TextAlignmentOptions.Center, line);
+                var text = _style.Body("Line", rect, line, alignment: TextAlignmentOptions.Center, colour: Tokens.Colors.TextMuted);
                 Ui.Place(text.rectTransform, Padding, top, PanelWidth - 2f * Padding, lineHeight);
                 top += lineHeight;
             }
@@ -202,8 +194,9 @@ namespace StarCartel.Presentation
 
             foreach (var (label, style, clicked) in buttons)
             {
-                var (colour, labelColour) = ColoursOf(style);
-                var button = Ui.Button(label, rect, headingFont, 24f, label, colour, labelColour, roundedSprite, () => clicked());
+                var button = style == ButtonStyle.Primary ? _style.PrimaryButton(rect, label, () => clicked())
+                    : style == ButtonStyle.Danger ? _style.DangerButton(rect, label, () => clicked())
+                    : _style.SecondaryButton(rect, label, () => clicked());
                 Ui.Place((RectTransform)button.transform, Padding, top, PanelWidth - 2f * Padding, ButtonHeight);
                 top += ButtonHeight + Gap;
             }
