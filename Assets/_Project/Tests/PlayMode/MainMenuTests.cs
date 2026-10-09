@@ -49,6 +49,24 @@ namespace StarCartel.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator MenuTitle_IsTheWordmark_NotPlainText()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var title = GameObject.Find("Title");
+            Assert.IsNotNull(title, "The menu has a title.");
+            var image = title.GetComponent<Image>();
+            Assert.IsNotNull(image, "The title is the wordmark image.");
+            Assert.IsNotNull(image.sprite, "The wordmark image has its sprite.");
+            Assert.AreEqual("Wordmark", image.sprite.name);
+            Assert.IsNull(title.GetComponent<TMP_Text>(), "The wordmark replaces the plain-text title.");
+            var rect = ((RectTransform)title.transform).rect;
+            Assert.AreEqual(image.sprite.rect.width / image.sprite.rect.height, rect.width / rect.height, 0.01f, "The wordmark keeps its proportions.");
+        }
+
         private IEnumerator Click(Mouse mouse, RectTransform target)
         {
             Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
