@@ -333,6 +333,32 @@ namespace StarCartel.Tests
             Assert.AreEqual(1f, new Settings { SoundVolume = 100 }.SoundLevel, 0.0001f);
         }
 
+        [Test]
+        public void ByDefault_ReduceMotionIsOff()
+        {
+            Assert.IsFalse(new Settings().ReduceMotion);
+            Assert.IsFalse(Settings.Load(new InMemorySettingsStore()).ReduceMotion);
+        }
+
+        [Test]
+        public void ReduceMotion_TurnedOn_LoadsBackOn()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { ReduceMotion = true }.Save(store);
+
+            Assert.IsTrue(Settings.Load(store).ReduceMotion);
+        }
+
+        [Test]
+        public void AnUnreadableReduceMotion_LoadsAsTheDefault()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("ReduceMotion", "maybe");
+
+            Assert.IsFalse(Settings.Load(store).ReduceMotion);
+        }
+
         /// <summary>A store kept in memory, counting how often it was written out.</summary>
         private sealed class InMemorySettingsStore : ISettingsStore
         {
