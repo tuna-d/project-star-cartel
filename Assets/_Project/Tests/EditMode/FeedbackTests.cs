@@ -95,7 +95,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void RaisingShields_PlaysItsSound_AndShowsAShieldOverTheRaiser()
+        public void RaisingShields_PlaysItsSound_AndShowsAShieldOverTheActionsTarget()
         {
             var action = Demand(Regional, P0, P1);
 
@@ -103,7 +103,20 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { SoundCue.RaiseShields }, Sounds(cues));
             var shield = Motions(cues, MotionCueKind.Shield).Single();
+            Assert.AreEqual(CueTarget.Table, shield.Target);
             Assert.AreEqual(P1, shield.Player);
+        }
+
+        [Test]
+        public void AShieldInAShieldChain_IsStillShownWhereTheCancelledActionLands()
+        {
+            // P0 played the action at P1, P1 shielded it, and P0 shields that shield: the action still lands on P1.
+            var action = Demand(Regional, P0, P1);
+
+            var shield = Motions(Cues(new ShieldsRaised(P0, C(RaiseShields), action)), MotionCueKind.Shield).Single();
+
+            Assert.AreEqual(CueTarget.Table, shield.Target);
+            Assert.AreEqual(P1, shield.Player, "The shield is over the action's target, not the player who raised it.");
         }
 
         [Test]
@@ -117,6 +130,23 @@ namespace StarCartel.Tests
                 var burst = Motions(cues, MotionCueKind.Burst).Single();
                 Assert.AreEqual(P0, burst.Player, definition.Id);
             }
+        }
+
+        [Test]
+        public void ARegionalTaxLevy_ChargingEveryOpponent_ShakesAndBurstsForTheViewerWhoIsOneOfThem()
+        {
+            // The Game resolves a Regional Tax Levy as one action per charged opponent, so the screen gets one ActionAccepted for each.
+            var events = new GameEvent[]
+            {
+                new ActionAccepted(Demand(Regional, P1, P2), new Card[0]),
+                new ActionAccepted(Demand(Regional, P1, P0), new Card[0]),
+            };
+
+            var cues = Feedback.Plan(events, null, Context(P0));
+
+            Assert.IsEmpty(cues[0], "The levy landing on another opponent is not the viewer's hit.");
+            Assert.AreEqual(1, Motions(cues[1], MotionCueKind.Shake).Count());
+            Assert.AreEqual(P0, Motions(cues[1], MotionCueKind.Burst).Single().Player);
         }
 
         [Test]

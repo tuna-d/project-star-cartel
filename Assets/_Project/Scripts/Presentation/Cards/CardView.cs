@@ -49,6 +49,9 @@ namespace StarCartel.Presentation
         /// <summary>How see-through the glass Star System band is over an illustration.</summary>
         private const float GlassBandAlpha = 0.8f;
 
+        /// <summary>How strong the outermost ring of the Crystal medallion (its glow) is, against the solid rings inside it.</summary>
+        private const float MedallionGlowAlpha = 0.16f;
+
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
         [SerializeField] private float taxTableFontSize = 15f;
@@ -155,7 +158,7 @@ namespace StarCartel.Presentation
             noteFrame.color = colour;
             // The rings of the medallion, from its glow to its ring, in the value colour at falling strength.
             for (var i = 0; i < medallionRings.Length; i++)
-                medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? 0.16f : 1f);
+                medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? MedallionGlowAlpha : 1f);
             ShowIcon(crystalEmblem, gem, colour);
             crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = colour;

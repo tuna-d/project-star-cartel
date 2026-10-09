@@ -48,6 +48,11 @@ namespace StarCartel.Presentation
             return texture;
         }
 
+        /// <summary>A sprite of the whole <paramref name="texture"/>, pivoted in the middle; with a <paramref name="border"/> (pixels on every side) it is sliceable.</summary>
+        private static Sprite WholeSprite(Texture2D texture, float pixelsPerUnit = 100f, float border = 0f) =>
+            Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0,
+                SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+
         /// <summary>Distance inside (negative) or outside (positive) a rounded rectangle, in pixels, at the pixel's centre.</summary>
         private static float RoundedBox(int x, int y, int width, int height, float radius)
         {
@@ -84,7 +89,7 @@ namespace StarCartel.Presentation
                 pixels[y * w + x] = colour;
             }
             var texture = NewTexture(w, h, TextureWrapMode.Clamp, pixels);
-            return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return WholeSprite(texture);
         }
 
         private static float Haze(float u, float v, float cx, float cy, float radius)
@@ -164,7 +169,7 @@ namespace StarCartel.Presentation
                 pixels[y * w + x] = colour;
             }
             var texture = NewTexture(w, h, TextureWrapMode.Clamp, pixels);
-            return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return WholeSprite(texture);
         }
 
         private static Sprite BuildGlass()
@@ -187,8 +192,7 @@ namespace StarCartel.Presentation
                 pixels[y * s + x] = new Color32(b, b, b, (byte)(alpha * 255f));
             }
             var texture = NewTexture(s, s, TextureWrapMode.Clamp, pixels);
-            return Sprite.Create(texture, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f * GlassDensity, 0,
-                SpriteMeshType.FullRect, new Vector4(GlassRadius, GlassRadius, GlassRadius, GlassRadius));
+            return WholeSprite(texture, 100f * GlassDensity, GlassRadius);
         }
     }
 }

@@ -72,6 +72,25 @@ namespace StarCartel.Presentation
             public const float Display = 88f;
         }
 
+        /// <summary>The sizes of controls and rows, in canvas pixels.</summary>
+        public static class Size
+        {
+            /// <summary>The height of a row of controls (a toggle, a slider, a row of choices).</summary>
+            public const float Row = 56f;
+
+            /// <summary>The height of a large button.</summary>
+            public const float BigButton = 64f;
+
+            /// <summary>The side of a toggle's box.</summary>
+            public const float CheckBox = 36f;
+
+            /// <summary>The thickness of a slider's track.</summary>
+            public const float SliderTrack = 12f;
+
+            /// <summary>The side of a slider's handle.</summary>
+            public const float SliderHandle = 32f;
+        }
+
         /// <summary>Corner radii of the rounded sprite: its slice scales by 1 / the multiplier, so a larger multiplier is a tighter corner.</summary>
         public static class Radius
         {

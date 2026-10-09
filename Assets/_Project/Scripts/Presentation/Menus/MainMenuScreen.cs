@@ -475,6 +475,7 @@ namespace StarCartel.Presentation
             var background = _style.Panel("Field", parent, raised: true);
             background.gameObject.SetActive(false);
             background.raycastTarget = true;
+            background.color = Color.white; // the field's tints are the colours in full, not multiplied into SurfaceRaised again
             var area = Ui.Stretch(Ui.Rect("Text Area", background.transform, typeof(RectMask2D)), Tokens.Space.L, 6f, Tokens.Space.L, 6f);
 
             var hint = Ui.Text("Placeholder", area, bodyFont, Tokens.Type.Body, Tokens.Colors.TextMuted, TextAlignmentOptions.Left, placeholder);
