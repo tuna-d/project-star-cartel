@@ -83,7 +83,7 @@ namespace StarCartel.Presentation
         /// <summary>A dimmed layer over all of <paramref name="parent"/> that keeps clicks from what lies behind, for a menu over a screen.</summary>
         public static Image Backdrop(Transform parent)
         {
-            var backdrop = Panel("Backdrop", parent, CardPalette.WithAlpha(CardPalette.Background, 0.85f));
+            var backdrop = Panel("Backdrop", parent, Tokens.Colors.Overlay);
             backdrop.raycastTarget = true;
             Stretch(backdrop.rectTransform);
             return backdrop;

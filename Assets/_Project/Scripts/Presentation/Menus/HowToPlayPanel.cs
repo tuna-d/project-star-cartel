@@ -20,13 +20,13 @@ namespace StarCartel.Presentation
     {
         private const float MaxPanelWidth = 1760f;
         private const float MaxPanelHeight = 980f;
-        private const float Padding = 40f;
+        private const float Padding = Tokens.Space.Xxxl;
         private const float SectionsWidth = 280f;
         private const float SectionHeight = 60f;
-        private const float Gap = 12f;
+        private const float Gap = Tokens.Space.M;
         private const float CloseSize = 56f;
         private const float CardScale = 1.1f;
-        private const float CardGap = 24f;
+        private const float CardGap = Tokens.Space.Xl;
         private const float NavHeight = 60f;
         private const float ArrowWidth = 88f;
         private const float CounterWidth = 200f;
@@ -69,12 +69,12 @@ namespace StarCartel.Presentation
 
             var width = Mathf.Min(MaxPanelWidth, parent.rect.width - 64f);
             var height = Mathf.Min(MaxPanelHeight, parent.rect.height - 48f);
-            var area = Ui.Centred("How to Play", parent, CardPalette.Surface, _style.RoundedSprite, width, height);
+            var area = _style.CentredPanel("How to Play", parent, width, height);
 
             BuildSections(area);
 
-            var close = Ui.Button("Close", area, _style.HeadingFont, 26f, "X", CardPalette.SurfaceRaised, CardPalette.Text, _style.RoundedSprite,
-                () => _close());
+            var close = _style.IconButton(area, "X", () => _close());
+            close.name = "Close";
             Ui.Place((RectTransform)close.transform, width - Padding - CloseSize, Padding - 8f, CloseSize, CloseSize);
 
             var left = Padding + SectionsWidth + Padding;
@@ -86,7 +86,7 @@ namespace StarCartel.Presentation
         /// <summary>The heading and a button per section, the current page's section in the accent colour.</summary>
         private void BuildSections(RectTransform area)
         {
-            var heading = Ui.Text("Heading", area, _style.HeadingFont, 30f, CardPalette.Accent, TextAlignmentOptions.Left, "HOW TO PLAY");
+            var heading = _style.Heading("Heading", area, "HOW TO PLAY", Tokens.Type.Subheading);
             Ui.Place(heading.rectTransform, Padding, Padding - 4f, SectionsWidth, 48f);
 
             var top = Padding + 72f;
@@ -95,8 +95,8 @@ namespace StarCartel.Presentation
                 var chosen = section;
                 var current = section == Model.Section;
                 var name = HowToPlay.SectionName(section);
-                var button = Ui.Button(name, area, _style.BoldFont, 26f, name, current ? CardPalette.Accent : CardPalette.SurfaceRaised,
-                    current ? CardPalette.Background : CardPalette.Text, _style.RoundedSprite, () => GoTo(chosen));
+                var button = _style.SecondaryButton(area, name, () => GoTo(chosen), size: Tokens.Type.Lead, font: _style.BoldFont);
+                button.Chosen = current;
                 var label = button.GetComponentInChildren<TMP_Text>();
                 label.alignment = TextAlignmentOptions.Left;
                 Ui.Stretch(label.rectTransform, 24f, 0f, 16f, 0f);
@@ -109,7 +109,7 @@ namespace StarCartel.Presentation
         private void BuildPage(RectTransform area, float left, float width, float height)
         {
             var page = Model.Page;
-            var title = Ui.Text("Title", area, _style.HeadingFont, 40f, CardPalette.Text, TextAlignmentOptions.Left, page.Title);
+            var title = _style.Heading("Title", area, page.Title, colour: Tokens.Colors.Text);
             Ui.Place(title.rectTransform, left, Padding - 8f, width - CloseSize - Gap, 60f);
 
             var top = Padding + 80f;
@@ -136,13 +136,13 @@ namespace StarCartel.Presentation
                 top += cardSize.y + 32f;
             }
 
-            var points = Ui.Text("Points", area, _style.BodyFont, 30f, CardPalette.Text, TextAlignmentOptions.TopLeft,
+            var points = Ui.Text("Points", area, _style.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
                 string.Join("\n", page.Points.Select(point => $"•<indent=1em>{point}</indent>")));
             points.textWrappingMode = TextWrappingModes.Normal;
             points.paragraphSpacing = 18f;
             points.enableAutoSizing = true;
-            points.fontSizeMin = 20f;
-            points.fontSizeMax = 30f;
+            points.fontSizeMin = Tokens.Type.Caption;
+            points.fontSizeMax = Tokens.Type.Lead;
             points.overflowMode = TextOverflowModes.Truncate;
             var bottom = height - Padding - NavHeight - 24f;
             Ui.Place(points.rectTransform, left, top, width, bottom - top);
@@ -163,9 +163,9 @@ namespace StarCartel.Presentation
             for (var column = 0; column < 2; column++)
             {
                 var left = x + column * (columnWidth + CardGap);
-                Cell(area, "STAR SYSTEM", _style.BoldFont, 18f, CardPalette.TextMuted, left + 12f, y, nameWidth - 12f, headerHeight, TextAlignmentOptions.Left);
-                Cell(area, "SIZE", _style.BoldFont, 18f, CardPalette.TextMuted, left + nameWidth, y, sizeWidth, headerHeight, TextAlignmentOptions.Center);
-                Cell(area, "TAX BY PLANETS HELD", _style.BoldFont, 18f, CardPalette.TextMuted, left + nameWidth + sizeWidth, y, taxWidth - 12f,
+                Cell(area, "STAR SYSTEM", _style.BoldFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, left + 12f, y, nameWidth - 12f, headerHeight, TextAlignmentOptions.Left);
+                Cell(area, "SIZE", _style.BoldFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, left + nameWidth, y, sizeWidth, headerHeight, TextAlignmentOptions.Center);
+                Cell(area, "TAX BY PLANETS HELD", _style.BoldFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, left + nameWidth + sizeWidth, y, taxWidth - 12f,
                     headerHeight, TextAlignmentOptions.Right);
             }
 
@@ -174,13 +174,13 @@ namespace StarCartel.Presentation
                 var row = table[i];
                 var left = x + i / rows * (columnWidth + CardGap);
                 var top = y + headerHeight + i % rows * rowHeight;
-                var stripe = Ui.Panel($"Row {row.Name}", area, CardPalette.SurfaceRaised, _style.RoundedSprite);
+                var stripe = _style.Panel($"Row {row.Name}", area, raised: true);
                 Ui.Place(stripe.rectTransform, left, top + 2f, columnWidth, rowHeight - 4f);
-                Cell(area, row.Name, _style.BoldFont, 24f, CardPalette.SystemColour(row.Id), left + 12f, top, nameWidth - 12f, rowHeight,
+                Cell(area, row.Name, _style.BoldFont, Tokens.Type.Body, CardPalette.SystemColour(row.Id), left + 12f, top, nameWidth - 12f, rowHeight,
                     TextAlignmentOptions.Left);
-                Cell(area, row.Size.ToString(), _style.HeadingFont, 22f, CardPalette.Text, left + nameWidth, top, sizeWidth, rowHeight,
+                Cell(area, row.Size.ToString(), _style.HeadingFont, Tokens.Type.Label, Tokens.Colors.Text, left + nameWidth, top, sizeWidth, rowHeight,
                     TextAlignmentOptions.Center);
-                Cell(area, row.TaxText, _style.BodyFont, 24f, CardPalette.Text, left + nameWidth + sizeWidth, top, taxWidth - 12f, rowHeight,
+                Cell(area, row.TaxText, _style.BodyFont, Tokens.Type.Body, Tokens.Colors.Text, left + nameWidth + sizeWidth, top, taxWidth - 12f, rowHeight,
                     TextAlignmentOptions.Right);
             }
         }
@@ -201,15 +201,15 @@ namespace StarCartel.Presentation
             var top = height - Padding - NavHeight;
             var x = left + (width - ArrowWidth * 2f - CounterWidth - Gap * 2f) / 2f;
 
-            var previous = Ui.Button("Previous", area, _style.HeadingFont, 28f, "<", CardPalette.SurfaceRaised, CardPalette.Text,
-                _style.RoundedSprite, Previous, Model.HasPrevious);
+            var previous = _style.IconButton(area, "<", Previous, Model.HasPrevious);
+            previous.name = "Previous";
             Ui.Place((RectTransform)previous.transform, x, top, ArrowWidth, NavHeight);
 
-            var counter = Ui.Text("Counter", area, _style.HeadingFont, 28f, CardPalette.Text, TextAlignmentOptions.Center, Model.Counter);
+            var counter = Ui.Text("Counter", area, _style.HeadingFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.Center, Model.Counter);
             Ui.Place(counter.rectTransform, x + ArrowWidth + Gap, top, CounterWidth, NavHeight);
 
-            var next = Ui.Button("Next", area, _style.HeadingFont, 28f, ">", CardPalette.Accent, CardPalette.Background,
-                _style.RoundedSprite, Next, Model.HasNext);
+            var next = _style.PrimaryButton(area, ">", Next, Model.HasNext, Tokens.Type.Lead);
+            next.name = "Next";
             Ui.Place((RectTransform)next.transform, x + ArrowWidth + Gap + CounterWidth + Gap, top, ArrowWidth, NavHeight);
         }
 
