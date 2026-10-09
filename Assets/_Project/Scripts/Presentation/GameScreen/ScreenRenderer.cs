@@ -105,6 +105,14 @@ namespace StarCartel.Presentation
         private const float WinnerSystemsTop = 280f;
         private const float WinnerButtonWidth = 300f;
         private const float WinnerButtonsBottom = 150f;
+        private const float WinnerCardScale = 0.85f;
+        private const float WinnerCardStep = 44f;
+        private const float SummaryWidth = 1000f;
+        private const float SummaryColumnWidth = 170f;
+        private const float SummaryRowHeight = 44f;
+        private const float SummaryMinRowHeight = 28f;
+        private const float SummaryWinnerFill = 0.2f;
+        private const float SummaryRowFill = 0.6f;
 
         /// <summary>The size of the "SC" mark on a flying card back.</summary>
         private const float CardBackMarkSize = 30f;
@@ -1322,10 +1330,15 @@ namespace StarCartel.Presentation
             var note = _style.Body("Note", root, winner.Note, alignment: TextAlignmentOptions.Center);
             Ui.Place(note.rectTransform, 0f, WinnerNoteTop, area.width, NoteHeight);
 
-            if (winner.Winners.Count == 1) ShowWinningSystems(screen, root, winner.Winners[0], WinnerSystemsTop);
+            float systemsBottom;
+            if (winner.Winners.Count == 1) systemsBottom = ShowWinningSystems(screen, root, winner.Winners[0], WinnerSystemsTop);
             else
+            {
                 for (var w = 0; w < winner.Winners.Count; w++)
                     ShowTiedSystems(screen, root, winner.Winners[w], WinnerSystemsTop + w * (ChipHeight + 2f * Gap));
+                systemsBottom = WinnerSystemsTop + winner.Winners.Count * (ChipHeight + 2f * Gap) - Gap;
+            }
+            ShowGameSummary(screen, root, systemsBottom + Gap, area.height - WinnerButtonsBottom - Gap);
 
             var playAgain = _style.PrimaryButton(root, "PLAY AGAIN", () => PlayAgainChosen?.Invoke(), size: Tokens.Type.Label);
             playAgain.name = "PlayAgain";
@@ -1336,13 +1349,14 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A single winner's Complete Systems side by side, each a chip above its Planets and add-ons.</summary>
-        private void ShowWinningSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
+        private float ShowWinningSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
         {
-            const float scale = 0.8f;
+            const float scale = WinnerCardScale;
             const float columnWidth = CardWidth * scale + 72f;
-            const float step = 56f;
+            const float step = WinnerCardStep;
             var systems = screen.WinnerScreen.CompleteSystems[player];
             var left = (overlayArea.rect.width - systems.Count * columnWidth + Gap) / 2f;
+            var bottom = top + ChipHeight;
             for (var g = 0; g < systems.Count; g++)
             {
                 var group = systems[g];
@@ -1354,8 +1368,76 @@ namespace StarCartel.Presentation
                 for (var c = 0; c < cards.Count; c++)
                     AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null,
                         CardPlacement.In(group, cards[c]));
+
+                var columnBottom = cards.Count == 0 ? top + ChipHeight : top + ChipHeight + 12f + (cards.Count - 1) * step + CardHeight * scale;
+                bottom = Mathf.Max(bottom, columnBottom);
+                // The sparks and the glow of the celebration are aimed at the whole column.
+                var bounds = Ui.Rect("Column area", root);
+                Ui.Place(bounds, x + (columnWidth - Gap - CardWidth * scale) / 2f, top, CardWidth * scale, columnBottom - top);
+                RememberGroupArea(player, group, bounds);
+            }
+            return bottom;
+        }
+
+        /// <summary>
+        /// The Game Summary under the winners' Complete Systems: a header and one row per player in seat order with the four
+        /// numbers, each winner's row highlighted (every winner's, after a Tie). The rows share the room between
+        /// <paramref name="top"/> and <paramref name="bottom"/>, so the buttons below stay where they are.
+        /// </summary>
+        private void ShowGameSummary(ScreenModel screen, RectTransform root, float top, float bottom)
+        {
+            var rows = screen.WinnerScreen.Summary;
+            if (rows.Count == 0) return;
+            var rowHeight = Mathf.Clamp((bottom - top) / (rows.Count + 1), SummaryMinRowHeight, SummaryRowHeight);
+            var left = (overlayArea.rect.width - SummaryWidth) / 2f;
+            var table = Ui.Rect("Game Summary", root);
+            Ui.Place(table, left, top, SummaryWidth, rowHeight * (rows.Count + 1));
+
+            var columns = new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" };
+            SummaryRow(table, 0, rowHeight, columns, false, true);
+            foreach (var row in rows)
+            {
+                var cells = new[]
+                {
+                    screen.NameOf(row.Player).ToUpperInvariant(),
+                    row.TurnsPlayed.ToString(),
+                    Crystals.Format(row.CrystalsCollected),
+                    row.PlanetsTaken.ToString(),
+                    row.ActionsBlocked.ToString(),
+                };
+                SummaryRow(table, row.Player.Index + 1, rowHeight, cells, row.IsWinner, false);
             }
         }
+
+        private void SummaryRow(RectTransform table, int index, float height, string[] cells, bool winner, bool header)
+        {
+            var row = Ui.Rect(header ? "Header" : winner ? "Winner row" : "Row", table);
+            Ui.Place(row, 0f, index * height, SummaryWidth, height);
+            if (!header)
+            {
+                var back = Ui.Panel("Back", row, winner ? CardPalette.WithAlpha(Tokens.Colors.Accent, SummaryWinnerFill) : CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, SummaryRowFill));
+                Ui.Stretch(back.rectTransform, 0f, 1f, 0f, 1f);
+                if (winner)
+                {
+                    var stripe = Ui.Panel("Stripe", row, Tokens.Colors.Accent);
+                    Ui.Place(stripe.rectTransform, 0f, 1f, 6f, height - 2f);
+                }
+            }
+
+            var nameWidth = SummaryWidth - 4f * SummaryColumnWidth;
+            for (var c = 0; c < cells.Length; c++)
+            {
+                var first = c == 0;
+                var font = header ? bodyFont : first || winner ? boldFont : bodyFont;
+                var colour = header ? Tokens.Colors.TextMuted : winner ? Tokens.Colors.Accent : Tokens.Colors.Text;
+                var text = Ui.Text("Cell", row, font, header ? Tokens.Type.Caption : Tokens.Type.Label, colour,
+                    first ? TextAlignmentOptions.Left : TextAlignmentOptions.Center, cells[c]);
+                text.overflowMode = TextOverflowModes.Ellipsis;
+                Ui.Place(text.rectTransform, first ? Tokens.Space.L : nameWidth + (c - 1) * SummaryColumnWidth, 0f,
+                    first ? nameWidth - Tokens.Space.L : SummaryColumnWidth, height);
+            }
+        }
+
 
         /// <summary>One row for a winner of a Tie: their name, then a chip for each of their Complete Systems.</summary>
         private void ShowTiedSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
@@ -1371,6 +1453,7 @@ namespace StarCartel.Presentation
             {
                 var chip = GroupChip(root, systems[g], screen.View.Tax(player, systems[g].System));
                 Ui.Place(chip, left + nameWidth + g * (ChipWidth + Gap), top, ChipWidth, ChipHeight);
+                RememberGroupArea(player, systems[g], (RectTransform)chip);
             }
         }
 

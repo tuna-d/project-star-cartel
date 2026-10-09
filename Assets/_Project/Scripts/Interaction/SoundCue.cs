@@ -30,5 +30,8 @@ namespace StarCartel.Interaction
         GalacticGala,
         CompleteSystem,
         TurnStart,
+
+        /// <summary>The winner screen appearing.</summary>
+        Victory,
     }
 }

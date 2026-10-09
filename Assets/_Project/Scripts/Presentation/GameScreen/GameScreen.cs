@@ -87,6 +87,8 @@ namespace StarCartel.Presentation
         private GameSetup _setup;
         private HotSeatSession _session;
         private bool _reduceMotionApplied;
+        private GameEffects _celebration;
+        private bool _celebrated;
         private Vector2Int _drawnForScreenSize;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
@@ -188,6 +190,7 @@ namespace StarCartel.Presentation
             // Leaving the scene while paused must not leave game time stopped for the next one.
             Time.timeScale = 1f;
             SetThinkingSignal(false);
+            _celebration?.Stop();
         }
 
         private GameSetup SetupFromDeveloperSettings()
@@ -409,6 +412,7 @@ namespace StarCartel.Presentation
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             screenRenderer.Render(screen, _autoPlaying);
+            Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
@@ -417,6 +421,26 @@ namespace StarCartel.Presentation
             {
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
+        }
+
+        /// <summary>
+        /// Plays the winner screen's celebration once as it appears (the cues are Feedback's, Reduce Motion included) and
+        /// clears it away when the next game starts. Redrawing the winner screen, for a resized window, does not replay it.
+        /// </summary>
+        private void Celebrate(ScreenModel screen, FeedbackContext feedback)
+        {
+            if (screen.WinnerScreen == null)
+            {
+                if (_celebrated) _celebration?.Stop();
+                _celebrated = false;
+                return;
+            }
+            if (_celebrated) return;
+            _celebrated = true;
+            _celebration ??= new GameEffects(screenRenderer);
+            var cues = Feedback.ForWinnerScreen(screen.WinnerScreen, feedback);
+            AudioService.Play(cues);
+            _celebration.Celebrate(cues);
         }
 
         /// <summary>Makes the hand sway and the card illustrations drift, or not, as Reduce Motion says.</summary>

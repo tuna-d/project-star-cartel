@@ -307,6 +307,77 @@ namespace StarCartel.Tests
             Assert.IsFalse(Feedback.HandSways(Context(reduceMotion: true)));
         }
 
+        // The winner screen
+
+        private static WinnerScreen WinnerScreenOfASingleWin() =>
+            HotSeatSession.Start(GameWhereP0HasWon(), new[] { "Ada", "Grace" }).Screen.WinnerScreen;
+
+        private static WinnerScreen WinnerScreenOfATie()
+        {
+            var game = GameOfTwelveCards(
+                new[] { Lyra, Lyra, Money5, Money1, Money1, Money1, Money1 },
+                new[] { Draco, Draco, Money5, Money3, Money1 });
+            PlayEveryCardOut(game);
+            return HotSeatSession.Start(game, new[] { "Ada", "Grace" }).Screen.WinnerScreen;
+        }
+
+        [Test]
+        public void TheWinnerScreen_PlaysTheVictorySound_AConfettiShower_AndSparksAndAGlowOnEveryCompleteSystem()
+        {
+            var winner = WinnerScreenOfASingleWin();
+
+            var cues = Feedback.ForWinnerScreen(winner, Context());
+
+            CollectionAssert.AreEqual(new[] { SoundCue.Victory }, Sounds(cues));
+            Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Confetti).Single().Target);
+            foreach (var kind in new[] { MotionCueKind.Burst, MotionCueKind.Glow })
+            {
+                var aimed = Motions(cues, kind).ToList();
+                Assert.That(aimed.All(c => c.Target == CueTarget.Table && c.Player == P0));
+                CollectionAssert.AreEquivalent(winner.CompleteSystems[P0].Select(g => g.System), aimed.Select(c => c.System.Value));
+            }
+        }
+
+        [Test]
+        public void AfterATie_EveryWinnersCompleteSystemsGetTheSparksAndTheGlow()
+        {
+            var winner = WinnerScreenOfATie();
+
+            var cues = Feedback.ForWinnerScreen(winner, Context());
+
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.Confetti).Count());
+            foreach (var kind in new[] { MotionCueKind.Burst, MotionCueKind.Glow })
+            {
+                var aimed = Motions(cues, kind).Select(c => (c.Player.Value, c.System.Value)).ToList();
+                CollectionAssert.AreEquivalent(new[] { (P0, StarSystemId.Lyra), (P1, StarSystemId.Draco) }, aimed);
+            }
+        }
+
+        [Test]
+        public void TheWinnerScreen_WithReduceMotion_KeepsTheSoundAndTheGlow_ButLeavesOutConfettiAndSparks()
+        {
+            foreach (var winner in new[] { WinnerScreenOfASingleWin(), WinnerScreenOfATie() })
+            {
+                var cues = Feedback.ForWinnerScreen(winner, Context(reduceMotion: true));
+
+                CollectionAssert.AreEqual(new[] { SoundCue.Victory }, Sounds(cues));
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Confetti));
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+                Assert.IsNotEmpty(Motions(cues, MotionCueKind.Glow));
+            }
+        }
+
+        [Test]
+        public void TheWinnerScreenCues_DoNotDependOnWhoIsAtTheScreen()
+        {
+            var winner = WinnerScreenOfASingleWin();
+
+            var asWinner = Feedback.ForWinnerScreen(winner, Context(P0)).Select(c => c.ToString());
+            var asOpponent = Feedback.ForWinnerScreen(winner, Context(P1)).Select(c => c.ToString());
+
+            CollectionAssert.AreEqual(asWinner, asOpponent);
+        }
+
         // AI speed
 
         [Test]
