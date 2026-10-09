@@ -17,6 +17,13 @@ namespace StarCartel.EditorTools
         public const string CardPath = PrefabFolder + "/Card.prefab";
         public const string ZoomedCardPath = PrefabFolder + "/CardZoomed.prefab";
 
+        public const string IllustrationShaderName = "StarCartel/UI/Card Illustration";
+        public const string MaterialFolder = "Assets/_Project/Materials";
+        public const string IllustrationMaterialPath = MaterialFolder + "/CardIllustration.mat";
+
+        /// <summary>How far down the card, at table size, the illustration reaches before it has faded away.</summary>
+        private const float ArtHeight = 168f;
+
         private const string FontsFolder = "Assets/_Project/Art/Fonts";
         private static readonly Vector2 CardSize = new Vector2(200f, 280f);
 
@@ -45,6 +52,17 @@ namespace StarCartel.EditorTools
             faceImage.color = CardPalette.Surface;
             faceImage.raycastTarget = false;
 
+            // The illustration bleeds from the card's top edge and fades into the body; Dual Planets and Regional Tax Levies
+            // layer a second illustration over the first.
+            var material = IllustrationMaterial();
+            var artFirst = Illustration("ArtFirst", face, material, scale);
+            var artSecond = Illustration("ArtSecond", face, material, scale);
+
+            // A Dark Note's patterned frame.
+            var noteFrame = Stretch(Child("NoteFrame", face, typeof(NoteFrame)), 0f, 0f, 0f, 0f).GetComponent<NoteFrame>();
+            noteFrame.raycastTarget = false;
+            noteFrame.gameObject.SetActive(false);
+
             // The full-colour cards' inner frame: four thin dark lines inside the edge.
             var innerFrame = Stretch(Child("InnerFrame", face), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
             var line = 2.5f * scale;
@@ -54,6 +72,15 @@ namespace StarCartel.EditorTools
             Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
 
             var bands = Strip(TopStrip(Child("Bands", face, typeof(HorizontalLayoutGroup)), 10f * scale, 30f * scale, 10f * scale));
+
+            // A dark plate keeps the name legible over the illustration.
+            var namePlate = Child("NamePlate", face, typeof(Image));
+            TopStrip(namePlate, 50f * scale, 44f * scale, 8f * scale);
+            var plateImage = namePlate.GetComponent<Image>();
+            Rounded(plateImage, scale);
+            plateImage.color = CardPalette.WithAlpha(CardPalette.Background, 0.55f);
+            plateImage.raycastTarget = false;
+            namePlate.gameObject.SetActive(false);
 
             var name = Text("Name", face, "Orbitron-ExtraBold", 18f * scale, CardPalette.Text, TextAlignmentOptions.Center);
             TopStrip((RectTransform)name.transform, 52f * scale, 40f * scale, 12f * scale);
@@ -121,30 +148,69 @@ namespace StarCartel.EditorTools
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
-            // Crystal cards use the M3 emblem instead of the name, rule and category layout.
-            var crystalHeading = Text("CrystalHeading", face, "Orbitron-ExtraBold", 14f * scale,
-                CardPalette.Background, TextAlignmentOptions.Center);
-            crystalHeading.text = "CRYSTAL";
-            TopStrip((RectTransform)crystalHeading.transform, 10f * scale, 30f * scale, 10f * scale);
-            ((RectTransform)crystalHeading.transform).offsetMin = new Vector2(54f * scale, -40f * scale);
+            // A Regional Tax Levy's Tax emblem in the middle of its split art.
+            var taxEmblem = Child("TaxEmblem", face, typeof(Image));
+            taxEmblem.anchorMin = taxEmblem.anchorMax = new Vector2(0.5f, 1f);
+            taxEmblem.sizeDelta = new Vector2(54f, 54f) * scale;
+            taxEmblem.anchoredPosition = new Vector2(0f, -86f) * scale;
+            var emblemDisc = taxEmblem.GetComponent<Image>();
+            emblemDisc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            emblemDisc.color = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
+            emblemDisc.raycastTarget = false;
+            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 9f * scale, 9f * scale, 9f * scale, 9f * scale).GetComponent<Image>();
+            taxEmblemIcon.preserveAspect = true;
+            taxEmblemIcon.raycastTarget = false;
+            taxEmblem.gameObject.SetActive(false);
 
-            var emblem = Child("CrystalEmblem", face, typeof(Image));
+            // A Dark Note's medallion: a glow, a ring and a dark core, the Cut Gem above the value.
+            var medallion = Child("Medallion", face);
+            medallion.anchorMin = medallion.anchorMax = new Vector2(0.5f, 0.5f);
+            medallion.sizeDelta = new Vector2(120f, 120f) * scale;
+            medallion.anchoredPosition = Vector2.zero;
+            var rings = new Image[3];
+            var ringSizes = new[] { 150f, 118f, 106f };
+            for (var i = 0; i < rings.Length; i++)
+            {
+                var ring = Child(i == 0 ? "Glow" : i == 1 ? "Ring" : "Core", medallion, typeof(Image));
+                ring.anchorMin = ring.anchorMax = new Vector2(0.5f, 0.5f);
+                ring.sizeDelta = new Vector2(ringSizes[i], ringSizes[i]) * scale;
+                ring.anchoredPosition = Vector2.zero;
+                rings[i] = ring.GetComponent<Image>();
+                rings[i].sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+                rings[i].raycastTarget = false;
+            }
+            rings[2].color = CardPalette.Background;
+            var emblem = Child("CrystalEmblem", medallion, typeof(Image));
             emblem.anchorMin = emblem.anchorMax = new Vector2(0.5f, 0.5f);
-            emblem.sizeDelta = new Vector2(168f, 168f) * scale;
-            emblem.anchoredPosition = new Vector2(0f, -16f) * scale;
+            emblem.sizeDelta = new Vector2(46f, 46f) * scale;
+            emblem.anchoredPosition = new Vector2(0f, 26f) * scale;
             var emblemImage = emblem.GetComponent<Image>();
             emblemImage.preserveAspect = true;
             emblemImage.raycastTarget = false;
-            var crystalValue = Text("CrystalValue", emblem, "Orbitron-Black", 40.8f * scale,
-                CardPalette.Crystal, TextAlignmentOptions.Center);
+            var crystalValue = Text("Value", medallion, "Orbitron-Black", 44f * scale, CardPalette.Crystal, TextAlignmentOptions.Center);
             var crystalValueRect = (RectTransform)crystalValue.transform;
             crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
-            // The sprite is a 140-unit square: centre the value below its y=52 girdle, around y=84.
-            crystalValueRect.sizeDelta = new Vector2(67.2f, 48f) * scale;
-            crystalValueRect.anchoredPosition = new Vector2(0f, -16.8f) * scale;
+            crystalValueRect.sizeDelta = new Vector2(80f, 50f) * scale;
+            crystalValueRect.anchoredPosition = new Vector2(0f, -14f) * scale;
             crystalValue.enableAutoSizing = true;
-            crystalValue.fontSizeMin = 31.2f * scale;
-            crystalValue.fontSizeMax = 40.8f * scale;
+            crystalValue.fontSizeMin = 28f * scale;
+            crystalValue.fontSizeMax = 44f * scale;
+            medallion.gameObject.SetActive(false);
+
+            // Corner values: the top two upright, the bottom two turned over.
+            var corners = new TMP_Text[4];
+            for (var i = 0; i < corners.Length; i++)
+            {
+                var corner = Text("Corner" + i, face, "Orbitron-Black", 20f * scale, CardPalette.Crystal, TextAlignmentOptions.Center);
+                var cornerRect = (RectTransform)corner.transform;
+                var right = i % 2 == 1;
+                var bottom = i >= 2;
+                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(right ? 1f : 0f, bottom ? 0f : 1f);
+                cornerRect.sizeDelta = new Vector2(36f, 28f) * scale;
+                cornerRect.anchoredPosition = new Vector2(right ? -24f : 24f, bottom ? 22f : -22f) * scale;
+                cornerRect.localEulerAngles = new Vector3(0f, 0f, bottom ? 180f : 0f);
+                corners[i] = corner;
+            }
 
             // The Cash Value badge: a crystal (a rounded square turned 45°) over the top-left corner.
             var badge = Child("CashBadge", root.transform);
@@ -179,7 +245,17 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("icon").objectReferenceValue = icon;
             serialized.FindProperty("ruleText").objectReferenceValue = rule;
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
-            serialized.FindProperty("crystalHeading").objectReferenceValue = crystalHeading;
+            serialized.FindProperty("artFirst").objectReferenceValue = artFirst;
+            serialized.FindProperty("artSecond").objectReferenceValue = artSecond;
+            serialized.FindProperty("namePlate").objectReferenceValue = namePlate.gameObject;
+            serialized.FindProperty("taxEmblem").objectReferenceValue = taxEmblem.gameObject;
+            serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
+            serialized.FindProperty("noteFrame").objectReferenceValue = noteFrame;
+            serialized.FindProperty("medallion").objectReferenceValue = medallion.gameObject;
+            serialized.FindProperty("medallionRings").arraySize = rings.Length;
+            for (var i = 0; i < rings.Length; i++) serialized.FindProperty("medallionRings").GetArrayElementAtIndex(i).objectReferenceValue = rings[i];
+            serialized.FindProperty("cornerValues").arraySize = corners.Length;
+            for (var i = 0; i < corners.Length; i++) serialized.FindProperty("cornerValues").GetArrayElementAtIndex(i).objectReferenceValue = corners[i];
             serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
             serialized.FindProperty("crystalValue").objectReferenceValue = crystalValue;
             serialized.FindProperty("zoomed").boolValue = zoomed;
@@ -196,6 +272,29 @@ namespace StarCartel.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>A card's illustration layer: from the card's top edge, <see cref="ArtHeight"/> tall, the shader's material on it.</summary>
+        private static CardIllustration Illustration(string name, RectTransform face, Material material, float scale)
+        {
+            var rect = Child(name, face, typeof(CardIllustration));
+            TopStrip(rect, 0f, ArtHeight * scale, 0f);
+            var art = rect.GetComponent<CardIllustration>();
+            art.raycastTarget = false;
+            art.material = material;
+            rect.gameObject.SetActive(false);
+            return art;
+        }
+
+        /// <summary>The material every card illustration shares (created once, kept in the project).</summary>
+        public static Material IllustrationMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(IllustrationMaterialPath);
+            if (material != null) return material;
+            if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+            material = new Material(Shader.Find(IllustrationShaderName));
+            AssetDatabase.CreateAsset(material, IllustrationMaterialPath);
+            return material;
         }
 
         private static RectTransform Child(string name, Transform parent, params System.Type[] components)

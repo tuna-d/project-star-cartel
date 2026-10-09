@@ -1,0 +1,282 @@
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.EditorTools;
+using StarCartel.GameCore;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Dark Note, the icon fallback.</summary>
+    public class CardArtTests
+    {
+        private static CardFace Face(CardDefinition definition) =>
+            CardFace.For(definition, CardVisualDefaults.For(definition).Colours);
+
+        [Test]
+        public void EachCardFamily_WantsItsKindOfArt()
+        {
+            Assert.AreEqual(CardArtKind.Single, Face(Andromeda).Art);
+            Assert.AreEqual(CardArtKind.Blend, Face(PhoenixOrion).Art);
+            Assert.AreEqual(CardArtKind.Single, Face(Rogue).Art);
+            Assert.AreEqual(CardArtKind.Split, Face(Regional).Art);
+            Assert.AreEqual(CardArtKind.Single, Face(Universal).Art);
+            Assert.AreEqual(CardArtKind.Single, Face(Bounty).Art);
+            Assert.AreEqual(CardArtKind.Single, Face(RaiseShields).Art);
+            Assert.AreEqual(CardArtKind.None, Face(Money5).Art);
+        }
+
+        [Test]
+        public void OnlyTheRegionalTaxLevy_ShowsTheTaxEmblemOverItsArt()
+        {
+            Assert.IsTrue(Face(Regional).TaxEmblemOverArt);
+            Assert.IsFalse(Face(Universal).TaxEmblemOverArt);
+            Assert.IsFalse(Face(Andromeda).TaxEmblemOverArt);
+        }
+
+        [TestCase(CardArtKind.Single, true, false, CardArtKind.Single)]
+        [TestCase(CardArtKind.Single, false, false, CardArtKind.None)]
+        [TestCase(CardArtKind.Blend, true, true, CardArtKind.Blend)]
+        [TestCase(CardArtKind.Split, true, true, CardArtKind.Split)]
+        [TestCase(CardArtKind.Blend, true, false, CardArtKind.Single)]
+        [TestCase(CardArtKind.Split, false, true, CardArtKind.None)]
+        [TestCase(CardArtKind.None, true, true, CardArtKind.None)]
+        public void MissingIllustrations_DegradeTheArt_ToWhatIsThere(CardArtKind wanted, bool first, bool second, CardArtKind expected)
+        {
+            Assert.AreEqual(expected, CardFace.ResolveArt(wanted, first, second));
+        }
+
+        [Test]
+        public void Money_IsADarkNote_InItsValueColour()
+        {
+            foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+            {
+                var face = Face(definition);
+                Assert.IsTrue(face.DarkNote, definition.Id);
+                Assert.AreEqual(CardPalette.Background, face.FaceColour, definition.Id);
+                Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.NoteColour, definition.Id);
+            }
+            Assert.IsFalse(Face(Andromeda).DarkNote);
+        }
+
+        [Test]
+        public void ArtMesh_FadesFromFullAtTheTopToNothingAtTheBottom()
+        {
+            var mesh = CardArtMesh.Build(CardArtPart.Full);
+
+            for (var i = 0; i < mesh.Points.Count; i++)
+            {
+                if (mesh.Points[i].y <= 0.0001f) Assert.AreEqual(1f, mesh.Alphas[i], 0.0001f);
+                if (mesh.Points[i].y >= 0.9999f) Assert.AreEqual(0f, mesh.Alphas[i], 0.0001f);
+                Assert.That(mesh.Points[i].x, Is.InRange(0f, 1f));
+                Assert.That(mesh.Points[i].y, Is.InRange(0f, 1f));
+            }
+            Assert.AreEqual(1f, Area(mesh), 0.0001f);
+        }
+
+        [Test]
+        public void ArtMesh_NeverGetsBrighterTowardsTheBottom()
+        {
+            Assert.AreEqual(1f, CardArtMesh.FadeAlpha(0f));
+            Assert.AreEqual(0f, CardArtMesh.FadeAlpha(1f));
+            var previous = 1f;
+            for (var t = 0f; t <= 1f; t += 0.05f)
+            {
+                var alpha = CardArtMesh.FadeAlpha(t);
+                Assert.LessOrEqual(alpha, previous + 1e-5f);
+                previous = alpha;
+            }
+        }
+
+        [Test]
+        public void SplitHalves_CoverTheCardBetweenThem_WithoutOverlapping()
+        {
+            var left = CardArtMesh.Build(CardArtPart.SplitLeft);
+            var right = CardArtMesh.Build(CardArtPart.SplitRight);
+
+            Assert.AreEqual(1f, Area(left) + Area(right), 0.001f);
+            Assert.Greater(Area(left), 0.3f);
+            Assert.Greater(Area(right), 0.3f);
+            foreach (var p in left.Points) Assert.LessOrEqual(p.x, CardArtMesh.SplitX(p.y) + 1e-4f);
+            foreach (var p in right.Points) Assert.GreaterOrEqual(p.x, CardArtMesh.SplitX(p.y) - 1e-4f);
+        }
+
+        [Test]
+        public void SplitLine_RunsDiagonally()
+        {
+            Assert.AreNotEqual(CardArtMesh.SplitX(0f), CardArtMesh.SplitX(1f));
+            Assert.AreEqual(0.5f, CardArtMesh.SplitX(0.5f), 1e-4f);
+        }
+
+        [Test]
+        public void BlendedRight_IsClearAtTheLeft_AndShowsFullyAtTheRight()
+        {
+            var mesh = CardArtMesh.Build(CardArtPart.BlendedRight);
+
+            for (var i = 0; i < mesh.Points.Count; i++)
+            {
+                var p = mesh.Points[i];
+                if (p.y > 0.0001f) continue;
+                if (p.x <= 0.0001f) Assert.AreEqual(0f, mesh.Alphas[i], 0.0001f);
+                if (p.x >= 0.9999f) Assert.AreEqual(1f, mesh.Alphas[i], 0.0001f);
+            }
+        }
+
+        [Test]
+        public void CoverUv_CropsTheLongSide_SoTheImageIsNeverStretched()
+        {
+            var narrow = CardArtMesh.CoverUv(1.25f, 0.625f);
+            Assert.AreEqual(0.5f, narrow.width, 1e-4f);
+            Assert.AreEqual(1f, narrow.height, 1e-4f);
+            Assert.AreEqual(0.25f, narrow.x, 1e-4f);
+
+            var wide = CardArtMesh.CoverUv(1.25f, 2.5f);
+            Assert.AreEqual(1f, wide.width, 1e-4f);
+            Assert.AreEqual(0.5f, wide.height, 1e-4f);
+            Assert.AreEqual(1f, wide.yMax, 1e-4f, "the top of the image is kept");
+        }
+
+        [Test]
+        public void CardsWithoutIllustration_FallBackToTodaysIcon()
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                foreach (var zoomed in new[] { false, true })
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                    var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
+                    var card = Object.Instantiate(prefab, canvas.transform);
+                    foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind != CardKind.Money))
+                    {
+                        var visual = library.Find(definition.Id);
+                        if (visual != null && visual.Illustration != null) continue;
+                        card.Show(definition, visual);
+                        Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, definition.Id);
+                        Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf, definition.Id);
+                        var expectsIcon = visual != null && visual.Icon != null;
+                        var icon = card.transform.Find("Face/Body/Icon").gameObject.activeSelf
+                                   || card.transform.Find("Face/RibbonBadge").gameObject.activeSelf;
+                        Assert.AreEqual(expectsIcon, icon, definition.Id);
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(canvas); }
+        }
+
+        [Test]
+        public void Illustrations_ReplaceTheIcon_AndSplitArtNeedsBoth()
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            var visuals = new CardVisual[2];
+            var texture = new Texture2D(8, 8);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 8, 8), new Vector2(0.5f, 0.5f));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                for (var i = 0; i < visuals.Length; i++) visuals[i] = ScriptableObject.CreateInstance<CardVisual>();
+
+                visuals[0].EditArt(sprite, null);
+                card.Show(Bounty, visuals[0]);
+                Assert.IsTrue(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/Body/Icon").gameObject.activeSelf, "art replaces the icon");
+
+                visuals[1].EditLook(CardVisualDefaults.For(Regional).Colours, sprite);
+                visuals[1].EditArt(sprite, sprite);
+                card.Show(Regional, visuals[1]);
+                Assert.IsTrue(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("Face/TaxEmblem").gameObject.activeSelf);
+
+                card.Show(Money5, visuals[1]);
+                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, "Dark Notes have no illustration");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                foreach (var visual in visuals) Object.DestroyImmediate(visual);
+                Object.DestroyImmediate(sprite);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DarkNote_ShowsOnlyNumbers_InTheValueColour(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
+                {
+                    card.Show(definition, null);
+                    var colour = CardPalette.ValueColour(definition.CashValue);
+                    var texts = card.GetComponentsInChildren<TMP_Text>(false);
+                    var words = texts.Where(t => !int.TryParse(t.text, out _)).Select(t => t.name + ":" + t.text);
+                    Assert.IsEmpty(words, definition.Id + " shows no words");
+                    Assert.GreaterOrEqual(texts.Length, 5, "a medallion value and four corner values");
+                    foreach (var text in texts) Assert.AreEqual(colour, text.color, definition.Id);
+                    Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
+                    Assert.IsTrue(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+                }
+
+                card.Show(Andromeda, null);
+                Assert.IsFalse(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+            }
+            finally { Object.DestroyImmediate(canvas); }
+        }
+
+        [Test]
+        public void NoteFrameMesh_DrawsABorderOfPatternedDiamonds()
+        {
+            var mesh = NoteFrameMesh.Build(200f, 280f);
+
+            Assert.Greater(mesh.Triangles.Count, 24, "more than a plain line");
+            Assert.IsTrue(mesh.Points.All(p => p.x >= 0f && p.x <= 200f && p.y >= 0f && p.y <= 280f));
+            Assert.AreEqual(0, mesh.Triangles.Count % 3);
+        }
+
+        [Test]
+        public void IllustrationFiles_AreNamedAfterTheCardsTheyBelongTo()
+        {
+            var root = "Assets/_Project/Art/Cards/Illustrations";
+            CollectionAssert.AreEqual(new[] { root + "/Systems/planet.orion.png" }, CardArtFiles.For(Orion));
+            CollectionAssert.AreEqual(new[] { root + "/Systems/planet.phoenix.png", root + "/Systems/planet.orion.png" }, CardArtFiles.For(PhoenixOrion));
+            CollectionAssert.AreEqual(new[] { root + "/Systems/planet.draco.png", root + "/Systems/planet.andromeda.png" }, CardArtFiles.For(Regional));
+            CollectionAssert.AreEqual(new[] { root + "/Special/rogue.planet.png" }, CardArtFiles.For(Rogue));
+            CollectionAssert.AreEqual(new[] { root + "/Special/tax.universal.png" }, CardArtFiles.For(Universal));
+            CollectionAssert.AreEqual(new[] { root + "/Actions/action.warp-jump.png" }, CardArtFiles.For(WarpJump));
+            CollectionAssert.IsEmpty(CardArtFiles.For(Money5));
+        }
+
+        [Test]
+        public void IllustrationShader_ExistsAndIsSupported()
+        {
+            var shader = Shader.Find("StarCartel/UI/Card Illustration");
+            Assert.IsNotNull(shader);
+            Assert.IsTrue(shader.isSupported);
+        }
+
+        /// <summary>Total area of the mesh's triangles, in the unit square.</summary>
+        private static float Area(CardArtMesh mesh)
+        {
+            var area = 0f;
+            for (var i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                var a = mesh.Points[mesh.Triangles[i]];
+                var b = mesh.Points[mesh.Triangles[i + 1]];
+                var c = mesh.Points[mesh.Triangles[i + 2]];
+                area += Mathf.Abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2f;
+            }
+            return area;
+        }
+    }
+}
