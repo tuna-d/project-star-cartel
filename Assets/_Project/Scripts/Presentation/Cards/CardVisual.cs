@@ -28,6 +28,8 @@ namespace StarCartel.Presentation
         [SerializeField, TextArea(3, 8)] private string fullRuleText;
         [SerializeField] private Sprite icon;
         [SerializeField] private Sprite smallIcon;
+        [SerializeField] private Sprite illustration;
+        [SerializeField] private Sprite secondIllustration;
 
         public string CardId => cardId;
         public int LayoutVersion => layoutVersion;
@@ -53,6 +55,15 @@ namespace StarCartel.Presentation
         /// <summary>Optional simplified icon for small views; otherwise the regular icon is used.</summary>
         public Sprite SmallIcon => smallIcon;
 
+        /// <summary>
+        /// The card's illustration: its own for a Star System, Rogue Planet, Universal Tax Levy or action card; the first
+        /// Star System's for a Dual Planet or Regional Tax Levy. Null until the art exists; the card then shows its icon.
+        /// </summary>
+        public Sprite Illustration => illustration;
+
+        /// <summary>The second Star System's illustration of a Dual Planet or Regional Tax Levy.</summary>
+        public Sprite SecondIllustration => secondIllustration;
+
         public Sprite IconForSize(float pixels) => smallIcon != null && pixels <= SmallIconMaxSize ? smallIcon : icon;
 
         public void Initialise(string id) => cardId = id;
@@ -62,6 +73,13 @@ namespace StarCartel.Presentation
             displayName = newDisplayName;
             ruleText = newRuleText;
             fullRuleText = newFullRuleText;
+        }
+
+        /// <summary>Links the illustrations (the second only for a Dual Planet and a Regional Tax Levy).</summary>
+        public void EditArt(Sprite first, Sprite second = null)
+        {
+            illustration = first;
+            secondIllustration = second;
         }
 
         /// <summary>Sets the colours and icon, made for the current card layout.</summary>

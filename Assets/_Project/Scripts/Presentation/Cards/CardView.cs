@@ -8,7 +8,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws one card procedurally from its Card Definition and <see cref="CardVisual"/>, laid out as its
-    /// <see cref="CardFace"/> says: frame, Cash Value badge, top band, name, icon or emblem, rule text, Tax tables, a
+    /// <see cref="CardFace"/> says: frame, illustration, Cash Value badge, top band, name, icon or emblem, rule text, Tax tables, a
     /// Tax Levy's ribbon and the label. The zoomed variant shows the full rule text. Holds no rules; built by Star
     /// Cartel → Cards → Build Card Prefabs.
     /// </summary>
@@ -30,9 +30,24 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text ruleText;
         [SerializeField] private RectTransform taxTables;
         [SerializeField] private TMP_Text categoryLabel;
-        [SerializeField] private TMP_Text crystalHeading;
         [SerializeField] private Image crystalEmblem;
         [SerializeField] private TMP_Text crystalValue;
+
+        [Header("Illustration")]
+        [SerializeField] private CardIllustration artFirst;
+        [SerializeField] private CardIllustration artSecond;
+        [SerializeField] private GameObject namePlate;
+        [SerializeField] private GameObject taxEmblem;
+        [SerializeField] private Image taxEmblemIcon;
+
+        [Header("Dark Note")]
+        [SerializeField] private NoteFrame noteFrame;
+        [SerializeField] private GameObject medallion;
+        [SerializeField] private Image[] medallionRings;
+        [SerializeField] private TMP_Text[] cornerValues;
+
+        /// <summary>How see-through the glass Star System band is over an illustration.</summary>
+        private const float GlassBandAlpha = 0.8f;
 
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
@@ -64,19 +79,25 @@ namespace StarCartel.Presentation
             frame.color = look.FrameColour;
             face.color = look.FaceColour;
             innerFrame.SetActive(look.InnerFrame);
-            ShowStrip(bands, look.TopBand, look.HasRogueStripe);
+
+            var firstArt = visual != null ? visual.Illustration : null;
+            var secondArt = visual != null ? visual.SecondIllustration : null;
+            var art = CardFace.ResolveArt(look.Art, firstArt != null, secondArt != null);
+            ShowArt(art, firstArt, secondArt);
+            var hasArt = art != CardArtKind.None;
+            var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
+
+            ShowStrip(bands, look.DarkNote ? NoColours : look.TopBand, look.HasRogueStripe, hasArt ? GlassBandAlpha : 1f);
             ShowStrip(ribbon, look.Ribbon);
 
-            var isCrystal = look.Layout == CardLayout.Money;
-            displayName.gameObject.SetActive(!isCrystal);
-            body.gameObject.SetActive(!isCrystal);
-            categoryLabel.gameObject.SetActive(!isCrystal);
-            crystalHeading.gameObject.SetActive(isCrystal);
-            ShowIcon(crystalEmblem, isCrystal && visual != null ? visual.Icon : null, CardPalette.ValueColour(definition.CashValue));
-            crystalValue.text = definition.CashValue.ToString();
-            crystalValue.color = CardPalette.ValueColour(definition.CashValue);
+            var isNote = look.DarkNote;
+            displayName.gameObject.SetActive(!isNote);
+            namePlate.SetActive(!isNote && hasArt);
+            body.gameObject.SetActive(!isNote);
+            categoryLabel.gameObject.SetActive(!isNote);
+            ShowDarkNote(definition, look, isNote && visual != null ? visual.Icon : null);
 
-            cashBadge.SetActive(definition.CashValue > 0);
+            cashBadge.SetActive(definition.CashValue > 0 && !isNote);
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
             cashValue.text = definition.CashValue.ToString();
 
@@ -94,8 +115,11 @@ namespace StarCartel.Presentation
             var sprite = visual != null ? visual.Icon : null;
             var onRibbon = look.Ribbon.Count > 0;
             ShowIcon(ribbonIcon, onRibbon ? sprite : null, look.IconColour);
-            ribbonBadge.SetActive(onRibbon && sprite != null);
-            ShowIcon(icon, onRibbon ? null : sprite, look.IconColour);
+            ribbonBadge.SetActive(onRibbon && sprite != null && !emblemOverArt);
+            taxEmblem.SetActive(emblemOverArt && sprite != null);
+            ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, look.IconColour);
+            // An illustration takes the place of the card's big icon; without one the card keeps today's icon.
+            ShowIcon(icon, onRibbon || hasArt ? null : sprite, look.IconColour);
             // The zoomed card gives its room to the full rule text, so its icons are smaller.
             var iconSize = look.LargeIcon ? (zoomed ? 50f : 84f) : (zoomed ? 40f : 64f);
             icon.GetComponent<LayoutElement>().preferredHeight = iconSize * scale;
@@ -106,6 +130,40 @@ namespace StarCartel.Presentation
             body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? 70f : 34f) * scale);
 
             ShowTaxTables(look.TaxTables);
+        }
+
+        private void ShowArt(CardArtKind art, Sprite first, Sprite second)
+        {
+            var show = art != CardArtKind.None;
+            artFirst.gameObject.SetActive(show);
+            artSecond.gameObject.SetActive(art == CardArtKind.Blend || art == CardArtKind.Split);
+            if (!show) return;
+            var firstPart = art == CardArtKind.Split ? CardArtPart.SplitLeft : CardArtPart.Full;
+            artFirst.Set(first, firstPart);
+            if (artSecond.gameObject.activeSelf)
+                artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight);
+        }
+
+        /// <summary>A Dark Note: dark face, patterned frame, glowing medallion and corner values, all in the value colour, no words.</summary>
+        private void ShowDarkNote(CardDefinition definition, CardFace look, Sprite gem)
+        {
+            noteFrame.gameObject.SetActive(look.DarkNote);
+            medallion.SetActive(look.DarkNote);
+            if (!look.DarkNote) return;
+
+            var colour = look.NoteColour;
+            noteFrame.color = colour;
+            // The rings of the medallion, from its glow to its ring, in the value colour at falling strength.
+            for (var i = 0; i < medallionRings.Length; i++)
+                medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? 0.16f : 1f);
+            ShowIcon(crystalEmblem, gem, colour);
+            crystalValue.text = definition.CashValue.ToString();
+            crystalValue.color = colour;
+            foreach (var corner in cornerValues)
+            {
+                corner.text = definition.CashValue.ToString();
+                corner.color = colour;
+            }
         }
 
         private void LateUpdate() => UpdateIconDetail();
@@ -125,7 +183,9 @@ namespace StarCartel.Presentation
             image.gameObject.SetActive(sprite != null);
         }
 
-        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false)
+        private static readonly Color[] NoColours = new Color[0];
+
+        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false, float alpha = 1f)
         {
             Clear(strip);
             strip.gameObject.SetActive(colours.Count > 0);
@@ -134,7 +194,7 @@ namespace StarCartel.Presentation
                 var band = new GameObject("Band", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 band.transform.SetParent(strip, false);
                 var image = band.GetComponent<Image>();
-                image.color = colour;
+                image.color = alpha < 1f ? CardPalette.WithAlpha(colour, colour.a * alpha) : colour;
                 image.raycastTarget = false;
                 band.GetComponent<LayoutElement>().flexibleWidth = 1f;
             }

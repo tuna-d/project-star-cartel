@@ -59,6 +59,22 @@ namespace StarCartel.Presentation
         FacetedCrystal,
     }
 
+    /// <summary>The kind of illustration a card family wants under its band.</summary>
+    public enum CardArtKind
+    {
+        /// <summary>No illustration: Dark Notes.</summary>
+        None,
+
+        /// <summary>One illustration, the card's own.</summary>
+        Single,
+
+        /// <summary>A Dual Planet: its two Star Systems' illustrations blended.</summary>
+        Blend,
+
+        /// <summary>A Regional Tax Levy: its two Star Systems' illustrations cut diagonally.</summary>
+        Split,
+    }
+
     /// <summary>Whether a Rogue Planet on a Table is still a wildcard, lies unassigned, or was captured.</summary>
     public enum RoguePlanetState
     {
@@ -122,6 +138,18 @@ namespace StarCartel.Presentation
         /// <summary>A thin frame inside the card's edge, on the full-colour cards.</summary>
         public bool InnerFrame { get; private set; }
 
+        /// <summary>The illustration the card family wants; <see cref="ResolveArt"/> says what is left of it when art is missing.</summary>
+        public CardArtKind Art { get; private set; }
+
+        /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its split art.</summary>
+        public bool TaxEmblemOverArt { get; private set; }
+
+        /// <summary>Money is a Dark Note: dark face, patterned frame and medallion in the value colour, numbers only.</summary>
+        public bool DarkNote { get; private set; }
+
+        /// <summary>The colour of a Dark Note's frame, medallion and numbers.</summary>
+        public Color NoteColour { get; private set; }
+
         /// <summary>The Star Systems whose Tax tables the card prints: a Planet's own, both of a Dual Planet's.</summary>
         public IReadOnlyList<StarSystemId> TaxTables { get; private set; }
 
@@ -149,8 +177,16 @@ namespace StarCartel.Presentation
                 LabelColour = CardPalette.TextMuted,
             };
 
+            face.Art = ArtOf(definition);
+            face.TaxEmblemOverArt = definition.Kind == CardKind.RegionalTaxLevy;
+
             switch (face.Layout)
             {
+                case CardLayout.Money:
+                    face.DarkNote = true;
+                    face.FaceColour = CardPalette.Background;
+                    face.NoteColour = CardPalette.ValueColour(definition.CashValue);
+                    break;
                 case CardLayout.Planet:
                     if (definition.Kind == CardKind.DualPlanet && placement.IsInPlanetGroup)
                         face.FrameColour = CardPalette.SystemColour(placement.System);
@@ -194,6 +230,28 @@ namespace StarCartel.Presentation
                     face.LabelColour = colour;
                     break;
             }
+        }
+
+        public static CardArtKind ArtOf(CardDefinition definition)
+        {
+            switch (definition.Kind)
+            {
+                case CardKind.Money: return CardArtKind.None;
+                case CardKind.DualPlanet: return CardArtKind.Blend;
+                case CardKind.RegionalTaxLevy: return CardArtKind.Split;
+                default: return CardArtKind.Single;
+            }
+        }
+
+        /// <summary>
+        /// The art a card can show when only some of its illustrations exist: Blend and Split need both, one alone is
+        /// shown as a single illustration, none leaves the card with today's icon.
+        /// </summary>
+        public static CardArtKind ResolveArt(CardArtKind wanted, bool hasFirst, bool hasSecond)
+        {
+            if (wanted == CardArtKind.None || !hasFirst) return CardArtKind.None;
+            if (wanted == CardArtKind.Single || !hasSecond) return CardArtKind.Single;
+            return wanted;
         }
 
         public static CardLayout LayoutOf(CardDefinition definition)
