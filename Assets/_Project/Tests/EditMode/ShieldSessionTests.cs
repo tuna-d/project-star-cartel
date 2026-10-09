@@ -46,7 +46,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
-            Assert.AreEqual("Player 1 played Bounty on you: 5 Cr", screen.PanelText);
+            Assert.AreEqual("Player 1 played Bounty on you: 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.PanelText);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
             Assert.IsEmpty(screen.ShieldPrompt.Chain);
@@ -126,7 +126,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(P1, screen.Viewer);
-            Assert.AreEqual("Player 1 played Bounty on you: 5 Cr", screen.PanelText);
+            Assert.AreEqual("Player 1 played Bounty on you: 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.PanelText);
             CollectionAssert.AreEqual(new[]
             {
                 "Player 2 raised shields: the Bounty is cancelled",
@@ -195,13 +195,13 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(game.ViewFor(P0).Hand.First(c => c.Definition == GalacticGala).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.AreEqual(P1, session.Screen.Viewer);
             session.ConfirmHandoff();
             session.PlaybackFinished();
-            Assert.AreEqual("Player 1 played Galactic Gala on you: 2 Cr", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Galactic Gala on you: 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.PanelText);
 
             // Player 2 has nothing to pay with, so the next target is asked at once.
             session.AcceptAction();
@@ -211,7 +211,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            Assert.AreEqual("Player 1 played Galactic Gala on you: 2 Cr", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Galactic Gala on you: 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.PanelText);
             Assert.IsEmpty(session.Screen.ShieldPrompt.Chain);
         }
 
@@ -270,7 +270,7 @@ namespace StarCartel.Tests
                 new[] { InHand(game, P0, DoubleTax).InstanceId }));
             var session = HotSeatSession.Start(game, openHands: true);
 
-            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.PanelText);
             Assert.AreEqual("The Regional Tax Levy takes effect unless you raise shields.", session.Screen.ShieldPrompt.Status);
             // Player 1 has no plays left to restore it.
             session.RaiseShields();
@@ -284,7 +284,7 @@ namespace StarCartel.Tests
             // The other opponent still faces the whole levy.
             Assert.AreEqual(P2, session.Screen.Viewer);
             Assert.AreEqual(6, Shield(session).Action.Amount);
-            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6 Cr", session.Screen.PanelText);
+            Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.PanelText);
         }
     }
 }

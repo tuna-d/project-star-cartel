@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -102,13 +103,13 @@ namespace StarCartel.Presentation
 
             cashBadge.SetActive(definition.CashValue > 0 && !isNote);
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
-            cashValue.text = definition.CashValue.ToString();
+            cashValue.text = Crystals.Format(definition.CashValue);
 
             displayName.text = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
             displayName.color = look.TextColour;
-            ruleText.text = zoomed
+            ruleText.text = Crystals.ToTmp(zoomed
                 ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
-                : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText);
+                : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
             ruleText.color = look.TextColour;
             // The small card's Tax tables say what its rule text would: where it goes and how many Planets complete it.
             ruleText.gameObject.SetActive(zoomed || look.TaxTables.Count == 0);
@@ -160,12 +161,18 @@ namespace StarCartel.Presentation
             for (var i = 0; i < medallionRings.Length; i++)
                 medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? MedallionGlowAlpha : 1f);
             ShowIcon(crystalEmblem, gem, colour);
-            crystalValue.text = definition.CashValue.ToString();
+            crystalValue.text = Crystals.Format(definition.CashValue);
             crystalValue.color = colour;
             foreach (var corner in cornerValues)
             {
-                corner.text = definition.CashValue.ToString();
+                corner.text = Crystals.Format(definition.CashValue);
                 corner.color = colour;
+                if (!corner.enableAutoSizing)
+                {
+                    corner.fontSizeMin = corner.fontSize * 0.6f;
+                    corner.fontSizeMax = corner.fontSize;
+                    corner.enableAutoSizing = true;
+                }
             }
         }
 

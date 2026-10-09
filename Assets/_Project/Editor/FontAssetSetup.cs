@@ -42,6 +42,7 @@ namespace StarCartel.EditorTools
         [MenuItem("Star Cartel/Font Asset'lerini Olustur")]
         public static void CreateAll()
         {
+            CutGemSetup.Create();
             var created = new Dictionary<string, TMP_FontAsset>();
 
             foreach (string name in SourceFonts)
@@ -60,6 +61,7 @@ namespace StarCartel.EditorTools
 
         private static bool AllAssetsExist()
         {
+            if (!File.Exists(CutGemSetup.AssetPath)) return false;
             foreach (string name in SourceFonts)
             {
                 if (!File.Exists(AssetPath(name))) return false;

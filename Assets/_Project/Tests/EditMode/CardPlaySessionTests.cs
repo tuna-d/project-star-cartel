@@ -47,7 +47,7 @@ namespace StarCartel.Tests
             for (var left = 2; left >= 0; left--)
             {
                 session.ClickCard(IdOf(session, Money3));
-                Choose(session, "Put in Vault (3 Cr)");
+                Choose(session, "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
                 session.PlaybackFinished();
 
                 Assert.AreEqual(left, session.Screen.View.PlaysLeft);
@@ -63,7 +63,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(IdOf(session, Money3), screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, screen.PlayOptions.Select(o => o.Label));
             Assert.IsTrue(screen.CanCancel);
             Assert.IsFalse(screen.CanConfirm);
         }
@@ -106,7 +106,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -116,7 +116,7 @@ namespace StarCartel.Tests
             var id = IdOf(session, Money3);
             session.SelectCard(id);
 
-            Choose(session, "Put in Vault (3 Cr)");
+            Choose(session, "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
 
             var screen = session.Screen;
             Assert.IsNull(screen.Rejection);
@@ -266,7 +266,7 @@ namespace StarCartel.Tests
             session.SelectCard(IdOf(session, Money3));
 
             Assert.AreEqual(IdOf(session, Money3), session.Screen.SelectedCard);
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -446,7 +446,7 @@ namespace StarCartel.Tests
         public void WildcardPlanets_CannotMoveWithNoPlaysLeft()
         {
             var session = SessionWhereP0Holds(PhoenixOrion, Money1, Money2);
-            foreach (var (card, option) in new[] { (PhoenixOrion, "Place in Orion"), (Money1, "Put in Vault (1 Cr)"), (Money2, "Put in Vault (2 Cr)") })
+            foreach (var (card, option) in new[] { (PhoenixOrion, "Place in Orion"), (Money1, "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)"), (Money2, "Put in Vault (2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)") })
             {
                 session.SelectCard(IdOf(session, card));
                 Choose(session, option);

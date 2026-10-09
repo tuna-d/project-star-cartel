@@ -51,7 +51,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Regional));
 
-            CollectionAssert.AreEqual(new[] { "Charge every opponent Tax", "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Charge every opponent Tax", "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -61,7 +61,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Universal));
 
-            CollectionAssert.AreEqual(new[] { "Charge a player Tax", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Charge a player Tax", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -72,7 +72,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Regional));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         // --- choosing the Star System and the player ---
@@ -101,7 +101,7 @@ namespace StarCartel.Tests
             session.SelectSystem(StarSystemId.Andromeda);
 
             var screen = session.Screen;
-            Assert.AreEqual("Charge every opponent 2 Cr (Andromeda Tax)", screen.Confirmation);
+            Assert.AreEqual("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Andromeda Tax)", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
             Assert.IsEmpty(screen.SelectableSystems);
         }
@@ -113,7 +113,7 @@ namespace StarCartel.Tests
 
             Play(session, Regional, "Charge every opponent Tax");
 
-            Assert.AreEqual("Charge every opponent 3 Cr (Draco Tax)", session.Screen.Confirmation);
+            Assert.AreEqual("Charge every opponent 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax)", session.Screen.Confirmation);
             Assert.IsEmpty(session.Screen.SelectableSystems);
         }
 
@@ -134,7 +134,7 @@ namespace StarCartel.Tests
 
             session.SelectPlayer(P2);
 
-            Assert.AreEqual("Charge Player 3 3 Cr (Draco Tax)", session.Screen.Confirmation);
+            Assert.AreEqual("Charge Player 3 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax)", session.Screen.Confirmation);
         }
 
         [Test]
@@ -145,7 +145,7 @@ namespace StarCartel.Tests
 
             session.SelectSystem(StarSystemId.Lyra);
 
-            Assert.AreEqual("Charge Player 2 1 Cr (Lyra Tax)", session.Screen.Confirmation);
+            Assert.AreEqual("Charge Player 2 1<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Lyra Tax)", session.Screen.Confirmation);
             Assert.IsEmpty(session.Screen.SelectablePlayers);
         }
 
@@ -208,12 +208,12 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             CollectionAssert.AreEqual(new[] { second }, screen.ChosenCards);
-            Assert.AreEqual("Charge every opponent 6 Cr (Draco Tax 3 Cr, doubled)", screen.Confirmation);
+            Assert.AreEqual("Charge every opponent 6<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, doubled)", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
 
             session.ClickCard(IdOf(session, DoubleTax));
 
-            Assert.AreEqual("Charge every opponent 12 Cr (Draco Tax 3 Cr, doubled twice)", session.Screen.Confirmation);
+            Assert.AreEqual("Charge every opponent 12<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, doubled twice)", session.Screen.Confirmation);
         }
 
         [Test]
@@ -227,7 +227,7 @@ namespace StarCartel.Tests
             session.ClickCard(doubleTax);
 
             Assert.IsEmpty(session.Screen.ChosenCards);
-            Assert.AreEqual("Charge every opponent 3 Cr (Draco Tax)", session.Screen.Confirmation);
+            Assert.AreEqual("Charge every opponent 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax)", session.Screen.Confirmation);
         }
 
         [Test]
@@ -303,7 +303,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
-            Assert.AreEqual("Pay Player 1 6 Cr (0 Cr chosen)", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 6<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", screen.PanelText);
         }
 
         [Test]
@@ -314,7 +314,7 @@ namespace StarCartel.Tests
             session.Confirm();
             session.PlaybackFinished();
             Assert.AreEqual(P1, session.Screen.Viewer);
-            Assert.AreEqual("Pay Player 1 3 Cr (0 Cr chosen)", session.Screen.PanelText);
+            Assert.AreEqual("Pay Player 1 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", session.Screen.PanelText);
 
             session.ClickCard(session.Screen.View.Vaults[P1].First(c => c.Definition == Money3).InstanceId);
             session.Confirm();
@@ -322,7 +322,7 @@ namespace StarCartel.Tests
 
             var screen = session.Screen;
             Assert.AreEqual(P2, screen.Viewer);
-            Assert.AreEqual("Pay Player 1 3 Cr (0 Cr chosen)", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", screen.PanelText);
             Assert.AreEqual(3, screen.View.VaultValue(P0));
         }
     }

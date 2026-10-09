@@ -14,7 +14,14 @@ namespace StarCartel.Interaction
         public static string Describe(Command command, PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];
-            string Card(int id) => CardIn(view, id) is Card card ? Notifications.CardName(card) : $"card {id}";
+            string Card(int id)
+            {
+                var card = CardIn(view, id);
+                if (card == null) return $"card {id}";
+                return card.Definition.Kind == CardKind.Money
+                    ? Crystals.FormatPlainText(card.Definition.CashValue, false)
+                    : Notifications.CardName(card);
+            }
             string Planet(int id) => CardIn(view, id) is Card card ? Notifications.PlanetName(card.Definition) : $"card {id}";
             string Owner(int id) => Name(OnTable(view, id).Owner);
 

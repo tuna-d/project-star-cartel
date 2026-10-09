@@ -39,7 +39,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, WarpJump));
 
-            CollectionAssert.AreEqual(new[] { "Draw 2 cards", "Put in Vault (1 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Draw 2 cards", "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -66,7 +66,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Bounty));
 
-            CollectionAssert.AreEqual(new[] { "Charge a player 5 Cr", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -74,7 +74,7 @@ namespace StarCartel.Tests
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);
 
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
 
             var screen = session.Screen;
             CollectionAssert.AreEquivalent(new[] { P1, P2 }, screen.SelectablePlayers);
@@ -91,12 +91,12 @@ namespace StarCartel.Tests
         public void ChoosingAPlayer_AsksToConfirmTheBounty()
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
 
             session.SelectPlayer(P2);
 
             var screen = session.Screen;
-            Assert.AreEqual("Charge Player 3 5 Cr", screen.Confirmation);
+            Assert.AreEqual("Charge Player 3 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
             Assert.IsEmpty(screen.SelectablePlayers);
         }
@@ -106,9 +106,9 @@ namespace StarCartel.Tests
         {
             var session = SessionWhereP0Holds(Bounty);
 
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
 
-            Assert.AreEqual("Charge Player 2 5 Cr", session.Screen.Confirmation);
+            Assert.AreEqual("Charge Player 2 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.Confirmation);
             Assert.IsEmpty(session.Screen.SelectablePlayers);
         }
 
@@ -116,7 +116,7 @@ namespace StarCartel.Tests
         public void ConfirmingABounty_PlaysItAgainstTheChosenPlayer()
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
             session.SelectPlayer(P2);
 
             session.Confirm();
@@ -139,7 +139,7 @@ namespace StarCartel.Tests
             session.SelectPlayer(P1);
             Assert.IsNull(session.Screen.Confirmation);
 
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
             session.SelectPlayer(P0);
             Assert.IsNull(session.Screen.Confirmation);
             Assert.IsNotEmpty(session.Screen.SelectablePlayers);
@@ -149,7 +149,7 @@ namespace StarCartel.Tests
         public void CancellingWhileChoosingAPlayer_PlaysNothing()
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
 
             session.Cancel();
 
@@ -167,7 +167,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, GalacticGala));
 
-            CollectionAssert.AreEqual(new[] { "Charge every opponent 2 Cr", "Put in Vault (2 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "Put in Vault (2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -175,7 +175,7 @@ namespace StarCartel.Tests
         {
             var session = ThreePlayerSessionWhereP0Holds(GalacticGala);
 
-            Play(session, GalacticGala, "Charge every opponent 2 Cr");
+            Play(session, GalacticGala, "Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
 
             var screen = session.Screen;
             Assert.IsNull(screen.Rejection);
@@ -188,13 +188,13 @@ namespace StarCartel.Tests
         public void TheTargetOfAnAction_SeesWhatWasPlayedOnThem_AndCanLetItThrough()
         {
             var session = BountyAgainstRaiseShields();
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
             session.Confirm();
             session.PlaybackFinished();
 
             var screen = session.Screen;
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
-            Assert.AreEqual("Player 1 played Bounty on you: 5 Cr", screen.PanelText);
+            Assert.AreEqual("Player 1 played Bounty on you: 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.PanelText);
             Assert.IsTrue(screen.CanAcceptAction);
             Assert.IsFalse(screen.CanEndTurn);
             Assert.IsEmpty(screen.SelectableCards);
@@ -204,7 +204,7 @@ namespace StarCartel.Tests
         public void AcceptAction_LetsTheActionTakeEffect()
         {
             var session = BountyAgainstRaiseShields();
-            Play(session, Bounty, "Charge a player 5 Cr");
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
             session.Confirm();
             session.PlaybackFinished();
 

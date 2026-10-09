@@ -404,7 +404,7 @@ namespace StarCartel.Interaction
         public int SystemSize => StarSystems.Get(Group.System).Size;
 
         /// <summary>Planets against the Star System's size and the current Tax, for the opponent panel.</summary>
-        public string Label => $"{PlanetCount}/{SystemSize} · {Tax} Cr";
+        public string Label => $"{PlanetCount}/{SystemSize} · {Crystals.Format(Tax)}";
 
         /// <summary>Its number among the Planet Groups of its Star System on the Table (see <see cref="NumberOf"/>), or null when it is the only one.</summary>
         public int? Number { get; }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using StarCartel.EditorTools;
 using UnityEditor;
@@ -15,6 +16,25 @@ namespace StarCartel.Tests
     /// <summary><see cref="CardFace"/>: how each card family is laid out and coloured, from its default colours.</summary>
     public class CardFaceTests
     {
+        [Test]
+        public void StoredCardRulesRenderCutGemsAndKeepTheirEditedWords()
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            var visual = ScriptableObject.CreateInstance<CardVisual>();
+            try
+            {
+                visual.Initialise(Bounty.Id);
+                visual.Edit("Wanted", "Someone pays 5 Cr.", "Choose anyone. They pay 5 Cr.");
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                card.Show(Bounty, visual);
+                Assert.AreEqual("Choose anyone. They pay 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.",
+                    card.transform.Find("Face/Body/Rule").GetComponent<TMP_Text>().text);
+                Assert.AreEqual("Choose anyone. They pay 5 Cr.", visual.FullRuleText);
+            }
+            finally { Object.DestroyImmediate(canvas); Object.DestroyImmediate(visual); }
+        }
+
         private static string Hex(Color colour) => "#" + ColorUtility.ToHtmlStringRGB(colour);
 
         private static CardFace Face(CardDefinition definition, CardPlacement placement = default) =>
@@ -234,7 +254,13 @@ namespace StarCartel.Tests
                     Assert.AreEqual("FacetedCrystal", image.sprite.name);
                     Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), image.color);
                     var value = card.transform.Find("Face/Medallion/Value").GetComponent<TMP_Text>();
-                    Assert.AreEqual(definition.CashValue.ToString(), value.text);
+                    Assert.AreEqual(Crystals.Format(definition.CashValue), value.text);
+                    foreach (var corner in card.GetComponentsInChildren<TMP_Text>().Where(text => text.name.StartsWith("Corner")))
+                    {
+                        Assert.AreEqual(Crystals.Format(definition.CashValue), corner.text);
+                        corner.ForceMeshUpdate(true, true);
+                        Assert.AreEqual(TMP_TextElementType.Sprite, corner.textInfo.characterInfo[corner.textInfo.characterCount - 1].elementType);
+                    }
                     Assert.AreEqual(image.color, value.color);
                     StringAssert.StartsWith("Orbitron", value.font.name);
                     Assert.IsFalse(card.transform.Find("CashBadge").gameObject.activeSelf, "the corner values replace the badge");
@@ -246,6 +272,7 @@ namespace StarCartel.Tests
                 card.Show(Andromeda, library.Find(Andromeda.Id));
                 Assert.IsFalse(card.transform.Find("Face/Medallion").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
+                Assert.AreEqual(Crystals.Format(Andromeda.CashValue), card.transform.Find("CashBadge/Value").GetComponent<TMP_Text>().text);
                 Assert.IsTrue(card.transform.Find("Face/Name").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("Face/Body").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("Face/Category").gameObject.activeSelf);

@@ -159,7 +159,7 @@ namespace StarCartel.Tests
         [Test]
         public void Crystals_AreWrittenNumberFirst()
         {
-            Assert.AreEqual("5 Cr", CardVisualDefaults.Crystals(5));
+            Assert.AreEqual("5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", CardVisualDefaults.Crystals(5));
         }
 
         [Test]
@@ -169,7 +169,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { 1, 2, 3 }, rows.Select(r => r.Count));
             CollectionAssert.AreEqual(new[] { "1 Planet", "2 Planets", "3 Planets" }, rows.Select(r => r.Planets));
-            CollectionAssert.AreEqual(new[] { "2 Cr", "4 Cr", "7 Cr" }, rows.Select(r => r.Tax));
+            CollectionAssert.AreEqual(new[] { "2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "7<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, rows.Select(r => r.Tax));
             CollectionAssert.AreEqual(new[] { false, false, true }, rows.Select(r => r.Complete));
         }
 
