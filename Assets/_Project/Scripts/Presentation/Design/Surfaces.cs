@@ -1,0 +1,194 @@
+using UnityEngine;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// The Holo Arcade surfaces, generated in code so no image assets are needed and the web build stays light: the table
+    /// backdrop with a layer of stars, the Star Cartel card back and the glass panel. Each is built once, in a few
+    /// thousand pixels, and cached.
+    /// </summary>
+    public static class Surfaces
+    {
+        private const int StarSize = 256;
+        private const int BackWidth = 150;
+        private const int BackHeight = 210;
+        private const int GlassSize = 96;
+        private const int GlassRadius = 32;
+
+        /// <summary>Pixels of the glass texture per canvas pixel of its corner: the sprite's pixels per unit is 100 times this.</summary>
+        private const float GlassDensity = 3.2f;
+
+        private static Sprite _table;
+        private static Texture2D _stars;
+        private static Sprite _cardBack;
+        private static Sprite _glass;
+
+        /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
+        public static Sprite Table => _table != null ? _table : _table = BuildTable();
+
+        /// <summary>A tile of stars on a transparent ground, set to repeat; drawn at two scales for depth.</summary>
+        public static Texture2D Stars => _stars != null ? _stars : _stars = BuildStars();
+
+        /// <summary>The back of every card: a lattice, a double rim and an orbit emblem in the accent colour.</summary>
+        public static Sprite CardBack => _cardBack != null ? _cardBack : _cardBack = BuildCardBack();
+
+        /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
+        public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
+
+        private static Texture2D NewTexture(int width, int height, TextureWrapMode wrap, Color32[] pixels)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = wrap,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            return texture;
+        }
+
+        /// <summary>Distance inside (negative) or outside (positive) a rounded rectangle, in pixels, at the pixel's centre.</summary>
+        private static float RoundedBox(int x, int y, int width, int height, float radius)
+        {
+            var px = Mathf.Abs(x + 0.5f - width / 2f) - (width / 2f - radius);
+            var py = Mathf.Abs(y + 0.5f - height / 2f) - (height / 2f - radius);
+            var outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude;
+            return outside + Mathf.Min(Mathf.Max(px, py), 0f) - radius;
+        }
+
+        private static float Coverage(float distance) => Mathf.Clamp01(0.5f - distance);
+
+        private static Color Over(Color under, Color over, float alpha) => Color.Lerp(under, over, Mathf.Clamp01(alpha));
+
+        private static Sprite BuildTable()
+        {
+            const int w = 160, h = 90;
+            var pixels = new Color32[w * h];
+            var edge = CardPalette.Hex("#04060D");
+            var middle = CardPalette.Hex("#142142");
+            var teal = CardPalette.Accent;
+            var violet = CardPalette.Hex("#6C3BFF");
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var u = (x + 0.5f) / w;
+                var v = (y + 0.5f) / h;
+                var dx = (u - 0.5f) * 1.2f;
+                var dy = (v - 0.55f) * 1.5f;
+                var glow = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Sqrt(dx * dx + dy * dy) * 1.35f);
+                var colour = Color.Lerp(edge, middle, glow);
+                colour = Color.Lerp(colour, teal, 0.07f * Haze(u, v, 0.22f, 0.7f, 0.32f));
+                colour = Color.Lerp(colour, violet, 0.09f * Haze(u, v, 0.8f, 0.28f, 0.3f));
+                colour.a = 1f;
+                pixels[y * w + x] = colour;
+            }
+            var texture = NewTexture(w, h, TextureWrapMode.Clamp, pixels);
+            return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static float Haze(float u, float v, float cx, float cy, float radius)
+        {
+            var d = new Vector2((u - cx) * 16f / 9f, v - cy).magnitude / radius;
+            return 1f - Mathf.SmoothStep(0f, 1f, d);
+        }
+
+        private static Texture2D BuildStars()
+        {
+            var pixels = new Color32[StarSize * StarSize];
+            var random = new System.Random(2626);
+            var tints = new[] { Color.white, CardPalette.Text, CardPalette.Accent, CardPalette.Hex("#9FB4FF") };
+            for (var i = 0; i < 70; i++)
+            {
+                var x = random.Next(StarSize);
+                var y = random.Next(StarSize);
+                var strength = 0.25f + 0.75f * (float)random.NextDouble() * (float)random.NextDouble();
+                var tint = tints[random.Next(tints.Length)];
+                Plot(pixels, x, y, tint, strength);
+                if (strength > 0.4f)
+                {
+                    Plot(pixels, x + 1, y, tint, strength * 0.4f);
+                    Plot(pixels, x - 1, y, tint, strength * 0.4f);
+                    Plot(pixels, x, y + 1, tint, strength * 0.4f);
+                    Plot(pixels, x, y - 1, tint, strength * 0.4f);
+                }
+            }
+            return NewTexture(StarSize, StarSize, TextureWrapMode.Repeat, pixels);
+        }
+
+        private static void Plot(Color32[] pixels, int x, int y, Color tint, float alpha)
+        {
+            x = (x % StarSize + StarSize) % StarSize;
+            y = (y % StarSize + StarSize) % StarSize;
+            var existing = pixels[y * StarSize + x].a / 255f;
+            var a = Mathf.Max(existing, alpha);
+            pixels[y * StarSize + x] = new Color32((byte)(tint.r * 255f), (byte)(tint.g * 255f), (byte)(tint.b * 255f), (byte)(a * 255f));
+        }
+
+        private static Sprite BuildCardBack()
+        {
+            const int w = BackWidth, h = BackHeight;
+            var pixels = new Color32[w * h];
+            var accent = CardPalette.Accent;
+            var top = CardPalette.Hex("#1D2A52");
+            var bottom = CardPalette.Hex("#0C1228");
+            const float radius = 12f;
+            var centre = new Vector2(w / 2f, h / 2f);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var d = RoundedBox(x, y, w, h, radius);
+                var cover = Coverage(d);
+                if (cover <= 0f) continue;
+
+                var t = x / (float)w * 0.35f + y / (float)h * 0.65f;
+                var colour = Color.Lerp(bottom, top, t);
+
+                // A diamond lattice.
+                var lattice = Mathf.Min(Mathf.Abs(Mathf.Repeat(x + y, 20f) - 10f), Mathf.Abs(Mathf.Repeat(x - y, 20f) - 10f));
+                colour = Over(colour, accent, 0.10f * Mathf.Clamp01(1.4f - lattice));
+
+                // The emblem: an orbit with a four-pointed star at its heart.
+                var p = new Vector2(x + 0.5f, y + 0.5f) - centre;
+                colour = Over(colour, accent, 0.85f * Mathf.Clamp01(1.5f - Mathf.Abs(p.magnitude - 34f)));
+                colour = Over(colour, accent, 0.35f * Mathf.Clamp01(1.2f - Mathf.Abs(p.magnitude - 42f)));
+                var star = Mathf.Sqrt(Mathf.Abs(p.x) / 20f) + Mathf.Sqrt(Mathf.Abs(p.y) / 20f);
+                colour = Over(colour, accent, 0.30f * (1f - Mathf.SmoothStep(0.85f, 1.05f, star)));
+                colour = Over(colour, Color.white, Mathf.Clamp01(4f - (p - new Vector2(24f, 24f)).magnitude));
+
+                // The double rim.
+                colour = Over(colour, accent, 0.95f * Mathf.Clamp01(1.5f - Mathf.Abs(d + 2f)));
+                colour = Over(colour, accent, 0.40f * Mathf.Clamp01(1.2f - Mathf.Abs(d + 8f)));
+
+                colour.a = cover;
+                pixels[y * w + x] = colour;
+            }
+            var texture = NewTexture(w, h, TextureWrapMode.Clamp, pixels);
+            return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildGlass()
+        {
+            const int s = GlassSize;
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                var d = RoundedBox(x, y, s, s, GlassRadius);
+                var cover = Coverage(d);
+                if (cover <= 0f) continue;
+                var depth = -d;
+                var rim = Mathf.Clamp01(1f - Mathf.Abs(depth - 2f) / 2f);
+                var edgeGlow = 1f - Mathf.SmoothStep(2f, 12f, depth);
+                var lift = Mathf.Max(rim, edgeGlow * 0.5f);
+                var brightness = Mathf.Lerp(0.9f, 1f, lift);
+                var alpha = Mathf.Lerp(0.9f, 1f, Mathf.Max(rim, edgeGlow * 0.6f)) * cover;
+                var b = (byte)(brightness * 255f);
+                pixels[y * s + x] = new Color32(b, b, b, (byte)(alpha * 255f));
+            }
+            var texture = NewTexture(s, s, TextureWrapMode.Clamp, pixels);
+            return Sprite.Create(texture, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f * GlassDensity, 0,
+                SpriteMeshType.FullRect, new Vector4(GlassRadius, GlassRadius, GlassRadius, GlassRadius));
+        }
+    }
+}

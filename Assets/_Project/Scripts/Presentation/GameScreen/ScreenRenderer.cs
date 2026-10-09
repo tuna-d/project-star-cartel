@@ -1109,9 +1109,11 @@ namespace StarCartel.Presentation
         /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
         public RectTransform CreateCardBack(Transform parent)
         {
-            var back = Ui.Panel("Card back", parent, Tokens.Colors.SurfaceRaised, roundedSprite);
-            Highlight(back.gameObject, 4f, Tokens.Colors.Accent);
-            var mark = Ui.Text("Mark", back.transform, headingFont, 44f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SC");
+            var back = Ui.Panel("Card back", parent, Color.white);
+            back.sprite = Surfaces.CardBack;
+            back.preserveAspect = true;
+            Highlight(back.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
+            var mark = Ui.Text("Mark", back.transform, headingFont, 30f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SC");
             Ui.Stretch(mark.rectTransform);
             return Centred(back.rectTransform);
         }
