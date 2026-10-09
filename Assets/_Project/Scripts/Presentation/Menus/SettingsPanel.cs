@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, and where the platform allows it
+    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, and where the platform allows it
     /// the display mode and resolution. Each change is saved at once, and a display change applied to the window. Built
     /// in code over a dimmed backdrop that keeps clicks from what lies behind; the screen that opens it builds it again
     /// when the window is resized.
@@ -47,7 +47,7 @@ namespace StarCartel.Presentation
             Ui.Backdrop(parent);
 
             var settings = _settings;
-            var rows = 2 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
+            var rows = 4 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + 60f + rows * (RowHeight + RowGap) + RowGap + 64f + Padding;
             var area = _style.CentredPanel("Settings", parent, PanelWidth, height);
 
@@ -59,6 +59,8 @@ namespace StarCartel.Presentation
                 settings.AISpeed, speed => settings.AISpeed = speed);
             Choices(area, ref top, "AUTO END TURN", new[] { (true, "ON"), (false, "OFF") }, settings.AutoEndTurn,
                 on => settings.AutoEndTurn = on);
+            Volume(area, ref top, "MUSIC VOLUME", settings.MusicVolume, percent => settings.MusicVolume = percent);
+            Volume(area, ref top, "SOUND VOLUME", settings.SoundVolume, percent => settings.SoundVolume = percent);
             if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
@@ -84,6 +86,40 @@ namespace StarCartel.Presentation
                 Ui.Place((RectTransform)button.transform, Padding + LabelWidth + i * (width + Gap), top, width, RowHeight);
             }
             top += RowHeight + RowGap;
+        }
+
+        /// <summary>
+        /// A slider from 0 to 100 percent with its value beside it. Moving it changes the level at once and shows the new
+        /// percentage; the screen is not built again, which would drop the slider mid-drag, and the setting is saved
+        /// when the pointer is released.
+        /// </summary>
+        private void Volume(RectTransform area, ref float top, string label, int percent, Action<int> set)
+        {
+            Label(area, label, top);
+            var left = Padding + LabelWidth;
+            var valueWidth = 90f;
+            var shown = Ui.Text("Value", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Right, percent + "%");
+            Ui.Place(shown.rectTransform, PanelWidth - Padding - valueWidth, top, valueWidth, RowHeight);
+
+            var slider = _style.Slider(area, 0f, 100f, percent, value =>
+            {
+                var whole = Mathf.RoundToInt(value);
+                set(whole);
+                shown.text = whole + "%";
+                AudioService.Instance?.ApplyVolumes();
+            });
+            slider.wholeNumbers = true;
+            slider.gameObject.AddComponent<SaveOnRelease>();
+            Ui.Place((RectTransform)slider.transform, left, top, PanelWidth - Padding - valueWidth - Gap - left, RowHeight);
+            top += RowHeight + RowGap;
+        }
+
+        /// <summary>Saves the settings when the pointer lets go of the control it is on, or the control goes away after a keyboard change.</summary>
+        private sealed class SaveOnRelease : MonoBehaviour, UnityEngine.EventSystems.IPointerUpHandler
+        {
+            public void OnPointerUp(UnityEngine.EventSystems.PointerEventData eventData) => GameLaunch.SaveSettings();
+
+            private void OnDisable() => GameLaunch.SaveSettings();
         }
 
         /// <summary>The resolution showing, between buttons stepping to the previous and next one the screen supports.</summary>
