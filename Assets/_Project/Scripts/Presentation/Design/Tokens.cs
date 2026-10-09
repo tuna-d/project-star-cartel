@@ -95,6 +95,17 @@ namespace StarCartel.Presentation
             public const float PressDuration = 0.06f;
             public const float ReleaseDuration = 0.14f;
             public const float FadeDuration = 0.1f;
+
+            /// <summary>Half a scene change: the screen fades to the background colour in this time, and the next scene fades in over the same.</summary>
+            public const float SceneFadeDuration = 0.25f;
+
+            /// <summary>A panel (Settings, How to Play, Pause) opens: it fades in while growing from <see cref="PanelScaleFrom"/> to full size.</summary>
+            public const float PanelOpenDuration = 0.16f;
+
+            /// <summary>A panel closes: it fades out while shrinking back to <see cref="PanelScaleFrom"/>.</summary>
+            public const float PanelCloseDuration = 0.12f;
+
+            public const float PanelScaleFrom = 0.96f;
         }
 
         /// <summary>The colour states of a selectable made of one coloured graphic (a toggle's box, a slider's handle).</summary>

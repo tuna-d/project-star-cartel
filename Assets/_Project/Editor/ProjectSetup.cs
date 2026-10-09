@@ -20,6 +20,9 @@ namespace StarCartel.EditorTools
         private const string OldScenePath = "Assets/Scenes/SampleScene.unity";
         private const string GameScenePath = "Assets/_Project/Scenes/Game.unity";
 
+        /// <summary>Turns off Unity's own splash screen on every platform: the game opens on its own Splash scene instead.</summary>
+        public static void HideUnitySplash() => PlayerSettings.SplashScreen.show = false;
+
         [MenuItem("Star Cartel/Proje Ayarlarini Uygula")]
         public static void Apply()
         {
@@ -56,6 +59,7 @@ namespace StarCartel.EditorTools
 
             UiSceneSetup.UpdateBuildScenes();
             BrandAssets.ApplyAppIcons();
+            HideUnitySplash();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Star Cartel] Proje ayarlari uygulandi: " + ProductName + " / " + AndroidPackageName +

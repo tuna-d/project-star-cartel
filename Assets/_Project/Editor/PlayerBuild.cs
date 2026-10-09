@@ -59,6 +59,8 @@ namespace StarCartel.EditorTools
         {
             GameSceneBuilder.Build();
             MainMenuSceneBuilder.Build();
+            SplashSceneBuilder.Build();
+            ProjectSetup.HideUnitySplash();
             PlayerSettings.bundleVersion = ReleaseVersion.Current;
             applyPlayerSettings();
             AssetDatabase.SaveAssets();
