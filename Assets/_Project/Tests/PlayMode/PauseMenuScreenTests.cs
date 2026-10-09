@@ -299,6 +299,76 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator PausingDuringTheDeal_FreezesCardFlights_AndResumingContinuesThem()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            Assert.IsTrue(playback.IsPlaying);
+            yield return Tap(_keyboard.pKey);
+            var flights = playback.transform.Find("Flights").GetComponentsInChildren<CardView>()
+                .Where(card => card.isActiveAndEnabled).Select(card => card.transform).ToArray();
+            Assert.IsNotEmpty(flights, "Pause catches the initial deal in flight.");
+            var positions = flights.Select(card => card.position).ToArray();
+            var scales = flights.Select(card => card.localScale).ToArray();
+            var alphas = flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(playback.IsPlaying);
+            CollectionAssert.AreEqual(positions, flights.Select(card => card.position).ToArray());
+            CollectionAssert.AreEqual(scales, flights.Select(card => card.localScale).ToArray());
+            CollectionAssert.AreEqual(alphas, flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray());
+            yield return Tap(_keyboard.pKey);
+            yield return FinishPlayback();
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>(), "Every flight is removed after landing.");
+        }
+
+        [UnityTest]
+        public IEnumerator SpeedingUpDuringTheDeal_CompletesTheSamePlaybackSooner()
+        {
+            var durations = new float[2];
+            for (var run = 0; run < durations.Length; run++)
+            {
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return Open(GameLaunch.GameScene);
+                var playback = Object.FindFirstObjectByType<EventPlayer>();
+                Assert.IsTrue(playback.IsPlaying);
+                var started = Time.realtimeSinceStartup;
+                yield return new WaitForSecondsRealtime(0.1f);
+                if (run == 1) playback.SetSpeed(PlaybackSpeed.Fast);
+                while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f) yield return null;
+                Assert.IsFalse(playback.IsPlaying, "The deal completes without being skipped.");
+                durations[run] = Time.realtimeSinceStartup - started;
+                Assert.AreEqual(7, Object.FindFirstObjectByType<ScreenRenderer>()
+                    .HandOf(new StarCartel.GameCore.PlayerId(0)).GetComponentsInChildren<CardView>().Length);
+            }
+            Assert.Less(durations[1], durations[0] * 0.6f, "Fast changes the running animation and subsequent events.");
+        }
+
+        [UnityTest]
+        public IEnumerator SkippingDuringTheDeal_RevealsTheHand_AndLeavesNoMotionRunning()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            Assert.IsTrue(playback.IsPlaying);
+            playback.SetSpeed(PlaybackSpeed.Fast);
+            yield return null;
+            playback.SetSpeed(PlaybackSpeed.Skip);
+            yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var hand = renderer.HandOf(new StarCartel.GameCore.PlayerId(0));
+            var cards = hand.GetComponentsInChildren<CardView>();
+            Assert.AreEqual(7, cards.Length, "The Starting Player has the five dealt cards and two drawn cards.");
+            Assert.IsTrue(cards.All(card => card.GetComponent<CanvasGroup>() == null
+                || card.GetComponent<CanvasGroup>().alpha == 1f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
+            Assert.AreEqual(Vector3.one, renderer.TurnText.localScale);
+        }
+
+        [UnityTest]
         public IEnumerator ThePauseButton_OpensTheMenu_AndMainMenuAsksForConfirmation()
         {
             yield return Open(GameLaunch.GameScene);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using PrimeTween;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
@@ -160,7 +161,7 @@ namespace StarCartel.Presentation
         public event Action MainMenuChosen;
 
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
-        private Coroutine _handSlide;
+        private Sequence _handSlide;
 
         /// <summary>A landing slot opens quickly, independently of game event playback.</summary>
         private const float HandSlideDuration = 0.12f;
@@ -989,8 +990,7 @@ namespace StarCartel.Presentation
 
         private void StopHandSlide()
         {
-            if (_handSlide != null) StopCoroutine(_handSlide);
-            _handSlide = null;
+            _handSlide.Stop();
         }
 
         private void OnDisable() => StopHandSlide();
@@ -999,19 +999,17 @@ namespace StarCartel.Presentation
         private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to)
         {
             StopHandSlide();
-            var starts = cards.Select(card => card.anchoredPosition).ToArray();
-            _handSlide = StartCoroutine(Tween.Run(HandSlideDuration, new PlaybackClock(), progress =>
+            _handSlide = Sequence.Create();
+            for (var i = 0; i < cards.Length; i++)
             {
-                for (var i = 0; i < cards.Length; i++)
-                {
-                    if (i == from || cards[i] == null) continue;
-                    var slot = i;
-                    if (from < to && i > from && i <= to) slot--;
-                    else if (to < from && i >= to && i < from) slot++;
-                    var target = new Vector2(positions[slot].x, positions[i].y);
-                    cards[i].anchoredPosition = Vector2.LerpUnclamped(starts[i], target, progress);
-                }
-            }));
+                if (i == from || cards[i] == null) continue;
+                var slot = i;
+                if (from < to && i > from && i <= to) slot--;
+                else if (to < from && i >= to && i < from) slot++;
+                var target = new Vector2(positions[slot].x, positions[i].y);
+                _handSlide.Insert(0f, Tween.UIAnchoredPosition(cards[i], cards[i].anchoredPosition,
+                    target, HandSlideDuration, Ease.OutCubic));
+            }
         }
 
         /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using PrimeTween;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -20,6 +21,8 @@ namespace StarCartel.Presentation
     {
         /// <summary>How much faster <see cref="PlaybackSpeed.Fast"/> plays.</summary>
         private const float FastSpeed = 4f;
+
+        private const float MoveDuration = 0.3f;
 
         /// <summary>The least time an event holds the screen, so its line can be read.</summary>
         private const float MinimumEventTime = 0.45f;
@@ -53,7 +56,8 @@ namespace StarCartel.Presentation
         [Tooltip("Where the copies of flying cards are drawn: over the table, under the zoomed card.")]
         [SerializeField] private RectTransform flightLayer;
 
-        private readonly PlaybackClock _clock = new PlaybackClock();
+        private float _speed = 1f;
+        private Sequence _animation;
         private readonly Dictionary<int, CanvasGroup> _hidden = new Dictionary<int, CanvasGroup>();
 
         private PlayerId _viewer;
@@ -66,6 +70,14 @@ namespace StarCartel.Presentation
         private Action _finished;
 
         public bool IsPlaying => _finished != null;
+
+        private void OnDisable()
+        {
+            _animation.Stop();
+            if (_playing != null) StopCoroutine(_playing);
+            _playing = null;
+            _finished = null;
+        }
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
         /// <param name="speedUpKey">The key that speeds playback up, named in the Move Log's header while events play.</param>
@@ -80,7 +92,6 @@ namespace StarCartel.Presentation
             _events = screen.EventsToPlay;
             _next = 0;
             _finished = finished;
-            _clock.Skipping = false;
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -92,7 +103,8 @@ namespace StarCartel.Presentation
         /// <summary>Plays the rest faster, or skips straight to the end.</summary>
         public void SetSpeed(PlaybackSpeed speed)
         {
-            _clock.Speed = speed == PlaybackSpeed.Fast ? FastSpeed : 1f;
+            _speed = speed == PlaybackSpeed.Fast ? FastSpeed : 1f;
+            if (_animation.isAlive) _animation.timeScale = _speed;
             if (speed == PlaybackSpeed.Skip && IsPlaying) Finish();
         }
 
@@ -103,7 +115,11 @@ namespace StarCartel.Presentation
                 var gameEvent = _events[_next++];
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
-                yield return Tween.Together(Animate(gameEvent), Tween.Wait(MinimumEventTime, _clock));
+                _animation = Sequence.Create().ChainDelay(MinimumEventTime);
+                var motion = Animate(gameEvent);
+                if (motion.isAlive) _animation.Insert(0f, motion);
+                _animation.timeScale = _speed;
+                yield return _animation.ToYieldInstruction();
             }
             _playing = null;
             Finish();
@@ -117,7 +133,7 @@ namespace StarCartel.Presentation
         {
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
-            _clock.Skipping = true;
+            _animation.Stop();
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
@@ -130,7 +146,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The animation of one event; events without one only hold the screen for their Move Log line.</summary>
-        private IEnumerator Animate(GameEvent gameEvent)
+        private Sequence Animate(GameEvent gameEvent)
         {
             switch (gameEvent)
             {
@@ -160,9 +176,9 @@ namespace StarCartel.Presentation
                 case PlanetStolen stolen:
                     return Fly(stolen.Card, screenRenderer.TableOf(stolen.Victim), screenRenderer.TableOf(stolen.Player));
                 case PlanetsSwapped swapped:
-                    return Tween.Together(
-                        Fly(swapped.Taken, screenRenderer.TableOf(swapped.Opponent), screenRenderer.TableOf(swapped.Player)),
-                        Fly(swapped.Given, screenRenderer.TableOf(swapped.Player), screenRenderer.TableOf(swapped.Opponent)));
+                    return Sequence.Create()
+                        .Insert(0f, Fly(swapped.Taken, screenRenderer.TableOf(swapped.Opponent), screenRenderer.TableOf(swapped.Player)))
+                        .Insert(0f, Fly(swapped.Given, screenRenderer.TableOf(swapped.Player), screenRenderer.TableOf(swapped.Opponent)));
                 case SystemInvaded invaded:
                     return Staggered(CardsOf(invaded.Group),
                         card => Fly(card, screenRenderer.TableOf(invaded.Victim), screenRenderer.TableOf(invaded.Player)));
@@ -175,15 +191,21 @@ namespace StarCartel.Presentation
                     return Staggered(discarded.Cards,
                         card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.DiscardPile));
                 case TurnStarted _:
-                    return Tween.Scale(screenRenderer.TurnText, TurnPulseScale, 1f, Tween.MoveDuration, _clock);
+                    return Sequence.Create(Tween.Scale(screenRenderer.TurnText,
+                        new Vector3(TurnPulseScale, TurnPulseScale, 1f), Vector3.one, MoveDuration, Ease.OutCubic));
                 default:
-                    return null;
+                    return default;
             }
         }
 
         /// <summary>The flight of each of <paramref name="cards"/>, each setting off a little after the one before.</summary>
-        private IEnumerator Staggered(IEnumerable<Card> cards, Func<Card, IEnumerator> flight) =>
-            Tween.Together(cards.Select((card, i) => Tween.Sequence(Tween.Wait(i * Stagger, _clock), flight(card))));
+        private Sequence Staggered(IEnumerable<Card> cards, Func<Card, Sequence> flight)
+        {
+            var sequence = Sequence.Create();
+            var index = 0;
+            foreach (var card in cards) sequence.Insert(index++ * Stagger, flight(card));
+            return sequence;
+        }
 
         /// <summary>Where a card paid by <paramref name="payer"/> leaves from: their Table for a Planet, their Vault otherwise.</summary>
         private RectTransform PaidFrom(PlayerId payer, Card card) =>
@@ -194,20 +216,21 @@ namespace StarCartel.Presentation
             card.Definition.IsPlanet ? screenRenderer.TableOf(creditor) : screenRenderer.VaultOf(creditor);
 
         /// <summary>Cards flying from the draw pile into <paramref name="player"/>'s hand; card backs when the viewer may not see them.</summary>
-        private IEnumerator DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
+        private Sequence DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
         {
             var from = screenRenderer.DrawPile;
             var to = screenRenderer.HandOf(player);
-            return Tween.Together(Enumerable.Range(0, count).Select(i => Tween.Sequence(
-                Tween.Wait(i * Stagger, _clock),
-                cards != null ? Fly(cards[i], from, to) : FlyBack(from, to))));
+            var sequence = Sequence.Create();
+            for (var i = 0; i < count; i++)
+                sequence.Insert(i * Stagger, cards != null ? Fly(cards[i], from, to) : FlyBack(from, to));
+            return sequence;
         }
 
         /// <summary>
         /// <paramref name="card"/> flying from <paramref name="player"/>'s hand to <paramref name="to"/> as they play it;
         /// an AI Player's stays there highlighted for a while before it settles in or fades away.
         /// </summary>
-        private IEnumerator Played(PlayerId player, Card card, RectTransform to) =>
+        private Sequence Played(PlayerId player, Card card, RectTransform to) =>
             Fly(card, screenRenderer.HandOf(player), to, _screen.DifficultyOf(player) != null ? _aiPlayHold : 0f);
 
         /// <summary>
@@ -215,10 +238,9 @@ namespace StarCartel.Presentation
         /// in <paramref name="to"/>, which then shows; otherwise into <paramref name="to"/>'s middle, shrinking away.
         /// With a <paramref name="hold"/> it stays there highlighted for that many seconds of playback first.
         /// </summary>
-        private IEnumerator Fly(Card card, RectTransform from, RectTransform to, float hold = 0f)
+        private Sequence Fly(Card card, RectTransform from, RectTransform to, float hold = 0f)
         {
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
-            ghost.gameObject.SetActive(false);
             var landing = Target(card, to);
             var discardHold = hold > 0f && to == screenRenderer.DiscardPile;
             float? settledScale = discardHold && !landing.Fades ? landing.Scale : (float?)null;
@@ -227,10 +249,9 @@ namespace StarCartel.Presentation
             return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold, settledScale);
         }
 
-        private IEnumerator FlyBack(RectTransform from, RectTransform to)
+        private Sequence FlyBack(RectTransform from, RectTransform to)
         {
             var back = screenRenderer.CreateCardBack(flightLayer);
-            back.gameObject.SetActive(false);
             return Flight(back, from, Landing.Away(Centre(to)), null);
         }
 
@@ -240,42 +261,58 @@ namespace StarCartel.Presentation
         /// <paramref name="hold"/> it stays there highlighted for that many seconds of playback first, and only then
         /// fades away or settles in.
         /// </summary>
-        private IEnumerator Flight(RectTransform ghost, RectTransform from, Landing to, Action landed, float hold = 0f,
+        private Sequence Flight(RectTransform ghost, RectTransform from, Landing to, Action landed, float hold = 0f,
             float? settledScale = null)
         {
             var start = Centre(from);
             var startScale = from == screenRenderer.HandOf(_viewer) ? 1f : SmallScale;
-            ghost.gameObject.SetActive(true);
             ghost.position = start;
+            ghost.localScale = new Vector3(startScale, startScale, 1f);
             var group = ghost.GetComponent<CanvasGroup>();
-            yield return Tween.Together(
-                Tween.Move(ghost, start, to.Position, Tween.MoveDuration, _clock),
-                Tween.Scale(ghost, startScale, to.Scale, Tween.MoveDuration, _clock),
-                to.Fades && hold <= 0f ? Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock) : null);
+            var sequence = Sequence.Create()
+                .ChainCallback(() => ghost.gameObject.SetActive(true))
+                .Group(Tween.Position(ghost, start, to.Position, MoveDuration, Ease.OutCubic))
+                .Group(Tween.Scale(ghost, new Vector3(startScale, startScale, 1f),
+                    new Vector3(to.Scale, to.Scale, 1f), MoveDuration, Ease.OutCubic));
+            if (to.Fades && hold <= 0f)
+                sequence.Group(Tween.Alpha(group, 1f, 0f, MoveDuration, Ease.OutCubic));
             if (hold > 0f)
             {
-                screenRenderer.HighlightPlayed(ghost.gameObject, to.Scale);
-                yield return Tween.Wait(hold, _clock);
-                if (to.Fades) yield return Tween.Fade(group, 1f, 0f, Tween.MoveDuration, _clock);
+                sequence.ChainCallback(() => screenRenderer.HighlightPlayed(ghost.gameObject, to.Scale))
+                    .ChainDelay(hold);
+                if (to.Fades) sequence.Chain(Tween.Alpha(group, 1f, 0f, MoveDuration, Ease.OutCubic));
                 else if (settledScale != null)
-                    yield return Tween.Scale(ghost, to.Scale, settledScale.Value, Tween.MoveDuration, _clock);
+                    sequence.Chain(Tween.Scale(ghost, new Vector3(to.Scale, to.Scale, 1f),
+                        new Vector3(settledScale.Value, settledScale.Value, 1f), MoveDuration, Ease.OutCubic));
             }
-            landed?.Invoke();
-            Destroy(ghost.gameObject);
+            sequence.ChainCallback(() =>
+            {
+                landed?.Invoke();
+                Destroy(ghost.gameObject);
+            });
+            ghost.gameObject.SetActive(false);
+            return sequence;
         }
 
         /// <summary>A card already in its place growing into view there.</summary>
-        private IEnumerator Pop(Card card, RectTransform area)
+        private Sequence Pop(Card card, RectTransform area)
         {
             var landing = Target(card, area);
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             ghost.position = landing.Position;
             var group = ghost.GetComponent<CanvasGroup>();
-            yield return Tween.Together(
-                Tween.Scale(ghost, landing.Scale * PopScale, landing.Scale, Tween.MoveDuration, _clock),
-                Tween.Fade(group, 0f, 1f, Tween.MoveDuration, _clock));
-            Reveal(card.InstanceId);
-            Destroy(ghost.gameObject);
+            var sequence = Sequence.Create()
+                .ChainCallback(() => ghost.gameObject.SetActive(true))
+                .Group(Tween.Scale(ghost, new Vector3(landing.Scale * PopScale, landing.Scale * PopScale, 1f),
+                    new Vector3(landing.Scale, landing.Scale, 1f), MoveDuration, Ease.OutCubic))
+                .Group(Tween.Alpha(group, 0f, 1f, MoveDuration, Ease.OutCubic))
+                .ChainCallback(() =>
+                {
+                    Reveal(card.InstanceId);
+                    Destroy(ghost.gameObject);
+                });
+            ghost.gameObject.SetActive(false);
+            return sequence;
         }
 
         /// <summary>Where a card flying into <paramref name="area"/> lands: onto its drawn copy, or shrinking away into the area's middle.</summary>
