@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 876 140" width="876" height="140">
+  <title>Star Cartel wordmark</title>
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="120"><stop offset="0" stop-color="#8DF7E3"/><stop offset="1" stop-color="#2FE6C4"/></linearGradient>
+    <style>.l path{fill:none;stroke:url(#g);stroke-width:14;stroke-linejoin:miter;stroke-linecap:butt} .l .star{fill:#EEF1FB;stroke:none}</style>
+  </defs>
+  <g class="l"><g transform="translate(20 20)"><path d="M57 7H19L7 19V38L19 50H45L57 62V81L45 93H7"/></g><g transform="translate(102 20)"><path d="M0 7H64M32 7V100"/></g><g transform="translate(184 20)"><path d="M7 100V30L27 7H37L57 30V100"/><path class="star" d="M32 50C33 62 37 66 49 68C37 70 33 74 32 86C31 74 27 70 15 68C27 66 31 62 32 50Z"/></g><g transform="translate(266 20)"><path d="M7 100V7H45L57 19V40L45 52H7M30 52L57 100"/></g><g transform="translate(382 20)"><path d="M57 7H19L7 19V81L19 93H57"/></g><g transform="translate(464 20)"><path d="M7 100V30L27 7H37L57 30V100"/><path class="star" d="M32 50C33 62 37 66 49 68C37 70 33 74 32 86C31 74 27 70 15 68C27 66 31 62 32 50Z"/></g><g transform="translate(546 20)"><path d="M7 100V7H45L57 19V40L45 52H7M30 52L57 100"/></g><g transform="translate(628 20)"><path d="M0 7H64M32 7V100"/></g><g transform="translate(710 20)"><path d="M57 7H7V93H57M7 50H48"/></g><g transform="translate(792 20)"><path d="M7 0V93H57"/></g></g>
+</svg>
