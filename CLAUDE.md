@@ -37,8 +37,9 @@ Claude: grilling, specs, ticket writing, `GLOSSARY.md`, ADRs. Implementation is 
 ticket, and the ticket's label says who builds it: `ready-for-claude` or
 `ready-for-codex`. When writing tickets, pick labels with `docs/agents/triage-labels.md`.
 
-Codex works only on `ready-for-codex` tickets, and never merges or closes issues. If
-the repo owner explicitly asks Claude to implement a `ready-for-codex` ticket, or to
+Codex works only on `ready-for-codex` tickets. It reviews its own PRs and merges them
+and closes their issues itself, except when a ticket has `needs-claude-review` (see
+"Merging"). If the repo owner explicitly asks Claude to implement a `ready-for-codex` ticket, or to
 fix review feedback on a Codex PR, Claude does it.
 
 Rules for Codex that rely on tools it lacks live in `AGENTS.md`. If `AGENTS.md` and
@@ -58,8 +59,12 @@ Commit to that branch only, then open a pull request against `development` and
 reference the ticket's issue in the description.
 
 **Merging.** Claude merges the PRs of tickets it implemented itself, without asking.
-Any other PR, including every Codex PR, needs the repo owner's approval for that PR,
-and approval to merge one PR is not approval to merge the next one.
+Codex merges its own PRs, without asking, after running a code review on them. This
+covers single-ticket PRs and `/implement-spec` PRs, interim or final. The exception is
+a PR that includes a ticket labelled `needs-claude-review`: Codex does not merge it,
+it says so and stops, and the repo owner has Claude review it and merges it. Any other
+PR needs the repo owner's approval for that PR, and approval to merge one PR is not
+approval to merge the next one.
 
 **Finishing a ticket, reviewing a Codex PR, or running `/implement-spec`:** follow
 `docs/agents/workflow.md`.

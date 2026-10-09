@@ -51,6 +51,14 @@ When running `/implement-spec`, these rules apply on top of the skill:
    only tickets left are blocked by an open Codex ticket, stop and list the waiting
    Claude tickets with the Codex tickets blocking them, then wait for the repo owner's
    go-ahead.
+
+   The same applies in reverse. Before stopping, check whether any open `ready-for-codex`
+   ticket of the spec is blocked by a Claude ticket that is already done. Codex branches
+   off `development`, so it cannot see work that only lives on the integration branch.
+   If so, open an interim PR from the integration branch into `development` with the
+   finished Claude tickets, run the code review on it, merge it without asking, and
+   close those tickets. Keep the integration branch and continue from `development`
+   afterwards. Tell the repo owner which Codex tickets are now unblocked.
 4. **Resuming.** On the go-ahead, check with `gh` that the Codex ticket's PR is merged
    into `development`. If it is, merge `development` into the integration branch and
    continue. If not, say so and keep waiting.
