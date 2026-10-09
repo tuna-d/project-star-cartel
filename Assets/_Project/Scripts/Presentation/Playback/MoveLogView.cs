@@ -70,11 +70,11 @@ namespace StarCartel.Presentation
             {
                 var older = _lines[_lines.Count - 1];
                 older.font = olderFont;
-                older.color = CardPalette.TextMuted;
+                older.color = Tokens.Colors.TextMuted;
                 older.alpha = 1f;
             }
             _entries.Add(entry);
-            var line = Ui.Text("Entry", scroll.content, newestFont, 19f, CardPalette.Text,
+            var line = Ui.Text("Entry", scroll.content, newestFont, Tokens.Type.Caption, Tokens.Colors.Text,
                 TextAlignmentOptions.Left, entry);
             var rect = line.rectTransform;
             rect.anchorMin = new Vector2(0f, 1f);
