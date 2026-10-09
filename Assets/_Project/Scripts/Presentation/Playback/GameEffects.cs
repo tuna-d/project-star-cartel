@@ -39,6 +39,12 @@ namespace StarCartel.Presentation
         private const float BannerEdge = 3f;
         private const float BannerTextSize = 52f;
         private const float BannerLetterSpacing = 12f;
+        private const int ConfettiPieces = 48;
+        private const float ConfettiDuration = 3.6f;
+        private const float ConfettiStagger = 0.35f;
+        private const float ConfettiSway = 36f;
+        private const float ConfettiPieceWidth = 12f;
+        private const float ConfettiPieceHeight = 20f;
         private const float PopUpWidth = 220f;
         private const float PopUpHeight = 50f;
 
@@ -56,6 +62,8 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, int> _shown = new Dictionary<PlayerId, int>();
         private readonly List<(RectTransform Area, Vector2 Home)> _shaken = new List<(RectTransform, Vector2)>();
         private RectTransform _layer;
+        private RectTransform _topLayer;
+        private bool _overOverlay;
         private Tween _shake;
         private float _speed = 1f;
 
@@ -89,6 +97,17 @@ namespace StarCartel.Presentation
                 if (cue.IsMotion) Play(cue);
         }
 
+        /// <summary>
+        /// Performs the motion cues of the winner screen: unlike the cues of a move they are drawn over the overlay, which
+        /// holds the winner screen, and still catch no clicks, so Play again and Main menu stay clickable throughout.
+        /// </summary>
+        public void Celebrate(IEnumerable<FeedbackCue> cues)
+        {
+            _overOverlay = true;
+            try { Play(cues); }
+            finally { _overOverlay = false; }
+        }
+
         /// <summary>Plays the rest of the effects faster by <paramref name="speed"/> times.</summary>
         public void SetSpeed(float speed)
         {
@@ -117,6 +136,7 @@ namespace StarCartel.Presentation
             _running.Clear();
             StopShake();
             if (_layer != null) Ui.Clear(_layer);
+            if (_topLayer != null) Ui.Clear(_topLayer);
             Settle();
         }
 
@@ -151,6 +171,9 @@ namespace StarCartel.Presentation
                 case MotionCueKind.TurnBanner:
                     TurnBanner(scale);
                     break;
+                case MotionCueKind.Confetti:
+                    Confetti(scale);
+                    break;
             }
         }
 
@@ -170,6 +193,14 @@ namespace StarCartel.Presentation
 
         private RectTransform EnsureLayer()
         {
+            if (_overOverlay)
+            {
+                if (_topLayer != null) return _topLayer;
+                var winnerOverlay = _renderer.OverlayArea;
+                _topLayer = Ui.Stretch(Ui.Rect("Celebration", winnerOverlay.parent));
+                _topLayer.SetSiblingIndex(winnerOverlay.GetSiblingIndex() + 1);
+                return _topLayer;
+            }
             if (_layer != null) return _layer;
             var overlay = _renderer.OverlayArea;
             _layer = Ui.Stretch(Ui.Rect("Effects", overlay.parent));
@@ -367,6 +398,45 @@ namespace StarCartel.Presentation
             Run(Sequence.Create(Tween.Alpha(group, 0f, 1f, duration * 0.2f, Ease.OutCubic))
                 .ChainDelay(duration * 0.5f)
                 .Chain(Tween.Alpha(group, 1f, 0f, duration * 0.3f, Ease.InQuad))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        // Confetti falling over the whole screen from above its top edge, each piece with its own start, speed, sway and spin.
+        // One tween moves them all; the pieces are plain images, so it stays cheap on WebGL and mobile.
+        private void Confetti(float scale)
+        {
+            var layer = EnsureLayer();
+            var root = Ui.Stretch(Ui.Rect("Confetti", layer));
+            var pieces = new RectTransform[ConfettiPieces];
+            var colours = new[] { Tokens.Colors.Accent, CardPalette.Crystal, Tokens.Colors.Danger, Color.white };
+            for (var i = 0; i < pieces.Length; i++)
+            {
+                var piece = Ui.Panel("Piece", root, colours[i % colours.Length]);
+                var rect = piece.rectTransform;
+                rect.sizeDelta = new Vector2(ConfettiPieceWidth, ConfettiPieceHeight);
+                rect.anchoredPosition = new Vector2(0f, 100000f); // out of sight until its turn
+                pieces[i] = rect;
+            }
+
+            var duration = ConfettiDuration * scale;
+            Run(Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
+                {
+                    if (root == null) return;
+                    var size = root.rect.size;
+                    for (var i = 0; i < pieces.Length; i++)
+                    {
+                        if (pieces[i] == null) return;
+                        // A fixed spread over the width; the 0.618 step keeps neighbouring pieces apart.
+                        var share = i / (float)pieces.Length;
+                        var delay = (i * 0.618034f % 1f) * ConfettiStagger;
+                        var fall = 1f - ConfettiStagger;
+                        var progress = Mathf.Clamp01((t - delay) / fall);
+                        var x = ((i * 0.381966f) % 1f - 0.5f) * size.x + Mathf.Sin(progress * 9f + i) * ConfettiSway;
+                        var y = Mathf.Lerp(size.y / 2f + ConfettiPieceHeight, -size.y / 2f - ConfettiPieceHeight, progress * (0.8f + 0.2f * share));
+                        pieces[i].anchoredPosition = new Vector2(x, y);
+                        pieces[i].localRotation = Quaternion.Euler(0f, 0f, progress * (180f + 40f * (i % 5)) * (i % 2 == 0 ? 1f : -1f));
+                    }
+                }, Ease.Linear))
                 .ChainCallback(() => Destroy(root)));
         }
 
