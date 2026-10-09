@@ -140,7 +140,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(-5, counts[P0]);
             Assert.AreEqual(5, counts[P1]);
             var popUp = Motions(cues, MotionCueKind.PopUp).Single();
-            Assert.AreEqual(5, popUp.Amount);
+            Assert.AreEqual(-5, popUp.Amount, "The viewer paid, so the pop-up shows the amount as paid.");
             Assert.AreEqual(P0, popUp.Player, "The pop-up appears over the viewer's own Vault when they took part.");
         }
 
@@ -152,7 +152,20 @@ namespace StarCartel.Tests
             var cues = Cues(payment, Context(P0));
 
             CollectionAssert.AreEqual(new[] { SoundCue.CrystalsReceived }, Sounds(cues));
-            Assert.AreEqual(P0, Motions(cues, MotionCueKind.PopUp).Single().Player);
+            var popUp = Motions(cues, MotionCueKind.PopUp).Single();
+            Assert.AreEqual(P0, popUp.Player);
+            Assert.AreEqual(3, popUp.Amount, "The viewer received, so the pop-up shows the amount as received.");
+        }
+
+        [Test]
+        public void ACreditorsPopUp_WhenTheViewerTookNoPart_ShowsTheAmountReceivedOverTheirVault()
+        {
+            var payment = new PaymentMade(P1, P2, new[] { C(Money3) });
+
+            var other = Motions(Cues(payment, Context(P0)), MotionCueKind.PopUp).Single();
+
+            Assert.AreEqual(P2, other.Player);
+            Assert.AreEqual(3, other.Amount);
         }
 
         [Test]

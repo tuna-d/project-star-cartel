@@ -58,6 +58,7 @@ namespace StarCartel.Presentation
 
         private float _speed = 1f;
         private Sequence _animation;
+        private GameEffects _effects;
         private readonly Dictionary<int, CanvasGroup> _hidden = new Dictionary<int, CanvasGroup>();
 
         private PlayerId _viewer;
@@ -75,6 +76,7 @@ namespace StarCartel.Presentation
         private void OnDisable()
         {
             _animation.Stop();
+            _effects?.Stop();
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _finished = null;
@@ -95,6 +97,8 @@ namespace StarCartel.Presentation
             _cues = Feedback.Plan(_events, screen.View, feedback);
             _next = 0;
             _finished = finished;
+            _effects ??= new GameEffects(screenRenderer);
+            _effects.Begin(_cues.SelectMany(c => c));
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -108,7 +112,8 @@ namespace StarCartel.Presentation
         {
             _speed = speed == PlaybackSpeed.Fast ? FastSpeed : 1f;
             if (_animation.isAlive) _animation.timeScale = _speed;
-            if (speed == PlaybackSpeed.Skip && IsPlaying) Finish();
+            _effects?.SetSpeed(_speed);
+            if (speed == PlaybackSpeed.Skip && IsPlaying) Finish(true);
         }
 
         private IEnumerator PlayAll()
@@ -126,24 +131,31 @@ namespace StarCartel.Presentation
                 yield return _animation.ToYieldInstruction();
             }
             _playing = null;
-            Finish();
+            Finish(false);
         }
 
         /// <summary>
         /// Performs the cues <see cref="Feedback"/> gave an event as it starts. Sounds play through the audio service; the
         /// motion cues (shake, flash, burst, count, pop-up, glow, shield, turn banner) are performed by the juice tickets.
         /// </summary>
-        private void Perform(IReadOnlyList<FeedbackCue> cues) => AudioService.Play(cues);
+        private void Perform(IReadOnlyList<FeedbackCue> cues)
+        {
+            AudioService.Play(cues);
+            _effects.Play(cues);
+        }
 
         /// <summary>
         /// Ends playback at once: every card shows in its place. The lines of the events skipped join the Move Log as the
         /// screen is drawn again once playback is reported finished.
         /// </summary>
-        private void Finish()
+        private void Finish(bool skipped)
         {
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _animation.Stop();
+            // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
+            if (skipped) _effects.Stop();
+            else _effects.Settle();
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);

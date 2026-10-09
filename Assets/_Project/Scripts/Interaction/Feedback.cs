@@ -82,7 +82,7 @@ namespace StarCartel.Interaction
         /// <summary>The Star System the cue is aimed at on the Table, or null.</summary>
         public StarSystemId? System { get; }
 
-        /// <summary>The Crystals a <see cref="MotionCueKind.Count"/> or <see cref="MotionCueKind.PopUp"/> shows; 0 otherwise.</summary>
+        /// <summary>The Crystals a <see cref="MotionCueKind.Count"/> or <see cref="MotionCueKind.PopUp"/> shows, negative for an amount paid by the viewer or counted down; 0 otherwise.</summary>
         public int Amount { get; }
 
         /// <summary>How long it lasts against its usual time: 1, or less when an AI Player's move is shortened by Fast AI speed.</summary>
@@ -260,7 +260,8 @@ namespace StarCartel.Interaction
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Creditor, amount: cash));
             }
             var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
-            cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt, amount: total));
+            cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
+                amount: payment.Payer == context.Viewer ? -total : total));
         }
 
         /// <summary>
