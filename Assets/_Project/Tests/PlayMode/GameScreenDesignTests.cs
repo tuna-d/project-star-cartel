@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>The game screen is built from the Holo Arcade design system: its buttons are <see cref="HoloButton"/>s and its panels use the surface token.</summary>
-    public class GameScreenDesignTests
+    public class GameScreenDesignTests : PlayModeInputFixture
     {
         [TearDown]
         public void ForgetSetup() => GameLaunch.Setup = null;

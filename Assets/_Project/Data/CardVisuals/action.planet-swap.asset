@@ -24,3 +24,5 @@ MonoBehaviour:
     may come from a Complete System. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: e29c60d5d01bd0c4e880cb86fefc71dc, type: 3}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 0}
+  secondIllustration: {fileID: 0}
