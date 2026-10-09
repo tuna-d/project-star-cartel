@@ -55,6 +55,7 @@ namespace StarCartel.EditorTools
             }
 
             UiSceneSetup.UpdateBuildScenes();
+            BrandAssets.ApplyAppIcons();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Star Cartel] Proje ayarlari uygulandi: " + ProductName + " / " + AndroidPackageName +

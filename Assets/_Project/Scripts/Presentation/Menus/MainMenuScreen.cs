@@ -30,12 +30,16 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 56f;
         private const float Gap = Tokens.Space.M;
         private const float FieldHeight = 52f;
+        private const float WordmarkHeight = 100f;
 
         [Header("Style")]
         [SerializeField] private TMP_FontAsset headingFont;
         [SerializeField] private TMP_FontAsset bodyFont;
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
+
+        [Tooltip("The Star Cartel wordmark shown as the menu's title; the title is plain text while it is empty.")]
+        [SerializeField] private Sprite wordmark;
 
         [Header("Cards")]
         [Tooltip("The game's card, drawn on the How to Play pages.")]
@@ -179,8 +183,19 @@ namespace StarCartel.Presentation
             Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
             var width = root.rect.width;
 
-            var title = Ui.Text("Title", root, headingFont, Tokens.Type.Display, Tokens.Colors.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
-            Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
+            if (wordmark != null)
+            {
+                var logo = Ui.Panel("Title", root, Color.white);
+                logo.sprite = wordmark;
+                logo.preserveAspect = true;
+                var logoWidth = WordmarkHeight * wordmark.rect.width / wordmark.rect.height;
+                Ui.Place(logo.rectTransform, (width - logoWidth) / 2f, 75f, logoWidth, WordmarkHeight);
+            }
+            else
+            {
+                var title = Ui.Text("Title", root, headingFont, Tokens.Type.Display, Tokens.Colors.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
+                Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
+            }
             var tagline = Ui.Text("Tagline", root, bodyFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
