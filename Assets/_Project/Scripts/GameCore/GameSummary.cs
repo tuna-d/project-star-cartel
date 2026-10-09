@@ -52,11 +52,8 @@ namespace StarCartel.GameCore
         {
             foreach (var e in events)
             {
-                if (e is PlanetsSwapped swap)
-                {
-                    _planets[swap.Player.Index]++;
-                    _planets[swap.Opponent.Index]++;
-                }
+                // Only the player who played Planet Swap took a Planet; its target had one forced on them.
+                if (e is PlanetsSwapped swap) _planets[swap.Player.Index]++;
                 if (e is SystemInvaded invaded) _planets[invaded.Player.Index] += invaded.Group.Cards.Count;
                 // A cancelled chain ends with its target's shield; restored chains emit ActionAccepted instead.
                 if (e is ActionCancelled cancelled) _blocked[cancelled.Action.Target.Index]++;

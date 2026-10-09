@@ -62,12 +62,12 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { 2, 0 }, game.Summary.Select(r => r.PlanetsTaken));
         }
         [Test]
-        public void PlanetSwapCountsOnePlanetReceivedForEachPlayer()
+        public void PlanetSwapCountsThePlanetReceivedOnlyForThePlayerWhoPlayedIt()
         {
             var game = Ready(new[] { PlanetSwap, Lyra }, new[] { Draco });
             GameAssert.AcceptedUnshielded(game, new PlayPlanetSwap(P0, InHand(game, P0, PlanetSwap).InstanceId,
                 OnTable(game, P0, Lyra).InstanceId, OnTable(game, P1, Draco).InstanceId));
-            CollectionAssert.AreEqual(new[] { 1, 1 }, game.Summary.Select(r => r.PlanetsTaken));
+            CollectionAssert.AreEqual(new[] { 1, 0 }, game.Summary.Select(r => r.PlanetsTaken));
         }
         [Test]
         public void SpySatelliteCountsThePlanetTakenOnlyForItsReceiver()
