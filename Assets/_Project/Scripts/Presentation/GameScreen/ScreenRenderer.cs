@@ -177,6 +177,9 @@ namespace StarCartel.Presentation
         private readonly Dictionary<int, CardView> _cards = new Dictionary<int, CardView>();
 
         private readonly Dictionary<PlayerId, RectTransform> _opponentPanels = new Dictionary<PlayerId, RectTransform>();
+
+        /// <summary>Each player's Vault total as the screen shows it, so it can count up or down while events play.</summary>
+        private readonly Dictionary<PlayerId, VaultReadout> _vaultReadouts = new Dictionary<PlayerId, VaultReadout>();
         private PlayerId _viewer;
         private ScreenModel _screen;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
@@ -276,6 +279,7 @@ namespace StarCartel.Presentation
 
             _viewer = screen.Viewer;
             _cards.Clear();
+            _vaultReadouts.Clear();
             ShowMiddle(screen, view);
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
@@ -311,6 +315,7 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
+            _vaultReadouts.Clear();
             moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
@@ -468,9 +473,10 @@ namespace StarCartel.Presentation
             }
             if (table.PlaysLeft is int left) Pips(panel, left, x, 17f, pip, 4f);
 
-            var stats = _style.Body("Stats", panel,
-                $"Hand {table.HandSize}  Vault {Crystals.Format(table.VaultTotal)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}",
-                Tokens.Type.Caption, colour: Tokens.Colors.TextMuted);
+            string Stats(int vault) =>
+                $"Hand {table.HandSize}  Vault {Crystals.Format(vault)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}";
+            var stats = _style.Body("Stats", panel, Stats(table.VaultTotal), Tokens.Type.Caption, colour: Tokens.Colors.TextMuted);
+            _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
             Ui.Place(stats.rectTransform, 16f, 38f, textWidth, 24f);
         }
 
@@ -900,7 +906,9 @@ namespace StarCartel.Presentation
             var panel = _style.Panel("Background", vaultArea);
             Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
             var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
-            AreaLabel(vaultArea, $"VAULT  <color=#{gold}>{Crystals.Format(view.VaultValue(screen.Viewer))}</color>");
+            string Heading(int total) => $"VAULT  <color=#{gold}>{Crystals.Format(total)}</color>";
+            var vaultTotal = view.VaultValue(screen.Viewer);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal)), Heading, vaultTotal);
 
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
@@ -1090,6 +1098,53 @@ namespace StarCartel.Presentation
         public RectTransform DiscardPile => discardPileArea;
 
         public RectTransform TurnText => turnText.rectTransform;
+
+        /// <summary>The player at the screen.</summary>
+        public PlayerId Viewer => _viewer;
+
+        /// <summary>The font of headings, for the text effects draw.</summary>
+        public TMP_FontAsset HeadingFont => headingFont;
+
+        /// <summary>The layer prompts, menus and the Shields Window are drawn on; effects are placed under it.</summary>
+        public RectTransform OverlayArea => overlayArea;
+
+        /// <summary>The areas of the game screen that shake together: everything but the backdrop, the overlay and the layers over it.</summary>
+        public IEnumerable<RectTransform> ShakeTargets
+        {
+            get
+            {
+                yield return opponentsArea;
+                yield return tableArea;
+                yield return vaultArea;
+                yield return handArea;
+                yield return (RectTransform)turnText.transform.parent;
+                yield return (RectTransform)drawPileArea.parent;
+            }
+        }
+
+        /// <summary>The Vault total the screen was drawn with for <paramref name="player"/> (0 when it shows none).</summary>
+        public int DrawnVaultTotal(PlayerId player) => _vaultReadouts.TryGetValue(player, out var r) ? r.Drawn : 0;
+
+        /// <summary>Shows <paramref name="total"/> as <paramref name="player"/>'s Vault total, while it counts up or down.</summary>
+        public void ShowVaultTotal(PlayerId player, int total)
+        {
+            if (_vaultReadouts.TryGetValue(player, out var readout) && readout.Label != null) readout.Label.text = readout.Format(total);
+        }
+
+        /// <summary>One Vault total's text, how it is written for a given total, and the total it was drawn with.</summary>
+        private readonly struct VaultReadout
+        {
+            public TMP_Text Label { get; }
+            public System.Func<int, string> Format { get; }
+            public int Drawn { get; }
+
+            public VaultReadout(TMP_Text label, System.Func<int, string> format, int drawn)
+            {
+                Label = label;
+                Format = format;
+                Drawn = drawn;
+            }
+        }
 
         private RectTransform OpponentPanel(PlayerId player) =>
             _opponentPanels.TryGetValue(player, out var panel) ? panel : opponentsArea;
@@ -1466,10 +1521,11 @@ namespace StarCartel.Presentation
             return $"{screen.NameOf(owner)}'s Table" + (difficulty == null ? "" : $"  ·  {difficulty}");
         }
 
-        private void AreaLabel(RectTransform area, string text)
+        private TMP_Text AreaLabel(RectTransform area, string text)
         {
             var label = _style.SectionLabel("Label", area, text);
             Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, 26f);
+            return label;
         }
 
         /// <summary>
