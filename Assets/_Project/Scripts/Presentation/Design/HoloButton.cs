@@ -1,6 +1,7 @@
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -33,7 +34,7 @@ namespace StarCartel.Presentation
     /// <summary>
     /// A button of the Holo Arcade design system. It shows distinct hover, pressed and disabled looks (fill, label and glow
     /// from the <see cref="Tokens"/>), sinks under the pointer when pressed and springs back with a short PrimeTween motion.
-    /// A <see cref="Chosen"/> button (one of a row of options) wears the primary look. Built by <see cref="UiStyle"/>.
+    /// A <see cref="Chosen"/> button (one of a row of options) wears the primary look. It plays a hover and a press sound through the <see cref="AudioService"/>. Built by <see cref="UiStyle"/>.
     /// </summary>
     public sealed class HoloButton : Button
     {
@@ -108,6 +109,18 @@ namespace StarCartel.Presentation
                 default:
                     return new Look(fill, label, Tokens.Glow.Rest, false);
             }
+        }
+
+        public override void OnPointerEnter(PointerEventData eventData)
+        {
+            base.OnPointerEnter(eventData);
+            if (IsActive() && interactable) AudioService.Play(SoundCue.ButtonHover);
+        }
+
+        public override void OnPointerDown(PointerEventData eventData)
+        {
+            base.OnPointerDown(eventData);
+            if (IsActive() && interactable && eventData.button == PointerEventData.InputButton.Left) AudioService.Play(SoundCue.ButtonPress);
         }
 
         protected override void DoStateTransition(SelectionState state, bool instant) => Apply(StateOf(state), instant);
