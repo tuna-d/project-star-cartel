@@ -1,0 +1,357 @@
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+
+namespace StarCartel.Interaction
+{
+    /// <summary>The kinds of motion the screen can add to a moment, besides the cards flying where they go.</summary>
+    public enum MotionCueKind
+    {
+        /// <summary>A short shake of the whole screen.</summary>
+        Shake,
+
+        /// <summary>A flash of light over the target.</summary>
+        Flash,
+
+        /// <summary>A burst of sparks at the target.</summary>
+        Burst,
+
+        /// <summary>A Crystal amount counting up or down by <see cref="FeedbackCue.Amount"/> (negative to count down).</summary>
+        Count,
+
+        /// <summary>An amount popping up briefly over the target.</summary>
+        PopUp,
+
+        /// <summary>A glow around the target that fades.</summary>
+        Glow,
+
+        /// <summary>A shield effect over the target.</summary>
+        Shield,
+
+        /// <summary>The announcement of a turn starting.</summary>
+        TurnBanner,
+
+        /// <summary>The hands' gentle sway; see <see cref="Feedback.HandSways"/>.</summary>
+        HandSway,
+    }
+
+    /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
+    public enum CueTarget
+    {
+        /// <summary>The whole screen.</summary>
+        Screen,
+
+        /// <summary>A player's panel (or the viewer's own area).</summary>
+        Player,
+
+        /// <summary>A player's Vault.</summary>
+        Vault,
+
+        /// <summary>A player's Table, or one Star System on it when <see cref="FeedbackCue.System"/> is set.</summary>
+        Table,
+    }
+
+    /// <summary>A button interaction that makes a sound.</summary>
+    public enum ButtonInteraction
+    {
+        Hover,
+        Press,
+    }
+
+    /// <summary>
+    /// One thing the screen is to play for a moment: a sound (<see cref="Sound"/>) or a motion (<see cref="Motion"/>), with
+    /// its <see cref="Strength"/> and what it is aimed at. A cue never names a card, so it can reveal none. Presentation
+    /// performs cues and decides nothing about them.
+    /// </summary>
+    public sealed class FeedbackCue
+    {
+        /// <summary>The sound to play, or null for a motion cue.</summary>
+        public SoundCue? Sound { get; }
+
+        /// <summary>The motion to play, or null for a sound cue.</summary>
+        public MotionCueKind? Motion { get; }
+
+        /// <summary>How strongly to play it, from 0 to 1: the loudness of a sound, the size of a shake or burst.</summary>
+        public float Strength { get; }
+
+        public CueTarget Target { get; }
+
+        /// <summary>The player the cue is aimed at (see <see cref="Target"/>), or null.</summary>
+        public PlayerId? Player { get; }
+
+        /// <summary>The Star System the cue is aimed at on the Table, or null.</summary>
+        public StarSystemId? System { get; }
+
+        /// <summary>The Crystals a <see cref="MotionCueKind.Count"/> or <see cref="MotionCueKind.PopUp"/> shows; 0 otherwise.</summary>
+        public int Amount { get; }
+
+        /// <summary>How long it lasts against its usual time: 1, or less when an AI Player's move is shortened by Fast AI speed.</summary>
+        public float DurationScale { get; }
+
+        public bool IsSound => Sound.HasValue;
+        public bool IsMotion => Motion.HasValue;
+
+        private FeedbackCue(SoundCue? sound, MotionCueKind? motion, float strength, CueTarget target, PlayerId? player,
+            StarSystemId? system, int amount, float durationScale)
+        {
+            Sound = sound;
+            Motion = motion;
+            Strength = strength;
+            Target = target;
+            Player = player;
+            System = system;
+            Amount = amount;
+            DurationScale = durationScale;
+        }
+
+        public static FeedbackCue PlaySound(SoundCue sound, float strength = 1f) =>
+            new FeedbackCue(sound, null, strength, CueTarget.Screen, null, null, 0, 1f);
+
+        public static FeedbackCue PlayMotion(MotionCueKind motion, CueTarget target, PlayerId? player = null,
+            StarSystemId? system = null, int amount = 0, float strength = 1f) =>
+            new FeedbackCue(null, motion, strength, target, player, system, amount, 1f);
+
+        internal FeedbackCue WithDurationScale(float scale) =>
+            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale);
+
+        public override string ToString() =>
+            (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
+    }
+
+    /// <summary>What <see cref="Feedback"/> needs to know about the screen it plays for.</summary>
+    public sealed class FeedbackContext
+    {
+        private readonly HashSet<PlayerId> _aiPlayers;
+
+        /// <summary>The player at the screen.</summary>
+        public PlayerId Viewer { get; }
+
+        /// <summary>The Reduce Motion setting: shakes, flashes, bursts and hand sway are left out.</summary>
+        public bool ReduceMotion { get; }
+
+        public AISpeed AISpeed { get; }
+
+        public FeedbackContext(PlayerId viewer, bool reduceMotion, AISpeed aiSpeed, IEnumerable<PlayerId> aiPlayers)
+        {
+            Viewer = viewer;
+            ReduceMotion = reduceMotion;
+            AISpeed = aiSpeed;
+            _aiPlayers = new HashSet<PlayerId>(aiPlayers ?? Enumerable.Empty<PlayerId>());
+        }
+
+        /// <summary>The context of <paramref name="screen"/>: its viewer and its AI Players.</summary>
+        public static FeedbackContext For(ScreenModel screen, bool reduceMotion, AISpeed aiSpeed) =>
+            new FeedbackContext(screen.Viewer, reduceMotion, aiSpeed,
+                Enumerable.Range(0, screen.Difficulties.Count).Select(seat => new PlayerId(seat)).Where(p => screen.DifficultyOf(p) != null));
+
+        public bool IsAI(PlayerId player) => _aiPlayers.Contains(player);
+    }
+
+    /// <summary>
+    /// The table of which moment makes which sound and motion: turns the events the screen is about to play into the
+    /// <see cref="FeedbackCue"/>s for each, in order. With Reduce Motion on it leaves out shakes, flashes and bursts, and with
+    /// Fast AI speed it shortens the cues of AI Players' moves. The cards flying where they go are not cues; they stay as they
+    /// are. It is built only from the events as the viewer sees them, so it reveals nothing hidden.
+    /// </summary>
+    public static class Feedback
+    {
+        /// <summary>The share of its usual time a cue of an AI Player's move lasts at Fast AI speed.</summary>
+        public const float FastAIDurationScale = 0.5f;
+
+        /// <summary>How loud the turn sound is when it is not the viewer's turn, against the viewer's.</summary>
+        private const float OthersTurnStrength = 0.5f;
+
+        /// <summary>
+        /// The cues for each of <paramref name="events"/>, one list per event in the same order. <paramref name="view"/> is the
+        /// viewer's view after all of them; it tells which placements completed a Star System. It may be null, which leaves
+        /// completions out.
+        /// </summary>
+        public static IReadOnlyList<IReadOnlyList<FeedbackCue>> Plan(IReadOnlyList<GameEvent> events, PlayerView view, FeedbackContext context)
+        {
+            var plan = events.Select(e => CuesOf(e, context)).ToList();
+            if (view != null) AddCompletions(events, view, plan);
+
+            var result = new IReadOnlyList<FeedbackCue>[events.Count];
+            for (var i = 0; i < events.Count; i++)
+                result[i] = Finish(plan[i], ActorOf(events[i]), context);
+            return result;
+        }
+
+        /// <summary>The sound of a button being hovered or pressed.</summary>
+        public static FeedbackCue ForButton(ButtonInteraction interaction) =>
+            FeedbackCue.PlaySound(interaction == ButtonInteraction.Hover ? SoundCue.ButtonHover : SoundCue.ButtonPress);
+
+        /// <summary>Whether the cards in hand sway; they do not with Reduce Motion.</summary>
+        public static bool HandSways(FeedbackContext context) => !context.ReduceMotion;
+
+        private static List<FeedbackCue> CuesOf(GameEvent gameEvent, FeedbackContext context)
+        {
+            var cues = new List<FeedbackCue>();
+            switch (gameEvent)
+            {
+                case CardsDealt _:
+                case CardsDrawn _:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.CardDraw));
+                    break;
+                case CardPlayedToVault toVault:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.CardPlay));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, toVault.Player, amount: toVault.Card.Definition.CashValue));
+                    break;
+                case ActionPlayed action:
+                    cues.Add(FeedbackCue.PlaySound(SoundOfAction(action.Card.Definition)));
+                    break;
+                case TaxLevied _:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.TaxLevy));
+                    break;
+                case PlanetPlaced _:
+                case AddOnPlaced _:
+                case PlanetMoved _:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.CardPlace));
+                    break;
+                case CardsDiscarded _:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.CardDiscard));
+                    break;
+                case ShieldsRaised shields:
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.RaiseShields));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shield, CueTarget.Player, shields.Player));
+                    break;
+                case ActionAccepted accepted when accepted.Action.Target == context.Viewer && Hits(accepted.Action.Card.Definition):
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Screen));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, context.Viewer));
+                    break;
+                case PaymentMade payment when payment.Cards.Count > 0:
+                    AddPayment(cues, payment, context);
+                    break;
+                case TurnStarted turn:
+                    var mine = turn.Player == context.Viewer;
+                    cues.Add(FeedbackCue.PlaySound(SoundCue.TurnStart, mine ? 1f : OthersTurnStrength));
+                    if (mine) cues.Add(FeedbackCue.PlayMotion(MotionCueKind.TurnBanner, CueTarget.Screen, turn.Player));
+                    break;
+            }
+            return cues;
+        }
+
+        private static SoundCue SoundOfAction(CardDefinition definition)
+        {
+            switch (definition.ActionType)
+            {
+                case ActionType.SystemInvasion: return SoundCue.SystemInvasion;
+                case ActionType.SpySatellite: return SoundCue.SpySatellite;
+                case ActionType.PlanetSwap: return SoundCue.PlanetSwap;
+                case ActionType.Bounty: return SoundCue.Bounty;
+                case ActionType.GalacticGala: return SoundCue.GalacticGala;
+                default: return SoundCue.CardPlay;
+            }
+        }
+
+        /// <summary>Whether an action landing on its target is a hit that shakes the screen: a Tax Levy or a System Invasion.</summary>
+        private static bool Hits(CardDefinition definition) =>
+            definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy
+            || definition.ActionType == ActionType.SystemInvasion;
+
+        private static void AddPayment(List<FeedbackCue> cues, PaymentMade payment, FeedbackContext context)
+        {
+            var total = payment.Cards.Sum(c => c.Definition.CashValue);
+            var cash = payment.Cards.Where(c => !c.Definition.IsPlanet).Sum(c => c.Definition.CashValue);
+            cues.Add(FeedbackCue.PlaySound(payment.Creditor == context.Viewer ? SoundCue.CrystalsReceived : SoundCue.CrystalsPaid));
+            if (cash > 0)
+            {
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Payer, amount: -cash));
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Creditor, amount: cash));
+            }
+            var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
+            cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt, amount: total));
+        }
+
+        /// <summary>
+        /// Adds the Complete System sound, flash and glow to the last event that put a Planet into each Planet Group that
+        /// <paramref name="view"/> shows complete: the Planet that arrived is what completed it.
+        /// </summary>
+        private static void AddCompletions(IReadOnlyList<GameEvent> events, PlayerView view, List<List<FeedbackCue>> plan)
+        {
+            var completing = new Dictionary<PlanetGroup, (int Event, PlayerId Player)>();
+            for (var i = 0; i < events.Count; i++)
+                foreach (var (player, card) in PlanetsReceived(events[i]))
+                {
+                    if (!view.Tables.TryGetValue(player, out var groups)) continue;
+                    var group = groups.FirstOrDefault(g => g.Cards.Any(c => c.InstanceId == card.InstanceId));
+                    if (group != null && group.IsComplete) completing[group] = (i, player);
+                }
+
+            foreach (var pair in completing)
+            {
+                var (index, player) = pair.Value;
+                plan[index].Add(FeedbackCue.PlaySound(SoundCue.CompleteSystem));
+                plan[index].Add(FeedbackCue.PlayMotion(MotionCueKind.Flash, CueTarget.Table, player, pair.Key.System));
+                plan[index].Add(FeedbackCue.PlayMotion(MotionCueKind.Glow, CueTarget.Table, player, pair.Key.System));
+            }
+        }
+
+        /// <summary>The Planets an event put on a Table, each with the player whose Table it joined.</summary>
+        private static IEnumerable<(PlayerId Player, Card Card)> PlanetsReceived(GameEvent gameEvent)
+        {
+            switch (gameEvent)
+            {
+                case PlanetPlaced placed when placed.System != null:
+                    yield return (placed.Player, placed.Card);
+                    break;
+                case PlanetMoved moved when moved.To != null:
+                    yield return (moved.Player, moved.Card);
+                    break;
+                case RoguePlanetAssigned assigned:
+                    yield return (assigned.Player, assigned.Card);
+                    break;
+                case DualPlanetJoined joined:
+                    yield return (joined.Player, joined.Card);
+                    break;
+                case PlanetStolen stolen:
+                    yield return (stolen.Player, stolen.Card);
+                    break;
+                case PlanetsSwapped swapped:
+                    yield return (swapped.Player, swapped.Taken);
+                    yield return (swapped.Opponent, swapped.Given);
+                    break;
+                case PaymentMade payment:
+                    foreach (var card in payment.Cards.Where(c => c.Definition.IsPlanet))
+                        yield return (payment.Creditor, card);
+                    break;
+            }
+        }
+
+        /// <summary>The cues as the screen plays them: Reduce Motion's leave-outs, and AI Players' moves shortened at Fast AI speed.</summary>
+        private static IReadOnlyList<FeedbackCue> Finish(List<FeedbackCue> cues, PlayerId? actor, FeedbackContext context)
+        {
+            var shorten = context.AISpeed == AISpeed.Fast && actor.HasValue && context.IsAI(actor.Value);
+            return cues
+                .Where(c => !(context.ReduceMotion && IsLeftOutByReduceMotion(c)))
+                .Select(c => shorten ? c.WithDurationScale(FastAIDurationScale) : c)
+                .ToArray();
+        }
+
+        private static bool IsLeftOutByReduceMotion(FeedbackCue cue) =>
+            cue.IsMotion && (cue.Motion == MotionCueKind.Shake || cue.Motion == MotionCueKind.Flash
+                || cue.Motion == MotionCueKind.Burst || cue.Motion == MotionCueKind.HandSway);
+
+        /// <summary>The player whose move an event is, or null for an event no one moves.</summary>
+        private static PlayerId? ActorOf(GameEvent gameEvent)
+        {
+            switch (gameEvent)
+            {
+                case CardsDealt e: return e.Player;
+                case CardsDrawn e: return e.Player;
+                case CardPlayedToVault e: return e.Player;
+                case ActionPlayed e: return e.Player;
+                case TaxLevied e: return e.Player;
+                case PlanetPlaced e: return e.Player;
+                case AddOnPlaced e: return e.Player;
+                case PlanetMoved e: return e.Player;
+                case CardsDiscarded e: return e.Player;
+                case ShieldsRaised e: return e.Player;
+                case ActionAccepted e: return e.Action.Player;
+                case PaymentMade e: return e.Payer;
+                case TurnStarted e: return e.Player;
+                default: return null;
+            }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,6 +24,7 @@ namespace StarCartel.Presentation
         private AudioSource _music;
         private AudioSource[] _effects;
         private int _nextEffect;
+        private float _soundGain;
         private bool _unlocked;
         private MusicTrack? _wantedMusic;
 
@@ -33,7 +35,7 @@ namespace StarCartel.Presentation
         public float MusicGain => _music.volume;
 
         /// <summary>The volume effects play at, 0 to 1.</summary>
-        public float SoundGain => _effects[0].volume;
+        public float SoundGain => _soundGain;
 
         /// <summary>Whether sound is allowed to play yet; false in a browser until the player first interacts.</summary>
         public bool Unlocked => _unlocked;
@@ -93,13 +95,26 @@ namespace StarCartel.Presentation
         public void ApplyVolumes()
         {
             _music.volume = _settings.MusicLevel;
-            foreach (var effect in _effects) effect.volume = _settings.SoundLevel;
+            _soundGain = _settings.SoundLevel;
+            foreach (var effect in _effects) effect.volume = _soundGain;
         }
 
         /// <summary>Plays the sound of <paramref name="cue"/> if the service exists, is unlocked and the table has a clip for it.</summary>
         public static void Play(SoundCue cue)
         {
-            if (_instance != null) _instance.PlayEffect(cue);
+            if (_instance != null) _instance.PlayEffect(cue, 1f);
+        }
+
+        /// <summary>Plays the sound of <paramref name="cue"/> at its strength; a motion cue plays nothing here.</summary>
+        public static void Play(FeedbackCue cue)
+        {
+            if (_instance != null && cue != null && cue.IsSound) _instance.PlayEffect(cue.Sound.Value, cue.Strength);
+        }
+
+        /// <summary>Plays the sound of each of <paramref name="cues"/>; motion cues are performed elsewhere.</summary>
+        public static void Play(IEnumerable<FeedbackCue> cues)
+        {
+            foreach (var cue in cues) Play(cue);
         }
 
         /// <summary>Starts <paramref name="track"/> as the music, replacing the one playing; silent when it has no clip.</summary>
@@ -108,7 +123,7 @@ namespace StarCartel.Presentation
             if (_instance != null) _instance.StartMusic(track);
         }
 
-        private void PlayEffect(SoundCue cue)
+        private void PlayEffect(SoundCue cue, float strength)
         {
             if (!_unlocked || _table == null) return;
             var clip = _table.Find(cue);
@@ -116,6 +131,7 @@ namespace StarCartel.Presentation
             var voice = _effects[_nextEffect];
             _nextEffect = (_nextEffect + 1) % _effects.Length;
             voice.clip = clip;
+            voice.volume = _soundGain * Mathf.Clamp01(strength);
             voice.Play();
             EffectsStarted++;
         }

@@ -1,4 +1,5 @@
 using PrimeTween;
+using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -114,13 +115,13 @@ namespace StarCartel.Presentation
         public override void OnPointerEnter(PointerEventData eventData)
         {
             base.OnPointerEnter(eventData);
-            if (IsActive() && interactable) AudioService.Play(SoundCue.ButtonHover);
+            if (IsActive() && interactable) AudioService.Play(Feedback.ForButton(ButtonInteraction.Hover));
         }
 
         public override void OnPointerDown(PointerEventData eventData)
         {
             base.OnPointerDown(eventData);
-            if (IsActive() && interactable && eventData.button == PointerEventData.InputButton.Left) AudioService.Play(SoundCue.ButtonPress);
+            if (IsActive() && interactable && eventData.button == PointerEventData.InputButton.Left) AudioService.Play(Feedback.ForButton(ButtonInteraction.Press));
         }
 
         protected override void DoStateTransition(SelectionState state, bool instant) => Apply(StateOf(state), instant);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarCartel.Interaction;
 using UnityEngine;
 
 namespace StarCartel.Presentation

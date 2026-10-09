@@ -408,7 +408,11 @@ namespace StarCartel.Presentation
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
-                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, OnPlaybackFinished);
+            {
+                // Reduce Motion is wired in with its Setting (#230); until then every motion cue plays.
+                var feedback = FeedbackContext.For(screen, reduceMotion: false, GameLaunch.Settings.AISpeed);
+                eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
+            }
         }
 
         private void OnPlaybackFinished()
