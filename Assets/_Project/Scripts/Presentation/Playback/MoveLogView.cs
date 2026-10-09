@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,7 +22,7 @@ namespace StarCartel.Presentation
 
         private readonly List<string> _entries = new List<string>();
         private readonly List<TMP_Text> _lines = new List<TMP_Text>();
-        private float _fade = 1f;
+        private Tween _fade;
 
         /// <summary>Reconciles the played history without moving a viewer who has scrolled back.</summary>
         public void Show(IReadOnlyList<string> entries)
@@ -29,6 +30,7 @@ namespace StarCartel.Presentation
             var prefix = entries.Count >= _entries.Count;
             for (var i = 0; prefix && i < _entries.Count; i++) prefix = entries[i] == _entries[i];
             if (prefix && entries.Count == _entries.Count) return;
+            _fade.Stop();
             var follow = AtBottom;
             if (!prefix)
             {
@@ -39,7 +41,7 @@ namespace StarCartel.Presentation
                 follow = true;
             }
             for (var i = _entries.Count; i < entries.Count; i++) Append(entries[i]);
-            _fade = 1f;
+            if (_lines.Count > 0) _lines[_lines.Count - 1].alpha = 1f;
             Layout(follow);
         }
 
@@ -47,8 +49,11 @@ namespace StarCartel.Presentation
         public void Add(string entry)
         {
             var follow = AtBottom;
+            _fade.Stop();
             Append(entry);
-            _fade = 0f;
+            var line = _lines[_lines.Count - 1];
+            line.alpha = 0f;
+            _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
             Layout(follow);
         }
 
@@ -89,14 +94,8 @@ namespace StarCartel.Presentation
                 scroll.content.anchoredPosition = new Vector2(0f,
                     Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height));
             }
-            if (_lines.Count > 0) _lines[_lines.Count - 1].alpha = _fade;
         }
 
-        private void Update()
-        {
-            if (_fade >= 1f || _lines.Count == 0) return;
-            _fade = Mathf.Min(1f, _fade + Time.deltaTime / FadeDuration);
-            _lines[_lines.Count - 1].alpha = _fade;
-        }
+        private void OnDisable() => _fade.Stop();
     }
 }

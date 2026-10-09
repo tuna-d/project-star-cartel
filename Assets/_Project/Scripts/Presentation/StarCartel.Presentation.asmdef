@@ -2,6 +2,7 @@
     "name": "StarCartel.Presentation",
     "rootNamespace": "StarCartel.Presentation",
     "references": [
+        "PrimeTween.Runtime",
         "StarCartel.GameCore",
         "StarCartel.Interaction",
         "StarCartel.AI",
