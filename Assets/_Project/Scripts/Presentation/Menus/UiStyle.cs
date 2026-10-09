@@ -74,13 +74,18 @@ namespace StarCartel.Presentation
             float size = Tokens.Type.Body, TMP_FontAsset font = null) =>
             MakeButton(ButtonKind.Danger, parent, label, clicked, interactable, size, font);
 
+        /// <summary>A button in a colour of its own (the primary look in <paramref name="colour"/>), for a choice that stands for something, such as paying in Crystal gold.</summary>
+        public HoloButton TintedButton(Transform parent, string label, Color colour, UnityAction clicked, bool interactable = true,
+            float size = Tokens.Type.Body, TMP_FontAsset font = null) =>
+            MakeButton(ButtonKind.Tinted, parent, label, clicked, interactable, size, font, colour);
+
         /// <summary>A small button with a glyph (<c>X</c>, <c>&lt;</c>, <c>&gt;</c>) in the accent colour.</summary>
         public HoloButton IconButton(Transform parent, string glyph, UnityAction clicked, bool interactable = true,
             float size = Tokens.Type.Lead) =>
             MakeButton(ButtonKind.Icon, parent, glyph, clicked, interactable, size, null);
 
         private HoloButton MakeButton(ButtonKind kind, Transform parent, string label, UnityAction clicked, bool interactable, float size,
-            TMP_FontAsset font)
+            TMP_FontAsset font, Color? tint = null)
         {
             var image = Ui.Panel(label, parent, Tokens.Colors.SurfaceRaised, RoundedSprite);
             image.pixelsPerUnitMultiplier = Tokens.Radius.Control;
@@ -88,7 +93,7 @@ namespace StarCartel.Presentation
             var button = image.gameObject.AddComponent<HoloButton>();
             var text = Ui.Text("Label", image.transform, font != null ? font : HeadingFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, label);
             Ui.Stretch(text.rectTransform, Tokens.Space.S, 0f, Tokens.Space.S, 0f);
-            button.Setup(kind, image, text);
+            button.Setup(kind, image, text, tint);
             button.interactable = interactable;
             if (clicked != null) button.onClick.AddListener(clicked);
             return button;

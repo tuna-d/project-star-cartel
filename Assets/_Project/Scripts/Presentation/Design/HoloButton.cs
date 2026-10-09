@@ -21,6 +21,9 @@ namespace StarCartel.Presentation
 
         /// <summary>A small button with a glyph instead of a word.</summary>
         Icon,
+
+        /// <summary>A choice with a colour of its own, such as the Crystal gold of paying: the primary look in that colour.</summary>
+        Tinted,
     }
 
     /// <summary>The looks a <see cref="HoloButton"/> has.</summary>
@@ -39,11 +42,12 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed class HoloButton : Button
     {
-        private ButtonKind _kind;
-        private Graphic _fill;
-        private TMP_Text _label;
-        private Outline _glow;
+        [SerializeField] private ButtonKind _kind;
+        [SerializeField] private Graphic _fill;
+        [SerializeField] private TMP_Text _label;
+        [SerializeField] private Outline _glow;
         private bool _chosen;
+        [SerializeField] private Color _tint = Tokens.Colors.Accent;
         private bool _sunk;
         private float _restY;
         private Tween _fillTween;
@@ -82,9 +86,13 @@ namespace StarCartel.Presentation
             }
         }
 
-        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label)
+        /// <summary>The colour of a <see cref="ButtonKind.Tinted"/> button.</summary>
+        public Color Tint => _tint;
+
+        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label, Color? tint = null)
         {
             _kind = kind;
+            if (tint != null) _tint = tint.Value;
             _fill = fill;
             _label = label;
             _glow = fill.gameObject.AddComponent<Outline>();
@@ -143,6 +151,7 @@ namespace StarCartel.Presentation
             switch (_kind)
             {
                 case ButtonKind.Primary: return (Tokens.Colors.Accent, Tokens.Colors.Background, Tokens.Colors.Accent);
+                case ButtonKind.Tinted: return (_tint, Tokens.Colors.Background, _tint);
                 case ButtonKind.Danger: return (Tokens.Colors.Danger, Tokens.Colors.Text, Tokens.Colors.Danger);
                 case ButtonKind.Icon: return (Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, Tokens.Colors.Accent);
                 default: return (Tokens.Colors.SurfaceRaised, Tokens.Colors.Text, Tokens.Colors.Accent);
