@@ -35,10 +35,10 @@ namespace StarCartel.EditorTools
             return canvasObject;
         }
 
-        /// <summary>Puts the MainMenu and Game scenes that exist in the build, MainMenu first so the game opens on it.</summary>
+        /// <summary>Puts the Splash, MainMenu and Game scenes that exist in the build, Splash first so the game opens on it.</summary>
         public static void UpdateBuildScenes()
         {
-            EditorBuildSettings.scenes = new[] { MainMenuSceneBuilder.ScenePath, GameSceneBuilder.ScenePath }
+            EditorBuildSettings.scenes = new[] { SplashSceneBuilder.ScenePath, MainMenuSceneBuilder.ScenePath, GameSceneBuilder.ScenePath }
                 .Where(File.Exists)
                 .Select(path => new EditorBuildSettingsScene(path, true))
                 .ToArray();

@@ -40,7 +40,10 @@ namespace StarCartel.Presentation
         [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
         [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
 
+        private const string PageName = "Pause page";
+
         private PauseMenu _menu;
+        private RectTransform _page;
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
@@ -116,8 +119,9 @@ namespace StarCartel.Presentation
         private void Do(Action change)
         {
             var wasPaused = IsPaused;
+            var before = _menu.Page;
             change();
-            Draw();
+            Draw(before);
             if (wasPaused != IsPaused) PausedChanged?.Invoke(IsPaused);
         }
 
@@ -128,11 +132,30 @@ namespace StarCartel.Presentation
             if (exit != PauseExit.None) Exited?.Invoke(exit);
         }
 
-        private void Draw()
+        /// <summary>
+        /// Draws the page the menu is on, over everything else. When <paramref name="from"/> is another page, the change is
+        /// shown: a menu opening fades in, one closing fades out, one page replacing another grows into place.
+        /// </summary>
+        private void Draw(PausePage? from = null)
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
-            Ui.Clear(area);
+            var changed = from.HasValue && from.Value != _menu.Page;
+            var closing = changed && _menu.Page == PausePage.Closed && _page != null ? PanelMotion.Close(_page) : null;
+            Ui.Clear(area, closing);
+            _page = null;
+            if (_menu.Page == PausePage.Closed)
+            {
+                if (closing != null) closing.SetAsLastSibling();
+                return;
+            }
+            _page = Ui.Stretch(Ui.Rect(PageName, area));
+            DrawPage();
+            if (changed) PanelMotion.Open(_page, fade: from.Value == PausePage.Closed);
+        }
+
+        private void DrawPage()
+        {
             switch (_menu.Page)
             {
                 case PausePage.Menu:
@@ -147,10 +170,10 @@ namespace StarCartel.Presentation
                     Panel("PAUSED", null, buttons.ToArray());
                     break;
                 case PausePage.Settings:
-                    _settings.Build(area);
+                    _settings.Build(_page);
                     break;
                 case PausePage.HowToPlay:
-                    _howToPlay.Build(area);
+                    _howToPlay.Build(_page);
                     break;
                 case PausePage.ConfirmMainMenu:
                     Panel("MAIN MENU?", "The game in progress will be lost.",
@@ -176,10 +199,10 @@ namespace StarCartel.Presentation
         /// <summary>A centred panel with a title, an optional line under it and a column of buttons.</summary>
         private void Panel(string title, string line, params (string label, ButtonStyle style, Action clicked)[] buttons)
         {
-            Ui.Backdrop(area);
+            Ui.Backdrop(_page);
             var lineHeight = line != null ? 40f : 0f;
             var height = Padding + 64f + lineHeight + Gap + buttons.Length * (ButtonHeight + Gap) - Gap + Padding;
-            var rect = _style.CentredPanel("Pause", area, PanelWidth, height);
+            var rect = _style.CentredPanel("Pause", _page, PanelWidth, height);
 
             var heading = _style.Heading("Title", rect, title, alignment: TextAlignmentOptions.Center);
             Ui.Place(heading.rectTransform, Padding, Padding - 4f, PanelWidth - 2f * Padding, 56f);

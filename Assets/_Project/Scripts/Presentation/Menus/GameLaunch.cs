@@ -11,6 +11,7 @@ namespace StarCartel.Presentation
     /// </summary>
     public static class GameLaunch
     {
+        public const string SplashScene = "Splash";
         public const string MainMenuScene = "MainMenu";
         public const string GameScene = "Game";
 
@@ -57,15 +58,28 @@ namespace StarCartel.Presentation
         /// <summary>A seed for a game shuffled anew.</summary>
         public static ulong RandomSeed() => (ulong)DateTime.Now.Ticks;
 
-        /// <summary>Opens the Game scene with <paramref name="setup"/>, remembering its first Human Player's name.</summary>
+        /// <summary>Opens the Game scene with <paramref name="setup"/> at once, remembering its first Human Player's name.</summary>
         public static void StartGame(GameSetup setup)
+        {
+            Remember(setup);
+            SceneManager.LoadScene(GameScene);
+        }
+
+        private static void Remember(GameSetup setup)
         {
             Setup = setup;
             Settings.RememberPlayerName(setup);
             Settings.Save(SettingsStore);
-            SceneManager.LoadScene(GameScene);
         }
 
-        public static void ToMainMenu() => SceneManager.LoadScene(MainMenuScene);
+        /// <summary>Opens the Game scene with <paramref name="setup"/> as <see cref="StartGame"/> does, fading the main menu out and the game in.</summary>
+        public static void FadeToGame(GameSetup setup)
+        {
+            Remember(setup);
+            ScreenFade.Load(GameScene);
+        }
+
+        /// <summary>Leaves the game for the main menu, fading one out and the other in.</summary>
+        public static void ToMainMenu() => ScreenFade.Load(MainMenuScene);
     }
 }

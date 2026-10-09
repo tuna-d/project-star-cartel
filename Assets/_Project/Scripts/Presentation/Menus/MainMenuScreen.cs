@@ -31,6 +31,8 @@ namespace StarCartel.Presentation
         private const float Gap = Tokens.Space.M;
         private const float FieldHeight = 52f;
         private const float WordmarkHeight = 100f;
+        private const string SettingsPage = "Settings page";
+        private const string HowToPlayPage = "How to Play page";
 
         [Header("Style")]
         [SerializeField] private TMP_FontAsset headingFont;
@@ -157,7 +159,7 @@ namespace StarCartel.Presentation
         private void ShowSettings(bool open)
         {
             _settingsOpen = open;
-            Build();
+            Transition(SettingsPage, open);
         }
 
         /// <summary>Opens How to Play over the menu at its first page, or closes it back to the menu.</summary>
@@ -165,14 +167,24 @@ namespace StarCartel.Presentation
         {
             _howToPlayOpen = open;
             if (open) _howToPlay.Model.Restart();
-            Build();
+            Transition(HowToPlayPage, open);
         }
 
-        private void Build()
+        /// <summary>Builds the menu again with the page <paramref name="name"/> opened (fading in) or closed (fading out).</summary>
+        private void Transition(string name, bool open)
+        {
+            var closing = open ? null : root.Find(name) as RectTransform;
+            if (closing != null) PanelMotion.Close(closing);
+            Build(closing);
+            if (closing != null) closing.SetAsLastSibling();
+            else if (root.Find(name) is RectTransform opened) PanelMotion.Open(opened);
+        }
+
+        private void Build(Transform keep = null)
         {
             _builtForScreenSize = new Vector2Int(Screen.width, Screen.height);
             Canvas.ForceUpdateCanvases();
-            Ui.Clear(root);
+            Ui.Clear(root, keep);
             _countButtons.Clear();
             _turnTimerButtons.Clear();
             _nameRows.Clear();
@@ -233,8 +245,8 @@ namespace StarCartel.Presentation
             var howToPlay = _style.SecondaryButton(root, "HOW TO PLAY", () => ShowHowToPlay(true));
             Ui.Place((RectTransform)howToPlay.transform, settingsLeft - Gap - howToPlayWidth, 32f, howToPlayWidth, 48f);
 
-            if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect("Settings", root)));
-            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect("How to Play", root)));
+            if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect(SettingsPage, root)));
+            if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect(HowToPlayPage, root)));
         }
 
         /// <summary>
@@ -412,7 +424,7 @@ namespace StarCartel.Presentation
             // The menu opens with the last game's choices, so the developer settings are left out here as well as hidden.
             if (!DeveloperTools.Available)
             {
-                GameLaunch.StartGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties, turnTimer: _turnTimer));
+                GameLaunch.FadeToGame(new GameSetup(_playerCount, _names, seats: _seats, difficulties: _difficulties, turnTimer: _turnTimer));
                 return;
             }
 
@@ -427,12 +439,12 @@ namespace StarCartel.Presentation
                 }
                 seed = parsed;
             }
-            GameLaunch.StartGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+            GameLaunch.FadeToGame(new GameSetup(_playerCount, _names, seed, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
                 _turnTimer));
         }
 
         private void StartScenario(Scenario scenario) =>
-            GameLaunch.StartGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
+            GameLaunch.FadeToGame(new GameSetup(scenario, _names, _openHands, _autoPlay, _seats, _difficulties, _aiPlayersOnly, _logAIReasoning,
                 _turnTimer));
 
         private RectTransform Panel(string name, float x, float y, float width, float height)

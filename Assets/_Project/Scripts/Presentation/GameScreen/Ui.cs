@@ -98,10 +98,11 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
-        public static void Clear(Transform parent)
+        public static void Clear(Transform parent, Transform keep = null)
         {
             for (var i = parent.childCount - 1; i >= 0; i--)
             {
+                if (parent.GetChild(i) == keep) continue;
                 var child = parent.GetChild(i).gameObject;
                 child.SetActive(false);
                 if (Application.isPlaying) Object.Destroy(child);
