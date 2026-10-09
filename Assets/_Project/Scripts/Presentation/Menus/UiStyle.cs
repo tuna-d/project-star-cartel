@@ -25,12 +25,13 @@ namespace StarCartel.Presentation
             RoundedSprite = roundedSprite;
         }
 
-        /// <summary>A rounded panel: <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
+        /// <summary>A glass panel (see <see cref="Surfaces.Glass"/>) tinted <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
         public Image Panel(string name, Transform parent, bool raised = false, bool catchesClicks = false)
         {
             var image = Ui.Panel(name, parent, raised ? Tokens.Colors.SurfaceRaised : Tokens.Colors.Surface, RoundedSprite);
             image.pixelsPerUnitMultiplier = raised ? Tokens.Radius.Control : Tokens.Radius.Panel;
             image.raycastTarget = catchesClicks;
+            image.gameObject.AddComponent<GlassSkin>();
             return image;
         }
 

@@ -41,7 +41,9 @@ namespace StarCartel.EditorTools
             var bold = CardPrefabBuilder.Font("Rajdhani-Bold");
 
             var style = new UiStyle(heading, body, bold, rounded);
-            Ui.Stretch(Ui.Panel("Background", canvas, Tokens.Colors.Background).rectTransform);
+            var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
+            space.gameObject.AddComponent<TableSurface>();
+            Ui.Stretch(space.rectTransform);
 
             var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
 
