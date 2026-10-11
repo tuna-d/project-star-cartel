@@ -26,6 +26,9 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite emblem;
         [SerializeField] private Sprite wordmark;
 
+        [Tooltip("The main menu's layered key art, behind the emblem and wordmark; the splash is a plain background while a layer is empty.")]
+        [SerializeField] private MenuKeyArtSprites keyArt;
+
         [Header("Areas")]
         [Tooltip("Covers the whole screen.")]
         [SerializeField] private RectTransform root;
@@ -76,7 +79,8 @@ namespace StarCartel.Presentation
         {
             Canvas.ForceUpdateCanvases();
             Ui.Clear(root);
-            Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
+            if (keyArt != null && keyArt.Complete) MenuKeyArt.Build(root, keyArt);
+            else Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
 
             var wordmarkWidth = WordmarkHeight * wordmark.rect.width / wordmark.rect.height;
             var width = root.rect.width;
