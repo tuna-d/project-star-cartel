@@ -62,6 +62,32 @@ namespace StarCartel.Presentation
         /// <summary><paramref name="colour"/> made see-through to <paramref name="alpha"/>.</summary>
         public static Color WithAlpha(Color colour, float alpha) => new Color(colour.r, colour.g, colour.b, alpha);
 
+        /// <summary>Plates brighter than this take dark ink, darker ones light ink.</summary>
+        public const float DarkInkAbove = 0.25f;
+
+        /// <summary>The relative luminance of <paramref name="colour"/> (sRGB, ignoring alpha): 0 black, 1 white.</summary>
+        public static float Luminance(Color colour)
+        {
+            float Linear(float c) => c <= 0.03928f ? c / 12.92f : Mathf.Pow((c + 0.055f) / 1.055f, 2.4f);
+            return 0.2126f * Linear(colour.r) + 0.7152f * Linear(colour.g) + 0.0722f * Linear(colour.b);
+        }
+
+        /// <summary>The ink for text on a plate of <paramref name="plate"/>: dark on a light colour, light on a dark one.</summary>
+        public static Color InkFor(Color plate) => InkFor(new[] { plate });
+
+        /// <summary>
+        /// The ink for text across a plate of several colours: judged by their mean luminance, each as it shows over the
+        /// card face (a faded colour is mostly the dark face).
+        /// </summary>
+        public static Color InkFor(IReadOnlyList<Color> plate)
+        {
+            if (plate.Count == 0) return Text;
+            var luminance = 0f;
+            foreach (var colour in plate)
+                luminance += Luminance(Color.Lerp(Surface, colour, colour.a));
+            return luminance / plate.Count > DarkInkAbove ? Background : Text;
+        }
+
         public static Color Hex(string hex)
         {
             if (!ColorUtility.TryParseHtmlString(hex, out var colour))

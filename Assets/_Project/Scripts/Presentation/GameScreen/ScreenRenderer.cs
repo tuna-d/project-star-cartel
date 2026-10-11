@@ -60,6 +60,9 @@ namespace StarCartel.Presentation
         private const float MiniCardWidth = 78f;
         private const float MiniCardHeight = 46f;
 
+        /// <summary>The name plate across the top of a small card: each card of a fan shows it, and a little of its body.</summary>
+        private const float MiniPlateHeight = 20f;
+
         /// <summary>
         /// How far each small card of a fan lies below the one before, at most: enough to show its band and name. The
         /// small cards are short, so a Planet Group of four fans out in full under the panel's header.
@@ -602,8 +605,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A small card for an opponent's panel in the colours of its <see cref="CardFace"/>: frame, face, top band and
-        /// its name under the band, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
+        /// A small card for an opponent's panel in the colours of its <see cref="CardFace"/>: frame, face and its name
+        /// plate, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
         /// if any, and otherwise shows the card enlarged.
         /// </summary>
         private RectTransform MiniCard(Transform parent, Card card, CardPlacement placement, Action clicked)
@@ -618,22 +621,33 @@ namespace StarCartel.Presentation
             var face = Ui.Panel("Face", frame.transform, look.FaceColour, roundedSprite);
             Ui.Stretch(face.rectTransform, 2f, 2f, 2f, 2f);
 
-            var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
-            var bandCount = colours.Count + (look.HasRogueStripe ? 1 : 0);
+            // The name plate, as on the full card: the card's colours across the top with its name on them in a readable ink.
+            var colours = look.PlateRainbow ? new Color[0] : look.PlateColours.Count > 0 ? look.PlateColours : new[] { look.FrameColour };
+            var rainbowShare = look.HasRogueStripe || look.PlateRainbow;
+            var bandCount = colours.Count + (rainbowShare ? 1 : 0);
             for (var b = 0; b < colours.Count; b++)
-                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / bandCount, (float)(b + 1) / bandCount, 3f, 4f, 3f);
-            if (look.HasRogueStripe)
+                TopStrip(Ui.Panel("Plate", face.transform, colours[b]).rectTransform, (float)b / bandCount, (float)(b + 1) / bandCount, 0f, MiniPlateHeight, 0f);
+            if (rainbowShare)
             {
                 var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand));
                 rainbow.transform.SetParent(face.transform, false);
                 rainbow.GetComponent<RainbowBand>().raycastTarget = false;
-                TopStrip((RectTransform)rainbow.transform, 0.5f, 1f, 3f, 4f, 3f);
+                TopStrip((RectTransform)rainbow.transform, (float)colours.Count / bandCount, 1f, 0f, MiniPlateHeight, 0f);
             }
 
-            var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
-                CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));
-            name.fontStyle = FontStyles.UpperCase;
-            TopStrip(name.rectTransform, 0f, 1f, 7f, 16f, 4f);
+            var title = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
+            var names = CardView.NameParts(title, look.PlateSplit);
+            for (var n = 0; n < names.Length; n++)
+            {
+                var name = Ui.Text("Name", face.transform, boldFont, 13f, look.PlateInks[Mathf.Min(n, look.PlateInks.Count - 1)],
+                    names.Length > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, names[n]);
+                name.fontStyle = FontStyles.UpperCase;
+                name.enableAutoSizing = true;
+                name.fontSizeMin = 8f;
+                name.fontSizeMax = 13f;
+                name.textWrappingMode = TextWrappingModes.NoWrap;
+                TopStrip(name.rectTransform, (float)n / names.Length, (float)(n + 1) / names.Length, 0f, MiniPlateHeight, names.Length > 1 ? 2f : 7f);
+            }
 
             frame.gameObject.AddComponent<CardPointer>().Init(zoom, clicked, definition, placement);
             return frame.rectTransform;
@@ -786,6 +800,8 @@ namespace StarCartel.Presentation
                 var id = cards[c].InstanceId;
                 var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, ColumnTop + ChipHeight + 8f + c * step,
                     TableCardScale, ClickFor(screen, cards[c]), placementOf(cards[c]));
+                // The cards fan downwards and overlap: the name must be at the top of each, where it shows.
+                card.PlateOnTop = true;
                 if (screen.TargetedCards.Contains(id))
                 {
                     Highlight(card.gameObject, 8f, CardPalette.Action);

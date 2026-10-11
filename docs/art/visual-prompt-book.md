@@ -23,8 +23,8 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
 
 ## 1. How the art is used
 
-- A card is 200 x 280 px at table size (5:7). The illustration bleeds from the card's **top edge** and **fades into the card body** at the bottom. It is not framed.
-- Over the top of the illustration the card prints the Cash Value badge and the Star System band; over its lower part it prints the name, rule text and Tax table. So **the top band and the lower text area must stay calm** (dark, low contrast, no fine detail).
+- A card is 200 x 280 px at table size (5:7). The illustration fills the top ~45% of the card, edge to edge, bleeding from the card's **top edge** and **fading into the card body** at its bottom edge. It is not framed.
+- Nothing is printed over the illustration except the Cash Value badge in its top-left corner. The name sits on a plate in the Star System (or category) colour right under the art, and the rule text or Tax table below that. So **the top-left corner and the bottom edge must stay calm** (dark, low contrast, no fine detail).
 - Cards are read at table size, as small as roughly 78 x 46 px in a Planet Group fan. **Silhouette and dominant colour** carry the recognition, not detail.
 - 29 card illustrations are made. The rest are composed in Unity from them:
   - **Dual Planet** has its own illustration (section 7): two planets in one shared orbit, one per Star System.
@@ -86,8 +86,8 @@ Action families (accent light only; the object stays dark, cool and man-made):
 ### Composition (card illustrations, 5:4 landscape)
 
 - Subject: one clear focal shape, centred horizontally, slightly above the vertical middle (centre at about 42% from the top).
-- **Top band (top 18%): calm.** Dark, low detail, nothing brighter than 25% of the subject's brightness. Cash badge and band sit here.
-- **Lower area (bottom 35%): calm and fading to dark.** The image must fade towards `#0A0E1A`-ish darkness so the card text stays readable. Nothing important there.
+- **Top band (top 18%): calm.** Dark, low detail, nothing brighter than 25% of the subject's brightness. The Cash badge sits here, in the left corner.
+- **Lower area (bottom 25%): calm and fading to dark.** The card fades the image out there into its body, ahead of the name plate. Nothing important there.
 - Safe area: keep the subject inside the central 70% of the width. Edges are cropped, cut diagonally (Tax Levies) or covered (badges).
 - Distinct silhouette: the shape alone, filled black, must be recognisable and different from the other 21 illustrations.
 

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace StarCartel.EditorTools
 {
     /// <summary>
-    /// Builds the procedural card prefabs (uGUI + TextMeshPro, ADR-0002): Star Cartel → Cards → Build Card Prefabs.
+    /// Builds the procedural card prefabs (uGUI + TextMeshPro, ADR-0002): Star Cartel â†’ Cards â†’ Build Card Prefabs.
     /// Re-running overwrites both prefabs, so change the layout here rather than in the prefab.
     /// </summary>
     public static class CardPrefabBuilder
@@ -20,9 +20,6 @@ namespace StarCartel.EditorTools
         public const string IllustrationShaderName = "StarCartel/UI/Card Illustration";
         public const string MaterialFolder = "Assets/_Project/Materials";
         public const string IllustrationMaterialPath = MaterialFolder + "/CardIllustration.mat";
-
-        /// <summary>How far down the card, at table size, the illustration reaches before it has faded away.</summary>
-        private const float ArtHeight = 168f;
 
         private const string FontsFolder = "Assets/_Project/Art/Fonts";
         private static readonly Vector2 CardSize = new Vector2(200f, 280f);
@@ -52,8 +49,8 @@ namespace StarCartel.EditorTools
             faceImage.color = CardPalette.Surface;
             faceImage.raycastTarget = false;
 
-            // The illustration bleeds from the card's top edge and fades into the body; Dual Planets and Regional Tax Levies
-            // layer a second illustration over the first.
+            // The illustration bleeds from the card's top edge and fades at its bottom; Dual Planets without an illustration of
+            // their own and Regional Tax Levies layer a second illustration over the first.
             var material = IllustrationMaterial();
             var artFirst = Illustration("ArtFirst", face, material, scale);
             var artSecond = Illustration("ArtSecond", face, material, scale);
@@ -71,37 +68,32 @@ namespace StarCartel.EditorTools
             Edge(innerFrame, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(line, 0f));
             Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
 
-            var bands = Strip(TopStrip(Child("Bands", face, typeof(HorizontalLayoutGroup)), 10f * scale, 30f * scale, 10f * scale));
+            // The name plate: the card's colours across its full width, right under the illustration.
+            var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
 
-            // A dark plate keeps the name legible over the illustration.
-            var namePlate = Child("NamePlate", face, typeof(Image));
-            TopStrip(namePlate, 56f * scale, 42f * scale, 8f * scale);
-            var plateImage = namePlate.GetComponent<Image>();
-            Rounded(plateImage, scale);
-            plateImage.color = CardPalette.WithAlpha(CardPalette.Background, 0.7f);
-            plateImage.raycastTarget = false;
-            namePlate.gameObject.SetActive(false);
+            var name = Text("Name", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            NameOnPlate(name, scale);
+            // A Dual Planet's plate holds a second name in its right half.
+            var nameSecond = Text("NameSecond", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            NameOnPlate(nameSecond, scale);
+            nameSecond.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+            nameSecond.gameObject.SetActive(false);
 
-            var name = Text("Name", face, "Orbitron-ExtraBold", 18f * scale, CardPalette.Text, TextAlignmentOptions.Center);
-            TopStrip((RectTransform)name.transform, 57f * scale, 40f * scale, 12f * scale);
-            name.fontStyle = FontStyles.UpperCase;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 10f * scale;
-            name.fontSizeMax = 18f * scale;
+            // The card's icon where there is no illustration: centred in the art area, its size set by the card.
+            var icon = Child("Icon", face, typeof(Image)).GetComponent<Image>();
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, -CardView.ArtHeight / 2f * scale);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.gameObject.SetActive(false);
 
-            var body = Stretch(Child("Body", face, typeof(VerticalLayoutGroup)), 14f * scale, 98f * scale, 14f * scale, 34f * scale);
+            var body = Stretch(Child("Body", face, typeof(VerticalLayoutGroup)), 14f * scale, (CardView.ArtHeight + CardView.PlateHeight + CardView.BodyGap) * scale, 14f * scale, CardView.BodyBottom * scale);
             var bodyLayout = body.GetComponent<VerticalLayoutGroup>();
             bodyLayout.childAlignment = TextAnchor.UpperCenter;
-            bodyLayout.spacing = 8f * scale;
+            bodyLayout.spacing = 4f * scale;
             bodyLayout.childControlWidth = bodyLayout.childControlHeight = true;
             bodyLayout.childForceExpandWidth = true;
             bodyLayout.childForceExpandHeight = false;
-
-            var icon = Child("Icon", body, typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
-            icon.preserveAspect = true;
-            icon.raycastTarget = false;
-            icon.GetComponent<LayoutElement>().preferredHeight = 64f * scale;
-            icon.gameObject.SetActive(false);
 
             var rule = Text("Rule", body, "Rajdhani-Medium", 17f * scale, CardPalette.Text, TextAlignmentOptions.Center);
             rule.enableAutoSizing = true;
@@ -118,33 +110,21 @@ namespace StarCartel.EditorTools
             tablesLayout.childForceExpandWidth = true;
             tablesLayout.childForceExpandHeight = false;
 
-            // A Tax Levy's ribbon across the bottom, its levy icon on a dark disc in the middle.
+            // A Tax Levy's ribbon: a two-colour strip just above the label.
             var ribbon = Strip(Child("Ribbon", face, typeof(HorizontalLayoutGroup)));
             ribbon.anchorMin = new Vector2(0f, 0f);
             ribbon.anchorMax = new Vector2(1f, 0f);
             ribbon.pivot = new Vector2(0.5f, 0f);
-            ribbon.offsetMin = new Vector2(10f * scale, 36f * scale);
-            ribbon.offsetMax = new Vector2(-10f * scale, 54f * scale);
+            ribbon.offsetMin = new Vector2(10f * scale, 28f * scale);
+            ribbon.offsetMax = new Vector2(-10f * scale, 36f * scale);
 
-            var ribbonBadge = Child("RibbonBadge", face, typeof(Image));
-            ribbonBadge.anchorMin = ribbonBadge.anchorMax = new Vector2(0.5f, 0f);
-            ribbonBadge.sizeDelta = new Vector2(46f, 46f) * scale;
-            ribbonBadge.anchoredPosition = new Vector2(0f, 45f * scale);
-            var disc = ribbonBadge.GetComponent<Image>();
-            disc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            disc.color = CardPalette.Background;
-            disc.raycastTarget = false;
-            var ribbonIcon = Stretch(Child("RibbonIcon", ribbonBadge, typeof(Image)), 8f * scale, 8f * scale, 8f * scale, 8f * scale).GetComponent<Image>();
-            ribbonIcon.preserveAspect = true;
-            ribbonIcon.raycastTarget = false;
-
-            var category = Text("Category", face, "Rajdhani-Bold", 13f * scale, CardPalette.TextMuted, TextAlignmentOptions.Center);
+            var category = Text("Category", face, "Rajdhani-Bold", 12f * scale, CardPalette.TextMuted, TextAlignmentOptions.Center);
             var categoryRect = (RectTransform)category.transform;
             categoryRect.anchorMin = new Vector2(0f, 0f);
             categoryRect.anchorMax = new Vector2(1f, 0f);
             categoryRect.pivot = new Vector2(0.5f, 0f);
-            categoryRect.offsetMin = new Vector2(10f * scale, 8f * scale);
-            categoryRect.offsetMax = new Vector2(-10f * scale, 30f * scale);
+            categoryRect.offsetMin = new Vector2(10f * scale, 7f * scale);
+            categoryRect.offsetMax = new Vector2(-10f * scale, 25f * scale);
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
@@ -152,7 +132,7 @@ namespace StarCartel.EditorTools
             var taxEmblem = Child("TaxEmblem", face, typeof(Image));
             taxEmblem.anchorMin = taxEmblem.anchorMax = new Vector2(0.5f, 1f);
             taxEmblem.sizeDelta = new Vector2(40f, 40f) * scale;
-            taxEmblem.anchoredPosition = new Vector2(0f, -26f) * scale;
+            taxEmblem.anchoredPosition = new Vector2(0f, -CardView.ArtHeight / 2f) * scale;
             var emblemDisc = taxEmblem.GetComponent<Image>();
             emblemDisc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
             emblemDisc.color = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
@@ -212,7 +192,7 @@ namespace StarCartel.EditorTools
                 corners[i] = corner;
             }
 
-            // The Cash Value badge: a crystal (a rounded square turned 45°) over the top-left corner.
+            // The Cash Value badge: a crystal (a rounded square turned 45Â°) over the top-left corner.
             var badge = Child("CashBadge", root.transform);
             badge.anchorMin = badge.anchorMax = new Vector2(0f, 1f);
             badge.sizeDelta = new Vector2(44f, 44f) * scale;
@@ -233,21 +213,19 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("frame").objectReferenceValue = frame;
             serialized.FindProperty("face").objectReferenceValue = faceImage;
             serialized.FindProperty("innerFrame").objectReferenceValue = innerFrame.gameObject;
-            serialized.FindProperty("bands").objectReferenceValue = bands;
+            serialized.FindProperty("plate").objectReferenceValue = plate;
             serialized.FindProperty("ribbon").objectReferenceValue = ribbon;
-            serialized.FindProperty("ribbonBadge").objectReferenceValue = ribbonBadge.gameObject;
-            serialized.FindProperty("ribbonIcon").objectReferenceValue = ribbonIcon;
             serialized.FindProperty("body").objectReferenceValue = body;
             serialized.FindProperty("cashBadge").objectReferenceValue = badge.gameObject;
             serialized.FindProperty("cashBadgeFill").objectReferenceValue = crystalImage;
             serialized.FindProperty("cashValue").objectReferenceValue = value;
             serialized.FindProperty("displayName").objectReferenceValue = name;
+            serialized.FindProperty("displayNameSecond").objectReferenceValue = nameSecond;
             serialized.FindProperty("icon").objectReferenceValue = icon;
             serialized.FindProperty("ruleText").objectReferenceValue = rule;
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
             serialized.FindProperty("artFirst").objectReferenceValue = artFirst;
             serialized.FindProperty("artSecond").objectReferenceValue = artSecond;
-            serialized.FindProperty("namePlate").objectReferenceValue = namePlate.gameObject;
             serialized.FindProperty("taxEmblem").objectReferenceValue = taxEmblem.gameObject;
             serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
             serialized.FindProperty("noteFrame").objectReferenceValue = noteFrame;
@@ -261,7 +239,7 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("zoomed").boolValue = zoomed;
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
             serialized.FindProperty("scale").floatValue = scale;
-            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 11f : 15f) * scale;
+            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Show a sample so the prefab looks like a card when opened in the editor.
@@ -274,11 +252,22 @@ namespace StarCartel.EditorTools
             Object.DestroyImmediate(root);
         }
 
-        /// <summary>A card's illustration layer: from the card's top edge, <see cref="ArtHeight"/> tall, the shader's material on it.</summary>
+        /// <summary>A name on the plate: its full width (a Dual Planet's first name only half of it), fitted to the plate's height.</summary>
+        private static void NameOnPlate(TextMeshProUGUI name, float scale)
+        {
+            TopStrip(name.rectTransform, CardView.ArtHeight * scale, CardView.PlateHeight * scale, 6f * scale);
+            name.fontStyle = FontStyles.UpperCase;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 7f * scale;
+            name.fontSizeMax = 15f * scale;
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        /// <summary>A card's illustration layer: from the card's top edge, <see cref="CardView.ArtHeight"/> tall, the shader's material on it.</summary>
         private static CardIllustration Illustration(string name, RectTransform face, Material material, float scale)
         {
             var rect = Child(name, face, typeof(CardIllustration));
-            TopStrip(rect, 0f, ArtHeight * scale, 0f);
+            TopStrip(rect, 0f, CardView.ArtHeight * scale, 0f);
             var art = rect.GetComponent<CardIllustration>();
             art.raycastTarget = false;
             art.material = material;
