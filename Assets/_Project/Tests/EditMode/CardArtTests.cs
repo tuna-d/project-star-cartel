@@ -220,7 +220,7 @@ namespace StarCartel.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void DarkNote_ShowsOnlyNumbers_InTheValueColour(bool zoomed)
+        public void CrystalChip_ShowsOnlyNumbers_InTheValueColour(bool zoomed)
         {
             var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             try
@@ -232,7 +232,7 @@ namespace StarCartel.Tests
                     card.Show(definition, null);
                     var colour = CardPalette.ValueColour(definition.CashValue);
                     var texts = card.GetComponentsInChildren<TMP_Text>(false);
-                    Assert.GreaterOrEqual(texts.Length, 5, "a medallion value and four corner values");
+                    Assert.GreaterOrEqual(texts.Length, 3, "a chip value and two corner values");
                     foreach (var text in texts)
                     {
                         text.ForceMeshUpdate(true, true);
@@ -241,7 +241,7 @@ namespace StarCartel.Tests
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
                         Assert.AreEqual(text.name == "Value" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
                             "the corners carry the Cut Gem in their text; the medallion shows it as its own emblem");
-                        Assert.AreEqual(colour, text.color, definition.Id);
+                        Assert.AreEqual(text.name == "Value" ? Color.white : colour, text.color, definition.Id);
                     }
                     Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
                     Assert.IsTrue(card.transform.Find("Face/Medallion").gameObject.activeSelf);
@@ -255,12 +255,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void NoteFrameMesh_DrawsABorderOfPatternedDiamonds()
+        public void NoteFrameMesh_DrawsAThinFrameLineInsideTheEdge()
         {
             var mesh = NoteFrameMesh.Build(200f, 280f);
 
-            Assert.Greater(mesh.Triangles.Count, 24, "more than a plain line");
-            Assert.IsTrue(mesh.Points.All(p => p.x >= 0f && p.x <= 200f && p.y >= 0f && p.y <= 280f));
+            Assert.AreEqual(8, mesh.Triangles.Count / 3, "one line: four sides of two triangles");
+            Assert.IsTrue(mesh.Points.All(p => p.x >= NoteFrameMesh.Inset && p.x <= 200f - NoteFrameMesh.Inset
+                && p.y >= NoteFrameMesh.Inset && p.y <= 280f - NoteFrameMesh.Inset));
             Assert.AreEqual(0, mesh.Triangles.Count % 3);
         }
 

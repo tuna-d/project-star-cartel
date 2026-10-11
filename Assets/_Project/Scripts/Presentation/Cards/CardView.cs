@@ -22,7 +22,9 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform plate;
         [SerializeField] private RectTransform ribbon;
         [SerializeField] private GameObject cashBadge;
-        [SerializeField] private Image cashBadgeFill;
+        [SerializeField] private RectTransform cashBadgeRect;
+        [SerializeField] private Image cashBadgeBorder;
+        [SerializeField] private Image[] cashBadgeGlow;
         [SerializeField] private TMP_Text cashValue;
         [SerializeField] private TMP_Text displayName;
         [SerializeField] private TMP_Text displayNameSecond;
@@ -40,10 +42,15 @@ namespace StarCartel.Presentation
         [SerializeField] private GameObject taxEmblem;
         [SerializeField] private Image taxEmblemIcon;
 
-        [Header("Dark Note")]
+        [Header("Crystal chip (money)")]
         [SerializeField] private NoteFrame noteFrame;
+        [SerializeField] private Image noteSheen;
         [SerializeField] private GameObject medallion;
-        [SerializeField] private Image[] medallionRings;
+        [SerializeField] private Image chipGlow;
+        [SerializeField] private Image chipRing;
+        [SerializeField] private Image chipNotches;
+        [SerializeField] private Image chipDisc;
+        [SerializeField] private Image chipRim;
         [SerializeField] private TMP_Text[] cornerValues;
 
         /// <summary>
@@ -62,8 +69,16 @@ namespace StarCartel.Presentation
         private const float IconSize = 72f;
         private const float LargeIconSize = 88f;
 
-        /// <summary>How strong the outermost ring of the Dark Note medallion (its glow) is, against its solid ring.</summary>
-        private const float MedallionGlowAlpha = 0.22f;
+        /// <summary>How strong the glow behind a Crystal chip is.</summary>
+        private const float ChipGlowAlpha = 0.35f;
+
+        /// <summary>The Cash Value pill: its height, how far it lies from the card's top-left corner, and the room left of and right of its text (table-size pixels).</summary>
+        public const float BadgeHeight = 26f;
+        public const float BadgeInset = 8f;
+        private const float BadgePadLeft = 9f;
+        private const float BadgePadRight = 11f;
+        /// <summary>The pill's border is 1.5 px, its soft outer glow is two faint rims around it.</summary>
+        private static readonly float[] BadgeGlowAlpha = { 0.14f, 0.08f };
 
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
@@ -116,11 +131,10 @@ namespace StarCartel.Presentation
             displayName.gameObject.SetActive(!isNote);
             body.gameObject.SetActive(!isNote);
             categoryLabel.gameObject.SetActive(!isNote);
-            ShowDarkNote(definition, look, isNote && visual != null ? visual.Icon : null);
+            ShowMoney(definition, look);
 
             cashBadge.SetActive(definition.CashValue > 0 && !isNote);
-            cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
-            cashValue.text = Crystals.Format(definition.CashValue);
+            ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isNote);
             ruleText.text = Crystals.ToTmp(zoomed
@@ -177,7 +191,7 @@ namespace StarCartel.Presentation
             SetTop(displayNameSecond.rectTransform, plateTop, PlateHeight);
             icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
             taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
-            ((RectTransform)cashBadge.transform).anchoredPosition = new Vector2(28f, -(30f + shift)) * scale;
+            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
         }
 
         /// <summary>Lays a top-anchored strip <paramref name="top"/> below the card's top edge and <paramref name="height"/> tall (table-size pixels).</summary>
@@ -228,21 +242,46 @@ namespace StarCartel.Presentation
                 artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight);
         }
 
-        /// <summary>A Dark Note: dark face, patterned frame, glowing medallion and corner values, all in the value colour, no words.</summary>
-        private void ShowDarkNote(CardDefinition definition, CardFace look, Sprite gem)
+        /// <summary>
+        /// The Cash Value badge: a dark translucent pill with a border and soft glow in the value colour, holding the Cut Gem in
+        /// that colour and the value in light text. Its width follows its text.
+        /// </summary>
+        private void ShowBadge(int amount)
+        {
+            var colour = CardPalette.ValueColour(amount);
+            cashBadgeBorder.color = colour;
+            for (var i = 0; i < cashBadgeGlow.Length; i++)
+                cashBadgeGlow[i].color = CardPalette.WithAlpha(colour, BadgeGlowAlpha[Mathf.Min(i, BadgeGlowAlpha.Length - 1)]);
+            cashValue.color = CardPalette.Text;
+            cashValue.text = Crystals.FormatGemFirst(amount, ColorUtility.ToHtmlStringRGB(colour));
+            var width = cashValue.GetPreferredValues(cashValue.text).x;
+            cashBadgeRect.sizeDelta = new Vector2(width + (BadgePadLeft + BadgePadRight) * scale, BadgeHeight * scale);
+        }
+
+        /// <summary>
+        /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
+        /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
+        /// above the Cut Gem) and the value with the gem small in two opposite corners. No words.
+        /// </summary>
+        private void ShowMoney(CardDefinition definition, CardFace look)
         {
             noteFrame.gameObject.SetActive(look.DarkNote);
+            noteSheen.gameObject.SetActive(look.DarkNote);
             medallion.SetActive(look.DarkNote);
             if (!look.DarkNote) return;
 
             var colour = look.NoteColour;
-            noteFrame.color = colour;
-            // The glow and the ring take the value colour (the glow faintly); the core inside stays the dark face.
-            for (var i = 0; i < medallionRings.Length - 1; i++)
-                medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? MedallionGlowAlpha : 1f);
-            ShowIcon(crystalEmblem, gem, colour);
+            var light = Color.Lerp(colour, Color.white, 0.4f);
+            noteFrame.color = CardPalette.WithAlpha(colour, 0.53f);
+            noteSheen.color = colour;
+            chipGlow.color = CardPalette.WithAlpha(colour, ChipGlowAlpha);
+            chipRing.color = colour;
+            chipNotches.color = CardPalette.Text;
+            chipDisc.color = Color.Lerp(colour, CardPalette.Background, 0.35f);
+            chipRim.color = light;
+            crystalEmblem.color = light;
             crystalValue.text = definition.CashValue.ToString();
-            crystalValue.color = colour;
+            crystalValue.color = Color.white;
             foreach (var corner in cornerValues)
             {
                 corner.text = Crystals.Format(definition.CashValue);

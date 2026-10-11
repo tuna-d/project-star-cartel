@@ -12,6 +12,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void GemFirstAmountsTintOnlyTheGem()
+        {
+            Assert.AreEqual("<color=#8C7BFF><sprite=\"CutGem\" name=\"cut-gem\" tint=1></color>4", Crystals.FormatGemFirst(4, "8C7BFF"));
+        }
+
+        [Test]
         public void PlainTextAmountsKeepTheSymbolAndAsciiFallbacks()
         {
             Assert.AreEqual("5◆", Crystals.FormatPlainText(5));

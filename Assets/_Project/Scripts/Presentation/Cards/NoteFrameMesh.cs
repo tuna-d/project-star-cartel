@@ -4,11 +4,15 @@ using UnityEngine;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The patterned inner frame of a Dark Note, in pixels from the bottom-left of a <c>width</c> x <c>height</c> rectangle: two
-    /// thin lines with a row of small diamonds between them all the way round.
+    /// The thin inner frame line of a money card (the Crystal chip), in pixels from the bottom-left of a <c>width</c> x <c>height</c>
+    /// rectangle: one hairline a few pixels inside the card's edge all the way round.
     /// </summary>
     public sealed class NoteFrameMesh
     {
+        /// <summary>Where the line lies, in pixels in from the face edge at table size (the face is 192 wide), and how thick it is.</summary>
+        public const float Inset = 8f;
+        public const float Line = 1.2f;
+
         private readonly List<Vector2> _points = new List<Vector2>();
         private readonly List<int> _triangles = new List<int>();
 
@@ -19,31 +23,7 @@ namespace StarCartel.Presentation
         public static NoteFrameMesh Build(float width, float height, float scale = 1f)
         {
             var mesh = new NoteFrameMesh();
-            var line = 1.5f * scale;
-            var outer = 3f * scale;
-            var inner = 11f * scale;
-            mesh.Outline(outer, line, width, height);
-            mesh.Outline(inner, line, width, height);
-
-            var middle = (outer + inner) / 2f + line / 2f;
-            var radius = 2.6f * scale;
-            var step = 11f * scale;
-            var span = width - 2f * middle;
-            var count = Mathf.Max(1, Mathf.RoundToInt(span / step));
-            for (var i = 0; i <= count; i++)
-            {
-                var x = middle + span * i / count;
-                mesh.Diamond(x, middle, radius);
-                mesh.Diamond(x, height - middle, radius);
-            }
-            span = height - 2f * middle;
-            count = Mathf.Max(1, Mathf.RoundToInt(span / step));
-            for (var i = 1; i < count; i++)
-            {
-                var y = middle + span * i / count;
-                mesh.Diamond(middle, y, radius);
-                mesh.Diamond(width - middle, y, radius);
-            }
+            mesh.Outline(Inset * scale, Line * scale, width, height);
             return mesh;
         }
 
@@ -66,16 +46,6 @@ namespace StarCartel.Presentation
             _points.Add(new Vector2(x0, y1));
             _points.Add(new Vector2(x1, y1));
             _points.Add(new Vector2(x1, y0));
-            _triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
-        }
-
-        private void Diamond(float x, float y, float radius)
-        {
-            var first = _points.Count;
-            _points.Add(new Vector2(x - radius, y));
-            _points.Add(new Vector2(x, y + radius));
-            _points.Add(new Vector2(x + radius, y));
-            _points.Add(new Vector2(x, y - radius));
             _triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
         }
     }
