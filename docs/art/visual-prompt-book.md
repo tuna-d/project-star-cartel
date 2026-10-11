@@ -10,13 +10,14 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
 2. Style guide: Holo Arcade
 3. Checklist for accepting an image
 4. Reference-image workflow
-5. Asset list (25 images)
+5. Asset list (32 images)
 6. Prompts: 10 Star Systems
-7. Prompts: Rogue Planet and Universal Tax Levy
-8. Prompts: 10 action cards
-9. Prompts: main menu key art (3 layers)
-10. Import notes
-11. Turkce kisa rehber
+7. Prompts: 7 Dual Planets
+8. Prompts: Rogue Planet and Universal Tax Levy
+9. Prompts: 10 action cards
+10. Prompts: main menu key art (3 layers)
+11. Import notes
+12. Turkce kisa rehber
 
 ---
 
@@ -25,8 +26,8 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
 - A card is 200 x 280 px at table size (5:7). The illustration bleeds from the card's **top edge** and **fades into the card body** at the bottom. It is not framed.
 - Over the top of the illustration the card prints the Cash Value badge and the Star System band; over its lower part it prints the name, rule text and Tax table. So **the top band and the lower text area must stay calm** (dark, low contrast, no fine detail).
 - Cards are read at table size, as small as roughly 78 x 46 px in a Planet Group fan. **Silhouette and dominant colour** carry the recognition, not detail.
-- Only 22 card illustrations are made. The rest are composed in Unity from them:
-  - **Dual Planet** shows both of its Star Systems (two of the 10 System illustrations blended).
+- 29 card illustrations are made. The rest are composed in Unity from them:
+  - **Dual Planet** has its own illustration (section 7): two planets in one shared orbit, one per Star System.
   - **Regional Tax Levy** is Split Art: the two System illustrations cut diagonally. Every System image must therefore survive a diagonal cut: keep the subject near the centre, never rely on a corner.
   - Money cards (Dark Notes) have no illustration.
 - The enlarged card shows the same image bigger, so use full quality and avoid compression artefacts.
@@ -120,7 +121,7 @@ Check every result against this list. Reject and re-roll on any "no".
 For consistency across 25 images:
 
 1. **Make the anchor first.** Generate Orion (`planet.orion`, prompt 6.1) until it satisfies the checklist. It is the style anchor.
-2. **Make the second anchor for objects.** Generate Raise Shields (prompt 8.9) as the style anchor of the action cards.
+2. **Make the second anchor for objects.** Generate Raise Shields (prompt 9.9) as the style anchor of the action cards.
 3. **Use image reference** for every later image: attach the anchor, and say "same style, rendering and glow as the reference image, but a different subject". Tool settings: the lowest "style reference / reference strength" that still keeps the look (about 30-50%).
 4. **Keep the tail of the prompt unchanged.** The last sentence of each prompt ("Holo Arcade style: ...") is the shared style tail. Do not edit it; only change it when the style guide changes, and then change it everywhere.
 5. **Fix the seed or style code** when the tool supports it (Midjourney `--sref` with the anchor URL; other tools: a saved style or seed).
@@ -128,12 +129,12 @@ For consistency across 25 images:
 7. **Compare in a grid.** After every 5 images put them in one row at 80 px each. Dominant colours and silhouettes must be clearly different.
 8. **Aspect ratio.** The card images are 5:4. If the tool only offers 1:1 or 3:2, generate that and **crop to 5:4 (1000 x 800)**, so the prompt asks for the subject in the central 70%, safe to crop. Do not stretch.
 9. **Upscale** with the tool's upscaler if the result is smaller than the required size; do not add detail with a second AI pass.
-10. **Transparency (menu layers).** Prefer a tool that outputs real alpha. Otherwise generate the mid layer on solid black and the foreground on solid pure green `#00FF00`, then remove the background (see section 9).
+10. **Transparency (menu layers).** Prefer a tool that outputs real alpha. Otherwise generate the mid layer on solid black and the foreground on solid pure green `#00FF00`, then remove the background (see section 10).
 11. **Save as PNG, sRGB, 8-bit.** No JPEG. File name exactly as in section 5.
 
 Midjourney-style flags to append if needed (other tools: use their ratio setting): `--ar 5:4 --style raw --no text, letters, border, frame, face, watermark`.
 
-## 5. Asset list (25 images)
+## 5. Asset list (32 images)
 
 All paths are under `Assets/_Project/Art/`. File names are the card id used by `DeckFactory` and the CardVisual assets (`Assets/_Project/Data/CardVisuals`), so integration is a name match.
 
@@ -149,23 +150,30 @@ All paths are under `Assets/_Project/Art/`. File names are the card id used by `
 | 6.8 | `planet.draco.png` | 1000 x 800 | opaque | `Cards/Illustrations/Systems/` |
 | 6.9 | `planet.lyra.png` | 1000 x 800 | opaque | `Cards/Illustrations/Systems/` |
 | 6.10 | `planet.phoenix.png` | 1000 x 800 | opaque | `Cards/Illustrations/Systems/` |
-| 7.1 | `rogue.planet.png` | 1000 x 800 | opaque | `Cards/Illustrations/Special/` |
-| 7.2 | `tax.universal.png` | 1000 x 800 | opaque | `Cards/Illustrations/Special/` |
-| 8.1 | `action.system-invasion.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.2 | `action.spy-satellite.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.3 | `action.planet-swap.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.4 | `action.bounty.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.5 | `action.galactic-gala.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.6 | `action.double-tax.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.7 | `action.space-station.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.8 | `action.orbital-colony.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.9 | `action.raise-shields.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 8.10 | `action.warp-jump.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
-| 9.1 | `menu.bg.png` | 2880 x 1620 | opaque | `Menu/` |
-| 9.2 | `menu.mid.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
-| 9.3 | `menu.fg.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
+| 7.1 | `dual.draco-andromeda.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.2 | `dual.andromeda-orion.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.3 | `dual.cygnus-orion.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.4 | `dual.phoenix-orion.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.5 | `dual.cygnus-lyra.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.6 | `dual.aquila-pegasus.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 7.7 | `dual.cassiopeia-centaurus.png` | 1000 x 800 | opaque | `Cards/Illustrations/Duals/` |
+| 8.1 | `rogue.planet.png` | 1000 x 800 | opaque | `Cards/Illustrations/Special/` |
+| 8.2 | `tax.universal.png` | 1000 x 800 | opaque | `Cards/Illustrations/Special/` |
+| 9.1 | `action.system-invasion.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.2 | `action.spy-satellite.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.3 | `action.planet-swap.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.4 | `action.bounty.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.5 | `action.galactic-gala.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.6 | `action.double-tax.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.7 | `action.space-station.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.8 | `action.orbital-colony.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.9 | `action.raise-shields.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 9.10 | `action.warp-jump.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
+| 10.1 | `menu.bg.png` | 2880 x 1620 | opaque | `Menu/` |
+| 10.2 | `menu.mid.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
+| 10.3 | `menu.fg.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
 
-That is 25 files (10 + 2 + 10 + 3). The Dual Planet and Regional Tax Levy art needs **no extra files**: Claude composes it in Unity from the System images.
+That is 32 files (10 + 7 + 2 + 10 + 3). The Regional Tax Levy art needs **no extra files**: Claude composes it in Unity from the System images.
 
 Notes:
 
@@ -227,73 +235,113 @@ File `planet.phoenix.png`, 1000 x 800, `Cards/Illustrations/Systems/`. Dominant 
 
 > A lime-green star erupting upward, a fan of flame-shaped plasma flares and long feathery tongues of light rising from it like a phoenix taking off, a small bright core at the bottom of the fan, glowing embers drifting up. Dominant colour lime #B5E61D, with deep olive shadows. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-## 7. Prompts: Rogue Planet and Universal Tax Levy
+## 7. Prompts: 7 Dual Planets
 
-### 7.1 Rogue Planet
+Each Dual Planet has its own illustration: **two planets bound in one shared orbit**, the first Star System on the **left** and the second on the **right**, in the same order as the card's split name plate. The planets are linked by a glowing ribbon of light that blends from one colour to the other. Each planet carries a small hint of its Star System's silhouette (section 6), so the pair reads as "these two systems" even at table size. Use `planet.orion.png` as the style reference. Dual Planets are the one exception to the single-dominant-colour rule: exactly two colours, split left and right.
+
+### 7.1 Draco / Andromeda
+File `dual.draco-andromeda.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left royal blue `#4361EE`, right emerald green `#2ECC71`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from royal blue on the left to emerald green on the right. Left: a royal blue planet wrapped by a coiled S-shaped serpent of nebula, colour royal blue #4361EE. Right: an emerald planet with a small tilted spiral galaxy swirling behind it, colour emerald green #2ECC71. Exactly two dominant colours, royal blue on the left half and emerald green on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.2 Andromeda / Orion
+File `dual.andromeda-orion.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left emerald green `#2ECC71`, right ice white `#F1F4FA`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from emerald green on the left to ice white on the right. Left: an emerald planet with a small tilted spiral galaxy swirling behind it, colour emerald green #2ECC71. Right: a pale ice planet with a thin ring, three small blue-white belt stars in a diagonal row behind it, colour ice white #F1F4FA. Exactly two dominant colours, emerald green on the left half and ice white on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.3 Cygnus / Orion
+File `dual.cygnus-orion.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left light blue `#4CC9F0`, right ice white `#F1F4FA`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from light blue on the left to ice white on the right. Left: a light blue planet with a bright cross-shaped star glint at its edge, colour light blue #4CC9F0. Right: a pale ice planet with a thin ring, three small blue-white belt stars in a diagonal row behind it, colour ice white #F1F4FA. Exactly two dominant colours, light blue on the left half and ice white on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.4 Phoenix / Orion
+File `dual.phoenix-orion.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left lime `#B5E61D`, right ice white `#F1F4FA`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from lime on the left to ice white on the right. Left: a lime planet with flame-like solar flares fanning up from its top, colour lime #B5E61D. Right: a pale ice planet with a thin ring, three small blue-white belt stars in a diagonal row behind it, colour ice white #F1F4FA. Exactly two dominant colours, lime on the left half and ice white on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.5 Cygnus / Lyra
+File `dual.cygnus-lyra.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left light blue `#4CC9F0`, right copper brown `#A0683A`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from light blue on the left to copper brown on the right. Left: a light blue planet with a bright cross-shaped star glint at its edge, colour light blue #4CC9F0. Right: a copper brown planet cradled in a glowing U-shaped horseshoe arc, colour copper brown #A0683A. Exactly two dominant colours, light blue on the left half and copper brown on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.6 Aquila / Pegasus
+File `dual.aquila-pegasus.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left pink `#FF7EB6`, right orange `#FF8C2B`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from pink on the left to orange on the right. Left: a pink planet with two swooping wing-like arcs forming a V behind it, colour pink #FF7EB6. Right: an orange planet with one large upward-curving wing arc sweeping behind it, colour orange #FF8C2B. Exactly two dominant colours, pink on the left half and orange on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+### 7.7 Cassiopeia / Centaurus
+File `dual.cassiopeia-centaurus.png`, 1000 x 800, `Cards/Illustrations/Duals/`. Left magenta `#D63AF9`, right sun yellow `#FFD43B`.
+
+> Two planets of equal size locked in one shared orbit, side by side on a slight diagonal from lower left to upper right, joined by a thin common orbit ring and a glowing ribbon of light that blends from magenta on the left to sun yellow on the right. Left: a magenta planet under a zig-zag W-shaped chain of five small stars, colour magenta #D63AF9. Right: a sun yellow planet lit by a small twin sun glowing beside it, colour sun yellow #FFD43B. Exactly two dominant colours, magenta on the left half and sun yellow on the right half, nothing else saturated. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
+
+
+## 8. Prompts: Rogue Planet and Universal Tax Levy
+
+### 8.1 Rogue Planet
 File `rogue.planet.png`, 1000 x 800, `Cards/Illustrations/Special/`. Dominant colour: pale white `#EEF1FB` with a **thin prismatic rim** (the only image allowed several hues, and only in the rim). Silhouette: **one lone round planet with an off-centre crescent of light and a long comet-like tail**. The card carries a rainbow band, so the rim echoes it.
 
 > A lone dark planet drifting through empty space, seen as a round shape with a bright thin crescent of pale white light on its upper left edge and a thin rainbow prismatic rim light, a long faint tail of stardust trailing to the lower right, no star nearby, utterly alone, a few distant dim stars. Dominant colour pale white #EEF1FB, the rainbow only as a thin rim. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 7.2 Universal Tax Levy
+### 8.2 Universal Tax Levy
 File `tax.universal.png`, 1000 x 800, `Cards/Illustrations/Special/`. Shows **every system's colours** (the ten dominant colours of section 2). Silhouette: **a ring of ten glowing orbs around one dark core**. Unity puts the Tax emblem on top, so leave the very centre dark and simple.
 
 > A perfect ring of ten glowing orbs evenly spaced around a dark empty centre, one orb in each of these colours going clockwise: ice white, emerald green, magenta, sun yellow, orange, pink, light blue, royal blue, copper brown, lime. A thin soft ring of light connects them, the centre stays dark and calm. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-## 8. Prompts: 10 action cards
+## 9. Prompts: 10 action cards
 
 Shared rule: a man-made object or scene (ship, satellite, station), dark cool metal in slate/navy with **one accent light** in the family colour (section 2). The object's silhouette must differ from every other action. No creatures, no people.
 
-### 8.1 System Invasion
+### 9.1 System Invasion
 File `action.system-invasion.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47`. Silhouette: **an arrowhead formation of warships pointed at a planet**.
 
 > A tight arrowhead formation of angular dark warships flying in from the upper left towards a large ringed planet at the lower right, red engine glows and a thin red energy beam touching the planet's surface, sharp aggressive shapes. Dark cool metal ships, one accent light red #FF3B47. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.2 Spy Satellite
+### 9.2 Spy Satellite
 File `action.spy-satellite.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47` (scan beam). Silhouette: **a dish with two solar wings and a thin cone of beam pointing down**.
 
 > A small spy satellite with a round dish antenna and two long rectangular solar panels, floating above a planet's curved horizon, a thin red scanning beam in a narrow cone sweeping down towards the surface, tiny red blinking light. Dark cool metal, one accent light red #FF3B47. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.3 Planet Swap
+### 9.3 Planet Swap
 File `action.planet-swap.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47`. Silhouette: **two spheres joined by two curved arrows in a circle (a yin-yang-like loop)**.
 
 > Two planets, a small one at the upper left and a small one at the lower right, exchanging places along two curved glowing red light trails that loop around each other in an S-shaped swirl, motion blur trails, tiny sparks where the trails cross. Dark cool tones, one accent light red #FF3B47. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.4 Bounty
+### 9.4 Bounty
 File `action.bounty.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47` with a small crystal-gold `#F2C14E` glint for the loot only. Silhouette: **a single large faceted crystal on a hook-like tractor beam, held from above**.
 
 > One large faceted crystal gem floating at the centre, pulled upward by a red tractor beam from a dark claw-shaped drone at the top, a small cluster of tiny crystal shards falling away below, sharp angular shapes. Dark cool metal drone, one accent light red #FF3B47, crystal with a pale gold glint. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.5 Galactic Gala
+### 9.5 Galactic Gala
 File `action.galactic-gala.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47` with festive confetti-like sparks. Silhouette: **a radial burst, many short rays and drifting ribbons from a central ring station**.
 
 > A round ring-shaped space station in the centre throwing a burst of festive fireworks, many short rays and curling ribbons of red light and tiny star-shaped sparks radiating outward in a circle, small bursts of confetti, celebration in space. Dark cool metal station, one accent light red #FF3B47. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.6 Double Tax
+### 9.6 Double Tax
 File `action.double-tax.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent red `#FF3B47`. Silhouette: **two identical overlapping discs / coins, one offset behind the other (a doubled echo)**.
 
 > Two identical round glowing red-rimmed energy discs, one in front and an exact copy offset behind it to the upper right, overlapping, with a doubled echo trail of light, simple geometric concentric rings on each disc, no symbols or numbers. Dark cool metal, one accent light red #FF3B47. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.7 Space Station
+### 9.7 Space Station
 File `action.space-station.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent slate blue `#6B7A99` with white-teal window glints. Silhouette: **a central hub with a tall cross of four modules (a plus sign)**.
 
 > A small modular space station in orbit above a planet, a central round hub with four arms in a plus shape, each arm ending in a module, tiny glowing windows in white-teal, solar panels as thin rectangles. Dark cool slate-blue metal, one accent colour slate blue #6B7A99. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.8 Orbital Colony
+### 9.8 Orbital Colony
 File `action.orbital-colony.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent slate blue `#6B7A99`. Silhouette: **a large wheel (torus) with spokes, a hub in the middle, a bigger and heavier version of the Space Station**.
 
 > A large rotating ring colony in space, a huge wheel-shaped torus with four spokes meeting at a central hub, rows of tiny lit windows along the ring, a small space station docked at the hub, a planet's curve far below. Dark cool slate-blue metal, one accent colour slate blue #6B7A99, white-teal window glints. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.9 Raise Shields (style anchor for actions)
+### 9.9 Raise Shields (style anchor for actions)
 File `action.raise-shields.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent teal `#2FE6C4`. Silhouette: **a large hexagonal energy shield, a honeycomb dome**.
 
 > A large translucent hexagonal energy shield, a glowing teal honeycomb pattern forming a dome, standing in front of a small planet, a streak of incoming red-orange light dissolving into sparks against the shield, bright rim along the hexagon edges. One accent colour teal #2FE6C4. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-### 8.10 Warp Jump
+### 9.10 Warp Jump
 File `action.warp-jump.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent slate blue `#6B7A99` with white-teal streaks. Silhouette: **a small ship at the centre of a star tunnel, radial streaking lines (a hyperspace burst)**.
 
 > A tiny dark spaceship at the centre of a hyperspace jump, long thin white-teal star streaks radiating outward from it in all directions into a tunnel shape, a bright flash ring around the ship, speed and depth. Dark cool slate-blue ship, one accent colour slate blue #6B7A99 with white-teal light streaks. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-## 9. Prompts: main menu key art (3 layers)
+## 10. Prompts: main menu key art (3 layers)
 
 The three layers share one scene and are stacked in this order: background (far, slowest), mid (nebulae and a large planet), foreground (near, fastest). Each is **2880 x 1620 px, 16:9**, PNG. Generate them as a set with the same reference image.
 
@@ -302,40 +350,40 @@ Layout rules for all three:
 - Palette: the Holo Arcade palette (section 2). A teal `#2FE6C4` accent glow and one warm accent are allowed here (one hue each), because it is a hero scene.
 - No text, no logo.
 
-### 9.1 Background (opaque)
+### 10.1 Background (opaque)
 File `menu.bg.png`, 2880 x 1620, opaque, `Menu/`.
 
 > A deep space panorama, a smooth gradient from #0A0E1A at the top to #121A30 at the bottom, thousands of tiny distant stars of varied brightness, a few very soft teal and violet glow areas far away, a very faint distant galaxy in the upper right, no foreground objects, no planets, calm and dark and slightly dreamy. Holo Arcade style: stylised digital painting, soft gradients, subtle holographic sheen in teal #2FE6C4, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
 
-### 9.2 Mid layer (transparent)
+### 10.2 Mid layer (transparent)
 File `menu.mid.png`, 2880 x 1620, **transparent PNG (alpha)**, `Menu/`.
 
 > A big glowing teal and violet nebula cloud on the left and a large dark planet with a thin teal atmosphere rim and a ring on the right, several small distant planets and moons, soft glow around the planet, everything isolated on a fully transparent background, the centre of the image empty and transparent, no stars, no space background. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen, transparent background, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
 
 If your tool cannot output alpha: generate the same prompt "on a solid pure black background #000000", then in Unity import it with a Screen/Additive material, or convert black to alpha (luminance to alpha) in an image editor. The nebula must fade smoothly to transparent with no hard edge.
 
-### 9.3 Foreground layer (transparent)
+### 10.3 Foreground layer (transparent)
 File `menu.fg.png`, 2880 x 1620, **transparent PNG (alpha)**, `Menu/`.
 
 > Dark silhouetted asteroid rocks and floating debris framing the lower left and lower right corners and the left and right edges of the frame, a few sharp-edged rocks with thin teal rim light, a few small bright dust motes, a tiny derelict satellite silhouette in the bottom right, the entire centre and the upper half fully empty and transparent, everything isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean shapes, strong dark silhouettes with teal rim light, transparent background, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
 
 If your tool cannot output alpha: generate on solid pure green `#00FF00`, remove the green with a background remover, check the edges on a dark background for a green fringe, then export as PNG with alpha.
 
-## 10. Import notes (for Claude and the repo owner)
+## 11. Import notes (for Claude and the repo owner)
 
 - Drop files into the folders in section 5. No sub-folders other than those. Keep the exact file names.
 - Unity import settings for all illustrations: Texture Type = Sprite (2D and UI), Sprite Mode = Single, sRGB on, Generate Mipmaps off, Filter = Bilinear, Compression = High Quality, Max Size = 1024 for cards and 4096 for the menu layers, Alpha Is Transparency on for the two transparent layers.
-- Claude links each file to its `CardVisual` by name (`planet.orion` -> `Cards/Illustrations/Systems/planet.orion.png`), builds the Dual Planet blend and the diagonal Tax Levy split in Unity, and does the bottom fade in the card shader or mask.
+- Claude links each file to its `CardVisual` by name (`planet.orion` -> `Cards/Illustrations/Systems/planet.orion.png`), builds the diagonal Tax Levy split in Unity (a Dual Planet without its own file falls back to blending its two System images), and does the bottom fade in the card shader or mask.
 - The game runs with its current icon-only card faces where an illustration has not arrived yet (spec user story 81), so files can arrive one at a time.
 - The credits screen lists the generation tool and its terms for each image batch. Note the tool name and the date in `docs/art/` when you generate a batch (`ai-art-sources.md`, not yet created) so the credits are correct.
 
-## 11. Turkce kisa rehber
+## 12. Turkce kisa rehber
 
-1. Once **Orion** (6.1) ve **Raise Shields** (8.9) promptlarini dene; sonucu bolum 3'teki kontrol listesiyle kontrol et. Bunlar tum diger gorsellerin stil referansidir.
+1. Once **Orion** (6.1) ve **Raise Shields** (9.9) promptlarini dene; sonucu bolum 3'teki kontrol listesiyle kontrol et. Bunlar tum diger gorsellerin stil referansidir.
 2. Digerlerini uretirken bu iki gorseli "referans gorsel" olarak ekle ve promptu aynen yapistir. Promptun son cumlesini (Holo Arcade style...) degistirme.
 3. Her prompt icin 4 aday uret, birini sec. Boyut 1000 x 800 degilse ayni oranda (5:4) kirp, esitleme (germe) yapma.
 4. Gorseli bolum 5'teki tablodaki **tam dosya adiyla** PNG olarak kaydet ve ilgili klasore koy (ornek: `Assets/_Project/Art/Cards/Illustrations/Systems/planet.orion.png`).
 5. Her 5 gorselde bir, hepsini 80 px genislikte yan yana koy: baskin renkler ve siluetler birbirinden net ayrilmali.
-6. Menu katmanlari (arka, orta, on) saydam PNG olmali. Aracin saydamlik destegi yoksa bolum 9'daki yedek yontemi kullan.
-7. Dual Planet ve Bolgesel Vergi Faturasi icin ayri gorsel uretme: Claude bunlari Unity'de Yildiz Sistemi gorsellerinden olusturur.
+6. Menu katmanlari (arka, orta, on) saydam PNG olmali. Aracin saydamlik destegi yoksa bolum 10'daki yedek yontemi kullan.
+7. Dual Planet kartlarinin her birinin kendi gorseli var (bolum 7, `Cards/Illustrations/Duals/`). Bolgesel Vergi Faturasi icin ayri gorsel uretme: Claude onu Unity'de Yildiz Sistemi gorsellerinden olusturur.
 8. Hangi aracla, hangi tarihte uretildigini not et (kredi ekrani icin).
