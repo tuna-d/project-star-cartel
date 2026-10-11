@@ -75,15 +75,15 @@ namespace StarCartel.EditorTools
 
             // A dark plate keeps the name legible over the illustration.
             var namePlate = Child("NamePlate", face, typeof(Image));
-            TopStrip(namePlate, 50f * scale, 44f * scale, 8f * scale);
+            TopStrip(namePlate, 56f * scale, 42f * scale, 8f * scale);
             var plateImage = namePlate.GetComponent<Image>();
             Rounded(plateImage, scale);
-            plateImage.color = CardPalette.WithAlpha(CardPalette.Background, 0.55f);
+            plateImage.color = CardPalette.WithAlpha(CardPalette.Background, 0.7f);
             plateImage.raycastTarget = false;
             namePlate.gameObject.SetActive(false);
 
             var name = Text("Name", face, "Orbitron-ExtraBold", 18f * scale, CardPalette.Text, TextAlignmentOptions.Center);
-            TopStrip((RectTransform)name.transform, 52f * scale, 40f * scale, 12f * scale);
+            TopStrip((RectTransform)name.transform, 57f * scale, 40f * scale, 12f * scale);
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
             name.fontSizeMin = 10f * scale;
@@ -151,13 +151,13 @@ namespace StarCartel.EditorTools
             // A Regional Tax Levy's Tax emblem in the middle of its split art.
             var taxEmblem = Child("TaxEmblem", face, typeof(Image));
             taxEmblem.anchorMin = taxEmblem.anchorMax = new Vector2(0.5f, 1f);
-            taxEmblem.sizeDelta = new Vector2(54f, 54f) * scale;
-            taxEmblem.anchoredPosition = new Vector2(0f, -86f) * scale;
+            taxEmblem.sizeDelta = new Vector2(40f, 40f) * scale;
+            taxEmblem.anchoredPosition = new Vector2(0f, -26f) * scale;
             var emblemDisc = taxEmblem.GetComponent<Image>();
             emblemDisc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
             emblemDisc.color = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
             emblemDisc.raycastTarget = false;
-            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 9f * scale, 9f * scale, 9f * scale, 9f * scale).GetComponent<Image>();
+            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 7f * scale, 7f * scale, 7f * scale, 7f * scale).GetComponent<Image>();
             taxEmblemIcon.preserveAspect = true;
             taxEmblemIcon.raycastTarget = false;
             taxEmblem.gameObject.SetActive(false);

@@ -26,5 +26,5 @@ MonoBehaviour:
     as cash.
   icon: {fileID: 21300000, guid: f5239654b6924be4d973de5e8aa0383e, type: 3}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 0}
-  secondIllustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 757f4ddd01b08aa4a906de38b8d6c397, type: 3}
+  secondIllustration: {fileID: 21300000, guid: 6bf2d676a8ba6f34f8d1c125f6eb1f8e, type: 3}

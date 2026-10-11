@@ -11,11 +11,12 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CardIllustration : MaskableGraphic
     {
-        private static readonly Dictionary<CardArtPart, CardArtMesh> Meshes = new Dictionary<CardArtPart, CardArtMesh>();
+        private static readonly Dictionary<(CardArtPart, CardArtFade), CardArtMesh> Meshes = new Dictionary<(CardArtPart, CardArtFade), CardArtMesh>();
         private static readonly int MotionOffId = Shader.PropertyToID("_CardMotionOff");
 
         [SerializeField] private Sprite sprite;
         [SerializeField] private CardArtPart part;
+        [SerializeField] private CardArtFade fade;
 
         /// <summary>
         /// Whether the stars drift and the glint sweeps. Off for Reduce Motion: the shader reads one global, so every card follows.
@@ -31,10 +32,11 @@ namespace StarCartel.Presentation
 
         public override Texture mainTexture => sprite != null ? sprite.texture : null;
 
-        public void Set(Sprite newSprite, CardArtPart newPart)
+        public void Set(Sprite newSprite, CardArtPart newPart, CardArtFade newFade = CardArtFade.Standard)
         {
             sprite = newSprite;
             part = newPart;
+            fade = newFade;
             SetVerticesDirty();
             SetMaterialDirty();
         }
@@ -47,11 +49,11 @@ namespace StarCartel.Presentation
             var rect = rectTransform.rect;
             if (rect.width <= 0f || rect.height <= 0f) return;
 
-            if (!Meshes.TryGetValue(part, out var mesh)) Meshes[part] = mesh = CardArtMesh.Build(part);
+            if (!Meshes.TryGetValue((part, fade), out var mesh)) Meshes[(part, fade)] = mesh = CardArtMesh.Build(part, fade);
 
             var texture = sprite.texture;
             var area = sprite.textureRect;
-            var cover = CardArtMesh.CoverUv(area.width / area.height, rect.width / rect.height);
+            var cover = CardArtMesh.CoverUv(area.width / area.height, rect.width / rect.height, CardArtMesh.CropTop);
             var uvMin = new Vector2((area.x + cover.x * area.width) / texture.width, (area.y + cover.y * area.height) / texture.height);
             var uvSize = new Vector2(cover.width * area.width / texture.width, cover.height * area.height / texture.height);
 

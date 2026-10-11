@@ -23,5 +23,5 @@ MonoBehaviour:
   fullRuleText: Place in Lyra. 2 Planets make it a Complete System.
   icon: {fileID: 0}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: cb581399265dca244aa8b9ffbbe8c4c9, type: 3}
   secondIllustration: {fileID: 0}

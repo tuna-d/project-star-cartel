@@ -23,5 +23,5 @@ MonoBehaviour:
   fullRuleText: Place in Andromeda. 3 Planets make it a Complete System.
   icon: {fileID: 0}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 306f872de6c753e468b8ac946d51b4fe, type: 3}
   secondIllustration: {fileID: 0}

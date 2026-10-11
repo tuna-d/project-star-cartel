@@ -8,8 +8,8 @@ Shader "StarCartel/UI/Card Illustration"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
-        _StarStrength ("Star Strength", Range(0, 1)) = 0.7
-        _GlintStrength ("Glint Strength", Range(0, 1)) = 0.28
+        _StarStrength ("Star Strength", Range(0, 1)) = 0.5
+        _GlintStrength ("Glint Strength", Range(0, 1)) = 0.18
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0

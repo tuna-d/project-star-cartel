@@ -25,5 +25,5 @@ MonoBehaviour:
     own turn it does. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: 3de1c05c33de44e478d5e493b63d5256, type: 3}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 3d9470a50e58eb34a9c649615b205ed8, type: 3}
   secondIllustration: {fileID: 0}

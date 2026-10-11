@@ -27,6 +27,10 @@ namespace StarCartel.Tests
             canvas.scaleFactor = 1f;
             var definition = DeckFactory.CreateDeck().First(d => d.Id == "action.system-invasion");
             var card = zoom.Create(zoom.transform, definition);
+            // The icon is what a card shows when it has no illustration; with one it shows the art instead, so show it without.
+            var withoutArt = Object.Instantiate(Resources.FindObjectsOfTypeAll<CardVisual>().First(v => v.CardId == definition.Id));
+            withoutArt.EditArt(null);
+            card.Show(definition, withoutArt);
             try
             {
                 yield return null;
@@ -46,6 +50,7 @@ namespace StarCartel.Tests
             finally
             {
                 Object.Destroy(card.gameObject);
+                Object.Destroy(withoutArt);
                 scaler.enabled = scalerEnabled;
                 canvas.scaleFactor = originalScale;
             }

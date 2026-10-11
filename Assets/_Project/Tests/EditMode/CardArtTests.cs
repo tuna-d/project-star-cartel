@@ -126,6 +126,31 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void CoverUv_CanSkipTheTopOfTheImage_SoTheSubjectRisesAndNothingStretches()
+        {
+            var rect = CardArtMesh.CoverUv(1.25f, 0.9f, 0.2f);
+            Assert.AreEqual(0.8f, rect.height, 1e-4f, "the height left after the crop");
+            Assert.AreEqual(0.8f, rect.yMax, 1e-4f, "starts 20% down");
+            Assert.AreEqual(0.9f / (1.25f / 0.8f), rect.width, 1e-4f);
+
+            var wide = CardArtMesh.CoverUv(1.25f, 5f, 0.2f);
+            Assert.AreEqual(1f, wide.width, 1e-4f);
+            Assert.AreEqual(0.8f, wide.yMax, 1e-4f);
+            Assert.AreEqual(1.25f / 5f, wide.height, 1e-4f);
+        }
+
+        [Test]
+        public void ShortFade_IsGoneBeforeTheBodyTextOfAFullColourCard()
+        {
+            Assert.AreEqual(0f, CardArtMesh.FadeAlpha(CardArtMesh.ShortFadeEnd, CardArtFade.Short), 1e-4f);
+            Assert.Less(CardArtMesh.FadeAlpha(0.5f, CardArtFade.Short), CardArtMesh.FadeAlpha(0.5f, CardArtFade.Standard));
+            Assert.AreEqual(1f, CardArtMesh.FadeAlpha(0f, CardArtFade.Short), 1e-4f);
+            var mesh = CardArtMesh.Build(CardArtPart.Full, CardArtFade.Short);
+            for (var i = 0; i < mesh.Points.Count; i++)
+                if (mesh.Points[i].y >= CardArtMesh.ShortFadeEnd) Assert.AreEqual(0f, mesh.Alphas[i], 1e-4f);
+        }
+
+        [Test]
         public void CoverUv_CropsTheLongSide_SoTheImageIsNeverStretched()
         {
             var narrow = CardArtMesh.CoverUv(1.25f, 0.625f);
