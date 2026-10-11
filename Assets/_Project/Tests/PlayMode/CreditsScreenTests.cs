@@ -114,19 +114,15 @@ namespace StarCartel.Tests
 
         private IEnumerator Click(string label) => Click((RectTransform)ButtonLabelled(label).transform);
 
-        private IEnumerator Click(RectTransform target, ButtonControl button = null)
+        private IEnumerator Click(RectTransform target)
         {
-            button = button ?? _mouse.leftButton;
             Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
             yield return null;
-            Press(button);
+            Press(_mouse.leftButton);
             yield return null;
-            Release(button);
+            Release(_mouse.leftButton);
             yield return null;
             yield return null;
         }
     }
 }
-
-
-
