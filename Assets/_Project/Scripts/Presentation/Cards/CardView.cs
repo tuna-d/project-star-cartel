@@ -62,8 +62,8 @@ namespace StarCartel.Presentation
         private const float IconSize = 72f;
         private const float LargeIconSize = 88f;
 
-        /// <summary>How strong the outermost ring of the Crystal medallion (its glow) is, against the solid rings inside it.</summary>
-        private const float MedallionGlowAlpha = 0.16f;
+        /// <summary>How strong the outermost ring of the Dark Note medallion (its glow) is, against its solid ring.</summary>
+        private const float MedallionGlowAlpha = 0.22f;
 
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
@@ -237,11 +237,11 @@ namespace StarCartel.Presentation
 
             var colour = look.NoteColour;
             noteFrame.color = colour;
-            // The rings of the medallion, from its glow to its ring, in the value colour at falling strength.
-            for (var i = 0; i < medallionRings.Length; i++)
+            // The glow and the ring take the value colour (the glow faintly); the core inside stays the dark face.
+            for (var i = 0; i < medallionRings.Length - 1; i++)
                 medallionRings[i].color = CardPalette.WithAlpha(colour, i == 0 ? MedallionGlowAlpha : 1f);
             ShowIcon(crystalEmblem, gem, colour);
-            crystalValue.text = Crystals.Format(definition.CashValue);
+            crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = colour;
             foreach (var corner in cornerValues)
             {
