@@ -254,7 +254,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual("FacetedCrystal", image.sprite.name);
                     Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), image.color);
                     var value = card.transform.Find("Face/Medallion/Value").GetComponent<TMP_Text>();
-                    Assert.AreEqual(Crystals.Format(definition.CashValue), value.text);
+                    Assert.AreEqual(definition.CashValue.ToString(), value.text, "the Cut Gem is the emblem under the value, not a second one in the text");
                     foreach (var corner in card.GetComponentsInChildren<TMP_Text>().Where(text => text.name.StartsWith("Corner")))
                     {
                         Assert.AreEqual(Crystals.Format(definition.CashValue), corner.text);
@@ -262,6 +262,10 @@ namespace StarCartel.Tests
                         Assert.AreEqual(TMP_TextElementType.Sprite, corner.textInfo.characterInfo[corner.textInfo.characterCount - 1].elementType);
                     }
                     Assert.AreEqual(image.color, value.color);
+                    var rings = card.transform.Find("Face/Medallion");
+                    Assert.AreEqual(CardPalette.Background, rings.Find("Core").GetComponent<Image>().color, "the core stays the dark face");
+                    Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), rings.Find("Ring").GetComponent<Image>().color);
+                    Assert.Less(rings.Find("Glow").GetComponent<Image>().color.a, 0.5f, "at most a subtle glow");
                     StringAssert.StartsWith("Orbitron", value.font.name);
                     Assert.IsFalse(card.transform.Find("CashBadge").gameObject.activeSelf, "the corner values replace the badge");
                     Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
@@ -278,6 +282,51 @@ namespace StarCartel.Tests
                 Assert.IsTrue(card.transform.Find("Face/Category").gameObject.activeSelf);
             }
             finally { Object.DestroyImmediate(canvas); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DarkNote_KeepsItsValuesApart_AndInsideThePatternedFrame(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                var money = CardVisualDefaults.DistinctDefinitions().First(d => d.Kind == CardKind.Money);
+                card.Show(money, null);
+                var face = (RectTransform)card.transform.Find("Face");
+                var faceRect = new Rect(0f, 0f, face.rect.width, face.rect.height);
+                var value = LocalRect(face, (RectTransform)card.transform.Find("Face/Medallion/Value"));
+                var emblem = LocalRect(face, (RectTransform)card.transform.Find("Face/Medallion/CrystalEmblem"));
+                Assert.IsFalse(value.Overlaps(emblem), "the value and the Cut Gem do not overlap");
+
+                // The pattern's inner line lies 12.5 table-size pixels in from the face edge; the face is 192 wide at table size.
+                var pixel = faceRect.width / 192f;
+                var inner = 12.5f * pixel;
+                var corners = card.GetComponentsInChildren<TMP_Text>().Where(t => t.name.StartsWith("Corner")).ToArray();
+                Assert.AreEqual(4, corners.Length);
+                foreach (var corner in corners)
+                {
+                    var rect = LocalRect(face, (RectTransform)corner.transform);
+                    Assert.Greater(rect.xMin, inner + 2f * pixel, corner.name);
+                    Assert.Less(rect.xMax, faceRect.xMax - inner - 2f * pixel, corner.name);
+                    Assert.Greater(rect.yMin, inner + 2f * pixel, corner.name);
+                    Assert.Less(rect.yMax, faceRect.yMax - inner - 2f * pixel, corner.name);
+                }
+            }
+            finally { Object.DestroyImmediate(canvas); }
+        }
+
+        /// <summary>The rectangle of <paramref name="rect"/> in <paramref name="space"/>'s coordinates, from its bottom-left corner.</summary>
+        private static Rect LocalRect(RectTransform space, RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var xs = corners.Select(c => space.InverseTransformPoint(c).x).ToArray();
+            var ys = corners.Select(c => space.InverseTransformPoint(c).y).ToArray();
+            var origin = space.rect.min;
+            return Rect.MinMaxRect(xs.Min() - origin.x, ys.Min() - origin.y, xs.Max() - origin.x, ys.Max() - origin.y);
         }
 
         [Test]

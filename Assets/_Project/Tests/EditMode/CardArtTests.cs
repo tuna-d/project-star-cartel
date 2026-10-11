@@ -239,7 +239,8 @@ namespace StarCartel.Tests
                         var characters = text.textInfo.characterInfo.Take(text.textInfo.characterCount).ToArray();
                         Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
-                        Assert.AreEqual(1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite));
+                        Assert.AreEqual(text.name == "Value" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
+                            "the corners carry the Cut Gem in their text; the medallion shows it as its own emblem");
                         Assert.AreEqual(colour, text.color, definition.Id);
                     }
                     Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
