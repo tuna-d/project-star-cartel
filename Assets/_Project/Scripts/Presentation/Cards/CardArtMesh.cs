@@ -19,19 +19,6 @@ namespace StarCartel.Presentation
         SplitRight,
     }
 
-    /// <summary>How far down the art the fade reaches.</summary>
-    public enum CardArtFade
-    {
-        /// <summary>Fades from <see cref="CardArtMesh.FadeStart"/> to nothing at the bottom of the art.</summary>
-        Standard,
-
-        /// <summary>
-        /// Gone by <see cref="CardArtMesh.ShortFadeEnd"/>: for a card whose face is a bright colour, where fading dark art
-        /// into it would dim the rule text.
-        /// </summary>
-        Short,
-    }
-
     /// <summary>
     /// The geometry of a card's illustration in the unit square (x to the right, y down from the card's top edge): a grid of
     /// triangles whose vertex alpha makes the art fade into the card body (and blend, for a Dual Planet), cut along the
@@ -42,18 +29,17 @@ namespace StarCartel.Presentation
         private const int Columns = 8;
         private const int Rows = 12;
 
-        /// <summary>Where, down the art, the fade begins; the art is fully faded at the bottom.</summary>
-        public const float FadeStart = 0.45f;
-
-        /// <summary>Where a <see cref="CardArtFade.Short"/> fade begins and where it is over.</summary>
-        public const float ShortFadeStart = 0.2f;
-        public const float ShortFadeEnd = 0.6f;
+        /// <summary>
+        /// Where, down the art, the fade begins; the art is fully faded at its bottom edge, so it runs into the card body and
+        /// nothing but the last stretch of it is dimmed.
+        /// </summary>
+        public const float FadeStart = 0.75f;
 
         /// <summary>
-        /// The share of an illustration's height that is cut off at the top, so its subject (drawn about 42% down) sits between
-        /// the card's Star System band and its name plate instead of behind the name.
+        /// The share of an illustration's height that is cut off at the top, so its subject (drawn about 42% down) sits in the
+        /// middle of the art area, clear of the Cash Value badge and well above the fade.
         /// </summary>
-        public const float CropTop = 0.18f;
+        public const float CropTop = 0.10f;
 
         private readonly List<Vector2> _points = new List<Vector2>();
         private readonly List<float> _alphas = new List<float>();
@@ -64,8 +50,7 @@ namespace StarCartel.Presentation
         public IReadOnlyList<int> Triangles => _triangles;
 
         /// <summary>1 above <see cref="FadeStart"/>, easing to 0 at the bottom of the art.</summary>
-        public static float FadeAlpha(float y, CardArtFade fade = CardArtFade.Standard) =>
-            fade == CardArtFade.Short ? 1f - Smooth(ShortFadeStart, ShortFadeEnd, y) : 1f - Smooth(FadeStart, 1f, y);
+        public static float FadeAlpha(float y) => 1f - Smooth(FadeStart, 1f, y);
 
         /// <summary>The x of the diagonal cut at height <paramref name="y"/>: right at the top, left at the bottom.</summary>
         public static float SplitX(float y) => 0.625f - 0.25f * y;
@@ -88,7 +73,7 @@ namespace StarCartel.Presentation
             return new Rect(0f, kept - height, 1f, height);
         }
 
-        public static CardArtMesh Build(CardArtPart part, CardArtFade fade = CardArtFade.Standard)
+        public static CardArtMesh Build(CardArtPart part)
         {
             var mesh = new CardArtMesh();
             for (var row = 0; row < Rows; row++)
@@ -101,19 +86,19 @@ namespace StarCartel.Presentation
                 var cell = new List<Vector2> { new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1) };
                 if (part == CardArtPart.SplitLeft) cell = Clip(cell, 1f);
                 else if (part == CardArtPart.SplitRight) cell = Clip(cell, -1f);
-                mesh.AddPolygon(cell, part, fade);
+                mesh.AddPolygon(cell, part);
             }
             return mesh;
         }
 
-        private void AddPolygon(List<Vector2> polygon, CardArtPart part, CardArtFade fade)
+        private void AddPolygon(List<Vector2> polygon, CardArtPart part)
         {
             if (polygon.Count < 3) return;
             var first = _points.Count;
             foreach (var point in polygon)
             {
                 _points.Add(point);
-                _alphas.Add(AlphaAt(point, part, fade));
+                _alphas.Add(AlphaAt(point, part));
             }
             for (var i = 1; i < polygon.Count - 1; i++)
             {
@@ -123,9 +108,9 @@ namespace StarCartel.Presentation
             }
         }
 
-        private static float AlphaAt(Vector2 point, CardArtPart part, CardArtFade fade)
+        private static float AlphaAt(Vector2 point, CardArtPart part)
         {
-            var alpha = FadeAlpha(point.y, fade);
+            var alpha = FadeAlpha(point.y);
             if (part == CardArtPart.BlendedRight) alpha *= Smooth(0.3f, 0.7f, point.x + (0.5f - point.y) * 0.2f);
             return alpha;
         }

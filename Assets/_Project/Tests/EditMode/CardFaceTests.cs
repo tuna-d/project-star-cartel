@@ -107,7 +107,7 @@ namespace StarCartel.Tests
                 card.Show(PhoenixOrion, null);
                 Assert.AreEqual(neutral, card.GetComponent<Image>().color, "Hand, hand zoom and discard use no placement.");
                 CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" },
-                    card.transform.Find("Face/Bands").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
+                    card.transform.Find("Face/NamePlate").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
             }
             finally { Object.DestroyImmediate(canvas); }
         }
@@ -366,7 +366,7 @@ namespace StarCartel.Tests
                 var card = Object.Instantiate(prefab, canvas.transform);
                 card.transform.localScale = Vector3.one * scale;
                 card.Show(Rogue, null, CardPlacement.WildcardIn(StarSystemId.Cygnus));
-                var bands = (RectTransform)card.transform.Find("Face/Bands");
+                var bands = (RectTransform)card.transform.Find("Face/NamePlate");
                 LayoutRebuilder.ForceRebuildLayoutImmediate(bands);
                 var solid = bands.GetComponentInChildren<Image>();
                 var rainbow = bands.GetComponentInChildren<RainbowBand>();
@@ -384,7 +384,7 @@ namespace StarCartel.Tests
                 }, mesh.colors32.Select(c => Hex(c)).Distinct());
                 Assert.That(mesh.bounds.size.x, Is.EqualTo(rainbow.rectTransform.rect.width).Within(0.01f));
 
-                foreach (var placement in new[] { CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus), default })
+                foreach (var placement in new[] { CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) })
                 {
                     card.Show(Rogue, null, placement);
                     Assert.IsEmpty(bands.GetComponentsInChildren<RainbowBand>());

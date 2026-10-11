@@ -126,7 +126,22 @@ namespace StarCartel.Presentation
         public Color TextColour { get; private set; }
         public IReadOnlyList<Color> TopBand { get; private set; }
 
-        /// <summary>The top band's right half is a rainbow gradient; the left half shows its Star System.</summary>
+        /// <summary>
+        /// The colours of the name plate under the illustration: a Planet's Star System, a Dual Planet's two (left is the first),
+        /// a Rogue Planet's rainbow, an action's family colour, a Tax Levy's amber. Empty for a Dark Note, which has no plate.
+        /// </summary>
+        public IReadOnlyList<Color> PlateColours { get; private set; }
+
+        /// <summary>The plate is one rainbow gradient across its full width: a Rogue Planet that is a wildcard, not yet in any Star System.</summary>
+        public bool PlateRainbow { get; private set; }
+
+        /// <summary>The plate is cut in two halves, one per Star System: a Dual Planet.</summary>
+        public bool PlateSplit { get; private set; }
+
+        /// <summary>The ink of the name, chosen by the plate's brightness: one per half of a split plate, otherwise one.</summary>
+        public IReadOnlyList<Color> PlateInks { get; private set; }
+
+        /// <summary>The plate's right half is a rainbow gradient; the left half shows its Star System (a placed Rogue Planet).</summary>
         public bool HasRogueStripe { get; private set; }
         public IReadOnlyList<Color> Ribbon { get; private set; }
         public CardIcon Icon { get; private set; }
@@ -204,6 +219,13 @@ namespace StarCartel.Presentation
                     PlaceRoguePlanet(face, placement);
                     break;
             }
+            face.PlateRainbow = definition.Kind == CardKind.RoguePlanet && placement.RoguePlanet == RoguePlanetState.Wildcard && !placement.IsInPlanetGroup;
+            face.PlateSplit = definition.Kind == CardKind.DualPlanet && face.TopBand.Count == 2;
+            face.PlateColours = face.DarkNote ? Array.Empty<Color>() : face.TopBand.Count > 0 ? face.TopBand : new[] { colours.Theme };
+            // A placed Rogue Planet's plate is half its system, half rainbow; the rainbow is bright, so the ink is dark.
+            face.PlateInks = face.PlateSplit ? face.PlateColours.Select(CardPalette.InkFor).ToArray()
+                : face.HasRogueStripe ? new[] { CardPalette.Background }
+                : new[] { CardPalette.InkFor(face.PlateColours) };
             return face;
         }
 

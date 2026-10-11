@@ -90,12 +90,17 @@ namespace StarCartel.EditorTools
 
         /// <summary>
         /// Links the illustration files that exist (see <see cref="CardArtFiles"/>) to <paramref name="visual"/>. A card whose
-        /// files have not arrived keeps no illustration and shows its icon.
+        /// files have not arrived keeps no illustration and shows its icon. A Dual Planet with a dedicated file shows it as one
+        /// illustration (the card then wants no second one).
         /// </summary>
         private static void LinkIllustrations(CardVisual visual, CardDefinition definition)
         {
             var files = CardArtFiles.For(definition);
             var sprites = files.Select(LoadIllustration).ToArray();
+            // A Dual Planet's own illustration replaces the blend of its two Star Systems' images; without it the blend stays.
+            var dual = CardArtFiles.DualFile(definition);
+            var dualSprite = dual != null ? LoadIllustration(dual) : null;
+            if (dualSprite != null) sprites = new[] { dualSprite };
             var first = sprites.Length > 0 ? sprites[0] : null;
             var second = sprites.Length > 1 ? sprites[1] : null;
             if (visual.Illustration == first && visual.SecondIllustration == second) return;

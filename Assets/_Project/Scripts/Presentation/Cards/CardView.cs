@@ -9,23 +9,23 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws one card procedurally from its Card Definition and <see cref="CardVisual"/>, laid out as its
-    /// <see cref="CardFace"/> says: frame, illustration, Cash Value badge, top band, name, icon or emblem, rule text, Tax tables, a
-    /// Tax Levy's ribbon and the label. The zoomed variant shows the full rule text. Holds no rules; built by Star
-    /// Cartel → Cards → Build Card Prefabs.
+    /// <see cref="CardFace"/> says: frame, an illustration across the top (only the Cash Value badge lies over it), a name plate
+    /// in the card's Star System or category colour, then on the plain body the rule text or Tax tables, a Tax Levy's ribbon and
+    /// the label. Without art the card's icon takes the illustration's place. The zoomed variant shows the full rule text. Holds
+    /// no rules; built by Star Cartel → Cards → Build Card Prefabs.
     /// </summary>
     public sealed class CardView : MonoBehaviour
     {
         [SerializeField] private Image frame;
         [SerializeField] private Image face;
         [SerializeField] private GameObject innerFrame;
-        [SerializeField] private RectTransform bands;
+        [SerializeField] private RectTransform plate;
         [SerializeField] private RectTransform ribbon;
-        [SerializeField] private GameObject ribbonBadge;
-        [SerializeField] private Image ribbonIcon;
         [SerializeField] private GameObject cashBadge;
         [SerializeField] private Image cashBadgeFill;
         [SerializeField] private TMP_Text cashValue;
         [SerializeField] private TMP_Text displayName;
+        [SerializeField] private TMP_Text displayNameSecond;
         [SerializeField] private RectTransform body;
         [SerializeField] private Image icon;
         [SerializeField] private TMP_Text ruleText;
@@ -37,7 +37,6 @@ namespace StarCartel.Presentation
         [Header("Illustration")]
         [SerializeField] private CardIllustration artFirst;
         [SerializeField] private CardIllustration artSecond;
-        [SerializeField] private GameObject namePlate;
         [SerializeField] private GameObject taxEmblem;
         [SerializeField] private Image taxEmblemIcon;
 
@@ -47,8 +46,21 @@ namespace StarCartel.Presentation
         [SerializeField] private Image[] medallionRings;
         [SerializeField] private TMP_Text[] cornerValues;
 
-        /// <summary>How see-through the glass Star System band is over an illustration.</summary>
-        private const float GlassBandAlpha = 0.8f;
+        /// <summary>
+        /// The card's layout from the top, at table size: the illustration (about 45% of the card) bleeding to the edges and fading
+        /// at its bottom, the name plate right under it, then the plain body.
+        /// </summary>
+        public const float ArtHeight = 120f;
+        public const float PlateHeight = 30f;
+        public const float BodyGap = 6f;
+
+        /// <summary>The space under the body, in card pixels at table size: the label, and above it a Tax Levy's ribbon.</summary>
+        public const float BodyBottom = 28f;
+        public const float BodyBottomWithRibbon = 42f;
+
+        /// <summary>The size of the icon that stands in for a missing illustration, and of a full-colour card's emblem.</summary>
+        private const float IconSize = 72f;
+        private const float LargeIconSize = 88f;
 
         /// <summary>How strong the outermost ring of the Crystal medallion (its glow) is, against the solid rings inside it.</summary>
         private const float MedallionGlowAlpha = 0.16f;
@@ -61,6 +73,7 @@ namespace StarCartel.Presentation
         [SerializeField] private bool zoomed;
 
         private CardVisual _visual;
+        private bool _plateOnTop;
         private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
@@ -80,23 +93,27 @@ namespace StarCartel.Presentation
             var defaults = CardVisualDefaults.For(definition);
             var look = CardFace.For(definition, visual != null && visual.HasCurrentLayout ? visual.Colours : defaults.Colours, placement);
 
-            frame.color = look.FrameColour;
-            face.color = look.FaceColour;
-            innerFrame.SetActive(look.InnerFrame);
-
             var firstArt = visual != null ? visual.Illustration : null;
             var secondArt = visual != null ? visual.SecondIllustration : null;
             var art = CardFace.ResolveArt(look.Art, firstArt != null, secondArt != null);
-            ShowArt(art, firstArt, secondArt, look.Layout == CardLayout.FullColourAction ? CardArtFade.Short : CardArtFade.Standard);
             var hasArt = art != CardArtKind.None;
+            // A full-colour card keeps its colour-filled face only without art: with art it is a dark card like the others.
+            var filled = look.Layout == CardLayout.FullColourAction && !hasArt;
+            var fullColourWithArt = look.Layout == CardLayout.FullColourAction && hasArt;
+
+            frame.color = fullColourWithArt ? look.FaceColour : look.FrameColour;
+            face.color = fullColourWithArt ? CardPalette.Surface : look.FaceColour;
+            innerFrame.SetActive(look.InnerFrame && filled);
+
+            ShowArt(art, firstArt, secondArt);
             var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
 
-            ShowStrip(bands, look.DarkNote ? NoColours : look.TopBand, look.HasRogueStripe, hasArt ? GlassBandAlpha : 1f);
+            var isNote = look.DarkNote;
+            var showPlate = !isNote && !filled;
+            ShowStrip(plate, showPlate && !look.PlateRainbow ? look.PlateColours : NoColours, look.HasRogueStripe || (showPlate && look.PlateRainbow));
             ShowStrip(ribbon, look.Ribbon);
 
-            var isNote = look.DarkNote;
             displayName.gameObject.SetActive(!isNote);
-            namePlate.SetActive(!isNote && hasArt);
             body.gameObject.SetActive(!isNote);
             categoryLabel.gameObject.SetActive(!isNote);
             ShowDarkNote(definition, look, isNote && visual != null ? visual.Icon : null);
@@ -105,48 +122,110 @@ namespace StarCartel.Presentation
             cashBadgeFill.color = CardPalette.ValueColour(definition.CashValue);
             cashValue.text = Crystals.Format(definition.CashValue);
 
-            displayName.text = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
-            // A full-colour card's dark text would sit on dark art: its name is light, on the plate.
-            displayName.color = hasArt && look.Layout == CardLayout.FullColourAction ? CardPalette.Text : look.TextColour;
+            ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isNote);
             ruleText.text = Crystals.ToTmp(zoomed
                 ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
                 : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
-            ruleText.color = look.TextColour;
+            ruleText.color = fullColourWithArt ? CardPalette.Text : look.TextColour;
             // The small card's Tax tables say what its rule text would: where it goes and how many Planets complete it.
             ruleText.gameObject.SetActive(zoomed || look.TaxTables.Count == 0);
             categoryLabel.text = look.Label;
-            categoryLabel.color = look.LabelColour;
+            categoryLabel.color = fullColourWithArt ? CardPalette.TextMuted : look.LabelColour;
 
             var sprite = visual != null ? visual.Icon : null;
             var onRibbon = look.Ribbon.Count > 0;
-            ShowIcon(ribbonIcon, onRibbon ? sprite : null, look.IconColour);
-            ribbonBadge.SetActive(onRibbon && sprite != null && !emblemOverArt);
             taxEmblem.SetActive(emblemOverArt && sprite != null);
             ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, look.IconColour);
-            // An illustration takes the place of the card's big icon; without one the card keeps today's icon.
-            ShowIcon(icon, onRibbon || hasArt ? null : sprite, look.IconColour);
-            // The zoomed card gives its room to the full rule text, so its icons are smaller.
-            var iconSize = look.LargeIcon ? (zoomed ? 50f : 84f) : (zoomed ? 40f : 64f);
-            icon.GetComponent<LayoutElement>().preferredHeight = iconSize * scale;
-            _iconHeight = iconSize * scale;
+            // An illustration takes the place of the card's icon; without one the icon fills the art area.
+            ShowIcon(icon, hasArt || isNote ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
+            var iconSize = (look.LargeIcon ? LargeIconSize : IconSize) * scale;
+            icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
+            _iconHeight = iconSize;
             UpdateIconDetail();
 
-            // Leave room for the ribbon and its badge at the bottom.
-            body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? 70f : 34f) * scale);
+            // Leave room for the ribbon at the bottom.
+            body.offsetMin = new Vector2(body.offsetMin.x, (onRibbon ? BodyBottomWithRibbon : BodyBottom) * scale);
 
             ShowTaxTables(look.TaxTables);
+            StackArtAndPlate();
         }
 
-        private void ShowArt(CardArtKind art, Sprite first, Sprite second, CardArtFade fade)
+        /// <summary>
+        /// Whether the name plate sits above the illustration instead of under it. The Planets of a Table fan downwards so only
+        /// the top of each card shows, and the name has to be there; everywhere else the plate is under the art.
+        /// </summary>
+        public bool PlateOnTop
+        {
+            get => _plateOnTop;
+            set
+            {
+                if (_plateOnTop == value) return;
+                _plateOnTop = value;
+                StackArtAndPlate();
+            }
+        }
+
+        /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
+        private void StackArtAndPlate()
+        {
+            var shift = _plateOnTop ? PlateHeight : 0f;
+            var plateTop = _plateOnTop ? 0f : ArtHeight;
+            SetTop(artFirst.rectTransform, shift, ArtHeight);
+            SetTop(artSecond.rectTransform, shift, ArtHeight);
+            SetTop(plate, plateTop, PlateHeight);
+            SetTop(displayName.rectTransform, plateTop, PlateHeight);
+            SetTop(displayNameSecond.rectTransform, plateTop, PlateHeight);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
+            taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
+            ((RectTransform)cashBadge.transform).anchoredPosition = new Vector2(28f, -(30f + shift)) * scale;
+        }
+
+        /// <summary>Lays a top-anchored strip <paramref name="top"/> below the card's top edge and <paramref name="height"/> tall (table-size pixels).</summary>
+        private void SetTop(RectTransform rect, float top, float height)
+        {
+            rect.offsetMin = new Vector2(rect.offsetMin.x, -(top + height) * scale);
+            rect.offsetMax = new Vector2(rect.offsetMax.x, -top * scale);
+        }
+
+        /// <summary>The names printed on a plate: a split plate (a Dual Planet) holds one Star System's name per half.</summary>
+        public static string[] NameParts(string title, bool splitPlate)
+        {
+            var parts = splitPlate ? title.Split(new[] { " / " }, System.StringSplitOptions.None) : new[] { title };
+            return parts.Length == 2 ? parts : new[] { title };
+        }
+
+        /// <summary>
+        /// The card's name on the plate, in the ink its colour calls for. A Dual Planet's plate holds one Star System's name in
+        /// each half. A card filled with its colour has no plate: its name is in the card's own dark ink.
+        /// </summary>
+        private void ShowName(string title, CardFace look, bool onFace, bool hidden)
+        {
+            var parts = NameParts(title, look.PlateSplit);
+            var split = parts.Length == 2;
+            displayName.text = parts[0];
+            displayNameSecond.gameObject.SetActive(split && !hidden);
+            if (split) displayNameSecond.text = parts[1];
+
+            var first = displayName.rectTransform;
+            first.anchorMax = new Vector2(split ? 0.5f : 1f, first.anchorMax.y);
+            var second = displayNameSecond.rectTransform;
+            second.anchorMin = new Vector2(0.5f, second.anchorMin.y);
+
+            var inks = look.PlateInks;
+            displayName.color = onFace ? look.TextColour : inks[0];
+            displayNameSecond.color = inks[inks.Count - 1];
+        }
+
+        private void ShowArt(CardArtKind art, Sprite first, Sprite second)
         {
             var show = art != CardArtKind.None;
             artFirst.gameObject.SetActive(show);
             artSecond.gameObject.SetActive(art == CardArtKind.Blend || art == CardArtKind.Split);
             if (!show) return;
             var firstPart = art == CardArtKind.Split ? CardArtPart.SplitLeft : CardArtPart.Full;
-            artFirst.Set(first, firstPart, fade);
+            artFirst.Set(first, firstPart);
             if (artSecond.gameObject.activeSelf)
-                artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight, fade);
+                artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight);
         }
 
         /// <summary>A Dark Note: dark face, patterned frame, glowing medallion and corner values, all in the value colour, no words.</summary>
@@ -196,16 +275,16 @@ namespace StarCartel.Presentation
 
         private static readonly Color[] NoColours = new Color[0];
 
-        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false, float alpha = 1f)
+        private static void ShowStrip(RectTransform strip, IReadOnlyList<Color> colours, bool rogueStripe = false)
         {
             Clear(strip);
-            strip.gameObject.SetActive(colours.Count > 0);
+            strip.gameObject.SetActive(colours.Count > 0 || rogueStripe);
             foreach (var colour in colours)
             {
                 var band = new GameObject("Band", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 band.transform.SetParent(strip, false);
                 var image = band.GetComponent<Image>();
-                image.color = alpha < 1f ? CardPalette.WithAlpha(colour, colour.a * alpha) : colour;
+                image.color = colour;
                 image.raycastTarget = false;
                 band.GetComponent<LayoutElement>().flexibleWidth = 1f;
             }
@@ -231,8 +310,7 @@ namespace StarCartel.Presentation
             {
                 var system = StarSystems.Get(id);
                 var table = CreateVertical("TaxTable", taxTables, 0f);
-                if (zoomed || systems.Count > 1)
-                    CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -242,7 +320,7 @@ namespace StarCartel.Presentation
                     layout.childForceExpandWidth = layout.childForceExpandHeight = false;
                     // The Complete System row stands out in the accent colour.
                     var colour = row.Complete ? CardPalette.Accent : CardPalette.Text;
-                    var planets = zoomed ? row.Planets : row.Count.ToString();
+                    var planets = row.Planets;
                     var label = CreateText("Planets", line.transform, planets, ruleText.font, taxTableFontSize, colour, TextAlignmentOptions.Left);
                     label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
                     CreateText("Tax", line.transform, row.Tax, categoryLabel.font, taxTableFontSize, colour, TextAlignmentOptions.Right);

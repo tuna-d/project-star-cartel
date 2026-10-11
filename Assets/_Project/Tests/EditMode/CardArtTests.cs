@@ -140,17 +140,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ShortFade_IsGoneBeforeTheBodyTextOfAFullColourCard()
-        {
-            Assert.AreEqual(0f, CardArtMesh.FadeAlpha(CardArtMesh.ShortFadeEnd, CardArtFade.Short), 1e-4f);
-            Assert.Less(CardArtMesh.FadeAlpha(0.5f, CardArtFade.Short), CardArtMesh.FadeAlpha(0.5f, CardArtFade.Standard));
-            Assert.AreEqual(1f, CardArtMesh.FadeAlpha(0f, CardArtFade.Short), 1e-4f);
-            var mesh = CardArtMesh.Build(CardArtPart.Full, CardArtFade.Short);
-            for (var i = 0; i < mesh.Points.Count; i++)
-                if (mesh.Points[i].y >= CardArtMesh.ShortFadeEnd) Assert.AreEqual(0f, mesh.Alphas[i], 1e-4f);
-        }
-
-        [Test]
         public void CoverUv_CropsTheLongSide_SoTheImageIsNeverStretched()
         {
             var narrow = CardArtMesh.CoverUv(1.25f, 0.625f);
@@ -183,8 +172,7 @@ namespace StarCartel.Tests
                         Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, definition.Id);
                         Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf, definition.Id);
                         var expectsIcon = visual != null && visual.Icon != null;
-                        var icon = card.transform.Find("Face/Body/Icon").gameObject.activeSelf
-                                   || card.transform.Find("Face/RibbonBadge").gameObject.activeSelf;
+                        var icon = card.transform.Find("Face/Icon").gameObject.activeSelf;
                         Assert.AreEqual(expectsIcon, icon, definition.Id);
                     }
                 }
@@ -209,7 +197,7 @@ namespace StarCartel.Tests
                 card.Show(Bounty, visuals[0]);
                 Assert.IsTrue(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
                 Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
-                Assert.IsFalse(card.transform.Find("Face/Body/Icon").gameObject.activeSelf, "art replaces the icon");
+                Assert.IsFalse(card.transform.Find("Face/Icon").gameObject.activeSelf, "art replaces the icon");
 
                 visuals[1].EditLook(CardVisualDefaults.For(Regional).Colours, sprite);
                 visuals[1].EditArt(sprite, sprite);
