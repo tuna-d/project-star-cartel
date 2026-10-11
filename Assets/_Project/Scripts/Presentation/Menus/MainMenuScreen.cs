@@ -43,6 +43,9 @@ namespace StarCartel.Presentation
         [Tooltip("The Star Cartel wordmark shown as the menu's title; the title is plain text while it is empty.")]
         [SerializeField] private Sprite wordmark;
 
+        [Tooltip("The layered key art behind the menu, back to front; the menu is a plain background while a layer is empty.")]
+        [SerializeField] private MenuKeyArtSprites keyArt;
+
         [Header("Cards")]
         [Tooltip("The game's card, drawn on the How to Play pages.")]
         [SerializeField] private CardView cardPrefab;
@@ -192,7 +195,8 @@ namespace StarCartel.Presentation
             _difficultyButtons.Clear();
             _nameAreas.Clear();
             _namePlaceholders.Clear();
-            Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
+            if (keyArt != null && keyArt.Complete) MenuKeyArt.Build(root, keyArt);
+            else Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
             var width = root.rect.width;
 
             if (wordmark != null)

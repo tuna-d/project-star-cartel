@@ -30,6 +30,7 @@ namespace StarCartel.EditorTools
             m.FindProperty("boldFont").objectReferenceValue = CardPrefabBuilder.Font("Rajdhani-Bold");
             m.FindProperty("roundedSprite").objectReferenceValue = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             m.FindProperty("wordmark").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.WordmarkPath);
+            MenuArt.Assign(m.FindProperty("keyArt"));
             m.FindProperty("cardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.CardPath);
             m.FindProperty("library").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
             m.FindProperty("root").objectReferenceValue = root;
