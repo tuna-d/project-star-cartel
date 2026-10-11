@@ -87,7 +87,7 @@ namespace StarCartel.Presentation
             var firstArt = visual != null ? visual.Illustration : null;
             var secondArt = visual != null ? visual.SecondIllustration : null;
             var art = CardFace.ResolveArt(look.Art, firstArt != null, secondArt != null);
-            ShowArt(art, firstArt, secondArt);
+            ShowArt(art, firstArt, secondArt, look.Layout == CardLayout.FullColourAction ? CardArtFade.Short : CardArtFade.Standard);
             var hasArt = art != CardArtKind.None;
             var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
 
@@ -106,7 +106,8 @@ namespace StarCartel.Presentation
             cashValue.text = Crystals.Format(definition.CashValue);
 
             displayName.text = CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
-            displayName.color = look.TextColour;
+            // A full-colour card's dark text would sit on dark art: its name is light, on the plate.
+            displayName.color = hasArt && look.Layout == CardLayout.FullColourAction ? CardPalette.Text : look.TextColour;
             ruleText.text = Crystals.ToTmp(zoomed
                 ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
                 : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
@@ -136,16 +137,16 @@ namespace StarCartel.Presentation
             ShowTaxTables(look.TaxTables);
         }
 
-        private void ShowArt(CardArtKind art, Sprite first, Sprite second)
+        private void ShowArt(CardArtKind art, Sprite first, Sprite second, CardArtFade fade)
         {
             var show = art != CardArtKind.None;
             artFirst.gameObject.SetActive(show);
             artSecond.gameObject.SetActive(art == CardArtKind.Blend || art == CardArtKind.Split);
             if (!show) return;
             var firstPart = art == CardArtKind.Split ? CardArtPart.SplitLeft : CardArtPart.Full;
-            artFirst.Set(first, firstPart);
+            artFirst.Set(first, firstPart, fade);
             if (artSecond.gameObject.activeSelf)
-                artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight);
+                artSecond.Set(second, art == CardArtKind.Split ? CardArtPart.SplitRight : CardArtPart.BlendedRight, fade);
         }
 
         /// <summary>A Dark Note: dark face, patterned frame, glowing medallion and corner values, all in the value colour, no words.</summary>

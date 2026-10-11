@@ -23,5 +23,5 @@ MonoBehaviour:
     Station and Orbital Colony. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: c491ab1ac3fb6ac4fa22239aeecc21f5, type: 3}
   smallIcon: {fileID: 21300000, guid: 3600e79f0aade4d42b927b1464ad5fbf, type: 3}
-  illustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 0a01500546b7b40409a2b283f35b7042, type: 3}
   secondIllustration: {fileID: 0}

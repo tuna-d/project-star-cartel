@@ -23,5 +23,5 @@ MonoBehaviour:
   fullRuleText: Draw 2 cards. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: b322050bb3b707d42aa25c2007b83576, type: 3}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 2930a9c6a610a1b4a8ad905b14655b67, type: 3}
   secondIllustration: {fileID: 0}
