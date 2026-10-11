@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The patterned frame of a Dark Note (<see cref="NoteFrameMesh"/>), drawn in the graphic's colour at any size.</summary>
+    /// <summary>The thin inner frame line of a money card (<see cref="NoteFrameMesh"/>), drawn in the graphic's colour at any size.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class NoteFrame : MaskableGraphic
     {

@@ -1,4 +1,3 @@
-using System.IO;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
 using TMPro;
@@ -56,7 +55,11 @@ namespace StarCartel.EditorTools
             var artFirst = Illustration("ArtFirst", face, material, scale);
             var artSecond = Illustration("ArtSecond", face, material, scale);
 
-            // A Dark Note's patterned frame.
+            // A money card's sheen (the value colour fading diagonally into the dark face) and its thin frame line.
+            var noteSheen = Stretch(Child("NoteSheen", face, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
+            noteSheen.sprite = CardDetailSprites.SheenSprite();
+            noteSheen.raycastTarget = false;
+            noteSheen.gameObject.SetActive(false);
             var noteFrame = Stretch(Child("NoteFrame", face, typeof(NoteFrame)), 0f, 0f, 0f, 0f).GetComponent<NoteFrame>();
             noteFrame.raycastTarget = false;
             noteFrame.gameObject.SetActive(false);
@@ -143,75 +146,64 @@ namespace StarCartel.EditorTools
             taxEmblemIcon.raycastTarget = false;
             taxEmblem.gameObject.SetActive(false);
 
-            // A Dark Note's medallion: a faint glow behind a crisp ring and a dark core, the value above the Cut Gem.
+            // A money card's Crystal chip: a glow, a ring in the value colour with light notches, a dark disc with a light rim,
+            // the value above the Cut Gem.
             var medallion = Child("Medallion", face);
             medallion.anchorMin = medallion.anchorMax = new Vector2(0.5f, 0.5f);
-            medallion.sizeDelta = new Vector2(112f, 112f) * scale;
+            medallion.sizeDelta = new Vector2(ChipSize, ChipSize) * scale;
             medallion.anchoredPosition = Vector2.zero;
-            var rings = new Image[3];
-            var ringSizes = new[] { 140f, 112f, 106f };
-            var disc = NoteSprite(NoteDiscPath, false);
-            var glow = NoteSprite(NoteGlowPath, true);
-            for (var i = 0; i < rings.Length; i++)
-            {
-                var ring = Child(i == 0 ? "Glow" : i == 1 ? "Ring" : "Core", medallion, typeof(Image));
-                ring.anchorMin = ring.anchorMax = new Vector2(0.5f, 0.5f);
-                ring.sizeDelta = new Vector2(ringSizes[i], ringSizes[i]) * scale;
-                ring.anchoredPosition = Vector2.zero;
-                rings[i] = ring.GetComponent<Image>();
-                rings[i].sprite = i == 0 ? glow : disc;
-                rings[i].raycastTarget = false;
-            }
-            rings[2].color = CardPalette.Background;
+            var chipGlow = ChipLayer("Glow", medallion, CardDetailSprites.GlowSprite(), ChipSize * 1.3f, scale);
+            var chipRing = ChipLayer("Ring", medallion, CardDetailSprites.ChipRingSprite(), ChipSize, scale);
+            var chipNotches = ChipLayer("Notches", medallion, CardDetailSprites.ChipNotchesSprite(), ChipSize, scale);
+            var discSize = ChipSize * CardDetailSprites.RingInner;
+            var chipDisc = ChipLayer("Disc", medallion, CardDetailSprites.ChipDiscSprite(), discSize, scale);
+            var chipRim = ChipLayer("Rim", medallion, CardDetailSprites.ChipRimSprite(), discSize, scale);
             var emblem = Child("CrystalEmblem", medallion, typeof(Image));
             emblem.anchorMin = emblem.anchorMax = new Vector2(0.5f, 0.5f);
             emblem.sizeDelta = new Vector2(26f, 26f) * scale;
-            emblem.anchoredPosition = new Vector2(0f, -31f) * scale;
+            emblem.anchoredPosition = new Vector2(0f, -30f) * scale;
             var emblemImage = emblem.GetComponent<Image>();
+            emblemImage.sprite = CardDetailSprites.CutGemSprite();
             emblemImage.preserveAspect = true;
             emblemImage.raycastTarget = false;
-            var crystalValue = Text("Value", medallion, "Orbitron-Black", 42f * scale, CardPalette.Crystal, TextAlignmentOptions.Center);
+            var crystalValue = Text("Value", medallion, "Orbitron-Black", 38f * scale, Color.white, TextAlignmentOptions.Center);
             var crystalValueRect = (RectTransform)crystalValue.transform;
             crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
-            crystalValueRect.sizeDelta = new Vector2(84f, 48f) * scale;
-            crystalValueRect.anchoredPosition = new Vector2(0f, 8f) * scale;
+            crystalValueRect.sizeDelta = new Vector2(84f, 44f) * scale;
+            crystalValueRect.anchoredPosition = new Vector2(0f, 12f) * scale;
             crystalValue.enableAutoSizing = true;
-            crystalValue.fontSizeMin = 30f * scale;
-            crystalValue.fontSizeMax = 42f * scale;
+            crystalValue.fontSizeMin = 28f * scale;
+            crystalValue.fontSizeMax = 38f * scale;
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
             medallion.gameObject.SetActive(false);
 
-            // Corner values: the top two upright, the bottom two turned over, inset inside the patterned frame.
-            var corners = new TMP_Text[4];
+            // Corner values: top-left and bottom-right, both upright, inside the frame line.
+            var corners = new TMP_Text[2];
             for (var i = 0; i < corners.Length; i++)
             {
-                var corner = Text("Corner" + i, face, "Orbitron-Black", 13f * scale, CardPalette.Crystal, TextAlignmentOptions.Center);
+                var corner = Text("Corner" + i, face, "Orbitron-Black", 17f * scale, CardPalette.Crystal, i == 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
                 var cornerRect = (RectTransform)corner.transform;
-                var right = i % 2 == 1;
-                var bottom = i >= 2;
-                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(right ? 1f : 0f, bottom ? 0f : 1f);
-                cornerRect.sizeDelta = new Vector2(40f, 18f) * scale;
-                cornerRect.anchoredPosition = new Vector2(right ? -38f : 38f, bottom ? 27f : -27f) * scale;
-                cornerRect.localEulerAngles = new Vector3(0f, 0f, bottom ? 180f : 0f);
+                var bottomRight = i == 1;
+                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
+                cornerRect.sizeDelta = new Vector2(50f, 22f) * scale;
+                cornerRect.anchoredPosition = new Vector2(bottomRight ? -39f : 39f, bottomRight ? 25f : -25f) * scale;
                 corner.textWrappingMode = TextWrappingModes.NoWrap;
                 corners[i] = corner;
             }
 
-            // The Cash Value badge: a crystal (a rounded square turned 45Â°) over the top-left corner.
+            // The Cash Value badge: a glass pill over the top-left corner, as wide as its text. Its border, its glow and its gem
+            // take the value colour; the Fill is the dark translucent glass.
             var badge = Child("CashBadge", root.transform);
-            badge.anchorMin = badge.anchorMax = new Vector2(0f, 1f);
-            badge.sizeDelta = new Vector2(44f, 44f) * scale;
-            badge.anchoredPosition = new Vector2(28f, -30f) * scale;
-            var crystal = Stretch(Child("Crystal", badge, typeof(Image), typeof(Outline)), 5f * scale, 5f * scale, 5f * scale, 5f * scale);
-            crystal.localEulerAngles = new Vector3(0f, 0f, 45f);
-            var crystalImage = crystal.GetComponent<Image>();
-            Rounded(crystalImage, scale * 2f);
-            crystalImage.raycastTarget = false;
-            var outline = crystal.GetComponent<Outline>();
-            outline.effectColor = CardPalette.Background;
-            outline.effectDistance = new Vector2(2f, -2f) * scale;
-            var value = Text("Value", badge, "Orbitron-Black", 16f * scale, CardPalette.Background, TextAlignmentOptions.Center);
-            Stretch((RectTransform)value.transform, 0f, 0f, 0f, 0f);
+            badge.anchorMin = badge.anchorMax = badge.pivot = new Vector2(0f, 1f);
+            badge.sizeDelta = new Vector2(52f, CardView.BadgeHeight) * scale;
+            badge.anchoredPosition = new Vector2(CardView.BadgeInset, -CardView.BadgeInset) * scale;
+            var badgeGlow = new[] { PillLayer("GlowOuter", badge, CardDetailSprites.PillFillSprite(), 5f, scale), PillLayer("GlowInner", badge, CardDetailSprites.PillFillSprite(), 2.5f, scale) };
+            var badgeFill = PillLayer("Fill", badge, CardDetailSprites.PillFillSprite(), 0f, scale);
+            badgeFill.color = CardPalette.WithAlpha(CardPalette.Background, 0.72f);
+            var badgeBorder = PillLayer("Border", badge, CardDetailSprites.PillRingSprite(), 0f, scale);
+            var value = Text("Value", badge, "Orbitron-Black", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            Stretch((RectTransform)value.transform, 9f * scale, 0f, 11f * scale, 0f);
+            value.textWrappingMode = TextWrappingModes.NoWrap;
 
             var view = root.GetComponent<CardView>();
             var serialized = new SerializedObject(view);
@@ -222,7 +214,10 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("ribbon").objectReferenceValue = ribbon;
             serialized.FindProperty("body").objectReferenceValue = body;
             serialized.FindProperty("cashBadge").objectReferenceValue = badge.gameObject;
-            serialized.FindProperty("cashBadgeFill").objectReferenceValue = crystalImage;
+            serialized.FindProperty("cashBadgeRect").objectReferenceValue = badge;
+            serialized.FindProperty("cashBadgeBorder").objectReferenceValue = badgeBorder;
+            serialized.FindProperty("cashBadgeGlow").arraySize = badgeGlow.Length;
+            for (var i = 0; i < badgeGlow.Length; i++) serialized.FindProperty("cashBadgeGlow").GetArrayElementAtIndex(i).objectReferenceValue = badgeGlow[i];
             serialized.FindProperty("cashValue").objectReferenceValue = value;
             serialized.FindProperty("displayName").objectReferenceValue = name;
             serialized.FindProperty("displayNameSecond").objectReferenceValue = nameSecond;
@@ -235,8 +230,12 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
             serialized.FindProperty("noteFrame").objectReferenceValue = noteFrame;
             serialized.FindProperty("medallion").objectReferenceValue = medallion.gameObject;
-            serialized.FindProperty("medallionRings").arraySize = rings.Length;
-            for (var i = 0; i < rings.Length; i++) serialized.FindProperty("medallionRings").GetArrayElementAtIndex(i).objectReferenceValue = rings[i];
+            serialized.FindProperty("noteSheen").objectReferenceValue = noteSheen;
+            serialized.FindProperty("chipGlow").objectReferenceValue = chipGlow;
+            serialized.FindProperty("chipRing").objectReferenceValue = chipRing;
+            serialized.FindProperty("chipNotches").objectReferenceValue = chipNotches;
+            serialized.FindProperty("chipDisc").objectReferenceValue = chipDisc;
+            serialized.FindProperty("chipRim").objectReferenceValue = chipRim;
             serialized.FindProperty("cornerValues").arraySize = corners.Length;
             for (var i = 0; i < corners.Length; i++) serialized.FindProperty("cornerValues").GetArrayElementAtIndex(i).objectReferenceValue = corners[i];
             serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
@@ -255,6 +254,37 @@ namespace StarCartel.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
+        }
+
+        /// <summary>The chip's outer diameter at table size.</summary>
+        private const float ChipSize = 150f;
+
+        /// <summary>One layer of a Crystal chip: a centred image <paramref name="size"/> wide at table size.</summary>
+        private static Image ChipLayer(string name, RectTransform parent, Sprite sprite, float size, float scale)
+        {
+            var rect = Child(name, parent, typeof(Image));
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(size, size) * scale;
+            rect.anchoredPosition = Vector2.zero;
+            var image = rect.GetComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        /// <summary>
+        /// A capsule filling the Cash Value pill, <paramref name="grow"/> table-size pixels larger all round. The sprite's 24-pixel
+        /// slice border is shown as the capsule's half-height, so its ring is 1.5 table-size pixels thick.
+        /// </summary>
+        private static Image PillLayer(string name, RectTransform parent, Sprite sprite, float grow, float scale)
+        {
+            var rect = Stretch(Child(name, parent, typeof(Image)), -grow * scale, -grow * scale, -grow * scale, -grow * scale);
+            var image = rect.GetComponent<Image>();
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 24f / ((CardView.BadgeHeight / 2f + grow) * scale);
+            image.raycastTarget = false;
+            return image;
         }
 
         /// <summary>A name on the plate: its full width (a Dual Planet's first name only half of it), fitted to the plate's height.</summary>
@@ -289,47 +319,6 @@ namespace StarCartel.EditorTools
             material = new Material(Shader.Find(IllustrationShaderName));
             AssetDatabase.CreateAsset(material, IllustrationMaterialPath);
             return material;
-        }
-
-        public const string NoteArtFolder = "Assets/_Project/Art/Cards/Note";
-        public const string NoteDiscPath = NoteArtFolder + "/NoteDisc.png";
-        public const string NoteGlowPath = NoteArtFolder + "/NoteGlow.png";
-        private const int NoteSpriteSize = 256;
-
-        /// <summary>
-        /// A white anti-aliased disc (or, soft, a faint radial glow) for a Dark Note's medallion, painted once and kept in the
-        /// project: the built-in knob sprite is too small to stay crisp at the enlarged size.
-        /// </summary>
-        private static Sprite NoteSprite(string path, bool soft)
-        {
-            if (!File.Exists(path))
-            {
-                if (!AssetDatabase.IsValidFolder(NoteArtFolder)) AssetDatabase.CreateFolder("Assets/_Project/Art/Cards", "Note");
-                var pixels = new Color32[NoteSpriteSize * NoteSpriteSize];
-                var radius = NoteSpriteSize / 2f;
-                for (var y = 0; y < NoteSpriteSize; y++)
-                    for (var x = 0; x < NoteSpriteSize; x++)
-                    {
-                        var distance = Mathf.Sqrt((x + 0.5f - radius) * (x + 0.5f - radius) + (y + 0.5f - radius) * (y + 0.5f - radius));
-                        var alpha = soft ? Mathf.Pow(Mathf.Clamp01(1f - distance / radius), 2f) : Mathf.Clamp01(radius - distance);
-                        pixels[y * NoteSpriteSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
-                    }
-                var texture = new Texture2D(NoteSpriteSize, NoteSpriteSize, TextureFormat.RGBA32, false);
-                texture.SetPixels32(pixels);
-                texture.Apply();
-                File.WriteAllBytes(path, texture.EncodeToPNG());
-                Object.DestroyImmediate(texture);
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.textureType = TextureImporterType.Sprite;
-                importer.spriteImportMode = SpriteImportMode.Single;
-                importer.alphaIsTransparency = true;
-                importer.mipmapEnabled = false;
-                importer.filterMode = FilterMode.Bilinear;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static RectTransform Child(string name, Transform parent, params System.Type[] components)

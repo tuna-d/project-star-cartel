@@ -159,10 +159,10 @@ namespace StarCartel.Presentation
         /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its split art.</summary>
         public bool TaxEmblemOverArt { get; private set; }
 
-        /// <summary>Money is a Dark Note: dark face, patterned frame and medallion in the value colour, numbers only.</summary>
+        /// <summary>Money is a Crystal chip: a dark face with a diagonal sheen, a frame line and a casino-style chip in the value colour, numbers only.</summary>
         public bool DarkNote { get; private set; }
 
-        /// <summary>The colour of a Dark Note's frame, medallion and numbers.</summary>
+        /// <summary>The colour of a money card's border, sheen, chip and corner numbers.</summary>
         public Color NoteColour { get; private set; }
 
         /// <summary>The Star Systems whose Tax tables the card prints: a Planet's own, both of a Dual Planet's.</summary>
@@ -200,7 +200,7 @@ namespace StarCartel.Presentation
                 case CardLayout.Money:
                     face.DarkNote = true;
                     face.FaceColour = CardPalette.Background;
-                    face.NoteColour = CardPalette.ValueColour(definition.CashValue);
+                    face.NoteColour = face.FrameColour = CardPalette.ValueColour(definition.CashValue);
                     break;
                 case CardLayout.Planet:
                     if (definition.Kind == CardKind.DualPlanet && placement.IsInPlanetGroup)
