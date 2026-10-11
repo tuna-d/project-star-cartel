@@ -374,7 +374,7 @@ namespace StarCartel.Presentation
                 var scenario = scenarios[i];
                 var button = _style.SecondaryButton(panel, scenario.Name, () => StartScenario(scenario), font: boldFont);
                 Ui.Place((RectTransform)button.transform, 32f + i % columns * (buttonWidth + Gap), scenariosTop + 40f + i / columns * (48f + 8f), buttonWidth, 48f);
-                OnHover(button.gameObject, () => _scenarioText.text = scenario.Description);
+                OnHover(button.gameObject, () => _scenarioText.text = Crystals.ToTmp(scenario.Description));
             }
 
             var rows = (scenarios.Count + columns - 1) / columns;

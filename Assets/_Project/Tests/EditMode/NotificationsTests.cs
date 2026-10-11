@@ -39,8 +39,8 @@ namespace StarCartel.Tests
         [Test]
         public void PlaysToTheVault_NameTheCardAndItsCashValue()
         {
-            Assert.AreEqual("Ada put 3 Cr in their Vault.", Describe(new CardPlayedToVault(P0, C(Money3))));
-            Assert.AreEqual("Ada put Bounty in their Vault as 3 Cr.", Describe(new CardPlayedToVault(P0, C(Bounty))));
+            Assert.AreEqual("Ada put 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in their Vault.", Describe(new CardPlayedToVault(P0, C(Money3))));
+            Assert.AreEqual("Ada put Bounty in their Vault as 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.", Describe(new CardPlayedToVault(P0, C(Bounty))));
         }
 
         [Test]
@@ -85,8 +85,8 @@ namespace StarCartel.Tests
         public void Discards_ListTheCards()
         {
             Assert.AreEqual("Ada discarded Bounty.", Describe(new CardsDiscarded(P0, new[] { C(Bounty) })));
-            Assert.AreEqual("Ada discarded Bounty and 3 Cr.", Describe(new CardsDiscarded(P0, new[] { C(Bounty), C(Money3) })));
-            Assert.AreEqual("Ada discarded Warp Jump, a Lyra Planet and 1 Cr.",
+            Assert.AreEqual("Ada discarded Bounty and 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.", Describe(new CardsDiscarded(P0, new[] { C(Bounty), C(Money3) })));
+            Assert.AreEqual("Ada discarded Warp Jump, a Lyra Planet and 1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.",
                 Describe(new CardsDiscarded(P0, new[] { C(WarpJump), C(Lyra), C(Money1) })));
             Assert.AreEqual("Ada must discard 2 cards.", Describe(new DiscardRequired(P0, 2)));
         }
@@ -95,19 +95,19 @@ namespace StarCartel.Tests
         public void ActionsAndTaxLevies_NameTheCardAndTheAmount()
         {
             Assert.AreEqual("Ada played Warp Jump.", Describe(new ActionPlayed(P0, C(WarpJump))));
-            Assert.AreEqual("Ada levied 8 Cr of Draco Tax with Regional Tax Levy.",
+            Assert.AreEqual("Ada levied 8<sprite=\"CutGem\" name=\"cut-gem\" tint=1> of Draco Tax with Regional Tax Levy.",
                 Describe(new TaxLevied(P0, C(Regional), new Card[0], StarSystemId.Draco, 8)));
-            Assert.AreEqual("Ada levied 16 Cr of Draco Tax with Universal Tax Levy and 1 Double Tax.",
+            Assert.AreEqual("Ada levied 16<sprite=\"CutGem\" name=\"cut-gem\" tint=1> of Draco Tax with Universal Tax Levy and 1 Double Tax.",
                 Describe(new TaxLevied(P0, C(Universal), new[] { C(DoubleTax) }, StarSystemId.Draco, 16)));
-            Assert.AreEqual("Ada levied 32 Cr of Draco Tax with Universal Tax Levy and 2 Double Taxes.",
+            Assert.AreEqual("Ada levied 32<sprite=\"CutGem\" name=\"cut-gem\" tint=1> of Draco Tax with Universal Tax Levy and 2 Double Taxes.",
                 Describe(new TaxLevied(P0, C(Universal), new[] { C(DoubleTax), C(DoubleTax) }, StarSystemId.Draco, 32)));
         }
 
         [Test]
         public void Payments_NameBothPlayersAndTheTotal()
         {
-            Assert.AreEqual("Grace owes Ada 5 Cr.", Describe(new PaymentRequired(P1, P0, 5)));
-            Assert.AreEqual("Grace paid Ada 5 Cr with 3 Cr and a Phoenix Planet.",
+            Assert.AreEqual("Grace owes Ada 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.", Describe(new PaymentRequired(P1, P0, 5)));
+            Assert.AreEqual("Grace paid Ada 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> with 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> and a Phoenix Planet.",
                 Describe(new PaymentMade(P1, P0, new[] { C(Money3), C(Phoenix) })));
             Assert.AreEqual("Grace had nothing to pay Ada with.", Describe(new PaymentMade(P1, P0, new Card[0])));
         }

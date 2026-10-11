@@ -65,9 +65,7 @@ namespace StarCartel.Interaction
             Name = system.Name;
             Size = system.Size;
             Tax = system.TaxTable;
-            var amounts = system.TaxTable.Select(tax => tax.ToString()).ToArray();
-            amounts[amounts.Length - 1] = Crystals.Format(system.TaxTable[amounts.Length - 1]);
-            TaxText = string.Join(" / ", amounts);
+            TaxText = string.Join(" / ", system.TaxTable.Select(Crystals.Format));
         }
     }
 

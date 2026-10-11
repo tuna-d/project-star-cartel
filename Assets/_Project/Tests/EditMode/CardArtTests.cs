@@ -219,10 +219,16 @@ namespace StarCartel.Tests
                     card.Show(definition, null);
                     var colour = CardPalette.ValueColour(definition.CashValue);
                     var texts = card.GetComponentsInChildren<TMP_Text>(false);
-                    var words = texts.Where(t => !int.TryParse(t.text, out _)).Select(t => t.name + ":" + t.text);
-                    Assert.IsEmpty(words, definition.Id + " shows no words");
                     Assert.GreaterOrEqual(texts.Length, 5, "a medallion value and four corner values");
-                    foreach (var text in texts) Assert.AreEqual(colour, text.color, definition.Id);
+                    foreach (var text in texts)
+                    {
+                        text.ForceMeshUpdate(true, true);
+                        var characters = text.textInfo.characterInfo.Take(text.textInfo.characterCount).ToArray();
+                        Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
+                            .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
+                        Assert.AreEqual(1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite));
+                        Assert.AreEqual(colour, text.color, definition.Id);
+                    }
                     Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
                     Assert.IsTrue(card.transform.Find("Face/Medallion").gameObject.activeSelf);
                 }

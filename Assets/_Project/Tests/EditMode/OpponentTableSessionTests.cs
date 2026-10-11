@@ -84,7 +84,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, table.Groups.Select(g => g.Tax));
             CollectionAssert.AreEqual(new[] { 2, 1 }, table.Groups.Select(g => g.PlanetCount));
             CollectionAssert.AreEqual(new[] { 2, 2 }, table.Groups.Select(g => g.SystemSize));
-            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr" }, table.Groups.Select(g => g.Label));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, table.Groups.Select(g => g.Label));
             CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], table.UnassignedRoguePlanets);
             Assert.AreEqual(Rogue, table.UnassignedRoguePlanets.Single().Definition);
             Assert.AreEqual(view.OpponentHandSizes[P1], table.HandSize);
@@ -111,12 +111,12 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
             CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
-            CollectionAssert.AreEqual(new[] { "2/2 · 2 Cr", "1/2 · 3 Cr", "1/2 · 2 Cr" }, groups.Select(g => g.Label));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, groups.Select(g => g.Label));
         }
 
-        [TestCase(0, "2/2 · 2 Cr")]
-        [TestCase(1, "2/2 · 5 Cr")]
-        [TestCase(2, "2/2 · 9 Cr")]
+        [TestCase(0, "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>")]
+        [TestCase(1, "2/2 · 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>")]
+        [TestCase(2, "2/2 · 9<sprite=\"CutGem\" name=\"cut-gem\" tint=1>")]
         public void ACompleteSystemsLabel_IncludesItsAddOns_ButCountsOnlyPlanets(int addOns, string label)
         {
             var game = GameWhere(new CardDefinition[0], new[] { Lyra, Lyra, SpaceStation, OrbitalColony, Rogue });

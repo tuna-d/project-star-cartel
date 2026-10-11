@@ -85,7 +85,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Steal a Planet", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Steal a Planet", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -380,11 +380,11 @@ namespace StarCartel.Tests
         {
             var withPlanet = Ready(new[] { Phoenix }, new[] { Orion }, Nothing, PlanetSwap);
             withPlanet.SelectCard(IdOf(withPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Swap Planets", "Put in Vault (3 Cr)" }, withPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Swap Planets", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withPlanet.Screen.PlayOptions.Select(o => o.Label));
 
             var withoutPlanet = Ready(Nothing, new[] { Orion }, Nothing, PlanetSwap);
             withoutPlanet.SelectCard(IdOf(withoutPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -536,7 +536,7 @@ namespace StarCartel.Tests
             var session = Ready(Nothing, new[] { Draco, Draco, SpaceStation }, new[] { Lyra, Lyra, Orion }, SystemInvasion);
 
             session.SelectCard(IdOf(session, SystemInvasion));
-            CollectionAssert.AreEqual(new[] { "Invade a Complete System", "Put in Vault (5 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Invade a Complete System", "Put in Vault (5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
             session.ChoosePlay(0);
 
             var screen = session.Screen;
@@ -617,7 +617,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpaceStation));
 
-            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -626,13 +626,13 @@ namespace StarCartel.Tests
             // Lyra is complete but has no Space Station for an Orbital Colony; Phoenix takes no add-ons.
             var session = Ready(new[] { Lyra, Lyra, Phoenix }, Nothing, Nothing, OrbitalColony, Phoenix, SpaceStation);
             session.SelectCard(IdOf(session, OrbitalColony));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (4 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
 
             session.Cancel();
             Play(session, Phoenix, "Place in Phoenix");
             session.PlaybackFinished();
             session.SelectCard(IdOf(session, SpaceStation));
-            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
