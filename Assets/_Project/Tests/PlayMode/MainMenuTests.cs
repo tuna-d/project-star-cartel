@@ -50,21 +50,71 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuTitle_IsTheWordmark_NotPlainText()
+        public IEnumerator MenuTitle_UsesAudiowidePlainText()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
             yield return null;
             yield return null;
 
             var title = GameObject.Find("Title");
-            Assert.IsNotNull(title, "The menu has a title.");
-            var image = title.GetComponent<Image>();
-            Assert.IsNotNull(image, "The title is the wordmark image.");
-            Assert.IsNotNull(image.sprite, "The wordmark image has its sprite.");
-            Assert.AreEqual("Wordmark", image.sprite.name);
-            Assert.IsNull(title.GetComponent<TMP_Text>(), "The wordmark replaces the plain-text title.");
-            var rect = ((RectTransform)title.transform).rect;
-            Assert.AreEqual(image.sprite.rect.width / image.sprite.rect.height, rect.width / rect.height, 0.01f, "The wordmark keeps its proportions.");
+            Assert.IsNotNull(title);
+            var text = title.GetComponent<TMP_Text>();
+            Assert.IsNotNull(text, "The title is plain text.");
+            Assert.AreEqual("STAR CARTEL", text.text);
+            Assert.AreEqual("Audiowide-Regular SDF", text.font.name);
+            Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(text.color));
+            Assert.IsNull(title.GetComponent<Image>(), "No wordmark sprite is shown.");
+        }
+
+        [UnityTest]
+        public IEnumerator MenuSubtitle_UsesTitilliumWebWithItsOriginalText()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var subtitle = GameObject.Find("Tagline").GetComponent<TMP_Text>();
+            Assert.AreEqual("Collect three Complete Systems to rule the galaxy.", subtitle.text);
+            Assert.AreEqual("TitilliumWeb-Regular SDF", subtitle.font.name);
+        }
+
+        [UnityTest]
+        public IEnumerator TopButtons_StandClearOfTheTitle()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var titleCorners = new Vector3[4];
+            ((RectTransform)GameObject.Find("Title").transform).GetWorldCorners(titleCorners);
+            var titleTop = titleCorners[1].y;
+            var scale = GameObject.Find("Title").GetComponentInParent<Canvas>().rootCanvas.transform.lossyScale.y;
+            foreach (var label in new[] { "CREDITS", "HOW TO PLAY", "SETTINGS" })
+            {
+                var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                    .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
+                var corners = new Vector3[4];
+                ((RectTransform)button.transform).GetWorldCorners(corners);
+                Assert.Greater((corners[0].y - titleTop) / scale, 20f, $"{label} stands clear of the title's top edge.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StartGame_IsFullyOnScreen()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.GetComponentInChildren<TMP_Text>()?.text == "START GAME");
+            var corners = new Vector3[4];
+            ((RectTransform)start.transform).GetWorldCorners(corners);
+            var canvas = start.GetComponentInParent<Canvas>().rootCanvas;
+            var bounds = ((RectTransform)canvas.transform).rect;
+            var scale = canvas.transform.lossyScale.y;
+            Assert.GreaterOrEqual(corners[0].y, 0f, "START GAME's bottom edge is on screen.");
+            Assert.LessOrEqual(corners[1].y, bounds.height * scale + 0.5f, "START GAME's top edge is on screen.");
         }
 
         private IEnumerator Click(Mouse mouse, RectTransform target)
