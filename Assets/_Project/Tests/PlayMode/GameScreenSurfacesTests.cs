@@ -123,7 +123,7 @@ namespace StarCartel.Tests
                 var name = table.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "System" && t.text == system && t.transform.parent.parent == table);
                 Assert.AreEqual(colour, name.color, "The Star System name uses its system colour.");
                 var numbers = name.transform.parent.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Detail");
-                Assert.AreEqual(detail, numbers.text, "The chip uses the opponent panel's Planets/size · Tax format.");
+                Assert.AreEqual(detail, numbers.text, "The chip shows Planets/size · Tax, then +S for a Space Station and +C for an Orbital Colony.");
                 foreach (var text in new[] { name, numbers })
                 {
                     text.ForceMeshUpdate();
@@ -138,7 +138,7 @@ namespace StarCartel.Tests
             renderer.Render(session.Screen, false);
             yield return null;
             var inspected = renderer.OverlayArea.Find("Inspected table/Table");
-            var opponent = CheckChip(inspected, "Lyra", CardPalette.SystemColour(StarSystemId.Lyra), $"2/2 · {Crystals.Format(9)}");
+            var opponent = CheckChip(inspected, "Lyra", CardPalette.SystemColour(StarSystemId.Lyra), $"2/2 · {Crystals.Format(9)} +S +C");
             var ownAfterInspection = renderer.TableOf(viewer).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "System" && t.text == "Orion" && t.transform.parent.parent == renderer.TableOf(viewer));
             Assert.Greater(ownAfterInspection.fontSize, opponent.fontSize, "The viewer's chip text is slightly larger.");
 

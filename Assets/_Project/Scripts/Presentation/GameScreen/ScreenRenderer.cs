@@ -34,6 +34,8 @@ namespace StarCartel.Presentation
         private const float PlayedOutlineWidth = 8f * TableCardScale;
         private const float ChipWidth = 176f;
         private const float ChipHeight = 56f;
+        /// <summary>Height of the larger heading row above the Vault and the Hand.</summary>
+        private const float AreaHeadingHeight = 32f;
         private const float Gap = Tokens.Space.M;
         private const float Raised = 28f;
         private const float MenuWidth = 300f;
@@ -719,23 +721,27 @@ namespace StarCartel.Presentation
         /// </summary>
         private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null, bool own = false)
         {
+            const float StripeWidth = 8f;
+            const float RowHeight = 26f;          // Each of the chip's two text rows; the second starts at DetailTop.
+            const float DetailTop = 28f;
             var system = StarSystems.Get(group.System);
+            var colour = CardPalette.SystemColour(group.System);
             var chip = _style.Panel(system.Name, parent, raised: true);
             if (group.IsComplete) Highlight(chip.gameObject, 2f, Tokens.Colors.Accent);
 
-            var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
-            Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
+            var stripe = Ui.Panel("Stripe", chip.transform, colour);
+            Ui.Place(stripe.rectTransform, 0f, 0f, StripeWidth, ChipHeight);
 
             var size = own ? Tokens.Type.Caption + 2f : Tokens.Type.Caption;
-            var name = Ui.Text("System", chip.transform, boldFont, size, CardPalette.SystemColour(group.System), TextAlignmentOptions.Left,
+            var name = Ui.Text("System", chip.transform, boldFont, size, colour, TextAlignmentOptions.Left,
                 number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
-            Ui.Place(name.rectTransform, 14f, 2f, ChipWidth - 18f, 26f);
+            Ui.Place(name.rectTransform, 14f, 2f, ChipWidth - 18f, RowHeight);
 
-            var colour = group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text;
-            var detail = Ui.Text("Detail", chip.transform, bodyFont, size, colour, TextAlignmentOptions.Left,
-                $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}");
-            Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 26f);
+            var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
+            var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
+                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
+            Ui.Place(detail.rectTransform, 14f, DetailTop, ChipWidth - 18f, RowHeight);
             return chip.rectTransform;
         }
 
@@ -1006,7 +1012,7 @@ namespace StarCartel.Presentation
             string Heading(int total) => $"VAULT  <color=#{gold}>{Crystals.Format(total)}</color>";
             var vaultTotal = view.VaultValue(screen.Viewer);
             // Rajdhani's 22px line is 28.08px high; the old 26px row ellipsized the entire heading.
-            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal), 32f), Heading, vaultTotal);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal), AreaHeadingHeight), Heading, vaultTotal);
 
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
@@ -1052,7 +1058,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(handArea);
             AreaBackground(handArea);
-            AreaLabel(handArea, $"HAND  {screen.Hand.Count}", 32f);
+            AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
             var hand = screen.Hand;
