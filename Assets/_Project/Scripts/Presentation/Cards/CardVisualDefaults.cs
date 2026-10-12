@@ -179,8 +179,8 @@ namespace StarCartel.Presentation
                         "Steal one Planet from an opponent's Star System that is not complete.");
                 case ActionType.PlanetSwap:
                     return Action(definition.ActionType.Value, "Planet Swap",
-                        "Swap Planets with an opponent, none from a Complete System.",
-                        "Trade one of your Planets for one of an opponent's Planets. Neither may come from a Complete System.");
+                        "Swap a Planet; yours may come from a Complete System.",
+                        "Trade one of your Planets for one of an opponent's Planets. Yours may come from a Complete System without an add-on; theirs may not.");
                 case ActionType.Bounty:
                     return Action(definition.ActionType.Value, "Bounty",
                         $"One player pays you {Crystals(CoreInfo.BountyAmount)}.",

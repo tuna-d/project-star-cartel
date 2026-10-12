@@ -305,7 +305,8 @@ namespace StarCartel.Interaction
                     "A stolen Dual Planet stays in the Star System it was in.")),
                 new PageText(HowToPlaySection.Actions, "Planet Swap", Cards(Action(ActionType.PlanetSwap)), Points(
                     "Trade one of your Planets for one of an opponent's.",
-                    "Both must come from Star Systems that are not complete.",
+                    "Theirs must come from a Star System that is not complete.",
+                    "Yours may come from your own Complete System, which stops being complete, unless it has a Space Station or an Orbital Colony.",
                     "Rogue Planets can't be swapped.")),
                 new PageText(HowToPlaySection.Actions, "Bounty", Cards(Action(ActionType.Bounty)), Points(
                     $"Choose one player. They pay you {Cr(5)}.",
