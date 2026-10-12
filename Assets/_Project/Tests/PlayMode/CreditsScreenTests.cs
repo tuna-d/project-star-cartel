@@ -80,6 +80,23 @@ namespace StarCartel.Tests
                 data.entries = original;
             }
         }
+
+        [UnityTest]
+        public IEnumerator Credits_AttributeBothMainMenuFontsWithTheirOpenFontLicence()
+        {
+            yield return OpenMainMenu();
+            yield return Click("CREDITS");
+            yield return new WaitForSecondsRealtime(PanelMotion.OpenDuration + 0.1f);
+
+            foreach (var fontName in new[] { "Audiowide", "Titillium Web" })
+            {
+                var fontLabel = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                    .SingleOrDefault(label => label.isActiveAndEnabled && label.text == fontName);
+                Assert.IsNotNull(fontLabel, $"Credits lists {fontName}.");
+                Assert.IsTrue(fontLabel.transform.parent.GetComponentsInChildren<TMP_Text>()
+                    .Any(label => label.text == "SIL Open Font License 1.1"), $"{fontName} has its licence.");
+            }
+        }
         private IEnumerator OpenMainMenu()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);

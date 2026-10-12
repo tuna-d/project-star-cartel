@@ -25,6 +25,18 @@ MonoBehaviour:
 
       https://www.indiantypefoundry.com'
     licence: SIL Open Font License 1.1
+  - section: Fonts
+    item: Audiowide
+    authorOrSource: 'Astigmatic
+
+      https://fonts.google.com/specimen/Audiowide'
+    licence: SIL Open Font License 1.1
+  - section: Fonts
+    item: Titillium Web
+    authorOrSource: 'Accademia di Belle Arti di Urbino
+
+      https://fonts.google.com/specimen/Titillium+Web'
+    licence: SIL Open Font License 1.1
   - section: Tools
     item: PrimeTween
     authorOrSource: 'Kyrylo Kuzyk
