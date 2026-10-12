@@ -97,6 +97,7 @@ namespace StarCartel.Presentation
 
         private void Start()
         {
+            AudioService.PlayMusic(MusicTrack.MenuTheme);
             if (GameLaunch.Setup is GameSetup last)
             {
                 _playerCount = last.PlayerCount;

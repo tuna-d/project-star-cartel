@@ -13,4 +13,18 @@ MonoBehaviour:
   m_Name: AudioCueTable
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.AudioCueTable
   sounds: []
-  music: []
+  music:
+  - Track: 0
+    Clip: {fileID: 8300000, guid: 967e0a48e2fd68d40b68ff4ebea2ced3, type: 3}
+  - Track: 2
+    Clip: {fileID: 8300000, guid: dbc7eb379bfb6e544bc01c9fb2bd8c97, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: fc5612092862a0e4faf38849b6e03afa, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 5e2f650befbb1384bbb3501fb4715318, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 70b00c4f35c24d840b38295dfebb4d06, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: de8390df181b9024da0aba2aefe98afe, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 352673a76ac66994883aa1c17ff56318, type: 3}

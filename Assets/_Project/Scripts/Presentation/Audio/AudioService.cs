@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using StarCartel.Interaction;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 
 namespace StarCartel.Presentation
@@ -19,20 +20,34 @@ namespace StarCartel.Presentation
 
         private static AudioService _instance;
 
+        private AudioMixer _mixer;
         private AudioCueTable _table;
         private Settings _settings;
         private AudioSource _music;
+        private AudioSource _outgoingMusic;
+        private float _musicBlend = 1f;
+        private float _outgoingBlend;
+        private float _fadeOutFrom;
+        private float _fadeStarted;
+        private bool _crossfading;
+        public const float MusicCrossfadeDuration = 0.6f;
         private AudioSource[] _effects;
         private int _nextEffect;
         private float _soundGain;
         private bool _unlocked;
         private MusicTrack? _wantedMusic;
+        private MusicTrack? _activeMusic;
+        private IReadOnlyList<AudioClip> _playlist;
+        private int _playlistIndex;
+        private double _clipEndsAt;
+        private double _nextClipEndsAt;
+        private bool _nextScheduled;
 
         /// <summary>The service, created by the game on start; null before that.</summary>
         public static AudioService Instance => _instance;
 
         /// <summary>The volume the music plays at, 0 to 1.</summary>
-        public float MusicGain => _music.volume;
+        public float MusicGain => _settings.MusicLevel;
 
         /// <summary>The volume effects play at, 0 to 1.</summary>
         public float SoundGain => _soundGain;
@@ -58,8 +73,12 @@ namespace StarCartel.Presentation
         /// <param name="unlocked">Whether sound may play at once; false makes it wait for the first interaction.</param>
         internal static AudioService Create(AudioCueTable table, Settings settings, bool unlocked)
         {
-            if (_instance != null) Destroy(_instance.gameObject);
-            var service = new GameObject("AudioService").AddComponent<AudioService>();
+            if (_instance != null)
+            {
+                _instance.gameObject.SetActive(false);
+                Destroy(_instance.gameObject);
+            }
+            var service = new GameObject("AudioService", typeof(AudioListener)).AddComponent<AudioService>();
             service.Setup(table, settings, unlocked);
             return service;
         }
@@ -67,10 +86,12 @@ namespace StarCartel.Presentation
         private void Setup(AudioCueTable table, Settings settings, bool unlocked)
         {
             _instance = this;
+            _mixer = Resources.Load<AudioMixer>("GameAudio");
             _table = table;
             _settings = settings;
             _unlocked = unlocked;
-            _music = NewSource("Music", loop: true);
+            _music = NewSource("Music A", loop: true);
+            _outgoingMusic = NewSource("Music B", loop: true);
             _effects = new AudioSource[EffectVoices];
             for (var i = 0; i < EffectVoices; i++) _effects[i] = NewSource("Effect " + i, loop: false);
             ApplyVolumes();
@@ -83,6 +104,7 @@ namespace StarCartel.Presentation
             source.playOnAwake = false;
             source.loop = loop;
             source.spatialBlend = 0f;
+            if (_mixer != null) source.outputAudioMixerGroup = _mixer.FindMatchingGroups(loop ? "Music" : "Effects")[0];
             return source;
         }
 
@@ -94,7 +116,7 @@ namespace StarCartel.Presentation
         /// <summary>Sets both groups' volumes from the settings; call it after a volume changes.</summary>
         public void ApplyVolumes()
         {
-            _music.volume = _settings.MusicLevel;
+            ApplyMusicVolumes();
             _soundGain = _settings.SoundLevel;
             foreach (var effect in _effects) effect.volume = _soundGain;
         }
@@ -140,18 +162,77 @@ namespace StarCartel.Presentation
         {
             _wantedMusic = track;
             if (!_unlocked) return;
-            var clip = _table != null ? _table.Find(track) : null;
-            if (clip == null)
-            {
-                _music.Stop();
-                _music.clip = null;
-                return;
-            }
-            if (_music.clip == clip) return;
+            if (_activeMusic == track) return;
+            _activeMusic = track;
+            _playlist = _table != null ? _table.Playlist(track) : System.Array.Empty<AudioClip>();
+            _playlistIndex = 0;
+            _nextScheduled = false;
+            var clip = _playlist.Count > 0 ? _playlist[0] : null;
+            var previous = _music;
+            _music = _outgoingMusic;
+            _outgoingMusic = previous;
+            _fadeOutFrom = _musicBlend;
+            _music.Stop();
             _music.clip = clip;
-            _music.Play();
+            _crossfading = _outgoingMusic.clip != null;
+            _musicBlend = _crossfading ? 0f : 1f;
+            _outgoingBlend = _crossfading ? _fadeOutFrom : 0f;
+            _fadeStarted = Time.unscaledTime;
+            ApplyMusicVolumes();
+            _music.loop = track != MusicTrack.VictoryJingle && _playlist.Count == 1;
+            if (clip != null)
+            {
+                var startsAt = AudioSettings.dspTime + 0.05;
+                _clipEndsAt = startsAt + clip.samples / (double)clip.frequency;
+                _music.PlayScheduled(startsAt);
+            }
         }
 
+        private void ApplyMusicVolumes()
+        {
+            _music.volume = MusicGain * _musicBlend;
+            _outgoingMusic.volume = MusicGain * _outgoingBlend;
+        }
+
+        private void CrossfadeMusic()
+        {
+            if (!_crossfading) return;
+            var progress = Mathf.Clamp01((Time.unscaledTime - _fadeStarted) / MusicCrossfadeDuration);
+            _musicBlend = progress;
+            _outgoingBlend = (1f - progress) * _fadeOutFrom;
+            ApplyMusicVolumes();
+            if (progress < 1f) return;
+            _crossfading = false;
+            _outgoingMusic.Stop();
+            _outgoingMusic.clip = null;
+        }
+        /// <summary>Schedules the next clip on the DSP clock before the current one ends, including the playlist wrap.</summary>
+        private void SchedulePlaylist()
+        {
+            if (_crossfading || _playlist == null || _playlist.Count < 2) return;
+            if (_nextScheduled && AudioSettings.dspTime >= _clipEndsAt)
+            {
+                var previous = _music;
+                _music = _outgoingMusic;
+                _outgoingMusic = previous;
+                _musicBlend = 1f;
+                _outgoingBlend = 0f;
+                _outgoingMusic.Stop();
+                _outgoingMusic.clip = null;
+                _playlistIndex = (_playlistIndex + 1) % _playlist.Count;
+                _clipEndsAt = _nextClipEndsAt;
+                _nextScheduled = false;
+            }
+            if (_nextScheduled) return;
+            var next = _playlist[(_playlistIndex + 1) % _playlist.Count];
+            _outgoingMusic.clip = next;
+            _outgoingMusic.loop = false;
+            _outgoingBlend = 1f;
+            ApplyMusicVolumes();
+            _nextClipEndsAt = _clipEndsAt + next.samples / (double)next.frequency;
+            _outgoingMusic.PlayScheduled(_clipEndsAt);
+            _nextScheduled = true;
+        }
         /// <summary>Lets sound play, and starts the music asked for while it waited.</summary>
         internal void Unlock()
         {
@@ -163,6 +244,8 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (!_unlocked && Interacted()) Unlock();
+            CrossfadeMusic();
+            SchedulePlaylist();
         }
 
         private static bool Interacted()

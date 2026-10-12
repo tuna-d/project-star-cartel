@@ -41,4 +41,67 @@ MonoBehaviour:
     licence: 'Unity Editor Software Terms
 
       https://unity.com/legal/editor-terms-of-service/software'
+  - section: Tools
+    item: Suno Pro
+    authorOrSource: 'Suno
 
+      https://suno.com'
+    licence: 'Suno Terms of Service
+
+      https://suno.com/terms'
+  - section: Music
+    item: "A Minor Pulse \u2014 Bassline Mix"
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Bass Groove
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: MenuTheme
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Syncopated Bass
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: VictoryJingle
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Warm Analog Pads
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Warm Bouncy Bass
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
