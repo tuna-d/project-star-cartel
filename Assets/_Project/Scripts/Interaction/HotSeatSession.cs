@@ -35,11 +35,11 @@ namespace StarCartel.Interaction
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
     /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables, where clicking another
     /// switches a choice and clicking the chosen one again clears it, until the play is confirmed; an opponent's Table
-    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. A Human Player is
-    /// only asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
-    /// while they can raise shields; otherwise the session declines for them at once. Against a demand they choose the
-    /// cards to pay with straight away, beside a Raise Shields button; otherwise the Shields Window lets the action
-    /// through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
+    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. Every Human Player
+    /// is asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
+    /// whether or not they hold a Raise Shields, so the question never gives their hand away; without one, Raise Shields
+    /// is shown but not enabled. Against a demand they choose the cards to pay with straight away, beside a Raise
+    /// Shields button; otherwise the Shields Window lets the action through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
     /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
     /// the cards to pay with. A player who received a Planet is asked whether it goes on an Unassigned Rogue Planet. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
@@ -723,18 +723,6 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Declines for the Human Player a Shield Chain waits on when they cannot raise shields, so they are never asked;
-        /// AI Players answer on their own step. Returns whether it did.
-        /// </summary>
-        private bool DeclineShieldsForHumanPlayerWithout()
-        {
-            if (_game.Outcome != null || !(_game.PendingDecision is ShieldDecision shield) || IsAI(shield.Player)) return false;
-            if (_game.LegalMoves().Commands.OfType<PlayRaiseShields>().Any()) return false;
-            Submit(new DeclineShields(shield.Player));
-            return true;
-        }
-
-        /// <summary>
         /// Hands <paramref name="events"/> to the screen to play as the viewer may see them, and keeps them for every
         /// player not looking at the screen (everyone while the Handoff Screen hides the game) until they take it. What
         /// players missed before is dropped when a Human Player's turn ends, so the AI Players' turns since are kept.
@@ -947,8 +935,8 @@ namespace StarCartel.Interaction
         private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline;
 
         /// <summary>
-        /// Whether the Shields Window is open: the Human Player at the screen answers an action in a Shield Chain, holding
-        /// a Raise Shields they can play, and letting it through demands no payment from them.
+        /// Whether the Shields Window is open: the Human Player at the screen answers an action in a Shield Chain, and
+        /// letting it through demands no payment from them. They need not hold a Raise Shields.
         /// </summary>
         private bool ShieldsWindowOpen => _moves != null && _game.PendingDecision is ShieldDecision && _moves.PaymentOnDecline == null;
 
@@ -1099,7 +1087,6 @@ namespace StarCartel.Interaction
 
         private void Refresh()
         {
-            if (DeclineShieldsForHumanPlayerWithout()) return;
             var viewer = Viewer;
             var hidden = Hidden;
             if (!hidden && !IsAI(viewer)) _atScreen = viewer;
@@ -1366,7 +1353,7 @@ namespace StarCartel.Interaction
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
-                return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
+                return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}{(_moves.Commands.OfType<PlayRaiseShields>().Any() ? ", or raise shields" : "")}.";
             return Prompts.For(view, _names);
         }
 

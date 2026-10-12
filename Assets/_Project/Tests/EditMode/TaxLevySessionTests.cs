@@ -163,9 +163,12 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Draco, levied.System);
             Assert.AreEqual(3, levied.Amount);
             Assert.IsEmpty(levied.DoubleTaxes);
-            // Player 2 holds no Raise Shields, so the levy is let through for them at once.
-            Assert.AreEqual(P1, screen.EventsToPlay.OfType<ActionAccepted>().First().Action.Target);
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 1, screen.View.PlaysLeft);
+            // Player 2 holds no Raise Shields but is asked all the same.
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.IsNotNull(session.Screen.ShieldPrompt);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
         }
 
         [Test]
@@ -177,7 +180,11 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var action = session.Screen.EventsToPlay.OfType<ActionAccepted>().Single().Action;
+            session.PlaybackFinished();
+            Assert.AreEqual(P2, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            var action = ((ShieldDecision)session.Screen.View.PendingDecision).Action;
             Assert.AreEqual(P2, action.Target);
             Assert.AreEqual(3, action.Amount);
         }
