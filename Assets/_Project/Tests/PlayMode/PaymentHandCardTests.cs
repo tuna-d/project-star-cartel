@@ -1,0 +1,121 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// While a payment is not covered, PAY looks and is disabled on every frame, whatever the pointer does on the hand:
+    /// hovering a hand card lifts it, dragging it redraws the screen on the drop, and neither may flash PAY enabled.
+    /// </summary>
+    public class PaymentHandCardTests : PlayModeInputFixture
+    {
+        private Mouse _mouse;
+
+        [TearDown]
+        public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator Pay_StaysDisabledOnEveryFrame_WhileAHandCardIsHoveredAndDragged()
+        {
+            yield return OpenUncoveredPayment();
+            AssertPayDisabled("when the payment opens");
+            var before = HandCardNames();
+            Assert.GreaterOrEqual(before.Length, 2, "The payer has a hand to drag a card along.");
+
+            var card = (RectTransform)Hand().GetComponentsInChildren<CardDrag>().First().transform;
+            var grab = ClickablePoint(card);
+
+            // Hover: the card lifts.
+            Set(_mouse.position, grab);
+            yield return Frames(30, "while a hand card is hovered");
+
+            // Drag it to the far end of the hand and drop it there.
+            Press(_mouse.leftButton);
+            yield return Frames(2, "while a hand card is pressed");
+            var hand = Hand();
+            var farEnd = RectTransformUtility.WorldToScreenPoint(null, hand.TransformPoint(new Vector2(hand.rect.xMax - 40f, grabY(hand, card))));
+            for (var step = 1; step <= 10; step++)
+            {
+                Set(_mouse.position, Vector2.Lerp(grab, farEnd, step / 10f));
+                yield return Frames(1, "while a hand card is dragged");
+            }
+            Release(_mouse.leftButton);
+            yield return Frames(30, "after a hand card is dropped");
+
+            CollectionAssert.AreEquivalent(before, HandCardNames(), "The dragged card is still in the hand.");
+            Assert.IsTrue(PayButton().isActiveAndEnabled, "The payment panel is still open.");
+        }
+
+        private static float grabY(RectTransform hand, RectTransform card) => hand.InverseTransformPoint(card.position).y;
+
+        private static RectTransform Hand() => Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(1));
+
+        private static string[] HandCardNames() => Hand().GetComponentsInChildren<CardDrag>().Select(drag => drag.name).ToArray();
+
+        private IEnumerator OpenUncoveredPayment()
+        {
+            var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true, seats: seats);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            yield return null;
+        }
+
+        private static HoloButton PayButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
+
+        /// <summary>Waits <paramref name="count"/> frames and asserts after each that PAY is disabled and drawn so.</summary>
+        private static IEnumerator Frames(int count, string when)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                yield return null;
+                AssertPayDisabled(when);
+            }
+        }
+
+        private static void AssertPayDisabled(string when)
+        {
+            var pay = PayButton();
+            Assert.IsFalse(pay.interactable, $"PAY is not interactable {when}.");
+            Assert.AreEqual(pay.LookFor(ButtonState.Disabled).Fill, pay.targetGraphic.color, $"PAY is drawn disabled {when}.");
+        }
+
+        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
+        private static Vector2 ClickablePoint(RectTransform card)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            {
+                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
+                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
+            }
+            Assert.Fail("No part of the hand card can be reached by the pointer.");
+            return default;
+        }
+    }
+}

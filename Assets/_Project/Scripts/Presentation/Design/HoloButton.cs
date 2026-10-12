@@ -89,7 +89,11 @@ namespace StarCartel.Presentation
         /// <summary>The colour of a <see cref="ButtonKind.Tinted"/> button.</summary>
         public Color Tint => _tint;
 
-        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label, Color? tint = null)
+        /// <summary>
+        /// Sets the button up. <paramref name="interactable"/> is applied before the first look is drawn, so a disabled
+        /// button is born disabled instead of fading to it from the enabled look, which showed as an enabled flash.
+        /// </summary>
+        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label, Color? tint = null, bool interactable = true)
         {
             _kind = kind;
             if (tint != null) _tint = tint.Value;
@@ -100,6 +104,7 @@ namespace StarCartel.Presentation
             _glow.useGraphicAlpha = false;
             targetGraphic = fill;
             transition = Transition.None;
+            base.interactable = interactable;
             Apply(StateOf(currentSelectionState), true);
         }
 
