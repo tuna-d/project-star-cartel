@@ -29,6 +29,8 @@ namespace StarCartel.EditorTools
             "Rajdhani-Bold",
             "Orbitron-ExtraBold",
             "Orbitron-Black",
+            "Audiowide-Regular",
+            "TitilliumWeb-Regular",
         };
 
         static FontAssetSetup()

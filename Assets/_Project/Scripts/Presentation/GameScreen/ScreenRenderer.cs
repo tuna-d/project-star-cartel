@@ -34,6 +34,8 @@ namespace StarCartel.Presentation
         private const float PlayedOutlineWidth = 8f * TableCardScale;
         private const float ChipWidth = 176f;
         private const float ChipHeight = 56f;
+        /// <summary>Height of the larger heading row above the Vault and the Hand.</summary>
+        private const float AreaHeadingHeight = 32f;
         private const float Gap = Tokens.Space.M;
         private const float Raised = 28f;
         private const float MenuWidth = 300f;
@@ -717,25 +719,29 @@ namespace StarCartel.Presentation
         /// System has more than one Planet Group (see <see cref="TableGroup.NumberOf"/>), Planets against the system's
         /// size, Tax and add-ons.
         /// </summary>
-        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null)
+        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null, bool own = false)
         {
+            const float StripeWidth = 8f;
+            const float RowHeight = 26f;          // Each of the chip's two text rows; the second starts at DetailTop.
+            const float DetailTop = 28f;
             var system = StarSystems.Get(group.System);
+            var colour = CardPalette.SystemColour(group.System);
             var chip = _style.Panel(system.Name, parent, raised: true);
             if (group.IsComplete) Highlight(chip.gameObject, 2f, Tokens.Colors.Accent);
 
-            var stripe = Ui.Panel("Stripe", chip.transform, CardPalette.SystemColour(group.System));
-            Ui.Place(stripe.rectTransform, 0f, 0f, 8f, ChipHeight);
+            var stripe = Ui.Panel("Stripe", chip.transform, colour);
+            Ui.Place(stripe.rectTransform, 0f, 0f, StripeWidth, ChipHeight);
 
-            var name = Ui.Text("System", chip.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Left,
+            var size = own ? Tokens.Type.Caption + 2f : Tokens.Type.Caption;
+            var name = Ui.Text("System", chip.transform, boldFont, size, colour, TextAlignmentOptions.Left,
                 number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
-            Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
+            Ui.Place(name.rectTransform, 14f, 2f, ChipWidth - 18f, RowHeight);
 
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
-            var colour = group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text;
-            var detail = Ui.Text("Detail", chip.transform, bodyFont, Tokens.Type.Caption, colour, TextAlignmentOptions.Left,
-                $"{group.Cards.Count}/{system.Size}  Tax {Crystals.Format(tax)}{addOns}");
-            Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
+            var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
+                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
+            Ui.Place(detail.rectTransform, 14f, DetailTop, ChipWidth - 18f, RowHeight);
             return chip.rectTransform;
         }
 
@@ -779,7 +785,7 @@ namespace StarCartel.Presentation
             for (var g = 0; g < groups.Count; g++)
             {
                 var group = groups[g];
-                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g));
+                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g), own);
                 var system = group.System;
                 var bounds = ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
@@ -1005,7 +1011,8 @@ namespace StarCartel.Presentation
             var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
             string Heading(int total) => $"VAULT  <color=#{gold}>{Crystals.Format(total)}</color>";
             var vaultTotal = view.VaultValue(screen.Viewer);
-            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal)), Heading, vaultTotal);
+            // Rajdhani's 22px line is 28.08px high; the old 26px row ellipsized the entire heading.
+            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal), AreaHeadingHeight), Heading, vaultTotal);
 
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
@@ -1051,7 +1058,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(handArea);
             AreaBackground(handArea);
-            AreaLabel(handArea, $"{screen.NameOf(screen.Viewer).ToUpperInvariant()}'S HAND  {screen.Hand.Count}");
+            AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
             var hand = screen.Hand;
@@ -1113,7 +1120,7 @@ namespace StarCartel.Presentation
                 screen.EventsToPlay.Count == 0, Tokens.Type.Caption, boldFont);
             toggle.name = "AutoSort";
             toggle.Chosen = on;
-            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, -2f, width, 30f);
+            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, 1f, width, 30f);
         }
 
         private void StopHandSlide()
@@ -1719,10 +1726,10 @@ namespace StarCartel.Presentation
             return $"{screen.NameOf(owner)}'s Table" + (difficulty == null ? "" : $"  ·  {difficulty}");
         }
 
-        private TMP_Text AreaLabel(RectTransform area, string text)
+        private TMP_Text AreaLabel(RectTransform area, string text, float height = 26f)
         {
             var label = _style.SectionLabel("Label", area, text);
-            Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, 26f);
+            Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, height);
             return label;
         }
 

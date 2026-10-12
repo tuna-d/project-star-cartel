@@ -42,6 +42,135 @@ namespace StarCartel.Tests
             Object.DestroyImmediate(_table);
         }
 
+        [UnityTest]
+        public IEnumerator LongEventCue_FadesAfterTheCap_AndStopsByTheFadeEnd()
+        {
+            var clip = AudioClip.Create("long event", 88200, 1, 44100, false);
+            _table.Set(SoundCue.SpySatellite, clip);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.Play(SoundCue.SpySatellite);
+                var voice = service.GetComponentsInChildren<AudioSource>().Single(source => source.clip == clip);
+                yield return new WaitForSecondsRealtime(0.65f);
+                Assert.IsTrue(voice.isPlaying, "The long event is still playing before the cap.");
+                Assert.AreEqual(0.8f, voice.volume, 0.001f, "The event keeps its gain before 0.8 seconds.");
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.That(voice.volume, Is.GreaterThan(0f).And.LessThan(0.8f), "The event fades between 0.8 and 0.95 seconds.");
+                yield return new WaitForSecondsRealtime(0.15f);
+                Assert.AreEqual(0f, voice.volume, "The event is silent after the fade.");
+                Assert.IsFalse(voice.isPlaying, "The capped voice stops instead of continuing silently.");
+            }
+            finally
+            {
+                Object.Destroy(clip);
+            }
+        }
+        [UnityTest]
+        public IEnumerator ShortEventAndButtonCues_PlayUnchanged()
+        {
+            var shortEvent = AudioClip.Create("short event", 17640, 1, 44100, false);
+            var hover = AudioClip.Create("long hover", 88200, 1, 44100, false);
+            var press = AudioClip.Create("long press", 88200, 1, 44100, false);
+            _table.Set(SoundCue.CardDraw, shortEvent);
+            _table.Set(SoundCue.ButtonHover, hover);
+            _table.Set(SoundCue.ButtonPress, press);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.Play(SoundCue.CardDraw);
+                AudioService.Play(SoundCue.ButtonHover);
+                AudioService.Play(SoundCue.ButtonPress);
+                var voices = service.GetComponentsInChildren<AudioSource>();
+                var shortVoice = voices.Single(source => source.clip == shortEvent);
+                var buttons = voices.Where(source => source.clip == hover || source.clip == press).ToArray();
+                Assert.AreEqual(2, buttons.Length);
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.IsTrue(shortVoice.isPlaying, "A short event plays until its own end.");
+                Assert.AreEqual(0.8f, shortVoice.volume, 0.001f);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.IsFalse(shortVoice.isPlaying, "The short event ends naturally.");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(0.8f, shortVoice.volume, 0.001f, "Short events never receive the cap fade.");
+                Assert.IsTrue(buttons.All(source => source.isPlaying), "Long button sounds continue past the event cap.");
+                Assert.IsTrue(buttons.All(source => Mathf.Abs(source.volume - 0.8f) < 0.001f), "Button sounds keep their gain.");
+            }
+            finally
+            {
+                Object.Destroy(shortEvent);
+                Object.Destroy(hover);
+                Object.Destroy(press);
+            }
+        }
+        [UnityTest]
+        public IEnumerator EventFade_PreservesCueStrength_AndFollowsLiveSoundSettings()
+        {
+            var clip = AudioClip.Create("quiet event", 88200, 1, 44100, false);
+            _table.Set(SoundCue.TurnStart, clip);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.Play(FeedbackCue.PlaySound(SoundCue.TurnStart, 0.25f));
+                var voice = service.GetComponentsInChildren<AudioSource>().Single(source => source.clip == clip);
+                Assert.AreEqual(0.2f, voice.volume, 0.001f, "The cue starts at its requested strength.");
+                yield return new WaitForSecondsRealtime(0.82f);
+                var fadingGain = voice.volume;
+                Assert.That(fadingGain, Is.GreaterThan(0f).And.LessThan(0.2f));
+                _settings.SoundVolume = 40;
+                service.ApplyVolumes();
+                Assert.AreEqual(fadingGain * 0.5f, voice.volume, 0.001f, "Halving Sound volume keeps the cue strength and fade.");
+                _settings.SoundVolume = 0;
+                service.ApplyVolumes();
+                Assert.AreEqual(0f, voice.volume, "Mute applies during the fade immediately.");
+                _settings.SoundVolume = 100;
+                service.ApplyVolumes();
+                Assert.AreEqual(fadingGain * 1.25f, voice.volume, 0.001f, "Unmuting continues the same fade at the new gain.");
+                yield return new WaitForSecondsRealtime(0.2f);
+                _settings.SoundVolume = 40;
+                service.ApplyVolumes();
+                Assert.AreEqual(0f, voice.volume, "Changing Sound volume cannot revive a finished fade.");
+                Assert.IsFalse(voice.isPlaying);
+            }
+            finally
+            {
+                Object.Destroy(clip);
+            }
+        }
+        [UnityTest]
+        public IEnumerator RecycledEffectVoice_StartsAFreshFade_WithoutThePreviousCueStoppingIt()
+        {
+            var oldClip = AudioClip.Create("old event", 88200, 1, 44100, false);
+            var newClip = AudioClip.Create("new event", 88200, 1, 44100, false);
+            var filler = Clip("filler");
+            _table.Set(SoundCue.SpySatellite, oldClip);
+            _table.Set(SoundCue.Bounty, newClip);
+            _table.Set(SoundCue.ButtonHover, filler);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.Play(FeedbackCue.PlaySound(SoundCue.SpySatellite, 0.25f));
+                var voice = service.GetComponentsInChildren<AudioSource>().Single(source => source.clip == oldClip);
+                yield return new WaitForSecondsRealtime(0.82f);
+                Assert.That(voice.volume, Is.GreaterThan(0f).And.LessThan(0.2f));
+                var otherVoices = service.GetComponentsInChildren<AudioSource>().Count(source => !source.loop) - 1;
+                for (var i = 0; i < otherVoices; i++) AudioService.Play(SoundCue.ButtonHover);
+                AudioService.Play(SoundCue.Bounty);
+                Assert.AreEqual(newClip, voice.clip, "The bounded effect pool reuses the fading voice.");
+                Assert.AreEqual(0.8f, voice.volume, 0.001f, "The new cue starts at its own full strength.");
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.IsTrue(voice.isPlaying, "The old fade deadline cannot stop the new cue.");
+                Assert.AreEqual(0.8f, voice.volume, 0.001f);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Assert.IsFalse(voice.isPlaying, "The recycled cue reaches its own cap and fade end.");
+                Assert.AreEqual(0f, voice.volume);
+            }
+            finally
+            {
+                Object.Destroy(oldClip);
+                Object.Destroy(newClip);
+                Object.Destroy(filler);
+            }
+        }
         private static AudioClip Clip(string name) => AudioClip.Create(name, 441, 1, 44100, false);
 
         [UnityTest]

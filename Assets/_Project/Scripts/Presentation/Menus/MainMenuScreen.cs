@@ -30,7 +30,6 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 56f;
         private const float Gap = Tokens.Space.M;
         private const float FieldHeight = 52f;
-        private const float WordmarkHeight = 100f;
         private const string CreditsPage = "Credits page";
         private const string SettingsPage = "Settings page";
         private const string HowToPlayPage = "How to Play page";
@@ -41,8 +40,8 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset boldFont;
         [SerializeField] private Sprite roundedSprite;
 
-        [Tooltip("The Star Cartel wordmark shown as the menu's title; the title is plain text while it is empty.")]
-        [SerializeField] private Sprite wordmark;
+        [SerializeField] private TMP_FontAsset titleFont;
+        [SerializeField] private TMP_FontAsset subtitleFont;
 
         [Tooltip("The layered key art behind the menu, back to front; the menu is a plain background while a layer is empty.")]
         [SerializeField] private MenuKeyArtSprites keyArt;
@@ -211,22 +210,11 @@ namespace StarCartel.Presentation
             else Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
             var width = root.rect.width;
 
-            if (wordmark != null)
-            {
-                var logo = Ui.Panel("Title", root, Color.white);
-                logo.sprite = wordmark;
-                logo.preserveAspect = true;
-                var logoWidth = WordmarkHeight * wordmark.rect.width / wordmark.rect.height;
-                Ui.Place(logo.rectTransform, (width - logoWidth) / 2f, 75f, logoWidth, WordmarkHeight);
-            }
-            else
-            {
-                var title = Ui.Text("Title", root, headingFont, Tokens.Type.Display, Tokens.Colors.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
-                Ui.Place(title.rectTransform, 0f, 70f, width, 110f);
-            }
-            var tagline = Ui.Text("Tagline", root, bodyFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+            var title = Ui.Text("Title", root, titleFont, Tokens.Type.Display, Tokens.Colors.Accent, TextAlignmentOptions.Center, "STAR CARTEL");
+            Ui.Place(title.rectTransform, 0f, 115f, width, 110f);
+            var tagline = Ui.Text("Tagline", root, subtitleFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
-            Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
+            Ui.Place(tagline.rectTransform, 0f, 225f, width, 36f);
 
             var version = _style.Body("Version", root, "v" + ReleaseVersion.Current, Tokens.Type.Label, TextAlignmentOptions.BottomRight, Tokens.Colors.TextMuted);
             version.rectTransform.anchorMin = Vector2.right;
@@ -235,7 +223,7 @@ namespace StarCartel.Presentation
             version.rectTransform.anchoredPosition = new Vector2(-32f, 32f);
             version.rectTransform.sizeDelta = new Vector2(200f, 32f);
 
-            const float panelTop = 260f;
+            const float panelTop = 290f;
             const float panelHeight = 760f;
             const float playersWidth = 640f;
             const float developerWidth = 820f;

@@ -527,6 +527,111 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("DISPLAY") && Shows("RESOLUTION"));
         }
 
+        [UnityTest]
+        public IEnumerator VolumeSliders_StayInsideTheirRows_InMainMenuAndPauseSettings()
+        {
+            var music = GameLaunch.Settings.MusicVolume;
+            var sound = GameLaunch.Settings.SoundVolume;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+                    var sliders = Object.FindObjectsByType<Slider>(FindObjectsSortMode.None)
+                        .Where(slider => slider.isActiveAndEnabled).ToArray();
+                    Assert.AreEqual(2, sliders.Length, "Music and Sound each have a volume slider.");
+                    foreach (var slider in sliders)
+                    {
+                        foreach (var percent in new[] { 0, 25, 50, 75, 100 })
+                        {
+                            slider.value = percent;
+                            Canvas.ForceUpdateCanvases();
+                            var row = (RectTransform)slider.transform;
+                            AssertInside(row, slider.fillRect);
+                            AssertInside(row, slider.handleRect);
+                            AssertInside(row, (RectTransform)slider.transform.Find("Track"));
+                            Assert.AreEqual(Tokens.Size.SliderHandle, slider.handleRect.rect.width, 0.01f);
+                            Assert.AreEqual(Tokens.Size.SliderHandle, slider.handleRect.rect.height, 0.01f);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.MusicVolume = music;
+                GameLaunch.Settings.SoundVolume = sound;
+                GameLaunch.SaveSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeSliders_FollowDragging_AndShowReadablePercentages_InBothMenus()
+        {
+            var music = GameLaunch.Settings.MusicVolume;
+            var sound = GameLaunch.Settings.SoundVolume;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+                    var sliders = Object.FindObjectsByType<Slider>(FindObjectsSortMode.None)
+                        .Where(slider => slider.isActiveAndEnabled).ToArray();
+                    Assert.AreEqual(2, sliders.Length);
+                    foreach (var slider in sliders)
+                    {
+                        var row = (RectTransform)slider.transform;
+                        var shown = row.parent.GetComponentsInChildren<TMP_Text>()
+                            .Single(label => label.name == "Value" && Mathf.Abs(label.rectTransform.position.y - row.position.y) < 0.01f);
+                        foreach (var percent in new[] { 100, 0, 50 })
+                        {
+                            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null,
+                                slider.handleRect.TransformPoint(slider.handleRect.rect.center)));
+                            yield return null;
+                            Press(_mouse.leftButton);
+                            yield return null;
+                            var inset = slider.handleRect.rect.width / 2f;
+                            var target = RectTransformUtility.WorldToScreenPoint(null, row.TransformPoint(
+                                new Vector3(Mathf.Lerp(row.rect.xMin + inset, row.rect.xMax - inset, percent / 100f), row.rect.center.y)));
+                            Set(_mouse.position, target);
+                            yield return null;
+                            yield return null;
+                            Assert.AreEqual(percent, slider.value, "Dragging changes the volume.");
+                            var handle = RectTransformUtility.WorldToScreenPoint(null,
+                                slider.handleRect.TransformPoint(slider.handleRect.rect.center));
+                            Assert.Less(Vector2.Distance(target, handle), 1f, "The handle follows the pointer.");
+                            Assert.AreEqual(percent + "%", shown.text);
+                            shown.ForceMeshUpdate();
+                            Assert.IsFalse(shown.isTextOverflowing, "The percentage fits beside the slider.");
+                            AssertInside(row, slider.handleRect);
+                            Release(_mouse.leftButton);
+                            yield return null;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.MusicVolume = music;
+                GameLaunch.Settings.SoundVolume = sound;
+                GameLaunch.SaveSettings();
+            }
+        }
+        private static void AssertInside(RectTransform row, RectTransform graphic)
+        {
+            var corners = new Vector3[4];
+            graphic.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                var local = row.InverseTransformPoint(corner);
+                Assert.That(local.x, Is.InRange(row.rect.xMin - 0.01f, row.rect.xMax + 0.01f), graphic.name + " stays horizontally inside its row.");
+                Assert.That(local.y, Is.InRange(row.rect.yMin - 0.01f, row.rect.yMax + 0.01f), graphic.name + " stays vertically inside its row.");
+            }
+        }
+
         private IEnumerator Open(string scene)
         {
             SceneManager.LoadScene(scene);
