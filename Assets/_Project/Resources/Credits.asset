@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 208ef7054952b334cbf60fc2d639fac4, type: 3}
+  m_Name: Credits
+  m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CreditsData
+  entries:
+  - section: Fonts
+    item: Orbitron
+    authorOrSource: 'The Orbitron Project Authors
+
+      https://github.com/theleagueof/orbitron'
+    licence: SIL Open Font License 1.1
+  - section: Fonts
+    item: Rajdhani
+    authorOrSource: 'Indian Type Foundry
+
+      https://www.indiantypefoundry.com'
+    licence: SIL Open Font License 1.1
+  - section: Tools
+    item: PrimeTween
+    authorOrSource: 'Kyrylo Kuzyk
+
+      https://github.com/KyryloKuzyk/PrimeTween'
+    licence: 'PrimeTween licence (free and commercial binary use)
+
+      https://github.com/KyryloKuzyk/PrimeTween/blob/main/LICENSE'
+  - section: Engine
+    item: Unity
+    authorOrSource: 'Unity Technologies
+
+      https://unity.com'
+    licence: 'Unity Editor Software Terms
+
+      https://unity.com/legal/editor-terms-of-service/software'
+  - section: Tools
+    item: Suno Pro
+    authorOrSource: 'Suno
+
+      https://suno.com'
+    licence: 'Suno Terms of Service
+
+      https://suno.com/terms'
+  - section: Music
+    item: "A Minor Pulse \u2014 Bassline Mix"
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Bass Groove
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: MenuTheme
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Syncopated Bass
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: VictoryJingle
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Warm Analog Pads
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'
+  - section: Music
+    item: Warm Bouncy Bass
+    authorOrSource: 'Generated using Suno Pro
+
+      https://suno.com'
+    licence: 'Commercial-use rights under Suno Pro terms
+
+      https://suno.com/terms'

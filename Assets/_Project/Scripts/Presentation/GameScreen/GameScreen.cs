@@ -411,6 +411,7 @@ namespace StarCartel.Presentation
             var screen = _session.Screen;
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
+            AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
             screenRenderer.Render(screen, _autoPlaying);
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.

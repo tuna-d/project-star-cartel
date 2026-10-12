@@ -45,6 +45,14 @@ namespace StarCartel.Presentation
             return null;
         }
 
+        /// <summary>All clips of a music track in asset order; missing clips are skipped.</summary>
+        public IReadOnlyList<AudioClip> Playlist(MusicTrack track)
+        {
+            var clips = new List<AudioClip>();
+            foreach (var entry in music)
+                if (entry.Track == track && entry.Clip != null) clips.Add(entry.Clip);
+            return clips;
+        }
         public void Set(SoundCue cue, AudioClip clip) => sounds.Add(new SoundEntry { Cue = cue, Clip = clip });
 
         public void Set(MusicTrack track, AudioClip clip) => music.Add(new MusicEntry { Track = track, Clip = clip });

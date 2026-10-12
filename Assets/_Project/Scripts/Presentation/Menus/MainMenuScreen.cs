@@ -31,6 +31,7 @@ namespace StarCartel.Presentation
         private const float Gap = Tokens.Space.M;
         private const float FieldHeight = 52f;
         private const float WordmarkHeight = 100f;
+        private const string CreditsPage = "Credits page";
         private const string SettingsPage = "Settings page";
         private const string HowToPlayPage = "How to Play page";
 
@@ -56,7 +57,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform root;
 
         [Header("Input")]
-        [Tooltip("Closes Settings or How to Play. The Android back button is Escape.")]
+        [Tooltip("Closes Credits, Settings or How to Play. The Android back button is Escape.")]
         [SerializeField] private InputAction back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
         [Tooltip("Turns How to Play to its previous page.")]
         [SerializeField] private InputAction previousPage = new InputAction("Previous page", InputActionType.Button, "<Keyboard>/leftArrow");
@@ -94,9 +95,12 @@ namespace StarCartel.Presentation
         private bool _settingsOpen;
         private HowToPlayPanel _howToPlay;
         private bool _howToPlayOpen;
+        private CreditsPanel _credits;
+        private bool _creditsOpen;
 
         private void Start()
         {
+            AudioService.PlayMusic(MusicTrack.MenuTheme);
             if (GameLaunch.Setup is GameSetup last)
             {
                 _playerCount = last.PlayerCount;
@@ -121,6 +125,7 @@ namespace StarCartel.Presentation
             _platform = GameLaunch.Capabilities;
             _settings = new SettingsPanel(style, GameLaunch.Settings, _platform, () => ShowSettings(false));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
+            _credits = new CreditsPanel(style, Resources.Load<CreditsData>("Credits"), () => ShowCredits(false));
             Build();
         }
 
@@ -139,7 +144,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Closes How to Play or Settings on the back action (Escape) (the Android back button too), turns How to Play's
+        /// Closes Credits, How to Play or Settings on the back action (Escape) (the Android back button too), turns How to Play's
         /// pages on the arrow keys, and builds the menu again when the window is resized, since the layout depends on the
         /// canvas size.
         /// </summary>
@@ -155,8 +160,15 @@ namespace StarCartel.Presentation
                 if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
                 if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
             }
-            if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
+            if (_creditsOpen && back.WasPressedThisFrame()) ShowCredits(false);
+            else if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
             else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
+        }
+
+        private void ShowCredits(bool open)
+        {
+            _creditsOpen = open;
+            Transition(CreditsPage, open);
         }
 
         private void ShowSettings(bool open)
@@ -216,6 +228,13 @@ namespace StarCartel.Presentation
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, 180f, width, 36f);
 
+            var version = _style.Body("Version", root, "v" + ReleaseVersion.Current, Tokens.Type.Label, TextAlignmentOptions.BottomRight, Tokens.Colors.TextMuted);
+            version.rectTransform.anchorMin = Vector2.right;
+            version.rectTransform.anchorMax = Vector2.right;
+            version.rectTransform.pivot = Vector2.right;
+            version.rectTransform.anchoredPosition = new Vector2(-32f, 32f);
+            version.rectTransform.sizeDelta = new Vector2(200f, 32f);
+
             const float panelTop = 260f;
             const float panelHeight = 760f;
             const float playersWidth = 640f;
@@ -232,7 +251,7 @@ namespace StarCartel.Presentation
             }
             ShowPlayerCount();
 
-            // Read left to right after START GAME: HOW TO PLAY, SETTINGS, QUIT.
+            // Read left to right: CREDITS, HOW TO PLAY, SETTINGS, QUIT.
             const float quitWidth = 160f;
             const float settingsWidth = 220f;
             const float howToPlayWidth = 260f;
@@ -248,6 +267,10 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)settings.transform, settingsLeft, 32f, settingsWidth, 48f);
             var howToPlay = _style.SecondaryButton(root, "HOW TO PLAY", () => ShowHowToPlay(true));
             Ui.Place((RectTransform)howToPlay.transform, settingsLeft - Gap - howToPlayWidth, 32f, howToPlayWidth, 48f);
+
+            var credits = _style.SecondaryButton(root, "CREDITS", () => ShowCredits(true));
+            Ui.Place((RectTransform)credits.transform, settingsLeft - Gap * 2f - howToPlayWidth - 200f, 32f, 200f, 48f);
+            if (_creditsOpen) _credits.Build(Ui.Stretch(Ui.Rect(CreditsPage, root)));
 
             if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect(SettingsPage, root)));
             if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect(HowToPlayPage, root)));
