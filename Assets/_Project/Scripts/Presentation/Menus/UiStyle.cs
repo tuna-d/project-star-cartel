@@ -94,8 +94,7 @@ namespace StarCartel.Presentation
             var button = image.gameObject.AddComponent<HoloButton>();
             var text = Ui.Text("Label", image.transform, font != null ? font : HeadingFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, label);
             Ui.Stretch(text.rectTransform, Tokens.Space.S, 0f, Tokens.Space.S, 0f);
-            button.Setup(kind, image, text, tint);
-            button.interactable = interactable;
+            button.Setup(kind, image, text, tint, interactable);
             if (clicked != null) button.onClick.AddListener(clicked);
             return button;
         }
