@@ -45,6 +45,19 @@ namespace StarCartel.Presentation
         private const float ConfettiSway = 36f;
         private const float ConfettiPieceWidth = 12f;
         private const float ConfettiPieceHeight = 20f;
+
+        /// <summary>How fast a piece sways (radians per fall), and the golden-ratio steps that spread the pieces' start delays and their places across the width.</summary>
+        private const float ConfettiSwayFrequency = 9f;
+        private const float ConfettiDelayStep = 0.618034f;
+        private const float ConfettiSpreadStep = 0.381966f;
+
+        /// <summary>The slowest piece falls this share of the way in the time the fastest one reaches the bottom.</summary>
+        private const float ConfettiSlowestFall = 0.8f;
+
+        /// <summary>A piece turns this many degrees on its way down, plus this many more for each of <see cref="ConfettiSpinVariants"/> kinds of piece.</summary>
+        private const float ConfettiSpin = 180f;
+        private const float ConfettiSpinExtra = 40f;
+        private const int ConfettiSpinVariants = 5;
         private const float PopUpWidth = 220f;
         private const float PopUpHeight = 50f;
 
@@ -426,15 +439,15 @@ namespace StarCartel.Presentation
                     for (var i = 0; i < pieces.Length; i++)
                     {
                         if (pieces[i] == null) return;
-                        // A fixed spread over the width; the 0.618 step keeps neighbouring pieces apart.
+                        // A fixed spread over the width; the golden-ratio steps keep neighbouring pieces apart.
                         var share = i / (float)pieces.Length;
-                        var delay = (i * 0.618034f % 1f) * ConfettiStagger;
+                        var delay = (i * ConfettiDelayStep % 1f) * ConfettiStagger;
                         var fall = 1f - ConfettiStagger;
                         var progress = Mathf.Clamp01((t - delay) / fall);
-                        var x = ((i * 0.381966f) % 1f - 0.5f) * size.x + Mathf.Sin(progress * 9f + i) * ConfettiSway;
-                        var y = Mathf.Lerp(size.y / 2f + ConfettiPieceHeight, -size.y / 2f - ConfettiPieceHeight, progress * (0.8f + 0.2f * share));
+                        var x = ((i * ConfettiSpreadStep) % 1f - 0.5f) * size.x + Mathf.Sin(progress * ConfettiSwayFrequency + i) * ConfettiSway;
+                        var y = Mathf.Lerp(size.y / 2f + ConfettiPieceHeight, -size.y / 2f - ConfettiPieceHeight, progress * (ConfettiSlowestFall + (1f - ConfettiSlowestFall) * share));
                         pieces[i].anchoredPosition = new Vector2(x, y);
-                        pieces[i].localRotation = Quaternion.Euler(0f, 0f, progress * (180f + 40f * (i % 5)) * (i % 2 == 0 ? 1f : -1f));
+                        pieces[i].localRotation = Quaternion.Euler(0f, 0f, progress * (ConfettiSpin + ConfettiSpinExtra * (i % ConfettiSpinVariants)) * (i % 2 == 0 ? 1f : -1f));
                     }
                 }, Ease.Linear))
                 .ChainCallback(() => Destroy(root)));

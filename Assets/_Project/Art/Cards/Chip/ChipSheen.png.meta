@@ -4,7 +4,7 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: -960020715417212992
-    second: NoteSheen_0
+    second: ChipSheen_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -126,7 +126,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: NoteSheen_0
+      name: ChipSheen_0
       rect:
         serializedVersion: 2
         x: 0
@@ -161,9 +161,9 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      NoteSheen_0: -960020715417212992
+      ChipSheen_0: -960020715417212992
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData: 
+  userData: generator:1
   assetBundleName: 
   assetBundleVariant: 

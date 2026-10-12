@@ -76,6 +76,44 @@ namespace StarCartel.Tests
             Assert.Greater(CardDetailSprites.ChipDisc(0.4f, 0.65f).x, CardDetailSprites.ChipDisc(0.8f, 0.2f).x);
         }
 
+        private static float AlphaOf(string path)
+        {
+            var texture = new Texture2D(2, 2);
+            try
+            {
+                Assert.IsTrue(texture.LoadImage(System.IO.File.ReadAllBytes(path)));
+                return texture.GetPixel(2, 2).a;
+            }
+            finally { Object.DestroyImmediate(texture); }
+        }
+
+        [Test]
+        public void Ensure_PaintsAgain_WhenTheFileWasMadeByAnOtherGeneratorVersion_AndKeepsAFileOfTheCurrentOne()
+        {
+            const string folder = "Assets/__EnsureVersionTest";
+            const string path = folder + "/Dot.png";
+            AssetDatabase.CreateFolder("Assets", "__EnsureVersionTest");
+            try
+            {
+                Assert.IsNotNull(CardDetailSprites.Ensure(path, 8, 8, (x, y) => new Vector2(1f, 1f), samples: 1));
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.AreEqual(CardDetailSprites.Marker, importer.userData, "a painted sprite carries the generator's version");
+                Assert.AreEqual(1f, AlphaOf(path), 0.01f);
+
+                // The same version keeps the file, whatever the painting code says now.
+                CardDetailSprites.Ensure(path, 8, 8, (x, y) => Vector2.zero, samples: 1);
+                Assert.AreEqual(1f, AlphaOf(path), 0.01f);
+
+                // A file of an other version is painted again.
+                importer.userData = "generator:0";
+                importer.SaveAndReimport();
+                CardDetailSprites.Ensure(path, 8, 8, (x, y) => Vector2.zero, samples: 1);
+                Assert.AreEqual(0f, AlphaOf(path), 0.01f);
+                Assert.AreEqual(CardDetailSprites.Marker, ((TextureImporter)AssetImporter.GetAtPath(path)).userData);
+            }
+            finally { AssetDatabase.DeleteAsset(folder); }
+        }
+
         [Test]
         public void Sheen_RunsFromTheTopLeftIntoTheFace()
         {

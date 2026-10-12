@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: c47e797b27778324eb16cec06183651a
+guid: d200a30c21af5654dbc1c38f04c097a7
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 4050690806875860792
-    second: ChipDisc_0
+      213: -1192579543166713641
+    second: PillFill_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -52,7 +52,7 @@ TextureImporter:
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
   spritePixelsToUnits: 100
-  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteBorder: {x: 24, y: 24, z: 24, w: 24}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
   alphaIsTransparency: 1
@@ -126,13 +126,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ChipDisc_0
+      name: PillFill_0
       rect:
         serializedVersion: 2
-        x: 1
-        y: 1
-        width: 254
-        height: 254
+        x: 0
+        y: 0
+        width: 96
+        height: 48
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -141,8 +141,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 83fa6cec3d1f63830800000000000000
-      internalID: 4050690806875860792
+      spriteID: 7d0862b593b137fe0800000000000000
+      internalID: -1192579543166713641
       vertices: []
       indices: 
       edges: []
@@ -161,9 +161,9 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      ChipDisc_0: 4050690806875860792
+      PillFill_0: -1192579543166713641
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData: 
+  userData: generator:1
   assetBundleName: 
   assetBundleVariant: 

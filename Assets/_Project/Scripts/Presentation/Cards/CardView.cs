@@ -43,9 +43,9 @@ namespace StarCartel.Presentation
         [SerializeField] private Image taxEmblemIcon;
 
         [Header("Crystal chip (money)")]
-        [SerializeField] private NoteFrame noteFrame;
-        [SerializeField] private Image noteSheen;
-        [SerializeField] private GameObject medallion;
+        [SerializeField] private ChipFrame chipFrame;
+        [SerializeField] private Image chipSheen;
+        [SerializeField] private GameObject chipContainer;
         [SerializeField] private Image chipGlow;
         [SerializeField] private Image chipRing;
         [SerializeField] private Image chipNotches;
@@ -72,9 +72,19 @@ namespace StarCartel.Presentation
         /// <summary>How strong the glow behind a Crystal chip is.</summary>
         private const float ChipGlowAlpha = 0.35f;
 
+        /// <summary>The opacity of the chip card's thin frame line, and how small a corner value shrinks to (a share of its size) before it overflows.</summary>
+        private const float ChipFrameAlpha = 0.53f;
+        private const float CornerMinSizeShare = 0.6f;
+
         /// <summary>The Cash Value pill: its height, how far it lies from the card's top-left corner, and the room left of and right of its text (table-size pixels).</summary>
         public const float BadgeHeight = 26f;
         public const float BadgeInset = 8f;
+
+        /// <summary>
+        /// How much of a card's top has to show for its name plate and, under it, its Cash Value badge to read when
+        /// <see cref="PlateOnTop"/> is set (card pixels at table size).
+        /// </summary>
+        public const float PlateOnTopReveal = PlateHeight + BadgeInset + BadgeHeight;
         private const float BadgePadLeft = 9f;
         private const float BadgePadRight = 11f;
         /// <summary>The pill's border is 1.5 px, its soft outer glow is two faint rims around it.</summary>
@@ -123,20 +133,20 @@ namespace StarCartel.Presentation
             ShowArt(art, firstArt, secondArt);
             var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
 
-            var isNote = look.DarkNote;
-            var showPlate = !isNote && !filled;
-            ShowStrip(plate, showPlate && !look.PlateRainbow ? look.PlateColours : NoColours, look.HasRogueStripe || (showPlate && look.PlateRainbow));
+            var isChip = look.CrystalChip;
+            var showPlate = !isChip && !filled;
+            ShowStrip(plate, showPlate ? look.PlateSegments : NoColours, showPlate && look.PlateEndsInRainbow);
             ShowStrip(ribbon, look.Ribbon);
 
-            displayName.gameObject.SetActive(!isNote);
-            body.gameObject.SetActive(!isNote);
-            categoryLabel.gameObject.SetActive(!isNote);
+            displayName.gameObject.SetActive(!isChip);
+            body.gameObject.SetActive(!isChip);
+            categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0 && !isNote);
+            cashBadge.SetActive(definition.CashValue > 0 && !isChip);
             ShowBadge(definition.CashValue);
 
-            ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isNote);
+            ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
             ruleText.text = Crystals.ToTmp(zoomed
                 ? CardVisualDefaults.OrDefault(visual != null ? visual.FullRuleText : null, defaults.FullRuleText)
                 : CardVisualDefaults.OrDefault(visual != null ? visual.RuleText : null, defaults.RuleText));
@@ -151,7 +161,7 @@ namespace StarCartel.Presentation
             taxEmblem.SetActive(emblemOverArt && sprite != null);
             ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, look.IconColour);
             // An illustration takes the place of the card's icon; without one the icon fills the art area.
-            ShowIcon(icon, hasArt || isNote ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
+            ShowIcon(icon, hasArt || isChip ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
             var iconSize = (look.LargeIcon ? LargeIconSize : IconSize) * scale;
             icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
             _iconHeight = iconSize;
@@ -225,9 +235,8 @@ namespace StarCartel.Presentation
             var second = displayNameSecond.rectTransform;
             second.anchorMin = new Vector2(0.5f, second.anchorMin.y);
 
-            var inks = look.PlateInks;
-            displayName.color = onFace ? look.TextColour : inks[0];
-            displayNameSecond.color = inks[inks.Count - 1];
+            displayName.color = look.NameInk(0, onFace);
+            displayNameSecond.color = look.NameInk(1, onFace);
         }
 
         private void ShowArt(CardArtKind art, Sprite first, Sprite second)
@@ -265,21 +274,20 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {
-            noteFrame.gameObject.SetActive(look.DarkNote);
-            noteSheen.gameObject.SetActive(look.DarkNote);
-            medallion.SetActive(look.DarkNote);
-            if (!look.DarkNote) return;
+            chipFrame.gameObject.SetActive(look.CrystalChip);
+            chipSheen.gameObject.SetActive(look.CrystalChip);
+            chipContainer.SetActive(look.CrystalChip);
+            if (!look.CrystalChip) return;
 
-            var colour = look.NoteColour;
-            var light = Color.Lerp(colour, Color.white, 0.4f);
-            noteFrame.color = CardPalette.WithAlpha(colour, 0.53f);
-            noteSheen.color = colour;
+            var colour = look.ChipColour;
+            chipFrame.color = CardPalette.WithAlpha(colour, ChipFrameAlpha);
+            chipSheen.color = colour;
             chipGlow.color = CardPalette.WithAlpha(colour, ChipGlowAlpha);
             chipRing.color = colour;
             chipNotches.color = CardPalette.Text;
-            chipDisc.color = Color.Lerp(colour, CardPalette.Background, 0.35f);
-            chipRim.color = light;
-            crystalEmblem.color = light;
+            chipDisc.color = look.ChipDisc;
+            chipRim.color = look.ChipLight;
+            crystalEmblem.color = look.ChipLight;
             crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = Color.white;
             foreach (var corner in cornerValues)
@@ -288,7 +296,7 @@ namespace StarCartel.Presentation
                 corner.color = colour;
                 if (!corner.enableAutoSizing)
                 {
-                    corner.fontSizeMin = corner.fontSize * 0.6f;
+                    corner.fontSizeMin = corner.fontSize * CornerMinSizeShare;
                     corner.fontSizeMax = corner.fontSize;
                     corner.enableAutoSizing = true;
                 }

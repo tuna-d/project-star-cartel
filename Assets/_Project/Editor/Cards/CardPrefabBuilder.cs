@@ -56,13 +56,13 @@ namespace StarCartel.EditorTools
             var artSecond = Illustration("ArtSecond", face, material, scale);
 
             // A money card's sheen (the value colour fading diagonally into the dark face) and its thin frame line.
-            var noteSheen = Stretch(Child("NoteSheen", face, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
-            noteSheen.sprite = CardDetailSprites.SheenSprite();
-            noteSheen.raycastTarget = false;
-            noteSheen.gameObject.SetActive(false);
-            var noteFrame = Stretch(Child("NoteFrame", face, typeof(NoteFrame)), 0f, 0f, 0f, 0f).GetComponent<NoteFrame>();
-            noteFrame.raycastTarget = false;
-            noteFrame.gameObject.SetActive(false);
+            var chipSheen = Stretch(Child("ChipSheen", face, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
+            chipSheen.sprite = CardDetailSprites.SheenSprite();
+            chipSheen.raycastTarget = false;
+            chipSheen.gameObject.SetActive(false);
+            var chipFrame = Stretch(Child("ChipFrame", face, typeof(ChipFrame)), 0f, 0f, 0f, 0f).GetComponent<ChipFrame>();
+            chipFrame.raycastTarget = false;
+            chipFrame.gameObject.SetActive(false);
 
             // The full-colour cards' inner frame: four thin dark lines inside the edge.
             var innerFrame = Stretch(Child("InnerFrame", face), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
@@ -148,17 +148,17 @@ namespace StarCartel.EditorTools
 
             // A money card's Crystal chip: a glow, a ring in the value colour with light notches, a dark disc with a light rim,
             // the value above the Cut Gem.
-            var medallion = Child("Medallion", face);
-            medallion.anchorMin = medallion.anchorMax = new Vector2(0.5f, 0.5f);
-            medallion.sizeDelta = new Vector2(ChipSize, ChipSize) * scale;
-            medallion.anchoredPosition = Vector2.zero;
-            var chipGlow = ChipLayer("Glow", medallion, CardDetailSprites.GlowSprite(), ChipSize * 1.3f, scale);
-            var chipRing = ChipLayer("Ring", medallion, CardDetailSprites.ChipRingSprite(), ChipSize, scale);
-            var chipNotches = ChipLayer("Notches", medallion, CardDetailSprites.ChipNotchesSprite(), ChipSize, scale);
+            var chipContainer = Child("Chip", face);
+            chipContainer.anchorMin = chipContainer.anchorMax = new Vector2(0.5f, 0.5f);
+            chipContainer.sizeDelta = new Vector2(ChipSize, ChipSize) * scale;
+            chipContainer.anchoredPosition = Vector2.zero;
+            var chipGlow = ChipLayer("Glow", chipContainer, CardDetailSprites.GlowSprite(), ChipSize * 1.3f, scale);
+            var chipRing = ChipLayer("Ring", chipContainer, CardDetailSprites.ChipRingSprite(), ChipSize, scale);
+            var chipNotches = ChipLayer("Notches", chipContainer, CardDetailSprites.ChipNotchesSprite(), ChipSize, scale);
             var discSize = ChipSize * CardDetailSprites.RingInner;
-            var chipDisc = ChipLayer("Disc", medallion, CardDetailSprites.ChipDiscSprite(), discSize, scale);
-            var chipRim = ChipLayer("Rim", medallion, CardDetailSprites.ChipRimSprite(), discSize, scale);
-            var emblem = Child("CrystalEmblem", medallion, typeof(Image));
+            var chipDisc = ChipLayer("Disc", chipContainer, CardDetailSprites.ChipDiscSprite(), discSize, scale);
+            var chipRim = ChipLayer("Rim", chipContainer, CardDetailSprites.ChipRimSprite(), discSize, scale);
+            var emblem = Child("CrystalEmblem", chipContainer, typeof(Image));
             emblem.anchorMin = emblem.anchorMax = new Vector2(0.5f, 0.5f);
             emblem.sizeDelta = new Vector2(26f, 26f) * scale;
             emblem.anchoredPosition = new Vector2(0f, -30f) * scale;
@@ -166,7 +166,7 @@ namespace StarCartel.EditorTools
             emblemImage.sprite = CardDetailSprites.CutGemSprite();
             emblemImage.preserveAspect = true;
             emblemImage.raycastTarget = false;
-            var crystalValue = Text("Value", medallion, "Orbitron-Black", 38f * scale, Color.white, TextAlignmentOptions.Center);
+            var crystalValue = Text("Value", chipContainer, "Orbitron-Black", 38f * scale, Color.white, TextAlignmentOptions.Center);
             var crystalValueRect = (RectTransform)crystalValue.transform;
             crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
             crystalValueRect.sizeDelta = new Vector2(84f, 44f) * scale;
@@ -175,7 +175,7 @@ namespace StarCartel.EditorTools
             crystalValue.fontSizeMin = 28f * scale;
             crystalValue.fontSizeMax = 38f * scale;
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
-            medallion.gameObject.SetActive(false);
+            chipContainer.gameObject.SetActive(false);
 
             // Corner values: top-left and bottom-right, both upright, inside the frame line.
             var corners = new TMP_Text[2];
@@ -228,9 +228,9 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("artSecond").objectReferenceValue = artSecond;
             serialized.FindProperty("taxEmblem").objectReferenceValue = taxEmblem.gameObject;
             serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
-            serialized.FindProperty("noteFrame").objectReferenceValue = noteFrame;
-            serialized.FindProperty("medallion").objectReferenceValue = medallion.gameObject;
-            serialized.FindProperty("noteSheen").objectReferenceValue = noteSheen;
+            serialized.FindProperty("chipFrame").objectReferenceValue = chipFrame;
+            serialized.FindProperty("chipContainer").objectReferenceValue = chipContainer.gameObject;
+            serialized.FindProperty("chipSheen").objectReferenceValue = chipSheen;
             serialized.FindProperty("chipGlow").objectReferenceValue = chipGlow;
             serialized.FindProperty("chipRing").objectReferenceValue = chipRing;
             serialized.FindProperty("chipNotches").objectReferenceValue = chipNotches;
@@ -329,7 +329,7 @@ namespace StarCartel.EditorTools
             return (RectTransform)go.transform;
         }
 
-        /// <summary>A row of colour bands sharing <paramref name="strip"/>'s width equally.</summary>
+        /// <summary>A row of colour strips sharing <paramref name="strip"/>'s width equally.</summary>
         private static RectTransform Strip(RectTransform strip)
         {
             var layout = strip.GetComponent<HorizontalLayoutGroup>();

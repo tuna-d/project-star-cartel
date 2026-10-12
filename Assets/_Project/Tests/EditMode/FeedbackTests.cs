@@ -322,13 +322,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheWinnerScreen_PlaysTheVictorySound_AConfettiShower_AndSparksAndAGlowOnEveryCompleteSystem()
+        public void TheWinnerScreen_HasAConfettiShower_AndSparksAndAGlowOnEveryCompleteSystem_ButNoSoundOfItsOwn()
         {
             var winner = WinnerScreenOfASingleWin();
 
             var cues = Feedback.ForWinnerScreen(winner, Context());
 
-            CollectionAssert.AreEqual(new[] { SoundCue.Victory }, Sounds(cues));
+            Assert.IsEmpty(Sounds(cues), "the VictoryJingle music is the winner screen's one victory moment");
             Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Confetti).Single().Target);
             foreach (var kind in new[] { MotionCueKind.Burst, MotionCueKind.Glow })
             {
@@ -354,13 +354,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheWinnerScreen_WithReduceMotion_KeepsTheSoundAndTheGlow_ButLeavesOutConfettiAndSparks()
+        public void TheWinnerScreen_WithReduceMotion_KeepsTheGlow_ButLeavesOutConfettiAndSparks()
         {
             foreach (var winner in new[] { WinnerScreenOfASingleWin(), WinnerScreenOfATie() })
             {
                 var cues = Feedback.ForWinnerScreen(winner, Context(reduceMotion: true));
 
-                CollectionAssert.AreEqual(new[] { SoundCue.Victory }, Sounds(cues));
+                Assert.IsEmpty(Sounds(cues), "the VictoryJingle music is the winner screen's one victory moment");
                 Assert.IsEmpty(Motions(cues, MotionCueKind.Confetti));
                 Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
                 Assert.IsNotEmpty(Motions(cues, MotionCueKind.Glow));

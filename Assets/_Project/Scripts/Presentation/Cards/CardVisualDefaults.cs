@@ -231,7 +231,7 @@ namespace StarCartel.Presentation
         public static string OrDefault(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
         /// <summary>
-        /// An action card in its family's colour, with a top band in it unless it is one of the full-colour cards.
+        /// An action card in its family's colour, with a name plate in it unless it is one of the full-colour cards.
         /// </summary>
         private static CardVisualContent Action(ActionType type, string name, string ruleText, string fullRuleText)
         {
@@ -258,7 +258,7 @@ namespace StarCartel.Presentation
 
         private static readonly Color[] NoColours = new Color[0];
 
-        /// <summary>Themed in <paramref name="colour"/>, with a top band in it too.</summary>
+        /// <summary>Themed in <paramref name="colour"/>, with a name plate in it too.</summary>
         private static CardColours TopBanded(Color colour) => new CardColours(colour, new[] { colour }, NoColours);
 
         private static Color[] SystemColours(CardDefinition definition) =>

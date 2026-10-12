@@ -6,13 +6,13 @@ using UnityEngine;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The colours a card visual asset keeps: its theme, and the bands across its top and bottom.</summary>
+    /// <summary>The colours a card visual asset keeps: its theme, its name plate's colours (<c>TopBand</c> in the saved assets) and a Tax Levy's ribbon.</summary>
     public readonly struct CardColours
     {
         /// <summary>The card's frame colour: its Star System, Cash Value, Tax Levy or action family colour.</summary>
         public Color Theme { get; }
 
-        /// <summary>The colour band across the top: a Planet's Star Systems, an action's family colour.</summary>
+        /// <summary>The name plate's colours: a Planet's Star Systems, an action's family colour.</summary>
         public IReadOnlyList<Color> TopBand { get; }
 
         /// <summary>The ribbon across the bottom: a Tax Levy's Star Systems.</summary>
@@ -34,7 +34,7 @@ namespace StarCartel.Presentation
         RoguePlanet,
         TaxLevy,
 
-        /// <summary>A dark card with a top band and an icon in its family colour.</summary>
+        /// <summary>A dark card with a name plate and an icon in its family colour.</summary>
         Action,
 
         /// <summary>A card filled with its family colour, with a large emblem and an inner frame.</summary>
@@ -59,10 +59,10 @@ namespace StarCartel.Presentation
         FacetedCrystal,
     }
 
-    /// <summary>The kind of illustration a card family wants under its band.</summary>
+    /// <summary>The kind of illustration a card family wants across its top, above the name plate.</summary>
     public enum CardArtKind
     {
-        /// <summary>No illustration: Dark Notes.</summary>
+        /// <summary>No illustration: Crystal chips.</summary>
         None,
 
         /// <summary>One illustration, the card's own.</summary>
@@ -128,7 +128,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The colours of the name plate under the illustration: a Planet's Star System, a Dual Planet's two (left is the first),
-        /// a Rogue Planet's rainbow, an action's family colour, a Tax Levy's amber. Empty for a Dark Note, which has no plate.
+        /// a Rogue Planet's rainbow, an action's family colour, a Tax Levy's amber. Empty for a Crystal chip, which has no plate.
         /// </summary>
         public IReadOnlyList<Color> PlateColours { get; private set; }
 
@@ -140,6 +140,18 @@ namespace StarCartel.Presentation
 
         /// <summary>The ink of the name, chosen by the plate's brightness: one per half of a split plate, otherwise one.</summary>
         public IReadOnlyList<Color> PlateInks { get; private set; }
+
+        /// <summary>
+        /// The plate's solid colour segments, left to right, each an equal share of its width: none for a Crystal chip (no plate) and
+        /// for a plate that is all rainbow. A rainbow share (<see cref="PlateEndsInRainbow"/>) follows them.
+        /// </summary>
+        public IReadOnlyList<Color> PlateSegments => PlateRainbow ? Array.Empty<Color>() : PlateColours;
+
+        /// <summary>The plate's last share is a rainbow gradient: all of it for a wildcard Rogue Planet, the right half for a placed one.</summary>
+        public bool PlateEndsInRainbow => HasRogueStripe || PlateRainbow;
+
+        /// <summary>The ink of the name's <paramref name="part"/> (0, or 1 on a split plate): the card's own ink when the name lies on the face, the plate's otherwise.</summary>
+        public Color NameInk(int part, bool onFace) => onFace ? TextColour : PlateInks[Math.Min(part, PlateInks.Count - 1)];
 
         /// <summary>The plate's right half is a rainbow gradient; the left half shows its Star System (a placed Rogue Planet).</summary>
         public bool HasRogueStripe { get; private set; }
@@ -160,10 +172,14 @@ namespace StarCartel.Presentation
         public bool TaxEmblemOverArt { get; private set; }
 
         /// <summary>Money is a Crystal chip: a dark face with a diagonal sheen, a frame line and a casino-style chip in the value colour, numbers only.</summary>
-        public bool DarkNote { get; private set; }
+        public bool CrystalChip { get; private set; }
 
         /// <summary>The colour of a money card's border, sheen, chip and corner numbers.</summary>
-        public Color NoteColour { get; private set; }
+        public Color ChipColour { get; private set; }
+
+        /// <summary>The chip's light colour (its rim and Cut Gem) and its disc, worked out from <see cref="ChipColour"/>.</summary>
+        public Color ChipLight => CardPalette.ChipLight(ChipColour);
+        public Color ChipDisc => CardPalette.ChipDisc(ChipColour);
 
         /// <summary>The Star Systems whose Tax tables the card prints: a Planet's own, both of a Dual Planet's.</summary>
         public IReadOnlyList<StarSystemId> TaxTables { get; private set; }
@@ -198,9 +214,9 @@ namespace StarCartel.Presentation
             switch (face.Layout)
             {
                 case CardLayout.Money:
-                    face.DarkNote = true;
+                    face.CrystalChip = true;
                     face.FaceColour = CardPalette.Background;
-                    face.NoteColour = face.FrameColour = CardPalette.ValueColour(definition.CashValue);
+                    face.ChipColour = face.FrameColour = CardPalette.ValueColour(definition.CashValue);
                     break;
                 case CardLayout.Planet:
                     if (definition.Kind == CardKind.DualPlanet && placement.IsInPlanetGroup)
@@ -221,7 +237,7 @@ namespace StarCartel.Presentation
             }
             face.PlateRainbow = definition.Kind == CardKind.RoguePlanet && placement.RoguePlanet == RoguePlanetState.Wildcard && !placement.IsInPlanetGroup;
             face.PlateSplit = definition.Kind == CardKind.DualPlanet && face.TopBand.Count == 2;
-            face.PlateColours = face.DarkNote ? Array.Empty<Color>() : face.TopBand.Count > 0 ? face.TopBand : new[] { colours.Theme };
+            face.PlateColours = face.CrystalChip ? Array.Empty<Color>() : face.TopBand.Count > 0 ? face.TopBand : new[] { colours.Theme };
             // A placed Rogue Planet's plate is half its system, half rainbow; the rainbow is bright, so the ink is dark.
             face.PlateInks = face.PlateSplit ? face.PlateColours.Select(CardPalette.InkFor).ToArray()
                 : face.HasRogueStripe ? new[] { CardPalette.Background }
@@ -238,7 +254,7 @@ namespace StarCartel.Presentation
                     face.HasRogueStripe = true;
                     break;
                 case RoguePlanetState.Unassigned:
-                    // Belongs to no Star System yet: a muted frame, its bands faded.
+                    // Belongs to no Star System yet: a muted frame, its plate colours faded.
                     face.FrameColour = CardPalette.TextMuted;
                     face.TopBand = face.TopBand.Select(c => CardPalette.WithAlpha(c, 0.3f)).ToArray();
                     face.Label = "Unassigned";

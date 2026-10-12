@@ -114,6 +114,48 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Money_IsACrystalChip_WithNoPlateSegmentsAndNoRainbow_AndItsLightAndDiscColoursComeFromThePalette()
+        {
+            var face = Face(Money5);
+
+            Assert.IsTrue(face.CrystalChip);
+            CollectionAssert.IsEmpty(face.PlateSegments);
+            Assert.IsFalse(face.PlateEndsInRainbow);
+            Assert.AreEqual(Color.Lerp(face.ChipColour, Color.white, 0.4f), face.ChipLight);
+            Assert.AreEqual(Color.Lerp(face.ChipColour, CardPalette.Background, 0.35f), face.ChipDisc);
+            Assert.AreEqual(CardPalette.ChipLight(face.ChipColour), face.ChipLight);
+            Assert.AreEqual(CardPalette.ChipDisc(face.ChipColour), face.ChipDisc);
+        }
+
+        [Test]
+        public void PlateSegments_AreThePlateColours_AndAWildcardRoguePlanetsPlateIsAllRainbow()
+        {
+            CollectionAssert.AreEqual(new[] { Hex(CardPalette.SystemColour(StarSystemId.Orion)) }, Face(Orion).PlateSegments.Select(Hex));
+            Assert.AreEqual(2, Face(PhoenixOrion).PlateSegments.Count, "a Dual Planet's plate is cut in two");
+            Assert.IsFalse(Face(Orion).PlateEndsInRainbow);
+
+            var wildcard = Face(Rogue);
+            CollectionAssert.IsEmpty(wildcard.PlateSegments);
+            Assert.IsTrue(wildcard.PlateEndsInRainbow, "all of it rainbow");
+
+            var placed = Face(Rogue, CardPlacement.WildcardIn(StarSystemId.Draco));
+            CollectionAssert.AreEqual(new[] { Hex(CardPalette.SystemColour(StarSystemId.Draco)) }, placed.PlateSegments.Select(Hex), "left half its system");
+            Assert.IsTrue(placed.PlateEndsInRainbow, "right half rainbow");
+        }
+
+        [Test]
+        public void NameInk_IsThePlatesInkPerHalf_OrTheCardsOwnInkWhenTheNameLiesOnTheFace()
+        {
+            var dual = Face(DracoAndromeda);
+            Assert.AreEqual(dual.PlateInks[0], dual.NameInk(0, false));
+            Assert.AreEqual(dual.PlateInks[1], dual.NameInk(1, false));
+            var single = Face(Draco);
+            Assert.AreEqual(single.PlateInks[0], single.NameInk(1, false), "a plate in one piece has one ink");
+            var shields = Face(RaiseShields);
+            Assert.AreEqual(shields.TextColour, shields.NameInk(0, true));
+        }
+
+        [Test]
         public void DedicatedDualIllustration_IsNamedAfterTheDualPlanet_AndOnlyDualPlanetsHaveOne()
         {
             Assert.AreEqual("Assets/_Project/Art/Cards/Illustrations/Duals/dual.phoenix-orion.png", CardArtFiles.DualFile(PhoenixOrion));
