@@ -303,7 +303,7 @@ namespace StarCartel.GameCore
                 case ActionType.SpySatellite:
                     return opponentsMovablePlanets.Select(planet => new PlaySpySatellite(player, id, planet.InstanceId));
                 case ActionType.PlanetSwap:
-                    return MovablePlanets(player).SelectMany(given =>
+                    return GivablePlanets(player).SelectMany(given =>
                         opponentsMovablePlanets.Select(taken => new PlayPlanetSwap(player, id, given.InstanceId, taken.InstanceId)));
                 case ActionType.SystemInvasion:
                     // Naming any Planet of a Complete System takes all of it.
@@ -356,6 +356,13 @@ namespace StarCartel.GameCore
         /// </summary>
         private IEnumerable<Card> MovablePlanets(PlayerId player) =>
             _tables[player.Index].Cards.Where(c => CheckTakeableAlone(player, c) == null);
+
+        /// <summary>
+        /// The Planets on the player's table Planet Swap can give: the movable ones, and those of the player's own Complete
+        /// Systems unless the system carries an add-on. Never a Rogue Planet (ADR-0004).
+        /// </summary>
+        private IEnumerable<Card> GivablePlanets(PlayerId player) =>
+            _tables[player.Index].Cards.Where(c => CheckGivable(player, c) == null);
 
         /// <summary>
         /// A copy of the game in its current state that plays on independently, drawing randomness from
@@ -722,7 +729,7 @@ namespace StarCartel.GameCore
             var rejection = CheckCanPlay(command.Player, command.CardId, out var card);
             if (rejection != null) return rejection;
             if (card.Definition.ActionType != ActionType.PlanetSwap) return GameResult.Reject($"{card} is not a Planet Swap.");
-            rejection = CheckMovablePlanet(command.Player, command.GivenPlanetId, out var given);
+            rejection = CheckGivablePlanet(command.Player, command.GivenPlanetId, out var given);
             if (rejection != null) return rejection;
             rejection = CheckOpponentsMovablePlanet(command.Player, command.TakenPlanetId, out var opponent, out var taken);
             if (rejection != null) return rejection;
@@ -885,6 +892,23 @@ namespace StarCartel.GameCore
             return planet == null
                 ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
                 : CheckTakeableAlone(owner, planet);
+        }
+
+        /// <summary>Checks that the card is a Planet on the owner's table that Planet Swap can give; returns the rejection, or null.</summary>
+        private GameResult CheckGivablePlanet(PlayerId owner, int planetId, out Card planet)
+        {
+            planet = _tables[owner.Index].Find(planetId)?.card;
+            return planet == null ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.") : CheckGivable(owner, planet);
+        }
+
+        /// <summary>
+        /// Checks that a Planet on the owner's table can be given with Planet Swap: not a Rogue Planet (ADR-0004), and
+        /// outside a Complete System or in one without an add-on; returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckGivable(PlayerId owner, Card planet)
+        {
+            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which is never taken on its own.");
+            return _tables[owner.Index].IsInSystemWithAddOn(planet) ? GameResult.Reject($"{planet} is in a Complete System with an add-on.") : null;
         }
 
         /// <summary>
