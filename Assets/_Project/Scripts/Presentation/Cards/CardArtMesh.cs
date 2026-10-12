@@ -29,8 +29,17 @@ namespace StarCartel.Presentation
         private const int Columns = 8;
         private const int Rows = 12;
 
-        /// <summary>Where, down the art, the fade begins; the art is fully faded at the bottom.</summary>
-        public const float FadeStart = 0.45f;
+        /// <summary>
+        /// Where, down the art, the fade begins; the art is fully faded at its bottom edge, so it runs into the card body and
+        /// nothing but the last stretch of it is dimmed.
+        /// </summary>
+        public const float FadeStart = 0.75f;
+
+        /// <summary>
+        /// The share of an illustration's height that is cut off at the top, so its subject (drawn about 42% down) sits in the
+        /// middle of the art area, clear of the Cash Value badge and well above the fade.
+        /// </summary>
+        public const float CropTop = 0.10f;
 
         private readonly List<Vector2> _points = new List<Vector2>();
         private readonly List<float> _alphas = new List<float>();
@@ -48,17 +57,20 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The part of an image of aspect <paramref name="imageAspect"/> (width / height) that fills a rectangle of
-        /// aspect <paramref name="rectAspect"/> without stretching: centred sideways, the top kept. In UV space (y up).
+        /// aspect <paramref name="rectAspect"/> without stretching: centred sideways, the top kept (below the
+        /// <paramref name="cropTop"/> share that is skipped). In UV space (y up).
         /// </summary>
-        public static Rect CoverUv(float imageAspect, float rectAspect)
+        public static Rect CoverUv(float imageAspect, float rectAspect, float cropTop = 0f)
         {
-            if (rectAspect < imageAspect)
+            var kept = 1f - cropTop;
+            var keptAspect = imageAspect / kept;
+            if (rectAspect < keptAspect)
             {
-                var width = rectAspect / imageAspect;
-                return new Rect((1f - width) / 2f, 0f, width, 1f);
+                var width = rectAspect / keptAspect;
+                return new Rect((1f - width) / 2f, 0f, width, kept);
             }
-            var height = imageAspect / rectAspect;
-            return new Rect(0f, 1f - height, 1f, height);
+            var height = kept * keptAspect / rectAspect;
+            return new Rect(0f, kept - height, 1f, height);
         }
 
         public static CardArtMesh Build(CardArtPart part)

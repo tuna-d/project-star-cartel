@@ -51,7 +51,7 @@ namespace StarCartel.Presentation
 
             var texture = sprite.texture;
             var area = sprite.textureRect;
-            var cover = CardArtMesh.CoverUv(area.width / area.height, rect.width / rect.height);
+            var cover = CardArtMesh.CoverUv(area.width / area.height, rect.width / rect.height, CardArtMesh.CropTop);
             var uvMin = new Vector2((area.x + cover.x * area.width) / texture.width, (area.y + cover.y * area.height) / texture.height);
             var uvSize = new Vector2(cover.width * area.width / texture.width, cover.height * area.height / texture.height);
 

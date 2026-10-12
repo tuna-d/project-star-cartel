@@ -10,7 +10,7 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Dark Note, the icon fallback.</summary>
+    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Crystal chip, the icon fallback.</summary>
     public class CardArtTests
     {
         private static CardFace Face(CardDefinition definition) =>
@@ -50,16 +50,16 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Money_IsADarkNote_InItsValueColour()
+        public void Money_IsACrystalChip_InItsValueColour()
         {
             foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
             {
                 var face = Face(definition);
-                Assert.IsTrue(face.DarkNote, definition.Id);
+                Assert.IsTrue(face.CrystalChip, definition.Id);
                 Assert.AreEqual(CardPalette.Background, face.FaceColour, definition.Id);
-                Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.NoteColour, definition.Id);
+                Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.ChipColour, definition.Id);
             }
-            Assert.IsFalse(Face(Andromeda).DarkNote);
+            Assert.IsFalse(Face(Andromeda).CrystalChip);
         }
 
         [Test]
@@ -126,6 +126,20 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void CoverUv_CanSkipTheTopOfTheImage_SoTheSubjectRisesAndNothingStretches()
+        {
+            var rect = CardArtMesh.CoverUv(1.25f, 0.9f, 0.2f);
+            Assert.AreEqual(0.8f, rect.height, 1e-4f, "the height left after the crop");
+            Assert.AreEqual(0.8f, rect.yMax, 1e-4f, "starts 20% down");
+            Assert.AreEqual(0.9f / (1.25f / 0.8f), rect.width, 1e-4f);
+
+            var wide = CardArtMesh.CoverUv(1.25f, 5f, 0.2f);
+            Assert.AreEqual(1f, wide.width, 1e-4f);
+            Assert.AreEqual(0.8f, wide.yMax, 1e-4f);
+            Assert.AreEqual(1.25f / 5f, wide.height, 1e-4f);
+        }
+
+        [Test]
         public void CoverUv_CropsTheLongSide_SoTheImageIsNeverStretched()
         {
             var narrow = CardArtMesh.CoverUv(1.25f, 0.625f);
@@ -158,8 +172,7 @@ namespace StarCartel.Tests
                         Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, definition.Id);
                         Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf, definition.Id);
                         var expectsIcon = visual != null && visual.Icon != null;
-                        var icon = card.transform.Find("Face/Body/Icon").gameObject.activeSelf
-                                   || card.transform.Find("Face/RibbonBadge").gameObject.activeSelf;
+                        var icon = card.transform.Find("Face/Icon").gameObject.activeSelf;
                         Assert.AreEqual(expectsIcon, icon, definition.Id);
                     }
                 }
@@ -184,7 +197,7 @@ namespace StarCartel.Tests
                 card.Show(Bounty, visuals[0]);
                 Assert.IsTrue(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
                 Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
-                Assert.IsFalse(card.transform.Find("Face/Body/Icon").gameObject.activeSelf, "art replaces the icon");
+                Assert.IsFalse(card.transform.Find("Face/Icon").gameObject.activeSelf, "art replaces the icon");
 
                 visuals[1].EditLook(CardVisualDefaults.For(Regional).Colours, sprite);
                 visuals[1].EditArt(sprite, sprite);
@@ -194,7 +207,7 @@ namespace StarCartel.Tests
                 Assert.IsTrue(card.transform.Find("Face/TaxEmblem").gameObject.activeSelf);
 
                 card.Show(Money5, visuals[1]);
-                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, "Dark Notes have no illustration");
+                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, "Crystal chips have no illustration");
             }
             finally
             {
@@ -207,7 +220,7 @@ namespace StarCartel.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void DarkNote_ShowsOnlyNumbers_InTheValueColour(bool zoomed)
+        public void CrystalChip_ShowsOnlyNumbers_InTheValueColour(bool zoomed)
         {
             var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             try
@@ -219,34 +232,36 @@ namespace StarCartel.Tests
                     card.Show(definition, null);
                     var colour = CardPalette.ValueColour(definition.CashValue);
                     var texts = card.GetComponentsInChildren<TMP_Text>(false);
-                    Assert.GreaterOrEqual(texts.Length, 5, "a medallion value and four corner values");
+                    Assert.GreaterOrEqual(texts.Length, 3, "a chip value and two corner values");
                     foreach (var text in texts)
                     {
                         text.ForceMeshUpdate(true, true);
                         var characters = text.textInfo.characterInfo.Take(text.textInfo.characterCount).ToArray();
                         Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
-                        Assert.AreEqual(1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite));
-                        Assert.AreEqual(colour, text.color, definition.Id);
+                        Assert.AreEqual(text.name == "Value" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
+                            "the corners carry the Cut Gem in their text; the chip shows it as its own emblem");
+                        Assert.AreEqual(text.name == "Value" ? Color.white : colour, text.color, definition.Id);
                     }
-                    Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
-                    Assert.IsTrue(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+                    Assert.IsTrue(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
+                    Assert.IsTrue(card.transform.Find("Face/Chip").gameObject.activeSelf);
                 }
 
                 card.Show(Andromeda, null);
-                Assert.IsFalse(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
-                Assert.IsFalse(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/Chip").gameObject.activeSelf);
             }
             finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]
-        public void NoteFrameMesh_DrawsABorderOfPatternedDiamonds()
+        public void ChipFrameMesh_DrawsAThinFrameLineInsideTheEdge()
         {
-            var mesh = NoteFrameMesh.Build(200f, 280f);
+            var mesh = ChipFrameMesh.Build(200f, 280f);
 
-            Assert.Greater(mesh.Triangles.Count, 24, "more than a plain line");
-            Assert.IsTrue(mesh.Points.All(p => p.x >= 0f && p.x <= 200f && p.y >= 0f && p.y <= 280f));
+            Assert.AreEqual(8, mesh.Triangles.Count / 3, "one line: four sides of two triangles");
+            Assert.IsTrue(mesh.Points.All(p => p.x >= ChipFrameMesh.Inset && p.x <= 200f - ChipFrameMesh.Inset
+                && p.y >= ChipFrameMesh.Inset && p.y <= 280f - ChipFrameMesh.Inset));
             Assert.AreEqual(0, mesh.Triangles.Count % 3);
         }
 

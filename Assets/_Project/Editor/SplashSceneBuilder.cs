@@ -27,6 +27,7 @@ namespace StarCartel.EditorTools
             var s = new SerializedObject(splash);
             s.FindProperty("emblem").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.EmblemPath);
             s.FindProperty("wordmark").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.WordmarkPath);
+            MenuArt.Assign(s.FindProperty("keyArt"));
             s.FindProperty("root").objectReferenceValue = root;
             s.ApplyModifiedPropertiesWithoutUndo();
 

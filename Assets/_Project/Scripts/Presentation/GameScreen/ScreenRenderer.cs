@@ -60,8 +60,18 @@ namespace StarCartel.Presentation
         private const float MiniCardWidth = 78f;
         private const float MiniCardHeight = 46f;
 
+        /// <summary>The name plate across the top of a small card: each card of a fan shows it, and a little of its body.</summary>
+        private const float MiniPlateHeight = 20f;
+
+        /// <summary>A small card's face lies this far inside its frame; its name's size range, and how far it lies in from the plate's edge (less on a split plate).</summary>
+        private const float MiniFaceInset = 2f;
+        private const float MiniNameSize = 13f;
+        private const float MiniNameMinSize = 8f;
+        private const float MiniNameInset = 7f;
+        private const float MiniSplitNameInset = 2f;
+
         /// <summary>
-        /// How far each small card of a fan lies below the one before, at most: enough to show its band and name. The
+        /// How far each small card of a fan lies below the one before, at most: enough to show its name plate. The
         /// small cards are short, so a Planet Group of four fans out in full under the panel's header.
         /// </summary>
         private const float MiniCardStep = 24f;
@@ -77,6 +87,9 @@ namespace StarCartel.Presentation
 
         /// <summary>How far each card of the Vault lies below the one before, at most: enough to show its value and name.</summary>
         private const float VaultCardStep = 48f;
+
+        /// <summary>How far each card of a Planet Group lies below the one before on the viewer's Table, at most.</summary>
+        private const float TableCardStep = 44f;
 
         /// <summary>Where the payment bar sits: over the hand, which cannot be used while paying, so the Table stays clickable.</summary>
         private const float LowBarBottom = 140f;
@@ -105,6 +118,17 @@ namespace StarCartel.Presentation
         private const float WinnerSystemsTop = 280f;
         private const float WinnerButtonWidth = 300f;
         private const float WinnerButtonsBottom = 150f;
+        private const float WinnerCardScale = 0.85f;
+        private const float WinnerCardStep = CardView.PlateOnTopReveal * WinnerCardScale;
+        private const float SummaryWidth = 1000f;
+
+        /// <summary>The room kept at each side of the Game Summary on a narrow screen: the winner frame's margin and a little more.</summary>
+        private const float SummaryMargin = Tokens.Space.Xl + Tokens.Space.M;
+        private const float SummaryColumnWidth = 170f;
+        private const float SummaryRowHeight = 44f;
+        private const float SummaryMinRowHeight = 28f;
+        private const float SummaryWinnerFill = 0.2f;
+        private const float SummaryRowFill = 0.6f;
 
         /// <summary>The size of the "SC" mark on a flying card back.</summary>
         private const float CardBackMarkSize = 30f;
@@ -594,8 +618,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A small card for an opponent's panel in the colours of its <see cref="CardFace"/>: frame, face, top band and
-        /// its name under the band, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
+        /// A small card for an opponent's panel in the colours of its <see cref="CardFace"/>: frame, face and its name
+        /// plate, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
         /// if any, and otherwise shows the card enlarged.
         /// </summary>
         private RectTransform MiniCard(Transform parent, Card card, CardPlacement placement, Action clicked)
@@ -608,24 +632,44 @@ namespace StarCartel.Presentation
             var frame = Ui.Panel(card.ToString(), parent, look.FrameColour, roundedSprite);
             frame.raycastTarget = true;
             var face = Ui.Panel("Face", frame.transform, look.FaceColour, roundedSprite);
-            Ui.Stretch(face.rectTransform, 2f, 2f, 2f, 2f);
+            Ui.Stretch(face.rectTransform, MiniFaceInset, MiniFaceInset, MiniFaceInset, MiniFaceInset);
 
-            var colours = look.TopBand.Count > 0 ? look.TopBand : new[] { look.FrameColour };
-            var bandCount = colours.Count + (look.HasRogueStripe ? 1 : 0);
-            for (var b = 0; b < colours.Count; b++)
-                TopStrip(Ui.Panel("Band", face.transform, colours[b]).rectTransform, (float)b / bandCount, (float)(b + 1) / bandCount, 3f, 4f, 3f);
-            if (look.HasRogueStripe)
+            // The name plate, drawn by the same CardFace rules as on the full card: its colour segments and rainbow, the split of
+            // a Dual Planet, the ink of the name. A Crystal chip has no plate (its value stands there instead, in the chip's
+            // colour) and a card filled with its colour has none either (its name lies on the face).
+            var filled = look.Layout == CardLayout.FullColourAction;
+            if (!look.CrystalChip && !filled)
             {
-                var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand));
-                rainbow.transform.SetParent(face.transform, false);
-                rainbow.GetComponent<RainbowBand>().raycastTarget = false;
-                TopStrip((RectTransform)rainbow.transform, 0.5f, 1f, 3f, 4f, 3f);
+                var segments = look.PlateSegments;
+                var shares = segments.Count + (look.PlateEndsInRainbow ? 1 : 0);
+                for (var s = 0; s < segments.Count; s++)
+                    TopStrip(Ui.Panel("Plate", face.transform, segments[s]).rectTransform, (float)s / shares, (float)(s + 1) / shares, 0f, MiniPlateHeight, 0f);
+                if (look.PlateEndsInRainbow)
+                {
+                    var rainbow = new GameObject("Rainbow", typeof(RectTransform), typeof(RainbowBand));
+                    rainbow.transform.SetParent(face.transform, false);
+                    rainbow.GetComponent<RainbowBand>().raycastTarget = false;
+                    TopStrip((RectTransform)rainbow.transform, (float)segments.Count / shares, 1f, 0f, MiniPlateHeight, 0f);
+                }
             }
 
-            var name = Ui.Text("Name", face.transform, boldFont, 14f, look.TextColour, TextAlignmentOptions.Left,
-                CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName));
-            name.fontStyle = FontStyles.UpperCase;
-            TopStrip(name.rectTransform, 0f, 1f, 7f, 16f, 4f);
+            var title = look.CrystalChip
+                ? definition.CashValue.ToString()
+                : CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName);
+            var names = CardView.NameParts(title, look.PlateSplit);
+            for (var n = 0; n < names.Length; n++)
+            {
+                var ink = look.CrystalChip ? look.ChipColour : look.NameInk(n, filled);
+                var name = Ui.Text("Name", face.transform, boldFont, MiniNameSize, ink,
+                    names.Length > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, names[n]);
+                name.fontStyle = FontStyles.UpperCase;
+                name.enableAutoSizing = true;
+                name.fontSizeMin = MiniNameMinSize;
+                name.fontSizeMax = MiniNameSize;
+                name.textWrappingMode = TextWrappingModes.NoWrap;
+                TopStrip(name.rectTransform, (float)n / names.Length, (float)(n + 1) / names.Length, 0f, MiniPlateHeight,
+                    names.Length > 1 ? MiniSplitNameInset : MiniNameInset);
+            }
 
             frame.gameObject.AddComponent<CardPointer>().Init(zoom, clicked, definition, placement);
             return frame.rectTransform;
@@ -772,12 +816,14 @@ namespace StarCartel.Presentation
             }
 
             var room = area.rect.height - ColumnTop - ChipHeight - 8f - cardHeight;
-            var step = cards.Count > 1 ? Mathf.Min(44f, room / (cards.Count - 1)) : 0f;
+            var step = OverlapStep(TableCardStep, room, cards.Count, TableCardScale);
             for (var c = 0; c < cards.Count; c++)
             {
                 var id = cards[c].InstanceId;
                 var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, ColumnTop + ChipHeight + 8f + c * step,
                     TableCardScale, ClickFor(screen, cards[c]), placementOf(cards[c]));
+                // The cards fan downwards and overlap: the name must be at the top of each, where it shows.
+                card.PlateOnTop = true;
                 if (screen.TargetedCards.Contains(id))
                 {
                     Highlight(card.gameObject, 8f, CardPalette.Action);
@@ -931,7 +977,11 @@ namespace StarCartel.Presentation
             var step = perRow > 1 ? Mathf.Min(cardWidth + 8f, room / (perRow - 1)) : 0f;
             var root = panel.rectTransform;
             for (var c = 0; c < cards.Count; c++)
-                AddCard(root, cards[c], 20f + c % perRow * step, 76f + c / perRow * rowStep, scale, null);
+            {
+                var card = AddCard(root, cards[c], 20f + c % perRow * step, 76f + c / perRow * rowStep, scale, null);
+                // The rows overlap, and the next row hides the plate under the art: the name goes to the top, where it shows.
+                card.PlateOnTop = true;
+            }
         }
 
         /// <summary>Where <paramref name="area"/>'s top-left corner is in the overlay, measured right and down from the overlay's.</summary>
@@ -965,10 +1015,20 @@ namespace StarCartel.Presentation
             {
                 var card = AddCard(vaultArea, cards[c], (vaultArea.rect.width - cardWidth) / 2f, 44f + c * step, TableCardScale,
                     ClickFor(screen, cards[c]));
+                // The cards of the stack overlap: the name has to be at the top of each, where it shows.
+                card.PlateOnTop = true;
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
         }
+
+        /// <summary>
+        /// How far each of <paramref name="count"/> overlapping cards lies below the one before: <paramref name="preferred"/>, closer
+        /// together to fit <paramref name="room"/>, but never so close that a card's name plate and Cash Value badge (see
+        /// <see cref="CardView.PlateOnTop"/>) hide under the next card.
+        /// </summary>
+        private static float OverlapStep(float preferred, float room, int count, float scale) =>
+            count > 1 ? Mathf.Max(Mathf.Min(preferred, room / (count - 1)), CardView.PlateOnTopReveal * scale) : 0f;
 
         /// <summary>
         /// While paying, tags a card of the Vault or Table chosen to pay with, in its top strip, which shows even under
@@ -1081,7 +1141,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Marks a card chosen to discard or pay with, or picked as a target, with a tag across it, which the card's own frame colour cannot hide.</summary>
-        /// <param name="inTopStrip">Whether the tag goes over the colour bands, beside the Cash Value, rather than across the middle.</param>
+        /// <param name="inTopStrip">Whether the tag goes over the name plate, beside the Cash Value, rather than across the middle.</param>
         private void Tag(Transform card, string text, bool inTopStrip = false)
         {
             var tag = Ui.Panel("Tag", card, CardPalette.Action, roundedSprite);
@@ -1322,10 +1382,15 @@ namespace StarCartel.Presentation
             var note = _style.Body("Note", root, winner.Note, alignment: TextAlignmentOptions.Center);
             Ui.Place(note.rectTransform, 0f, WinnerNoteTop, area.width, NoteHeight);
 
-            if (winner.Winners.Count == 1) ShowWinningSystems(screen, root, winner.Winners[0], WinnerSystemsTop);
+            float systemsBottom;
+            if (winner.Winners.Count == 1) systemsBottom = ShowWinningSystems(screen, root, winner.Winners[0], WinnerSystemsTop);
             else
+            {
                 for (var w = 0; w < winner.Winners.Count; w++)
                     ShowTiedSystems(screen, root, winner.Winners[w], WinnerSystemsTop + w * (ChipHeight + 2f * Gap));
+                systemsBottom = WinnerSystemsTop + winner.Winners.Count * (ChipHeight + 2f * Gap) - Gap;
+            }
+            ShowGameSummary(screen, root, systemsBottom + Gap, area.height - WinnerButtonsBottom - Gap);
 
             var playAgain = _style.PrimaryButton(root, "PLAY AGAIN", () => PlayAgainChosen?.Invoke(), size: Tokens.Type.Label);
             playAgain.name = "PlayAgain";
@@ -1336,13 +1401,14 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A single winner's Complete Systems side by side, each a chip above its Planets and add-ons.</summary>
-        private void ShowWinningSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
+        private float ShowWinningSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
         {
-            const float scale = 0.8f;
+            const float scale = WinnerCardScale;
             const float columnWidth = CardWidth * scale + 72f;
-            const float step = 56f;
+            const float step = WinnerCardStep;
             var systems = screen.WinnerScreen.CompleteSystems[player];
             var left = (overlayArea.rect.width - systems.Count * columnWidth + Gap) / 2f;
+            var bottom = top + ChipHeight;
             for (var g = 0; g < systems.Count; g++)
             {
                 var group = systems[g];
@@ -1352,10 +1418,87 @@ namespace StarCartel.Presentation
 
                 var cards = TableCards(new[] { group }).ToList();
                 for (var c = 0; c < cards.Count; c++)
-                    AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null,
+                {
+                    var card = AddCard(root, cards[c], x + (columnWidth - Gap - CardWidth * scale) / 2f, top + ChipHeight + 12f + c * step, scale, null,
                         CardPlacement.In(group, cards[c]));
+                    // The cards fan downwards and overlap: the name must be at the top of each, where it shows.
+                    card.PlateOnTop = true;
+                }
+
+                var columnBottom = cards.Count == 0 ? top + ChipHeight : top + ChipHeight + 12f + (cards.Count - 1) * step + CardHeight * scale;
+                bottom = Mathf.Max(bottom, columnBottom);
+                // The sparks and the glow of the celebration are aimed at the whole column.
+                var bounds = Ui.Rect("Column area", root);
+                Ui.Place(bounds, x + (columnWidth - Gap - CardWidth * scale) / 2f, top, CardWidth * scale, columnBottom - top);
+                RememberGroupArea(player, group, bounds);
+            }
+            return bottom;
+        }
+
+        /// <summary>
+        /// The Game Summary under the winners' Complete Systems: a header and one row per player in seat order with the four
+        /// numbers, each winner's row highlighted (every winner's, after a Tie). The rows share the room between
+        /// <paramref name="top"/> and <paramref name="bottom"/>, so the buttons below stay where they are.
+        /// </summary>
+        private void ShowGameSummary(ScreenModel screen, RectTransform root, float top, float bottom)
+        {
+            var rows = screen.WinnerScreen.Summary;
+            if (rows.Count == 0) return;
+            var rowHeight = Mathf.Clamp((bottom - top) / (rows.Count + 1), SummaryMinRowHeight, SummaryRowHeight);
+            var width = SummaryTableWidth();
+            var left = (overlayArea.rect.width - width) / 2f;
+            var table = Ui.Rect("Game Summary", root);
+            Ui.Place(table, left, top, width, rowHeight * (rows.Count + 1));
+
+            var columns = new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" };
+            SummaryRow(table, 0, rowHeight, width, columns, false, true);
+            foreach (var row in rows)
+            {
+                var cells = new[]
+                {
+                    screen.NameOf(row.Player).ToUpperInvariant(),
+                    row.TurnsPlayed.ToString(),
+                    Crystals.Format(row.CrystalsCollected),
+                    row.PlanetsTaken.ToString(),
+                    row.ActionsBlocked.ToString(),
+                };
+                SummaryRow(table, row.Player.Index + 1, rowHeight, width, cells, row.IsWinner, false);
             }
         }
+
+        /// <summary>The Game Summary's width: <see cref="SummaryWidth"/>, or what is left of the screen between the winner frame's margins when it is narrower.</summary>
+        private float SummaryTableWidth() => Mathf.Min(SummaryWidth, overlayArea.rect.width - 2f * SummaryMargin);
+
+        private void SummaryRow(RectTransform table, int index, float height, float width, string[] cells, bool winner, bool header)
+        {
+            var row = Ui.Rect(header ? "Header" : winner ? "Winner row" : "Row", table);
+            Ui.Place(row, 0f, index * height, width, height);
+            if (!header)
+            {
+                var back = Ui.Panel("Back", row, winner ? CardPalette.WithAlpha(Tokens.Colors.Accent, SummaryWinnerFill) : CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, SummaryRowFill));
+                Ui.Stretch(back.rectTransform, 0f, 1f, 0f, 1f);
+                if (winner)
+                {
+                    var stripe = Ui.Panel("Stripe", row, Tokens.Colors.Accent);
+                    Ui.Place(stripe.rectTransform, 0f, 1f, 6f, height - 2f);
+                }
+            }
+
+            var columnWidth = SummaryColumnWidth * width / SummaryWidth;
+            var nameWidth = width - 4f * columnWidth;
+            for (var c = 0; c < cells.Length; c++)
+            {
+                var first = c == 0;
+                var font = header ? bodyFont : first || winner ? boldFont : bodyFont;
+                var colour = header ? Tokens.Colors.TextMuted : winner ? Tokens.Colors.Accent : Tokens.Colors.Text;
+                var text = Ui.Text("Cell", row, font, header ? Tokens.Type.Caption : Tokens.Type.Label, colour,
+                    first ? TextAlignmentOptions.Left : TextAlignmentOptions.Center, cells[c]);
+                text.overflowMode = TextOverflowModes.Ellipsis;
+                Ui.Place(text.rectTransform, first ? Tokens.Space.L : nameWidth + (c - 1) * columnWidth, 0f,
+                    first ? nameWidth - Tokens.Space.L : columnWidth, height);
+            }
+        }
+
 
         /// <summary>One row for a winner of a Tie: their name, then a chip for each of their Complete Systems.</summary>
         private void ShowTiedSystems(ScreenModel screen, RectTransform root, PlayerId player, float top)
@@ -1371,6 +1514,7 @@ namespace StarCartel.Presentation
             {
                 var chip = GroupChip(root, systems[g], screen.View.Tax(player, systems[g].System));
                 Ui.Place(chip, left + nameWidth + g * (ChipWidth + Gap), top, ChipWidth, ChipHeight);
+                RememberGroupArea(player, systems[g], (RectTransform)chip);
             }
         }
 

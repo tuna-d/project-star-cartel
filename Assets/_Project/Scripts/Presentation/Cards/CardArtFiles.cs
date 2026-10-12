@@ -35,6 +35,13 @@ namespace StarCartel.Presentation
             }
         }
 
+        /// <summary>
+        /// The dedicated illustration of a Dual Planet (<c>Duals/dual.a-b.png</c>, named after its Card Definition id), or null for
+        /// any other card. When the file exists it is used instead of blending the two Star Systems' illustrations.
+        /// </summary>
+        public static string DualFile(CardDefinition definition) =>
+            definition.Kind == CardKind.DualPlanet ? $"{Root}/Duals/{definition.Id}.png" : null;
+
         private static string SystemFile(StarSystemId system) => $"{Root}/Systems/planet.{system.ToString().ToLowerInvariant()}.png";
     }
 }

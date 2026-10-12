@@ -30,6 +30,9 @@ namespace StarCartel.Interaction
 
         /// <summary>The announcement of a turn starting.</summary>
         TurnBanner,
+
+        /// <summary>A shower of confetti over the whole screen: the winner screen.</summary>
+        Confetti,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -177,6 +180,28 @@ namespace StarCartel.Interaction
         /// <summary>The sound of a button being hovered or pressed.</summary>
         public static FeedbackCue ForButton(ButtonInteraction interaction) =>
             FeedbackCue.PlaySound(interaction == ButtonInteraction.Hover ? SoundCue.ButtonHover : SoundCue.ButtonPress);
+
+        /// <summary>
+        /// The cues of the winner screen appearing: a shower of confetti and, on every winner's Complete
+        /// Systems, sparks and a glow. Reduce Motion leaves out the confetti and the sparks. It is built from the winner
+        /// screen alone, which every player sees, so it reveals nothing hidden and is the same for whoever is at the screen.
+        /// It has no sound cue: the victory audio is the music track <c>VictoryJingle</c>, which the game screen starts, so the winner
+        /// screen has one victory moment.
+        /// </summary>
+        public static IReadOnlyList<FeedbackCue> ForWinnerScreen(WinnerScreen winner, FeedbackContext context)
+        {
+            var cues = new List<FeedbackCue>
+            {
+                FeedbackCue.PlayMotion(MotionCueKind.Confetti, CueTarget.Screen),
+            };
+            foreach (var player in winner.Winners)
+                foreach (var group in winner.CompleteSystems[player])
+                {
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, player, group.System));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Glow, CueTarget.Table, player, group.System));
+                }
+            return Finish(cues, null, context);
+        }
 
         /// <summary>Whether the cards in hand sway; they do not with Reduce Motion. The sway is not a cue: the hand asks here.</summary>
         public static bool HandSways(FeedbackContext context) => !context.ReduceMotion;
@@ -328,7 +353,8 @@ namespace StarCartel.Interaction
 
         private static bool IsLeftOutByReduceMotion(FeedbackCue cue) =>
             cue.IsMotion && (cue.Motion == MotionCueKind.Shake || cue.Motion == MotionCueKind.Flash
-                || cue.Motion == MotionCueKind.Burst);
+                || cue.Motion == MotionCueKind.Burst
+                || cue.Motion == MotionCueKind.Confetti);
 
         /// <summary>The player whose move an event is, or null for an event no one moves.</summary>
         private static PlayerId? ActorOf(GameEvent gameEvent)
