@@ -7,8 +7,8 @@ using static StarCartel.Tests.TestGames;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// How a Human Player answers an action against them through the <see cref="HotSeatSession"/>: never asked without
-    /// Raise Shields, the payment offered beside Raise Shields, and the Shields Window counted down by
+    /// How a Human Player answers an action against them through the <see cref="HotSeatSession"/>: asked whether or not they
+    /// hold Raise Shields, the payment offered beside Raise Shields, and the Shields Window counted down by
     /// <see cref="HotSeatSession.TimePassed"/>.
     /// </summary>
     public class ShieldsWindowSessionTests
@@ -55,7 +55,7 @@ namespace StarCartel.Tests
         // --- without Raise Shields ---
 
         [Test]
-        public void WithoutRaiseShields_ADemandGoesStraightToThePayment_AfterOnePlayback()
+        public void WithoutRaiseShields_ADemandOpensThePayment_BesideRaiseShieldsNotEnabled()
         {
             var game = GameOnP0sSecondTurn(new[] { Bounty }, Nothing, Money5);
             var session = HotSeatSession.Start(game, openHands: true);
@@ -64,17 +64,23 @@ namespace StarCartel.Tests
 
             var events = session.Screen.EventsToPlay;
             Assert.IsNotEmpty(events.OfType<ActionPlayed>());
-            Assert.IsNotEmpty(events.OfType<ActionAccepted>());
-            Assert.IsNotEmpty(events.OfType<PaymentRequired>());
+            Assert.IsEmpty(events.OfType<ActionAccepted>());
             session.PlaybackFinished();
 
             var screen = session.Screen;
             Assert.AreEqual(P1, screen.Viewer);
+            Assert.IsInstanceOf<ShieldDecision>(screen.View.PendingDecision);
             Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
-            Assert.IsNull(screen.ShieldPrompt);
+            Assert.IsNotNull(screen.ShieldPrompt);
             Assert.IsFalse(screen.CanRaiseShields);
             Assert.IsFalse(screen.CanAcceptAction);
             Assert.IsNull(screen.ShieldsWindowTimeLeft);
+            // The wording is the same as for a player who holds a Raise Shields, so it gives nothing of the hand away.
+            StringAssert.Contains("pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, or raise shields", screen.Prompt);
+            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldPrompt.Status);
+
+            session.RaiseShields();
+            Assert.IsEmpty(session.Screen.EventsToPlay);
         }
 
         [Test]
@@ -83,6 +89,10 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, Nothing), openHands: true);
 
             PlayBounty(session);
+            session.PlaybackFinished();
+            // With nothing to pay with, it is a Shields Window, and letting the demand through ends it.
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            session.AcceptAction();
 
             var paid = session.Screen.EventsToPlay.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, paid.Payer);
@@ -94,18 +104,54 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WithoutRaiseShields_AnActionTakingPlanetsGoesThrough()
+        public void WithoutRaiseShields_AnActionTakingPlanetsOpensTheShieldsWindow_WithRaisingNotAllowed()
         {
             var session = SpyOnP1(Nothing, Nothing);
 
-            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<PlanetStolen>());
             session.PlaybackFinished();
-            Assert.AreNotEqual(DecisionPanel.Shields, session.Screen.Panel);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P1, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.IsFalse(screen.CanRaiseShields);
+            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+            Assert.IsNotNull(screen.ShieldPrompt);
+
+            session.RaiseShields();
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+
+        [Test]
+        public void WithoutRaiseShields_TheShieldsWindowLastsAsLong_AndLetsTheActionThroughAtTheEnd()
+        {
+            var session = SpyOnP1(Nothing, Nothing);
+            session.PlaybackFinished();
+
+            session.TimePassed(4.9f);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+
+            session.TimePassed(0.2f);
+
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<PlanetStolen>());
             Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
         }
 
         [Test]
-        public void ThePlayerOfACancelledAction_WithoutRaiseShields_IsNotAsked_AndItStaysCancelled()
+        public void WithoutRaiseShields_LetItThroughLetsTheActionThroughAtOnce()
+        {
+            var session = SpyOnP1(Nothing, Nothing);
+            session.PlaybackFinished();
+
+            session.AcceptAction();
+
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<PlanetStolen>());
+        }
+
+        [Test]
+        public void ThePlayerOfACancelledAction_WithoutRaiseShields_IsAskedToRestoreIt_AndDecliningKeepsItCancelled()
         {
             var game = GameOnP0sSecondTurn(new[] { Bounty }, new[] { RaiseShields }, Money5);
             var session = HotSeatSession.Start(game, openHands: true);
@@ -113,7 +159,16 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
 
             session.RaiseShields();
+            session.PlaybackFinished();
 
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.IsFalse(screen.CanRaiseShields);
+            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+
+            session.AcceptAction();
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionCancelled>());
             session.PlaybackFinished();
             Assert.AreEqual(P0, session.Screen.Viewer);
@@ -182,8 +237,12 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ShieldsRaised>());
             Assert.IsEmpty(session.Screen.ChosenCards);
             session.PlaybackFinished();
-            // Player 1 holds no Raise Shields, so the Bounty stays cancelled.
+            // Player 0 holds no Raise Shields, but is asked whether to restore the Bounty all the same.
             Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            session.AcceptAction();
+            session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
         }
 
@@ -265,7 +324,12 @@ namespace StarCartel.Tests
 
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ShieldsRaised>());
             session.PlaybackFinished();
+            // Player 0 holds no Raise Shields but is asked whether to restore the action, in a fresh window.
             Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            session.AcceptAction();
+            session.PlaybackFinished();
             Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
             session.TimePassed(10f);
             Assert.IsEmpty(session.Screen.EventsToPlay);
@@ -329,6 +393,24 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+        }
+
+        [Test]
+        public void InHotSeat_APlayerWithoutRaiseShields_SeesTheHandoffScreenBeforeTheShieldsWindow()
+        {
+            var game = GameOnP0sSecondTurn(new[] { SpySatellite }, Nothing);
+            GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, OrionOfP1(game)));
+            var session = HotSeatSession.Start(game);
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            session.TimePassed(10f);
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
             Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
         }
 

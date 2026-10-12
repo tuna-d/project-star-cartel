@@ -54,13 +54,16 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheTarget_WithoutRaiseShields_IsNotAsked()
+        public void TheTarget_WithoutRaiseShields_IsAskedAllTheSame_WithRaisingNotAllowed()
         {
             var session = BountyOnP1(Nothing, Nothing);
 
-            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
-            Assert.IsNull(session.Screen.ShieldPrompt);
-            Assert.IsFalse(session.Screen.CanAcceptAction);
+            session.PlaybackFinished();
+            var screen = session.Screen;
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.IsNotNull(screen.ShieldPrompt);
+            Assert.IsFalse(screen.CanRaiseShields);
+            Assert.IsTrue(screen.CanAcceptAction);
         }
 
         [Test]
@@ -169,7 +172,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePlayerOfTheAction_WithNoPlaysLeft_IsNotAskedToRestoreIt()
+        public void ThePlayerOfTheAction_WithNoPlaysLeft_IsAskedAllTheSame_ButCannotRestoreIt()
         {
             var game = GameWhere(new[] { Bounty, RaiseShields, Money1, Money2 }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money1).InstanceId));
@@ -178,6 +181,11 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game, openHands: true);
 
             session.RaiseShields();
+            session.PlaybackFinished();
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            session.AcceptAction();
 
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionCancelled>());
             session.PlaybackFinished();
@@ -251,7 +259,13 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, session.Screen.ShieldPrompt.Chain.Count);
             session.AcceptAction();
 
-            // Player 2 had nothing to pay with; Player 3, without Raise Shields, is not asked, and the turn goes on.
+            // Player 2 had nothing to pay with; Player 3, without Raise Shields, is asked all the same, and then the turn goes on.
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual(P2, session.Screen.Viewer);
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            session.AcceptAction();
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.AreEqual(P0, session.Screen.Viewer);
             session.ConfirmHandoff();
@@ -272,8 +286,12 @@ namespace StarCartel.Tests
 
             Assert.AreEqual("Player 1 played Regional Tax Levy with 1 Double Tax on you: 6<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", session.Screen.PanelText);
             Assert.AreEqual("The Regional Tax Levy takes effect unless you raise shields.", session.Screen.ShieldPrompt.Status);
-            // Player 1 has no plays left to restore it.
             session.RaiseShields();
+            session.PlaybackFinished();
+            // Player 0 has no plays left to restore it, but is asked all the same.
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.IsFalse(session.Screen.CanRaiseShields);
+            session.AcceptAction();
 
             var cancelled = session.Screen.EventsToPlay.OfType<ActionCancelled>().Single();
             Assert.AreEqual(P1, cancelled.Action.Target);

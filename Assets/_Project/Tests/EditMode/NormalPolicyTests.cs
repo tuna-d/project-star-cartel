@@ -54,6 +54,44 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void Decide_DoesNotBreakItsOwnCompleteSystemWithAPlanetSwap_WhenItDoesNotHelp()
+        {
+            var game = GameWhere(new[] { Lyra, Lyra, PlanetSwap }, new[] { Phoenix });
+            Place(game, P0, Lyra, Lyra);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Place(game, P1, Phoenix);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            Assert.IsNotEmpty(game.LegalMoves().PlaysOf(InHand(game, P0, PlanetSwap)).OfType<PlayPlanetSwap>());
+
+            var decision = Decide(game);
+
+            Assert.IsNotInstanceOf<PlayPlanetSwap>(decision.Command);
+        }
+
+        [Test]
+        public void Decide_SwapsAwayASurplusPlanet_WhenItCompletesAWinningThirdSystem()
+        {
+            // Lyra holds three Planets (one more than its size) and Phoenix is complete: swapping a Lyra Planet for the
+            // opponent's Draco Planet completes Draco beside the one Normal holds, and wins.
+            var game = GameWhere(new[] { Lyra, Lyra, Phoenix, Phoenix, Lyra, Draco, PlanetSwap }, new[] { Draco });
+            Place(game, P0, Lyra, Lyra, Phoenix);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Place(game, P1, Draco);
+            GameAssert.Accepted(game, new EndTurn(P1));
+            Place(game, P0, Phoenix, Lyra, Draco);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            foreach (var filler in game.ViewFor(P1).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(2))
+                GameAssert.Accepted(game, new PlayToVault(P1, filler.InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+
+            var decision = Decide(game);
+
+            Assert.IsInstanceOf<PlayPlanetSwap>(decision.Command);
+            GameAssert.AcceptedUnshielded(game, decision.Command);
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome?.Winners);
+        }
+
+        [Test]
         public void Decide_MovesAWildcardPlanetToCompleteAStarSystem_WhileItHasAPlayLeft()
         {
             // The Cygnus/Lyra Dual Planet sits in Cygnus beside one Lyra Planet: moving it completes Lyra.

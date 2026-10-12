@@ -210,7 +210,8 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "Trade one of your Planets for one of an opponent's.",
-                "Both must come from Star Systems that are not complete.",
+                "Theirs must come from a Star System that is not complete.",
+                "Yours may come from your own Complete System, which stops being complete, unless it has a Space Station or an Orbital Colony.",
                 "Rogue Planets can't be swapped.",
             }, pages[12].Points);
             CollectionAssert.AreEqual(new[]

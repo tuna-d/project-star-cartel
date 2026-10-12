@@ -12,10 +12,10 @@ namespace StarCartel.Presentation
     public sealed class CardJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IBeginDragHandler, IEndDragHandler
     {
         /// <summary>How far, in degrees, a swaying card tips either way.</summary>
-        public const float SwayDegrees = 1.4f;
+        public const float SwayDegrees = 1.0f;
 
         /// <summary>Seconds a sway takes to go there and back.</summary>
-        public const float SwayPeriod = 4.5f;
+        public const float SwayPeriod = 6f;
 
         public const float HoverLift = 22f;
         public const float HoverTilt = -3f;
