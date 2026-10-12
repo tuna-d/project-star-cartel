@@ -31,10 +31,8 @@ namespace StarCartel.Presentation
                 var right = child.localPosition.x + child.rect.xMax;
                 if (child.TryGetComponent<RainbowBand>(out _))
                 {
-                    var last = RainbowBand.StopCount - 1;
-                    for (var stop = 0; stop < last; stop++)
-                        Ramp(vertices, rect, Mathf.Lerp(left, right, (float)stop / last), Mathf.Lerp(left, right, (float)(stop + 1) / last),
-                            RainbowBand.Stop(stop), RainbowBand.Stop(stop + 1));
+                    foreach (var segment in RainbowBand.Segments(left, right))
+                        Ramp(vertices, rect, segment.Left, segment.Right, segment.LeftColour, segment.RightColour);
                 }
                 else if (child.TryGetComponent<Image>(out var band))
                     Ramp(vertices, rect, left, right, band.color, band.color);

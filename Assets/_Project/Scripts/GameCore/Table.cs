@@ -194,7 +194,7 @@ namespace StarCartel.GameCore
         public bool IsInCompleteSystem(Card card) => !_unassignedRoguePlanets.Contains(card) && GroupOf(card).IsComplete;
 
         /// <summary>Whether the card is in a Planet Group that is a Complete System carrying a Space Station or an Orbital Colony.</summary>
-        public bool IsInSystemWithAddOn(Card card) => IsInCompleteSystem(card) && GroupOf(card).AddOns.Any();
+        public bool IsInCompleteSystemWithAddOn(Card card) => IsInCompleteSystem(card) && GroupOf(card).AddOns.Any();
 
         /// <summary>The Star System of the Planet Group holding the card, a Planet or an add-on.</summary>
         public StarSystemId SystemOf(Card card) => GroupOf(card).System;
