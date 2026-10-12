@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,25 +15,28 @@ namespace StarCartel.Presentation
             CardPalette.Hex("#E257C8"),
         };
 
-        /// <summary>The number of colour stops, evenly spaced from the band's left edge to its right.</summary>
-        public static int StopCount => Stops.Length;
-
-        /// <summary>The colour at stop <paramref name="index"/>.</summary>
-        public static Color Stop(int index) => Stops[index];
+        /// <summary>
+        /// The gradient cut into its segments between neighbouring colour stops, evenly spaced from <paramref name="left"/> to
+        /// <paramref name="right"/>: each is the span of x it covers and the colours at its two ends.
+        /// </summary>
+        public static IEnumerable<(float Left, float Right, Color LeftColour, Color RightColour)> Segments(float left, float right)
+        {
+            var last = Stops.Length - 1;
+            for (var i = 0; i < last; i++)
+                yield return (Mathf.Lerp(left, right, (float)i / last), Mathf.Lerp(left, right, (float)(i + 1) / last), Stops[i], Stops[i + 1]);
+        }
 
         protected override void OnPopulateMesh(VertexHelper vertices)
         {
             vertices.Clear();
             var rect = rectTransform.rect;
-            for (var i = 0; i < Stops.Length - 1; i++)
+            foreach (var (left, right, leftColour, rightColour) in Segments(rect.xMin, rect.xMax))
             {
-                var left = Mathf.Lerp(rect.xMin, rect.xMax, (float)i / (Stops.Length - 1));
-                var right = Mathf.Lerp(rect.xMin, rect.xMax, (float)(i + 1) / (Stops.Length - 1));
                 var start = vertices.currentVertCount;
-                vertices.AddVert(new Vector3(left, rect.yMin), Stops[i], Vector2.zero);
-                vertices.AddVert(new Vector3(left, rect.yMax), Stops[i], Vector2.zero);
-                vertices.AddVert(new Vector3(right, rect.yMax), Stops[i + 1], Vector2.zero);
-                vertices.AddVert(new Vector3(right, rect.yMin), Stops[i + 1], Vector2.zero);
+                vertices.AddVert(new Vector3(left, rect.yMin), leftColour, Vector2.zero);
+                vertices.AddVert(new Vector3(left, rect.yMax), leftColour, Vector2.zero);
+                vertices.AddVert(new Vector3(right, rect.yMax), rightColour, Vector2.zero);
+                vertices.AddVert(new Vector3(right, rect.yMin), rightColour, Vector2.zero);
                 vertices.AddTriangle(start, start + 1, start + 2);
                 vertices.AddTriangle(start, start + 2, start + 3);
             }
