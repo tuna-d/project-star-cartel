@@ -133,14 +133,20 @@ namespace StarCartel.Presentation
             track.rectTransform.sizeDelta = new Vector2(0f, trackHeight);
             track.rectTransform.anchoredPosition = Vector2.zero;
 
-            var fillArea = Ui.Stretch(Ui.Rect("Fill Area", rect), handleSize / 2f, 0f, handleSize / 2f, 0f);
+            var fillArea = Ui.Stretch(Ui.Rect("Fill Area", track.transform), handleSize / 2f, 0f, handleSize / 2f, 0f);
             var fill = Ui.Panel("Fill", fillArea, Tokens.Colors.Accent, RoundedSprite);
+            Ui.Stretch(fill.rectTransform);
             fill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
 
-            var handleArea = Ui.Stretch(Ui.Rect("Handle Slide Area", rect), handleSize / 2f, 0f, handleSize / 2f, 0f);
+            var handleArea = Ui.Rect("Handle Slide Area", rect);
+            handleArea.anchorMin = new Vector2(0f, 0.5f);
+            handleArea.anchorMax = new Vector2(1f, 0.5f);
+            handleArea.sizeDelta = new Vector2(-handleSize, 0f);
+            handleArea.anchoredPosition = Vector2.zero;
             var handle = Ui.Panel("Handle", handleArea, Color.white, RoundedSprite); // tinted by the slider's states (see HoloSlider)
             handle.raycastTarget = true;
             handle.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            handle.rectTransform.anchoredPosition = Vector2.zero;
             handle.rectTransform.sizeDelta = new Vector2(handleSize, handleSize);
 
             var slider = rect.gameObject.AddComponent<HoloSlider>();
