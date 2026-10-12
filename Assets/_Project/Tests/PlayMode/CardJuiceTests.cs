@@ -45,6 +45,17 @@ namespace StarCartel.Tests
             Assert.IsTrue(swayed, "At least one card is tipped by its sway.");
         }
 
+        [Test]
+        public void Sway_PeaksAtOneDegree_AndRepeatsEverySixSeconds()
+        {
+            Assert.AreEqual(1.0f, CardJuice.SwayDegrees, 0.0001f);
+            Assert.AreEqual(6.0f, CardJuice.SwayPeriod, 0.0001f);
+            Assert.AreEqual(1.0f, CardJuice.SwayAt(1.5f, 0f), 0.0001f, "A quarter of the period in, the tip is at its peak.");
+            Assert.AreEqual(-1.0f, CardJuice.SwayAt(4.5f, 0f), 0.0001f, "Three quarters in, it is at the other peak.");
+            Assert.AreEqual(CardJuice.SwayAt(0.7f, 0.37f), CardJuice.SwayAt(6.7f, 0.37f), 0.0001f, "It repeats every 6 seconds.");
+            Assert.AreEqual(-3f, CardJuice.HoverTilt, "Hover tilt is unchanged.");
+        }
+
         [UnityTest]
         public IEnumerator ReduceMotion_StopsTheSway_ButAHoveredCardStillLifts()
         {

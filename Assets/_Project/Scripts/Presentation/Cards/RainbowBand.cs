@@ -14,6 +14,12 @@ namespace StarCartel.Presentation
             CardPalette.Hex("#E257C8"),
         };
 
+        /// <summary>The number of colour stops, evenly spaced from the band's left edge to its right.</summary>
+        public static int StopCount => Stops.Length;
+
+        /// <summary>The colour at stop <paramref name="index"/>.</summary>
+        public static Color Stop(int index) => Stops[index];
+
         protected override void OnPopulateMesh(VertexHelper vertices)
         {
             vertices.Clear();
