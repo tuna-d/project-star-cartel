@@ -170,11 +170,14 @@ namespace StarCartel.Presentation
             voice.Source.clip = clip;
             voice.Strength = Mathf.Clamp01(strength);
             voice.StartedAt = Time.unscaledTime;
-            voice.Capped = cue != SoundCue.ButtonHover && cue != SoundCue.ButtonPress && clip.length > EventCueCap;
+            voice.Capped = IsEventCue(cue) && clip.length > EventCueCap;
             ApplyEffectVolume(voice);
             voice.Source.Play();
             EffectsStarted++;
         }
+
+        /// <summary>Whether <paramref name="cue"/> is an event sound (cards, Crystals, plays) rather than a button's hover or press sound.</summary>
+        private static bool IsEventCue(SoundCue cue) => cue != SoundCue.ButtonHover && cue != SoundCue.ButtonPress;
 
         private void ApplyEffectVolume(EffectVoice voice)
         {
@@ -183,15 +186,19 @@ namespace StarCartel.Presentation
             {
                 var elapsed = Time.unscaledTime - voice.StartedAt;
                 fade = Mathf.Clamp01(1f - (elapsed - EventCueCap) / EventCueFadeDuration);
-                if (elapsed >= EventCueCap + EventCueFadeDuration)
-                {
-                    voice.Source.Stop();
-                    voice.Strength = 0f;
-                    voice.Capped = false;
-                }
             }
             voice.Source.volume = _soundGain * voice.Strength * fade;
         }
+
+        /// <summary>Stops a capped voice whose fade has ended, and clears it so it is no longer checked.</summary>
+        private static void ExpireEffect(EffectVoice voice)
+        {
+            if (!voice.Capped || Time.unscaledTime - voice.StartedAt < EventCueCap + EventCueFadeDuration) return;
+            voice.Source.Stop();
+            voice.Strength = 0f;
+            voice.Capped = false;
+        }
+
         private void StartMusic(MusicTrack track)
         {
             _wantedMusic = track;
@@ -279,7 +286,11 @@ namespace StarCartel.Presentation
         {
             if (!_unlocked && Interacted()) Unlock();
             foreach (var voice in _effects)
-                if (voice.Capped) ApplyEffectVolume(voice);
+            {
+                if (!voice.Capped) continue;
+                ApplyEffectVolume(voice);
+                ExpireEffect(voice);
+            }
             CrossfadeMusic();
             SchedulePlaylist();
         }
