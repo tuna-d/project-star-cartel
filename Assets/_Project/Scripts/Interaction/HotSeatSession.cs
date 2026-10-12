@@ -1141,7 +1141,7 @@ namespace StarCartel.Interaction
                 canConfirm,
                 shieldsWindow,
                 canRaiseShields,
-                shield != null ? PromptFor(shield, canRaiseShields) : null,
+                shield != null ? PromptFor(shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
@@ -1321,16 +1321,17 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Shield Chain so far, a line per Raise Shields saying who raised it and whether that cancelled or restored
-        /// the action, and where the action stands, offering Raise Shields only when the viewer can raise them.
+        /// the action, and where the action stands. The wording never depends on whether the viewer holds a Raise Shields,
+        /// so it gives nothing of their hand away.
         /// </summary>
-        private ShieldPrompt PromptFor(ShieldDecision shield, bool canRaiseShields)
+        private ShieldPrompt PromptFor(ShieldDecision shield)
         {
             var action = shield.Action;
             var card = Notifications.CardName(action.Card);
             var chain = shield.ShieldsRaisedBy.Select(player =>
                 $"{_names[player.Index]} raised shields: the {card} is {(player == action.Target ? "cancelled" : "restored")}").ToArray();
             var standing = shield.ActionIsCancelled ? "is cancelled" : "takes effect";
-            var status = canRaiseShields ? $"The {card} {standing} unless you raise shields." : $"The {card} {standing}.";
+            var status = $"The {card} {standing} unless you raise shields.";
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled);
         }
 
@@ -1353,7 +1354,7 @@ namespace StarCartel.Interaction
                 case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
-                return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}{(_moves.Commands.OfType<PlayRaiseShields>().Any() ? ", or raise shields" : "")}.";
+                return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
             return Prompts.For(view, _names);
         }
 

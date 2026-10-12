@@ -75,7 +75,9 @@ namespace StarCartel.Tests
             Assert.IsFalse(screen.CanRaiseShields);
             Assert.IsFalse(screen.CanAcceptAction);
             Assert.IsNull(screen.ShieldsWindowTimeLeft);
-            StringAssert.DoesNotContain("raise shields", screen.Prompt);
+            // The wording is the same as for a player who holds a Raise Shields, so it gives nothing of the hand away.
+            StringAssert.Contains("pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, or raise shields", screen.Prompt);
+            Assert.AreEqual("The Bounty takes effect unless you raise shields.", screen.ShieldPrompt.Status);
 
             session.RaiseShields();
             Assert.IsEmpty(session.Screen.EventsToPlay);
