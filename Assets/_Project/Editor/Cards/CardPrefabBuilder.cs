@@ -73,7 +73,7 @@ namespace StarCartel.EditorTools
             Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
 
             // The name plate: the card's colours across its full width, right under the illustration.
-            var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
+            var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup), typeof(StripEdge)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
 
             var name = Text("Name", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
             NameOnPlate(name, scale);
@@ -115,7 +115,7 @@ namespace StarCartel.EditorTools
             tablesLayout.childForceExpandHeight = false;
 
             // A Tax Levy's ribbon: a two-colour strip just above the label.
-            var ribbon = Strip(Child("Ribbon", face, typeof(HorizontalLayoutGroup)));
+            var ribbon = Strip(Child("Ribbon", face, typeof(HorizontalLayoutGroup), typeof(StripEdge)));
             ribbon.anchorMin = new Vector2(0f, 0f);
             ribbon.anchorMax = new Vector2(1f, 0f);
             ribbon.pivot = new Vector2(0.5f, 0f);
@@ -329,10 +329,14 @@ namespace StarCartel.EditorTools
             return (RectTransform)go.transform;
         }
 
-        /// <summary>A row of colour strips sharing <paramref name="strip"/>'s width equally.</summary>
+        /// <summary>A row of colour strips sharing <paramref name="strip"/>'s width equally, their top and bottom edges soft.</summary>
         private static RectTransform Strip(RectTransform strip)
         {
             var layout = strip.GetComponent<HorizontalLayoutGroup>();
+            // The bands stop short of the strip's top and bottom; the StripEdge draws those edges soft (a rotated hard edge is stairs).
+            layout.padding = new RectOffset(0, 0, (int)StripEdge.Inset, (int)StripEdge.Inset);
+            var edge = strip.GetComponent<StripEdge>();
+            edge.raycastTarget = false;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = true;
             return strip;
