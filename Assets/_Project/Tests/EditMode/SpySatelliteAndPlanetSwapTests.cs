@@ -228,12 +228,60 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlanetSwap_WithEitherPlanetInACompleteSystem_IsRejected()
+        public void PlanetSwap_TakingAPlanetFromAnOpponentsCompleteSystem_IsRejected()
         {
             var game = Ready(new[] { Lyra, Lyra, Draco }, Draco, Draco, Phoenix);
 
-            GameAssert.RejectedWithoutChange(game, Swap(game, OnTable(game, P0, Lyra), OnTable(game, P1, Phoenix)));
             GameAssert.RejectedWithoutChange(game, Swap(game, OnTable(game, P0, Draco), OnTable(game, P1, Draco)));
+        }
+
+        [Test]
+        public void PlanetSwap_GivingAPlanetFromTheOwnCompleteSystem_BreaksIt()
+        {
+            var game = Ready(new[] { Lyra, Lyra, Draco }, Draco, Draco, Phoenix);
+            var lyra = OnTable(game, P0, Lyra);
+            var phoenix = OnTable(game, P1, Phoenix);
+            Assert.IsTrue(game.ViewFor(P0).Tables[P0].Single(g => g.System == StarSystemId.Lyra).IsComplete);
+
+            GameAssert.AcceptedUnshielded(game, Swap(game, lyra, phoenix));
+
+            Assert.IsFalse(game.ViewFor(P0).Tables[P0].Single(g => g.System == StarSystemId.Lyra).IsComplete);
+            Assert.AreEqual(1, game.ViewFor(P0).Tables[P0].Single(g => g.System == StarSystemId.Lyra).Cards.Count);
+            CollectionAssert.Contains(TableCards(game, P1), lyra);
+        }
+
+        [Test]
+        public void PlanetSwap_GivingARoguePlanetOrTakingOne_IsRejected()
+        {
+            var game = Ready(new[] { Lyra, Draco, Rogue }, Draco, Rogue, Phoenix);
+
+            GameAssert.RejectedWithoutChange(game, Swap(game, OnTable(game, P0, Rogue), OnTable(game, P1, Phoenix)));
+            GameAssert.RejectedWithoutChange(game, Swap(game, OnTable(game, P0, Lyra), OnTable(game, P1, Rogue)));
+        }
+
+        [Test]
+        public void PlanetSwap_GivingAPlanetOfACompleteSystemWithAnAddOn_IsRejected()
+        {
+            var game = GameWhere(new[] { Lyra, Lyra, SpaceStation, SpySatellite, PlanetSwap }, new[] { Phoenix });
+            Place(game, P0, Lyra);
+            Place(game, P0, Lyra);
+            GameAssert.Accepted(game, new PlaceAddOn(P0, InHand(game, P0, SpaceStation).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Place(game, P1, Phoenix);
+            GameAssert.Accepted(game, new EndTurn(P1));
+
+            GameAssert.RejectedWithoutChange(game, Swap(game, OnTable(game, P0, Lyra), OnTable(game, P1, Phoenix)));
+            CollectionAssert.IsEmpty(game.LegalMoves().PlaysOf(InHand(game, P0, PlanetSwap)).OfType<PlayPlanetSwap>());
+        }
+
+        [Test]
+        public void LegalMoves_OfferAPlanetOfTheOwnCompleteSystemToGive_ButNotOneOfAnAddOnSystem()
+        {
+            var game = Ready(new[] { Lyra, Lyra, Draco }, Phoenix);
+
+            var gives = game.LegalMoves().PlaysOf(InHand(game, P0, PlanetSwap)).OfType<PlayPlanetSwap>().Select(p => p.GivenPlanetId).Distinct();
+
+            CollectionAssert.AreEquivalent(TableCards(game, P0).Select(c => c.InstanceId), gives);
         }
 
         [Test]

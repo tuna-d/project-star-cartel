@@ -399,7 +399,9 @@ namespace StarCartel.Tests
 
             session.ClickCard(OnTable(session, P2, Lyra).InstanceId);
 
-            // P0's Draco is complete, so only the Phoenix Planet can be given; with one choice the swap goes to confirming.
+            // P0's Draco is complete but may be given too, so the Planet to give is a choice among all three.
+            CollectionAssert.IsSupersetOf(session.Screen.HighlightedCards, TableCards(session, P0).Select(c => c.InstanceId));
+            session.ClickCard(IdOn(session, P0, Phoenix));
             Assert.AreEqual("Swap your Phoenix Planet for Player 3's Lyra Planet", session.Screen.Confirmation);
         }
 
