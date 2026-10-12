@@ -96,8 +96,10 @@ Shader "StarCartel/UI/Card Illustration"
                 OUT.vertex = UnityObjectToClipPos(OUT.worldPosition);
                 OUT.texcoord = v.texcoord;
                 OUT.color = v.color * _Color;
-                // Cards at different places on the screen glint at different moments.
-                OUT.phase = frac(mul(unity_ObjectToWorld, v.vertex).x * 0.0013);
+                // Cards at different places on the screen glint at different moments. The phase is NOT wrapped here: a frac()
+                // per vertex would be interpolated across the one mesh column where it wraps, and that column would sweep
+                // its glint out of step with the rest of the card (a rectangular gap). It is wrapped per pixel, in frag().
+                OUT.phase = mul(unity_ObjectToWorld, v.vertex).x * 0.0004;
                 return OUT;
             }
 
