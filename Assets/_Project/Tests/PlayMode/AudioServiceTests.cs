@@ -20,7 +20,6 @@ namespace StarCartel.Tests
         private AudioCueTable _table;
         private Settings _settings;
         private UiStyle _style;
-        private GameObject _listener;
 
         [SetUp]
         public void BuildCanvas()
@@ -32,7 +31,6 @@ namespace StarCartel.Tests
             _style = new UiStyle(null, null, null, null);
             _settings = new Settings();
             _table = ScriptableObject.CreateInstance<AudioCueTable>();
-            _listener = new GameObject("Listener", typeof(AudioListener));
         }
 
         [TearDown]
@@ -40,13 +38,95 @@ namespace StarCartel.Tests
         {
             if (AudioService.Instance != null) Object.Destroy(AudioService.Instance.gameObject);
             Object.Destroy(_root);
-            Object.Destroy(_listener);
             if (_eventSystem != null) Object.Destroy(_eventSystem);
             Object.DestroyImmediate(_table);
         }
 
         private static AudioClip Clip(string name) => AudioClip.Create(name, 441, 1, 44100, false);
 
+        [UnityTest]
+        public IEnumerator MusicChangesCrossfadeAndZeroMutesBothTracks()
+        {
+            var menu = AudioClip.Create("menu", 132300, 1, 44100, false);
+            var game = AudioClip.Create("game", 132300, 1, 44100, false);
+            _table.Set(MusicTrack.MenuTheme, menu);
+            _table.Set(MusicTrack.GameLoop, game);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.PlayMusic(MusicTrack.MenuTheme);
+                AudioService.PlayMusic(MusicTrack.GameLoop);
+                yield return new WaitForSecondsRealtime(0.2f);
+                var voices = service.GetComponentsInChildren<AudioSource>().Where(source => source.clip == menu || source.clip == game).ToArray();
+                Assert.AreEqual(2, voices.Length, "Both tracks overlap during the change.");
+                Assert.IsTrue(voices.All(source => source.volume > 0f && source.volume < 0.6f));
+                _settings.MusicVolume = 0;
+                service.ApplyVolumes();
+                Assert.IsTrue(voices.All(source => source.volume == 0f), "Zero silences outgoing and incoming music.");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(game, service.PlayingMusic);
+                Assert.IsFalse(service.GetComponentsInChildren<AudioSource>().Any(source => source.clip == menu));
+            }
+            finally
+            {
+                Object.Destroy(menu);
+                Object.Destroy(game);
+            }
+        }
+        [UnityTest]
+        public IEnumerator GameMusicPlaysEveryEntryInOrderAndWrapsBackToTheFirst()
+        {
+            var first = AudioClip.Create("first", 44100, 1, 44100, false);
+            var second = AudioClip.Create("second", 44100, 1, 44100, false);
+            var third = AudioClip.Create("third", 44100, 1, 44100, false);
+            _table.Set(MusicTrack.GameLoop, first);
+            _table.Set(MusicTrack.GameLoop, second);
+            _table.Set(MusicTrack.GameLoop, third);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.PlayMusic(MusicTrack.GameLoop);
+                Assert.AreEqual(first, service.PlayingMusic);
+                yield return new WaitForSecondsRealtime(1.15f);
+                Assert.AreEqual(second, service.PlayingMusic);
+                yield return new WaitForSecondsRealtime(1f);
+                Assert.AreEqual(third, service.PlayingMusic);
+                yield return new WaitForSecondsRealtime(1f);
+                Assert.AreEqual(first, service.PlayingMusic, "The complete playlist repeats.");
+            }
+            finally
+            {
+                Object.Destroy(first);
+                Object.Destroy(second);
+                Object.Destroy(third);
+            }
+        }
+        [UnityTest]
+        public IEnumerator VictoryJinglePlaysOnceAndUsesMusicVolume()
+        {
+            var jingle = AudioClip.Create("victory", 44100, 1, 44100, false);
+            _table.Set(MusicTrack.VictoryJingle, jingle);
+            var service = AudioService.Create(_table, _settings, unlocked: true);
+            try
+            {
+                AudioService.PlayMusic(MusicTrack.VictoryJingle);
+                var voice = service.GetComponentsInChildren<AudioSource>().Single(source => source.clip == jingle);
+                Assert.IsFalse(voice.loop, "The victory jingle is a one-shot.");
+                _settings.MusicVolume = 25;
+                service.ApplyVolumes();
+                Assert.AreEqual(0.25f, voice.volume, 0.001f);
+                _settings.MusicVolume = 0;
+                service.ApplyVolumes();
+                Assert.AreEqual(0f, voice.volume);
+                yield return new WaitForSecondsRealtime(1.2f);
+                AudioService.PlayMusic(MusicTrack.VictoryJingle);
+                Assert.IsFalse(voice.isPlaying, "Redrawing the winner screen does not restart its jingle.");
+            }
+            finally
+            {
+                Object.Destroy(jingle);
+            }
+        }
         [Test]
         public void Volumes_FollowTheSettings_AndZeroIsSilent()
         {

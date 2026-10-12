@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using UnityEditor;
@@ -44,6 +45,13 @@ namespace StarCartel.EditorTools
             Fill(serialized.FindProperty("sounds"), "Cue", typeof(SoundCue), SfxFolder);
             Fill(serialized.FindProperty("music"), "Track", typeof(MusicTrack), MusicFolder);
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            var loopFolder = MusicFolder + "/GameLoop";
+            if (Directory.Exists(loopFolder))
+                foreach (var path in Directory.GetFiles(loopFolder).Where(path => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant())).OrderBy(path => path, StringComparer.Ordinal))
+                {
+                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path.Replace('\\', '/'));
+                    if (clip != null) table.Set(MusicTrack.GameLoop, clip);
+                }
             EditorUtility.SetDirty(table);
             AssetDatabase.SaveAssets();
         }

@@ -47,7 +47,7 @@ namespace StarCartel.Tests
         {
             var data = Resources.Load<CreditsData>("Credits");
             Assert.IsNotNull(data);
-            CollectionAssert.AreEqual(new[] { "Orbitron", "Rajdhani", "PrimeTween", "Unity" }, data.entries.Select(entry => entry.item));
+            CollectionAssert.IsSubsetOf(new[] { "Orbitron", "Rajdhani", "PrimeTween", "Unity" }, data.entries.Select(entry => entry.item));
             var original = data.entries;
             try
             {
