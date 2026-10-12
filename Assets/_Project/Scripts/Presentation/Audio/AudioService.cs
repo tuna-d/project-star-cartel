@@ -17,6 +17,10 @@ namespace StarCartel.Presentation
     {
         private const int EffectVoices = 8;
         private const string TableResource = "AudioCueTable";
+        /// <summary>How long an event cue plays at full strength, in seconds.</summary>
+        public const float EventCueCap = 0.8f;
+        /// <summary>How long a capped event cue takes to fade to silence, in seconds.</summary>
+        public const float EventCueFadeDuration = 0.15f;
 
         private static AudioService _instance;
 
@@ -31,7 +35,17 @@ namespace StarCartel.Presentation
         private float _fadeStarted;
         private bool _crossfading;
         public const float MusicCrossfadeDuration = 0.6f;
-        private AudioSource[] _effects;
+        private sealed class EffectVoice
+        {
+            public readonly AudioSource Source;
+            public float Strength = 1f;
+            public float StartedAt;
+            public bool Capped;
+
+            public EffectVoice(AudioSource source) => Source = source;
+        }
+
+        private EffectVoice[] _effects;
         private int _nextEffect;
         private float _soundGain;
         private bool _unlocked;
@@ -92,8 +106,8 @@ namespace StarCartel.Presentation
             _unlocked = unlocked;
             _music = NewSource("Music A", loop: true);
             _outgoingMusic = NewSource("Music B", loop: true);
-            _effects = new AudioSource[EffectVoices];
-            for (var i = 0; i < EffectVoices; i++) _effects[i] = NewSource("Effect " + i, loop: false);
+            _effects = new EffectVoice[EffectVoices];
+            for (var i = 0; i < EffectVoices; i++) _effects[i] = new EffectVoice(NewSource("Effect " + i, loop: false));
             ApplyVolumes();
         }
 
@@ -118,7 +132,7 @@ namespace StarCartel.Presentation
         {
             ApplyMusicVolumes();
             _soundGain = _settings.SoundLevel;
-            foreach (var effect in _effects) effect.volume = _soundGain;
+            foreach (var effect in _effects) ApplyEffectVolume(effect);
         }
 
         /// <summary>Plays the sound of <paramref name="cue"/> if the service exists, is unlocked and the table has a clip for it.</summary>
@@ -152,12 +166,32 @@ namespace StarCartel.Presentation
             if (clip == null) return;
             var voice = _effects[_nextEffect];
             _nextEffect = (_nextEffect + 1) % _effects.Length;
-            voice.clip = clip;
-            voice.volume = _soundGain * Mathf.Clamp01(strength);
-            voice.Play();
+            voice.Source.Stop();
+            voice.Source.clip = clip;
+            voice.Strength = Mathf.Clamp01(strength);
+            voice.StartedAt = Time.unscaledTime;
+            voice.Capped = cue != SoundCue.ButtonHover && cue != SoundCue.ButtonPress && clip.length > EventCueCap;
+            ApplyEffectVolume(voice);
+            voice.Source.Play();
             EffectsStarted++;
         }
 
+        private void ApplyEffectVolume(EffectVoice voice)
+        {
+            var fade = 1f;
+            if (voice.Capped)
+            {
+                var elapsed = Time.unscaledTime - voice.StartedAt;
+                fade = Mathf.Clamp01(1f - (elapsed - EventCueCap) / EventCueFadeDuration);
+                if (elapsed >= EventCueCap + EventCueFadeDuration)
+                {
+                    voice.Source.Stop();
+                    voice.Strength = 0f;
+                    voice.Capped = false;
+                }
+            }
+            voice.Source.volume = _soundGain * voice.Strength * fade;
+        }
         private void StartMusic(MusicTrack track)
         {
             _wantedMusic = track;
@@ -244,6 +278,8 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (!_unlocked && Interacted()) Unlock();
+            foreach (var voice in _effects)
+                if (voice.Capped) ApplyEffectVolume(voice);
             CrossfadeMusic();
             SchedulePlaylist();
         }
