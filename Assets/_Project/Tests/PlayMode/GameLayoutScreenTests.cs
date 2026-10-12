@@ -72,14 +72,17 @@ namespace StarCartel.Tests
                 if (choosePayment)
                     session.ClickCard(session.Screen.Vault.First(c => c.Definition.CashValue == 5).InstanceId);
                 renderer.Render(session.Screen, false);
-                yield return null;
+                yield return new WaitForSecondsRealtime(Tokens.Motion.FadeDuration * 3f);
                 var buttons = renderer.GetComponentsInChildren<Button>();
-                var pay = buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
-                var shields = buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS");
-                Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
-                Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.GetComponentInChildren<TMP_Text>().color));
-                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(((Image)shields.targetGraphic).color));
+                var pay = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
+                var shields = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS");
+                // The design system gives a button that cannot be pressed its own, faded look: gold and teal when it can.
+                Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Fill));
+                Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Label));
+                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(shields.LookFor(ButtonState.Normal).Fill));
                 Assert.AreEqual(choosePayment, pay.interactable);
+                if (choosePayment) Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
+                else Assert.AreEqual(ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Disabled).Fill), ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
             }
         }
 

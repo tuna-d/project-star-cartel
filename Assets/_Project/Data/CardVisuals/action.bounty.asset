@@ -23,3 +23,5 @@ MonoBehaviour:
   fullRuleText: Choose a player. They pay you 5 Cr. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: 72679dcb991acc049ab0605f801ca660, type: 3}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 22d0965589382f84b9d0e760fca80f55, type: 3}
+  secondIllustration: {fileID: 0}

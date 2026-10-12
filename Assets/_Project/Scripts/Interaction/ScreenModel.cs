@@ -404,7 +404,7 @@ namespace StarCartel.Interaction
         public int SystemSize => StarSystems.Get(Group.System).Size;
 
         /// <summary>Planets against the Star System's size and the current Tax, for the opponent panel.</summary>
-        public string Label => $"{PlanetCount}/{SystemSize} · {Tax} Cr";
+        public string Label => $"{PlanetCount}/{SystemSize} · {Crystals.Format(Tax)}";
 
         /// <summary>Its number among the Planet Groups of its Star System on the Table (see <see cref="NumberOf"/>), or null when it is the only one.</summary>
         public int? Number { get; }
@@ -481,11 +481,32 @@ namespace StarCartel.Interaction
         }
     }
 
-    /// <summary>What the winner screen shows: who won, how the game ended, and the Complete Systems each winner held.</summary>
+    /// <summary>A Game Summary row with its winner mark for the winner screen.</summary>
+    public sealed class WinnerSummaryRow
+    {
+        private readonly GameSummaryRow _summary;
+        public PlayerId Player => _summary.Player;
+        public int TurnsPlayed => _summary.TurnsPlayed;
+        public int CrystalsCollected => _summary.CrystalsCollected;
+        public int PlanetsTaken => _summary.PlanetsTaken;
+        public int ActionsBlocked => _summary.ActionsBlocked;
+        public bool IsWinner { get; }
+
+        public WinnerSummaryRow(GameSummaryRow summary, bool isWinner)
+        {
+            _summary = summary;
+            IsWinner = isWinner;
+        }
+    }
+
+    /// <summary>Who won, how the game ended, their Complete Systems and every Game Summary row.</summary>
     public sealed class WinnerScreen
     {
         /// <summary>Every winner in seat order; more than one in a Tie.</summary>
         public IReadOnlyList<PlayerId> Winners { get; }
+
+        /// <summary>Public Game Summary rows in seat order, with every winner marked.</summary>
+        public IReadOnlyList<WinnerSummaryRow> Summary { get; }
 
         public GameEnding Ending { get; }
 
@@ -506,13 +527,14 @@ namespace StarCartel.Interaction
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> CompleteSystems { get; }
 
         public WinnerScreen(IReadOnlyList<PlayerId> winners, GameEnding ending, string title, string note,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems)
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems, IReadOnlyList<WinnerSummaryRow> summary)
         {
             Winners = winners;
             Ending = ending;
             Title = title;
             Note = note;
             CompleteSystems = completeSystems;
+            Summary = summary;
         }
     }
 }

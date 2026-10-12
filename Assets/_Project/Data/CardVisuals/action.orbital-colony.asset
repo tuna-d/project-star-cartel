@@ -24,3 +24,5 @@ MonoBehaviour:
     raise its Tax by a further 4 Cr. Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: f20ec5be2bbf0234ab7d921b04b6fbcd, type: 3}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 2cfba86cbe4cc5245848ec61720c417d, type: 3}
+  secondIllustration: {fileID: 0}

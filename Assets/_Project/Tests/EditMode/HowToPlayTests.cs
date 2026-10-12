@@ -210,7 +210,8 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "Trade one of your Planets for one of an opponent's.",
-                "Both must come from Star Systems that are not complete.",
+                "Theirs must come from a Star System that is not complete.",
+                "Yours may come from your own Complete System, which stops being complete, unless it has a Space Station or an Orbital Colony.",
                 "Rogue Planets can't be swapped.",
             }, pages[12].Points);
             CollectionAssert.AreEqual(new[]
@@ -471,8 +472,8 @@ namespace StarCartel.Tests
             var draco = HowToPlay.StarSystemTable.Single(row => row.Id == StarSystemId.Draco);
             var orion = HowToPlay.StarSystemTable.Single(row => row.Id == StarSystemId.Orion);
 
-            Assert.AreEqual($"3 / {Crystals.Format(8)}", draco.TaxText);
-            Assert.AreEqual($"1 / 2 / 3 / {Crystals.Format(4)}", orion.TaxText);
+            Assert.AreEqual($"{Crystals.Format(3)} / {Crystals.Format(8)}", draco.TaxText);
+            Assert.AreEqual($"{Crystals.Format(1)} / {Crystals.Format(2)} / {Crystals.Format(3)} / {Crystals.Format(4)}", orion.TaxText);
         }
 
         [Test]

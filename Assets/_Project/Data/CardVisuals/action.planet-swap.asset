@@ -19,8 +19,11 @@ MonoBehaviour:
   topBand:
   - {r: 1, g: 0.23137255, b: 0.2784314, a: 1}
   ribbon: []
-  ruleText: Swap Planets with an opponent, none from a Complete System.
-  fullRuleText: Trade one of your Planets for one of an opponent's Planets. Neither
-    may come from a Complete System. Or play into your Vault as cash.
+  ruleText: Swap a Planet; yours may come from a Complete System.
+  fullRuleText: Trade one of your Planets for one of an opponent's Planets. Yours
+    may come from a Complete System without an add-on; theirs may not. Or play into
+    your Vault as cash.
   icon: {fileID: 21300000, guid: e29c60d5d01bd0c4e880cb86fefc71dc, type: 3}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: c5d92fe7a4c9d1b4ebea0b3de54e594e, type: 3}
+  secondIllustration: {fileID: 0}

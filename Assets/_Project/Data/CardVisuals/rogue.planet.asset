@@ -34,3 +34,5 @@ MonoBehaviour:
     or be used to pay.'
   icon: {fileID: 0}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 46a975371b5a53d41824c32aeb2feb0e, type: 3}
+  secondIllustration: {fileID: 0}

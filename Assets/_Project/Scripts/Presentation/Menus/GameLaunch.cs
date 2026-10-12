@@ -11,6 +11,7 @@ namespace StarCartel.Presentation
     /// </summary>
     public static class GameLaunch
     {
+        public const string SplashScene = "Splash";
         public const string MainMenuScene = "MainMenu";
         public const string GameScene = "Game";
 
@@ -46,9 +47,13 @@ namespace StarCartel.Presentation
         /// <summary>Writes the player's settings out to PlayerPrefs, after the Settings screen changed them.</summary>
         public static void SaveSettings() => Settings.Save(SettingsStore);
 
+        /// <summary>Makes the card illustrations drift and glint, or hold still, as Reduce Motion says.</summary>
+        public static void ApplyMotionSettings() => CardIllustration.MotionEnabled = !Settings.ReduceMotion;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyDisplaySettings()
         {
+            ApplyMotionSettings();
             // The editor's Game view keeps its own size. A browser refuses fullscreen without a user gesture, so there it
             // changes only when the player chooses it in Settings; start-up applies only where a resolution can be chosen.
             if (!Application.isEditor && Capabilities.CanChooseResolution) DisplaySettings.Apply(Settings, Capabilities);
@@ -57,15 +62,28 @@ namespace StarCartel.Presentation
         /// <summary>A seed for a game shuffled anew.</summary>
         public static ulong RandomSeed() => (ulong)DateTime.Now.Ticks;
 
-        /// <summary>Opens the Game scene with <paramref name="setup"/>, remembering its first Human Player's name.</summary>
+        /// <summary>Opens the Game scene with <paramref name="setup"/> at once, remembering its first Human Player's name.</summary>
         public static void StartGame(GameSetup setup)
+        {
+            Remember(setup);
+            SceneManager.LoadScene(GameScene);
+        }
+
+        private static void Remember(GameSetup setup)
         {
             Setup = setup;
             Settings.RememberPlayerName(setup);
             Settings.Save(SettingsStore);
-            SceneManager.LoadScene(GameScene);
         }
 
-        public static void ToMainMenu() => SceneManager.LoadScene(MainMenuScene);
+        /// <summary>Opens the Game scene with <paramref name="setup"/> as <see cref="StartGame"/> does, fading the main menu out and the game in.</summary>
+        public static void FadeToGame(GameSetup setup)
+        {
+            Remember(setup);
+            ScreenFade.Load(GameScene);
+        }
+
+        /// <summary>Leaves the game for the main menu, fading one out and the other in.</summary>
+        public static void ToMainMenu() => ScreenFade.Load(MainMenuScene);
     }
 }

@@ -49,6 +49,74 @@ namespace StarCartel.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator MenuTitle_UsesAudiowidePlainText()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var title = GameObject.Find("Title");
+            Assert.IsNotNull(title);
+            var text = title.GetComponent<TMP_Text>();
+            Assert.IsNotNull(text, "The title is plain text.");
+            Assert.AreEqual("STAR CARTEL", text.text);
+            Assert.AreEqual("Audiowide-Regular SDF", text.font.name);
+            Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(text.color));
+            Assert.IsNull(title.GetComponent<Image>(), "No wordmark sprite is shown.");
+        }
+
+        [UnityTest]
+        public IEnumerator MenuSubtitle_UsesTitilliumWebWithItsOriginalText()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var subtitle = GameObject.Find("Tagline").GetComponent<TMP_Text>();
+            Assert.AreEqual("Collect three Complete Systems to rule the galaxy.", subtitle.text);
+            Assert.AreEqual("TitilliumWeb-Regular SDF", subtitle.font.name);
+        }
+
+        [UnityTest]
+        public IEnumerator TopButtons_StandClearOfTheTitle()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var titleCorners = new Vector3[4];
+            ((RectTransform)GameObject.Find("Title").transform).GetWorldCorners(titleCorners);
+            var titleTop = titleCorners[1].y;
+            var scale = GameObject.Find("Title").GetComponentInParent<Canvas>().rootCanvas.transform.lossyScale.y;
+            foreach (var label in new[] { "CREDITS", "HOW TO PLAY", "SETTINGS" })
+            {
+                var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                    .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
+                var corners = new Vector3[4];
+                ((RectTransform)button.transform).GetWorldCorners(corners);
+                Assert.Greater((corners[0].y - titleTop) / scale, 20f, $"{label} stands clear of the title's top edge.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StartGame_IsFullyOnScreen()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+
+            var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.GetComponentInChildren<TMP_Text>()?.text == "START GAME");
+            var corners = new Vector3[4];
+            ((RectTransform)start.transform).GetWorldCorners(corners);
+            var canvas = start.GetComponentInParent<Canvas>().rootCanvas;
+            var bounds = ((RectTransform)canvas.transform).rect;
+            var scale = canvas.transform.lossyScale.y;
+            Assert.GreaterOrEqual(corners[0].y, 0f, "START GAME's bottom edge is on screen.");
+            Assert.LessOrEqual(corners[1].y, bounds.height * scale + 0.5f, "START GAME's top edge is on screen.");
+        }
+
         private IEnumerator Click(Mouse mouse, RectTransform target)
         {
             Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));

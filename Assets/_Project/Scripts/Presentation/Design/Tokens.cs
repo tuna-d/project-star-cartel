@@ -1,0 +1,142 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// The Holo Arcade design tokens: the one set of colours, spacing, type sizes, radii, glow strengths and motion timings the
+    /// menu screens (and the components in <see cref="UiStyle"/>) draw with. Colours come from <see cref="CardPalette"/>
+    /// (CLAUDE.md and docs/rules.md); the screens ask here for them so a look changes in one place.
+    /// </summary>
+    public static class Tokens
+    {
+        /// <summary>The colours of the interface; the state tints are worked out from a component's own colour.</summary>
+        public static class Colors
+        {
+            public static readonly Color Background = CardPalette.Background;
+            public static readonly Color Surface = CardPalette.Surface;
+            public static readonly Color SurfaceRaised = CardPalette.SurfaceRaised;
+            public static readonly Color Accent = CardPalette.Accent;
+            public static readonly Color Text = CardPalette.Text;
+            public static readonly Color TextMuted = CardPalette.TextMuted;
+            public static readonly Color Danger = CardPalette.Attack;
+
+            /// <summary>The dimmed layer under a menu panel.</summary>
+            public static readonly Color Overlay = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
+
+            /// <summary>The highlight of selected text in a field.</summary>
+            public static readonly Color Selection = CardPalette.WithAlpha(CardPalette.Accent, 0.35f);
+
+            /// <summary>The share of white a hovered component's colour is mixed with.</summary>
+            public const float HoverLighten = 0.15f;
+
+            /// <summary>The share of black a pressed component's colour is mixed with.</summary>
+            public const float PressDarken = 0.25f;
+
+            /// <summary>The share of the background a disabled component's colour is mixed with.</summary>
+            public const float DisabledFade = 0.6f;
+
+            /// <summary>Opacity of a disabled label.</summary>
+            public const float DisabledLabelAlpha = 0.5f;
+
+            public static Color Hovered(Color colour) => Color.Lerp(colour, Color.white, HoverLighten);
+
+            public static Color Pressed(Color colour) => Color.Lerp(colour, Color.black, PressDarken);
+
+            public static Color Disabled(Color colour) => Color.Lerp(colour, Background, DisabledFade);
+
+            public static Color DisabledLabel(Color colour) => CardPalette.WithAlpha(Color.Lerp(colour, TextMuted, 0.5f), DisabledLabelAlpha);
+        }
+
+        /// <summary>The spacing scale, in canvas pixels.</summary>
+        public static class Space
+        {
+            public const float Xs = 4f;
+            public const float S = 8f;
+            public const float M = 12f;
+            public const float L = 16f;
+            public const float Xl = 24f;
+            public const float Xxl = 32f;
+            public const float Xxxl = 40f;
+        }
+
+        /// <summary>The type scale, in canvas pixels.</summary>
+        public static class Type
+        {
+            public const float Caption = 18f;
+            public const float Label = 22f;
+            public const float Body = 24f;
+            public const float Lead = 28f;
+            public const float Subheading = 32f;
+            public const float Heading = 40f;
+            public const float Display = 88f;
+        }
+
+        /// <summary>The sizes of controls and rows, in canvas pixels.</summary>
+        public static class Size
+        {
+            /// <summary>The height of a row of controls (a toggle, a slider, a row of choices).</summary>
+            public const float Row = 56f;
+
+            /// <summary>The height of a large button.</summary>
+            public const float BigButton = 64f;
+
+            /// <summary>The side of a toggle's box.</summary>
+            public const float CheckBox = 36f;
+
+            /// <summary>The thickness of a slider's track.</summary>
+            public const float SliderTrack = 12f;
+
+            /// <summary>The side of a slider's handle.</summary>
+            public const float SliderHandle = 32f;
+        }
+
+        /// <summary>Corner radii of the rounded sprite: its slice scales by 1 / the multiplier, so a larger multiplier is a tighter corner.</summary>
+        public static class Radius
+        {
+            public const float Panel = 1f;
+            public const float Control = 1.5f;
+        }
+
+        /// <summary>Glow strengths: the opacity of the outline around a component and how far it reaches.</summary>
+        public static class Glow
+        {
+            public const float Rest = 0f;
+            public const float Hover = 0.55f;
+            public const float Pressed = 0.25f;
+            public const float Distance = 3f;
+        }
+
+        /// <summary>The arcade press: a button sinks by <see cref="PressDepth"/> in <see cref="PressDuration"/> and springs back in <see cref="ReleaseDuration"/>.</summary>
+        public static class Motion
+        {
+            public const float PressDepth = 5f;
+            public const float PressDuration = 0.06f;
+            public const float ReleaseDuration = 0.14f;
+            public const float FadeDuration = 0.1f;
+
+            /// <summary>Half a scene change: the screen fades to the background colour in this time, and the next scene fades in over the same.</summary>
+            public const float SceneFadeDuration = 0.25f;
+
+            /// <summary>A panel (Settings, How to Play, Pause) opens: it fades in while growing from <see cref="PanelScaleFrom"/> to full size.</summary>
+            public const float PanelOpenDuration = 0.16f;
+
+            /// <summary>A panel closes: it fades out while shrinking back to <see cref="PanelScaleFrom"/>.</summary>
+            public const float PanelCloseDuration = 0.12f;
+
+            public const float PanelScaleFrom = 0.96f;
+        }
+
+        /// <summary>The colour states of a selectable made of one coloured graphic (a toggle's box, a slider's handle).</summary>
+        public static ColorBlock Tint(Color colour) => new ColorBlock
+        {
+            normalColor = colour,
+            highlightedColor = Colors.Hovered(colour),
+            pressedColor = Colors.Pressed(colour),
+            selectedColor = colour,
+            disabledColor = Colors.Disabled(colour),
+            colorMultiplier = 1f,
+            fadeDuration = Motion.FadeDuration,
+        };
+    }
+}

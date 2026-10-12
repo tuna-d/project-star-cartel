@@ -67,7 +67,7 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
     /// Player's name, which the main menu prefills and remembers when a game starts, Auto end turn, AI speed, and the
-    /// display mode and resolution, which the game applies to the window.
+    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, and Reduce Motion.
     /// </summary>
     public sealed class Settings
     {
@@ -76,6 +76,12 @@ namespace StarCartel.Interaction
         private const string AISpeedKey = "AISpeed";
         private const string DisplayModeKey = "DisplayMode";
         private const string ResolutionKey = "Resolution";
+        private const string MusicVolumeKey = "MusicVolume";
+        private const string SoundVolumeKey = "SoundVolume";
+        private const string ReduceMotionKey = "ReduceMotion";
+
+        private int _musicVolume = 60;
+        private int _soundVolume = 80;
 
         /// <summary>
         /// The name the first Human Player seat is prefilled with; blank by default, which leaves the seat its default
@@ -104,6 +110,34 @@ namespace StarCartel.Interaction
         /// <summary>The resolution the game runs at; none by default, which keeps the one the game starts at.</summary>
         public DisplayResolution? Resolution { get; set; }
 
+        /// <summary>How loud the music plays, as a whole percentage from 0 (silent) to 100; 60 by default. Values outside the range stop at its ends.</summary>
+        public int MusicVolume
+        {
+            get => _musicVolume;
+            set => _musicVolume = Clamp(value);
+        }
+
+        /// <summary>How loud sound effects play, as a whole percentage from 0 (silent) to 100; 80 by default. Values outside the range stop at its ends.</summary>
+        public int SoundVolume
+        {
+            get => _soundVolume;
+            set => _soundVolume = Clamp(value);
+        }
+
+        /// <summary>
+        /// Keep the screen calm: cards stop swaying and drifting, and <see cref="Feedback"/> leaves out shakes, flashes and
+        /// bursts, while card flights stay; off by default.
+        /// </summary>
+        public bool ReduceMotion { get; set; }
+
+        /// <summary><see cref="MusicVolume"/> as a gain from 0 (silent) to 1.</summary>
+        public float MusicLevel => _musicVolume / 100f;
+
+        /// <summary><see cref="SoundVolume"/> as a gain from 0 (silent) to 1.</summary>
+        public float SoundLevel => _soundVolume / 100f;
+
+        private static int Clamp(int percent) => percent < 0 ? 0 : percent > 100 ? 100 : percent;
+
         /// <summary>The settings in <paramref name="store"/>, with the defaults for any it lacks.</summary>
         public static Settings Load(ISettingsStore store)
         {
@@ -115,6 +149,9 @@ namespace StarCartel.Interaction
             if (store.TryGet(DisplayModeKey, out var displayMode) && Enum.TryParse(displayMode, out DisplayMode mode) && Enum.IsDefined(typeof(DisplayMode), mode))
                 settings.DisplayMode = mode;
             if (store.TryGet(ResolutionKey, out var resolution)) settings.Resolution = DisplayResolution.Parse(resolution);
+            if (store.TryGet(MusicVolumeKey, out var music) && int.TryParse(music, out var musicVolume)) settings.MusicVolume = musicVolume;
+            if (store.TryGet(SoundVolumeKey, out var sound) && int.TryParse(sound, out var soundVolume)) settings.SoundVolume = soundVolume;
+            if (store.TryGet(ReduceMotionKey, out var reduceMotion) && bool.TryParse(reduceMotion, out var reduced)) settings.ReduceMotion = reduced;
             return settings;
         }
 
@@ -126,6 +163,9 @@ namespace StarCartel.Interaction
             store.Set(AISpeedKey, AISpeed.ToString());
             store.Set(DisplayModeKey, DisplayMode.ToString());
             store.Set(ResolutionKey, Resolution?.Store() ?? "");
+            store.Set(MusicVolumeKey, MusicVolume.ToString());
+            store.Set(SoundVolumeKey, SoundVolume.ToString());
+            store.Set(ReduceMotionKey, ReduceMotion.ToString());
             store.Save();
         }
 

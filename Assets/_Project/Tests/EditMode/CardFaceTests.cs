@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using StarCartel.EditorTools;
 using UnityEditor;
@@ -15,6 +16,25 @@ namespace StarCartel.Tests
     /// <summary><see cref="CardFace"/>: how each card family is laid out and coloured, from its default colours.</summary>
     public class CardFaceTests
     {
+        [Test]
+        public void StoredCardRulesRenderCutGemsAndKeepTheirEditedWords()
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            var visual = ScriptableObject.CreateInstance<CardVisual>();
+            try
+            {
+                visual.Initialise(Bounty.Id);
+                visual.Edit("Wanted", "Someone pays 5 Cr.", "Choose anyone. They pay 5 Cr.");
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                card.Show(Bounty, visual);
+                Assert.AreEqual("Choose anyone. They pay 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.",
+                    card.transform.Find("Face/Body/Rule").GetComponent<TMP_Text>().text);
+                Assert.AreEqual("Choose anyone. They pay 5 Cr.", visual.FullRuleText);
+            }
+            finally { Object.DestroyImmediate(canvas); Object.DestroyImmediate(visual); }
+        }
+
         private static string Hex(Color colour) => "#" + ColorUtility.ToHtmlStringRGB(colour);
 
         private static CardFace Face(CardDefinition definition, CardPlacement placement = default) =>
@@ -87,7 +107,7 @@ namespace StarCartel.Tests
                 card.Show(PhoenixOrion, null);
                 Assert.AreEqual(neutral, card.GetComponent<Image>().color, "Hand, hand zoom and discard use no placement.");
                 CollectionAssert.AreEqual(new[] { "#B5E61D", "#F1F4FA" },
-                    card.transform.Find("Face/Bands").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
+                    card.transform.Find("Face/NamePlate").GetComponentsInChildren<Image>().Select(i => Hex(i.color)));
             }
             finally { Object.DestroyImmediate(canvas); }
         }
@@ -215,7 +235,7 @@ namespace StarCartel.Tests
         [TestCase(false, 0.5f)]
         [TestCase(false, 0.3f)]
         [TestCase(true, 1f)]
-        public void CrystalCards_ShowTheirValueInsideTheCrystal_AndRestoreOtherCardLayouts(bool zoomed, float scale)
+        public void MoneyCards_ShowTheirValueOnACrystalChipWithTheCutGem_AndRestoreOtherCardLayouts(bool zoomed, float scale)
         {
             var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             try
@@ -227,32 +247,99 @@ namespace StarCartel.Tests
                 foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
                 {
                     card.Show(definition, library.Find(definition.Id));
-                    var emblem = card.transform.Find("Face/CrystalEmblem");
-                    Assert.IsNotNull(emblem, "Crystal emblem exists in both generated prefabs");
+                    var emblem = card.transform.Find("Face/Chip/CrystalEmblem");
+                    Assert.IsNotNull(emblem, "The Cut Gem sits in the chip in both generated prefabs");
                     Assert.IsTrue(emblem.gameObject.activeSelf);
                     var image = emblem.GetComponent<Image>();
-                    Assert.AreEqual("FacetedCrystal", image.sprite.name);
-                    Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), image.color);
-                    var value = emblem.GetComponentInChildren<TMP_Text>();
-                    Assert.AreEqual(definition.CashValue.ToString(), value.text);
-                    Assert.AreEqual(image.color, value.color);
+                    Assert.AreEqual("CutGem", image.sprite.name, "the brilliant-cut Cut Gem");
+                    var colour = CardPalette.ValueColour(definition.CashValue);
+                    Assert.AreEqual(Color.Lerp(colour, Color.white, 0.4f), image.color);
+                    var value = card.transform.Find("Face/Chip/Value").GetComponent<TMP_Text>();
+                    Assert.AreEqual(definition.CashValue.ToString(), value.text, "the Cut Gem is the emblem under the value, not a second one in the text");
+                    var cornerTexts = card.GetComponentsInChildren<TMP_Text>().Where(text => text.name.StartsWith("Corner")).ToArray();
+                    Assert.AreEqual(2, cornerTexts.Length, "top-left and bottom-right");
+                    foreach (var corner in cornerTexts)
+                    {
+                        Assert.AreEqual(0f, corner.transform.localEulerAngles.z, "upright, not turned over");
+                        Assert.AreEqual(Crystals.Format(definition.CashValue), corner.text);
+                        corner.ForceMeshUpdate(true, true);
+                        Assert.AreEqual(TMP_TextElementType.Sprite, corner.textInfo.characterInfo[corner.textInfo.characterCount - 1].elementType);
+                    }
+                    Assert.AreEqual(Color.white, value.color, "the value is white");
+                    var chip = card.transform.Find("Face/Chip");
+                    Assert.AreEqual(colour, chip.Find("Ring").GetComponent<Image>().color, "the ring is the value colour");
+                    Assert.AreEqual(CardPalette.Text, chip.Find("Notches").GetComponent<Image>().color, "with light segments");
+                    Assert.AreEqual(Color.Lerp(colour, CardPalette.Background, 0.35f), chip.Find("Disc").GetComponent<Image>().color, "the disc is the darkened value colour");
+                    Assert.AreEqual(Color.Lerp(colour, Color.white, 0.4f), chip.Find("Rim").GetComponent<Image>().color, "with a light inner rim");
+                    Assert.Less(chip.Find("Glow").GetComponent<Image>().color.a, 0.5f, "at most a subtle glow");
+                    Assert.AreEqual(colour, card.transform.Find("Face/ChipSheen").GetComponent<Image>().color, "the face's sheen");
+                    Assert.AreEqual(colour, card.GetComponent<Image>().color, "the border is the value colour");
                     StringAssert.StartsWith("Orbitron", value.font.name);
-                    Assert.Less(((RectTransform)value.transform).anchoredPosition.y, 0f, "Below the girdle");
-                    Assert.AreEqual("CRYSTAL", card.transform.Find("Face/CrystalHeading").GetComponent<TMP_Text>().text);
-                    Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
+                    Assert.IsFalse(card.transform.Find("CashBadge").gameObject.activeSelf, "the corner values replace the badge");
                     Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Body").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Category").gameObject.activeSelf);
                 }
 
                 card.Show(Andromeda, library.Find(Andromeda.Id));
-                Assert.IsFalse(card.transform.Find("Face/CrystalEmblem").gameObject.activeSelf);
-                Assert.IsFalse(card.transform.Find("Face/CrystalHeading").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/Chip").gameObject.activeSelf);
+                Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
+                var badgeText = card.transform.Find("CashBadge/Value").GetComponent<TMP_Text>();
+                var badgeColour = CardPalette.ValueColour(Andromeda.CashValue);
+                Assert.AreEqual(Crystals.FormatGemFirst(Andromeda.CashValue, ColorUtility.ToHtmlStringRGB(badgeColour)), badgeText.text, "the gem, then the value");
+                Assert.AreEqual(CardPalette.Text, badgeText.color, "the value is in light text");
+                Assert.AreEqual(badgeColour, card.transform.Find("CashBadge/Border").GetComponent<Image>().color);
+                Assert.AreEqual(0.72f, card.transform.Find("CashBadge/Fill").GetComponent<Image>().color.a, 0.001f, "dark translucent glass");
                 Assert.IsTrue(card.transform.Find("Face/Name").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("Face/Body").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("Face/Category").gameObject.activeSelf);
             }
             finally { Object.DestroyImmediate(canvas); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CrystalChip_KeepsItsValuesApart_AndInsideTheFrameLine(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                var money = CardVisualDefaults.DistinctDefinitions().First(d => d.Kind == CardKind.Money);
+                card.Show(money, null);
+                var face = (RectTransform)card.transform.Find("Face");
+                var faceRect = new Rect(0f, 0f, face.rect.width, face.rect.height);
+                var value = LocalRect(face, (RectTransform)card.transform.Find("Face/Chip/Value"));
+                var emblem = LocalRect(face, (RectTransform)card.transform.Find("Face/Chip/CrystalEmblem"));
+                Assert.IsFalse(value.Overlaps(emblem), "the value and the Cut Gem do not overlap");
+
+                // The frame line lies a few table-size pixels in from the face edge; the face is 192 wide at table size.
+                var pixel = faceRect.width / 192f;
+                var inner = (ChipFrameMesh.Inset + ChipFrameMesh.Line) * pixel;
+                var corners = card.GetComponentsInChildren<TMP_Text>().Where(t => t.name.StartsWith("Corner")).ToArray();
+                Assert.AreEqual(2, corners.Length);
+                foreach (var corner in corners)
+                {
+                    var rect = LocalRect(face, (RectTransform)corner.transform);
+                    Assert.Greater(rect.xMin, inner + 2f * pixel, corner.name);
+                    Assert.Less(rect.xMax, faceRect.xMax - inner - 2f * pixel, corner.name);
+                    Assert.Greater(rect.yMin, inner + 2f * pixel, corner.name);
+                    Assert.Less(rect.yMax, faceRect.yMax - inner - 2f * pixel, corner.name);
+                }
+            }
+            finally { Object.DestroyImmediate(canvas); }
+        }
+
+        /// <summary>The rectangle of <paramref name="rect"/> in <paramref name="space"/>'s coordinates, from its bottom-left corner.</summary>
+        private static Rect LocalRect(RectTransform space, RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var xs = corners.Select(c => space.InverseTransformPoint(c).x).ToArray();
+            var ys = corners.Select(c => space.InverseTransformPoint(c).y).ToArray();
+            var origin = space.rect.min;
+            return Rect.MinMaxRect(xs.Min() - origin.x, ys.Min() - origin.y, xs.Max() - origin.x, ys.Max() - origin.y);
         }
 
         [Test]
@@ -341,7 +428,7 @@ namespace StarCartel.Tests
                 var card = Object.Instantiate(prefab, canvas.transform);
                 card.transform.localScale = Vector3.one * scale;
                 card.Show(Rogue, null, CardPlacement.WildcardIn(StarSystemId.Cygnus));
-                var bands = (RectTransform)card.transform.Find("Face/Bands");
+                var bands = (RectTransform)card.transform.Find("Face/NamePlate");
                 LayoutRebuilder.ForceRebuildLayoutImmediate(bands);
                 var solid = bands.GetComponentInChildren<Image>();
                 var rainbow = bands.GetComponentInChildren<RainbowBand>();
@@ -359,7 +446,7 @@ namespace StarCartel.Tests
                 }, mesh.colors32.Select(c => Hex(c)).Distinct());
                 Assert.That(mesh.bounds.size.x, Is.EqualTo(rainbow.rectTransform.rect.width).Within(0.01f));
 
-                foreach (var placement in new[] { CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus), default })
+                foreach (var placement in new[] { CardPlacement.Unassigned, CardPlacement.CapturedIn(StarSystemId.Cygnus) })
                 {
                     card.Show(Rogue, null, placement);
                     Assert.IsEmpty(bands.GetComponentsInChildren<RainbowBand>());

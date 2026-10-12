@@ -157,8 +157,10 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(GameEnding.DeckExhaustion, screen.WinnerScreen.Ending);
             CollectionAssert.AreEqual(new[] { P1 }, screen.WinnerScreen.Winners);
+            CollectionAssert.AreEqual(new[] { P0, P1 }, screen.WinnerScreen.Summary.Select(r => r.Player));
+            CollectionAssert.AreEqual(new[] { false, true }, screen.WinnerScreen.Summary.Select(r => r.IsWinner));
             Assert.AreEqual("Grace wins!", screen.WinnerScreen.Title);
-            Assert.AreEqual("The cards ran out: 1 Complete System and 15 Cr in the Vault", screen.WinnerScreen.Note);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 15<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault", screen.WinnerScreen.Note);
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, screen.WinnerScreen.CompleteSystems[P1].Select(g => g.System));
             Assert.AreEqual("Grace wins!", screen.Prompt);
         }
@@ -175,8 +177,12 @@ namespace StarCartel.Tests
             var winner = HotSeatSession.Start(game, Names).Screen.WinnerScreen;
 
             CollectionAssert.AreEqual(new[] { P0, P1 }, winner.Winners);
+            CollectionAssert.AreEqual(new[] { P0, P1 }, winner.Summary.Select(r => r.Player));
+            CollectionAssert.AreEqual(new[] { true, true }, winner.Summary.Select(r => r.IsWinner));
+            CollectionAssert.AreEqual(new[] { 3, 2 }, winner.Summary.Select(r => r.TurnsPlayed));
+            CollectionAssert.AreEqual(new[] { 0, 0 }, winner.Summary.Select(r => r.CrystalsCollected));
             Assert.AreEqual("Ada and Grace tie!", winner.Title);
-            Assert.AreEqual("The cards ran out: 1 Complete System and 9 Cr in the Vault each", winner.Note);
+            Assert.AreEqual("The cards ran out: 1 Complete System and 9<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault each", winner.Note);
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra }, winner.CompleteSystems[P0].Select(g => g.System));
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, winner.CompleteSystems[P1].Select(g => g.System));
         }

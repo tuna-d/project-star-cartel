@@ -85,7 +85,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Steal a Planet", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Steal a Planet", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -380,11 +380,11 @@ namespace StarCartel.Tests
         {
             var withPlanet = Ready(new[] { Phoenix }, new[] { Orion }, Nothing, PlanetSwap);
             withPlanet.SelectCard(IdOf(withPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Swap Planets", "Put in Vault (3 Cr)" }, withPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Swap Planets", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withPlanet.Screen.PlayOptions.Select(o => o.Label));
 
             var withoutPlanet = Ready(Nothing, new[] { Orion }, Nothing, PlanetSwap);
             withoutPlanet.SelectCard(IdOf(withoutPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3 Cr)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -399,7 +399,9 @@ namespace StarCartel.Tests
 
             session.ClickCard(OnTable(session, P2, Lyra).InstanceId);
 
-            // P0's Draco is complete, so only the Phoenix Planet can be given; with one choice the swap goes to confirming.
+            // P0's Draco is complete but may be given too, so the Planet to give is a choice among all three.
+            CollectionAssert.IsSupersetOf(session.Screen.HighlightedCards, TableCards(session, P0).Select(c => c.InstanceId));
+            session.ClickCard(IdOn(session, P0, Phoenix));
             Assert.AreEqual("Swap your Phoenix Planet for Player 3's Lyra Planet", session.Screen.Confirmation);
         }
 
@@ -536,7 +538,7 @@ namespace StarCartel.Tests
             var session = Ready(Nothing, new[] { Draco, Draco, SpaceStation }, new[] { Lyra, Lyra, Orion }, SystemInvasion);
 
             session.SelectCard(IdOf(session, SystemInvasion));
-            CollectionAssert.AreEqual(new[] { "Invade a Complete System", "Put in Vault (5 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Invade a Complete System", "Put in Vault (5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
             session.ChoosePlay(0);
 
             var screen = session.Screen;
@@ -617,7 +619,7 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpaceStation));
 
-            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -626,13 +628,13 @@ namespace StarCartel.Tests
             // Lyra is complete but has no Space Station for an Orbital Colony; Phoenix takes no add-ons.
             var session = Ready(new[] { Lyra, Lyra, Phoenix }, Nothing, Nothing, OrbitalColony, Phoenix, SpaceStation);
             session.SelectCard(IdOf(session, OrbitalColony));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (4 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
 
             session.Cancel();
             Play(session, Phoenix, "Place in Phoenix");
             session.PlaybackFinished();
             session.SelectCard(IdOf(session, SpaceStation));
-            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3 Cr)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place on Lyra", "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
         }
 
         [Test]
@@ -671,7 +673,7 @@ namespace StarCartel.Tests
         [Test]
         public void GivingADualPlanetInAPlanetSwap_PassesTheScreenToNobody()
         {
-            // Two Human Players at one screen; P1 holds no Raise Shields, so they are never asked about the swap.
+            // Two Human Players at one screen; P1 holds no Raise Shields but is asked about the swap all the same.
             var game = GameWhere(new[] { PhoenixOrion, PlanetSwap }, new[] { Orion });
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, PhoenixOrion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -683,8 +685,14 @@ namespace StarCartel.Tests
             Assert.IsNotNull(session.Screen.Confirmation);
 
             session.Confirm();
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            session.AcceptAction();
+            session.ConfirmHandoff();
             session.PlaybackFinished();
 
+            // Giving the Dual Planet asks nobody anything, so the screen goes straight back to Player 1.
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);
             Assert.AreEqual(P0, screen.Viewer);

@@ -299,6 +299,76 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator PausingDuringTheDeal_FreezesCardFlights_AndResumingContinuesThem()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            Assert.IsTrue(playback.IsPlaying);
+            yield return Tap(_keyboard.pKey);
+            var flights = playback.transform.Find("Flights").GetComponentsInChildren<CardView>()
+                .Where(card => card.isActiveAndEnabled).Select(card => card.transform).ToArray();
+            Assert.IsNotEmpty(flights, "Pause catches the initial deal in flight.");
+            var positions = flights.Select(card => card.position).ToArray();
+            var scales = flights.Select(card => card.localScale).ToArray();
+            var alphas = flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(playback.IsPlaying);
+            CollectionAssert.AreEqual(positions, flights.Select(card => card.position).ToArray());
+            CollectionAssert.AreEqual(scales, flights.Select(card => card.localScale).ToArray());
+            CollectionAssert.AreEqual(alphas, flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray());
+            yield return Tap(_keyboard.pKey);
+            yield return FinishPlayback();
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>(), "Every flight is removed after landing.");
+        }
+
+        [UnityTest]
+        public IEnumerator SpeedingUpDuringTheDeal_CompletesTheSamePlaybackSooner()
+        {
+            var durations = new float[2];
+            for (var run = 0; run < durations.Length; run++)
+            {
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return Open(GameLaunch.GameScene);
+                var playback = Object.FindFirstObjectByType<EventPlayer>();
+                Assert.IsTrue(playback.IsPlaying);
+                var started = Time.realtimeSinceStartup;
+                yield return new WaitForSecondsRealtime(0.1f);
+                if (run == 1) playback.SetSpeed(PlaybackSpeed.Fast);
+                while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f) yield return null;
+                Assert.IsFalse(playback.IsPlaying, "The deal completes without being skipped.");
+                durations[run] = Time.realtimeSinceStartup - started;
+                Assert.AreEqual(7, Object.FindFirstObjectByType<ScreenRenderer>()
+                    .HandOf(new StarCartel.GameCore.PlayerId(0)).GetComponentsInChildren<CardView>().Length);
+            }
+            Assert.Less(durations[1], durations[0] * 0.6f, "Fast changes the running animation and subsequent events.");
+        }
+
+        [UnityTest]
+        public IEnumerator SkippingDuringTheDeal_RevealsTheHand_AndLeavesNoMotionRunning()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            Assert.IsTrue(playback.IsPlaying);
+            playback.SetSpeed(PlaybackSpeed.Fast);
+            yield return null;
+            playback.SetSpeed(PlaybackSpeed.Skip);
+            yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var hand = renderer.HandOf(new StarCartel.GameCore.PlayerId(0));
+            var cards = hand.GetComponentsInChildren<CardView>();
+            Assert.AreEqual(7, cards.Length, "The Starting Player has the five dealt cards and two drawn cards.");
+            Assert.IsTrue(cards.All(card => card.GetComponent<CanvasGroup>() == null
+                || card.GetComponent<CanvasGroup>().alpha == 1f));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
+            Assert.AreEqual(Vector3.one, renderer.TurnText.localScale);
+        }
+
+        [UnityTest]
         public IEnumerator ThePauseButton_OpensTheMenu_AndMainMenuAsksForConfirmation()
         {
             yield return Open(GameLaunch.GameScene);
@@ -455,6 +525,111 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("QUIT"));
             yield return Click("SETTINGS");
             Assert.IsTrue(Shows("DISPLAY") && Shows("RESOLUTION"));
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeSliders_StayInsideTheirRows_InMainMenuAndPauseSettings()
+        {
+            var music = GameLaunch.Settings.MusicVolume;
+            var sound = GameLaunch.Settings.SoundVolume;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+                    var sliders = Object.FindObjectsByType<Slider>(FindObjectsSortMode.None)
+                        .Where(slider => slider.isActiveAndEnabled).ToArray();
+                    Assert.AreEqual(2, sliders.Length, "Music and Sound each have a volume slider.");
+                    foreach (var slider in sliders)
+                    {
+                        foreach (var percent in new[] { 0, 25, 50, 75, 100 })
+                        {
+                            slider.value = percent;
+                            Canvas.ForceUpdateCanvases();
+                            var row = (RectTransform)slider.transform;
+                            AssertInside(row, slider.fillRect);
+                            AssertInside(row, slider.handleRect);
+                            AssertInside(row, (RectTransform)slider.transform.Find("Track"));
+                            Assert.AreEqual(Tokens.Size.SliderHandle, slider.handleRect.rect.width, 0.01f);
+                            Assert.AreEqual(Tokens.Size.SliderHandle, slider.handleRect.rect.height, 0.01f);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.MusicVolume = music;
+                GameLaunch.Settings.SoundVolume = sound;
+                GameLaunch.SaveSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeSliders_FollowDragging_AndShowReadablePercentages_InBothMenus()
+        {
+            var music = GameLaunch.Settings.MusicVolume;
+            var sound = GameLaunch.Settings.SoundVolume;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+                    var sliders = Object.FindObjectsByType<Slider>(FindObjectsSortMode.None)
+                        .Where(slider => slider.isActiveAndEnabled).ToArray();
+                    Assert.AreEqual(2, sliders.Length);
+                    foreach (var slider in sliders)
+                    {
+                        var row = (RectTransform)slider.transform;
+                        var shown = row.parent.GetComponentsInChildren<TMP_Text>()
+                            .Single(label => label.name == "Value" && Mathf.Abs(label.rectTransform.position.y - row.position.y) < 0.01f);
+                        foreach (var percent in new[] { 100, 0, 50 })
+                        {
+                            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null,
+                                slider.handleRect.TransformPoint(slider.handleRect.rect.center)));
+                            yield return null;
+                            Press(_mouse.leftButton);
+                            yield return null;
+                            var inset = slider.handleRect.rect.width / 2f;
+                            var target = RectTransformUtility.WorldToScreenPoint(null, row.TransformPoint(
+                                new Vector3(Mathf.Lerp(row.rect.xMin + inset, row.rect.xMax - inset, percent / 100f), row.rect.center.y)));
+                            Set(_mouse.position, target);
+                            yield return null;
+                            yield return null;
+                            Assert.AreEqual(percent, slider.value, "Dragging changes the volume.");
+                            var handle = RectTransformUtility.WorldToScreenPoint(null,
+                                slider.handleRect.TransformPoint(slider.handleRect.rect.center));
+                            Assert.Less(Vector2.Distance(target, handle), 1f, "The handle follows the pointer.");
+                            Assert.AreEqual(percent + "%", shown.text);
+                            shown.ForceMeshUpdate();
+                            Assert.IsFalse(shown.isTextOverflowing, "The percentage fits beside the slider.");
+                            AssertInside(row, slider.handleRect);
+                            Release(_mouse.leftButton);
+                            yield return null;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.MusicVolume = music;
+                GameLaunch.Settings.SoundVolume = sound;
+                GameLaunch.SaveSettings();
+            }
+        }
+        private static void AssertInside(RectTransform row, RectTransform graphic)
+        {
+            var corners = new Vector3[4];
+            graphic.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                var local = row.InverseTransformPoint(corner);
+                Assert.That(local.x, Is.InRange(row.rect.xMin - 0.01f, row.rect.xMax + 0.01f), graphic.name + " stays horizontally inside its row.");
+                Assert.That(local.y, Is.InRange(row.rect.yMin - 0.01f, row.rect.yMax + 0.01f), graphic.name + " stays vertically inside its row.");
+            }
         }
 
         private IEnumerator Open(string scene)

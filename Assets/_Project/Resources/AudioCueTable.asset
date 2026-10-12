@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d681a581e8f58d046a4e8e037d96f035, type: 3}
+  m_Name: AudioCueTable
+  m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.AudioCueTable
+  sounds:
+  - Cue: 0
+    Clip: {fileID: 8300000, guid: dc657f1aee894eb4d9efd062aa988df1, type: 3}
+  - Cue: 1
+    Clip: {fileID: 8300000, guid: cbc3ae22cc631f443a93b181fdd4a8fd, type: 3}
+  - Cue: 2
+    Clip: {fileID: 8300000, guid: bb18b8fc4017a094c9ac0906cfdac21d, type: 3}
+  - Cue: 3
+    Clip: {fileID: 8300000, guid: 373c4d654b13de24d855d952442b450c, type: 3}
+  - Cue: 4
+    Clip: {fileID: 8300000, guid: 75a16395c8d1d5c479875b7237349197, type: 3}
+  - Cue: 5
+    Clip: {fileID: 8300000, guid: 15438d44cb7b2ce46bdb4e754308dadb, type: 3}
+  - Cue: 6
+    Clip: {fileID: 8300000, guid: c02e74f04b57d4b499188e2e16e7a595, type: 3}
+  - Cue: 7
+    Clip: {fileID: 8300000, guid: a01e2500a8c93064180418877bf9252d, type: 3}
+  - Cue: 8
+    Clip: {fileID: 8300000, guid: d99ec1b07bd7b4640ab18b967ad73808, type: 3}
+  - Cue: 9
+    Clip: {fileID: 8300000, guid: 35540043e4c83164bb743be5d01cf445, type: 3}
+  - Cue: 10
+    Clip: {fileID: 8300000, guid: 970319ddd0d1e274ba2d4b7a7d28cc4a, type: 3}
+  - Cue: 11
+    Clip: {fileID: 8300000, guid: 7d73a585cc73699438d4c108108b9866, type: 3}
+  - Cue: 12
+    Clip: {fileID: 8300000, guid: 69b0a761fba4a3a4ebfe47522a578003, type: 3}
+  - Cue: 13
+    Clip: {fileID: 8300000, guid: 42bfefa0cc434734f8d1048c2f5607f6, type: 3}
+  - Cue: 14
+    Clip: {fileID: 8300000, guid: 2fa14df8c11da264db48a03e6227adaa, type: 3}
+  - Cue: 15
+    Clip: {fileID: 8300000, guid: 4c9f42af379e7b4428c3a695b305e8d8, type: 3}
+  - Cue: 16
+    Clip: {fileID: 8300000, guid: afbb9724dabdfc1478bb8d84484122a3, type: 3}
+  music:
+  - Track: 0
+    Clip: {fileID: 8300000, guid: 967e0a48e2fd68d40b68ff4ebea2ced3, type: 3}
+  - Track: 2
+    Clip: {fileID: 8300000, guid: dbc7eb379bfb6e544bc01c9fb2bd8c97, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: fc5612092862a0e4faf38849b6e03afa, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 5e2f650befbb1384bbb3501fb4715318, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 70b00c4f35c24d840b38295dfebb4d06, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: de8390df181b9024da0aba2aefe98afe, type: 3}
+  - Track: 1
+    Clip: {fileID: 8300000, guid: 352673a76ac66994883aa1c17ff56318, type: 3}

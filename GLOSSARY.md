@@ -103,7 +103,7 @@ An action that steals one Planet from an opponent's Star System that is not comp
 _Avoid_: Sly Deal, Satellite Espionage
 
 **Planet Swap**:
-An action that trades one of your Planets for an opponent's Planet, both from Star Systems that are not complete.
+An action that trades one of your Planets for an opponent's Planet. The opponent's must come from a Star System that is not complete; yours may come from a Complete System, breaking it, unless that system carries an add-on.
 _Avoid_: Forced Deal
 
 **Bounty**:
@@ -137,7 +137,7 @@ The result of a Deck Exhaustion in which several players share the most Complete
 _Avoid_: Draw (that is drawing cards), stalemate
 
 **Game Summary**:
-The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
+The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion; a Planet Swap counts only for the player who played it, and a System Invasion counts every Planet of the taken Complete System, Rogue Planets included) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
 _Avoid_: Stats, scoreboard, match report
 
 ## Hidden information
@@ -197,7 +197,7 @@ A per-game choice made when the game is set up: Off (the default), 60, 90 or 120
 _Avoid_: Clock, time limit, chess clock
 
 **Shields Window**:
-The few seconds a Human Player holding Raise Shields gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. A Human Player without Raise Shields is never asked.
+The few seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the option is there but cannot be taken.
 _Avoid_: Accept prompt, shield question, reaction window
 
 **Pause menu**:

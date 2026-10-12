@@ -25,3 +25,5 @@ MonoBehaviour:
     other Star System, using a play.
   icon: {fileID: 0}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: b84a68f9cc00bff4bba11489933041fe, type: 3}
+  secondIllustration: {fileID: 0}

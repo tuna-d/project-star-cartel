@@ -52,7 +52,7 @@ namespace StarCartel.Tests
             Assert.IsFalse(screen.CanConfirm);
             Assert.IsFalse(screen.CanCancel);
             Assert.IsFalse(screen.CanEndTurn);
-            Assert.AreEqual("Pay Player 1 5 Cr (0 Cr chosen)", screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", screen.PanelText);
         }
 
         [Test]
@@ -75,10 +75,10 @@ namespace StarCartel.Tests
 
             session.ClickCard(money);
             CollectionAssert.AreEqual(new[] { money }, session.Screen.ChosenCards);
-            Assert.AreEqual("Pay Player 1 5 Cr (3 Cr chosen)", session.Screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", session.Screen.PanelText);
 
             session.ClickCard(OnTable(session, Draco));
-            Assert.AreEqual("Pay Player 1 5 Cr (7 Cr chosen)", session.Screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (7<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", session.Screen.PanelText);
 
             session.ClickCard(money);
             CollectionAssert.AreEqual(new[] { OnTable(session, Draco) }, session.Screen.ChosenCards);
@@ -108,7 +108,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             var session = HotSeatSession.Start(game, openHands: true);
-            Assert.AreEqual("Pay Player 1 5 Cr: you only have 3 Cr, pay all of it (0 Cr chosen)", session.Screen.PanelText);
+            Assert.AreEqual("Pay Player 1 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>: you only have 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>, pay all of it (0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> chosen)", session.Screen.PanelText);
 
             session.ToggleCard(InVault(session, Money2));
             Assert.IsFalse(session.Screen.CanConfirm);
@@ -150,18 +150,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APayerWithNothingPayable_IsNotAsked_AndTheTurnCarriesOn()
+        public void APayerWithNothingPayable_IsOnlyAskedToLetItThrough_AndTheTurnCarriesOn()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Bounty, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
 
             session.Confirm();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            session.AcceptAction();
 
             var screen = session.Screen;
-            Assert.AreEqual(P0, screen.Viewer);
-            Assert.AreEqual(DecisionPanel.None, screen.Panel);
             Assert.IsEmpty(screen.EventsToPlay.OfType<PaymentMade>().Single().Cards);
+            session.PlaybackFinished();
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
             session.PlaybackFinished();
             Assert.IsTrue(session.Screen.CanEndTurn);
             Assert.IsNotEmpty(session.Screen.SelectableCards);
@@ -174,7 +179,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
             session.Confirm();
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
@@ -204,7 +209,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
-            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2 Cr"));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
 
             // Player 2 pays with their 3 Cr.
             Assert.AreEqual(P1, session.Screen.Viewer);
@@ -214,7 +219,13 @@ namespace StarCartel.Tests
             session.ClickCard(InVault(session, Money3));
             session.Confirm();
 
-            // Player 3 has nothing to pay with and no Raise Shields, so they are not asked.
+            // Player 3 has nothing to pay with and no Raise Shields, but is asked to let the levy through all the same.
+            Assert.AreEqual(P2, session.Screen.Viewer);
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            session.AcceptAction();
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.ConfirmHandoff();

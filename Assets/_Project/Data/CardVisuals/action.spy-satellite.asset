@@ -24,3 +24,5 @@ MonoBehaviour:
     Or play into your Vault as cash.
   icon: {fileID: 21300000, guid: df5f4bc3c71ef2146a9231435792c248, type: 3}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: ad7b49019437d5e41b31b715ca446a4f, type: 3}
+  secondIllustration: {fileID: 0}

@@ -277,6 +277,88 @@ namespace StarCartel.Tests
             Assert.AreEqual("Ada", settings.PlayerName);
         }
 
+        [Test]
+        public void ByDefault_MusicVolumeIs60AndSoundVolumeIs80()
+        {
+            var settings = new Settings();
+            Assert.AreEqual(60, settings.MusicVolume);
+            Assert.AreEqual(80, settings.SoundVolume);
+
+            var loaded = Settings.Load(new InMemorySettingsStore());
+            Assert.AreEqual(60, loaded.MusicVolume);
+            Assert.AreEqual(80, loaded.SoundVolume);
+        }
+
+        [Test]
+        public void Volumes_LoadBackAsSaved()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { MusicVolume = 25, SoundVolume = 100 }.Save(store);
+
+            var loaded = Settings.Load(store);
+            Assert.AreEqual(25, loaded.MusicVolume);
+            Assert.AreEqual(100, loaded.SoundVolume);
+        }
+
+        [Test]
+        public void Volumes_AreWholePercentagesFromZeroTo100()
+        {
+            var settings = new Settings { MusicVolume = 140, SoundVolume = -5 };
+
+            Assert.AreEqual(100, settings.MusicVolume, "Above 100 stops at 100.");
+            Assert.AreEqual(0, settings.SoundVolume, "Below 0 stops at 0.");
+        }
+
+        [Test]
+        public void AnUnreadableVolume_LoadsAsTheDefault_AndAnOutOfRangeOneIsClamped()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("MusicVolume", "loud");
+            store.Set("SoundVolume", "250");
+
+            var loaded = Settings.Load(store);
+
+            Assert.AreEqual(60, loaded.MusicVolume);
+            Assert.AreEqual(100, loaded.SoundVolume);
+        }
+
+        [Test]
+        public void VolumeLevels_ScaleThePercentageToZeroToOne_AndZeroIsSilent()
+        {
+            var settings = new Settings { MusicVolume = 50, SoundVolume = 0 };
+
+            Assert.AreEqual(0.5f, settings.MusicLevel, 0.0001f);
+            Assert.AreEqual(0f, settings.SoundLevel, "Zero is silent.");
+            Assert.AreEqual(1f, new Settings { SoundVolume = 100 }.SoundLevel, 0.0001f);
+        }
+
+        [Test]
+        public void ByDefault_ReduceMotionIsOff()
+        {
+            Assert.IsFalse(new Settings().ReduceMotion);
+            Assert.IsFalse(Settings.Load(new InMemorySettingsStore()).ReduceMotion);
+        }
+
+        [Test]
+        public void ReduceMotion_TurnedOn_LoadsBackOn()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { ReduceMotion = true }.Save(store);
+
+            Assert.IsTrue(Settings.Load(store).ReduceMotion);
+        }
+
+        [Test]
+        public void AnUnreadableReduceMotion_LoadsAsTheDefault()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("ReduceMotion", "maybe");
+
+            Assert.IsFalse(Settings.Load(store).ReduceMotion);
+        }
+
         /// <summary>A store kept in memory, counting how often it was written out.</summary>
         private sealed class InMemorySettingsStore : ISettingsStore
         {

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using StarCartel.GameCore;
 using StarCartel.Presentation;
 using UnityEditor;
 using UnityEngine;
@@ -65,6 +67,7 @@ namespace StarCartel.EditorTools
                     visual.EditLook(colours, visual.Icon != null ? visual.Icon : icon, visual.SmallIcon != null ? visual.SmallIcon : smallIcon);
                     EditorUtility.SetDirty(visual);
                 }
+                LinkIllustrations(visual, definition);
                 visuals.Add(visual);
             }
 
@@ -81,6 +84,36 @@ namespace StarCartel.EditorTools
             AssetDatabase.SaveAssets();
             return library;
         }
+
+        /// <summary>
+        /// Links the illustration files that exist (see <see cref="CardArtFiles"/>) to <paramref name="visual"/>. A card whose
+        /// files have not arrived keeps no illustration and shows its icon. A Dual Planet with a dedicated file shows it as one
+        /// illustration (the card then wants no second one).
+        /// </summary>
+        private static void LinkIllustrations(CardVisual visual, CardDefinition definition)
+        {
+            var files = CardArtFiles.For(definition);
+            var sprites = files.Select(LoadIllustration).ToArray();
+            // A Dual Planet's own illustration replaces the blend of its two Star Systems' images; without it the blend stays.
+            var dual = CardArtFiles.DualFile(definition);
+            var dualSprite = dual != null ? LoadIllustration(dual) : null;
+            if (dualSprite != null) sprites = new[] { dualSprite };
+            var first = sprites.Length > 0 ? sprites[0] : null;
+            var second = sprites.Length > 1 ? sprites[1] : null;
+            if (visual.Illustration == first && visual.SecondIllustration == second) return;
+            visual.EditArt(first, second);
+            EditorUtility.SetDirty(visual);
+        }
+
+        /// <summary>The sprite at <paramref name="path"/>, imported the way the prompt book asks, or null when the file is not there.</summary>
+        private static Sprite LoadIllustration(string path)
+        {
+            if (!File.Exists(path)) return null;
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer && ArtImportSettings.Apply(path, importer))
+                importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
 
         /// <summary>Paints every card icon and saves it as a sprite in <paramref name="iconFolder"/>, named after the icon.</summary>
         private static Dictionary<CardIcon, Sprite> GenerateIcons(string iconFolder)

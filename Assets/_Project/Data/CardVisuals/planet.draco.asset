@@ -23,3 +23,5 @@ MonoBehaviour:
   fullRuleText: Place in Draco. 2 Planets make it a Complete System.
   icon: {fileID: 0}
   smallIcon: {fileID: 0}
+  illustration: {fileID: 21300000, guid: 18919c5fb1ae9ef4e877051254562d7e, type: 3}
+  secondIllustration: {fileID: 0}

@@ -179,8 +179,8 @@ namespace StarCartel.Presentation
                         "Steal one Planet from an opponent's Star System that is not complete.");
                 case ActionType.PlanetSwap:
                     return Action(definition.ActionType.Value, "Planet Swap",
-                        "Swap Planets with an opponent, none from a Complete System.",
-                        "Trade one of your Planets for one of an opponent's Planets. Neither may come from a Complete System.");
+                        "Swap a Planet; yours may come from a Complete System.",
+                        "Trade one of your Planets for one of an opponent's Planets. Yours may come from a Complete System without an add-on; theirs may not.");
                 case ActionType.Bounty:
                     return Action(definition.ActionType.Value, "Bounty",
                         $"One player pays you {Crystals(CoreInfo.BountyAmount)}.",
@@ -231,7 +231,7 @@ namespace StarCartel.Presentation
         public static string OrDefault(string edited, string fallback) => string.IsNullOrEmpty(edited) ? fallback : edited;
 
         /// <summary>
-        /// An action card in its family's colour, with a top band in it unless it is one of the full-colour cards.
+        /// An action card in its family's colour, with a name plate in it unless it is one of the full-colour cards.
         /// </summary>
         private static CardVisualContent Action(ActionType type, string name, string ruleText, string fullRuleText)
         {
@@ -258,7 +258,7 @@ namespace StarCartel.Presentation
 
         private static readonly Color[] NoColours = new Color[0];
 
-        /// <summary>Themed in <paramref name="colour"/>, with a top band in it too.</summary>
+        /// <summary>Themed in <paramref name="colour"/>, with a name plate in it too.</summary>
         private static CardColours TopBanded(Color colour) => new CardColours(colour, new[] { colour }, NoColours);
 
         private static Color[] SystemColours(CardDefinition definition) =>
