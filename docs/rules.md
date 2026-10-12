@@ -65,7 +65,7 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 |---|---|---|---|
 | Sistem İstilası (Deal Breaker) | 2 | 5 | Rakibin tamamlanmış bir sistemini, üzerindeki istasyon/kolonilerle ve Rogue Planet'lerle birlikte al; alınan Rogue Planet'ler artık wildcard değildir. |
 | Uydu Casusluğu (Sly Deal) | 3 | 3 | Rakibin tamamlanmamış bir sistemindeki tek bir gezegeni çal (Rogue Planet hariç). |
-| Gezegen Takası (Forced Deal) | 3 | 3 | Tamamlanmamış bir sistemindeki gezegenini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et (Rogue Planet hariç). |
+| Gezegen Takası (Forced Deal) | 3 | 3 | Kendi gezegenlerinden birini, rakibin tamamlanmamış bir sistemindeki gezegenle takas et (Rogue Planet hariç). Vereceğin gezegen tam bir sistemden de olabilir, sistem bozulur; ama üzerinde Space Station ya da Orbital Colony olan sistemden verilemez. |
 | Zorunlu Vergi Tahsilatı (Debt Collector) | 3 | 3 | Seçtiğin bir oyuncudan 5 Kr al. |
 | Galaktik Kutlama (It's My Birthday) | 3 | 2 | Diğer tüm oyunculardan 2'şer Kr al. |
 | Çifte Vergi (Double The Rent) | 2 | 1 | Aynı turda bir vergi faturasıyla birlikte oynanır, tutarı ikiye katlar (iki tanesi dörde katlar). Tek başına oynanamaz. |
