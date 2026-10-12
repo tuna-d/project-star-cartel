@@ -885,15 +885,6 @@ namespace StarCartel.GameCore
             return GameResult.Reject($"Card {planetId} is not on an opponent's table.");
         }
 
-        /// <summary>Checks that the card is a Planet on the owner's table that Spy Satellite and Planet Swap can move; returns the rejection, or null.</summary>
-        private GameResult CheckMovablePlanet(PlayerId owner, int planetId, out Card planet)
-        {
-            planet = _tables[owner.Index].Find(planetId)?.card;
-            return planet == null
-                ? GameResult.Reject($"Card {planetId} is not on {owner}'s table.")
-                : CheckTakeableAlone(owner, planet);
-        }
-
         /// <summary>Checks that the card is a Planet on the owner's table that Planet Swap can give; returns the rejection, or null.</summary>
         private GameResult CheckGivablePlanet(PlayerId owner, int planetId, out Card planet)
         {
@@ -905,20 +896,26 @@ namespace StarCartel.GameCore
         /// Checks that a Planet on the owner's table can be given with Planet Swap: not a Rogue Planet (ADR-0004), and
         /// outside a Complete System or in one without an add-on; returns the rejection, or null.
         /// </summary>
-        private GameResult CheckGivable(PlayerId owner, Card planet)
-        {
-            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which is never taken on its own.");
-            return _tables[owner.Index].IsInSystemWithAddOn(planet) ? GameResult.Reject($"{planet} is in a Complete System with an add-on.") : null;
-        }
+        private GameResult CheckGivable(PlayerId owner, Card planet) => CheckMovable(owner, planet, allowCompleteSystemWithoutAddOn: true);
 
         /// <summary>
         /// Checks that a Planet on the owner's table can change hands on its own: it is outside a Complete System and is
         /// not a Rogue Planet (ADR-0004); returns the rejection, or null.
         /// </summary>
-        private GameResult CheckTakeableAlone(PlayerId owner, Card planet)
+        private GameResult CheckTakeableAlone(PlayerId owner, Card planet) => CheckMovable(owner, planet, allowCompleteSystemWithoutAddOn: false);
+
+        /// <summary>
+        /// The one place that decides whether a Planet on the owner's table may move: never a Rogue Planet (ADR-0004), and
+        /// never out of a Complete System, except, when <paramref name="allowCompleteSystemWithoutAddOn"/>, out of one
+        /// that carries no add-on; returns the rejection, or null.
+        /// </summary>
+        private GameResult CheckMovable(PlayerId owner, Card planet, bool allowCompleteSystemWithoutAddOn)
         {
-            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which is never taken on its own.");
-            return _tables[owner.Index].IsInCompleteSystem(planet) ? GameResult.Reject($"{planet} is in a Complete System.") : null;
+            if (planet.Definition.Kind == CardKind.RoguePlanet) return GameResult.Reject($"{planet} is a Rogue Planet, which never changes hands on its own.");
+            var table = _tables[owner.Index];
+            if (!table.IsInCompleteSystem(planet)) return null;
+            if (!allowCompleteSystemWithoutAddOn) return GameResult.Reject($"{planet} is in a Complete System.");
+            return table.IsInCompleteSystemWithAddOn(planet) ? GameResult.Reject($"{planet} is in a Complete System with an add-on.") : null;
         }
 
         /// <summary>
