@@ -673,7 +673,7 @@ namespace StarCartel.Tests
         [Test]
         public void GivingADualPlanetInAPlanetSwap_PassesTheScreenToNobody()
         {
-            // Two Human Players at one screen; P1 holds no Raise Shields, so they are never asked about the swap.
+            // Two Human Players at one screen; P1 holds no Raise Shields but is asked about the swap all the same.
             var game = GameWhere(new[] { PhoenixOrion, PlanetSwap }, new[] { Orion });
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, PhoenixOrion).InstanceId, StarSystemId.Orion));
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -685,8 +685,14 @@ namespace StarCartel.Tests
             Assert.IsNotNull(session.Screen.Confirmation);
 
             session.Confirm();
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            session.AcceptAction();
+            session.ConfirmHandoff();
             session.PlaybackFinished();
 
+            // Giving the Dual Planet asks nobody anything, so the screen goes straight back to Player 1.
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);
             Assert.AreEqual(P0, screen.Viewer);
