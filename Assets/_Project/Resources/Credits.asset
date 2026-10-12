@@ -105,3 +105,59 @@ MonoBehaviour:
     licence: 'Commercial-use rights under Suno Pro terms
 
       https://suno.com/terms'
+  - section: Sound effects
+    item: Interface Sounds
+    authorOrSource: 'Kenney
+
+      https://kenney.nl/assets/interface-sounds'
+    licence: 'CC0 1.0 Universal
+
+      https://creativecommons.org/publicdomain/zero/1.0/'
+  - section: Sound effects
+    item: UI Audio
+    authorOrSource: 'Kenney
+
+      https://kenney.nl/assets/ui-audio'
+    licence: 'CC0 1.0 Universal
+
+      https://creativecommons.org/publicdomain/zero/1.0/'
+  - section: Sound effects
+    item: Sci-Fi Sounds
+    authorOrSource: 'Kenney
+
+      https://kenney.nl/assets/sci-fi-sounds'
+    licence: 'CC0 1.0 Universal
+
+      https://creativecommons.org/publicdomain/zero/1.0/'
+  - section: Sound effects
+    item: Impact Sounds
+    authorOrSource: 'Kenney
+
+      https://kenney.nl/assets/impact-sounds'
+    licence: 'CC0 1.0 Universal
+
+      https://creativecommons.org/publicdomain/zero/1.0/'
+  - section: Illustrations
+    item: Card illustrations
+    authorOrSource: 'Generated with OpenAI image generation (ChatGPT)
+
+      https://openai.com'
+    licence: 'OpenAI Terms of Use (output owned by the user)
+
+      https://openai.com/policies/terms-of-use'
+  - section: Illustrations
+    item: Dual Planet illustrations
+    authorOrSource: 'Generated with OpenAI image generation (ChatGPT)
+
+      https://openai.com'
+    licence: 'OpenAI Terms of Use (output owned by the user)
+
+      https://openai.com/policies/terms-of-use'
+  - section: Illustrations
+    item: Menu key art
+    authorOrSource: 'Generated with OpenAI image generation (ChatGPT)
+
+      https://openai.com'
+    licence: 'OpenAI Terms of Use (output owned by the user)
+
+      https://openai.com/policies/terms-of-use'
