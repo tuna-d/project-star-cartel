@@ -182,15 +182,16 @@ namespace StarCartel.Interaction
             FeedbackCue.PlaySound(interaction == ButtonInteraction.Hover ? SoundCue.ButtonHover : SoundCue.ButtonPress);
 
         /// <summary>
-        /// The cues of the winner screen appearing: the victory sound, a shower of confetti and, on every winner's Complete
+        /// The cues of the winner screen appearing: a shower of confetti and, on every winner's Complete
         /// Systems, sparks and a glow. Reduce Motion leaves out the confetti and the sparks. It is built from the winner
         /// screen alone, which every player sees, so it reveals nothing hidden and is the same for whoever is at the screen.
+        /// It has no sound cue: the victory audio is the music track <c>VictoryJingle</c>, which the game screen starts, so the winner
+        /// screen has one victory moment.
         /// </summary>
         public static IReadOnlyList<FeedbackCue> ForWinnerScreen(WinnerScreen winner, FeedbackContext context)
         {
             var cues = new List<FeedbackCue>
             {
-                FeedbackCue.PlaySound(SoundCue.Victory),
                 FeedbackCue.PlayMotion(MotionCueKind.Confetti, CueTarget.Screen),
             };
             foreach (var player in winner.Winners)

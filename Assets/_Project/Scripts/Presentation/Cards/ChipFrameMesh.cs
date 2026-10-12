@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     /// The thin inner frame line of a money card (the Crystal chip), in pixels from the bottom-left of a <c>width</c> x <c>height</c>
     /// rectangle: one hairline a few pixels inside the card's edge all the way round.
     /// </summary>
-    public sealed class NoteFrameMesh
+    public sealed class ChipFrameMesh
     {
         /// <summary>Where the line lies, in pixels in from the face edge at table size (the face is 192 wide), and how thick it is.</summary>
         public const float Inset = 8f;
@@ -20,9 +20,9 @@ namespace StarCartel.Presentation
         public IReadOnlyList<int> Triangles => _triangles;
 
         /// <summary>The frame of a card whose face is <paramref name="width"/> x <paramref name="height"/>; <paramref name="scale"/> 1 is the table size.</summary>
-        public static NoteFrameMesh Build(float width, float height, float scale = 1f)
+        public static ChipFrameMesh Build(float width, float height, float scale = 1f)
         {
-            var mesh = new NoteFrameMesh();
+            var mesh = new ChipFrameMesh();
             mesh.Outline(Inset * scale, Line * scale, width, height);
             return mesh;
         }

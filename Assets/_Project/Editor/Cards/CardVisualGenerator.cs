@@ -24,9 +24,6 @@ namespace StarCartel.EditorTools
         /// <summary>The width and height of the icon sprites, in pixels.</summary>
         public const int IconSize = 256;
 
-        private const string WebPlatform = "WebGL";
-        private const int WebCrunchQuality = 60;
-
         [MenuItem("Star Cartel/Cards/Generate Card Visuals", priority = 0)]
         public static void GenerateAll()
         {
@@ -112,40 +109,11 @@ namespace StarCartel.EditorTools
         private static Sprite LoadIllustration(string path)
         {
             if (!File.Exists(path)) return null;
-            if (AssetImporter.GetAtPath(path) is TextureImporter importer && ImportSettingsChanged(importer))
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer && ArtImportSettings.Apply(path, importer))
                 importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        /// <summary>
-        /// The one-time import settings of an illustration: a sprite without mipmaps, compressed (BC7 / ASTC) at 1024 px, which
-        /// is above what the enlarged card shows, and crunched for the web build so the 22 images stay a few MB in the download.
-        /// Returns whether anything had to change.
-        /// </summary>
-        private static bool ImportSettingsChanged(TextureImporter importer)
-        {
-            var web = importer.GetPlatformTextureSettings(WebPlatform);
-            var upToDate = importer.textureType == TextureImporterType.Sprite && importer.spriteImportMode == SpriteImportMode.Single
-                && !importer.mipmapEnabled && importer.textureCompression == TextureImporterCompression.CompressedHQ
-                && importer.maxTextureSize == 1024 && web.overridden && web.crunchedCompression && web.compressionQuality == WebCrunchQuality;
-            if (upToDate) return false;
-
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = SpriteImportMode.Single;
-            importer.sRGBTexture = true;
-            importer.mipmapEnabled = false;
-            importer.filterMode = FilterMode.Bilinear;
-            importer.textureCompression = TextureImporterCompression.CompressedHQ;
-            importer.maxTextureSize = 1024;
-            web.overridden = true;
-            web.maxTextureSize = 1024;
-            web.format = TextureImporterFormat.Automatic;
-            web.textureCompression = TextureImporterCompression.Compressed;
-            web.crunchedCompression = true;
-            web.compressionQuality = WebCrunchQuality;
-            importer.SetPlatformTextureSettings(web);
-            return true;
-        }
 
         /// <summary>Paints every card icon and saves it as a sprite in <paramref name="iconFolder"/>, named after the icon.</summary>
         private static Dictionary<CardIcon, Sprite> GenerateIcons(string iconFolder)

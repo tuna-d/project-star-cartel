@@ -13,15 +13,15 @@ namespace StarCartel.EditorTools
     public static class CardDetailSprites
     {
         public const string GemPath = "Assets/_Project/Art/Cards/CutGem.png";
-        public const string FolderPath = "Assets/_Project/Art/Cards/Note";
-        public const string SheenPath = FolderPath + "/NoteSheen.png";
+        public const string FolderPath = "Assets/_Project/Art/Cards/Chip";
+        public const string SheenPath = FolderPath + "/ChipSheen.png";
         public const string PillFillPath = FolderPath + "/PillFill.png";
         public const string PillRingPath = FolderPath + "/PillRing.png";
         public const string ChipRingPath = FolderPath + "/ChipRing.png";
         public const string ChipNotchesPath = FolderPath + "/ChipNotches.png";
         public const string ChipDiscPath = FolderPath + "/ChipDisc.png";
         public const string ChipRimPath = FolderPath + "/ChipRim.png";
-        public const string GlowPath = FolderPath + "/NoteGlow.png";
+        public const string GlowPath = FolderPath + "/ChipGlow.png";
 
         public const int GemSize = 256;
         public const int ChipSize = 256;
@@ -191,9 +191,21 @@ namespace StarCartel.EditorTools
 
         // ---- Assets ----
 
+        /// <summary>
+        /// The version of the painting code above. Raise it when a shader or a size changes: <see cref="Ensure"/> keeps a PNG only
+        /// when its importer carries this version, so a changed generator paints the sprites again instead of keeping the old ones.
+        /// </summary>
+        public const int GeneratorVersion = 1;
+
+        /// <summary>What <see cref="Ensure"/> writes into a sprite importer's user data.</summary>
+        public static string Marker => "generator:" + GeneratorVersion;
+
+        /// <summary>Whether the PNG at <paramref name="path"/> was painted by the current <see cref="GeneratorVersion"/>.</summary>
+        private static bool IsCurrent(string path) => AssetImporter.GetAtPath(path) is TextureImporter importer && importer.userData == Marker;
+
         public static Sprite Ensure(string path, int width, int height, Shader shader, bool mipmaps = false, int samples = 4, Vector4 border = default)
         {
-            if (!File.Exists(path))
+            if (!File.Exists(path) || !IsCurrent(path))
             {
                 var folder = Path.GetDirectoryName(path).Replace('\\', '/');
                 if (!AssetDatabase.IsValidFolder(folder))
@@ -214,6 +226,7 @@ namespace StarCartel.EditorTools
                 importer.filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
                 importer.wrapMode = TextureWrapMode.Clamp;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.userData = Marker;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);

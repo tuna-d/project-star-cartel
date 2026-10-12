@@ -88,6 +88,18 @@ namespace StarCartel.Presentation
             return luminance / plate.Count > DarkInkAbove ? Background : Text;
         }
 
+        /// <summary>How far a Crystal chip's light colour (its rim and Cut Gem) is mixed from the value colour toward white.</summary>
+        public const float ChipLightMix = 0.4f;
+
+        /// <summary>How far a Crystal chip's disc is mixed from the value colour toward the card's dark face.</summary>
+        public const float ChipDiscMix = 0.35f;
+
+        /// <summary>The light colour of a Crystal chip of <paramref name="value"/>: its rim and the Cut Gem.</summary>
+        public static Color ChipLight(Color value) => Color.Lerp(value, Color.white, ChipLightMix);
+
+        /// <summary>The disc of a Crystal chip of <paramref name="value"/>: the value colour darkened toward the card's face.</summary>
+        public static Color ChipDisc(Color value) => Color.Lerp(value, Background, ChipDiscMix);
+
         public static Color Hex(string hex)
         {
             if (!ColorUtility.TryParseHtmlString(hex, out var colour))

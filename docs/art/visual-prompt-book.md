@@ -29,7 +29,7 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
 - 29 card illustrations are made. The rest are composed in Unity from them:
   - **Dual Planet** has its own illustration (section 7): two planets in one shared orbit, one per Star System.
   - **Regional Tax Levy** is Split Art: the two System illustrations cut diagonally. Every System image must therefore survive a diagonal cut: keep the subject near the centre, never rely on a corner.
-  - Money cards (Dark Notes) have no illustration.
+  - Money cards (Crystal chips) have no illustration.
 - The enlarged card shows the same image bigger, so use full quality and avoid compression artefacts.
 - The menu key art is three separate layers (background, mid, foreground) that move at different speeds (parallax).
 

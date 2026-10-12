@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 5cb0688d6e83f0048a10e1c3b7675539
+guid: c47e797b27778324eb16cec06183651a
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3014291891814642759
-    second: ChipRing_0
+      213: 4050690806875860792
+    second: ChipDisc_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -126,7 +126,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ChipRing_0
+      name: ChipDisc_0
       rect:
         serializedVersion: 2
         x: 1
@@ -141,8 +141,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 744b3f4518ae4d920800000000000000
-      internalID: 3014291891814642759
+      spriteID: 83fa6cec3d1f63830800000000000000
+      internalID: 4050690806875860792
       vertices: []
       indices: 
       edges: []
@@ -161,9 +161,9 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      ChipRing_0: 3014291891814642759
+      ChipDisc_0: 4050690806875860792
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData: 
+  userData: generator:1
   assetBundleName: 
   assetBundleVariant: 

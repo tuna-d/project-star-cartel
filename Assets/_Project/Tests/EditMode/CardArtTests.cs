@@ -10,7 +10,7 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Dark Note, the icon fallback.</summary>
+    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Crystal chip, the icon fallback.</summary>
     public class CardArtTests
     {
         private static CardFace Face(CardDefinition definition) =>
@@ -50,16 +50,16 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Money_IsADarkNote_InItsValueColour()
+        public void Money_IsACrystalChip_InItsValueColour()
         {
             foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
             {
                 var face = Face(definition);
-                Assert.IsTrue(face.DarkNote, definition.Id);
+                Assert.IsTrue(face.CrystalChip, definition.Id);
                 Assert.AreEqual(CardPalette.Background, face.FaceColour, definition.Id);
-                Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.NoteColour, definition.Id);
+                Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.ChipColour, definition.Id);
             }
-            Assert.IsFalse(Face(Andromeda).DarkNote);
+            Assert.IsFalse(Face(Andromeda).CrystalChip);
         }
 
         [Test]
@@ -207,7 +207,7 @@ namespace StarCartel.Tests
                 Assert.IsTrue(card.transform.Find("Face/TaxEmblem").gameObject.activeSelf);
 
                 card.Show(Money5, visuals[1]);
-                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, "Dark Notes have no illustration");
+                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, "Crystal chips have no illustration");
             }
             finally
             {
@@ -240,28 +240,28 @@ namespace StarCartel.Tests
                         Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
                         Assert.AreEqual(text.name == "Value" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
-                            "the corners carry the Cut Gem in their text; the medallion shows it as its own emblem");
+                            "the corners carry the Cut Gem in their text; the chip shows it as its own emblem");
                         Assert.AreEqual(text.name == "Value" ? Color.white : colour, text.color, definition.Id);
                     }
-                    Assert.IsTrue(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
-                    Assert.IsTrue(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+                    Assert.IsTrue(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
+                    Assert.IsTrue(card.transform.Find("Face/Chip").gameObject.activeSelf);
                 }
 
                 card.Show(Andromeda, null);
-                Assert.IsFalse(card.transform.Find("Face/NoteFrame").gameObject.activeSelf);
-                Assert.IsFalse(card.transform.Find("Face/Medallion").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/Chip").gameObject.activeSelf);
             }
             finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]
-        public void NoteFrameMesh_DrawsAThinFrameLineInsideTheEdge()
+        public void ChipFrameMesh_DrawsAThinFrameLineInsideTheEdge()
         {
-            var mesh = NoteFrameMesh.Build(200f, 280f);
+            var mesh = ChipFrameMesh.Build(200f, 280f);
 
             Assert.AreEqual(8, mesh.Triangles.Count / 3, "one line: four sides of two triangles");
-            Assert.IsTrue(mesh.Points.All(p => p.x >= NoteFrameMesh.Inset && p.x <= 200f - NoteFrameMesh.Inset
-                && p.y >= NoteFrameMesh.Inset && p.y <= 280f - NoteFrameMesh.Inset));
+            Assert.IsTrue(mesh.Points.All(p => p.x >= ChipFrameMesh.Inset && p.x <= 200f - ChipFrameMesh.Inset
+                && p.y >= ChipFrameMesh.Inset && p.y <= 280f - ChipFrameMesh.Inset));
             Assert.AreEqual(0, mesh.Triangles.Count % 3);
         }
 
