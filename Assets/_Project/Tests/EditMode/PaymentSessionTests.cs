@@ -150,18 +150,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APayerWithNothingPayable_IsNotAsked_AndTheTurnCarriesOn()
+        public void APayerWithNothingPayable_IsOnlyAskedToLetItThrough_AndTheTurnCarriesOn()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Bounty, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
 
             session.Confirm();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            session.AcceptAction();
 
             var screen = session.Screen;
-            Assert.AreEqual(P0, screen.Viewer);
-            Assert.AreEqual(DecisionPanel.None, screen.Panel);
             Assert.IsEmpty(screen.EventsToPlay.OfType<PaymentMade>().Single().Cards);
+            session.PlaybackFinished();
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
             session.PlaybackFinished();
             Assert.IsTrue(session.Screen.CanEndTurn);
             Assert.IsNotEmpty(session.Screen.SelectableCards);
@@ -214,7 +219,13 @@ namespace StarCartel.Tests
             session.ClickCard(InVault(session, Money3));
             session.Confirm();
 
-            // Player 3 has nothing to pay with and no Raise Shields, so they are not asked.
+            // Player 3 has nothing to pay with and no Raise Shields, but is asked to let the levy through all the same.
+            Assert.AreEqual(P2, session.Screen.Viewer);
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            session.AcceptAction();
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.ConfirmHandoff();

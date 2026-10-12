@@ -1338,7 +1338,7 @@ namespace StarCartel.Presentation
             else if (screen.Panel == DecisionPanel.Payment)
             {
                 var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm);
-                if (screen.CanRaiseShields) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton());
+                if (screen.ShieldPrompt != null) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton(screen.CanRaiseShields));
                 else ShowBar(screen.PanelText, LowBarBottom, pay);
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
@@ -1545,7 +1545,7 @@ namespace StarCartel.Presentation
             }
 
             var buttons = new List<Button>();
-            if (screen.CanRaiseShields) buttons.Add(RaiseShieldsButton());
+            buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
             buttons.Add(Plain("CONTINUE", () => ActionAccepted?.Invoke(), StandardButtonWidth));
             var x = width - 24f;
             for (var i = buttons.Count - 1; i >= 0; i--)
@@ -1565,7 +1565,8 @@ namespace StarCartel.Presentation
             ShowTimeLeft(screen);
         }
 
-        private HoloButton RaiseShieldsButton() => Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth);
+        private HoloButton RaiseShieldsButton(bool enabled) =>
+            Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, enabled);
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu
