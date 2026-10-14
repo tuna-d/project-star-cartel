@@ -266,6 +266,10 @@ namespace StarCartel.Presentation
         /// <summary>Each player's Vault total as the screen shows it, so it can count up or down while events play.</summary>
         private readonly Dictionary<PlayerId, VaultReadout> _vaultReadouts = new Dictionary<PlayerId, VaultReadout>();
         private readonly Dictionary<(PlayerId Owner, StarSystemId System), RectTransform> _groupAreas = new Dictionary<(PlayerId, StarSystemId), RectTransform>();
+
+        /// <summary>The columns of the viewer's own Planet Groups, by Drop Zone, and the one of their Unassigned Rogue Planets, as the Table draws them.</summary>
+        private readonly Dictionary<DropZone, RectTransform> _groupDropAreas = new Dictionary<DropZone, RectTransform>();
+        private RectTransform _unassignedDropArea;
         private PlayerId _viewer;
         private ScreenModel _screen;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
@@ -368,6 +372,8 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            _groupDropAreas.Clear();
+            _unassignedDropArea = null;
             ShowMiddle(screen, view);
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
@@ -405,6 +411,8 @@ namespace StarCartel.Presentation
             _opponentPanels.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            _groupDropAreas.Clear();
+            _unassignedDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
@@ -818,13 +826,20 @@ namespace StarCartel.Presentation
                 var system = group.System;
                 var bounds = ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
-                if (own) RememberGroupArea(owner, group, bounds);
+                if (own)
+                {
+                    RememberGroupArea(owner, group, bounds);
+                    _groupDropAreas[DropZone.OfPlanetGroup(system, (TableGroup.NumberOf(groups, g) ?? 1) - 1)] = bounds;
+                }
             }
 
             var unassigned = view.UnassignedRoguePlanets[owner];
             if (unassigned.Count > 0 || (own && screen.CanSelectUnassigned))
-                ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
+            {
+                var bounds = ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
                     own && screen.CanSelectUnassigned ? () => UnassignedChosen?.Invoke() : (Action)null, choosing);
+                if (own) _unassignedDropArea = bounds;
+            }
         }
 
         /// <summary>
@@ -1189,7 +1204,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area and the discard pile the pile in the middle. To make
+        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their column on it and the discard pile the pile in the middle. To make
         /// a new kind of Drop Zone work, give it an area here.
         /// </summary>
         public RectTransform DropAreaOf(DropZone zone)
@@ -1199,6 +1214,9 @@ namespace StarCartel.Presentation
                 case DropZoneKind.Vault: return vaultArea;
                 case DropZoneKind.Table: return tableArea;
                 case DropZoneKind.DiscardPile: return discardPileArea;
+                case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
+                // All the viewer's Unassigned Rogue Planets lie in one column, and the first goes with the Planet.
+                case DropZoneKind.UnassignedRoguePlanet: return _unassignedDropArea;
                 default: return null;
             }
         }
