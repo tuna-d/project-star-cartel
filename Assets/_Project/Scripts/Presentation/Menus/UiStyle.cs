@@ -114,17 +114,21 @@ namespace StarCartel.Presentation
 
             var toggle = rect.gameObject.AddComponent<HoloToggle>();
             toggle.Setup(box, check, text);
+            toggle.toggleTransition = UnityEngine.UI.Toggle.ToggleTransition.None; // the check is drawn at once, not faded in or out as the toggle is built
             toggle.isOn = on;
+            toggle.toggleTransition = UnityEngine.UI.Toggle.ToggleTransition.Fade;
             if (changed != null) toggle.onValueChanged.AddListener(changed);
             return toggle;
         }
 
-        /// <summary>A horizontal slider between <paramref name="min"/> and <paramref name="max"/>; <paramref name="changed"/> runs as it is dragged.</summary>
+        /// <summary>A horizontal slider between <paramref name="min"/> and <paramref name="max"/>; <paramref name="changed"/> runs as it is dragged or clicked along its track.</summary>
         public Slider Slider(Transform parent, float min, float max, float value, UnityAction<float> changed)
         {
             const float trackHeight = Tokens.Size.SliderTrack;
             const float handleSize = Tokens.Size.SliderHandle;
             var rect = Ui.Rect("Slider", parent);
+            var hitArea = rect.gameObject.AddComponent<Image>(); // the whole row catches clicks, so a click on the track moves the handle there
+            hitArea.color = Color.clear;
 
             var track = Panel("Track", rect, raised: true);
             track.rectTransform.anchorMin = new Vector2(0f, 0.5f);
