@@ -46,6 +46,15 @@ namespace StarCartel.Presentation
             public static Color Disabled(Color colour) => Color.Lerp(colour, Background, DisabledFade);
 
             public static Color DisabledLabel(Color colour) => CardPalette.WithAlpha(Color.Lerp(colour, TextMuted, 0.5f), DisabledLabelAlpha);
+
+            /// <summary>Opacity of a disabled button's label.</summary>
+            public const float DisabledButtonLabelAlpha = 0.7f;
+
+            /// <summary>
+            /// The label of a disabled button: light text whatever the button's colour, so it stays readable on the faded fill
+            /// (a dark label, as on primary and tinted buttons, sank into it).
+            /// </summary>
+            public static readonly Color DisabledButtonLabel = CardPalette.WithAlpha(Text, DisabledButtonLabelAlpha);
         }
 
         /// <summary>The spacing scale, in canvas pixels.</summary>

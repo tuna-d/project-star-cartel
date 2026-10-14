@@ -119,7 +119,7 @@ namespace StarCartel.Presentation
                 case ButtonState.Pressed:
                     return new Look(Tokens.Colors.Pressed(fill), label, Tokens.Glow.Pressed, true);
                 case ButtonState.Disabled:
-                    return new Look(Tokens.Colors.Disabled(fill), Tokens.Colors.DisabledLabel(label), Tokens.Glow.Rest, false);
+                    return new Look(Tokens.Colors.Disabled(fill), Tokens.Colors.DisabledButtonLabel, Tokens.Glow.Rest, false);
                 default:
                     return new Look(fill, label, Tokens.Glow.Rest, false);
             }
