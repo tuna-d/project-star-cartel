@@ -135,9 +135,11 @@ namespace StarCartel.Tests
             session.DropCard(id, DropZone.Table);
 
             session.SelectSystem(StarSystemId.Orion);
-            session.Confirm();
 
             Assert.AreEqual(id, Groups(session, StarSystemId.Orion).Single().Cards.Single().InstanceId);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.IsNull(session.Screen.SelectedCard);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 2, session.Screen.View.PlaysLeft);
         }
 
         [Test]
@@ -223,11 +225,58 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ARoguePlanet_WithNoStarSystemToJoin_ListsNoTableZone()
+        public void ARoguePlanet_WithNoStarSystemToJoin_ListsTheTable_WithThePlaceUnassignedLabel()
         {
             var session = Open(GameWhereP0Holds(Rogue));
 
-            CollectionAssert.IsEmpty(OffersOf(session, IdOf(session, Rogue)));
+            CollectionAssert.AreEqual(new[] { "Table: Place unassigned" }, OffersOf(session, IdOf(session, Rogue)));
+        }
+
+        [Test]
+        public void DroppingARoguePlanetWithNoStarSystemToJoinOnTheTable_PlacesItUnassignedAtOnce_LikeClickingItsEntry()
+        {
+            var clicked = Open(GameWhereP0Holds(Rogue));
+            var dropped = Open(GameWhereP0Holds(Rogue));
+            var id = IdOf(dropped, Rogue);
+            var plays = dropped.Screen.View.PlaysLeft;
+
+            clicked.SelectCard(id);
+            Choose(clicked, "Place unassigned");
+            dropped.DropCard(id, DropZone.Table);
+
+            AssertPlayedAtOnce(dropped, id, plays);
+            CollectionAssert.AreEqual(clicked.Screen.View.UnassignedRoguePlanets[P0].Select(c => c.InstanceId),
+                dropped.Screen.View.UnassignedRoguePlanets[P0].Select(c => c.InstanceId));
+            CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
+        }
+
+        [Test]
+        public void ChoosingAStarSystemAfterARoguePlanetDrop_PlacesItAtOnce_ButTheClickFlowStillConfirms()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
+            var id = IdOf(session, Rogue);
+            session.DropCard(id, DropZone.Table);
+
+            session.SelectSystem(StarSystemId.Draco);
+
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.AreEqual(2, Groups(session, StarSystemId.Draco).Single().Cards.Count);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
+        }
+
+        [Test]
+        public void ClickingAStarSystemChoice_AfterACancelledDrop_StillAsksToConfirm()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
+            var id = IdOf(session, Rogue);
+            session.DropCard(id, DropZone.Table);
+            session.Cancel();
+
+            session.SelectCard(id);
+            Choose(session, "Place in a Star System");
+            session.SelectSystem(StarSystemId.Draco);
+
+            Assert.AreEqual("Place in Draco", session.Screen.Confirmation);
         }
 
         [Test]
@@ -269,8 +318,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEquivalent(new[] { StarSystemId.Cygnus, StarSystemId.Lyra }, session.Screen.SelectableSystems);
             session.SelectSystem(StarSystemId.Lyra);
-            StringAssert.Contains("Unassigned Rogue Planet", session.Screen.Confirmation);
-            session.Confirm();
+            Assert.IsNull(session.Screen.Confirmation);
             CollectionAssert.Contains(Groups(session, StarSystemId.Lyra).Single().Cards.Select(c => c.InstanceId), rogue);
         }
 
@@ -329,7 +377,23 @@ namespace StarCartel.Tests
             session.DropCard(id, DropZone.Table);
 
             CollectionAssert.AreEquivalent(new[] { StarSystemId.Draco, StarSystemId.Lyra }, session.Screen.SelectableSystems);
+            session.SelectSystem(StarSystemId.Draco);
+            Assert.IsNull(session.Screen.Confirmation);
+            Assert.AreEqual(id, Groups(session, StarSystemId.Draco).Single().SpaceStation.InstanceId);
+        }
+
+        [Test]
+        public void CancellingAnAddOnsStarSystemChoice_LeavesItInTheHand()
+        {
+            var game = GameWhereP0Placed(new[] { Draco, Draco, Lyra, Lyra, SpaceStation },
+                (Draco, StarSystemId.Draco), (Draco, StarSystemId.Draco), (Lyra, StarSystemId.Lyra));
+            NextTurnOfP0(game);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            var session = Open(game);
+            var id = IdOf(session, SpaceStation);
+            session.DropCard(id, DropZone.Table);
             session.Cancel();
+            CollectionAssert.Contains(session.Screen.Hand.Select(c => c.InstanceId), id);
             session.DropCard(id, DropZone.OfPlanetGroup(StarSystemId.Lyra));
             Assert.AreEqual(id, Groups(session, StarSystemId.Lyra).Single().SpaceStation.InstanceId);
             Assert.IsNull(Groups(session, StarSystemId.Draco).Single().SpaceStation);

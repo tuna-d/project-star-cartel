@@ -125,6 +125,9 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
+        /// <summary>Whether the target being chosen came of a drop on the Table: a play that only affects the viewer, so choosing it is the confirmation.</summary>
+        private bool _choosingForDrop;
+
         /// <summary>
         /// For a play whose targets are cards on the Tables (a Spy Satellite, Planet Swap or System Invasion), one card of
         /// the target picked at each step of <see cref="_targets"/>, such as the Planet to take and then the one to give;
@@ -377,6 +380,7 @@ namespace StarCartel.Interaction
             }
             ClearPlay();
             _selectedCard = cardId;
+            _choosingForDrop = true;
             ChooseTarget(play.Targets);
             Refresh();
         }
@@ -905,6 +909,11 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Pick(Target target)
         {
+            if (_choosingForDrop && target.Then == null && target.Command != null)
+            {
+                Submit(target.Command);
+                return;
+            }
             if (target.Then != null)
             {
                 ChooseTarget(target.Then);
@@ -1102,6 +1111,7 @@ namespace StarCartel.Interaction
             // Double Taxes added to the play go with it; the cards chosen in a discard or payment stay chosen.
             if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
+            _choosingForDrop = false;
             _inspectedByPlay = false;
             _selectedCard = null;
             _options = NoEntries;
@@ -1337,6 +1347,13 @@ namespace StarCartel.Interaction
                             plays.Add(new DropPlay(DropZone.OfPlanetGroup(groups[index].System, SystemIndexOf(groups, index)), own.Label, own.Command, null));
                     }
                 plays.Add(Resolve(DropZone.Table, onGroups, definition.IsPlanet ? "Place in" : "Place on"));
+            }
+
+            else if (definition.Kind == CardKind.RoguePlanet)
+            {
+                // Nowhere to join: the Rogue Planet lies unassigned.
+                var unassigned = entries.FirstOrDefault(e => e.Command is PlacePlanet place && place.System == null);
+                if (unassigned != null) plays.Add(new DropPlay(DropZone.Table, unassigned.Option.Label, unassigned.Command, null));
             }
 
             var onRogues = placements.Where(p => p.OnRogue).ToList();
