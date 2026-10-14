@@ -8,24 +8,54 @@ namespace StarCartel.Presentation
     /// Lets a drawn card be dragged within its parent: once the pointer has moved past the EventSystem's drag threshold
     /// the card follows it, drawn over its neighbours, and where it is let go is reported. A press that never gets that
     /// far stays a click for the <see cref="CardPointer"/> beside it, and a drag neither clicks nor shows the card
-    /// enlarged. The pointer comes from the Input System's UI actions, so mouse and touch work alike. Decides nothing
-    /// about what a drop means.
+    /// enlarged. The pointer comes from the Input System's UI actions, so mouse and touch work alike. While held the
+    /// card is drawn over everything else on the screen. Decides nothing about what a drop means.
     /// </summary>
     public sealed class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        private Action<Vector2> _dropped;
-        private Action<Vector2> _dragged;
+        /// <summary>Where a drag stands: the card's anchored position in its parent, and the screen point that decides what it is over.</summary>
+        public readonly struct Point
+        {
+            public Vector2 Position { get; }
+
+            /// <summary>The screen point to test against the areas the card may be dropped on: the pointer's.</summary>
+            public Vector2 ScreenPoint { get; }
+
+            public Point(Vector2 position, Vector2 screenPoint)
+            {
+                Position = position;
+                ScreenPoint = screenPoint;
+            }
+        }
+
+        /// <summary>The sorting order a held card is drawn at, over every other part of the screen.</summary>
+        private const int HeldSortingOrder = 100;
+
+        private Action<Point> _dropped;
+        private Action<Point> _dragged;
+        private Action _begun;
         private int? _dragPointer;
+        private Canvas _heldCanvas;
 
         /// <summary>The card's position less the pointer's, both in its parent, so it keeps where it was taken by.</summary>
         private Vector2 _grip;
 
-        /// <param name="dropped">Called with the card's anchored position in its parent where it was let go.</param>
+        /// <param name="dropped">Called with where the card was let go.</param>
         /// <param name="dragged">Called as the card moves, in the same coordinates as the drop.</param>
-        public void Init(Action<Vector2> dropped, Action<Vector2> dragged = null)
+        /// <param name="begun">Called once when this card is picked up.</param>
+        public void Init(Action<Point> dropped, Action<Point> dragged = null, Action begun = null)
         {
             _dropped = dropped;
             _dragged = dragged;
+            _begun = begun;
+        }
+
+        /// <summary>Draws the card as it lies again, after it was held. A no-op while it is not.</summary>
+        public void PutDown()
+        {
+            if (_heldCanvas == null) return;
+            Destroy(_heldCanvas);
+            _heldCanvas = null;
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -39,6 +69,13 @@ namespace StarCartel.Presentation
             transform.SetAsLastSibling();
             var rect = (RectTransform)transform;
             _grip = rect.anchoredPosition - PointerInParent(eventData);
+            if (_heldCanvas == null)
+            {
+                _heldCanvas = gameObject.AddComponent<Canvas>();
+                _heldCanvas.overrideSorting = true;
+                _heldCanvas.sortingOrder = HeldSortingOrder;
+            }
+            _begun?.Invoke();
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -46,14 +83,14 @@ namespace StarCartel.Presentation
             if (_dragPointer != eventData.pointerId) return;
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
-            _dragged?.Invoke(rect.anchoredPosition);
+            _dragged?.Invoke(new Point(rect.anchoredPosition, eventData.position));
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
             if (_dragPointer != eventData.pointerId) return;
             _dragPointer = null;
-            _dropped?.Invoke(((RectTransform)transform).anchoredPosition);
+            _dropped?.Invoke(new Point(((RectTransform)transform).anchoredPosition, eventData.position));
         }
 
         private void OnDisable() => _dragPointer = null;

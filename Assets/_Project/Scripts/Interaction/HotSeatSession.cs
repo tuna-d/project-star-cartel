@@ -356,6 +356,26 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
+        /// <summary>
+        /// The player lets go of a card of their hand on <paramref name="zone"/>: when it is one of the card's
+        /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
+        /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
+        /// Ignored, with the screen returning the card, for any other drop. Never changes the Hand order or Auto-sort.
+        /// </summary>
+        public void DropCard(int cardId, DropZone zone)
+        {
+            if (!Screen.DropZones.TryGetValue(cardId, out var offers) || !offers.Any(o => o.Zone.Equals(zone))) return;
+
+            var card = Screen.View.Hand.First(c => c.InstanceId == cardId);
+            var entries = OptionsFor(card, Screen.View);
+            if (zone.Kind == DropZoneKind.Vault)
+            {
+                var entry = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault);
+                if (entry?.Command == null) return;
+                Submit(entry.Command);
+            }
+        }
+
         /// <summary>The player chooses entry <paramref name="index"/> of <see cref="ScreenModel.PlayOptions"/>. Ignored without an open menu.</summary>
         public void ChoosePlay(int index)
         {
@@ -1157,7 +1177,8 @@ namespace StarCartel.Interaction
                 aiStepDue,
                 aiThinking,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
-                    .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null);
+                    .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
+                hidden ? null : DropZonesOf(view));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1246,6 +1267,26 @@ namespace StarCartel.Interaction
             var inHand = view.Hand.Where(c => OptionsFor(c, view).Count > 0).Select(c => c.InstanceId);
             var onTable = _moves.Commands.OfType<MovePlanet>().Select(m => m.CardId).Distinct();
             return inHand.Concat(onTable).ToArray();
+        }
+
+        /// <summary>
+        /// The Drop Zones of each card in hand the viewer may drag out to play now, derived from the card's play menu
+        /// (<see cref="OptionsFor"/>), so a card never lists a play clicking would not offer. Only while no play is
+        /// being made past its menu, and no decision panel is open.
+        /// </summary>
+        private IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZonesOf(PlayerView view)
+        {
+            var zones = new Dictionary<int, IReadOnlyList<DropOffer>>();
+            if (_moves == null || PastMenu || Choosable != null || view.PendingDecision != null) return zones;
+
+            foreach (var card in view.Hand)
+            {
+                var offers = new List<DropOffer>();
+                var vault = OptionsFor(card, view).FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
+                if (vault != null) offers.Add(new DropOffer(DropZone.Vault, vault.Option.Label));
+                if (offers.Count > 0) zones[card.InstanceId] = offers;
+            }
+            return zones;
         }
 
         /// <summary>The cards chosen in the open discard or payment panel.</summary>

@@ -176,6 +176,9 @@ namespace StarCartel.Presentation
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
+        /// <summary>A card of the viewer's hand, by instance id, was let go on one of the Drop Zones the Screen Model lists for it.</summary>
+        public event Action<int, DropZone> CardDropped;
+
         /// <summary>The Auto-sort toggle over the hand was clicked: Auto-sort is to be turned on (true) or off.</summary>
         public event Action<bool> AutoSortToggled;
 
@@ -223,6 +226,31 @@ namespace StarCartel.Presentation
         /// <summary>Whether the cards in the viewer's hand sway; the game screen turns it off for Reduce Motion (see <see cref="Feedback.HandSways"/>).</summary>
         public bool HandSways { get; set; } = true;
 
+        /// <summary>Whether Reduce Motion is on: a dragged card that is let go on no Drop Zone then snaps back instead of flying.</summary>
+        public bool ReduceMotion { get; set; }
+
+        /// <summary>How long a card let go on no Drop Zone takes to fly back to its place in the hand.</summary>
+        private const float ReturnDuration = 0.22f;
+
+        /// <summary>The highlight and label of each Drop Zone lit while a card is held, by zone.</summary>
+        private readonly Dictionary<DropZone, DropLight> _dropLights = new Dictionary<DropZone, DropLight>();
+
+        /// <summary>One lit Drop Zone: the highlight over its area and the label shown while the card is over it.</summary>
+        private readonly struct DropLight
+        {
+            public Image Highlight { get; }
+            public GameObject Label { get; }
+
+            public DropLight(Image highlight, GameObject label)
+            {
+                Highlight = highlight;
+                Label = label;
+            }
+        }
+
+        private static readonly Color DropHighlightRest = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.12f);
+        private static readonly Color DropHighlightOver = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.32f);
+
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
         private Sequence _handSlide;
 
@@ -259,6 +287,7 @@ namespace StarCartel.Presentation
         public void Render(ScreenModel screen, bool autoPlaying)
         {
             StopHandSlide();
+            ClearDropLights();
             _screen = screen;
             _playControls.Clear();
             _shieldsWindowBar = null;
@@ -1079,14 +1108,16 @@ namespace StarCartel.Presentation
                 cards[i] = (RectTransform)card.transform;
                 positions[i] = cards[i].anchoredPosition;
                 if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
-                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
+                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
                 {
                     var from = i;
                     var previewIndex = i;
-                    int LandingIndex(Vector2 position) => Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1);
-                    card.gameObject.AddComponent<CardDrag>().Init(dropped =>
+                    var drag = card.gameObject.AddComponent<CardDrag>();
+                    screen.DropZones.TryGetValue(id, out var offers);
+                    int LandingIndex(Vector2 position) =>
+                        step > 0f ? Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1) : 0;
+                    void RestoreHand()
                     {
-                        var index = LandingIndex(dropped);
                         StopHandSlide();
                         // Restore even on a no-op drop, which need not produce a new screen model.
                         for (var c = 0; c < cards.Length; c++)
@@ -1094,14 +1125,38 @@ namespace StarCartel.Presentation
                             cards[c].anchoredPosition = positions[c];
                             cards[c].SetAsLastSibling();
                         }
-                        HandCardMoved?.Invoke(id, index);
+                    }
+                    drag.Init(dropped =>
+                    {
+                        var overHand = IsOverHand(dropped.ScreenPoint);
+                        var offer = overHand ? null : OfferAt(offers, dropped.ScreenPoint);
+                        ClearDropLights();
+                        if (overHand)
+                        {
+                            var index = LandingIndex(dropped.Position);
+                            RestoreHand();
+                            drag.PutDown();
+                            if (step > 0f) HandCardMoved?.Invoke(id, index);
+                        }
+                        else if (offer != null)
+                        {
+                            RestoreHand();
+                            drag.PutDown();
+                            CardDropped?.Invoke(id, offer.Zone);
+                        }
+                        else ReturnCard(drag, cards, positions, from);
                     }, dragged =>
                     {
-                        var index = LandingIndex(dragged);
-                        if (index == previewIndex) return;
-                        previewIndex = index;
-                        PreviewHandMove(cards, positions, from, index);
-                    });
+                        // Out of the hand the card is about to be played, not moved: the other cards stay in their places.
+                        var overHand = IsOverHand(dragged.ScreenPoint);
+                        var index = overHand && step > 0f ? LandingIndex(dragged.Position) : from;
+                        if (index != previewIndex)
+                        {
+                            previewIndex = index;
+                            PreviewHandMove(cards, positions, from, index);
+                        }
+                        ShowDropLabel(overHand ? null : OfferAt(offers, dragged.ScreenPoint));
+                    }, () => LightUpDropZones(offers));
                 }
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
@@ -1121,6 +1176,106 @@ namespace StarCartel.Presentation
             toggle.name = "AutoSort";
             toggle.Chosen = on;
             Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, 1f, width, 30f);
+        }
+
+        /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>
+        private bool IsOverHand(Vector2 screenPoint) => RectTransformUtility.RectangleContainsScreenPoint(handArea, screenPoint, CameraOf(handArea));
+
+        private static Camera CameraOf(RectTransform area)
+        {
+            var canvas = area.GetComponentInParent<Canvas>()?.rootCanvas;
+            return canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        }
+
+        /// <summary>
+        /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
+        /// the viewer's Vault area, the Table the viewer's Table area and the discard pile the pile in the middle. To make
+        /// a new kind of Drop Zone work, give it an area here.
+        /// </summary>
+        public RectTransform DropAreaOf(DropZone zone)
+        {
+            switch (zone.Kind)
+            {
+                case DropZoneKind.Vault: return vaultArea;
+                case DropZoneKind.Table: return tableArea;
+                case DropZoneKind.DiscardPile: return discardPileArea;
+                default: return null;
+            }
+        }
+
+        /// <summary>The offer in <paramref name="offers"/> whose area holds <paramref name="screenPoint"/>, or null when none does.</summary>
+        private DropOffer OfferAt(IReadOnlyList<DropOffer> offers, Vector2 screenPoint)
+        {
+            if (offers == null) return null;
+            foreach (var offer in offers)
+            {
+                var area = DropAreaOf(offer.Zone);
+                if (area != null && RectTransformUtility.RectangleContainsScreenPoint(area, screenPoint, CameraOf(area))) return offer;
+            }
+            return null;
+        }
+
+        /// <summary>Lights every Drop Zone in <paramref name="offers"/> that has an area, over everything else drawn there, dimming nothing.</summary>
+        private void LightUpDropZones(IReadOnlyList<DropOffer> offers)
+        {
+            ClearDropLights();
+            if (offers == null) return;
+            foreach (var offer in offers)
+            {
+                var area = DropAreaOf(offer.Zone);
+                if (area == null || _dropLights.ContainsKey(offer.Zone)) continue;
+                var highlight = Ui.Panel("DropHighlight", area, DropHighlightRest, roundedSprite);
+                Ui.Stretch(highlight.rectTransform);
+                Highlight(highlight.gameObject, 3f, Tokens.Colors.Accent);
+
+                const float labelWidth = 320f;
+                var chip = Ui.Panel("DropLabel", highlight.transform, Tokens.Colors.Accent, roundedSprite);
+                chip.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+                Ui.Place(chip.rectTransform, (area.rect.width - labelWidth) / 2f, 8f, labelWidth, 44f);
+                var text = Ui.Text("Label", chip.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Background,
+                    TextAlignmentOptions.Center, offer.Label);
+                Ui.Stretch(text.rectTransform, 8f, 0f, 8f, 0f);
+                chip.gameObject.SetActive(false);
+                _dropLights[offer.Zone] = new DropLight(highlight, chip.gameObject);
+            }
+        }
+
+        /// <summary>Shows the label of <paramref name="offer"/>'s Drop Zone, and no other; null shows none.</summary>
+        private void ShowDropLabel(DropOffer offer)
+        {
+            foreach (var light in _dropLights)
+            {
+                if (light.Value.Label == null) continue;
+                var over = offer != null && light.Key.Equals(offer.Zone);
+                light.Value.Label.SetActive(over);
+                light.Value.Highlight.color = over ? DropHighlightOver : DropHighlightRest;
+            }
+        }
+
+        private void ClearDropLights()
+        {
+            foreach (var light in _dropLights.Values)
+                if (light.Highlight != null) Destroy(light.Highlight.gameObject);
+            _dropLights.Clear();
+        }
+
+        /// <summary>Sends a card let go on no Drop Zone back to its place in the hand: flying, or at once with Reduce Motion.</summary>
+        private void ReturnCard(CardDrag drag, RectTransform[] cards, Vector2[] positions, int from)
+        {
+            StopHandSlide();
+            for (var c = 0; c < cards.Length; c++)
+                if (c != from) cards[c].anchoredPosition = positions[c];
+            var card = cards[from];
+            void Settle()
+            {
+                if (card == null) return;
+                card.anchoredPosition = positions[from];
+                card.SetSiblingIndex(from);
+                drag.PutDown();
+            }
+            if (ReduceMotion) Settle();
+            else Tween.UIAnchoredPosition(card, card.anchoredPosition, positions[from], ReturnDuration, Ease.OutCubic)
+                .OnComplete(Settle);
         }
 
         private void StopHandSlide()
