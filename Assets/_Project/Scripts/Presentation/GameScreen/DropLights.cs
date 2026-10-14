@@ -14,6 +14,9 @@ namespace StarCartel.Presentation
     /// </summary>
     internal sealed class DropLights
     {
+        /// <summary>The least width and height of a Drop Zone's hit area, in canvas pixels: about a fingertip at the reference resolution.</summary>
+        public const float MinHitSize = 88f;
+
         private const float HighlightOutline = 3f;
         private const float LabelWidth = 320f;
         private const float LabelHeight = 44f;
@@ -52,9 +55,19 @@ namespace StarCartel.Presentation
             _outline = outline;
         }
 
-        /// <summary>Whether <paramref name="screenPoint"/> is over <paramref name="area"/>.</summary>
-        public bool Contains(RectTransform area, Vector2 screenPoint) =>
-            RectTransformUtility.RectangleContainsScreenPoint(area, screenPoint, CanvasCamera(area));
+        /// <summary>
+        /// Whether <paramref name="screenPoint"/> is over <paramref name="area"/>, which counts as at least
+        /// <see cref="MinHitSize"/> wide and tall around its centre, so a narrow column is still easy to hit with a finger.
+        /// Only the hit grows: the highlight is drawn on the area itself.
+        /// </summary>
+        public bool Contains(RectTransform area, Vector2 screenPoint)
+        {
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screenPoint, CanvasCamera(area), out var local)) return false;
+            var rect = area.rect;
+            var half = new Vector2(Mathf.Max(rect.width, MinHitSize), Mathf.Max(rect.height, MinHitSize)) / 2f;
+            var offset = local - rect.center;
+            return Mathf.Abs(offset.x) <= half.x && Mathf.Abs(offset.y) <= half.y;
+        }
 
         /// <summary>The offer in <paramref name="offers"/> whose area holds <paramref name="screenPoint"/>, or null when none does.</summary>
         public DropOffer OfferAt(IReadOnlyList<DropOffer> offers, Vector2 screenPoint)

@@ -60,7 +60,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanet_LightsNothing_AndLettingGoOutsideEveryLitZone_FliesTheCardBack()
+        public IEnumerator DraggingAPlanet_DoesNotLightTheVault_AndLettingGoOutsideEveryLitZone_FliesTheCardBack()
         {
             yield return OpenGame();
             var card = HandCard("planet.andromeda");
@@ -70,7 +70,7 @@ namespace StarCartel.Tests
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
-            Assert.IsEmpty(Lights(), "A Planet cannot go to the Vault, so nothing lights up.");
+            Assert.IsFalse(Lights().Any(l => l.transform.IsChildOf(Renderer().DropAreaOf(DropZone.Vault))), "A Planet cannot go to the Vault, so it does not light up.");
             Release();
 
             Assert.Greater((card.anchoredPosition - home).magnitude, 1f, "The card flies back, so it is not home at once.");
@@ -121,6 +121,105 @@ namespace StarCartel.Tests
             CollectionAssert.AreEquivalent(before, after);
             CollectionAssert.AreNotEqual(before, after, "The card moved along the hand.");
             Assert.IsEmpty(Lights());
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanetOntoAPlanetGroup_LightsTheTableAndTheUnassignedRoguePlanet_AndDroppingPlacesIt()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.orion");
+            var cardName = card.name;
+            var table = Renderer().DropAreaOf(DropZone.Table);
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var unassigned = Renderer().DropAreaOf(DropZone.OfUnassignedRoguePlanet(0));
+            Assert.IsNotNull(group, "The Orion group has a Drop Zone area on the Table.");
+            Assert.IsNotNull(unassigned, "The Unassigned Rogue Planet has a Drop Zone area on the Table.");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+
+            Assert.AreEqual(2, Lights().Count, "The Table and the Unassigned Rogue Planet light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == table), "The Table is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet is lit.");
+            StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
+
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsEmpty(Lights());
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
+            Assert.IsTrue(table.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is on the Table.");
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingADualPlanetOnTheEmptyTable_OpensTheStarSystemChoice_AndCancelLeavesItInTheHand()
+        {
+            yield return OpenGame();
+            var card = HandCard("dual.cygnus-lyra");
+            var cardName = card.name;
+            var table = Renderer().DropAreaOf(DropZone.Table);
+            var empty = RectTransformUtility.WorldToScreenPoint(null, table.TransformPoint(new Vector2(table.rect.xMax - 60f, table.rect.center.y)));
+            foreach (var zone in new[] { DropZone.OfPlanetGroup(StarSystemId.Orion), DropZone.OfUnassignedRoguePlanet(0) })
+                Assert.IsFalse(RectTransformUtility.RectangleContainsScreenPoint(Renderer().DropAreaOf(zone), empty), "The point is on empty Table.");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, empty);
+            StringAssert.StartsWith("Place Dual Planet", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t => t.isActiveAndEnabled && t.text.ToUpperInvariant() == "CANCEL"),
+                "The Star System choice is open, with a Cancel button.");
+            Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is still in the hand.");
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingADualPlanetOnAPlanetGroupItDoesNotFit_CountsAsTheTable_AndOpensTheStarSystemChoice()
+        {
+            yield return OpenGame();
+            var card = HandCard("dual.cygnus-lyra");
+            var cardName = card.name;
+            var orion = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            Assert.IsNotNull(orion, "The Orion group has a Drop Zone area on the Table.");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(orion));
+            Assert.IsFalse(Lights().Any(l => l.transform.IsChildOf(orion) && l.transform.parent == orion), "A Dual Planet does not fit the group, so it is not lit.");
+            StringAssert.StartsWith("Place Dual Planet", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t => t.isActiveAndEnabled && t.text.ToUpperInvariant() == "CANCEL"),
+                "The Star System choice is open.");
+            Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is still in the hand.");
+        }
+
+        [Test]
+        public void ADropZoneAreaSmallerThanAFinger_StillTakesADropWithinTheMinimumHitSize_ButNotBeyondIt()
+        {
+            var canvas = new GameObject("Canvas", typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var area = new GameObject("Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            area.SetParent(canvas.transform, false);
+            area.anchorMin = area.anchorMax = Vector2.zero;
+            area.pivot = new Vector2(0.5f, 0.5f);
+            area.sizeDelta = new Vector2(20f, 200f);
+            area.anchoredPosition = new Vector2(500f, 500f);
+            var lights = new DropLights(_ => area, null, null, null);
+            try
+            {
+                var half = DropLights.MinHitSize / 2f;
+                Assert.IsTrue(lights.Contains(area, new Vector2(500f + half - 1f, 500f)), "A narrow zone is as wide as the minimum.");
+                Assert.IsFalse(lights.Contains(area, new Vector2(500f + half + 1f, 500f)), "And no wider.");
+                Assert.IsTrue(lights.Contains(area, new Vector2(500f, 500f + 99f)), "A tall zone keeps its own height.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas.gameObject);
+            }
         }
 
         [UnityTest]

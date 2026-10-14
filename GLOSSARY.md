@@ -213,7 +213,7 @@ A toggle on the game screen, off at the start of every game: while it is on, the
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
-A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table or one of its Planet Groups, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
 **Move Log**:

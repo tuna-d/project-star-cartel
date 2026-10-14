@@ -125,6 +125,9 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
+        /// <summary>Whether the target being chosen came of a drop on the Table: a play that only affects the viewer, so choosing it is the confirmation.</summary>
+        private bool _choosingForDrop;
+
         /// <summary>
         /// For a play whose targets are cards on the Tables (a Spy Satellite, Planet Swap or System Invasion), one card of
         /// the target picked at each step of <see cref="_targets"/>, such as the Planet to take and then the one to give;
@@ -367,13 +370,19 @@ namespace StarCartel.Interaction
             if (!Screen.DropZones.TryGetValue(cardId, out var offers) || !offers.Any(o => o.Zone.Equals(zone))) return;
 
             var card = Screen.View.Hand.First(c => c.InstanceId == cardId);
-            var entries = OptionsFor(card, Screen.View);
-            if (zone.Kind == DropZoneKind.Vault)
+            var play = DropPlaysOf(card, Screen.View).FirstOrDefault(p => p.Zone.Equals(zone));
+            if (play == null) return;
+
+            if (play.Command != null)
             {
-                var entry = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault);
-                if (entry?.Command == null) return;
-                Submit(entry.Command);
+                Submit(play.Command);
+                return;
             }
+            ClearPlay();
+            _selectedCard = cardId;
+            _choosingForDrop = true;
+            ChooseTarget(play.Targets);
+            Refresh();
         }
 
         /// <summary>The player chooses entry <paramref name="index"/> of <see cref="ScreenModel.PlayOptions"/>. Ignored without an open menu.</summary>
@@ -900,6 +909,11 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Pick(Target target)
         {
+            if (_choosingForDrop && target.Then == null && target.Command != null)
+            {
+                Submit(target.Command);
+                return;
+            }
             if (target.Then != null)
             {
                 ChooseTarget(target.Then);
@@ -1097,6 +1111,7 @@ namespace StarCartel.Interaction
             // Double Taxes added to the play go with it; the cards chosen in a discard or payment stay chosen.
             if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
+            _choosingForDrop = false;
             _inspectedByPlay = false;
             _selectedCard = null;
             _options = NoEntries;
@@ -1281,13 +1296,124 @@ namespace StarCartel.Interaction
 
             foreach (var card in view.Hand)
             {
-                var offers = new List<DropOffer>();
-                var vault = OptionsFor(card, view).FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
-                if (vault != null) offers.Add(new DropOffer(DropZone.Vault, vault.Option.Label));
-                if (offers.Count > 0) zones[card.InstanceId] = offers;
+                var offers = DropPlaysOf(card, view).Select(p => new DropOffer(p.Zone, p.Label)).ToArray();
+                if (offers.Length > 0) zones[card.InstanceId] = offers;
             }
             return zones;
         }
+
+        /// <summary>
+        /// The one mapping from a Drop Zone to the play dropping a card there stands for, so a zone the Screen Model lists
+        /// is always one <see cref="DropCard"/> accepts. Derived from the card's play menu (<see cref="OptionsFor"/>), the
+        /// more specific zones first: the Planet Groups the card would go to, then each Unassigned Rogue Planet a Planet
+        /// can go on, then the Table, then the Vault. A play whose result is certain is a command and reads as its menu
+        /// entry; one that goes on to choosing the Star System is its targets and reads as a general label.
+        /// </summary>
+        private IReadOnlyList<DropPlay> DropPlaysOf(Card card, PlayerView view)
+        {
+            var entries = OptionsFor(card, view);
+            var placements = PlacementsOf(card, entries);
+            var onGroups = placements.Where(p => !p.OnUnassignedRoguePlanet).ToList();
+            var onUnassigned = placements.Where(p => p.OnUnassignedRoguePlanet).ToList();
+
+            var plays = new List<DropPlay>();
+            plays.AddRange(PlanetGroupPlays(card, view, onGroups));
+            plays.AddRange(UnassignedRoguePlanetPlays(card, view, onUnassigned));
+            var table = TablePlay(card, entries, onGroups);
+            if (table != null) plays.Add(table);
+
+            var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
+            if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
+            return plays;
+        }
+
+        /// <summary>Where the card can go in a Star System, as its play menu has it: the command and how that reads.</summary>
+        private static List<Placement> PlacementsOf(Card card, IReadOnlyList<MenuEntry> entries)
+        {
+            var placements = new List<Placement>();
+            if (card.Definition.Kind == CardKind.RoguePlanet)
+            {
+                // A Rogue Planet's Star Systems are the targets of one entry; its other entries are not placements here.
+                placements.AddRange(entries.Where(e => e.Targets != null).SelectMany(e => e.Targets)
+                    .Select(t => new Placement(t.System.Value, t.Command, t.Label, false)));
+                return placements;
+            }
+            foreach (var entry in entries)
+            {
+                if (entry.Command is PlacePlanet place && place.System != null)
+                    placements.Add(new Placement(place.System.Value, place, entry.Option.Label, place.OnUnassignedRoguePlanet));
+                else if (entry.Command is PlaceAddOn addOn)
+                    placements.Add(new Placement(addOn.System, addOn, entry.Option.Label, false));
+            }
+            return placements;
+        }
+
+        /// <summary>
+        /// The Planet Groups the card would go to: a Dual Planet, Rogue Planet or add-on lists the group GameCore puts it
+        /// in for each Star System it can go in. A single-system Planet goes anywhere on the Table, so it lists none.
+        /// </summary>
+        private static IEnumerable<DropPlay> PlanetGroupPlays(Card card, PlayerView view, IReadOnlyList<Placement> onGroups)
+        {
+            if (card.Definition.Kind == CardKind.Planet) yield break;
+            var groups = view.Tables[view.Viewer];
+            var joined = onGroups.Select(p => (Placement: p, Index: GroupIndexTaking(card, p.System, view))).Where(j => j.Index >= 0);
+            foreach (var (placement, index) in joined.OrderBy(j => j.Index))
+                yield return new DropPlay(DropZone.OfPlanetGroup(placement.System, TableGroup.IndexInSystem(groups, index)),
+                    placement.Label, placement.Command, null);
+        }
+
+        /// <summary>One play for each Unassigned Rogue Planet a Planet can go on; the core joins the first, so each reads the same.</summary>
+        private static IEnumerable<DropPlay> UnassignedRoguePlanetPlays(Card card, PlayerView view, IReadOnlyList<Placement> onUnassigned)
+        {
+            if (onUnassigned.Count == 0 || !view.UnassignedRoguePlanets.TryGetValue(view.Viewer, out var unassigned)) yield break;
+            foreach (var roguePlanet in unassigned)
+                yield return PlayOrChoice(card, DropZone.OfUnassignedRoguePlanet(roguePlanet.InstanceId), onUnassigned,
+                    "Place on an Unassigned Rogue Planet in");
+        }
+
+        /// <summary>
+        /// Dropping the card on the Table: placing it in the Star System it can go in, or a choice of them. A Rogue Planet
+        /// with none to join lies unassigned instead. Null when the card cannot be placed.
+        /// </summary>
+        private static DropPlay TablePlay(Card card, IReadOnlyList<MenuEntry> entries, IReadOnlyList<Placement> onGroups)
+        {
+            if (onGroups.Count > 0) return PlayOrChoice(card, DropZone.Table, onGroups, card.Definition.IsPlanet ? "Place in" : "Place on");
+            if (card.Definition.Kind != CardKind.RoguePlanet) return null;
+            var unassigned = entries.FirstOrDefault(e => e.Command is PlacePlanet place && place.System == null);
+            return unassigned == null ? null : new DropPlay(DropZone.Table, unassigned.Option.Label, unassigned.Command, null);
+        }
+
+        /// <summary>The play for a zone with these placements: the one when there is just one, else a choice of Star System.</summary>
+        private static DropPlay PlayOrChoice(Card card, DropZone zone, IReadOnlyList<Placement> choices, string choiceVerb) => choices.Count == 1
+            ? new DropPlay(zone, choices[0].Label, choices[0].Command, null)
+            : new DropPlay(zone, $"Place {GeneralName(card)}", null, choices.Select(c => Target.Of(c.System, c.Command, choiceVerb)).ToArray());
+
+        /// <summary>
+        /// The index in the viewer's Planet Groups of the one the card goes to in <paramref name="system"/>, or -1 when it
+        /// starts a new one. Mirrors GameCore's choice (a Planet joins the first group of its Star System that is not
+        /// complete, an add-on goes on the first Complete System that can take it), which GameCore does not expose as a query.
+        /// </summary>
+        private static int GroupIndexTaking(Card card, StarSystemId system, PlayerView view)
+        {
+            var groups = view.Tables[view.Viewer];
+            for (var index = 0; index < groups.Count; index++)
+                if (groups[index].System == system && GoesTo(card, groups[index])) return index;
+            return -1;
+        }
+
+        private static bool GoesTo(Card card, PlanetGroup group)
+        {
+            if (card.Definition.IsPlanet) return !group.IsComplete;
+            if (!group.IsComplete) return false;
+            if (card.Definition.ActionType == ActionType.SpaceStation) return StarSystems.Get(group.System).AllowsAddOns && group.SpaceStation == null;
+            return group.SpaceStation != null && group.OrbitalColony == null;
+        }
+
+        /// <summary>What a drop naming the card reads when a choice follows: "Dual Planet", "Rogue Planet", "Space Station".</summary>
+        private static string GeneralName(Card card) =>
+            card.Definition.Kind == CardKind.DualPlanet ? "Dual Planet"
+            : card.Definition.Kind == CardKind.RoguePlanet ? "Rogue Planet"
+            : Notifications.CardName(card);
 
         /// <summary>The cards chosen in the open discard or payment panel.</summary>
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
@@ -1410,6 +1536,42 @@ namespace StarCartel.Interaction
                 case ShieldDecision _: return DecisionPanel.Shields;
                 case RoguePlanetDecision _: return DecisionPanel.RoguePlanet;
                 default: return DecisionPanel.None;
+            }
+        }
+
+        /// <summary>What dropping a card on a Drop Zone does: a command to submit as it is, or the targets still to choose from.</summary>
+        private sealed class DropPlay
+        {
+            public DropZone Zone { get; }
+            public string Label { get; }
+            public Command Command { get; }
+            public IReadOnlyList<Target> Targets { get; }
+
+            public DropPlay(DropZone zone, string label, Command command, IReadOnlyList<Target> targets)
+            {
+                Zone = zone;
+                Label = label;
+                Command = command;
+                Targets = targets;
+            }
+        }
+
+        /// <summary>A play of a Planet or add-on into a Star System, as its menu entry has it.</summary>
+        private sealed class Placement
+        {
+            public StarSystemId System { get; }
+            public Command Command { get; }
+            public string Label { get; }
+
+            /// <summary>Whether the Planet goes on an Unassigned Rogue Planet.</summary>
+            public bool OnUnassignedRoguePlanet { get; }
+
+            public Placement(StarSystemId system, Command command, string label, bool onUnassignedRoguePlanet)
+            {
+                System = system;
+                Command = command;
+                Label = label;
+                OnUnassignedRoguePlanet = onUnassignedRoguePlanet;
             }
         }
 

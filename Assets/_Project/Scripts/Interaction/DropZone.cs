@@ -85,7 +85,7 @@ namespace StarCartel.Interaction
         };
     }
 
-    /// <summary>One Drop Zone a card can go to, with what to show while the card is over it, such as "Put in Vault (3 Cr)".</summary>
+    /// <summary>One Drop Zone a card can go to, with what to show while the card is over it, such as "Put in Vault (3◆)".</summary>
     public sealed class DropOffer
     {
         public DropZone Zone { get; }
