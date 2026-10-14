@@ -176,6 +176,53 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator DroppingADualPlanetOnAPlanetGroupItDoesNotFit_CountsAsTheTable_AndOpensTheStarSystemChoice()
+        {
+            yield return OpenGame();
+            var card = HandCard("dual.cygnus-lyra");
+            var cardName = card.name;
+            var orion = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            Assert.IsNotNull(orion, "The Orion group has a Drop Zone area on the Table.");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(orion));
+            Assert.IsFalse(Lights().Any(l => l.transform.IsChildOf(orion) && l.transform.parent == orion), "A Dual Planet does not fit the group, so it is not lit.");
+            StringAssert.StartsWith("Place Dual Planet", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t => t.isActiveAndEnabled && t.text.ToUpperInvariant() == "CANCEL"),
+                "The Star System choice is open.");
+            Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is still in the hand.");
+        }
+
+        [Test]
+        public void ADropZoneAreaSmallerThanAFinger_StillTakesADropWithinTheMinimumHitSize_ButNotBeyondIt()
+        {
+            var canvas = new GameObject("Canvas", typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var area = new GameObject("Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            area.SetParent(canvas.transform, false);
+            area.anchorMin = area.anchorMax = Vector2.zero;
+            area.pivot = new Vector2(0.5f, 0.5f);
+            area.sizeDelta = new Vector2(20f, 200f);
+            area.anchoredPosition = new Vector2(500f, 500f);
+            var lights = new DropLights(_ => area, null, null, null);
+            try
+            {
+                var half = DropLights.MinHitSize / 2f;
+                Assert.IsTrue(lights.Contains(area, new Vector2(500f + half - 1f, 500f)), "A narrow zone is as wide as the minimum.");
+                Assert.IsFalse(lights.Contains(area, new Vector2(500f + half + 1f, 500f)), "And no wider.");
+                Assert.IsTrue(lights.Contains(area, new Vector2(500f, 500f + 99f)), "A tall zone keeps its own height.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas.gameObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ARedrawWhileACardIsHeld_KeepsTheLightsAndTheLabel_AndTheCardStillDropsOnTheVault()
         {
             yield return OpenGame();

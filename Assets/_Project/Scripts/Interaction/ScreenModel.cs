@@ -436,8 +436,16 @@ namespace StarCartel.Interaction
         {
             var system = groups[index].System;
             if (groups.Count(g => g.System == system) < 2) return null;
-            return groups.Take(index + 1).Count(g => g.System == system);
+            return IndexInSystem(groups, index) + 1;
         }
+
+        /// <summary>
+        /// The position of <c>groups[index]</c> among the Planet Groups of its Star System in <paramref name="groups"/>,
+        /// counting from 0 in Table order (0 for the only one); <see cref="NumberOf"/> less one, and the index of its
+        /// Drop Zone (<see cref="DropZone.OfPlanetGroup"/>).
+        /// </summary>
+        public static int IndexInSystem(IReadOnlyList<PlanetGroup> groups, int index) =>
+            groups.Take(index).Count(g => g.System == groups[index].System);
     }
 
     /// <summary>What an entry of the play menu does with the card, which the screen shows in its own colour.</summary>

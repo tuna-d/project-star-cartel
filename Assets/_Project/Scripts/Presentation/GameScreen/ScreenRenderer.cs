@@ -823,7 +823,7 @@ namespace StarCartel.Presentation
                 if (own)
                 {
                     RememberGroupArea(owner, group, bounds);
-                    _groupDropAreas[DropZone.OfPlanetGroup(system, (TableGroup.NumberOf(groups, g) ?? 1) - 1)] = bounds;
+                    _groupDropAreas[DropZone.OfPlanetGroup(system, TableGroup.IndexInSystem(groups, g))] = bounds;
                 }
             }
 
@@ -1209,8 +1209,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their column on it and the discard pile the pile in the middle. To make
-        /// a new kind of Drop Zone work, give it an area here.
+        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their
+        /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
+        /// area here.
         /// </summary>
         public RectTransform DropAreaOf(DropZone zone)
         {
