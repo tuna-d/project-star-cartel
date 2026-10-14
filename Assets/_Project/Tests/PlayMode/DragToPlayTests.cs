@@ -1,0 +1,255 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>Dragging a hand card to the Vault, off to nowhere and along the hand on the Game scene, with a simulated mouse.</summary>
+    public class DragToPlayTests : PlayModeInputFixture
+    {
+        private static readonly PlayerId Viewer = new PlayerId(0);
+        private Mouse _mouse;
+        private bool _reduceMotionBefore;
+
+        [TearDown]
+        public void ForgetSetup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAMoneyCardOutOfTheHand_LightsTheVault_ShowsTheLabelOverIt_AndDroppingPutsTheCardInTheVault()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var grab = ClickablePoint(card);
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+
+            yield return Press(grab);
+            Assert.IsEmpty(Lights(), "Nothing is lit before the card is picked up.");
+            yield return MoveTo(grab, ScreenCentre(Renderer().HandOf(Viewer)) + Vector2.up * 400f);
+            Assert.AreEqual(1, Lights().Count, "The Vault lights up once the card is held.");
+            Assert.IsTrue(Lights()[0].transform.IsChildOf(vault), "The light is the Vault's.");
+            Assert.IsFalse(Label() != null && Label().activeInHierarchy, "No label shows while the card is not over the Vault.");
+
+            yield return MoveTo(ScreenCentre(Renderer().HandOf(Viewer)) + Vector2.up * 400f, ScreenCentre(vault));
+            Assert.IsNotNull(Label());
+            StringAssert.StartsWith("Put in Vault", Label().GetComponentInChildren<TMP_Text>().text);
+
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsEmpty(Lights(), "The lights go out when the card is let go.");
+            Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is in the Vault.");
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanet_LightsNothing_AndLettingGoOutsideEveryLitZone_FliesTheCardBack()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.andromeda");
+            var home = card.anchoredPosition;
+            var before = HandNames();
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
+            Assert.IsEmpty(Lights(), "A Planet cannot go to the Vault, so nothing lights up.");
+            Release();
+
+            Assert.Greater((card.anchoredPosition - home).magnitude, 1f, "The card flies back, so it is not home at once.");
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.AreEqual(0f, (card.anchoredPosition - home).magnitude, 0.5f, "The card is back in its place.");
+            CollectionAssert.AreEqual(before, HandNames(), "The Hand order is unchanged.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithReduceMotion_ACardLetGoOnNoZone_SnapsBackAtOnce_WhileTheVaultStillLights()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            yield return null;
+            var card = HandCard("money.3");
+            var home = card.anchoredPosition;
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().HandOf(Viewer)) + Vector2.up * 400f);
+            Assert.AreEqual(1, Lights().Count, "The Vault still lights up with Reduce Motion on.");
+            Release();
+            yield return null;
+
+            Assert.AreEqual(0f, (card.anchoredPosition - home).magnitude, 0.5f, "The card is back at once.");
+            Assert.IsEmpty(Lights());
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingACardInsideTheHand_StillReordersIt_AndLightsNothingOnTheWay()
+        {
+            yield return OpenGame();
+            var before = HandNames();
+            var card = HandCard(before.First(n => n.StartsWith("money.3#")).Split('#')[0]);
+            var grab = ClickablePoint(card);
+            var hand = Renderer().HandOf(Viewer);
+            var farEnd = RectTransformUtility.WorldToScreenPoint(null,
+                hand.TransformPoint(new Vector2(hand.rect.xMax - 40f, hand.InverseTransformPoint(card.position).y)));
+
+            yield return Press(grab);
+            yield return MoveTo(grab, farEnd);
+            Release();
+            yield return null;
+            yield return null;
+
+            var after = HandNames();
+            CollectionAssert.AreEquivalent(before, after);
+            CollectionAssert.AreNotEqual(before, after, "The card moved along the hand.");
+            Assert.IsEmpty(Lights());
+        }
+
+        [UnityTest]
+        public IEnumerator ARedrawWhileACardIsHeld_KeepsTheLightsAndTheLabel_AndTheCardStillDropsOnTheVault()
+        {
+            yield return OpenGame();
+            var cardName = HandCard("money.3").name;
+            var grab = ClickablePoint(HandCard("money.3"));
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(vault));
+            Assert.IsNotNull(Label());
+
+            Redraw();
+            yield return null;
+            yield return MoveTo(ScreenCentre(vault), ScreenCentre(vault) + Vector2.down * 20f);
+
+            Assert.AreEqual(1, Lights().Count, "The Vault is still lit after the screen was drawn again.");
+            Assert.IsNotNull(Label(), "The label still shows over the Vault.");
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsEmpty(Lights());
+            Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The held card was still dropped in the Vault.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARedrawWhileACardFliesBack_LeavesItInItsPlace_NoLongerHeld()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var home = card.anchoredPosition;
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().HandOf(Viewer)) + Vector2.up * 400f);
+            Release();
+            yield return null;
+            Redraw();
+            yield return new WaitForSecondsRealtime(0.6f);
+
+            var drawn = HandCard("money.3");
+            Assert.AreEqual(cardName, drawn.name);
+            Assert.AreEqual(0f, (drawn.anchoredPosition - home).magnitude, 0.5f, "The card is in its place.");
+            Assert.IsEmpty(Hand().GetComponentsInChildren<Canvas>().Where(c => c.overrideSorting).ToList(), "No card is still drawn as held.");
+            Assert.IsEmpty(Lights());
+        }
+
+        private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
+
+        private IEnumerator OpenGame()
+        {
+            var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            yield return WaitForPlayback();
+        }
+
+        private static IEnumerator WaitForPlayback()
+        {
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator Press(Vector2 at)
+        {
+            Set(_mouse.position, at);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator MoveTo(Vector2 from, Vector2 to)
+        {
+            for (var step = 1; step <= 10; step++)
+            {
+                Set(_mouse.position, Vector2.Lerp(from, to, step / 10f));
+                yield return null;
+            }
+            yield return null;
+        }
+
+        private void Release() => Release(_mouse.leftButton);
+
+        private static ScreenRenderer Renderer() => Object.FindFirstObjectByType<ScreenRenderer>();
+
+        private static RectTransform Hand() => Renderer().HandOf(Viewer);
+
+        private static RectTransform HandCard(string definitionId) => (RectTransform)Hand().GetComponentsInChildren<CardDrag>()
+            .First(d => d.name.StartsWith(definitionId + "#")).transform;
+
+        private static string[] HandNames() => Hand().GetComponentsInChildren<CardDrag>()
+            .OrderBy(d => ((RectTransform)d.transform).anchoredPosition.x).Select(d => d.name).ToArray();
+
+        private static List<Image> Lights() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+            .Where(i => i.isActiveAndEnabled && i.name == "DropHighlight").ToList();
+
+        private static GameObject Label() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+            .FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy)?.gameObject;
+
+        private static Vector2 ScreenCentre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
+
+        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
+        private static Vector2 ClickablePoint(RectTransform card)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            {
+                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
+                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
+            }
+            Assert.Fail("No part of the hand card can be reached by the pointer.");
+            return default;
+        }
+    }
+}

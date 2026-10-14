@@ -77,6 +77,15 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyCollection<int> SelectableCards { get; }
 
+        /// <summary>
+        /// For each card of the <see cref="Hand"/> the viewer may drag out to play right now, the Drop Zones it can go to
+        /// with the label to show while it is over each (see <see cref="DropZone"/>). A card without an entry has none;
+        /// it can still be dragged within the hand. Derived from the play options, so it never offers a play clicking
+        /// would not; empty off the viewer's turn, with no plays left, while a play is being made or a decision panel is
+        /// open, while events play or input is locked, and in the Spectator View.
+        /// </summary>
+        public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -298,8 +307,10 @@ namespace StarCartel.Interaction
             PlayerId? waitingOnAI,
             bool aiStepDue,
             bool aiThinking,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands)
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
+            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null)
         {
+            DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;
             PlayerNames = playerNames;
