@@ -175,6 +175,57 @@ namespace StarCartel.Tests
             Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is still in the hand.");
         }
 
+        [UnityTest]
+        public IEnumerator ARedrawWhileACardIsHeld_KeepsTheLightsAndTheLabel_AndTheCardStillDropsOnTheVault()
+        {
+            yield return OpenGame();
+            var cardName = HandCard("money.3").name;
+            var grab = ClickablePoint(HandCard("money.3"));
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(vault));
+            Assert.IsNotNull(Label());
+
+            Redraw();
+            yield return null;
+            yield return MoveTo(ScreenCentre(vault), ScreenCentre(vault) + Vector2.down * 20f);
+
+            Assert.AreEqual(1, Lights().Count, "The Vault is still lit after the screen was drawn again.");
+            Assert.IsNotNull(Label(), "The label still shows over the Vault.");
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsEmpty(Lights());
+            Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The held card was still dropped in the Vault.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARedrawWhileACardFliesBack_LeavesItInItsPlace_NoLongerHeld()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var home = card.anchoredPosition;
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().HandOf(Viewer)) + Vector2.up * 400f);
+            Release();
+            yield return null;
+            Redraw();
+            yield return new WaitForSecondsRealtime(0.6f);
+
+            var drawn = HandCard("money.3");
+            Assert.AreEqual(cardName, drawn.name);
+            Assert.AreEqual(0f, (drawn.anchoredPosition - home).magnitude, 0.5f, "The card is in its place.");
+            Assert.IsEmpty(Hand().GetComponentsInChildren<Canvas>().Where(c => c.overrideSorting).ToList(), "No card is still drawn as held.");
+            Assert.IsEmpty(Lights());
+        }
+
+        private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
+
         private IEnumerator OpenGame()
         {
             var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
