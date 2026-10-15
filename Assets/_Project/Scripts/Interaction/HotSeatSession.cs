@@ -125,7 +125,7 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
-        /// <summary>Whether the target being chosen came of a drop on the Table: a play that only affects the viewer, so choosing it is the confirmation.</summary>
+        /// <summary>Whether the target being chosen came of a drop on the Table, a Planet Group or the Vault: a play that only affects the viewer, so choosing it is the confirmation. False for an action or Tax Levy dropped on the discard pile, which keeps the steps of its play entry.</summary>
         private bool _choosingForDrop;
 
         /// <summary>
@@ -360,17 +360,45 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player lets go of a card of their hand on <paramref name="zone"/>: when it is one of the card's
+        /// The player lets go of a card from their hand or Table on <paramref name="zone"/>: when it is one of the card's
         /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
-        /// Ignored, with the screen returning the card, for any other drop. Never changes the Hand order or Auto-sort.
+        /// An action or Tax Levy dropped on the discard pile goes on through the steps of its play entry: the player,
+        /// Star System or card choices, Double Tax and Confirmation.
+        /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
+        /// is unchosen by any drop outside it (null means no Drop Zone). Only Confirm submits the payment.
+        /// During a discard, a drop on the discard pile marks a hand card; returning it through MoveHandCard unmarks it.
+        /// Only Confirm discards the marked cards.
+        /// Other drops are ignored. Never changes the Hand order or Auto-sort.
         /// </summary>
-        public void DropCard(int cardId, DropZone zone)
+        public void DropCard(int cardId, DropZone? zone)
         {
-            if (!Screen.DropZones.TryGetValue(cardId, out var offers) || !offers.Any(o => o.Zone.Equals(zone))) return;
+            if (zone == DropZone.DiscardPile && Screen.CanRaiseShields
+                && Screen.Hand.Any(c => c.InstanceId == cardId && c.Definition.ActionType == ActionType.RaiseShields))
+            {
+                RaiseShields();
+                return;
+            }
+            if (_moves?.Discard != null && Screen.SelectableCards.Contains(cardId))
+            {
+                if (zone == DropZone.DiscardPile && !_chosen.Contains(cardId)) ToggleCard(cardId);
+                return;
+            }
+            if (PaymentToMake != null && Screen.SelectableCards.Contains(cardId))
+            {
+                var choose = zone == DropZone.PaymentArea;
+                if (choose == _chosen.Contains(cardId)) return;
+                ToggleCard(cardId);
+                return;
+            }
+            if (!zone.HasValue || !Screen.DropZones.TryGetValue(cardId, out var offers)
+                || !offers.Any(o => o.Zone.Equals(zone.Value))) return;
 
-            var card = Screen.View.Hand.First(c => c.InstanceId == cardId);
-            var play = DropPlaysOf(card, Screen.View).FirstOrDefault(p => p.Zone.Equals(zone));
+            var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
+            var card = inHand ?? Screen.View.Tables[Screen.Viewer].SelectMany(g => g.Cards)
+                .Concat(Screen.View.UnassignedRoguePlanets[Screen.Viewer]).First(c => c.InstanceId == cardId);
+            var play = (inHand != null ? DropPlaysOf(card, Screen.View) : DropMovesOf(card, Screen.View))
+                .FirstOrDefault(p => p.Zone.Equals(zone.Value));
             if (play == null) return;
 
             if (play.Command != null)
@@ -380,8 +408,8 @@ namespace StarCartel.Interaction
             }
             ClearPlay();
             _selectedCard = cardId;
-            _choosingForDrop = true;
-            ChooseTarget(play.Targets);
+            _choosingForDrop = zone != DropZone.DiscardPile;
+            ChooseTarget(play.Targets, pickSingle: inHand != null);
             Refresh();
         }
 
@@ -537,6 +565,7 @@ namespace StarCartel.Interaction
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
         /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
         /// not in their hand, while the game is hidden, while events play and in the Spectator View.
+        /// During a discard, landing back inside the hand also unmarks the card, even at its original index.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
@@ -545,7 +574,9 @@ namespace StarCartel.Interaction
             var order = _handOrders[seat];
             var from = order.IndexOf(cardId);
             var to = Math.Max(0, Math.Min(index, order.Count - 1));
-            if (from < 0 || (from == to && !_autoSorts[seat])) return;
+            if (from < 0) return;
+            var unmarked = _moves?.Discard != null && _chosen.Remove(cardId);
+            if (from == to && !_autoSorts[seat] && !unmarked) return;
             _autoSorts[seat] = false;
             order.RemoveAt(from);
             order.Insert(to, cardId);
@@ -983,7 +1014,7 @@ namespace StarCartel.Interaction
         /// Goes on to choosing among <paramref name="targets"/>, or straight on when there is only one. Cards to choose
         /// that are all on one opponent's Table open it.
         /// </summary>
-        private void ChooseTarget(IReadOnlyList<Target> targets)
+        private void ChooseTarget(IReadOnlyList<Target> targets, bool pickSingle = true)
         {
             _options = NoEntries;
             _targets = targets;
@@ -1002,7 +1033,7 @@ namespace StarCartel.Interaction
                 PickSingleChoices(0);
                 ConfirmOnceAllPicked();
             }
-            else if (targets.Count == 1) Pick(targets[0]);
+            else if (pickSingle && targets.Count == 1) Pick(targets[0]);
         }
 
         /// <summary>How many targets one after another a play whose targets are cards picks: two for a Planet Swap, one otherwise.</summary>
@@ -1285,29 +1316,68 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Drop Zones of each card in hand the viewer may drag out to play now, derived from the card's play menu
-        /// (<see cref="OptionsFor"/>), so a card never lists a play clicking would not offer. Only while no play is
-        /// being made past its menu, and no decision panel is open.
+        /// The Drop Zones of hand plays, Table moves and payment/discard choices, derived from the legal choices
+        /// clicking offers. Hand plays and Table moves are available only before a play is past its menu, with no
+        /// decision open. Payment and discard choices instead offer the area that marks each unchosen card.
         /// </summary>
         private IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZonesOf(PlayerView view)
         {
             var zones = new Dictionary<int, IReadOnlyList<DropOffer>>();
-            if (_moves == null || PastMenu || Choosable != null || view.PendingDecision != null) return zones;
+            if (_moves == null) return zones;
+            if (_moves.Discard is DiscardChoice discard)
+            {
+                foreach (var card in discard.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Choose for discard") };
+                return zones;
+            }
+            if (_moves.Commands.OfType<PlayRaiseShields>().Any())
+                foreach (var card in view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Raise Shields") };
+            if (PaymentToMake is PaymentChoice payment)
+            {
+                foreach (var card in payment.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.PaymentArea, "Choose for payment") };
+                return zones;
+            }
+            if (PastMenu || Choosable != null || view.PendingDecision != null) return zones;
 
             foreach (var card in view.Hand)
             {
                 var offers = DropPlaysOf(card, view).Select(p => new DropOffer(p.Zone, p.Label)).ToArray();
                 if (offers.Length > 0) zones[card.InstanceId] = offers;
             }
+            foreach (var card in view.Tables[view.Viewer].SelectMany(g => g.Cards).Concat(view.UnassignedRoguePlanets[view.Viewer]))
+            {
+                var offers = DropMovesOf(card, view).Select(p => new DropOffer(p.Zone, p.Label)).ToArray();
+                if (offers.Length > 0) zones[card.InstanceId] = offers;
+            }
             return zones;
+        }
+
+        /// <summary>Legal moves of a Table wildcard: fitting groups move directly, the Table opens its destination choice.</summary>
+        private IReadOnlyList<DropPlay> DropMovesOf(Card card, PlayerView view)
+        {
+            var moves = MovesOf(card.InstanceId).ToArray();
+            if (moves.Length == 0) return new DropPlay[0];
+            var placements = moves.Where(m => m.System.HasValue).Select(m => new Placement(m.System.Value, m,
+                $"Move to {StarSystems.Get(m.System.Value).Name}", false)).ToArray();
+            var plays = PlanetGroupPlays(card, view, placements).ToList();
+            var unassign = moves.FirstOrDefault(m => !m.System.HasValue);
+            if (unassign != null)
+                foreach (var rogue in view.UnassignedRoguePlanets[view.Viewer])
+                    plays.Add(new DropPlay(DropZone.OfUnassignedRoguePlanet(rogue.InstanceId), "Make unassigned", unassign, null));
+            var targets = moves.Select(m => m.System.HasValue ? Target.Of(m.System.Value, m, "Move to")
+                : Target.ToUnassigned(m, "Make unassigned")).ToArray();
+            plays.Add(new DropPlay(DropZone.Table, $"Move {GeneralName(card)}", null, targets));
+            return plays;
         }
 
         /// <summary>
         /// The one mapping from a Drop Zone to the play dropping a card there stands for, so a zone the Screen Model lists
         /// is always one <see cref="DropCard"/> accepts. Derived from the card's play menu (<see cref="OptionsFor"/>), the
         /// more specific zones first: the Planet Groups the card would go to, then each Unassigned Rogue Planet a Planet
-        /// can go on, then the Table, then the Vault. A play whose result is certain is a command and reads as its menu
-        /// entry; one that goes on to choosing the Star System is its targets and reads as a general label.
+        /// can go on, then the Table, the Vault and the discard pile. A play whose result is certain reads as its menu
+        /// entry; one that goes on to choosing a target reads as a general label. An action or Tax Levy dropped on the discard pile continues exactly as its play entry does when clicked, Confirmation included.
         /// </summary>
         private IReadOnlyList<DropPlay> DropPlaysOf(Card card, PlayerView view)
         {
@@ -1324,8 +1394,20 @@ namespace StarCartel.Interaction
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
             if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
+            if (IsStandalonePlay(card.Definition))
+            {
+                var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);
+                if (action != null)
+                    plays.Add(new DropPlay(DropZone.DiscardPile,
+                        action.Command != null ? action.Option.Label : $"Play {GeneralName(card)}", action.Command, action.Targets));
+            }
             return plays;
         }
+
+        /// <summary>Whether the card is played as itself and then discarded, as an action or a Tax Levy is, rather than placed on the Table.</summary>
+        private static bool IsStandalonePlay(CardDefinition definition) =>
+            (definition.Kind == CardKind.Action && !definition.IsAddOn)
+            || definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy;
 
         /// <summary>Where the card can go in a Star System, as its play menu has it: the command and how that reads.</summary>
         private static List<Placement> PlacementsOf(Card card, IReadOnlyList<MenuEntry> entries)

@@ -17,7 +17,7 @@ using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Dragging a hand card to the Vault, off to nowhere and along the hand on the Game scene, with a simulated mouse.</summary>
+    /// <summary>Dragging hand cards on the Game scene with simulated mouse and touch pointers.</summary>
     public class DragToPlayTests : PlayModeInputFixture
     {
         private static readonly PlayerId Viewer = new PlayerId(0);
@@ -29,6 +29,107 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDrag_KeepsTheCardHalfItsHeightAboveTheFinger_FromPickupThroughMovementAndRedraw()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            AssertCardAboveFinger(card, touch.position);
+            touch.position += new Vector2(180f, 250f);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            AssertCardAboveFinger(card, touch.position);
+            Redraw();
+            AssertCardAboveFinger(card, touch.position);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+        }
+
+        private static void AssertCardAboveFinger(RectTransform card, Vector2 finger)
+        {
+            var bottom = RectTransformUtility.WorldToScreenPoint(null,
+                card.TransformPoint(new Vector2(card.rect.center.x, card.rect.yMin)));
+            Assert.AreEqual(finger.x, ScreenCentre(card).x, 0.5f, "The card stays centred above the finger.");
+            Assert.AreEqual(finger.y, bottom.y, 0.5f, "The card centre is half a card height above the finger.");
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDrop_UsesTheCardOverTheVault_WhenTheFingerIsOutsideIt()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            var target = RectTransformUtility.WorldToScreenPoint(null,
+                vault.TransformPoint(new Vector2(vault.rect.center.x, vault.rect.yMin + 5f)));
+            var halfHeight = ScreenCentre(card).y - touch.position.y;
+            touch.position = target - Vector2.up * halfHeight;
+            Assert.IsFalse(new DropLights(_ => vault, null, null, null).Contains(vault, touch.position),
+                "The fingertip is outside even the generous Vault hit area.");
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            Assert.AreEqual(0f, (ScreenCentre(card) - target).magnitude, 0.5f);
+            Assert.IsNotNull(Label(), "The card over the Vault shows its drop label.");
+            StringAssert.StartsWith("Put in Vault", Label().GetComponentInChildren<TMP_Text>().text);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName),
+                "The card goes to the Vault where it was shown.");
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName));
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDropInsideTheHand_ReordersWhereTheCardIsShown_EvenWithTheFingerOutsideTheHand()
+        {
+            yield return OpenGame();
+            var before = HandNames();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var hand = Hand();
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            var target = RectTransformUtility.WorldToScreenPoint(null,
+                hand.TransformPoint(new Vector2(hand.rect.xMax - 60f, hand.rect.yMin + 5f)));
+            var halfHeight = ScreenCentre(card).y - touch.position.y;
+            touch.position = target - Vector2.up * halfHeight;
+            Assert.IsFalse(new DropLights(_ => hand, null, null, null).Contains(hand, touch.position),
+                "The finger is outside the hand, while the held card is over it.");
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+            yield return null;
+            yield return null;
+
+            CollectionAssert.AreEquivalent(before, HandNames(), "A touch reorder plays no card.");
+            Assert.AreEqual(cardName, HandNames().Last(), "The card lands at the end of the hand where it was shown.");
+            Assert.IsEmpty(Lights());
         }
 
         [UnityTest]
@@ -270,13 +371,139 @@ namespace StarCartel.Tests
             Assert.IsEmpty(Lights());
         }
 
+        [UnityTest]
+        public IEnumerator DiscardDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
+        {
+            yield return OpenGame(Scenarios.OverTheHandLimit);
+            var before = HandNames();
+            var moneyName = HandCard("money.5").name;
+            var planetName = HandCard("planet.lyra").name;
+            var pile = Renderer().DropAreaOf(DropZone.DiscardPile);
+
+            yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
+            Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
+            Assert.IsFalse(DiscardButton().interactable);
+            CollectionAssert.AreEquivalent(before, HandNames(), "Marking keeps every card in the hand.");
+
+            yield return DragCard(HandCard("money.5"), ScreenCentre(Hand()));
+            Assert.IsFalse(HasDiscardTag(HandCard("money.5")), "A marked card returned to the hand is unmarked.");
+            yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
+            yield return DragCard(HandCard("planet.lyra"), ScreenCentre(pile));
+            Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
+            Assert.IsTrue(HasDiscardTag(HandCard("planet.lyra")));
+            Assert.IsTrue(DiscardButton().interactable);
+            CollectionAssert.AreEquivalent(before, HandNames(), "Both marked cards still wait for the button.");
+            Assert.IsFalse(pile.GetComponentsInChildren<CardView>().Any(c => c.name == moneyName || c.name == planetName));
+
+            var confirm = DiscardButton();
+            Set(_mouse.position, ScreenCentre((RectTransform)confirm.transform));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return WaitForPlayback();
+
+            var discarded = pile.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
+            CollectionAssert.Contains(discarded, moneyName);
+            CollectionAssert.Contains(discarded, planetName);
+            Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD"));
+        }
+
+        private IEnumerator DragCard(RectTransform card, Vector2 to)
+        {
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, to);
+            Release();
+            yield return null;
+            yield return null;
+        }
+
+        private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
+
+        private static HoloButton DiscardButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD");
+
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
 
-        private IEnumerator OpenGame()
+        [UnityTest]
+        public IEnumerator DraggingADualPlanetOnTheTable_MovesItToTheFittingPlanetGroup()
         {
-            var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "dual.phoenix-orion");
+            deck[2] = definitions.First(d => d.Id == "planet.phoenix");
+            var scenario = new Scenario("Move a Dual Planet", "A Dual Planet moves from Orion to Phoenix.", 2, deck,
+                new System.Func<Game, Command>[]
+                {
+                    g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "dual.phoenix-orion").InstanceId, StarSystemId.Orion),
+                    g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix),
+                    g => new EndTurn(Viewer), g => new EndTurn(new PlayerId(1)),
+                });
+            yield return OpenGame(scenario);
+            var table = Renderer().TableOf(Viewer);
+            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
+            var name = dual.name;
+            Assert.IsNull(table.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
+                .GetComponent<CardDrag>(), "An ordinary Planet cannot be dragged.");
+            var target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            var grab = ClickablePoint(dual);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(target));
+            Assert.AreEqual("Move to Phoenix", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+            Assert.IsFalse(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
+            target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            var moved = table.GetComponentsInChildren<CardView>().Single(c => c.name == name);
+            Assert.AreEqual(target.anchoredPosition.x + (target.rect.width - ((RectTransform)moved.transform).rect.width * moved.transform.localScale.x) / 2f,
+                ((RectTransform)moved.transform).anchoredPosition.x, 1f, "The Dual Planet is drawn in the Phoenix column.");
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingBountyOnTheDiscardPile_LightsIt_ThenChoosesAPlayerAndConfirms()
+        {
+            yield return OpenGame(Scenarios.ActionsToPlay, 3);
+            var card = HandCard("action.bounty");
+            var cardName = card.name;
+            var grab = ClickablePoint(card);
+            var discard = Renderer().DropAreaOf(DropZone.DiscardPile);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(discard));
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == discard), "The discard pile lights up for Bounty.");
+            Assert.AreEqual("Play Bounty", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(Shows("Choose a player"));
+            Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c.name == cardName), "Bounty waits in the hand until confirmed.");
+            var target = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PLAYER 2");
+            yield return Press(ScreenCentre((RectTransform)target.transform));
+            Release();
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text.Contains("Charge Player 2 5")), "The selected Bounty waits for Confirmation.");
+            Assert.IsTrue(Shows("CONFIRM"));
+            Assert.IsEmpty(Lights());
+        }
+
+        private static bool Shows(string text) => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+            .Any(t => t.isActiveAndEnabled && t.text == text);
+
+        private IEnumerator OpenGame(string scenario, int playerCount = 2) => OpenGame(Scenarios.Find(scenario), playerCount);
+
+        private IEnumerator OpenGame(Scenario scenario = null, int playerCount = 2)
+        {
+            var seats = Enumerable.Repeat(SeatKind.HumanPlayer, playerCount).ToArray();
+            GameLaunch.Setup = new GameSetup(scenario ?? Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;

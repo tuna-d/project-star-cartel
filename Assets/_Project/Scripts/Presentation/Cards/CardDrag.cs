@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 namespace StarCartel.Presentation
 {
@@ -9,7 +10,8 @@ namespace StarCartel.Presentation
     /// the card follows it, drawn over its neighbours, and where it is let go is reported. A press that never gets that
     /// far stays a click for the <see cref="CardPointer"/> beside it, and a drag neither clicks nor shows the card
     /// enlarged. The pointer comes from the Input System's UI actions, so mouse and touch work alike. While held the
-    /// card is drawn over everything else on the screen. Decides nothing about what a drop means.
+    /// card is drawn over everything else on the screen. Touch holds its centre half a card height above the finger,
+    /// using that centre for hit-testing; mouse keeps its original grip. Decides nothing about what a drop means.
     /// </summary>
     public sealed class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -18,7 +20,7 @@ namespace StarCartel.Presentation
         {
             public Vector2 Position { get; }
 
-            /// <summary>The screen point to test against the areas the card may be dropped on: the pointer's.</summary>
+            /// <summary>The screen point to test: the held card's centre for touch, the pointer for mouse.</summary>
             public Vector2 ScreenPoint { get; }
 
             public DragPoint(Vector2 position, Vector2 screenPoint)
@@ -37,8 +39,9 @@ namespace StarCartel.Presentation
         private int? _dragPointer;
         private PointerEventData _event;
         private Canvas _heldCanvas;
+        private bool _touch;
 
-        /// <summary>The card's position less the pointer's, both in its parent, so it keeps where it was taken by.</summary>
+        /// <summary>The offset in the parent's coordinates: a finger lift or the mouse's original grip.</summary>
         private Vector2 _grip;
 
         /// <param name="dropped">Called with where the card was let go.</param>
@@ -83,9 +86,15 @@ namespace StarCartel.Presentation
             _dragPointer = eventData.pointerId;
             _event = eventData;
             transform.SetAsLastSibling();
-            _grip = ((RectTransform)transform).anchoredPosition - PointerInParent(eventData);
+            var rect = (RectTransform)transform;
+            _touch = eventData is ExtendedPointerEventData { pointerType: UIPointerType.Touch };
+            _grip = _touch
+                ? rect.anchoredPosition - (Vector2)rect.localPosition
+                    + Vector2.Scale(Vector2.up * (rect.rect.height / 2f) - rect.rect.center, rect.localScale)
+                : rect.anchoredPosition - PointerInParent(eventData);
             HoldOnTop();
             _begun?.Invoke();
+            if (_touch) Follow(eventData);
         }
 
         private void HoldOnTop()
@@ -99,6 +108,7 @@ namespace StarCartel.Presentation
         public void OnDrag(PointerEventData eventData)
         {
             if (_dragPointer != eventData.pointerId) return;
+            _event = eventData;
             Follow(eventData);
         }
 
@@ -106,14 +116,24 @@ namespace StarCartel.Presentation
         {
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
-            _dragged?.Invoke(new DragPoint(rect.anchoredPosition, eventData.position));
+            _dragged?.Invoke(Point(eventData));
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
             if (_dragPointer != eventData.pointerId) return;
+            if (_touch) Follow(eventData);
             _dragPointer = null;
-            _dropped?.Invoke(new DragPoint(((RectTransform)transform).anchoredPosition, eventData.position));
+            _dropped?.Invoke(Point(eventData));
+        }
+
+        private DragPoint Point(PointerEventData eventData)
+        {
+            var rect = (RectTransform)transform;
+            var screenPoint = _touch
+                ? RectTransformUtility.WorldToScreenPoint(eventData.pressEventCamera, rect.TransformPoint(rect.rect.center))
+                : eventData.position;
+            return new DragPoint(rect.anchoredPosition, screenPoint);
         }
 
         private void OnDisable() => _dragPointer = null;

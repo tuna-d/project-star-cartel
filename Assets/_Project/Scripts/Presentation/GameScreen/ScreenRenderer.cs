@@ -179,8 +179,8 @@ namespace StarCartel.Presentation
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
-        /// <summary>A card of the viewer's hand, by instance id, was let go on one of the Drop Zones the Screen Model lists for it.</summary>
-        public event Action<int, DropZone> CardDropped;
+        /// <summary>A dragged card was dropped on a Drop Zone, or outside every zone (null) while choosing payment.</summary>
+        public event Action<int, DropZone?> CardDropped;
 
         /// <summary>The Auto-sort toggle over the hand was clicked: Auto-sort is to be turned on (true) or off.</summary>
         public event Action<bool> AutoSortToggled;
@@ -240,6 +240,7 @@ namespace StarCartel.Presentation
         /// <summary>The hand card being dragged now, and its id, so a redraw can hand the drag on to the card drawn in its place.</summary>
         private CardDrag _held;
         private int _heldId;
+        private RectTransform _paymentDropArea;
 
         /// <summary>The flight of a card let go on no Drop Zone back to its place.</summary>
         private Tween _returnFlight;
@@ -368,6 +369,7 @@ namespace StarCartel.Presentation
             _groupAreas.Clear();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
+            _paymentDropArea = null;
             ShowMiddle(screen, view);
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
@@ -407,6 +409,7 @@ namespace StarCartel.Presentation
             _groupAreas.Clear();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
+            _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
@@ -876,6 +879,8 @@ namespace StarCartel.Presentation
                 else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, Tokens.Colors.Accent);
                 else if (ChoosingCards(screen)) Dim(card.gameObject);
                 else if (own) MarkForPayment(screen, card, cards[c]);
+                if (own && screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id))
+                    EnableAssetDrag(screen, card, cards[c]);
             }
 
             // An empty rectangle around the chip and its cards, for the effects that mark this column.
@@ -1084,6 +1089,37 @@ namespace StarCartel.Presentation
             if (screen.Panel != DecisionPanel.Payment) return;
             if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY", inTopStrip: true);
             else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
+            if (screen.SelectableCards.Contains(card.InstanceId)) EnableAssetDrag(screen, view, card);
+        }
+
+        /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
+        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card)
+        {
+            var rect = (RectTransform)view.transform;
+            var home = rect.anchoredPosition;
+            var sibling = rect.GetSiblingIndex();
+            var drag = view.gameObject.AddComponent<CardDrag>();
+            screen.DropZones.TryGetValue(card.InstanceId, out var offers);
+            drag.Init(dropped =>
+            {
+                var offer = Lights.OfferAt(offers, dropped.ScreenPoint);
+                // Chosen payment cards have no offer; staying over the payment area keeps them chosen.
+                var zone = offer?.Zone ?? (_paymentDropArea != null && Lights.Contains(_paymentDropArea, dropped.ScreenPoint)
+                    ? DropZone.PaymentArea : (DropZone?)null);
+                Lights.Clear();
+                void Settle()
+                {
+                    if (rect == null) return;
+                    rect.anchoredPosition = home;
+                    rect.SetSiblingIndex(sibling);
+                    drag.PutDown();
+                }
+                if (zone.HasValue || screen.ChosenCards.Contains(card.InstanceId) || ReduceMotion)
+                    Settle();
+                else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
+                    .OnComplete(Settle);
+                CardDropped?.Invoke(card.InstanceId, zone);
+            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () => Lights.LightUp(offers));
         }
 
         /// <summary>
@@ -1220,6 +1256,7 @@ namespace StarCartel.Presentation
                 case DropZoneKind.Vault: return vaultArea;
                 case DropZoneKind.Table: return tableArea;
                 case DropZoneKind.DiscardPile: return discardPileArea;
+                case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
                 // All the viewer's Unassigned Rogue Planets lie in one column, and the first goes with the Planet.
                 case DropZoneKind.UnassignedRoguePlanet: return _unassignedDropArea;
@@ -1480,6 +1517,7 @@ namespace StarCartel.Presentation
                 var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm);
                 if (screen.ShieldPrompt != null) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton(screen.CanRaiseShields));
                 else ShowBar(screen.PanelText, LowBarBottom, pay);
+                _paymentDropArea = (RectTransform)pay.transform.parent;
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {
