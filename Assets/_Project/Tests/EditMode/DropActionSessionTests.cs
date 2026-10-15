@@ -52,23 +52,36 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void GalacticGala_ListsItsCertainMenuLabel_ButWaitsForConfirmation()
+        public void CancellingTheBountyPlayerChoice_LeavesTheCardAndPlays()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
-            var id = Id(session, GalacticGala);
-            session.SelectCard(id);
-            var label = session.Screen.PlayOptions.First(o => o.Kind == PlayKind.Primary).Label;
-            session.Cancel();
-            Assert.AreEqual(label, DiscardOffer(session, GalacticGala).Label);
+            var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, new CardDefinition[0], new CardDefinition[0]), openHands: true);
+            var id = Id(session, Bounty);
 
             session.DropCard(id, DropZone.DiscardPile);
+            session.Cancel();
 
-            Assert.AreEqual(label, session.Screen.Confirmation);
+            Assert.IsEmpty(session.Screen.SelectablePlayers);
             Assert.IsTrue(session.Screen.Hand.Any(c => c.InstanceId == id));
             Assert.AreEqual(3, session.Screen.View.PlaysLeft);
-            session.Confirm();
-            Assert.AreEqual(2, session.Screen.View.PlaysLeft);
-            Assert.IsTrue(session.Screen.View.DiscardPile.Any(c => c.InstanceId == id));
+        }
+
+        [Test]
+        public void GalacticGala_ListsItsCertainMenuLabel_AndIsPlayedAtOnceLikeClickingItsEntry()
+        {
+            var clicked = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
+            var dropped = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
+            var id = Id(dropped, GalacticGala);
+            clicked.SelectCard(Id(clicked, GalacticGala));
+            var primary = clicked.Screen.PlayOptions.First(o => o.Kind == PlayKind.Primary);
+            Assert.AreEqual(primary.Label, DiscardOffer(dropped, GalacticGala).Label);
+            clicked.ChoosePlay(clicked.Screen.PlayOptions.ToList().IndexOf(primary));
+
+            dropped.DropCard(id, DropZone.DiscardPile);
+
+            Assert.IsNull(dropped.Screen.Confirmation);
+            Assert.AreEqual(clicked.Screen.View.PlaysLeft, dropped.Screen.View.PlaysLeft);
+            Assert.IsTrue(dropped.Screen.View.DiscardPile.Any(c => c.InstanceId == id));
+            CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
         }
 
         [Test]
@@ -103,18 +116,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void AnAddOnWithAPlacement_AlsoListsTheDiscardPile_AndPlacesWithoutConfirmation()
+        public void AnAddOnWithAPlacement_OffersNoDiscardDrop()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
             session.PlaybackFinished();
-            Assert.IsNotNull(DiscardOffer(session, SpaceStation));
-            Assert.AreEqual("Place on Lyra", DiscardOffer(session, SpaceStation).Label);
-
-            session.DropCard(Id(session, SpaceStation), DropZone.DiscardPile);
-
-            Assert.IsNull(session.Screen.Confirmation);
-            Assert.IsNotNull(session.Screen.View.Tables[P0].Single(g => g.System == StarSystemId.Lyra).SpaceStation);
-            Assert.AreEqual(2, session.Screen.View.PlaysLeft);
+            Assert.IsNull(DiscardOffer(session, SpaceStation));
         }
 
         [Test]
@@ -135,55 +141,56 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void CardsWithNoStandalonePlay_OfferNoDiscardDrop()
+        public void CardsWithNoPlayToMake_OfferNoDiscardDrop()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds(Regional, Universal, DoubleTax, RaiseShields, SpaceStation, SpySatellite, SystemInvasion), openHands: true);
-            foreach (var definition in new[] { Regional, Universal, DoubleTax, RaiseShields, SpaceStation, SpySatellite, SystemInvasion })
+            var session = HotSeatSession.Start(GameWhereP0Holds(Regional, Universal, DoubleTax, RaiseShields, SpaceStation), openHands: true);
+            foreach (var definition in new[] { Regional, Universal, DoubleTax, RaiseShields, SpaceStation })
                 Assert.IsNull(DiscardOffer(session, definition), definition.Id);
         }
 
         [Test]
-        public void PlanetActions_DropIntoTheSameCardChoicesAndConfirmationAsClicking()
+        public void SpySatellite_DropsIntoTheSameCardChoicesAndConfirmationAsClicking() =>
+            AssertDropMatchesClick(SpySatellite, "Play Spy Satellite");
+
+        [Test]
+        public void PlanetSwap_DropsIntoTheSameCardChoicesAndConfirmationAsClicking() =>
+            AssertDropMatchesClick(PlanetSwap, "Play Planet Swap");
+
+        [Test]
+        public void SystemInvasion_DropsIntoTheSameCardChoicesAndConfirmationAsClicking() =>
+            AssertDropMatchesClick(SystemInvasion, "Play System Invasion");
+
+        private static void AssertDropMatchesClick(CardDefinition definition, string expectedLabel)
         {
-            foreach (var (definition, expectedLabel) in new[]
+            var clicked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
+            var dropped = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
+            clicked.PlaybackFinished();
+            dropped.PlaybackFinished();
+            Assert.AreEqual(expectedLabel, DiscardOffer(dropped, definition).Label);
+            clicked.SelectCard(Id(clicked, definition));
+            clicked.ChoosePlay(0);
+            dropped.DropCard(Id(dropped, definition), DropZone.DiscardPile);
+            CollectionAssert.AreEquivalent(clicked.Screen.SelectableCards, dropped.Screen.SelectableCards);
+            foreach (var session in new[] { clicked, dropped })
             {
-                (SpySatellite, "Play Spy Satellite"),
-                (PlanetSwap, "Play Planet Swap"),
-                (SystemInvasion, "Play System Invasion"),
-            })
-            {
-                var clicked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
-                var dropped = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
-                clicked.PlaybackFinished();
-                dropped.PlaybackFinished();
-                Assert.AreEqual(expectedLabel, DiscardOffer(dropped, definition).Label);
-                clicked.SelectCard(Id(clicked, definition));
-                clicked.ChoosePlay(0);
-                dropped.DropCard(Id(dropped, definition), DropZone.DiscardPile);
-                CollectionAssert.AreEquivalent(clicked.Screen.SelectableCards, dropped.Screen.SelectableCards);
-                foreach (var session in new[] { clicked, dropped })
-                {
-                    if (definition.ActionType != ActionType.SystemInvasion)
-                    {
-                        var taken = session.Screen.View.Tables[P1].SelectMany(g => g.Cards)
-                            .Single(c => c.Definition.Id == Andromeda.Id).InstanceId;
-                        session.ClickCard(taken);
-                        if (definition.ActionType == ActionType.PlanetSwap)
-                        {
-                            var given = session.Screen.View.Tables[P0].SelectMany(g => g.Cards)
-                                .Single(c => c.Definition.Id == Orion.Id).InstanceId;
-                            session.ClickCard(given);
-                        }
-                    }
-                    Assert.IsNotNull(session.Screen.Confirmation);
-                    Assert.AreEqual(3, session.Screen.View.PlaysLeft);
-                }
-                Assert.AreEqual(clicked.Screen.Confirmation, dropped.Screen.Confirmation);
-                foreach (var session in new[] { clicked, dropped }) session.Confirm();
-                CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
-                Assert.AreEqual(2, dropped.Screen.View.PlaysLeft);
-                Assert.IsFalse(dropped.Screen.View.Hand.Any(c => c.Definition.Id == definition.Id));
+                PickPlanetsOf(session, definition);
+                Assert.IsNotNull(session.Screen.Confirmation);
+                Assert.AreEqual(3, session.Screen.View.PlaysLeft);
             }
+            Assert.AreEqual(clicked.Screen.Confirmation, dropped.Screen.Confirmation);
+            foreach (var session in new[] { clicked, dropped }) session.Confirm();
+            CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
+            Assert.AreEqual(2, dropped.Screen.View.PlaysLeft);
+            Assert.IsFalse(dropped.Screen.View.Hand.Any(c => c.Definition.Id == definition.Id));
+        }
+
+        /// <summary>Picks the Planet to take and, for a Planet Swap, the one to give. A System Invasion has none to pick.</summary>
+        private static void PickPlanetsOf(HotSeatSession session, CardDefinition definition)
+        {
+            if (definition.ActionType == ActionType.SystemInvasion) return;
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).Single(c => c.Definition.Id == Andromeda.Id).InstanceId);
+            if (definition.ActionType == ActionType.PlanetSwap)
+                session.ClickCard(session.Screen.View.Tables[P0].SelectMany(g => g.Cards).Single(c => c.Definition.Id == Orion.Id).InstanceId);
         }
     }
 }

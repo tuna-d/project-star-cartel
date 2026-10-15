@@ -125,7 +125,7 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
-        /// <summary>Whether the target being chosen came of a drop on the Table: a play that only affects the viewer, so choosing it is the confirmation.</summary>
+        /// <summary>Whether the target being chosen came of a drop on the Table, a Planet Group or the Vault: a play that only affects the viewer, so choosing it is the confirmation. False for an action or Tax Levy dropped on the discard pile, which keeps the steps of its play entry.</summary>
         private bool _choosingForDrop;
 
         /// <summary>
@@ -363,6 +363,8 @@ namespace StarCartel.Interaction
         /// The player lets go of a card from their hand or Table on <paramref name="zone"/>: when it is one of the card's
         /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
+        /// An action or Tax Levy dropped on the discard pile goes on through the steps of its play entry: the player,
+        /// Star System or card choices, Double Tax and Confirmation.
         /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
         /// is unchosen by any drop outside it (null means no Drop Zone). Only Confirm submits the payment.
         /// During a discard, a drop on the discard pile marks a hand card; returning it through MoveHandCard unmarks it.
@@ -406,7 +408,7 @@ namespace StarCartel.Interaction
             }
             ClearPlay();
             _selectedCard = cardId;
-            _choosingForDrop = zone != DropZone.DiscardPile || card.Definition.IsAddOn;
+            _choosingForDrop = zone != DropZone.DiscardPile;
             ChooseTarget(play.Targets, pickSingle: inHand != null);
             Refresh();
         }
@@ -1375,7 +1377,7 @@ namespace StarCartel.Interaction
         /// is always one <see cref="DropCard"/> accepts. Derived from the card's play menu (<see cref="OptionsFor"/>), the
         /// more specific zones first: the Planet Groups the card would go to, then each Unassigned Rogue Planet a Planet
         /// can go on, then the Table, the Vault and the discard pile. A play whose result is certain reads as its menu
-        /// entry; one that goes on to choosing a target reads as a general label. Opponent actions keep Confirmation.
+        /// entry; one that goes on to choosing a target reads as a general label. An action or Tax Levy dropped on the discard pile continues exactly as its play entry does when clicked, Confirmation included.
         /// </summary>
         private IReadOnlyList<DropPlay> DropPlaysOf(Card card, PlayerView view)
         {
@@ -1392,24 +1394,20 @@ namespace StarCartel.Interaction
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
             if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
-            if (card.Definition.IsAddOn && table != null)
-                plays.Add(new DropPlay(DropZone.DiscardPile,
-                    table.Command != null ? table.Label : $"Play {GeneralName(card)}", table.Command, table.Targets));
-            if ((card.Definition.Kind == CardKind.Action && !card.Definition.IsAddOn)
-                || card.Definition.Kind == CardKind.RegionalTaxLevy || card.Definition.Kind == CardKind.UniversalTaxLevy)
+            if (IsStandalonePlay(card.Definition))
             {
                 var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);
                 if (action != null)
-                {
-                    var confirm = card.Definition.ActionType == ActionType.GalacticGala;
                     plays.Add(new DropPlay(DropZone.DiscardPile,
-                        action.Command != null ? action.Option.Label : $"Play {GeneralName(card)}",
-                        confirm ? null : action.Command,
-                        confirm ? new[] { Target.ForCommand(action.Command, action.Option.Label) } : action.Targets));
-                }
+                        action.Command != null ? action.Option.Label : $"Play {GeneralName(card)}", action.Command, action.Targets));
             }
             return plays;
         }
+
+        /// <summary>Whether the card is played as itself and then discarded, as an action or a Tax Levy is, rather than placed on the Table.</summary>
+        private static bool IsStandalonePlay(CardDefinition definition) =>
+            (definition.Kind == CardKind.Action && !definition.IsAddOn)
+            || definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy;
 
         /// <summary>Where the card can go in a Star System, as its play menu has it: the command and how that reads.</summary>
         private static List<Placement> PlacementsOf(Card card, IReadOnlyList<MenuEntry> entries)
