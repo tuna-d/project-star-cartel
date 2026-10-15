@@ -135,6 +135,9 @@ namespace StarCartel.Presentation
         /// <summary>The size of the "SC" mark on a flying card back.</summary>
         private const float CardBackMarkSize = 30f;
 
+        /// <summary>How long a card let go on no Drop Zone takes to fly back to its place in the hand.</summary>
+        private const float ReturnDuration = 0.22f;
+
         [Header("Cards")]
         [SerializeField] private CardView cardPrefab;
         [SerializeField] private CardVisualLibrary library;
@@ -175,6 +178,9 @@ namespace StarCartel.Presentation
 
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
+
+        /// <summary>A dragged card was dropped on a Drop Zone, or outside every zone (null) while choosing payment.</summary>
+        public event Action<int, DropZone?> CardDropped;
 
         /// <summary>The Auto-sort toggle over the hand was clicked: Auto-sort is to be turned on (true) or off.</summary>
         public event Action<bool> AutoSortToggled;
@@ -223,6 +229,22 @@ namespace StarCartel.Presentation
         /// <summary>Whether the cards in the viewer's hand sway; the game screen turns it off for Reduce Motion (see <see cref="Feedback.HandSways"/>).</summary>
         public bool HandSways { get; set; } = true;
 
+        /// <summary>Whether Reduce Motion is on: a dragged card that is let go on no Drop Zone then snaps back instead of flying.</summary>
+        public bool ReduceMotion { get; set; }
+
+        /// <summary>The Drop Zones lit while a card is held; made on first use, once the scene's areas and fonts are set.</summary>
+        private DropLights _dropLights;
+
+        private DropLights Lights => _dropLights ??= new DropLights(DropAreaOf, roundedSprite, boldFont, Highlight);
+
+        /// <summary>The hand card being dragged now, and its id, so a redraw can hand the drag on to the card drawn in its place.</summary>
+        private CardDrag _held;
+        private int _heldId;
+        private RectTransform _paymentDropArea;
+
+        /// <summary>The flight of a card let go on no Drop Zone back to its place.</summary>
+        private Tween _returnFlight;
+
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
         private Sequence _handSlide;
 
@@ -238,6 +260,10 @@ namespace StarCartel.Presentation
         /// <summary>Each player's Vault total as the screen shows it, so it can count up or down while events play.</summary>
         private readonly Dictionary<PlayerId, VaultReadout> _vaultReadouts = new Dictionary<PlayerId, VaultReadout>();
         private readonly Dictionary<(PlayerId Owner, StarSystemId System), RectTransform> _groupAreas = new Dictionary<(PlayerId, StarSystemId), RectTransform>();
+
+        /// <summary>The columns of the viewer's own Planet Groups, by Drop Zone, and the one of their Unassigned Rogue Planets, as the Table draws them.</summary>
+        private readonly Dictionary<DropZone, RectTransform> _groupDropAreas = new Dictionary<DropZone, RectTransform>();
+        private RectTransform _unassignedDropArea;
         private PlayerId _viewer;
         private ScreenModel _screen;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
@@ -259,6 +285,8 @@ namespace StarCartel.Presentation
         public void Render(ScreenModel screen, bool autoPlaying)
         {
             StopHandSlide();
+            _returnFlight.Stop();
+            Lights.Clear();
             _screen = screen;
             _playControls.Clear();
             _shieldsWindowBar = null;
@@ -339,6 +367,9 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            _groupDropAreas.Clear();
+            _unassignedDropArea = null;
+            _paymentDropArea = null;
             ShowMiddle(screen, view);
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
@@ -376,6 +407,9 @@ namespace StarCartel.Presentation
             _opponentPanels.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            _groupDropAreas.Clear();
+            _unassignedDropArea = null;
+            _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
             var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
@@ -789,13 +823,20 @@ namespace StarCartel.Presentation
                 var system = group.System;
                 var bounds = ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
-                if (own) RememberGroupArea(owner, group, bounds);
+                if (own)
+                {
+                    RememberGroupArea(owner, group, bounds);
+                    _groupDropAreas[DropZone.OfPlanetGroup(system, TableGroup.IndexInSystem(groups, g))] = bounds;
+                }
             }
 
             var unassigned = view.UnassignedRoguePlanets[owner];
             if (unassigned.Count > 0 || (own && screen.CanSelectUnassigned))
-                ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
+            {
+                var bounds = ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
                     own && screen.CanSelectUnassigned ? () => UnassignedChosen?.Invoke() : (Action)null, choosing);
+                if (own) _unassignedDropArea = bounds;
+            }
         }
 
         /// <summary>
@@ -838,6 +879,8 @@ namespace StarCartel.Presentation
                 else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, Tokens.Colors.Accent);
                 else if (ChoosingCards(screen)) Dim(card.gameObject);
                 else if (own) MarkForPayment(screen, card, cards[c]);
+                if (own && screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id))
+                    EnableAssetDrag(screen, card, cards[c]);
             }
 
             // An empty rectangle around the chip and its cards, for the effects that mark this column.
@@ -1046,6 +1089,37 @@ namespace StarCartel.Presentation
             if (screen.Panel != DecisionPanel.Payment) return;
             if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY", inTopStrip: true);
             else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
+            if (screen.SelectableCards.Contains(card.InstanceId)) EnableAssetDrag(screen, view, card);
+        }
+
+        /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
+        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card)
+        {
+            var rect = (RectTransform)view.transform;
+            var home = rect.anchoredPosition;
+            var sibling = rect.GetSiblingIndex();
+            var drag = view.gameObject.AddComponent<CardDrag>();
+            screen.DropZones.TryGetValue(card.InstanceId, out var offers);
+            drag.Init(dropped =>
+            {
+                var offer = Lights.OfferAt(offers, dropped.ScreenPoint);
+                // Chosen payment cards have no offer; staying over the payment area keeps them chosen.
+                var zone = offer?.Zone ?? (_paymentDropArea != null && Lights.Contains(_paymentDropArea, dropped.ScreenPoint)
+                    ? DropZone.PaymentArea : (DropZone?)null);
+                Lights.Clear();
+                void Settle()
+                {
+                    if (rect == null) return;
+                    rect.anchoredPosition = home;
+                    rect.SetSiblingIndex(sibling);
+                    drag.PutDown();
+                }
+                if (zone.HasValue || screen.ChosenCards.Contains(card.InstanceId) || ReduceMotion)
+                    Settle();
+                else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
+                    .OnComplete(Settle);
+                CardDropped?.Invoke(card.InstanceId, zone);
+            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () => Lights.LightUp(offers));
         }
 
         /// <summary>
@@ -1056,7 +1130,10 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHand(ScreenModel screen)
         {
-            Ui.Clear(handArea);
+            // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
+            var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
+                && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
+            Ui.Clear(handArea, held != null ? held.transform : null);
             AreaBackground(handArea);
             AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
@@ -1074,35 +1151,75 @@ namespace StarCartel.Presentation
                 var selected = screen.SelectedCard == id;
                 var chosen = screen.ChosenCards.Contains(id);
                 var y = selected || chosen ? 36f - Raised : 36f;
-                var card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
+                var keeps = held != null && id == _heldId;
+                CardView card;
+                if (keeps)
+                {
+                    card = held.GetComponent<CardView>();
+                    _cards[id] = card;
+                }
+                else card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
-                positions[i] = cards[i].anchoredPosition;
-                if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
-                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView && step > 0f)
+                if (keeps)
+                {
+                    // Its place in the hand, while it stays under the pointer.
+                    var where = cards[i].anchoredPosition;
+                    Ui.Place(cards[i], start + i * step, y, CardWidth, CardHeight);
+                    positions[i] = cards[i].anchoredPosition;
+                    cards[i].anchoredPosition = where;
+                }
+                else
+                {
+                    positions[i] = cards[i].anchoredPosition;
+                    if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
+                }
+                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
                 {
                     var from = i;
                     var previewIndex = i;
-                    int LandingIndex(Vector2 position) => Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1);
-                    card.gameObject.AddComponent<CardDrag>().Init(dropped =>
+                    var drag = keeps ? held : card.gameObject.AddComponent<CardDrag>();
+                    screen.DropZones.TryGetValue(id, out var offers);
+                    int LandingIndex(Vector2 position) =>
+                        step > 0f ? Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1) : 0;
+                    drag.Init(dropped =>
                     {
-                        var index = LandingIndex(dropped);
-                        StopHandSlide();
-                        // Restore even on a no-op drop, which need not produce a new screen model.
-                        for (var c = 0; c < cards.Length; c++)
+                        var overHand = IsOverHand(dropped.ScreenPoint);
+                        var offer = overHand ? null : Lights.OfferAt(offers, dropped.ScreenPoint);
+                        Lights.Clear();
+                        _held = null;
+                        if (overHand)
                         {
-                            cards[c].anchoredPosition = positions[c];
-                            cards[c].SetAsLastSibling();
+                            var index = LandingIndex(dropped.Position);
+                            SettleHand(drag, cards, positions, from, flying: false);
+                            if (step > 0f) HandCardMoved?.Invoke(id, index);
                         }
-                        HandCardMoved?.Invoke(id, index);
+                        else if (offer != null)
+                        {
+                            SettleHand(drag, cards, positions, from, flying: false);
+                            CardDropped?.Invoke(id, offer.Zone);
+                        }
+                        else SettleHand(drag, cards, positions, from, flying: !ReduceMotion);
                     }, dragged =>
                     {
-                        var index = LandingIndex(dragged);
-                        if (index == previewIndex) return;
-                        previewIndex = index;
-                        PreviewHandMove(cards, positions, from, index);
+                        // Out of the hand the card is about to be played, not moved: the other cards stay in their places.
+                        var overHand = IsOverHand(dragged.ScreenPoint);
+                        var index = overHand && step > 0f ? LandingIndex(dragged.Position) : from;
+                        if (index != previewIndex)
+                        {
+                            previewIndex = index;
+                            PreviewHandMove(cards, positions, from, index);
+                        }
+                        Lights.ShowLabel(overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint));
+                    }, () =>
+                    {
+                        _held = drag;
+                        _heldId = id;
+                        Lights.LightUp(offers);
                     });
+                    if (keeps) drag.Resume();
                 }
+                if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
@@ -1123,12 +1240,65 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, 1f, width, 30f);
         }
 
+        /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>
+        private bool IsOverHand(Vector2 screenPoint) => Lights.Contains(handArea, screenPoint);
+
+        /// <summary>
+        /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
+        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their
+        /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
+        /// area here.
+        /// </summary>
+        public RectTransform DropAreaOf(DropZone zone)
+        {
+            switch (zone.Kind)
+            {
+                case DropZoneKind.Vault: return vaultArea;
+                case DropZoneKind.Table: return tableArea;
+                case DropZoneKind.DiscardPile: return discardPileArea;
+                case DropZoneKind.PaymentArea: return _paymentDropArea;
+                case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
+                // All the viewer's Unassigned Rogue Planets lie in one column, and the first goes with the Planet.
+                case DropZoneKind.UnassignedRoguePlanet: return _unassignedDropArea;
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Puts a card that was held back in the hand's order, over the other cards as they were: flying from where it was let
+        /// go when <paramref name="flying"/>, else at once.
+        /// </summary>
+        private void SettleHand(CardDrag drag, RectTransform[] cards, Vector2[] positions, int from, bool flying)
+        {
+            StopHandSlide();
+            _returnFlight.Stop();
+            // Restore even on a no-op drop, which need not produce a new screen model.
+            for (var c = 0; c < cards.Length; c++)
+                if (c != from) cards[c].anchoredPosition = positions[c];
+            var card = cards[from];
+            void Settle()
+            {
+                if (card == null) return;
+                card.anchoredPosition = positions[from];
+                // The held card was drawn last; stack the hand in its order again, over the area's background and labels.
+                foreach (var each in cards) each.SetAsLastSibling();
+                drag.PutDown();
+            }
+            if (flying) _returnFlight = Tween.UIAnchoredPosition(card, card.anchoredPosition, positions[from], ReturnDuration, Ease.OutCubic)
+                .OnComplete(Settle);
+            else Settle();
+        }
+
         private void StopHandSlide()
         {
             _handSlide.Stop();
         }
 
-        private void OnDisable() => StopHandSlide();
+        private void OnDisable()
+        {
+            StopHandSlide();
+            _returnFlight.Stop();
+        }
 
         /// <summary>Slides the other cards to the slots they would occupy after the existing hand move.</summary>
         private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to)
@@ -1347,6 +1517,7 @@ namespace StarCartel.Presentation
                 var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm);
                 if (screen.ShieldPrompt != null) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton(screen.CanRaiseShields));
                 else ShowBar(screen.PanelText, LowBarBottom, pay);
+                _paymentDropArea = (RectTransform)pay.transform.parent;
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {

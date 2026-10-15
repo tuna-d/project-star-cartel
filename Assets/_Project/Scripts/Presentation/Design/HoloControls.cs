@@ -18,7 +18,9 @@ namespace StarCartel.Presentation
             targetGraphic = box;
             transition = Transition.ColorTint;
             colors = Tokens.Tint(Tokens.Colors.SurfaceRaised);
-            Apply(currentSelectionState);
+            // Setting the colours fades the box from its white to the tint, which flashed it whenever the Settings
+            // screen was built again (after a Display choice, say); the first tint is drawn at once instead.
+            DoStateTransition(currentSelectionState, true);
         }
 
         /// <summary>The colour of the label, disabled or not.</summary>
@@ -53,7 +55,7 @@ namespace StarCartel.Presentation
             targetGraphic = handle;
             transition = Transition.ColorTint;
             colors = Tokens.Tint(Tokens.Colors.Text);
-            Apply(currentSelectionState);
+            DoStateTransition(currentSelectionState, true);
         }
 
         /// <summary>The colour of the fill, disabled or not.</summary>

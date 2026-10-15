@@ -113,6 +113,7 @@ namespace StarCartel.Presentation
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
             screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.CardDropped += (cardId, zone) => Act(() => _session.DropCard(cardId, zone));
             screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
@@ -449,6 +450,7 @@ namespace StarCartel.Presentation
         {
             _reduceMotionApplied = feedback.ReduceMotion;
             screenRenderer.HandSways = Feedback.HandSways(feedback);
+            screenRenderer.ReduceMotion = feedback.ReduceMotion;
             CardIllustration.MotionEnabled = !feedback.ReduceMotion;
         }
 

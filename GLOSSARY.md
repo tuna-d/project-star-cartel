@@ -209,8 +209,12 @@ The order a Human Player arranges their hand in by dragging its cards. It lasts 
 _Avoid_: Sorting, hand layout
 
 **Auto-sort**:
-A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dragging a card turns it off and leaves the hand as it is, which becomes the Hand order.
+A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dropping a dragged card back inside the hand turns it off and leaves the hand as it is, which becomes the Hand order; dragging a card out to play it does not.
 _Avoid_: Auto-arrange, sort button
+
+**Drop Zone**:
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+_Avoid_: Target area, slot, drop target
 
 **Move Log**:
 The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.

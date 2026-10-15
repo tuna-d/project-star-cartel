@@ -77,6 +77,17 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyCollection<int> SelectableCards { get; }
 
+        /// <summary>
+        /// For each card the viewer may drag out to play or choose for payment right now, the Drop Zones it can go to
+        /// with the label to show while it is over each (see <see cref="DropZone"/>). A card without an entry has none;
+        /// it can still be dragged within the hand. Derived from the play options, so it never offers a play clicking
+        /// would not; empty off the viewer's turn, with no plays left, while a play is being made or a decision panel is
+        /// open, while events play or input is locked, and in the Spectator View. During payment, unchosen payable
+        /// cards in the viewer's Vault and Table instead offer the payment area. Movable Wildcard Planets on the
+        /// viewer's Table offer their fitting Planet Groups and the Table for the destination choice.
+        /// </summary>
+        public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -298,8 +309,10 @@ namespace StarCartel.Interaction
             PlayerId? waitingOnAI,
             bool aiStepDue,
             bool aiThinking,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands)
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
+            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null)
         {
+            DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;
             PlayerNames = playerNames;
@@ -425,8 +438,16 @@ namespace StarCartel.Interaction
         {
             var system = groups[index].System;
             if (groups.Count(g => g.System == system) < 2) return null;
-            return groups.Take(index + 1).Count(g => g.System == system);
+            return IndexInSystem(groups, index) + 1;
         }
+
+        /// <summary>
+        /// The position of <c>groups[index]</c> among the Planet Groups of its Star System in <paramref name="groups"/>,
+        /// counting from 0 in Table order (0 for the only one); <see cref="NumberOf"/> less one, and the index of its
+        /// Drop Zone (<see cref="DropZone.OfPlanetGroup"/>).
+        /// </summary>
+        public static int IndexInSystem(IReadOnlyList<PlanetGroup> groups, int index) =>
+            groups.Take(index).Count(g => g.System == groups[index].System);
     }
 
     /// <summary>What an entry of the play menu does with the card, which the screen shows in its own colour.</summary>

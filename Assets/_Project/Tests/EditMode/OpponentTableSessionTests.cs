@@ -155,6 +155,20 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new int?[] { 1, null, 2, 3 }, groups.Select((_, i) => TableGroup.NumberOf(groups, i)));
         }
 
+        [Test]
+        public void IndexInSystem_IsTheZeroBasedNumberOfTheGroupAmongThoseOfItsStarSystem()
+        {
+            var groups = new[]
+            {
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Lyra, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+                new PlanetGroup(StarSystemId.Draco, new Card[0]),
+            };
+
+            CollectionAssert.AreEqual(new[] { 0, 0, 1, 2 }, groups.Select((_, i) => TableGroup.IndexInSystem(groups, i)));
+        }
+
         [TestCase(0, 3)]
         [TestCase(1, 2)]
         [TestCase(2, 1)]

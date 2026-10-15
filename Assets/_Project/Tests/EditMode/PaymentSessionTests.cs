@@ -41,6 +41,59 @@ namespace StarCartel.Tests
             session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition == definition).InstanceId;
 
         [Test]
+        public void PaymentDrops_MixWithClicks_AndOnlyConfirmTransfersTheCards()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var money = InVault(session, Money3);
+            var planet = OnTable(session, Draco);
+
+            session.DropCard(money, DropZone.PaymentArea);
+            Assert.IsFalse(session.Screen.CanConfirm);
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(money));
+            session.ClickCard(planet);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+            Assert.AreEqual(money, InVault(session, Money3), "Choosing does not transfer assets.");
+            session.DropCard(planet, null);
+            Assert.IsFalse(session.Screen.CanConfirm);
+            CollectionAssert.AreEqual(new[] { money }, session.Screen.ChosenCards);
+            session.DropCard(money, DropZone.PaymentArea);
+            CollectionAssert.AreEqual(new[] { money }, session.Screen.ChosenCards, "Dropping inside keeps a selected card chosen.");
+            session.DropCard(planet, DropZone.PaymentArea);
+            session.Confirm();
+
+            CollectionAssert.AreEquivalent(new[] { money, planet }, session.Screen.EventsToPlay.OfType<PaymentMade>()
+                .Single().Cards.Select(c => c.InstanceId));
+        }
+
+        [Test]
+        public void InvalidPaymentDrops_LeaveTheChoiceUnchanged()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var money = InVault(session, Money3);
+            session.DropCard(money, DropZone.Table);
+            session.DropCard(OnTable(session, Rogue), DropZone.PaymentArea);
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.PaymentArea);
+            Assert.IsEmpty(session.Screen.ChosenCards);
+
+            session.ClickCard(money);
+            session.DropCard(money, DropZone.Vault);
+            Assert.IsEmpty(session.Screen.ChosenCards, "Every drop outside the payment area unchooses.");
+            Assert.AreEqual(DropZone.PaymentArea, session.Screen.DropZones[money].Single().Zone);
+        }
+
+        [Test]
+        public void PayableVaultAndTableCards_ListThePaymentArea_WhileHandAndRoguePlanetsDoNot()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var payable = new[] { InVault(session, Money3), OnTable(session, Draco) };
+
+            CollectionAssert.AreEquivalent(payable, session.Screen.DropZones.Keys);
+            foreach (var id in payable)
+                Assert.AreEqual(DropZone.PaymentArea, session.Screen.DropZones[id].Single().Zone);
+        }
+
+        [Test]
         public void ThePaymentPanel_OpensWithNothingChosen_AndTheVaultAndTableSelectable()
         {
             var session = SessionWhereP1MustPayABounty();
