@@ -59,6 +59,68 @@ namespace StarCartel.Tests
             Assert.IsTrue(PayButton().isActiveAndEnabled, "The payment panel is still open.");
         }
 
+        [UnityTest]
+        public IEnumerator VaultAndTableDrops_ChoosePayment_OutsideUnchooses_AndPayCommits()
+        {
+            yield return OpenUncoveredPayment();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var money = Asset("money.3");
+            var moneyName = money.name;
+            var planetName = Asset("planet.draco").name;
+            var area = renderer.DropAreaOf(DropZone.PaymentArea);
+            Assert.IsNotNull(area);
+
+            yield return DragPayment(money, Centre(area));
+            AssertPayDisabled("after choosing only 3 Cr");
+            Assert.IsTrue(Asset("money.3").GetComponentsInChildren<TMP_Text>().Any(t => t.text == "PAY"));
+            Assert.IsTrue(Asset("money.3").name == moneyName, "The chosen card stays in the payer's Vault.");
+
+            yield return DragPayment(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            Assert.IsTrue(PayButton().interactable, "The dropped cards now cover the Bounty.");
+            yield return DragPayment(Asset("money.3"), new Vector2(10f, 10f), lights: false);
+            AssertPayDisabled("after dropping a chosen card outside the payment area");
+            Assert.IsFalse(Asset("money.3").GetComponentsInChildren<TMP_Text>().Any(t => t.text == "PAY"));
+
+            yield return DragPayment(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            Set(_mouse.position, Centre((RectTransform)PayButton().transform));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
+            Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
+            Assert.IsTrue(renderer.TableOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == planetName));
+        }
+
+        private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)
+        {
+            var from = ClickablePoint(card);
+            Set(_mouse.position, from);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            for (var step = 1; step <= 10; step++)
+            {
+                Set(_mouse.position, Vector2.Lerp(from, to, step / 10f));
+                yield return null;
+            }
+            Assert.AreEqual(lights, Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None)
+                .Any(i => i.isActiveAndEnabled && i.name == "DropHighlight"));
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private static RectTransform Asset(string definition) => (RectTransform)Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+            .Single(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).transform;
+
+        private static Vector2 Centre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
+
         private static float grabY(RectTransform hand, RectTransform card) => hand.InverseTransformPoint(card.position).y;
 
         private static RectTransform Hand() => Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(1));
