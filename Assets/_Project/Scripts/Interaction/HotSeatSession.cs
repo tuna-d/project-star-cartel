@@ -369,6 +369,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public void DropCard(int cardId, DropZone? zone)
         {
+            if (zone == DropZone.DiscardPile && Screen.CanRaiseShields
+                && Screen.Hand.Any(c => c.InstanceId == cardId && c.Definition.ActionType == ActionType.RaiseShields))
+            {
+                RaiseShields();
+                return;
+            }
             if (PaymentToMake != null && Screen.SelectableCards.Contains(cardId))
             {
                 var choose = zone == DropZone.PaymentArea;
@@ -1303,6 +1309,9 @@ namespace StarCartel.Interaction
         {
             var zones = new Dictionary<int, IReadOnlyList<DropOffer>>();
             if (_moves == null) return zones;
+            if (_moves.Commands.OfType<PlayRaiseShields>().Any())
+                foreach (var card in view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Raise Shields") };
             if (PaymentToMake is PaymentChoice payment)
             {
                 foreach (var card in payment.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
