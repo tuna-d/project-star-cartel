@@ -363,14 +363,24 @@ namespace StarCartel.Interaction
         /// The player lets go of a card of their hand on <paramref name="zone"/>: when it is one of the card's
         /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
-        /// Ignored, with the screen returning the card, for any other drop. Never changes the Hand order or Auto-sort.
+        /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
+        /// is unchosen by any drop outside it (null means no Drop Zone). Only Confirm submits the payment.
+        /// Other drops are ignored. Never changes the Hand order or Auto-sort.
         /// </summary>
-        public void DropCard(int cardId, DropZone zone)
+        public void DropCard(int cardId, DropZone? zone)
         {
-            if (!Screen.DropZones.TryGetValue(cardId, out var offers) || !offers.Any(o => o.Zone.Equals(zone))) return;
+            if (PaymentToMake != null && Screen.SelectableCards.Contains(cardId))
+            {
+                var choose = zone == DropZone.PaymentArea;
+                if (choose == _chosen.Contains(cardId)) return;
+                ToggleCard(cardId);
+                return;
+            }
+            if (!zone.HasValue || !Screen.DropZones.TryGetValue(cardId, out var offers)
+                || !offers.Any(o => o.Zone.Equals(zone.Value))) return;
 
             var card = Screen.View.Hand.First(c => c.InstanceId == cardId);
-            var play = DropPlaysOf(card, Screen.View).FirstOrDefault(p => p.Zone.Equals(zone));
+            var play = DropPlaysOf(card, Screen.View).FirstOrDefault(p => p.Zone.Equals(zone.Value));
             if (play == null) return;
 
             if (play.Command != null)
@@ -1292,7 +1302,14 @@ namespace StarCartel.Interaction
         private IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZonesOf(PlayerView view)
         {
             var zones = new Dictionary<int, IReadOnlyList<DropOffer>>();
-            if (_moves == null || PastMenu || Choosable != null || view.PendingDecision != null) return zones;
+            if (_moves == null) return zones;
+            if (PaymentToMake is PaymentChoice payment)
+            {
+                foreach (var card in payment.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.PaymentArea, "Choose for payment") };
+                return zones;
+            }
+            if (PastMenu || Choosable != null || view.PendingDecision != null) return zones;
 
             foreach (var card in view.Hand)
             {
