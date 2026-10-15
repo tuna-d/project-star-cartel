@@ -1716,10 +1716,6 @@ namespace StarCartel.Interaction
                 Then = then;
             }
 
-            /// <summary>A play with no target still waiting for confirmation.</summary>
-            public static Target ForCommand(Command command, string label) =>
-                new Target(null, null, null, command, label);
-
             /// <summary>A Star System that leads on to choosing among <paramref name="then"/>.</summary>
             public static Target Of(StarSystemId system, IReadOnlyList<Target> then) =>
                 new Target(system, null, null, null, null, then);
