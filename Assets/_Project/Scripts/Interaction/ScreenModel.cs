@@ -78,11 +78,12 @@ namespace StarCartel.Interaction
         public IReadOnlyCollection<int> SelectableCards { get; }
 
         /// <summary>
-        /// For each card of the <see cref="Hand"/> the viewer may drag out to play right now, the Drop Zones it can go to
+        /// For each card the viewer may drag out to play or choose for payment right now, the Drop Zones it can go to
         /// with the label to show while it is over each (see <see cref="DropZone"/>). A card without an entry has none;
         /// it can still be dragged within the hand. Derived from the play options, so it never offers a play clicking
         /// would not; empty off the viewer's turn, with no plays left, while a play is being made or a decision panel is
-        /// open, while events play or input is locked, and in the Spectator View.
+        /// open, while events play or input is locked, and in the Spectator View. During payment, unchosen payable
+        /// cards in the viewer's Vault and Table instead offer the payment area.
         /// </summary>
         public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
 
