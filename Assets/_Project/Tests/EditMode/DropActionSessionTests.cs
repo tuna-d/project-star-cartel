@@ -145,14 +145,18 @@ namespace StarCartel.Tests
         [Test]
         public void PlanetActions_DropIntoTheSameCardChoicesAndConfirmationAsClicking()
         {
-            foreach (var definition in new[] { SpySatellite, PlanetSwap, SystemInvasion })
+            foreach (var (definition, expectedLabel) in new[]
+            {
+                (SpySatellite, "Play Spy Satellite"),
+                (PlanetSwap, "Play Planet Swap"),
+                (SystemInvasion, "Play System Invasion"),
+            })
             {
                 var clicked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
                 var dropped = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
                 clicked.PlaybackFinished();
                 dropped.PlaybackFinished();
-                Assert.AreEqual($"Play {Notifications.CardName(dropped.Screen.Hand.First(c => c.InstanceId == Id(dropped, definition)))}",
-                    DiscardOffer(dropped, definition).Label);
+                Assert.AreEqual(expectedLabel, DiscardOffer(dropped, definition).Label);
                 clicked.SelectCard(Id(clicked, definition));
                 clicked.ChoosePlay(0);
                 dropped.DropCard(Id(dropped, definition), DropZone.DiscardPile);
