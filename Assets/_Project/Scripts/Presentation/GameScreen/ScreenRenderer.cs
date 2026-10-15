@@ -879,6 +879,8 @@ namespace StarCartel.Presentation
                 else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(card.gameObject, 8f, Tokens.Colors.Accent);
                 else if (ChoosingCards(screen)) Dim(card.gameObject);
                 else if (own) MarkForPayment(screen, card, cards[c]);
+                if (own && screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id))
+                    EnableAssetDrag(screen, card, cards[c]);
             }
 
             // An empty rectangle around the chip and its cards, for the effects that mark this column.

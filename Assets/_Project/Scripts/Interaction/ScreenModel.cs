@@ -83,7 +83,8 @@ namespace StarCartel.Interaction
         /// it can still be dragged within the hand. Derived from the play options, so it never offers a play clicking
         /// would not; empty off the viewer's turn, with no plays left, while a play is being made or a decision panel is
         /// open, while events play or input is locked, and in the Spectator View. During payment, unchosen payable
-        /// cards in the viewer's Vault and Table instead offer the payment area.
+        /// cards in the viewer's Vault and Table instead offer the payment area. Movable Wildcard Planets on the
+        /// viewer's Table offer their fitting Planet Groups and the Table for the destination choice.
         /// </summary>
         public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
 

@@ -360,7 +360,7 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player lets go of a card of their hand on <paramref name="zone"/>: when it is one of the card's
+        /// The player lets go of a card from their hand or Table on <paramref name="zone"/>: when it is one of the card's
         /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
         /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
@@ -379,8 +379,11 @@ namespace StarCartel.Interaction
             if (!zone.HasValue || !Screen.DropZones.TryGetValue(cardId, out var offers)
                 || !offers.Any(o => o.Zone.Equals(zone.Value))) return;
 
-            var card = Screen.View.Hand.First(c => c.InstanceId == cardId);
-            var play = DropPlaysOf(card, Screen.View).FirstOrDefault(p => p.Zone.Equals(zone.Value));
+            var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
+            var card = inHand ?? Screen.View.Tables[Screen.Viewer].SelectMany(g => g.Cards)
+                .Concat(Screen.View.UnassignedRoguePlanets[Screen.Viewer]).First(c => c.InstanceId == cardId);
+            var play = (inHand != null ? DropPlaysOf(card, Screen.View) : DropMovesOf(card, Screen.View))
+                .FirstOrDefault(p => p.Zone.Equals(zone.Value));
             if (play == null) return;
 
             if (play.Command != null)
@@ -391,7 +394,7 @@ namespace StarCartel.Interaction
             ClearPlay();
             _selectedCard = cardId;
             _choosingForDrop = true;
-            ChooseTarget(play.Targets);
+            ChooseTarget(play.Targets, pickSingle: inHand != null);
             Refresh();
         }
 
@@ -993,7 +996,7 @@ namespace StarCartel.Interaction
         /// Goes on to choosing among <paramref name="targets"/>, or straight on when there is only one. Cards to choose
         /// that are all on one opponent's Table open it.
         /// </summary>
-        private void ChooseTarget(IReadOnlyList<Target> targets)
+        private void ChooseTarget(IReadOnlyList<Target> targets, bool pickSingle = true)
         {
             _options = NoEntries;
             _targets = targets;
@@ -1012,7 +1015,7 @@ namespace StarCartel.Interaction
                 PickSingleChoices(0);
                 ConfirmOnceAllPicked();
             }
-            else if (targets.Count == 1) Pick(targets[0]);
+            else if (pickSingle && targets.Count == 1) Pick(targets[0]);
         }
 
         /// <summary>How many targets one after another a play whose targets are cards picks: two for a Planet Swap, one otherwise.</summary>
@@ -1295,9 +1298,8 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Drop Zones of each card in hand the viewer may drag out to play now, derived from the card's play menu
-        /// (<see cref="OptionsFor"/>), so a card never lists a play clicking would not offer. Only while no play is
-        /// being made past its menu, and no decision panel is open.
+        /// The Drop Zones of hand plays, Table moves and payment choices, derived from the legal choices clicking
+        /// offers. Hand plays and Table moves are available only before a play is past its menu, with no decision open.
         /// </summary>
         private IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZonesOf(PlayerView view)
         {
@@ -1316,7 +1318,30 @@ namespace StarCartel.Interaction
                 var offers = DropPlaysOf(card, view).Select(p => new DropOffer(p.Zone, p.Label)).ToArray();
                 if (offers.Length > 0) zones[card.InstanceId] = offers;
             }
+            foreach (var card in view.Tables[view.Viewer].SelectMany(g => g.Cards).Concat(view.UnassignedRoguePlanets[view.Viewer]))
+            {
+                var offers = DropMovesOf(card, view).Select(p => new DropOffer(p.Zone, p.Label)).ToArray();
+                if (offers.Length > 0) zones[card.InstanceId] = offers;
+            }
             return zones;
+        }
+
+        /// <summary>Legal moves of a Table wildcard: fitting groups move directly, the Table opens its destination choice.</summary>
+        private IReadOnlyList<DropPlay> DropMovesOf(Card card, PlayerView view)
+        {
+            var moves = MovesOf(card.InstanceId).ToArray();
+            if (moves.Length == 0) return new DropPlay[0];
+            var placements = moves.Where(m => m.System.HasValue).Select(m => new Placement(m.System.Value, m,
+                $"Move to {StarSystems.Get(m.System.Value).Name}", false)).ToArray();
+            var plays = PlanetGroupPlays(card, view, placements).ToList();
+            var unassign = moves.FirstOrDefault(m => !m.System.HasValue);
+            if (unassign != null)
+                foreach (var rogue in view.UnassignedRoguePlanets[view.Viewer])
+                    plays.Add(new DropPlay(DropZone.OfUnassignedRoguePlanet(rogue.InstanceId), "Make unassigned", unassign, null));
+            var targets = moves.Select(m => m.System.HasValue ? Target.Of(m.System.Value, m, "Move to")
+                : Target.ToUnassigned(m, "Make unassigned")).ToArray();
+            plays.Add(new DropPlay(DropZone.Table, $"Move {GeneralName(card)}", null, targets));
+            return plays;
         }
 
         /// <summary>

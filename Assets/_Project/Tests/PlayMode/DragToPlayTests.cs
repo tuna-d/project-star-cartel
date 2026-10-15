@@ -273,10 +273,45 @@ namespace StarCartel.Tests
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
 
-        private IEnumerator OpenGame()
+        [UnityTest]
+        public IEnumerator DraggingADualPlanetOnTheTable_MovesItToTheFittingPlanetGroup()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "dual.phoenix-orion");
+            deck[2] = definitions.First(d => d.Id == "planet.phoenix");
+            var scenario = new Scenario("Move a Dual Planet", "A Dual Planet moves from Orion to Phoenix.", 2, deck,
+                new System.Func<Game, Command>[]
+                {
+                    g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "dual.phoenix-orion").InstanceId, StarSystemId.Orion),
+                    g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix),
+                    g => new EndTurn(Viewer), g => new EndTurn(new PlayerId(1)),
+                });
+            yield return OpenGame(scenario);
+            var table = Renderer().TableOf(Viewer);
+            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
+            var name = dual.name;
+            Assert.IsNull(table.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
+                .GetComponent<CardDrag>(), "An ordinary Planet cannot be dragged.");
+            var target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            var grab = ClickablePoint(dual);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(target));
+            Assert.AreEqual("Move to Phoenix", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+            Assert.IsFalse(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
+            target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            var moved = table.GetComponentsInChildren<CardView>().Single(c => c.name == name);
+            Assert.AreEqual(target.anchoredPosition.x + (target.rect.width - ((RectTransform)moved.transform).rect.width * moved.transform.localScale.x) / 2f,
+                ((RectTransform)moved.transform).anchoredPosition.x, 1f, "The Dual Planet is drawn in the Phoenix column.");
+        }
+
+        private IEnumerator OpenGame(Scenario scenario = null)
         {
             var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
+            GameLaunch.Setup = new GameSetup(scenario ?? Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;
