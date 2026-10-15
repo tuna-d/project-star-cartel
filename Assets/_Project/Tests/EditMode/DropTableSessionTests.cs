@@ -327,7 +327,7 @@ namespace StarCartel.Tests
         {
             var session = Open(GameWhereP0Placed(new[] { Lyra, Lyra, SpaceStation }, (Lyra, StarSystemId.Lyra), (Lyra, StarSystemId.Lyra)));
 
-            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 0): Place on Lyra", "Table: Place on Lyra" },
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 0): Place on Lyra", "Table: Place on Lyra", "DiscardPile: Place on Lyra" },
                 OffersOf(session, IdOf(session, SpaceStation)));
         }
 
@@ -373,6 +373,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "PlanetGroup(Draco, 0): Place on Draco", "PlanetGroup(Lyra, 0): Place on Lyra", "Table: Place Space Station",
+                "DiscardPile: Play Space Station",
             }, OffersOf(session, id));
             session.DropCard(id, DropZone.Table);
 
@@ -407,7 +408,7 @@ namespace StarCartel.Tests
             NextTurnOfP0(game);
             var session = Open(game);
 
-            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 0): Place on Lyra", "Table: Place on Lyra" },
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 0): Place on Lyra", "Table: Place on Lyra", "DiscardPile: Place on Lyra" },
                 OffersOf(session, IdOf(session, OrbitalColony)));
         }
 
