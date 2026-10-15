@@ -273,10 +273,45 @@ namespace StarCartel.Tests
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
 
-        private IEnumerator OpenGame()
+        [UnityTest]
+        public IEnumerator DroppingBountyOnTheDiscardPile_LightsIt_ThenChoosesAPlayerAndConfirms()
         {
-            var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer };
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
+            yield return OpenGame(Scenarios.ActionsToPlay, 3);
+            var card = HandCard("action.bounty");
+            var cardName = card.name;
+            var grab = ClickablePoint(card);
+            var discard = Renderer().DropAreaOf(DropZone.DiscardPile);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(discard));
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == discard), "The discard pile lights up for Bounty.");
+            Assert.AreEqual("Play Bounty", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(Shows("Choose a player"));
+            Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c.name == cardName), "Bounty waits in the hand until confirmed.");
+            var target = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PLAYER 2");
+            yield return Press(ScreenCentre((RectTransform)target.transform));
+            Release();
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+                .Any(t => t.isActiveAndEnabled && t.text.Contains("Charge Player 2 5")), "The selected Bounty waits for Confirmation.");
+            Assert.IsTrue(Shows("CONFIRM"));
+            Assert.IsEmpty(Lights());
+        }
+
+        private static bool Shows(string text) => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+            .Any(t => t.isActiveAndEnabled && t.text == text);
+
+        private IEnumerator OpenGame(string scenario = Scenarios.PlanetsToPlace, int playerCount = 2)
+        {
+            var seats = Enumerable.Repeat(SeatKind.HumanPlayer, playerCount).ToArray();
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(scenario), openHands: true, seats: seats);
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;

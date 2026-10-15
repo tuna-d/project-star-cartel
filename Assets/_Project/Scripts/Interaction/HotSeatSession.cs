@@ -380,7 +380,7 @@ namespace StarCartel.Interaction
             }
             ClearPlay();
             _selectedCard = cardId;
-            _choosingForDrop = true;
+            _choosingForDrop = zone != DropZone.DiscardPile || card.Definition.IsAddOn;
             ChooseTarget(play.Targets);
             Refresh();
         }
@@ -1306,8 +1306,8 @@ namespace StarCartel.Interaction
         /// The one mapping from a Drop Zone to the play dropping a card there stands for, so a zone the Screen Model lists
         /// is always one <see cref="DropCard"/> accepts. Derived from the card's play menu (<see cref="OptionsFor"/>), the
         /// more specific zones first: the Planet Groups the card would go to, then each Unassigned Rogue Planet a Planet
-        /// can go on, then the Table, then the Vault. A play whose result is certain is a command and reads as its menu
-        /// entry; one that goes on to choosing the Star System is its targets and reads as a general label.
+        /// can go on, then the Table, the Vault and the discard pile. A play whose result is certain reads as its menu
+        /// entry; one that goes on to choosing a target reads as a general label. Opponent actions keep Confirmation.
         /// </summary>
         private IReadOnlyList<DropPlay> DropPlaysOf(Card card, PlayerView view)
         {
@@ -1324,6 +1324,22 @@ namespace StarCartel.Interaction
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
             if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
+            if (card.Definition.IsAddOn && table != null)
+                plays.Add(new DropPlay(DropZone.DiscardPile,
+                    table.Command != null ? table.Label : $"Play {GeneralName(card)}", table.Command, table.Targets));
+            if ((card.Definition.Kind == CardKind.Action && !card.Definition.IsAddOn)
+                || card.Definition.Kind == CardKind.RegionalTaxLevy || card.Definition.Kind == CardKind.UniversalTaxLevy)
+            {
+                var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);
+                if (action != null)
+                {
+                    var confirm = card.Definition.ActionType == ActionType.GalacticGala;
+                    plays.Add(new DropPlay(DropZone.DiscardPile,
+                        action.Command != null ? action.Option.Label : $"Play {GeneralName(card)}",
+                        confirm ? null : action.Command,
+                        confirm ? new[] { Target.ForCommand(action.Command, action.Option.Label) } : action.Targets));
+                }
+            }
             return plays;
         }
 
@@ -1633,6 +1649,10 @@ namespace StarCartel.Interaction
                 Label = label;
                 Then = then;
             }
+
+            /// <summary>A play with no target still waiting for confirmation.</summary>
+            public static Target ForCommand(Command command, string label) =>
+                new Target(null, null, null, command, label);
 
             /// <summary>A Star System that leads on to choosing among <paramref name="then"/>.</summary>
             public static Target Of(StarSystemId system, IReadOnlyList<Target> then) =>
