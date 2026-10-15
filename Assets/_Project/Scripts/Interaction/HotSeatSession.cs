@@ -365,6 +365,8 @@ namespace StarCartel.Interaction
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
         /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
         /// is unchosen by any drop outside it (null means no Drop Zone). Only Confirm submits the payment.
+        /// During a discard, a drop on the discard pile marks a hand card; returning it through MoveHandCard unmarks it.
+        /// Only Confirm discards the marked cards.
         /// Other drops are ignored. Never changes the Hand order or Auto-sort.
         /// </summary>
         public void DropCard(int cardId, DropZone? zone)
@@ -373,6 +375,11 @@ namespace StarCartel.Interaction
                 && Screen.Hand.Any(c => c.InstanceId == cardId && c.Definition.ActionType == ActionType.RaiseShields))
             {
                 RaiseShields();
+                return;
+            }
+            if (_moves?.Discard != null && Screen.SelectableCards.Contains(cardId))
+            {
+                if (zone == DropZone.DiscardPile && !_chosen.Contains(cardId)) ToggleCard(cardId);
                 return;
             }
             if (PaymentToMake != null && Screen.SelectableCards.Contains(cardId))
@@ -556,6 +563,7 @@ namespace StarCartel.Interaction
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
         /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
         /// not in their hand, while the game is hidden, while events play and in the Spectator View.
+        /// During a discard, landing back inside the hand also unmarks the card, even at its original index.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
@@ -564,7 +572,9 @@ namespace StarCartel.Interaction
             var order = _handOrders[seat];
             var from = order.IndexOf(cardId);
             var to = Math.Max(0, Math.Min(index, order.Count - 1));
-            if (from < 0 || (from == to && !_autoSorts[seat])) return;
+            if (from < 0) return;
+            var unmarked = _moves?.Discard != null && _chosen.Remove(cardId);
+            if (from == to && !_autoSorts[seat] && !unmarked) return;
             _autoSorts[seat] = false;
             order.RemoveAt(from);
             order.Insert(to, cardId);
@@ -1304,13 +1314,20 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Drop Zones of hand plays, Table moves and payment choices, derived from the legal choices clicking
-        /// offers. Hand plays and Table moves are available only before a play is past its menu, with no decision open.
+        /// The Drop Zones of hand plays, Table moves and payment/discard choices, derived from the legal choices
+        /// clicking offers. Hand plays and Table moves are available only before a play is past its menu, with no
+        /// decision open. Payment and discard choices instead offer the area that marks each unchosen card.
         /// </summary>
         private IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZonesOf(PlayerView view)
         {
             var zones = new Dictionary<int, IReadOnlyList<DropOffer>>();
             if (_moves == null) return zones;
+            if (_moves.Discard is DiscardChoice discard)
+            {
+                foreach (var card in discard.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Choose for discard") };
+                return zones;
+            }
             if (_moves.Commands.OfType<PlayRaiseShields>().Any())
                 foreach (var card in view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields))
                     zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Raise Shields") };

@@ -371,6 +371,60 @@ namespace StarCartel.Tests
             Assert.IsEmpty(Lights());
         }
 
+        [UnityTest]
+        public IEnumerator DiscardDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
+        {
+            yield return OpenGame(Scenarios.OverTheHandLimit);
+            var before = HandNames();
+            var moneyName = HandCard("money.5").name;
+            var planetName = HandCard("planet.lyra").name;
+            var pile = Renderer().DropAreaOf(DropZone.DiscardPile);
+
+            yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
+            Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
+            Assert.IsFalse(DiscardButton().interactable);
+            CollectionAssert.AreEquivalent(before, HandNames(), "Marking keeps every card in the hand.");
+
+            yield return DragCard(HandCard("money.5"), ScreenCentre(Hand()));
+            Assert.IsFalse(HasDiscardTag(HandCard("money.5")), "A marked card returned to the hand is unmarked.");
+            yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
+            yield return DragCard(HandCard("planet.lyra"), ScreenCentre(pile));
+            Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
+            Assert.IsTrue(HasDiscardTag(HandCard("planet.lyra")));
+            Assert.IsTrue(DiscardButton().interactable);
+            CollectionAssert.AreEquivalent(before, HandNames(), "Both marked cards still wait for the button.");
+            Assert.IsFalse(pile.GetComponentsInChildren<CardView>().Any(c => c.name == moneyName || c.name == planetName));
+
+            var confirm = DiscardButton();
+            Set(_mouse.position, ScreenCentre((RectTransform)confirm.transform));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return WaitForPlayback();
+
+            var discarded = pile.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
+            CollectionAssert.Contains(discarded, moneyName);
+            CollectionAssert.Contains(discarded, planetName);
+            Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD"));
+        }
+
+        private IEnumerator DragCard(RectTransform card, Vector2 to)
+        {
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, to);
+            Release();
+            yield return null;
+            yield return null;
+        }
+
+        private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
+
+        private static HoloButton DiscardButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD");
+
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
 

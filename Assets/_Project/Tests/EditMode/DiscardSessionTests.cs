@@ -26,6 +26,64 @@ namespace StarCartel.Tests
         private static int[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.InstanceId).ToArray();
 
         [Test]
+        public void UnmarkedHandCardsDuringADiscard_ListOnlyTheDiscardPile()
+        {
+            var session = SessionWhereP0MustDiscardTwo();
+
+            CollectionAssert.AreEquivalent(Hand(session), session.Screen.DropZones.Keys);
+            foreach (var offers in session.Screen.DropZones.Values)
+                Assert.AreEqual(DropZone.DiscardPile, offers.Single().Zone);
+
+            var chosen = Hand(session)[0];
+            session.ClickCard(chosen);
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(chosen), "A marked card can be returned to the hand.");
+            CollectionAssert.AreEquivalent(Hand(session).Except(new[] { chosen }), session.Screen.DropZones.Keys);
+        }
+
+        [Test]
+        public void DiscardDrops_MixWithClicks_AndOnlyConfirmDiscardsTheCards()
+        {
+            var session = SessionWhereP0MustDiscardTwo();
+            var before = Hand(session);
+            var chosen = before.Take(2).ToArray();
+
+            session.DropCard(chosen[0], DropZone.DiscardPile);
+            CollectionAssert.AreEqual(new[] { chosen[0] }, session.Screen.ChosenCards);
+            session.DropCard(chosen[0], DropZone.DiscardPile);
+            CollectionAssert.AreEqual(new[] { chosen[0] }, session.Screen.ChosenCards, "Repeating the same drop keeps the card marked.");
+            session.ClickCard(chosen[1]);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            CollectionAssert.AreEqual(before, Hand(session), "Marked cards stay in the hand until confirmation.");
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+
+            session.Confirm();
+
+            CollectionAssert.AreEquivalent(chosen, session.Screen.EventsToPlay.OfType<CardsDiscarded>()
+                .Single().Cards.Select(c => c.InstanceId));
+        }
+
+        [Test]
+        public void AMarkedDiscardCard_IsUnmarkedOnlyByLandingBackInsideTheHand_EvenAtItsOriginalIndex()
+        {
+            var session = SessionWhereP0MustDiscardTwo();
+            var before = Hand(session);
+            var card = before[0];
+            session.ClickCard(card);
+
+            session.DropCard(card, null);
+            session.DropCard(card, DropZone.Table);
+            CollectionAssert.AreEqual(new[] { card }, session.Screen.ChosenCards, "A missed drop never unmarks a discard.");
+            session.MoveHandCard(card, 0);
+
+            Assert.IsEmpty(session.Screen.ChosenCards);
+            CollectionAssert.AreEqual(before, Hand(session));
+            Assert.AreEqual(DropZone.DiscardPile, session.Screen.DropZones[card].Single().Zone);
+            session.MoveHandCard(before[1], before.Length - 1);
+            Assert.AreEqual(before[1], session.Screen.Hand.Last().InstanceId);
+            Assert.IsEmpty(session.Screen.ChosenCards, "An unmarked card landing in the hand only reorders it.");
+        }
+
+        [Test]
         public void TheDiscardPanel_OpensWithNothingChosen_AndEveryCardInHandSelectable()
         {
             var session = SessionWhereP0MustDiscardTwo();
