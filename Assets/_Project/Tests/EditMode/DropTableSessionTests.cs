@@ -466,4 +466,121 @@ namespace StarCartel.Tests
             Assert.IsTrue(session.Screen.AutoSort);
         }
     }
+    /// <summary>Moving Wildcard Planets already on the Table by dropping them.</summary>
+    public class DropMoveSessionTests
+    {
+        private static Game GameWithDual()
+        {
+            var game = GameWhereP0Holds(PhoenixOrion, Phoenix, Draco);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, PhoenixOrion).InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Phoenix).InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            return game;
+        }
+
+        private static int Dual(HotSeatSession session) => session.Screen.View.Tables[P0].SelectMany(g => g.Cards)
+            .Single(c => c.Definition == PhoenixOrion).InstanceId;
+
+        [Test]
+        public void DroppingADualPlanetOnItsFittingGroup_MovesItLikeClicking_WithoutConfirmation()
+        {
+            var dropped = HotSeatSession.Start(GameWithDual(), openHands: true);
+            var clicked = HotSeatSession.Start(GameWithDual(), openHands: true);
+            var id = Dual(dropped);
+            var plays = dropped.Screen.View.PlaysLeft;
+            clicked.ClickCard(id);
+            clicked.Confirm();
+
+            dropped.DropCard(id, DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+
+            Assert.AreEqual(plays - 1, dropped.Screen.View.PlaysLeft);
+            Assert.IsNull(dropped.Screen.Confirmation);
+            Assert.IsNull(dropped.Screen.SelectedCard);
+            CollectionAssert.AreEqual(clicked.Screen.View.Tables[P0].SelectMany(g => g.Cards).Select(c => c.InstanceId),
+                dropped.Screen.View.Tables[P0].SelectMany(g => g.Cards).Select(c => c.InstanceId));
+            Assert.AreEqual(StarSystemId.Phoenix, dropped.Screen.View.Tables[P0].Single(g => g.Cards.Any(c => c.InstanceId == id)).System);
+        }
+
+        [Test]
+        public void TheTable_OpensTheMoveChoice_WhichCommitsWithoutConfirmation()
+        {
+            foreach (var zone in new[] { DropZone.Table })
+            {
+                var session = HotSeatSession.Start(GameWithDual(), openHands: true);
+                var id = Dual(session);
+                session.DropCard(id, zone);
+                Assert.AreEqual(id, session.Screen.SelectedCard);
+                CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix }, session.Screen.SelectableSystems);
+                Assert.IsNull(session.Screen.Confirmation);
+                Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+                session.SelectSystem(StarSystemId.Phoenix);
+                Assert.AreEqual(2, session.Screen.View.PlaysLeft);
+                Assert.IsNull(session.Screen.Confirmation);
+            }
+        }
+
+        [Test]
+        public void ARoguePlanet_CanBeMadeUnassignedFromTheDropChoice()
+        {
+            var game = GameWhereP0Holds(Draco, Rogue);
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            var id = InHand(game, P0, Rogue).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, id, StarSystemId.Draco));
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.DropCard(id, DropZone.Table);
+            Assert.IsTrue(session.Screen.CanSelectUnassigned);
+            session.SelectUnassigned();
+            Assert.IsNull(session.Screen.Confirmation);
+            CollectionAssert.Contains(session.Screen.View.UnassignedRoguePlanets[P0].Select(c => c.InstanceId), id);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
+        }
+
+        [Test]
+        public void NonMovableAndCapturedPlanets_AndLockedInput_ListNoTableDrops()
+        {
+            var game = GameWithDual();
+            var session = HotSeatSession.Start(game, openHands: true);
+            foreach (var card in session.Screen.View.Tables[P0].SelectMany(g => g.Cards).Where(c => c.Definition.Kind == CardKind.Planet))
+                Assert.IsFalse(session.Screen.DropZones.ContainsKey(card.InstanceId));
+            Assert.IsFalse(HotSeatSession.Start(game, openHands: true, seats: new[] { SeatKind.AIPlayer, SeatKind.AIPlayer })
+                .Screen.DropZones.ContainsKey(Dual(session)));
+            var dual = Dual(session);
+            session.DropCard(dual, DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(dual), "Events playing lock input.");
+
+            game = GameWithDual();
+            for (var i = 0; i < 3; i++) GameAssert.Accepted(game, new PlayToVault(P0, game.ViewFor(P0).Hand[i].InstanceId));
+            session = HotSeatSession.Start(game, openHands: true);
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(Dual(session)), "No plays left.");
+            GameAssert.Accepted(game, new EndTurn(P0));
+            session = HotSeatSession.Start(game, openHands: true);
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(dual), "Another player's turn.");
+
+            game = GameWhere(new[] { SystemInvasion }, new[] { Lyra, Rogue });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var lyra = InHand(game, P1, Lyra).InstanceId;
+            var rogue = InHand(game, P1, Rogue).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P1, lyra, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P1, rogue, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.AcceptedUnshielded(game, new PlaySystemInvasion(P0, InHand(game, P0, SystemInvasion).InstanceId, lyra));
+            session = HotSeatSession.Start(game, openHands: true);
+            Assert.IsFalse(session.Screen.DropZones.ContainsKey(rogue), "Captured Rogue Planet.");
+            session.DropCard(rogue, DropZone.Table);
+            Assert.IsNull(session.Screen.SelectedCard);
+        }
+
+        [Test]
+        public void AMovableDualPlanet_OffersItsFittingGroupAndTheTable()
+        {
+            var session = HotSeatSession.Start(GameWithDual(), openHands: true);
+            Assert.IsTrue(session.Screen.DropZones.ContainsKey(Dual(session)));
+            CollectionAssert.AreEquivalent(new[] { DropZone.OfPlanetGroup(StarSystemId.Phoenix), DropZone.Table },
+                session.Screen.DropZones[Dual(session)].Select(o => o.Zone));
+            Assert.AreEqual("Move to Phoenix", session.Screen.DropZones[Dual(session)].First().Label);
+        }
+    }
+
 }
