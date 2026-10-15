@@ -17,7 +17,7 @@ using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Dragging a hand card to the Vault, off to nowhere and along the hand on the Game scene, with a simulated mouse.</summary>
+    /// <summary>Dragging hand cards on the Game scene with simulated mouse and touch pointers.</summary>
     public class DragToPlayTests : PlayModeInputFixture
     {
         private static readonly PlayerId Viewer = new PlayerId(0);
@@ -29,6 +29,107 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDrag_KeepsTheCardHalfItsHeightAboveTheFinger_FromPickupThroughMovementAndRedraw()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            AssertCardAboveFinger(card, touch.position);
+            touch.position += new Vector2(180f, 250f);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            AssertCardAboveFinger(card, touch.position);
+            Redraw();
+            AssertCardAboveFinger(card, touch.position);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+        }
+
+        private static void AssertCardAboveFinger(RectTransform card, Vector2 finger)
+        {
+            var bottom = RectTransformUtility.WorldToScreenPoint(null,
+                card.TransformPoint(new Vector2(card.rect.center.x, card.rect.yMin)));
+            Assert.AreEqual(finger.x, ScreenCentre(card).x, 0.5f, "The card stays centred above the finger.");
+            Assert.AreEqual(finger.y, bottom.y, 0.5f, "The card centre is half a card height above the finger.");
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDrop_UsesTheCardOverTheVault_WhenTheFingerIsOutsideIt()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            var target = RectTransformUtility.WorldToScreenPoint(null,
+                vault.TransformPoint(new Vector2(vault.rect.center.x, vault.rect.yMin + 5f)));
+            var halfHeight = ScreenCentre(card).y - touch.position.y;
+            touch.position = target - Vector2.up * halfHeight;
+            Assert.IsFalse(new DropLights(_ => vault, null, null, null).Contains(vault, touch.position),
+                "The fingertip is outside even the generous Vault hit area.");
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            Assert.AreEqual(0f, (ScreenCentre(card) - target).magnitude, 0.5f);
+            Assert.IsNotNull(Label(), "The card over the Vault shows its drop label.");
+            StringAssert.StartsWith("Put in Vault", Label().GetComponentInChildren<TMP_Text>().text);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName),
+                "The card goes to the Vault where it was shown.");
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName));
+        }
+
+        [UnityTest]
+        public IEnumerator ATouchDropInsideTheHand_ReordersWhereTheCardIsShown_EvenWithTheFingerOutsideTheHand()
+        {
+            yield return OpenGame();
+            var before = HandNames();
+            var card = HandCard("money.3");
+            var cardName = card.name;
+            var hand = Hand();
+            var touch = new ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UIPointerType.Touch,
+                pointerId = 42,
+                position = ClickablePoint(card),
+                button = PointerEventData.InputButton.Left,
+                dragging = true
+            };
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.beginDragHandler);
+            var target = RectTransformUtility.WorldToScreenPoint(null,
+                hand.TransformPoint(new Vector2(hand.rect.xMax - 60f, hand.rect.yMin + 5f)));
+            var halfHeight = ScreenCentre(card).y - touch.position.y;
+            touch.position = target - Vector2.up * halfHeight;
+            Assert.IsFalse(new DropLights(_ => hand, null, null, null).Contains(hand, touch.position),
+                "The finger is outside the hand, while the held card is over it.");
+
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
+            yield return null;
+            yield return null;
+
+            CollectionAssert.AreEquivalent(before, HandNames(), "A touch reorder plays no card.");
+            Assert.AreEqual(cardName, HandNames().Last(), "The card lands at the end of the hand where it was shown.");
+            Assert.IsEmpty(Lights());
         }
 
         [UnityTest]
