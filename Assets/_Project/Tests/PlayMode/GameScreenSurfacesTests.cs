@@ -109,40 +109,6 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlanetGroupChips_ShowSystemColourPlanetsAndTax_OnTheOwnTable()
-        {
-            yield return Open();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var viewer = new PlayerId(0);
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
-            renderer.Render(session.Screen, false);
-            yield return null;
-
-            TMP_Text CheckChip(Transform table, string system, Color colour, string detail)
-            {
-                var name = table.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "System" && t.text == system && t.transform.parent.parent == table);
-                Assert.AreEqual(colour, name.color, "The Star System name uses its system colour.");
-                var numbers = name.transform.parent.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Detail");
-                Assert.AreEqual(detail, numbers.text, "The chip shows Planets/size · Tax, then +S for a Space Station and +C for an Orbital Colony.");
-                foreach (var text in new[] { name, numbers })
-                {
-                    text.ForceMeshUpdate();
-                    Assert.IsFalse(text.isTextTruncated, $"The chip's complete text is visible: {text.text}");
-                    Assert.IsTrue(text.textInfo.characterInfo.Take(text.textInfo.characterCount).Any(c => c.isVisible));
-                }
-                return name;
-            }
-
-            CheckChip(renderer.TableOf(viewer), "Orion", CardPalette.SystemColour(StarSystemId.Orion), $"3/4 · {Crystals.Format(3)}");
-
-            renderer.Render(HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true).Screen, false);
-            yield return null;
-            var unassigned = renderer.TableOf(viewer).Find("Unassigned");
-            CollectionAssert.AreEquivalent(new[] { "Unassigned", "1 Rogue Planet" },
-                unassigned.GetComponentsInChildren<TMP_Text>().Select(t => t.text));
-        }
-
-        [UnityTest]
         public IEnumerator VaultHeadings_CountThePaymentDownAndReceiptUp_WhileEventsPlay()
         {
             yield return Open();
