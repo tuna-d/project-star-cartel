@@ -1139,7 +1139,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their
+        /// the viewer's Vault area, the Table the viewer's Table area (while a held card fits a Planet Group, only the free
+        /// part of the Orbit Rail after the last node; the whole rail when no room is left for it), a Planet Group or the Unassigned Rogue Planets their
         /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>
@@ -1148,7 +1149,7 @@ namespace StarCartel.Presentation
             switch (zone.Kind)
             {
                 case DropZoneKind.Vault: return vaultArea;
-                case DropZoneKind.Table: return tableArea;
+                case DropZoneKind.Table: return Lights.OffersPlanetGroup && _railFree != null && _railFree.gameObject.activeSelf ? _railFree : tableArea;
                 case DropZoneKind.DiscardPile: return discardPileArea;
                 case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;

@@ -225,24 +225,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetOntoAPlanetGroup_LightsTheTableAndTheUnassignedRoguePlanet_AndDroppingPlacesIt()
+        public IEnumerator DraggingAPlanetItFits_LightsItsRailNode_TheFreePartAndTheUnassignedRoguePlanet_AndDroppingOnTheNodePlacesIt()
         {
             yield return OpenGame();
             var card = HandCard("planet.orion");
             var cardName = card.name;
-            var table = Renderer().DropAreaOf(DropZone.Table);
+            var rail = Renderer().DropAreaOf(DropZone.Table);
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var unassigned = Renderer().DropAreaOf(DropZone.OfUnassignedRoguePlanet(0));
-            Assert.IsNotNull(group, "The Orion group has a Drop Zone area on the Table.");
-            Assert.IsNotNull(unassigned, "The Unassigned Rogue Planet has a Drop Zone area on the Table.");
+            Assert.IsTrue(Renderer().RailNodes.Contains(group), "The Orion Planet Group is a node of the Orbit Rail.");
+            Assert.IsTrue(Renderer().RailNodes.Contains(unassigned), "The Unassigned Rogue Planet is a node of the Orbit Rail.");
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(group));
 
-            Assert.AreEqual(2, Lights().Count, "The Table and the Unassigned Rogue Planet light up.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == table), "The Table is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet is lit.");
+            var free = Renderer().DropAreaOf(DropZone.Table);
+            Assert.AreNotEqual(rail, free, "With a node to fit, the Table is only the free part of the rail.");
+            Assert.AreEqual("Free part", free.name);
+            Assert.AreEqual(3, Lights().Count, "The Orion node, the Unassigned Rogue Planet node and the free part light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == group), "The fitting node is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet node is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The free part is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == rail), "The whole rail is not lit.");
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
 
             Release();
@@ -252,6 +257,50 @@ namespace StarCartel.Tests
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
             var held = Renderer().RailNodes.Single(n => n.name == "Node Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
             Assert.AreEqual("2/4", held.text, "The Planet joined the Orion node of the Orbit Rail.");
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingAPlanetOnTheFreePartOfTheRail_PlacesItLikeClickingItsPlay()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.orion");
+            var cardName = card.name;
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
+            var free = Renderer().DropAreaOf(DropZone.Table);
+            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The free part is at least a fingertip wide.");
+            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The free part is at least a fingertip tall.");
+            yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))), ScreenCentre(free));
+            StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
+            var held = Renderer().RailNodes.Single(n => n.name == "Node Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("2/4", held.text, "The Planet was placed, as its play would.");
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanetThatFitsNoNode_LightsTheWholeRail_AndDroppingStartsANewPlanetGroup()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.andromeda");
+            var rail = Renderer().DropAreaOf(DropZone.Table);
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
+
+            Assert.AreEqual(rail, Renderer().DropAreaOf(DropZone.Table), "Nothing to fit, so the Table is the whole rail.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == rail), "The whole rail is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent != null && l.transform.parent.name == "Free part"));
+            StringAssert.StartsWith("Place in Andromeda", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(Renderer().RailNodes.Any(n => n.name == "Node Andromeda"), "A new Planet Group joined the rail.");
         }
 
         [UnityTest]

@@ -51,6 +51,8 @@ namespace StarCartel.Presentation
         private ScrollRect _railScrollRect;
         private RectTransform _railHint;
         private RectTransform _railPopover;
+        private RectTransform _railFree;
+        private RectTransform _railContent;
 
         /// <summary>The nodes of the Orbit Rail as last drawn, in order.</summary>
         public IReadOnlyList<RectTransform> RailNodes => _railNodes;
@@ -112,6 +114,8 @@ namespace StarCartel.Presentation
             _railScrollRect = null;
             _railHint = null;
             _railPopover = null;
+            _railFree = null;
+            _railContent = null;
 
             var nodes = screen.Rail.ToList();
             var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
@@ -126,7 +130,10 @@ namespace StarCartel.Presentation
 
             var width = tableArea.rect.width;
             var height = tableArea.rect.height;
+            // The rail scrolls when its nodes do not fit; then it also scrolls to the free cell after the last node, where a
+            // new Planet Group starts when a card is dragged onto it. When they fit, the free cell is what room is left.
             var contentWidth = 2f * RailPadding + count * RailNodeWidth + (count - 1) * RailGap;
+            if (contentWidth > width) contentWidth += RailGap + RailNodeWidth;
             var viewportImage = Ui.Panel("Rail", tableArea, Color.clear);
             viewportImage.raycastTarget = true;
             var viewport = viewportImage.rectTransform;
@@ -144,8 +151,14 @@ namespace StarCartel.Presentation
             scroll.scrollSensitivity = 40f;
             var maxScroll = Mathf.Max(0f, contentWidth - width);
             content.anchoredPosition = new Vector2(-Mathf.Min(-_railScroll, maxScroll), 0f);
-            scroll.onValueChanged.AddListener(_ => _railScroll = content.anchoredPosition.x);
             _railScrollRect = scroll;
+            _railContent = content;
+            _railFree = Ui.Rect("Free part", tableArea);
+            scroll.onValueChanged.AddListener(_ =>
+            {
+                _railScroll = content.anchoredPosition.x;
+                PlaceRailFree(count);
+            });
 
             var top = (viewportHeight - RailNodeHeight) / 2f;
             var open = (RailNode)null;
@@ -162,12 +175,31 @@ namespace StarCartel.Presentation
                 }
             }
 
+            PlaceRailFree(count);
             if (open == null)
             {
                 _openNode = null;
                 return;
             }
             ShowPopover(screen, open, openRect, viewport);
+        }
+
+        /// <summary>
+        /// Puts the free part of the rail, the cell after the last node, where it shows, cut to the rail's view. Out of view
+        /// it has no area at all, so it is neither lit nor hit.
+        /// </summary>
+        private void PlaceRailFree(int nodes)
+        {
+            if (_railFree == null || _railContent == null) return;
+            var width = tableArea.rect.width;
+            var left = Mathf.Max(0f, _railContent.anchoredPosition.x + RailPadding + nodes * (RailNodeWidth + RailGap));
+            var right = Mathf.Min(width, _railContent.anchoredPosition.x + RailPadding + nodes * (RailNodeWidth + RailGap) + RailNodeWidth);
+            var visible = right > left;
+            _railFree.gameObject.SetActive(visible);
+            if (!visible) return;
+            var viewport = _railContent.parent as RectTransform;
+            var top = viewport != null ? tableArea.rect.height - viewport.rect.height : 0f;
+            Ui.Place(_railFree, left, top, right - left, viewport != null ? viewport.rect.height : tableArea.rect.height);
         }
 
         private void ShowRailHint()
