@@ -4,21 +4,6 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Gives the <see cref="Image"/> it sits on the glass panel sprite when the scene starts. The sprite is generated in
-    /// code, so a scene built in the Editor cannot keep it; this component puts it on at runtime.
-    /// </summary>
-    [RequireComponent(typeof(Image))]
-    public sealed class GlassSkin : MonoBehaviour
-    {
-        private void Awake()
-        {
-            var image = GetComponent<Image>();
-            image.sprite = Surfaces.Glass;
-            image.type = Image.Type.Sliced;
-        }
-    }
-
-    /// <summary>
     /// Fills its rectangle with the table: deep space lit from the middle, and two layers of stars that tile at different
     /// scales. Built when the scene starts, from the generated <see cref="Surfaces"/>.
     /// </summary>

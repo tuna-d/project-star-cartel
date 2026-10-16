@@ -33,7 +33,7 @@ namespace StarCartel.Presentation
         [SerializeField] private CardVisualLibrary library;
 
         [Header("Areas")]
-        [Tooltip("Covers the whole screen, over everything else.")]
+        [Tooltip("Covers the safe area, over everything else; the backdrops of its pages reach over the whole screen.")]
         [SerializeField] private RectTransform area;
 
         [Header("Input")]
@@ -47,6 +47,8 @@ namespace StarCartel.Presentation
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
+        private int _drawnForLayout = -1;
+        private DeviceLayout _layout;
         private UiStyle _style;
 
         /// <summary>The menu opened or closed.</summary>
@@ -60,6 +62,7 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _menu = new PauseMenu(GameLaunch.Capabilities);
+            _layout = GetComponent<DeviceLayout>();
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
             var style = _style;
             _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => Do(_menu.Back));
@@ -106,7 +109,7 @@ namespace StarCartel.Presentation
                 if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
                 if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
             }
-            if (IsPaused && new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Draw();
+            if (IsPaused && (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || (_layout != null && _layout.Version != _drawnForLayout))) Draw();
         }
 
         private void OpenHowToPlay()
@@ -139,6 +142,7 @@ namespace StarCartel.Presentation
         private void Draw(PausePage? from = null)
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
+            _drawnForLayout = _layout != null ? _layout.Version : -1;
             Canvas.ForceUpdateCanvases();
             var changed = from.HasValue && from.Value != _menu.Page;
             var closing = changed && _menu.Page == PausePage.Closed && _page != null ? PanelMotion.Close(_page) : null;

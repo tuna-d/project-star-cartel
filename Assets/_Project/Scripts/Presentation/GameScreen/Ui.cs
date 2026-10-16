@@ -80,12 +80,28 @@ namespace StarCartel.Presentation
             return button;
         }
 
-        /// <summary>A dimmed layer over all of <paramref name="parent"/> that keeps clicks from what lies behind, for a menu over a screen.</summary>
+        /// <summary>
+        /// Stretches <paramref name="rect"/> over the whole screen (its root canvas), even when its parent covers only the safe
+        /// area: a backdrop reaches under the notch while the controls on it stay inside the safe area.
+        /// </summary>
+        public static RectTransform StretchOverScreen(RectTransform rect)
+        {
+            Stretch(rect);
+            var parent = (RectTransform)rect.parent;
+            var canvas = (RectTransform)parent.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var min = (Vector2)parent.InverseTransformPoint(canvas.TransformPoint(canvas.rect.min));
+            var max = (Vector2)parent.InverseTransformPoint(canvas.TransformPoint(canvas.rect.max));
+            rect.offsetMin = min - parent.rect.min;
+            rect.offsetMax = max - parent.rect.max;
+            return rect;
+        }
+
+        /// <summary>A dimmed layer over the whole screen that keeps clicks from what lies behind, for a menu over a screen.</summary>
         public static Image Backdrop(Transform parent)
         {
             var backdrop = Panel("Backdrop", parent, Tokens.Colors.Overlay);
             backdrop.raycastTarget = true;
-            Stretch(backdrop.rectTransform);
+            StretchOverScreen(backdrop.rectTransform);
             return backdrop;
         }
 
