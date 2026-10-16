@@ -28,6 +28,7 @@ namespace StarCartel.EditorTools
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
         public const string MoveLogSignal = Folder + "/move-log-signal.png";
+        public const string PaymentSpark = Folder + "/payment-spark.png";
 
         /// <summary>Writes the placeholders that are missing and imports them as sprites.</summary>
         public static void EnsureAll()
@@ -47,6 +48,8 @@ namespace StarCartel.EditorTools
             Ensure(WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
             Ensure(VaultCrystal, 128, CrystalBody);
             Import(MoveLogSignal, TextureWrapMode.Clamp);
+            // A soft glowing dot: the trails and bursts of the payment playback are made of it.
+            Ensure(PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
         }
 
         public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);

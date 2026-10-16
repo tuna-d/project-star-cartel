@@ -1,0 +1,333 @@
+using System.Collections.Generic;
+using System.Linq;
+using PrimeTween;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// The payment panel of <see cref="ScreenRenderer"/>: the middle-of-the-screen panel that plays back a Tax Levy, Bounty or
+    /// Galactic Gala being paid. It draws what a <see cref="PaymentScene"/> states and decides nothing; the
+    /// <see cref="EventPlayer"/> flies the cards in and out.
+    /// </summary>
+    public sealed partial class ScreenRenderer
+    {
+        private const float PaymentMaxWidth = 900f;
+        private const float PaymentGutter = 24f;
+        private const float PaymentPadding = Tokens.Space.L;
+        private const float PaymentHeaderHeight = 40f;
+        private const float PaymentRowHeight = 128f;
+        private const float PaymentRowGap = Tokens.Space.S;
+        private const float PaymentCardScale = 0.42f;
+        private const float PaymentPlayedScale = 0.7f;
+        private const float PaymentNameWidth = 190f;
+        private const float PaymentTotalWidth = 160f;
+        private const float PaymentSwatch = 56f;
+        private const float PaymentCardGap = 6f;
+
+        [Header("Payment panel art (placeholder in Art/Placeholders, see docs/art-list.md)")]
+        [SerializeField] private Sprite paymentSparkSprite;
+
+        /// <summary>The soft dot the payment trails and bursts are made of; null before the scene is built.</summary>
+        public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : planetDotSprite;
+
+        /// <summary>The tint of a player's orb, the same on the orb itself and wherever the player is shown by it.</summary>
+        private static Color OrbColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
+
+        /// <summary>
+        /// Opens the payment panel for <paramref name="scene"/> in the middle of the overlay area, on <paramref name="layer"/>:
+        /// the played card large, a header saying what is charged, and a row per payer with their orb, name, what they owed
+        /// and an empty place for each card they will hand over. The cards come in one by one (<see cref="PaymentPanelView.Land"/>).
+        /// </summary>
+        public PaymentPanelView CreatePaymentPanel(PaymentScene scene, RectTransform layer)
+        {
+            var screen = _screen;
+            var scale = overlayArea.lossyScale.x / Mathf.Max(layer.lossyScale.x, 0.0001f);
+            var available = overlayArea.rect.size * scale;
+            var hasPlayed = scene.PlayedCard != null;
+            var playedColumn = hasPlayed ? CardWidth * PaymentPlayedScale + PaymentPadding : 0f;
+            var width = Mathf.Min(PaymentMaxWidth, available.x - 2f * PaymentGutter);
+            var rows = scene.Rows.Count;
+            var rowsHeight = rows * PaymentRowHeight + (rows - 1) * PaymentRowGap;
+            var height = PaymentPadding * 2f + PaymentHeaderHeight + Mathf.Max(rowsHeight, hasPlayed ? CardHeight * PaymentPlayedScale : 0f);
+            var fit = Mathf.Min(1f, (available.y - 2f * PaymentGutter) / height);
+
+            var panel = _style.Panel("Payment panel", layer, raised: true);
+            Highlight(panel.gameObject, 2f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.5f));
+            var root = panel.rectTransform;
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(width, height);
+            var centre = layer.InverseTransformPoint(overlayArea.TransformPoint(overlayArea.rect.center));
+            root.anchoredPosition = (Vector2)centre - layer.rect.center;
+            root.localScale = new Vector3(fit, fit, 1f);
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+
+            var view = new PaymentPanelView(this, scene, root, group, PaymentCardScale * fit);
+            ShowPaymentHeader(screen, scene, root, width);
+            if (hasPlayed) ShowPlayedCard(scene, root, height);
+
+            var rowsLeft = PaymentPadding + playedColumn;
+            var slotsLeft = rowsLeft + PaymentNameWidth;
+            var slotsWidth = width - slotsLeft - PaymentTotalWidth - PaymentPadding;
+            for (var r = 0; r < rows; r++)
+                ShowPaymentRow(screen, scene.Rows[r], r, view, root, rowsLeft, PaymentPadding + PaymentHeaderHeight + r * (PaymentRowHeight + PaymentRowGap),
+                    width - rowsLeft - PaymentPadding, slotsLeft - rowsLeft, slotsWidth);
+            return view;
+        }
+
+        /// <summary>What is charged, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1", and who receives it.</summary>
+        private void ShowPaymentHeader(ScreenModel screen, PaymentScene scene, RectTransform root, float width)
+        {
+            string title;
+            switch (scene.Kind)
+            {
+                case PaymentKind.TaxLevy:
+                    title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)} each";
+                    if (scene.DoubleTaxes.Count > 0) title += $"  DOUBLE TAX x{scene.DoubleTaxes.Count}";
+                    break;
+                case PaymentKind.Bounty:
+                    title = $"BOUNTY  {Crystals.Format(scene.Amount)}";
+                    break;
+                case PaymentKind.GalacticGala:
+                    title = $"GALACTIC GALA  {Crystals.Format(scene.Amount)} each";
+                    break;
+                default:
+                    title = "PAYMENT";
+                    break;
+            }
+            var heading = _style.Heading("Title", root, title, Tokens.Type.Label, colour: Tokens.Colors.Accent);
+            heading.alignment = TextAlignmentOptions.Left;
+            Ui.Place(heading.rectTransform, PaymentPadding, PaymentPadding, width * 0.65f, PaymentHeaderHeight);
+            var receiver = _style.Body("Receiver", root, $"to {screen.NameOf(scene.Creditor)}", Tokens.Type.Label, TextAlignmentOptions.Right,
+                Tokens.Colors.TextMuted);
+            Ui.Place(receiver.rectTransform, width * 0.65f, PaymentPadding, width * 0.35f - PaymentPadding, PaymentHeaderHeight);
+        }
+
+        /// <summary>The Tax Levy, Bounty or Galactic Gala that is being paid, large in the panel's left column.</summary>
+        private void ShowPlayedCard(PaymentScene scene, RectTransform root, float height)
+        {
+            var card = CreateGhost(scene.PlayedCard, root);
+            card.name = "Played card";
+            card.anchorMin = card.anchorMax = new Vector2(0f, 0.5f);
+            card.pivot = new Vector2(0.5f, 0.5f);
+            card.anchoredPosition = new Vector2(PaymentPadding + CardWidth * PaymentPlayedScale / 2f, -PaymentHeaderHeight / 2f);
+            card.localScale = new Vector3(PaymentPlayedScale, PaymentPlayedScale, 1f);
+        }
+
+        private void ShowPaymentRow(ScreenModel screen, PaymentRow row, int index, PaymentPanelView view, RectTransform root, float left, float top,
+            float width, float nameWidth, float slotsWidth)
+        {
+            var body = Ui.Panel($"Row {index}", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.45f), roundedSprite);
+            Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
+
+            var swatch = Ui.Panel("Orb", body.transform, OrbColour(row.Payer));
+            swatch.sprite = Or(playerOrbSprite, roundedSprite);
+            Ui.Place(swatch.rectTransform, Tokens.Space.S, (PaymentRowHeight - PaymentSwatch) / 2f, PaymentSwatch, PaymentSwatch);
+            var initial = Ui.Text("Initial", swatch.transform, headingFont, 26f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+                screen.NameOf(row.Payer).Substring(0, 1).ToUpperInvariant());
+            Ui.Stretch(initial.rectTransform);
+
+            var textLeft = Tokens.Space.S + PaymentSwatch + Tokens.Space.S;
+            var name = _style.Heading("Name", body.transform, screen.NameOf(row.Payer), Tokens.Type.Label, colour: Tokens.Colors.Text);
+            name.fontStyle = FontStyles.UpperCase;
+            name.alignment = TextAlignmentOptions.Left;
+            Ui.Place(name.rectTransform, textLeft, PaymentRowHeight / 2f - 30f, nameWidth - textLeft, 28f);
+            var owes = _style.Body("Owes", body.transform, $"owes {Crystals.Format(row.Owed)}", Tokens.Type.Caption, TextAlignmentOptions.Left,
+                Tokens.Colors.TextMuted);
+            Ui.Place(owes.rectTransform, textLeft, PaymentRowHeight / 2f + 2f, nameWidth - textLeft, 26f);
+
+            var cardWidth = CardWidth * view.CardScaleInPanel;
+            var step = row.Given.Count > 1 ? Mathf.Min(cardWidth + PaymentCardGap, (slotsWidth - cardWidth) / (row.Given.Count - 1)) : 0f;
+            var slots = new List<RectTransform>();
+            for (var i = 0; i < row.Given.Count; i++)
+            {
+                var slot = Ui.Rect($"Slot {i}", body.transform);
+                slot.anchorMin = slot.anchorMax = new Vector2(0f, 0.5f);
+                slot.pivot = new Vector2(0.5f, 0.5f);
+                slot.sizeDelta = Vector2.zero;
+                slot.anchoredPosition = new Vector2(nameWidth + cardWidth / 2f + i * step, 0f);
+                slots.Add(slot);
+            }
+
+            var totalLeft = nameWidth + slotsWidth;
+            var total = _style.Heading("Total", body.transform, Crystals.Format(0), Tokens.Type.Lead, colour: Tokens.Colors.Accent);
+            total.alignment = TextAlignmentOptions.Right;
+            Ui.Place(total.rectTransform, totalLeft, 14f, width - totalLeft - Tokens.Space.M, 36f);
+            var note = _style.Body("Note", body.transform, "", Tokens.Type.Caption, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
+            note.textWrappingMode = TextWrappingModes.Normal;
+            note.overflowMode = TextOverflowModes.Truncate;
+            Ui.Place(note.rectTransform, totalLeft - 40f, 54f, width - totalLeft + 40f - Tokens.Space.M, PaymentRowHeight - 58f);
+            view.AddRow(slots, total, note);
+        }
+
+        /// <summary>
+        /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its node on the rail, or over
+        /// its small orbit under the orb of an opponent. Null when the group is not on screen.
+        /// </summary>
+        public GameObject MarkChargedGroup(PaymentScene scene)
+        {
+            if (scene.ChargedSystem == null) return null;
+            var area = GroupAreaOf(scene.Creditor, scene.ChargedSystem.Value);
+            if (area == null || area == TableOf(scene.Creditor) || area == OpponentPanel(scene.Creditor)) return null;
+            var marker = Ui.Panel("Charged", area, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), roundedSprite);
+            Ui.Stretch(marker.rectTransform, -4f, -4f, -4f, -4f);
+            var outline = marker.gameObject.AddComponent<Outline>();
+            outline.effectColor = Tokens.Colors.Accent;
+            outline.effectDistance = new Vector2(3f, -3f);
+            outline.useGraphicAlpha = false;
+            var tag = Ui.Text("Tax", marker.transform, boldFont, Tokens.Type.Label, Tokens.Colors.Accent, TextAlignmentOptions.Center,
+                $"TAX {Crystals.Format(scene.ChargedTax)}");
+            tag.enableAutoSizing = true;
+            tag.fontSizeMin = 10f;
+            tag.fontSizeMax = Tokens.Type.Label;
+            Ui.Place(tag.rectTransform, 0f, area.rect.height - 28f, area.rect.width, 24f);
+            return marker.gameObject;
+        }
+
+        /// <summary>Opens the viewer's Vault bubble so cards can land in it, or closes it again; no effect while it is not drawn.</summary>
+        public void SetVaultOpen(bool open) => _vaultBubble?.SetOpen(open);
+
+        /// <summary>Whether the viewer's Vault bubble is open.</summary>
+        public bool IsVaultOpen => _vaultBubble != null && _vaultBubble.IsOpen;
+
+        /// <summary>The Planet Group <paramref name="owner"/> holds <paramref name="card"/> in now, as drawn, or their whole Table when it is not on screen.</summary>
+        public RectTransform GroupAreaHolding(PlayerId owner, Card card)
+        {
+            var groups = _screen?.View != null && _screen.View.Tables.TryGetValue(owner, out var tables) ? tables : null;
+            var group = groups?.FirstOrDefault(g => g.Cards.Any(c => c.InstanceId == card.InstanceId));
+            return group == null ? TableOf(owner) : GroupAreaOf(owner, group.System);
+        }
+    }
+
+    /// <summary>
+    /// The open payment panel: places for the cards each payer hands over, their running totals and notes. The cards land in
+    /// the places one by one and the totals follow.
+    /// </summary>
+    public sealed class PaymentPanelView
+    {
+        private const float OpenDuration = 0.25f;
+        private const float OpenScale = 0.92f;
+
+        private readonly ScreenRenderer _renderer;
+        private readonly PaymentScene _scene;
+        private readonly CanvasGroup _group;
+        private readonly List<List<RectTransform>> _slots = new List<List<RectTransform>>();
+        private readonly List<List<int>> _landed = new List<List<int>>();
+        private readonly List<TMP_Text> _totals = new List<TMP_Text>();
+        private readonly List<TMP_Text> _notes = new List<TMP_Text>();
+        private readonly Vector3 _fullScale;
+        private GameObject _marker;
+
+        public RectTransform Root { get; }
+
+        /// <summary>How large a card in a place is drawn, against the layer the panel lies on.</summary>
+        public float CardScale { get; }
+
+        internal float CardScaleInPanel { get; }
+
+        public int RowCount => _slots.Count;
+
+        internal PaymentPanelView(ScreenRenderer renderer, PaymentScene scene, RectTransform root, CanvasGroup group, float cardScale)
+        {
+            _renderer = renderer;
+            _scene = scene;
+            Root = root;
+            _group = group;
+            _fullScale = root.localScale;
+            CardScale = cardScale;
+            CardScaleInPanel = cardScale / Mathf.Max(root.localScale.x, 0.0001f);
+        }
+
+        /// <summary>The scene this panel plays.</summary>
+        public PaymentScene Scene => _scene;
+
+        /// <summary>The instance ids of the cards that have landed in row <paramref name="row"/> so far, in the order they landed.</summary>
+        public IReadOnlyList<int> LandedCards(int row) => _landed[row];
+
+        /// <summary>The total shown for row <paramref name="row"/>, as the text of its Total label.</summary>
+        public string TotalText(int row) => _totals[row].text;
+
+        /// <summary>The notes shown for row <paramref name="row"/> (overpaid, Planets, nothing to pay with); empty until its cards have landed.</summary>
+        public string NoteText(int row) => _notes[row].text;
+
+        internal void AddRow(List<RectTransform> slots, TMP_Text total, TMP_Text note)
+        {
+            _landed.Add(new List<int>());
+            _slots.Add(slots);
+            _totals.Add(total);
+            _notes.Add(note);
+        }
+
+        /// <summary>The place for the <paramref name="index"/>th card of row <paramref name="row"/>.</summary>
+        public RectTransform Slot(int row, int index) => _slots[row][index];
+
+        /// <summary>Marks the Planet Group the Tax Levy charged; removed with the panel.</summary>
+        public void MarkCharged() => _marker = _renderer.MarkChargedGroup(_scene);
+
+        /// <summary>
+        /// The panel appearing: it grows and fades in, or only appears with Reduce Motion, which leaves the cards moving.
+        /// </summary>
+        public Sequence Open(bool animate)
+        {
+            if (!animate) return default;
+            _group.alpha = 0f;
+            return Sequence.Create()
+                .Group(Tween.Alpha(_group, 0f, 1f, OpenDuration, Ease.OutCubic))
+                .Group(Tween.Scale(Root, _fullScale * OpenScale, _fullScale, OpenDuration, Ease.OutCubic));
+        }
+
+        /// <summary>The panel disappearing: it fades out, or goes at once with Reduce Motion.</summary>
+        public Sequence Close(bool animate)
+        {
+            if (_marker != null) Object.Destroy(_marker);
+            _marker = null;
+            if (!animate)
+            {
+                _group.alpha = 0f;
+                return default;
+            }
+            return Sequence.Create(Tween.Alpha(_group, _group.alpha, 0f, OpenDuration, Ease.InCubic));
+        }
+
+        /// <summary>
+        /// The <paramref name="index"/>th card of row <paramref name="row"/> has arrived: it stays in its place and the row's
+        /// total counts up to it.
+        /// </summary>
+        public void Land(int row, int index)
+        {
+            var paid = _scene.Rows[row];
+            var face = _renderer.CreateGhost(paid.Given[index], _slots[row][index]);
+            face.localPosition = Vector3.zero;
+            face.localScale = new Vector3(CardScaleInPanel, CardScaleInPanel, 1f);
+            _landed[row].Add(paid.Given[index].InstanceId);
+            _totals[row].text = Crystals.Format(paid.RunningTotals[index]);
+        }
+
+        /// <summary>Writes the notes of row <paramref name="row"/>: that the payer overpaid (no change is given), paid with Planets, or had nothing.</summary>
+        public void ShowNotes(int row)
+        {
+            var paid = _scene.Rows[row];
+            var lines = new List<string>();
+            if (paid.GaveNothing)
+                lines.Add(paid.HeldOnlyRoguePlanets ? "Only Rogue Planets, which can't pay" : "Nothing to pay with");
+            if (paid.Overpaid > 0) lines.Add($"Overpaid by {Crystals.Format(paid.Overpaid)}, no change");
+            if (paid.PaidWithPlanets) lines.Add(paid.Planets.Count == 1 ? "Paid with a Planet" : $"Paid with {paid.Planets.Count} Planets");
+            _totals[row].text = Crystals.Format(paid.Total);
+            _notes[row].text = string.Join("\n", lines);
+        }
+
+        /// <summary>Takes the panel and its mark away at once.</summary>
+        public void Destroy()
+        {
+            if (_marker != null) Object.Destroy(_marker);
+            _marker = null;
+            if (Root != null) Object.Destroy(Root.gameObject);
+        }
+    }
+}
