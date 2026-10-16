@@ -158,9 +158,6 @@ namespace StarCartel.Interaction
         /// </summary>
         public string TargetText { get; }
 
-        /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
-        public PlayerId? InspectedPlayer { get; }
-
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
@@ -187,7 +184,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or else closes
-        /// the <see cref="InspectedPlayer"/>'s Table, the discard pile or the Move Log.
+        /// the discard pile or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
@@ -293,7 +290,6 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> highlightedCards,
             IReadOnlyCollection<int> targetedCards,
             string targetText,
-            PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
             IReadOnlyList<string> moveLog,
             bool canEndTurn,
@@ -341,7 +337,6 @@ namespace StarCartel.Interaction
             HighlightedCards = highlightedCards;
             TargetedCards = targetedCards;
             TargetText = targetText;
-            InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
             MoveLog = moveLog;
             CanEndTurn = canEndTurn;

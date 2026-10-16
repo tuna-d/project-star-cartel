@@ -55,23 +55,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void InspectingAPlayer_ClosesTheDiscardPile_AndInspectingTheDiscardPileClosesTheTable()
-        {
-            var session = SessionWithAWarpJumpDiscarded(out _);
-            session.InspectDiscardPile();
-
-            session.InspectPlayer(P1);
-
-            Assert.IsNull(session.Screen.DiscardPile);
-            Assert.AreEqual(P1, session.Screen.InspectedPlayer);
-
-            session.InspectDiscardPile();
-
-            Assert.IsNotNull(session.Screen.DiscardPile);
-            Assert.IsNull(session.Screen.InspectedPlayer);
-        }
-
-        [Test]
         public void AnEmptyDiscardPile_OpensEmpty()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Lyra), openHands: true);
