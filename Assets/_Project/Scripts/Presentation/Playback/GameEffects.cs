@@ -58,6 +58,16 @@ namespace StarCartel.Presentation
         private const float ConfettiSpin = 180f;
         private const float ConfettiSpinExtra = 40f;
         private const int ConfettiSpinVariants = 5;
+        private const int RingCount = 2;
+        private const float RingSize = 110f;
+        private const float RingsGrow = 2.2f;
+        private const float RingsStagger = 0.25f;
+        private const float RingsDuration = 0.9f;
+        private const float StarSize = 36f;
+        private const float StarArc = 70f;
+        private const float StarDuration = 0.7f;
+        private const float LandPunch = 1.25f;
+        private const float LandDuration = 0.3f;
         private const float PopUpWidth = 220f;
         private const float PopUpHeight = 50f;
 
@@ -95,12 +105,16 @@ namespace StarCartel.Presentation
         public void Begin(IEnumerable<FeedbackCue> cues)
         {
             Stop();
+            cues = cues.ToList();
             foreach (var group in cues.Where(c => c.Motion == MotionCueKind.Count && c.Player.HasValue).GroupBy(c => c.Player.Value))
             {
                 var before = _renderer.DrawnVaultTotal(group.Key) - group.Sum(c => c.Amount);
                 _shown[group.Key] = before;
                 _renderer.ShowVaultTotal(group.Key, before);
             }
+            var list = cues as IList<FeedbackCue> ?? cues.ToList();
+            _renderer.HoldPlayback(list.Count(c => c.Motion == MotionCueKind.StarFlight && c.Player == _renderer.Viewer),
+                list.Where(c => c.Motion == MotionCueKind.TaxUpdate));
         }
 
         /// <summary>Performs the motion cues among <paramref name="cues"/>; sounds are not its business.</summary>
@@ -150,6 +164,7 @@ namespace StarCartel.Presentation
             StopShake();
             if (_layer != null) Ui.Clear(_layer);
             if (_topLayer != null) Ui.Clear(_topLayer);
+            _renderer.ReleasePlayback();
             Settle();
         }
 
@@ -187,6 +202,15 @@ namespace StarCartel.Presentation
                 case MotionCueKind.Confetti:
                     Confetti(scale);
                     break;
+                case MotionCueKind.Rings:
+                    Rings(Area(cue, player), scale);
+                    break;
+                case MotionCueKind.StarFlight:
+                    StarFlight(cue, Area(cue, player), scale);
+                    break;
+                case MotionCueKind.TaxUpdate:
+                    TaxUpdate(cue, scale);
+                    break;
             }
         }
 
@@ -199,6 +223,8 @@ namespace StarCartel.Presentation
                 case CueTarget.Table:
                     // A cue about one Star System marks that Planet Group, not the whole Table.
                     return cue.System.HasValue ? _renderer.GroupAreaOf(player, cue.System.Value) : _renderer.TableOf(player);
+                case CueTarget.PlanetGroup:
+                    return cue.System.HasValue ? _renderer.PlanetGroupOf(player, cue.System.Value, cue.GroupIndex) : _renderer.TableOf(player);
                 case CueTarget.Player: return _renderer.TableOf(player);
                 default: return EnsureLayer();
             }
@@ -451,6 +477,90 @@ namespace StarCartel.Presentation
                     }
                 }, Ease.Linear))
                 .ChainCallback(() => Destroy(root)));
+        }
+
+        // Two rings expanding from the middle of the area and fading, the second a beat behind: a Planet Group igniting.
+        private void Rings(RectTransform area, float scale)
+        {
+            var root = Root("Rings", area, out var group);
+            var rings = new RectTransform[RingCount];
+            for (var i = 0; i < rings.Length; i++)
+            {
+                var ring = Ui.Panel("Ring", root, Tokens.Colors.Accent, _renderer.RingSprite);
+                ring.type = Image.Type.Simple;
+                ring.raycastTarget = false;
+                rings[i] = ring.rectTransform;
+                rings[i].anchorMin = rings[i].anchorMax = new Vector2(0.5f, 0.5f);
+                rings[i].sizeDelta = new Vector2(RingSize, RingSize);
+                rings[i].localScale = Vector3.zero;
+            }
+            var duration = RingsDuration * scale;
+            Run(Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
+                {
+                    if (root == null) return;
+                    for (var i = 0; i < rings.Length; i++)
+                    {
+                        var p = Mathf.Clamp01((t - i * RingsStagger) / (1f - RingsStagger * (rings.Length - 1)));
+                        var size = Mathf.Lerp(0.4f, RingsGrow, 1f - (1f - p) * (1f - p));
+                        rings[i].localScale = p <= 0f ? Vector3.zero : new Vector3(size, size, 1f);
+                        var image = rings[i].GetComponent<Image>();
+                        image.color = CardPalette.WithAlpha(Tokens.Colors.Accent, p <= 0f ? 0f : 1f - p);
+                    }
+                }, Ease.Linear))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        // A star flying from the Planet Group to its owner's Complete Systems counter, which lights when it lands.
+        private void StarFlight(FeedbackCue cue, RectTransform from, float scale)
+        {
+            var owner = cue.Player ?? _renderer.Viewer;
+            var layer = EnsureLayer();
+            var root = Ui.Rect("Star", layer, typeof(CanvasGroup));
+            var canvasGroup = root.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            root.sizeDelta = new Vector2(StarSize, StarSize);
+            var image = Ui.Panel("Star", root, Tokens.Colors.Accent, _renderer.StarSprite);
+            image.raycastTarget = false;
+            Ui.Stretch(image.rectTransform);
+            var start = Centre(from);
+            root.position = start;
+            var target = _renderer.CounterOf(owner);
+            var end = Centre(target);
+            var arc = Vector3.up * (StarArc * layer.lossyScale.y);
+            var duration = StarDuration * scale;
+            Run(Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
+                {
+                    if (root == null) return;
+                    var eased = t * t * (3f - 2f * t);
+                    root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
+                    var size = 1f + 0.6f * Mathf.Sin(t * Mathf.PI);
+                    root.localScale = new Vector3(size, size, 1f);
+                }, Ease.Linear))
+                .ChainCallback(() =>
+                {
+                    Destroy(root);
+                    var lit = owner == _renderer.Viewer ? _renderer.LightNextStar() : null;
+                    var counter = lit != null ? lit.rectTransform : target;
+                    if (counter != null && !_renderer.ReduceMotion)
+                        Run(Sequence.Create(Tween.Scale(counter, Vector3.one * LandPunch, Vector3.one, LandDuration * scale, Ease.OutBack)));
+                }));
+        }
+
+        // The Tax pill keeps what it showed until the star lands, then shows the Tax now with a small pop.
+        private void TaxUpdate(FeedbackCue cue, float scale)
+        {
+            if (!cue.Player.HasValue || !cue.System.HasValue) return;
+            var player = cue.Player.Value;
+            var system = cue.System.Value;
+            var zone = cue.GroupIndex;
+            Run(Sequence.Create().ChainDelay(StarDuration * scale).ChainCallback(() =>
+            {
+                _renderer.ShowTaxNow(player, system, zone);
+                var area = _renderer.PlanetGroupOf(player, system, zone);
+                if (area != null && !_renderer.ReduceMotion)
+                    Run(Sequence.Create(Tween.Scale(area, Vector3.one * LandPunch, Vector3.one, LandDuration * scale, Ease.OutBack)));
+            }));
         }
 
         private static void Destroy(RectTransform root)

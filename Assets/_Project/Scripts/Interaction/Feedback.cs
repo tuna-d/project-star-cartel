@@ -33,6 +33,15 @@ namespace StarCartel.Interaction
 
         /// <summary>A shower of confetti over the whole screen: the winner screen.</summary>
         Confetti,
+
+        /// <summary>Rings expanding from a Planet Group that has just become a Complete System.</summary>
+        Rings,
+
+        /// <summary>A star flying from the Planet Group to its owner's Complete Systems counter, which it lights. Never left out by Reduce Motion: it is a card-like move.</summary>
+        StarFlight,
+
+        /// <summary>The Tax pill of a Planet Group changing to its Tax now; <see cref="FeedbackCue.Amount"/> is the Tax it showed before.</summary>
+        TaxUpdate,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -49,6 +58,12 @@ namespace StarCartel.Interaction
 
         /// <summary>A player's Table, or one Star System on it when <see cref="FeedbackCue.System"/> is set.</summary>
         Table,
+
+        /// <summary>
+        /// One Planet Group of a player: <see cref="FeedbackCue.Player"/>, <see cref="FeedbackCue.System"/> and
+        /// <see cref="FeedbackCue.GroupIndex"/> name it, so later cues (invasion, Spy Satellite, swap) can aim at it too.
+        /// </summary>
+        PlanetGroup,
     }
 
     /// <summary>A button interaction that makes a sound.</summary>
@@ -82,6 +97,9 @@ namespace StarCartel.Interaction
         /// <summary>The Star System the cue is aimed at on the Table, or null.</summary>
         public StarSystemId? System { get; }
 
+        /// <summary>For <see cref="CueTarget.PlanetGroup"/>: its position among the player's Planet Groups of <see cref="System"/> from 0, the index of its Drop Zone; 0 otherwise.</summary>
+        public int GroupIndex { get; }
+
         /// <summary>The Crystals a <see cref="MotionCueKind.Count"/> or <see cref="MotionCueKind.PopUp"/> shows, negative for an amount paid by the viewer or counted down; 0 otherwise.</summary>
         public int Amount { get; }
 
@@ -92,8 +110,9 @@ namespace StarCartel.Interaction
         public bool IsMotion => Motion.HasValue;
 
         private FeedbackCue(SoundCue? sound, MotionCueKind? motion, float strength, CueTarget target, PlayerId? player,
-            StarSystemId? system, int amount, float durationScale)
+            StarSystemId? system, int amount, float durationScale, int groupIndex = 0)
         {
+            GroupIndex = groupIndex;
             Sound = sound;
             Motion = motion;
             Strength = strength;
@@ -111,8 +130,13 @@ namespace StarCartel.Interaction
             StarSystemId? system = null, int amount = 0, float strength = 1f) =>
             new FeedbackCue(null, motion, strength, target, player, system, amount, 1f);
 
+        /// <summary>A motion cue aimed at one Planet Group: the <paramref name="groupIndex"/>th of <paramref name="player"/>'s groups of <paramref name="system"/>.</summary>
+        public static FeedbackCue PlayAtPlanetGroup(MotionCueKind motion, PlayerId player, StarSystemId system, int groupIndex,
+            int amount = 0, float strength = 1f) =>
+            new FeedbackCue(null, motion, strength, CueTarget.PlanetGroup, player, system, amount, 1f, groupIndex);
+
         internal FeedbackCue WithDurationScale(float scale) =>
-            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale);
+            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex);
 
         public override string ToString() =>
             (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
@@ -305,9 +329,28 @@ namespace StarCartel.Interaction
             {
                 var (index, player) = pair.Value;
                 plan[index].Add(FeedbackCue.PlaySound(SoundCue.CompleteSystem));
-                plan[index].Add(FeedbackCue.PlayMotion(MotionCueKind.Flash, CueTarget.Table, player, pair.Key.System));
-                plan[index].Add(FeedbackCue.PlayMotion(MotionCueKind.Glow, CueTarget.Table, player, pair.Key.System));
+                var groups = view.Tables[player];
+                var at = groups.ToList().IndexOf(pair.Key);
+                var zone = TableGroup.IndexInSystem(groups, at);
+                var system = pair.Key.System;
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Flash, player, system, zone));
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, player, system, zone));
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, player, system, zone));
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Burst, player, system, zone));
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, player, system, zone));
+                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.TaxUpdate, player, system, zone,
+                    amount: TaxBeforeLastPlanet(view, player, system)));
             }
+        }
+
+        /// <summary>The Tax <paramref name="owner"/>'s Star System showed before the Planet that completed it arrived: the Tax now less the last step of the ladder.</summary>
+        private static int TaxBeforeLastPlanet(PlayerView view, PlayerId owner, StarSystemId system)
+        {
+            var info = StarSystems.Get(system);
+            var held = view.Tables[owner].Where(g => g.System == system).Sum(g => g.Cards.Count);
+            var step = global::System.Math.Min(held, info.Size) - 1;
+            var drop = step >= 1 ? info.TaxTable[step] - info.TaxTable[step - 1] : info.TaxTable[0];
+            return global::System.Math.Max(0, view.Tax(owner, system) - drop);
         }
 
         /// <summary>The Planets an event put on a Table, each with the player whose Table it joined.</summary>
@@ -353,7 +396,7 @@ namespace StarCartel.Interaction
 
         private static bool IsLeftOutByReduceMotion(FeedbackCue cue) =>
             cue.IsMotion && (cue.Motion == MotionCueKind.Shake || cue.Motion == MotionCueKind.Flash
-                || cue.Motion == MotionCueKind.Burst
+                || cue.Motion == MotionCueKind.Burst || cue.Motion == MotionCueKind.Rings
                 || cue.Motion == MotionCueKind.Confetti);
 
         /// <summary>The player whose move an event is, or null for an event no one moves.</summary>

@@ -222,10 +222,99 @@ namespace StarCartel.Tests
             var cues = plan.SelectMany(c => c).ToList();
             CollectionAssert.AreEqual(new[] { SoundCue.CardPlace, SoundCue.CompleteSystem }, Sounds(cues));
             var glow = Motions(cues, MotionCueKind.Glow).Single();
-            Assert.AreEqual(CueTarget.Table, glow.Target);
+            Assert.AreEqual(CueTarget.PlanetGroup, glow.Target);
             Assert.AreEqual(P0, glow.Player);
             Assert.AreEqual(StarSystemId.Lyra, glow.System);
             Assert.AreEqual(1, Motions(cues, MotionCueKind.Flash).Count());
+        }
+
+        private static List<FeedbackCue> CompletionCues(GameCoreHolder holder, FeedbackContext context)
+        {
+            var events = holder.Complete();
+            return Feedback.Plan(events, holder.Game.ViewFor(P0), context).SelectMany(c => c).ToList();
+        }
+
+        /// <summary>P0 holds two Lyra Planets and places them one after the other; <see cref="Complete"/> returns the events of the second.</summary>
+        private sealed class GameCoreHolder
+        {
+            public Game Game = GameWhereP0Holds(Lyra, Lyra);
+
+            public List<GameEvent> Complete()
+            {
+                GameAssert.Accepted(Game, new PlacePlanet(P0, InHand(Game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+                return new List<GameEvent>(GameAssert.Accepted(Game, new PlacePlanet(P0, InHand(Game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events);
+            }
+        }
+
+        [Test]
+        public void ACompletion_IgnitesThePlanetGroupOfItsOwner_WithRingsAndABurst_AndSendsAStarToTheirCounter()
+        {
+            var cues = CompletionCues(new GameCoreHolder(), Context());
+
+            foreach (var kind in new[] { MotionCueKind.Glow, MotionCueKind.Rings, MotionCueKind.Burst })
+            {
+                var cue = Motions(cues, kind).Single();
+                Assert.AreEqual(CueTarget.PlanetGroup, cue.Target, kind.ToString());
+                Assert.AreEqual(P0, cue.Player, kind.ToString());
+                Assert.AreEqual(StarSystemId.Lyra, cue.System, kind.ToString());
+                Assert.AreEqual(0, cue.GroupIndex, kind.ToString());
+            }
+            var star = Motions(cues, MotionCueKind.StarFlight).Single();
+            Assert.AreEqual(CueTarget.PlanetGroup, star.Target);
+            Assert.AreEqual(P0, star.Player);
+            Assert.AreEqual(StarSystemId.Lyra, star.System);
+        }
+
+        [Test]
+        public void ACompletion_UpdatesTheTaxPill_FromTheTaxBeforeThePlanetArrived()
+        {
+            var holder = new GameCoreHolder();
+            var cues = CompletionCues(holder, Context());
+
+            var update = Motions(cues, MotionCueKind.TaxUpdate).Single();
+            Assert.AreEqual(CueTarget.PlanetGroup, update.Target);
+            Assert.AreEqual(P0, update.Player);
+            Assert.AreEqual(StarSystemId.Lyra, update.System);
+            Assert.AreEqual(StarSystems.Get(StarSystemId.Lyra).TaxTable[0], update.Amount, "With one of two Planets the pill read the first step of the ladder.");
+            Assert.AreEqual(holder.Game.ViewFor(P0).Tax(P0, StarSystemId.Lyra), StarSystems.Get(StarSystemId.Lyra).TaxTable[1] , "Test setup: the Tax now is the last step.");
+        }
+
+        [Test]
+        public void ACompletion_WithReduceMotion_LeavesOutTheRingsAndTheBurst_ButTheStarStillFlies()
+        {
+            var cues = CompletionCues(new GameCoreHolder(), Context(reduceMotion: true));
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Rings));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.StarFlight).Count());
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.TaxUpdate).Count());
+        }
+
+        [Test]
+        public void ACompletionByAnAIPlayer_AtFastSpeed_IsShortenedLikeOtherCues()
+        {
+            var holder = new GameCoreHolder();
+            var cues = CompletionCues(holder, Context(P1, false, AISpeed.Fast, P0));
+
+            Assert.That(Motions(cues, MotionCueKind.StarFlight).All(c => c.DurationScale == Feedback.FastAIDurationScale));
+            Assert.That(Motions(cues, MotionCueKind.Rings).All(c => c.DurationScale == Feedback.FastAIDurationScale));
+        }
+
+        [Test]
+        public void ACompletionOfASecondPlanetGroupOfTheSameStarSystem_IsAimedAtThatGroup()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Lyra, Lyra);
+            foreach (var _ in new[] { 0, 1, 2 })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var events = GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events;
+
+            var cues = Feedback.Plan(events, game.ViewFor(P0), Context()).SelectMany(c => c).ToList();
+
+            var rings = Motions(cues, MotionCueKind.Rings).Single();
+            Assert.AreEqual(StarSystemId.Lyra, rings.System);
+            Assert.AreEqual(1, rings.GroupIndex, "The second Planet Group of Lyra is the second Drop Zone of Lyra.");
         }
 
         [Test]
