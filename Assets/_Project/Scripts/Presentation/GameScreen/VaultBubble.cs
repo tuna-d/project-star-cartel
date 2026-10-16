@@ -73,7 +73,7 @@ namespace StarCartel.Presentation
                 return;
             }
             var target = open ? 1f : 0f;
-            _motion = Sequence.Create(Tween.Alpha(_group, open ? 0f : _group.alpha, target, 0.16f, Ease.OutCubic, useUnscaledTime: true))
+            _motion = Sequence.Create(useUnscaledTime: true).Group(Tween.Alpha(_group, open ? 0f : _group.alpha, target, 0.16f, Ease.OutCubic, useUnscaledTime: true))
                 .Group(Tween.Scale(_drawer, open ? Vector3.one * 0.94f : _drawer.localScale,
                     open ? Vector3.one : Vector3.one * 0.94f, 0.16f, Ease.OutCubic, useUnscaledTime: true));
             if (!open) _motion.ChainCallback(() => { if (_drawer != null) _drawer.gameObject.SetActive(false); });

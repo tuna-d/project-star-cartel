@@ -122,7 +122,9 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
-            var card = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile.GetComponentsInChildren<CardView>().Last();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return Click(renderer.DiscardPile);
+            var card = renderer.OverlayArea.GetComponentsInChildren<CardView>().Last();
             yield return Click((RectTransform)card.transform, _mouse.rightButton);
             Assert.IsTrue(Shows("HOW IT WORKS"));
             yield return Click("HOW IT WORKS");

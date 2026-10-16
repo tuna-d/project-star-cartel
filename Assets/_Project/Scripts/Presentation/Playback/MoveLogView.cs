@@ -150,7 +150,7 @@ namespace StarCartel.Presentation
             Append(entry);
             var line = _lines[_lines.Count - 1];
             line.alpha = 1f;
-            if (!GameLaunch.Settings.ReduceMotion)
+            if (IsOpen && !GameLaunch.Settings.ReduceMotion)
                 _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
             Layout(follow);
             NotifyNewest();

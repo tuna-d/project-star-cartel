@@ -466,7 +466,7 @@ namespace StarCartel.Presentation
             var progress = title.parent.Find("Complete Systems");
             if (progress != null)
             {
-                var stars = progress.GetComponentsInChildren<TMP_Text>();
+                var stars = progress.GetComponentsInChildren<Image>();
                 for (var i = 0; i < stars.Length; i++)
                     stars[i].color = i < screen.ViewerCompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
             }
