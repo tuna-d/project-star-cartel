@@ -366,7 +366,7 @@ namespace StarCartel.Presentation
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
+            ShowRail(screen);
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
@@ -402,6 +402,8 @@ namespace StarCartel.Presentation
             _groupAreas.Clear();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
+            _openNode = null;
+            _railNodes.Clear();
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 

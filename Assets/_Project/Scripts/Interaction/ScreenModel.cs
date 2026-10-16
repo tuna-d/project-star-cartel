@@ -88,6 +88,13 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
 
+        /// <summary>
+        /// The nodes of the <see cref="Viewer"/>'s Orbit Rail, one per Planet Group in a stable order (new groups join at
+        /// the end) and a last one for all Unassigned Rogue Planets when they have any; empty while the Handoff Screen
+        /// hides the game.
+        /// </summary>
+        public IReadOnlyList<RailNode> Rail { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -310,8 +317,10 @@ namespace StarCartel.Interaction
             bool aiStepDue,
             bool aiThinking,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
-            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null)
+            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
+            IReadOnlyList<RailNode> rail = null)
         {
+            Rail = rail ?? new RailNode[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;

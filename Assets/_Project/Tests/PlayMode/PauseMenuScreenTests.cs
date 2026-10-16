@@ -106,6 +106,11 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
+            // The viewer's Planets lie behind the node of their Planet Group on the Orbit Rail.
+            var node = Object.FindFirstObjectByType<ScreenRenderer>().RailNodes[0];
+            UnityEngine.EventSystems.ExecuteEvents.Execute(node.gameObject,
+                new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            yield return null;
             var table = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .First(card => card.isActiveAndEnabled && card.Definition.Id == "planet.orion"
                     && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
@@ -144,7 +149,7 @@ namespace StarCartel.Tests
             yield return null;
             Release(_mouse.rightButton);
             yield return null;
-            Assert.IsTrue(Shows("HOW IT WORKS"));
+            Assert.IsTrue(Shows("HOW IT WORKS"), "for " + card.name + " in " + card.parent.name + " at " + _mouse.position.ReadValue());
             yield return Click("HOW IT WORKS");
             Assert.IsTrue(Shows("6 / 22"));
             Assert.AreEqual(0f, Time.timeScale);

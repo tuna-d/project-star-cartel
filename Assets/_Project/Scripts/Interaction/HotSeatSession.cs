@@ -1224,7 +1224,8 @@ namespace StarCartel.Interaction
                 aiThinking,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
-                hidden ? null : DropZonesOf(view));
+                hidden ? null : DropZonesOf(view),
+                hidden ? null : RailNode.Of(view, viewer));
 
             EndTurnIfNothingElseLeft();
         }
