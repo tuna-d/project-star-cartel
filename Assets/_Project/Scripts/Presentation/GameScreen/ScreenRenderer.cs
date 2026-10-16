@@ -28,7 +28,6 @@ namespace StarCartel.Presentation
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
         private const float TableCardScale = 0.5f;
-        private const float DiscardCardScale = 0.8f;
 
         /// <summary>The width of the outline on a card an AI Player played, as it shows: that of a selected Table card.</summary>
         private const float PlayedOutlineWidth = 8f * TableCardScale;
@@ -146,6 +145,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform opponentsArea;
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
+        private VaultBubble _vaultBubble;
         [SerializeField] private RectTransform handArea;
 
         [Header("Middle")]
@@ -155,6 +155,10 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform discardPileArea;
         [SerializeField] private TMP_Text drawPileText;
+        [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
+        [SerializeField] private Sprite portalSprite;
+        [SerializeField] private Sprite moonSprite;
+        [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -257,6 +261,8 @@ namespace StarCartel.Presentation
         private RectTransform _unassignedDropArea;
         private PlayerId _viewer;
         private ScreenModel _screen;
+        private bool _previewingDiscard;
+        private RectTransform _discardPreview;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
         private readonly List<RaycastResult> _pointerHits = new List<RaycastResult>();
 
@@ -275,6 +281,8 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
+                || screen.DiscardPile != null) CloseDiscardPreview();
             StopHandSlide();
             _returnFlight.Stop();
             Lights.Clear();
@@ -324,6 +332,13 @@ namespace StarCartel.Presentation
             var line = Mathf.Min(preferred.y, rect.rect.height) * pixelsPerUnit;
             return new ThinkingSpot((bottomLeft.x + width) / Screen.width,
                 1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
+        }
+
+        /// <summary>Closes the open Vault and Move Log when a click or tap lands outside them; a drag's release does not.</summary>
+        public void CloseBubblesOutside(Vector2 position)
+        {
+            if (_vaultBubble != null) _vaultBubble.CloseOutside(position);
+            moveLogView.CloseOutside(position);
         }
 
         /// <summary>
@@ -455,6 +470,13 @@ namespace StarCartel.Presentation
             var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
             title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
 
+            var progress = title.parent.Find("Complete Systems");
+            if (progress != null)
+            {
+                var stars = progress.GetComponentsInChildren<Image>();
+                for (var i = 0; i < stars.Length; i++)
+                    stars[i].color = i < screen.ViewerCompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
+            }
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
@@ -723,7 +745,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(area);
             var own = owner == screen.Viewer;
-            if (own) AreaBackground(area);
+
             AreaLabel(area, title.ToUpperInvariant());
 
             var choosing = own && (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned);
@@ -850,51 +872,44 @@ namespace StarCartel.Presentation
             Ui.Clear(drawPileArea);
             Ui.Clear(discardPileArea);
             drawPileText.text = $"DRAW  {view.DrawPileSize}";
-            if (view.DrawPileSize > 0)
-            {
-                var back = CreateCardBack(drawPileArea);
-                back.localScale = Vector3.one * 0.32f;
-            }
-            else EmptySlot(drawPileArea);
-
-            if (view.DiscardPileSize == 0)
-            {
-                var slot = EmptySlot(discardPileArea);
-                Clickable(slot, () => DiscardPileInspected?.Invoke());
-                var empty = _style.Body("Empty", slot.transform, "EMPTY", Tokens.Type.Caption, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-                Ui.Stretch(empty.rectTransform);
-            }
-            else
-            {
-                for (var i = Mathf.Max(0, view.DiscardPileSize - 3); i < view.DiscardPileSize; i++)
-                {
-                    var depth = view.DiscardPileSize - 1 - i;
-                    var card = AddCard(discardPileArea, view.DiscardPile[i], 0f, 0f, DiscardCardScale,
-                        () => DiscardPileInspected?.Invoke());
-                    var rect = (RectTransform)card.transform;
-                    rect.pivot = new Vector2(0.5f, 0.5f);
-                    rect.anchoredPosition = new Vector2(discardPileArea.rect.width / 2f + 24f - depth * 24f,
-                        -16f - CardHeight * DiscardCardScale / 2f - depth * 8f);
-                    rect.localRotation = Quaternion.Euler(0f, 0f, depth * 8f);
-                }
-            }
+            var portal = Art("Portal", drawPileArea, portalSprite, Color.white);
+            Ui.Stretch(portal.rectTransform);
+            portal.gameObject.AddComponent<PortalMotion>();
+            var moon = Art("Moon", discardPileArea, moonSprite, Color.white);
+            Ui.Stretch(moon.rectTransform);
+            Clickable(moon, () => DiscardPileInspected?.Invoke());
+            var count = _style.Body("Discard count", moon.transform,
+                view.DiscardPileSize == 0 ? "EMPTY" : view.DiscardPileSize.ToString(),
+                Tokens.Type.Label, TextAlignmentOptions.Center);
+            Ui.Stretch(count.rectTransform);
         }
-
-        /// <summary>A pile's slot filling <paramref name="area"/>, seen when the pile is empty.</summary>
-        private Image EmptySlot(RectTransform area)
+        /// <summary>Reads the already visible public discard cards without rebuilding the hand or changing game input.</summary>
+        public void PreviewDiscardPile()
         {
-            var slot = _style.Panel("Empty slot", area, raised: true);
-            Ui.Stretch(slot.rectTransform);
-            return slot;
+            if (_screen?.View == null || _screen.ShowsHandoffScreen) return;
+            CloseDiscardPreview();
+            _previewingDiscard = true;
+            ShowDiscardPile(_screen);
         }
 
-        /// <summary>
-        /// The discard pile's cards, face up over the opponents' panels and the middle in the order they were
-        /// discarded, the top card last, overlapping and in more rows as the pile grows, with a button to close it.
-        /// </summary>
+        /// <summary>Closes the read-only preview, including while playback or an AI decision locks game intents.</summary>
+        public bool CloseDiscardPreview()
+        {
+            if (!_previewingDiscard) return false;
+            _previewingDiscard = false;
+            if (_discardPreview != null)
+            {
+                _discardPreview.gameObject.SetActive(false);
+                Destroy(_discardPreview.gameObject);
+                _discardPreview = null;
+            }
+            return true;
+        }
+
+        /// <summary>Draws the public discard cards in order, with the top card last and a button to close the inspection.</summary>
         private void ShowDiscardPile(ScreenModel screen)
         {
-            var cards = screen.DiscardPile;
+            var cards = screen.DiscardPile ?? (_previewingDiscard ? screen.View?.DiscardPile : null);
             if (cards == null) return;
 
             const float scale = 0.6f;
@@ -904,6 +919,7 @@ namespace StarCartel.Presentation
             var bottom = TopLeft(tableArea).y - Gap;
             var width = opponentsArea.rect.width;
             var panel = _style.Panel("Discard pile", overlayArea, catchesClicks: true);
+            if (_previewingDiscard) _discardPreview = panel.rectTransform;
             Glow(panel.gameObject);
             Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, width, bottom - top);
 
@@ -937,35 +953,34 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's Vault as one stack in the screen's order, from the highest Cash Value: each card lies over the
+        /// The viewer's Vault crystal and its drawer, in the screen's order from the highest Cash Value: each card lies over the
         /// one before it and shows its top strip, its value and name, as far as the stack fits; the total heads it in Crystal gold.
         /// </summary>
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(vaultArea);
-            var panel = _style.Panel("Background", vaultArea);
-            Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
+            if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
+            var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
+                screen.Panel == DecisionPanel.Payment, ReduceMotion);
             var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
-            string Heading(int total) => $"VAULT  <color=#{gold}>{Crystals.Format(total)}</color>";
+            string Heading(int total) => $"VAULT\n<color=#{gold}>{Crystals.Format(total)}</color>";
             var vaultTotal = view.VaultValue(screen.Viewer);
-            // Rajdhani's 22px line is 28.08px high; the old 26px row ellipsized the entire heading.
-            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal), AreaHeadingHeight), Heading, vaultTotal);
-
+            var label = _style.Body("Vault total", vaultArea, Heading(vaultTotal), Tokens.Type.Label,
+                TextAlignmentOptions.Center);
+            Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Heading, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
-            var room = vaultArea.rect.height - 44f - 12f - CardHeight * TableCardScale;
-            var step = cards.Count > 1 ? Mathf.Min(VaultCardStep, room / (cards.Count - 1)) : 0f;
+            content.sizeDelta = new Vector2(content.sizeDelta.x,
+                Mathf.Max(content.rect.height, CardHeight * TableCardScale + Mathf.Max(0, cards.Count - 1) * VaultCardStep));
             for (var c = 0; c < cards.Count; c++)
             {
-                var card = AddCard(vaultArea, cards[c], (vaultArea.rect.width - cardWidth) / 2f, 44f + c * step, TableCardScale,
+                var card = AddCard(content, cards[c], (content.rect.width - cardWidth) / 2f, c * VaultCardStep, TableCardScale,
                     ClickFor(screen, cards[c]));
-                // The cards of the stack overlap: the name has to be at the top of each, where it shows.
                 card.PlateOnTop = true;
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
         }
-
         /// <summary>
         /// How far each of <paramref name="count"/> overlapping cards lies below the one before: <paramref name="preferred"/>, closer
         /// together to fit <paramref name="room"/>, but never so close that a card's name plate and Cash Value badge (see
@@ -1032,7 +1047,7 @@ namespace StarCartel.Presentation
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             Ui.Clear(handArea, held != null ? held.transform : null);
-            AreaBackground(handArea);
+
             AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
@@ -1801,16 +1816,6 @@ namespace StarCartel.Presentation
             var label = _style.SectionLabel("Label", area, text);
             Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, height);
             return label;
-        }
-
-        /// <summary>
-        /// The surface panel behind the viewer's own area, under its label row as the Vault has it, reaching a little past
-        /// the area so the cards at its edges do not touch the panel's edge.
-        /// </summary>
-        private void AreaBackground(RectTransform area)
-        {
-            var panel = _style.Panel("Background", area);
-            Ui.Stretch(panel.rectTransform, -Tokens.Space.S, 28f, -Tokens.Space.S, -Tokens.Space.Xs);
         }
 
         private static void Clickable(Image image, Action clicked)

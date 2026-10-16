@@ -149,6 +149,20 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ViewerCompleteSystems_CountsOnlyTheViewersCompleteSystems()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Draco);
+            Assert.AreEqual(0, HotSeatSession.Start(game, openHands: true).Screen.ViewerCompleteSystems);
+
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+
+            Assert.AreEqual(1, HotSeatSession.Start(game, openHands: true).Screen.ViewerCompleteSystems,
+                "Two Lyra make a Complete System; one Draco of two does not.");
+        }
+
+        [Test]
         public void PlayerNames_AreUsedInThePrompt()
         {
             var session = HotSeatSession.Start(2, 7UL, new[] { "Ada", "Grace" }, openHands: true);

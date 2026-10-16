@@ -25,50 +25,104 @@ namespace StarCartel.Tests
             yield return Open();
             var table = Object.FindObjectsByType<TableSurface>(FindObjectsSortMode.None).Single();
             var space = table.transform.Find("Space").GetComponent<Image>();
-            Assert.AreSame(Surfaces.Table, space.sprite);
-            Assert.AreSame(Surfaces.Stars, table.transform.Find("Stars near").GetComponent<RawImage>().texture);
-            Assert.AreSame(Surfaces.Stars, table.transform.Find("Stars far").GetComponent<RawImage>().texture);
+            // The placeholders from docs/art-list.md, which final art replaces at the same path.
+            Assert.AreEqual("space-background", space.sprite.texture.name);
+            Assert.AreEqual("stars", table.transform.Find("Stars near").GetComponent<RawImage>().texture.name);
+            Assert.AreEqual("stars", table.transform.Find("Stars far").GetComponent<RawImage>().texture.name);
         }
 
         [UnityTest]
-        public IEnumerator Panels_AreGlass()
-        {
-            yield return Open();
-            var middle = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).First(i => i.name == "Middle");
-            Assert.AreSame(Surfaces.Glass, middle.sprite);
-            Assert.AreEqual(Image.Type.Sliced, middle.type);
-        }
-
-        [UnityTest]
-        public IEnumerator DrawPile_ShowsTheDesignedCardBack()
-        {
-            yield return Open();
-            var backs = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(i => i.name == "Card back").ToArray();
-            Assert.IsNotEmpty(backs);
-            Assert.IsTrue(backs.All(b => b.sprite == Surfaces.CardBack));
-        }
-
-        [UnityTest]
-        public IEnumerator VaultHeading_IsFullyVisibleAboveTheStack_IncludingAnEmptyVault()
+        public IEnumerator Hud_IsUnframedAndTheHandRestsOnThePlanetRim()
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var viewer = new PlayerId(0);
-            foreach (var game in new[] { Game.Create(2, 7UL), Scenarios.Find(Scenarios.TablesInPlay).CreateGame() })
-            {
-                renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
-                yield return null;
-                var vault = renderer.VaultOf(viewer);
-                var label = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
-                label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextTruncated, $"The full Vault total fits: {label.text}; preferred height {label.preferredHeight}, actual {label.rectTransform.rect.height}.");
-                Assert.IsTrue(label.textInfo.characterInfo.Take(label.textInfo.characterCount).Any(c => c.isVisible && c.character == 'V'), "VAULT renders glyphs.");
-                Assert.IsTrue(label.text.Contains(Crystals.Format(game.ViewFor(viewer).VaultValue(viewer))));
-                Assert.IsTrue(label.text.Contains("<color=#F2C14E>"), "The total is Crystal gold.");
-                foreach (var card in vault.GetComponentsInChildren<CardView>())
-                    Assert.GreaterOrEqual(label.rectTransform.anchoredPosition.y - label.rectTransform.rect.height,
-                        ((RectTransform)card.transform).anchoredPosition.y, "The heading ends above every card.");
-            }
+            Assert.IsNull(renderer.TurnText.parent.GetComponent<Image>());
+            Assert.IsNotNull(Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Planet rim").GetComponent<Image>().sprite);
+        }
+
+        [UnityTest]
+        public IEnumerator DrawPile_ShowsAPortalWithACardCount()
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsNotNull(renderer.DrawPile.Find("Portal").GetComponent<Image>().sprite);
+            Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("DRAW  ")));
+        }
+        [UnityTest]
+        public IEnumerator VaultBubble_ShowsItsTotal_AndOpensItsCardsOnlyWhenTouched()
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            renderer.ReduceMotion = true;
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var vault = renderer.VaultOf(session.Screen.Viewer);
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "The closed bubble takes no card space.");
+            var bubble = vault.GetComponent<VaultBubble>();
+            Assert.IsNotNull(bubble);
+            var label = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
+            label.ForceMeshUpdate();
+            Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
+            Assert.That(label.text, Does.Contain(Crystals.Format(session.Screen.View.VaultValue(session.Screen.Viewer))));
+            bubble.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            var cards = vault.GetComponentsInChildren<CardView>();
+            Assert.AreEqual(session.Screen.Vault.Count, cards.Length);
+            CollectionAssert.AreEqual(session.Screen.Vault.Select(c => c.ToString()), cards.Select(c => c.name));
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsNotEmpty(vault.GetComponentsInChildren<CardView>(), "A redraw preserves the open drawer.");
+            bubble.GetComponentInChildren<Button>().onClick.Invoke();
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching the crystal again closes the drawer.");
+            bubble.SetOpen(true);
+            renderer.CloseBubblesOutside(new Vector2(-100f, -100f));
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching elsewhere closes the drawer.");
+        }
+
+        [UnityTest]
+        public IEnumerator LockedDiscardPreview_PreservesTheHand_AndClosesForAnotherViewerOrHandoff()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.PaymentDue).CreateGame();
+            var waiting = HotSeatSession.Start(game, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            Assert.IsTrue(waiting.Screen.InputLocked);
+            renderer.Render(waiting.Screen, false);
+            yield return null;
+            var hand = renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>();
+            var before = waiting.Screen;
+
+            renderer.PreviewDiscardPile();
+            yield return null;
+
+            CollectionAssert.AreEqual(before.View.DiscardPile.Select(c => c.ToString()),
+                renderer.OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name));
+            CollectionAssert.AreEqual(hand, renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>(),
+                "Reading the discard does not rebuild cards held by playback.");
+            Assert.AreSame(before, waiting.Screen, "The preview cannot submit or unlock a game intent.");
+            Assert.IsTrue(renderer.CloseDiscardPreview(), "A locked preview can be closed locally.");
+            Assert.IsEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>());
+
+            renderer.PreviewDiscardPile();
+            renderer.Render(waiting.Screen, false);
+            yield return null;
+            Assert.IsNotEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>(), "A redraw preserves the preview.");
+            var humanPayer = HotSeatSession.Start(game, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            Assert.AreNotEqual(before.Viewer, humanPayer.Screen.Viewer);
+            renderer.Render(humanPayer.Screen, false);
+            Assert.IsFalse(renderer.CloseDiscardPreview(), "A new viewer does not inherit the preview.");
+
+            renderer.Render(before, false);
+            renderer.PreviewDiscardPile();
+            var hidden = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            Assert.IsTrue(hidden.Screen.ShowsHandoffScreen);
+            renderer.Render(hidden.Screen, false);
+            renderer.PreviewDiscardPile();
+            Assert.IsFalse(renderer.CloseDiscardPreview(), "The Handoff Screen clears and rejects previews.");
         }
 
         [UnityTest]

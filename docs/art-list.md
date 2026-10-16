@@ -1,11 +1,12 @@
 # Art list
 
-Every image of the game screen (Orbit Rail, Player Orbs) ships as a placeholder PNG in
+Every image of the game screen (Planet Horizon, Vault, Move Log, Orbit Rail, Player Orbs) ships as a placeholder PNG in
 `Assets/_Project/Art/Placeholders/`. The scene builder (`PlaceholderArt`, run by `GameSceneBuilder`) writes a missing
-placeholder once and never overwrites an existing file, and wires each image into `ScreenRenderer` through a serialized
-sprite field. To use final art, overwrite the PNG at the same path with the same file name (keep the import settings:
+placeholder once and never overwrites an existing file, and wires each image into the screen (`ScreenRenderer`,
+`PlanetHorizon` or the scene itself) through a serialized sprite field. To use final art, overwrite the PNG at the same path with the same file name (keep the import settings:
 Sprite, Single, no mip maps). The Sprite reference stays valid because the file keeps its GUID, so no code or scene
-change is needed. Both the Orbit Rail nodes and the Player Orbs use these same images.
+change is needed. Both the Orbit Rail nodes and the Player Orbs use these same images. Rebuild the game scene
+(Star Cartel → Build Game Scene) only after adding a new placeholder, never to pick up a replaced image.
 
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
@@ -26,3 +27,28 @@ The orbits under a Player Orb reuse the orbit ring and planet dot images from th
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
 | `player-orb.png` | The sphere of an opponent's orb; tinted per seat, so it should be light and neutral. Also drawn larger and softer behind the orb of the player whose turn it is (its pulsing glow) and behind the orbit of a Complete System. | 256x256 | PNG, transparent corners, white or light grey with shading | Top of the game screen, one per opponent | Overwrite `Art/Placeholders/player-orb.png` |
+
+## Planet Horizon (spec #287, ticket #289)
+
+The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit Rail section, tinted per Complete System.
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `space-background.png` | Deep space with faint nebulae, stretched over the whole screen behind everything. Starts as a copy of the generated table image; final art should be about 2048x1152. | 160x90 | PNG, opaque | Full screen, both layouts, reaching past the safe area | Overwrite `Art/Placeholders/space-background.png` |
+| `stars.png` | A tile of small stars drawn twice at two scales over the background; the near layer twinkles unless Reduce Motion is on. | 256x256 | PNG, transparent background, tiles seamlessly (imported with Repeat wrap) | Full screen over the background | Overwrite `Art/Placeholders/stars.png` |
+| `planet-rim.png` | The giant planet curving along the bottom, its horizon glowing; the hand rests on it. Stretched to the screen width and 360 units high; final art should be about 2048x512. | 256x256 | PNG, transparent above the horizon | Bottom of the screen, behind the hand, both layouts | Overwrite `Art/Placeholders/planet-rim.png` |
+| `portal.png` | The draw pile as a portal that spins slowly (still under Reduce Motion); the card count sits under it. | 256x256 | PNG, transparent background | Left above the rim in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/portal.png` |
+| `moon.png` | The discard pile as a dim moon showing the number of discards; touching it opens the whole pile. | 256x256 | PNG, transparent background | Right above the rim in landscape; next to the portal in portrait | Overwrite `Art/Placeholders/moon.png` |
+| `warp-ring.png` | The End Turn control: a large glowing ring with END TURN on it. | 256x256 | PNG, transparent background | Bottom right in landscape; above the hand on the right in portrait | Overwrite `Art/Placeholders/warp-ring.png` |
+
+## Vault (spec #287, ticket #293)
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `vault-crystal.png` | The viewer's Vault as a crystal bubble, with the Vault value written over its middle; it is also the Vault Drop Zone. Keep the middle clear and dark for the value. The drawer of Vault cards uses the shared panel surface and needs no image. | 128x128 | PNG, transparent background | Right side in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/vault-crystal.png` |
+
+## Move Log (spec #287, ticket #294)
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `move-log-signal.png` | Signal waves on the closed Move Log bubble, above its LOG label. The newest-entry toast and the open Move Log are text on the shared panel surface and need no image. | 128x128 | PNG, transparent background | Left side in landscape; top right in portrait | Overwrite `Art/Placeholders/move-log-signal.png` |

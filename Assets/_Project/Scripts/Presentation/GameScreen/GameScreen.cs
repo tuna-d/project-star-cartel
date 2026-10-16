@@ -127,8 +127,11 @@ namespace StarCartel.Presentation
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
-            screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
-            screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
+            screenRenderer.DiscardPileInspected += InspectDiscardPile;
+            screenRenderer.InspectionClosed += () =>
+            {
+                if (!screenRenderer.CloseDiscardPreview()) Act(_session.CloseInspection);
+            };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
             pauseButton.onClick.AddListener(pauseScreen.Open);
@@ -153,6 +156,14 @@ namespace StarCartel.Presentation
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
 
+        private void InspectDiscardPile()
+        {
+            if (pauseScreen.IsPaused || _session.Screen.ShowsHandoffScreen) return;
+            // Reading public cards is available like card zoom, even while game intents are locked.
+            if (_session.Screen.InputLocked) screenRenderer.PreviewDiscardPile();
+            else Act(_session.InspectDiscardPile);
+        }
+
         private void OnPointerClickChanged(InputAction.CallbackContext context)
         {
             Vector2 position;
@@ -166,9 +177,12 @@ namespace StarCartel.Presentation
             }
             if (!_pointerPresses.TryGetValue(context.control, out var pressed)) return;
             _pointerPresses.Remove(context.control);
-            if (eventPlayer.IsPlaying || pauseScreen.IsPaused || EventSystem.current == null) return;
+            if (pauseScreen.IsPaused || EventSystem.current == null) return;
             var threshold = EventSystem.current.pixelDragThreshold;
             if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
+            // The Vault and the Move Log only show cards and entries, so a touch elsewhere closes them even while events play.
+            screenRenderer.CloseBubblesOutside(position);
+            if (eventPlayer.IsPlaying) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
             screenRenderer.CloseRailPopoverOutside(position);
@@ -301,7 +315,7 @@ namespace StarCartel.Presentation
             {
                 // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom())
+                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();

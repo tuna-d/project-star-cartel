@@ -39,7 +39,12 @@ namespace StarCartel.EditorTools
 
             var style = new UiStyle(heading, body, bold, rounded);
             var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
-            space.gameObject.AddComponent<TableSurface>();
+            PlaceholderArt.EnsureAll();
+            var horizon = new SerializedObject(space.gameObject.AddComponent<PlanetHorizon>());
+            horizon.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
+            horizon.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
+            horizon.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
+            horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
             var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
@@ -48,7 +53,7 @@ namespace StarCartel.EditorTools
             // here only hold their content.
             var opponents = Ui.Rect("Opponents", safe);
 
-            var middle = style.Panel("Middle", safe).rectTransform;
+            var middle = Ui.Rect("HUD", safe);
             // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(style, middle);
             // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
@@ -70,7 +75,15 @@ namespace StarCartel.EditorTools
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
             var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            var endTurn = EndTurnButton(style, middle);
+            var progress = Ui.Rect("Complete Systems", middle);
+            Ui.Place(progress, 72f, 96f, 156f, 34f);
+            for (var i = 0; i < 3; i++)
+            {
+                // The HUD stars share the Orbit Rail's Complete System star.
+                var star = Art("Star", progress, PlaceholderArt.NodeStar);
+                Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
+            }
+            var endTurn = EndTurnButton(style, safe);
 
             // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
             var piles = Ui.Rect("Piles", safe);
@@ -83,6 +96,7 @@ namespace StarCartel.EditorTools
             var table = Ui.Rect("Table", safe);
             var vault = Ui.Rect("Vault", safe);
             var hand = Ui.Rect("Hand", safe);
+            moveLog.transform.SetAsLastSibling();
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
@@ -110,12 +124,14 @@ namespace StarCartel.EditorTools
             r.FindProperty("bodyFont").objectReferenceValue = body;
             r.FindProperty("boldFont").objectReferenceValue = bold;
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
-            PlaceholderArt.EnsureAll();
             r.FindProperty("orbitRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.OrbitRing);
             r.FindProperty("planetDotSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetDot);
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
             r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
+            r.FindProperty("portalSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Portal);
+            r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
+            r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("opponentsArea").objectReferenceValue = opponents;
             r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
@@ -206,16 +222,27 @@ namespace StarCartel.EditorTools
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
 
-            var background = style.Panel("Background", area, catchesClicks: true);
-            Ui.Stretch(background.rectTransform);
-
-            var title = style.SectionLabel("Title", area, "MOVE LOG");
+            var bubble = Ui.Button("Signal bubble", area, bold, Tokens.Type.Caption, "LOG",
+                Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
+            Ui.Stretch((RectTransform)bubble.transform);
+            var signal = Art("Signal", bubble.transform, PlaceholderArt.MoveLogSignal);
+            Ui.Place(signal.rectTransform, 12f, 2f, 40f, 40f);
+            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
+            var background = style.Panel("Drawer", area, catchesClicks: true);
+            var drawer = background.rectTransform;
+            drawer.gameObject.AddComponent<CanvasGroup>();
+            Ui.Place(drawer, 72f, 0f, 540f, 300f);
+            var toast = Ui.Text("Newest move", area, body, Tokens.Type.Caption, Tokens.Colors.Accent,
+                TextAlignmentOptions.Left, "");
+            toast.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Place(toast.rectTransform, 72f, 0f, 540f, 64f);
+            var title = style.SectionLabel("Title", drawer, "MOVE LOG");
             TopStretch(title.rectTransform, padding, 8f, padding, 22f);
-            var hint = Ui.Text("Hint", area, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
+            var hint = Ui.Text("Hint", drawer, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
             hint.characterSpacing = 4f;
             TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
 
-            var viewportImage = Ui.Panel("Entries", area, Color.clear);
+            var viewportImage = Ui.Panel("Entries", drawer, Color.clear);
             viewportImage.raycastTarget = true;
             var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -236,15 +263,35 @@ namespace StarCartel.EditorTools
             m.FindProperty("hint").objectReferenceValue = hint;
             m.FindProperty("newestFont").objectReferenceValue = bold;
             m.FindProperty("olderFont").objectReferenceValue = body;
+            m.FindProperty("bubble").objectReferenceValue = bubble;
+            m.FindProperty("drawer").objectReferenceValue = drawer;
+            m.FindProperty("toast").objectReferenceValue = toast;
             m.ApplyModifiedPropertiesWithoutUndo();
+            drawer.gameObject.SetActive(false);
+            toast.gameObject.SetActive(false);
             return view;
         }
 
         private static Button EndTurnButton(UiStyle style, RectTransform parent)
         {
-            var button = style.PrimaryButton(parent, "END TURN", null);
+            var button = Ui.Button("EndTurn", parent, style.HeadingFont, Tokens.Type.Caption, "END TURN",
+                Color.white, Tokens.Colors.Text, null, null);
+            ((Image)button.targetGraphic).type = Image.Type.Simple;
+            var ring = Art("Warp ring", button.transform, PlaceholderArt.WarpRing);
+            Ui.Stretch(ring.rectTransform);
+            ring.transform.SetAsFirstSibling();
+            ((Image)button.targetGraphic).color = Color.clear;
+            button.targetGraphic = ring;
             button.name = "EndTurn";
             return button;
+        }
+
+        /// <summary>An untinted placeholder image from Art/Placeholders (see docs/art-list.md).</summary>
+        private static Image Art(string name, Transform parent, string path)
+        {
+            var image = Ui.Panel(name, parent, Color.white, PlaceholderArt.Load(path));
+            image.type = Image.Type.Simple;
+            return image;
         }
 
         /// <summary>A square icon button with the pause sign, two bars, for the middle panel.</summary>

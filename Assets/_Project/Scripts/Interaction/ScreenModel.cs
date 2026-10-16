@@ -39,6 +39,9 @@ namespace StarCartel.Interaction
         /// <summary>The <see cref="Viewer"/>'s Player View; null while the Handoff Screen hides the game.</summary>
         public PlayerView View { get; }
 
+        /// <summary>The viewer's Complete Systems toward the three needed to win; hidden during Handoff.</summary>
+        public int ViewerCompleteSystems => View?.CountedCompleteSystems(Viewer).Count ?? 0;
+
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 

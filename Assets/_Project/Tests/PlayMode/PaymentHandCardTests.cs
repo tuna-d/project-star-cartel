@@ -98,6 +98,7 @@ namespace StarCartel.Tests
             yield return null;
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
                 .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
+            renderer.VaultOf(new PlayerId(0)).GetComponent<VaultBubble>()?.SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
             // The creditor is at the screen now: the Planet joined their Orbit Rail as a node of its own.
             Assert.AreEqual(0, renderer.Viewer.Index);

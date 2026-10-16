@@ -93,6 +93,7 @@ namespace StarCartel.Tests
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
             yield return WaitForPlayback();
 
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName),
                 "The card goes to the Vault where it was shown.");
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName));
@@ -156,6 +157,7 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
 
             Assert.IsEmpty(Lights(), "The lights go out when the card is let go.");
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is in the Vault.");
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
         }
@@ -412,6 +414,7 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
 
             Assert.IsEmpty(Lights());
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The held card was still dropped in the Vault.");
         }
 
@@ -470,7 +473,9 @@ namespace StarCartel.Tests
             Release(_mouse.leftButton);
             yield return WaitForPlayback();
 
-            var discarded = pile.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
+            pile.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            var discarded = Renderer().OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
             CollectionAssert.Contains(discarded, moneyName);
             CollectionAssert.Contains(discarded, planetName);
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
