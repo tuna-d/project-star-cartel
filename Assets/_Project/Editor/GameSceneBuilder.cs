@@ -127,6 +127,11 @@ namespace StarCartel.EditorTools
             r.FindProperty("bodyFont").objectReferenceValue = body;
             r.FindProperty("boldFont").objectReferenceValue = bold;
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            PlaceholderArt.EnsureAll();
+            r.FindProperty("orbitRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.OrbitRing);
+            r.FindProperty("planetDotSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetDot);
+            r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
+            r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
             r.FindProperty("opponentsArea").objectReferenceValue = opponents;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;

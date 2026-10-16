@@ -250,7 +250,8 @@ namespace StarCartel.Tests
 
             Assert.IsEmpty(Lights());
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            Assert.IsTrue(table.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is on the Table.");
+            var held = Renderer().RailNodes.Single(n => n.name == "Node Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("2/4", held.text, "The Planet joined the Orion node of the Orbit Rail.");
         }
 
         [UnityTest]
@@ -420,6 +421,13 @@ namespace StarCartel.Tests
             yield return null;
         }
 
+        /// <summary>Touches the Orbit Rail node with this name, which opens its popover with the cards.</summary>
+        private static void OpenNode(string name)
+        {
+            var node = Renderer().RailNodes.Single(n => n.name == name);
+            ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+        }
+
         private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
 
         private static HoloButton DiscardButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
@@ -444,10 +452,14 @@ namespace StarCartel.Tests
                 });
             yield return OpenGame(scenario);
             var table = Renderer().TableOf(Viewer);
-            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
-            var name = dual.name;
+            OpenNode("Node Phoenix");
+            yield return null;
             Assert.IsNull(table.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
                 .GetComponent<CardDrag>(), "An ordinary Planet cannot be dragged.");
+            OpenNode("Node Orion");
+            yield return null;
+            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
+            var name = dual.name;
             var target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
             var grab = ClickablePoint(dual);
             yield return Press(grab);
@@ -457,10 +469,12 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
             Assert.IsFalse(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
                 .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
-            target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
-            var moved = table.GetComponentsInChildren<CardView>().Single(c => c.name == name);
-            Assert.AreEqual(target.anchoredPosition.x + (target.rect.width - ((RectTransform)moved.transform).rect.width * moved.transform.localScale.x) / 2f,
-                ((RectTransform)moved.transform).anchoredPosition.x, 1f, "The Dual Planet is drawn in the Phoenix column.");
+            var node = Renderer().RailNodes.Single();
+            Assert.AreEqual("Node Phoenix", node.name, "The Orion node is gone and the Dual Planet joined Phoenix.");
+            Assert.AreEqual("2/2", node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+            OpenNode("Node Phoenix");
+            yield return null;
+            Assert.IsTrue(table.GetComponentsInChildren<CardView>().Any(c => c.name == name), "The Dual Planet lies in the Phoenix node.");
         }
 
         [UnityTest]

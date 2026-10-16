@@ -86,6 +86,10 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>Touches the first node of the Orbit Rail, which opens its popover with the cards.</summary>
+        private static void OpenFirstNode(ScreenRenderer renderer) => UnityEngine.EventSystems.ExecuteEvents.Execute(renderer.RailNodes[0].gameObject,
+            new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+
         [UnityTest]
         public IEnumerator DualPlanetFrame_FollowsItsStarSystem_OnOwnAndOpponentTables()
         {
@@ -99,11 +103,13 @@ namespace StarCartel.Tests
 
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstNode(renderer);
             Assert.AreEqual("F1F4FA", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new MovePlanet(player, dual.InstanceId, StarSystemId.Phoenix)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstNode(renderer);
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);

@@ -172,6 +172,7 @@ namespace StarCartel.Presentation
             if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
+            screenRenderer.CloseRailPopoverOutside(position);
             screenRenderer.CancelSelectionOutside(position);
         }
 

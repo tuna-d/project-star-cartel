@@ -23,7 +23,7 @@ namespace StarCartel.Presentation
     /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
-    public sealed class ScreenRenderer : MonoBehaviour
+    public sealed partial class ScreenRenderer : MonoBehaviour
     {
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
@@ -374,7 +374,7 @@ namespace StarCartel.Presentation
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
+            ShowRail(screen);
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
@@ -409,6 +409,8 @@ namespace StarCartel.Presentation
             _groupAreas.Clear();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
+            _openNode = null;
+            _railNodes.Clear();
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
