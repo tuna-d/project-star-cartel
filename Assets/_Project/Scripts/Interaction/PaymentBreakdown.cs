@@ -1,0 +1,259 @@
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+
+namespace StarCartel.Interaction
+{
+    /// <summary>The demands a payment panel plays back.</summary>
+    public enum PaymentKind
+    {
+        /// <summary>A payment whose demand the screen did not see the start of.</summary>
+        Unknown,
+        TaxLevy,
+        Bounty,
+        GalacticGala,
+    }
+
+    /// <summary>
+    /// What one payer handed over, as the payment panel's row shows it: what they owed, the cards in the order given with the
+    /// running total, and the notes. Built only from a <see cref="PaymentMade"/> event, so it shows exactly the cards that
+    /// became public by being paid and reveals nothing hidden.
+    /// </summary>
+    public sealed class PaymentRow
+    {
+        public PlayerId Payer { get; }
+
+        /// <summary>The event of this payment, which the screen plays when the row fills.</summary>
+        public PaymentMade Event { get; }
+
+        /// <summary>What the payer owed.</summary>
+        public int Owed { get; }
+
+        /// <summary>The cards given, money and Planets, in the order given.</summary>
+        public IReadOnlyList<Card> Given { get; }
+
+        /// <summary>The total after each card of <see cref="Given"/>: Planets count for their Cash Value.</summary>
+        public IReadOnlyList<int> RunningTotals { get; }
+
+        /// <summary>Everything given, in Crystals.</summary>
+        public int Total => RunningTotals.Count == 0 ? 0 : RunningTotals[RunningTotals.Count - 1];
+
+        /// <summary>
+        /// How much more than owed was given. No change is given, so the receiver keeps it. 0 when the payer gave exactly
+        /// or less than owed (everything they could pay with, when less).
+        /// </summary>
+        public int Overpaid => Total > Owed ? Total - Owed : 0;
+
+        /// <summary>The Planets among <see cref="Given"/>, in the order given.</summary>
+        public IReadOnlyList<Card> Planets { get; }
+
+        public bool PaidWithPlanets => Planets.Count > 0;
+
+        /// <summary>Whether the payer gave nothing, because they had nothing to pay with.</summary>
+        public bool GaveNothing => Given.Count == 0;
+
+        /// <summary>Whether they gave nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.</summary>
+        public bool HeldOnlyRoguePlanets { get; }
+
+        internal PaymentRow(PaymentMade payment, int owed)
+        {
+            Payer = payment.Payer;
+            Event = payment;
+            Owed = owed;
+            Given = payment.Cards.ToArray();
+            var total = 0;
+            RunningTotals = Given.Select(c => total += c.Definition.CashValue).ToArray();
+            Planets = Given.Where(c => c.Definition.IsPlanet).ToArray();
+            HeldOnlyRoguePlanets = payment.HeldOnlyRoguePlanets;
+        }
+    }
+
+    /// <summary>
+    /// One demand being paid, as the payment panel plays it: the card played, what it charged, and a row per payer who paid
+    /// (a payer who raised shields has none).
+    /// </summary>
+    public sealed class PaymentScene
+    {
+        public PaymentKind Kind { get; }
+
+        /// <summary>The player who played the demand and receives what is paid.</summary>
+        public PlayerId Creditor { get; }
+
+        /// <summary>The Tax Levy, Bounty or Galactic Gala played, shown large; null when the screen did not see it played.</summary>
+        public Card PlayedCard { get; }
+
+        /// <summary>The Double Taxes played with a Tax Levy, in the order played.</summary>
+        public IReadOnlyList<Card> DoubleTaxes { get; }
+
+        /// <summary>The Planet Group's Star System a Tax Levy charged, marked with its Tax; null for Bounty and Galactic Gala.</summary>
+        public StarSystemId? ChargedSystem { get; }
+
+        /// <summary>What each payer was charged, doubled for each Double Tax; 0 when unknown.</summary>
+        public int Amount { get; }
+
+        /// <summary>The Tax of the charged Planet Group before any Double Tax, which its node is marked with; 0 for Bounty and Galactic Gala.</summary>
+        public int ChargedTax => ChargedSystem == null ? 0 : Amount >> DoubleTaxes.Count;
+
+        /// <summary>One row per payer, in the order they paid.</summary>
+        public IReadOnlyList<PaymentRow> Rows { get; }
+
+        internal PaymentScene(PaymentBreakdown.Demand demand, PlayerId creditor, IReadOnlyList<PaymentRow> rows)
+        {
+            Kind = demand?.Kind ?? PaymentKind.Unknown;
+            Creditor = creditor;
+            PlayedCard = demand?.Card;
+            DoubleTaxes = demand?.DoubleTaxes ?? new Card[0];
+            ChargedSystem = demand?.System;
+            Amount = demand?.Amount ?? 0;
+            Rows = rows;
+        }
+    }
+
+    /// <summary>
+    /// States, from the payment events, what the payment panel plays: per demand (Tax Levy with or without Double Tax,
+    /// Bounty, Galactic Gala) one <see cref="PaymentScene"/> with a <see cref="PaymentRow"/> per payer. A payment can be
+    /// made in a later batch of events than the demand that asked for it, so <see cref="Record"/> is fed every event as it
+    /// happens and remembers what each payment answered; <see cref="ScenesOf"/> then states the scenes of the events being played.
+    /// </summary>
+    public sealed class PaymentBreakdown
+    {
+        internal sealed class Demand
+        {
+            public PaymentKind Kind;
+            public Card Card;
+            public IReadOnlyList<Card> DoubleTaxes;
+            public StarSystemId? System;
+            public int Amount;
+        }
+
+        private readonly struct Answer
+        {
+            public Demand Demand { get; }
+            public int? Owed { get; }
+
+            public Answer(Demand demand, int? owed)
+            {
+                Demand = demand;
+                Owed = owed;
+            }
+        }
+
+        private readonly Dictionary<PaymentMade, Answer> _answers = new Dictionary<PaymentMade, Answer>();
+        private readonly Dictionary<PlayerId, int> _owed = new Dictionary<PlayerId, int>();
+        private Demand _current;
+
+        /// <summary>The scenes of <paramref name="events"/> on their own, when nothing came before them.</summary>
+        public static IReadOnlyList<PaymentScene> Of(IReadOnlyList<GameEvent> events)
+        {
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(events);
+            return breakdown.ScenesOf(events);
+        }
+
+        /// <summary>Takes note of events as they happen, in order: which demand each payment answers and what the payer owed.</summary>
+        public void Record(IEnumerable<GameEvent> events)
+        {
+            foreach (var gameEvent in events)
+            {
+                switch (gameEvent)
+                {
+                    case TaxLevied levy:
+                        Begin(new Demand
+                        {
+                            Kind = PaymentKind.TaxLevy, Card = levy.Levy, DoubleTaxes = levy.DoubleTaxes, System = levy.System, Amount = levy.Amount,
+                        });
+                        break;
+                    case ActionPlayed action when action.Card.Definition.ActionType == ActionType.Bounty:
+                        Begin(new Demand { Kind = PaymentKind.Bounty, Card = action.Card, Amount = CoreInfo.BountyAmount });
+                        break;
+                    case ActionPlayed action when action.Card.Definition.ActionType == ActionType.GalacticGala:
+                        Begin(new Demand { Kind = PaymentKind.GalacticGala, Card = action.Card, Amount = CoreInfo.GalacticGalaAmount });
+                        break;
+                    case PaymentRequired required:
+                        _owed[required.Payer] = required.Amount;
+                        break;
+                    case PaymentMade payment:
+                        _answers[payment] = new Answer(_current, _owed.TryGetValue(payment.Payer, out var owed) ? owed : (int?)null);
+                        _owed.Remove(payment.Payer);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Takes note that <paramref name="payer"/> owes <paramref name="amount"/> for a demand the screen never saw played,
+        /// such as a game started at a payment. Its payment then states what was owed, with no card played.
+        /// </summary>
+        public void Expect(PlayerId payer, int amount) => _owed[payer] = amount;
+
+        private void Begin(Demand demand)
+        {
+            _current = demand;
+            _owed.Clear();
+        }
+
+        /// <summary>
+        /// The scenes of the payments among <paramref name="events"/>, in order: payments of one demand and one creditor
+        /// are one scene, whatever happens between them. Events not <see cref="Record"/>ed state what they can alone.
+        /// </summary>
+        public IReadOnlyList<PaymentScene> ScenesOf(IReadOnlyList<GameEvent> events)
+        {
+            var scenes = new List<PaymentScene>();
+            Demand demand = null;
+            PlayerId? creditor = null;
+            var rows = new List<PaymentRow>();
+
+            void Flush()
+            {
+                if (rows.Count > 0) scenes.Add(new PaymentScene(demand, creditor.Value, rows.ToArray()));
+                rows.Clear();
+            }
+
+            foreach (var payment in events.OfType<PaymentMade>())
+            {
+                var answer = _answers.TryGetValue(payment, out var known) ? known : default;
+                if (rows.Count > 0 && (answer.Demand != demand || payment.Creditor != creditor)) Flush();
+                demand = answer.Demand;
+                creditor = payment.Creditor;
+                var owed = answer.Owed ?? demand?.Amount ?? payment.Cards.Sum(c => c.Definition.CashValue);
+                rows.Add(new PaymentRow(payment, owed));
+            }
+            Flush();
+            return scenes;
+        }
+    }
+
+    /// <summary>
+    /// How long the payment panel holds and what Reduce Motion leaves out of it. The speed-up key shortens playback as a whole
+    /// and needs no rule here.
+    /// </summary>
+    public static class PaymentPanelTiming
+    {
+        /// <summary>Seconds the panel holds for one payer at Normal AI speed: long enough to read the cards given.</summary>
+        public const float BaseHold = 1.4f;
+
+        /// <summary>Seconds more it holds for each payer after the first.</summary>
+        public const float HoldPerExtraRow = 0.5f;
+
+        /// <summary>The AI step delay at Normal AI speed, which the hold is scaled against (see <c>Settings.AIStepDelay</c>).</summary>
+        public const float NormalAIStepDelay = 1.2f;
+
+        /// <summary>The least share of the hold left however quick the AI speed.</summary>
+        private const float LeastScale = 0.25f;
+
+        /// <summary>
+        /// Seconds the panel holds once every row is filled. When an AI Player plays the demand or pays it, the hold follows
+        /// the AI speed (<paramref name="aiStepDelay"/> against Normal's): shorter when Fast, longer when Slow. A payment
+        /// between Human Players is held the same at every AI speed.
+        /// </summary>
+        public static float HoldSeconds(PaymentScene scene, FeedbackContext context, float aiStepDelay)
+        {
+            var hold = BaseHold + HoldPerExtraRow * System.Math.Max(0, scene.Rows.Count - 1);
+            var involvesAI = context.IsAI(scene.Creditor) || scene.Rows.Any(r => context.IsAI(r.Payer));
+            return involvesAI ? hold * System.Math.Max(LeastScale, aiStepDelay / NormalAIStepDelay) : hold;
+        }
+
+        /// <summary>Whether the panel's trails and bursts play: Reduce Motion leaves them out, and every card still moves.</summary>
+        public static bool ShowsTrailsAndBursts(FeedbackContext context) => !context.ReduceMotion;
+    }
+}

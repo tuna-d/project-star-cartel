@@ -52,3 +52,11 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
 | `move-log-signal.png` | Signal waves on the closed Move Log bubble, above its LOG label. The newest-entry toast and the open Move Log are text on the shared panel surface and need no image. | 128x128 | PNG, transparent background | Left side in landscape; top right in portrait | Overwrite `Art/Placeholders/move-log-signal.png` |
+
+## Payment panel (spec #287, ticket #300)
+
+The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. The player orb in each row reuses player-orb.png from the Player Orbs section.
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the payment panel to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
