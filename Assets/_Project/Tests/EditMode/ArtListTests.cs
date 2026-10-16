@@ -32,7 +32,7 @@ namespace StarCartel.Tests
                 var path = file.Replace('\\', '/');
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 Assert.IsNotNull(sprite, $"{path} is imported as a sprite.");
-                var row = list.Single(l => l.Contains($"`{Path.GetFileName(file)}`"));
+                var row = list.Single(l => l.StartsWith($"| `{Path.GetFileName(file)}`"));
                 StringAssert.Contains($"{sprite.texture.width}x{sprite.texture.height}", row, $"{path} has the size the art list gives.");
             }
         }

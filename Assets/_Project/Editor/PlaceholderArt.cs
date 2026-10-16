@@ -18,20 +18,22 @@ namespace StarCartel.EditorTools
         public const string PlanetDot = Folder + "/planet-dot.png";
         public const string NodeStar = Folder + "/node-star.png";
         public const string AddOnMark = Folder + "/addon-mark.png";
+        public const string PlayerOrb = Folder + "/player-orb.png";
 
         /// <summary>Writes the placeholders that are missing and imports them as sprites.</summary>
         public static void EnsureAll()
         {
-            Ensure(OrbitRing, 256, (x, y) => Ring(x, y, 0.93f, 0.05f));
-            Ensure(PlanetDot, 64, (x, y) => Disc(x, y, 0.9f));
-            Ensure(NodeStar, 128, Star);
+            Ensure(OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
+            Ensure(PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
+            Ensure(NodeStar, 128, (x, y) => White(Star(x, y)));
             // A Space Station: a small disc with a ring around it.
-            Ensure(AddOnMark, 128, (x, y) => Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f)));
+            Ensure(AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
+            Ensure(PlayerOrb, 256, OrbBody);
         }
 
         public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
 
-        private static void Ensure(string path, int size, Func<float, float, float> coverage)
+        private static void Ensure(string path, int size, Func<float, float, Color> pixel)
         {
             if (!File.Exists(path))
             {
@@ -44,7 +46,7 @@ namespace StarCartel.EditorTools
                     // Pixel centres in -1..1, y up.
                     var x = (px + 0.5f) / size * 2f - 1f;
                     var y = (py + 0.5f) / size * 2f - 1f;
-                    pixels[py * size + px] = new Color(1f, 1f, 1f, Mathf.Clamp01(coverage(x, y)));
+                    pixels[py * size + px] = pixel(x, y);
                 }
                 texture.SetPixels(pixels);
                 File.WriteAllBytes(path, texture.EncodeToPNG());
@@ -59,6 +61,15 @@ namespace StarCartel.EditorTools
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
             importer.SaveAndReimport();
+        }
+
+        private static Color White(float coverage) => new Color(1f, 1f, 1f, Mathf.Clamp01(coverage));
+
+        /// <summary>A lit sphere: light grey, brighter toward the upper left, so it can be tinted per seat.</summary>
+        private static Color OrbBody(float x, float y)
+        {
+            var shade = Mathf.Clamp01(0.7f + 0.3f * (1f - Vector2.Distance(new Vector2(x, y), new Vector2(-0.35f, 0.4f)) / 1.4f));
+            return new Color(shade, shade, shade, Mathf.Clamp01(Disc(x, y, 0.96f)));
         }
 
         /// <summary>Anti-aliased edge: 1 inside <paramref name="distance"/> below the edge, 0 beyond it, over about a pixel.</summary>

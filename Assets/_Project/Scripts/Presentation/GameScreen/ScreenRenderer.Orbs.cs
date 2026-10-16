@@ -142,7 +142,7 @@ namespace StarCartel.Presentation
             var sphereX = (width - SphereSize) / 2f;
             if (table.IsActive) ShowOrbPulse(player, body.transform, sphereX, width);
             var sphere = Ui.Panel("Sphere", body.transform, sphereColour);
-            sphere.sprite = OrbArt.Orb;
+            sphere.sprite = Or(playerOrbSprite, roundedSprite);
             Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
             var initial = Ui.Text("Initial", sphere.transform, headingFont, 28f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
@@ -238,16 +238,16 @@ namespace StarCartel.Presentation
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             if (group.IsComplete)
             {
-                var glow = Art("Complete", root, OrbArt.Orb, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f));
+                var glow = Art("Complete", root, playerOrbSprite, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f));
                 Ui.Place(glow.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
             }
-            var ring = Art("Orbit", root, OrbArt.Ring, ringColour);
+            var ring = Art("Orbit", root, orbitRingSprite, ringColour);
             Ui.Place(ring.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
             var radius = OrbitSize / 2f * 0.93f;
             for (var p = 0; p < entry.SystemSize; p++)
             {
                 var angle = (-90f + p * 360f / entry.SystemSize) * Mathf.Deg2Rad;
-                var dot = Art(p < entry.PlanetCount ? "Planet" : "Empty", root, OrbArt.Dot,
+                var dot = Art(p < entry.PlanetCount ? "Planet" : "Empty", root, planetDotSprite,
                     p < entry.PlanetCount ? colour : CardPalette.WithAlpha(colour, 0.25f));
                 Ui.Place(dot.rectTransform, ringX + OrbitSize / 2f + radius * Mathf.Cos(angle) - OrbitDotSize / 2f,
                     OrbitSize / 2f + radius * Mathf.Sin(angle) - OrbitDotSize / 2f, OrbitDotSize, OrbitDotSize);
@@ -268,7 +268,7 @@ namespace StarCartel.Presentation
             var root = Ui.Rect("Unassigned", parent);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
-            var ring = Art("Orbit", root, OrbArt.Ring, Tokens.Colors.TextMuted);
+            var ring = Art("Orbit", root, orbitRingSprite, Tokens.Colors.TextMuted);
             Ui.Place(ring.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
             var number = Ui.Text("Count", root, boldFont, 20f, Tokens.Colors.Text, TextAlignmentOptions.Center, count.ToString());
             Ui.Place(number.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
@@ -285,11 +285,12 @@ namespace StarCartel.Presentation
             return label;
         }
 
-        private static Image Art(string name, Transform parent, Sprite sprite, Color colour)
+        private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, parent, colour);
             image.sprite = sprite;
             image.type = Image.Type.Simple;
+            if (sprite == null) image.enabled = false;
             return image;
         }
 
@@ -298,7 +299,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowOrbPulse(PlayerId player, Transform orb, float sphereX, float width)
         {
-            var glow = Art("Pulse", orb, OrbArt.Orb, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f));
+            var glow = Art("Pulse", orb, playerOrbSprite, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f));
             var size = SphereSize * OrbGlowShare;
             Ui.Place(glow.rectTransform, sphereX - (size - SphereSize) / 2f, -(size - SphereSize) / 2f, size, size);
             if (ReduceMotion) return;
