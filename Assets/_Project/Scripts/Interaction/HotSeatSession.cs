@@ -1434,11 +1434,11 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Planet Groups the card would go to: a Dual Planet, Rogue Planet or add-on lists the group GameCore puts it
-        /// in for each Star System it can go in. A single-system Planet goes anywhere on the Table, so it lists none.
+        /// in for each Star System it can go in; a single-system Planet lists the Planet Group of its Star System it joins,
+        /// if it has one. None listed means the card starts a new Planet Group, so only the Table is offered.
         /// </summary>
         private static IEnumerable<DropPlay> PlanetGroupPlays(Card card, PlayerView view, IReadOnlyList<Placement> onGroups)
         {
-            if (card.Definition.Kind == CardKind.Planet) yield break;
             var groups = view.Tables[view.Viewer];
             var joined = onGroups.Select(p => (Placement: p, Index: GroupIndexTaking(card, p.System, view))).Where(j => j.Index >= 0);
             foreach (var (placement, index) in joined.OrderBy(j => j.Index))

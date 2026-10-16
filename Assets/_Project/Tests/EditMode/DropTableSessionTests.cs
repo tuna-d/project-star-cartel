@@ -58,6 +58,34 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APlanetOfOneStarSystem_ListsThePlanetGroupItJoins_ThenTheTable()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
+
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Draco, 0): Place in Draco", "Table: Place in Draco" },
+                OffersOf(session, IdOf(session, Draco)));
+        }
+
+        [Test]
+        public void APlanetOfOneStarSystem_WhoseGroupIsComplete_ListsTheTableAlone_ToStartANewGroup()
+        {
+            var game = GameWhereP0Placed(new[] { Lyra, Lyra, Lyra },
+                (Lyra, StarSystemId.Lyra), (Lyra, StarSystemId.Lyra));
+            var session = Open(game);
+            Assert.IsTrue(Groups(session, StarSystemId.Lyra).Single().IsComplete);
+
+            CollectionAssert.AreEqual(new[] { "Table: Place in Lyra" }, OffersOf(session, IdOf(session, Lyra)));
+        }
+
+        [Test]
+        public void ADualPlanet_WithNoPlanetGroupItFits_ListsTheTableAlone_SoTheWholeRailCanTakeIt()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Lyra, PhoenixOrion }, (Lyra, StarSystemId.Lyra)));
+
+            CollectionAssert.AreEqual(new[] { "Table: Place Dual Planet" }, OffersOf(session, IdOf(session, PhoenixOrion)));
+        }
+
+        [Test]
         public void DroppingAPlanetOfOneStarSystemOnTheTable_PlacesItAtOnce_LikeClickingItsEntry()
         {
             var clicked = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
