@@ -225,7 +225,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetItFits_LightsItsRailNode_TheFreePartAndTheUnassignedRoguePlanet_AndDroppingOnTheNodePlacesIt()
+        public IEnumerator DraggingAPlanetThatOnlyJoinsAGroup_LightsItsRailNodeAndTheUnassignedRoguePlanet_ButNotTheFreePart_AndDroppingOnTheNodePlacesIt()
         {
             yield return OpenGame();
             var card = HandCard("planet.orion");
@@ -241,12 +241,10 @@ namespace StarCartel.Tests
             yield return MoveTo(grab, ScreenCentre(group));
 
             var free = Renderer().DropAreaOf(DropZone.Table);
-            Assert.AreNotEqual(rail, free, "With a node to fit, the Table is only the free part of the rail.");
-            Assert.AreEqual("Free part", free.name);
-            Assert.AreEqual(3, Lights().Count, "The Orion node, the Unassigned Rogue Planet node and the free part light up.");
+            Assert.AreEqual(2, Lights().Count, "Only the Orion node and the Unassigned Rogue Planet node light up.");
             Assert.IsTrue(Lights().Any(l => l.transform.parent == group), "The fitting node is lit.");
             Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet node is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The free part is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == free), "The free part is not lit: the Planet would only join the Orion group.");
             Assert.IsFalse(Lights().Any(l => l.transform.parent == rail), "The whole rail is not lit.");
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
 
@@ -259,27 +257,46 @@ namespace StarCartel.Tests
             Assert.AreEqual("2/4", held.text, "The Planet joined the Orion node of the Orbit Rail.");
         }
 
-        [UnityTest]
-        public IEnumerator DroppingAPlanetOnTheFreePartOfTheRail_PlacesItLikeClickingItsPlay()
+        /// <summary>Player 1 has placed a Phoenix Planet and holds a Dual Planet of Phoenix and Orion, which joins that group or starts an Orion one.</summary>
+        private static Scenario PhoenixGroupAndAPhoenixOrionDual()
         {
-            yield return OpenGame();
-            var card = HandCard("planet.orion");
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.phoenix");
+            deck[2] = definitions.First(d => d.Id == "dual.phoenix-orion");
+            return new Scenario("Phoenix and a Dual Planet", "A Phoenix group and a Dual Planet in hand.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix),
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheNodeAndTheFreePart_AndDroppingOnTheFreePartStartsTheNewGroup()
+        {
+            yield return OpenGame(PhoenixGroupAndAPhoenixOrionDual());
+            var card = HandCard("dual.phoenix-orion");
             var cardName = card.name;
+            var phoenix = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
-            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
+            yield return MoveTo(grab, ScreenCentre(phoenix));
             var free = Renderer().DropAreaOf(DropZone.Table);
+            Assert.AreEqual("Free part", free.name);
+            Assert.AreEqual(2, Lights().Count, "The Phoenix node and the free part light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == phoenix), "The fitting node is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The free part is lit: it starts an Orion group.");
             Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The free part is at least a fingertip wide.");
             Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The free part is at least a fingertip tall.");
-            yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))), ScreenCentre(free));
+            yield return MoveTo(ScreenCentre(phoenix), ScreenCentre(free));
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return WaitForPlayback();
 
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            var held = Renderer().RailNodes.Single(n => n.name == "Node Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
-            Assert.AreEqual("2/4", held.text, "The Planet was placed, as its play would.");
+            Assert.IsTrue(Renderer().RailNodes.Any(n => n.name == "Node Orion"), "A new Orion Planet Group joined the rail.");
+            var held = Renderer().RailNodes.Single(n => n.name == "Node Phoenix").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("1/2", held.text, "The Phoenix group is unchanged.");
         }
 
         [UnityTest]

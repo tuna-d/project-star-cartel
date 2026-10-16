@@ -1355,7 +1355,7 @@ namespace StarCartel.Interaction
             var plays = new List<DropPlay>();
             plays.AddRange(PlanetGroupPlays(card, view, onGroups));
             plays.AddRange(UnassignedRoguePlanetPlays(card, view, onUnassigned));
-            var table = TablePlay(card, entries, onGroups);
+            var table = TablePlay(card, view, entries, onGroups);
             if (table != null) plays.Add(table);
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
@@ -1420,12 +1420,20 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Dropping the card on the Table: placing it in the Star System it can go in, or a choice of them. A Rogue Planet
-        /// with none to join lies unassigned instead. Null when the card cannot be placed.
+        /// Dropping the card on the Table: placing it in the Star System it can go in, or a choice of them. A Planet is
+        /// offered the Table only for the Star Systems where it would start a new Planet Group; where it would join an
+        /// existing one, only that group is offered. A Rogue Planet with none to join lies unassigned instead. Null when
+        /// the card cannot be placed that way.
         /// </summary>
-        private static DropPlay TablePlay(Card card, IReadOnlyList<MenuEntry> entries, IReadOnlyList<Placement> onGroups)
+        private static DropPlay TablePlay(Card card, PlayerView view, IReadOnlyList<MenuEntry> entries, IReadOnlyList<Placement> onGroups)
         {
-            if (onGroups.Count > 0) return PlayOrChoice(card, DropZone.Table, onGroups, card.Definition.IsPlanet ? "Place in" : "Place on");
+            if (onGroups.Count > 0)
+            {
+                var starting = card.Definition.IsPlanet
+                    ? onGroups.Where(p => GroupIndexTaking(card, p.System, view) < 0).ToList()
+                    : onGroups;
+                return starting.Count == 0 ? null : PlayOrChoice(card, DropZone.Table, starting, card.Definition.IsPlanet ? "Place in" : "Place on");
+            }
             if (card.Definition.Kind != CardKind.RoguePlanet) return null;
             var unassigned = entries.FirstOrDefault(e => e.Command is PlacePlanet place && place.System == null);
             return unassigned == null ? null : new DropPlay(DropZone.Table, unassigned.Option.Label, unassigned.Command, null);
