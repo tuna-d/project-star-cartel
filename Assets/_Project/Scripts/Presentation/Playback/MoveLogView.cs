@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -19,10 +20,97 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text hint;
         [SerializeField] private TMP_FontAsset newestFont;
         [SerializeField] private TMP_FontAsset olderFont;
+        [SerializeField] private Button bubble;
+        [SerializeField] private RectTransform drawer;
+        [SerializeField] private TMP_Text toast;
 
         private readonly List<string> _entries = new List<string>();
         private readonly List<TMP_Text> _lines = new List<TMP_Text>();
         private Tween _fade;
+        private Tween _opening;
+        private float _toastLeft;
+        private bool _isOpen;
+
+        public bool IsOpen => _isOpen;
+
+        private void Awake()
+        {
+            bubble.onClick.AddListener(Toggle);
+            drawer.gameObject.SetActive(false);
+            toast.gameObject.SetActive(false);
+        }
+
+        public void Toggle()
+        {
+            _opening.Stop();
+            _isOpen = !IsOpen;
+            var opening = _isOpen;
+            var group = drawer.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = opening;
+            group.interactable = opening;
+            toast.gameObject.SetActive(false);
+            PositionPopovers();
+            if (!opening)
+            {
+                if (GameLaunch.Settings.ReduceMotion) drawer.gameObject.SetActive(false);
+                else _opening = Tween.Scale(drawer, drawer.localScale, Vector3.one * 0.92f, FadeDuration)
+                    .OnComplete(() => drawer.gameObject.SetActive(false));
+                return;
+            }
+            drawer.gameObject.SetActive(true);
+            Layout(AtBottom);
+            drawer.localScale = Vector3.one;
+            if (!GameLaunch.Settings.ReduceMotion)
+                _opening = Tween.Scale(drawer, Vector3.one * 0.92f, Vector3.one, FadeDuration);
+        }
+
+        /// <summary>Dismisses the drawer when the player touches another part of the game screen.</summary>
+        public void CloseOutside(Vector2 position)
+        {
+            if (!IsOpen || RectTransformUtility.RectangleContainsScreenPoint(drawer, position) ||
+                RectTransformUtility.RectangleContainsScreenPoint((RectTransform)bubble.transform, position)) return;
+            Toggle();
+        }
+
+        private void Update()
+        {
+            PositionPopovers();
+            if (Pointer.current != null && Pointer.current.press.wasReleasedThisFrame)
+                CloseOutside(Pointer.current.position.ReadValue());
+            if (_toastLeft <= 0f) return;
+            _toastLeft -= Time.deltaTime;
+            if (_toastLeft <= 0f) toast.gameObject.SetActive(false);
+        }
+
+        private void PositionPopovers()
+        {
+            // Open inward from either edge, including after a portrait/landscape resize.
+            var parent = (RectTransform)transform.parent;
+            var right = parent.InverseTransformPoint(transform.position).x > parent.rect.center.x;
+            var width = Mathf.Max(1f, Mathf.Min(540f, parent.rect.width - 16f));
+            PlacePopover(drawer, parent, right, width, Mathf.Min(300f, parent.rect.height - 16f));
+            PlacePopover(toast.rectTransform, parent, right, width, Mathf.Min(64f, parent.rect.height - 16f));
+        }
+
+        private void PlacePopover(RectTransform popover, RectTransform parent, bool right, float width, float height)
+        {
+            height = Mathf.Max(1f, height);
+            var root = (RectTransform)transform;
+            var corner = (Vector2)parent.InverseTransformPoint(root.TransformPoint(new Vector2(root.rect.xMin, root.rect.yMax)));
+            var desiredLeft = corner.x + (right ? -width - 8f : root.rect.width + 8f);
+            var left = Mathf.Clamp(desiredLeft, parent.rect.xMin + 8f, parent.rect.xMax - width - 8f);
+            var top = Mathf.Clamp(corner.y, parent.rect.yMin + height + 8f, parent.rect.yMax - 8f);
+            Ui.Place(popover, left - corner.x, corner.y - top, width, height);
+        }
+
+        private void NotifyNewest()
+        {
+            if (IsOpen || _entries.Count == 0) return;
+            toast.text = _entries[_entries.Count - 1];
+            toast.gameObject.SetActive(true);
+            _toastLeft = 2f;
+            // The signal is static, including with Reduce Motion enabled.
+        }
 
         /// <summary>Reconciles the played history without moving a viewer who has scrolled back.</summary>
         public void Show(IReadOnlyList<string> entries)
@@ -43,6 +131,15 @@ namespace StarCartel.Presentation
             for (var i = _entries.Count; i < entries.Count; i++) Append(entries[i]);
             if (_lines.Count > 0) _lines[_lines.Count - 1].alpha = 1f;
             Layout(follow);
+            if (entries.Count == 0)
+            {
+                _opening.Stop();
+                _isOpen = false;
+                drawer.gameObject.SetActive(false);
+                toast.gameObject.SetActive(false);
+                _toastLeft = 0f;
+            }
+            else NotifyNewest();
         }
 
         /// <summary>Adds the next played event, fading it in and following it if the viewer is at the bottom.</summary>
@@ -52,9 +149,11 @@ namespace StarCartel.Presentation
             _fade.Stop();
             Append(entry);
             var line = _lines[_lines.Count - 1];
-            line.alpha = 0f;
-            _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
+            line.alpha = 1f;
+            if (!GameLaunch.Settings.ReduceMotion)
+                _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
             Layout(follow);
+            NotifyNewest();
         }
 
         /// <summary>Names the speed-up key during playback; otherwise the hint is empty.</summary>
@@ -96,6 +195,10 @@ namespace StarCartel.Presentation
             }
         }
 
-        private void OnDisable() => _fade.Stop();
+        private void OnDisable()
+        {
+            _fade.Stop();
+            _opening.Stop();
+        }
     }
 }
