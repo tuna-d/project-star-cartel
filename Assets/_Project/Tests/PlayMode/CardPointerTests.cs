@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -71,7 +72,7 @@ namespace StarCartel.Tests
             .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
 
         [UnityTest]
-        public IEnumerator ClickingOutsideOnAnOpponentPanel_OnlyCancelsWithoutOpeningTheTable()
+        public IEnumerator ClickingOutsideOnAPlayerOrb_OnlyCancelsWithoutOpeningIt()
         {
             yield return Ready();
             _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
@@ -87,8 +88,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.IsFalse(ShowsPlayMenu());
-            Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-                .Any(image => image.name == "Inspected table" && image.isActiveAndEnabled));
+            Assert.IsFalse(Object.FindFirstObjectByType<ScreenRenderer>().IsOrbOpen(new PlayerId(1)), "The orb stays closed.");
         }
 
         [UnityTest]

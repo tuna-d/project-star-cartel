@@ -34,8 +34,7 @@ namespace StarCartel.Interaction
     /// System, then the player for a Universal one, and while it waits to be confirmed the Double Taxes in hand can be
     /// added to it, the amount shown growing with each. A Spy Satellite, Planet Swap or System Invasion chooses the
     /// Planets it takes or gives, or the Complete System it takes, by clicking them on the Tables, where clicking another
-    /// switches a choice and clicking the chosen one again clears it, until the play is confirmed; an opponent's Table
-    /// can be enlarged for this by inspecting them, and opens by itself when every choice is on it. Every Human Player
+    /// switches a choice and clicking the chosen one again clears it, until the play is confirmed. Every Human Player
     /// is asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
     /// whether or not they hold a Raise Shields, so the question never gives their hand away; without one, Raise Shields
     /// is shown but not enabled. Against a demand they choose the cards to pay with straight away, beside a Raise
@@ -135,13 +134,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private int?[] _picks = NoPicks;
 
-        /// <summary>The opponent whose Table is enlarged, or null.</summary>
-        private PlayerId? _inspected;
-
-        /// <summary>Whether the play in progress opened <see cref="_inspected"/> by itself, so cancelling it closes the Table again.</summary>
-        private bool _inspectedByPlay;
-
-        /// <summary>Whether the player is looking at the discard pile's cards. Never at the same time as an enlarged Table.</summary>
+        /// <summary>Whether the player is looking at the discard pile's cards.</summary>
         private bool _discardPileOpen;
 
 
@@ -491,48 +484,30 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player abandons the play in progress, and nothing is played; or else closes the inspected Table, the
+        /// The player abandons the play in progress, and nothing is played; or else closes the
         /// discard pile or the Move Log. Ignored unless <see cref="ScreenModel.CanCancel"/>.
         /// </summary>
         public void Cancel()
         {
             if (!Screen.CanCancel) return;
             if (_step != Step.Idle)
-            {
-                if (_inspectedByPlay) _inspected = null;
                 ClearPlay();
-            }
             else CloseInspected();
             Refresh();
         }
 
         /// <summary>
-        /// The player enlarges an opponent's Table, to look at it closely or click its cards. Ignored for the player at
-        /// the screen, and while the game is hidden or events play.
-        /// </summary>
-        public void InspectPlayer(PlayerId player)
-        {
-            if (Screen.View == null || Screen.InputLocked || player == Screen.Viewer || !Screen.View.Tables.ContainsKey(player)) return;
-            _inspected = player;
-            _inspectedByPlay = false;
-            _discardPileOpen = false;
-            Refresh();
-        }
-
-        /// <summary>
-        /// The player looks at the discard pile's cards, which are face up, closing any enlarged Table. Ignored while the
+        /// The player looks at the discard pile's cards, which are face up. Ignored while the
         /// game is hidden or events play.
         /// </summary>
         public void InspectDiscardPile()
         {
             if (Screen.View == null || Screen.InputLocked) return;
-            _inspected = null;
-            _inspectedByPlay = false;
             _discardPileOpen = true;
             Refresh();
         }
 
-        /// <summary>The player closes the enlarged Table or the discard pile. Ignored while none is open.</summary>
+        /// <summary>The player closes the discard pile. Ignored while none is open.</summary>
         public void CloseInspection()
         {
             if (!Inspecting) return;
@@ -540,12 +515,11 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>Whether an enlarged Table or the discard pile is open.</summary>
-        private bool Inspecting => _inspected != null || _discardPileOpen;
+        /// <summary>Whether the discard pile is open.</summary>
+        private bool Inspecting => _discardPileOpen;
 
         private void CloseInspected()
         {
-            _inspected = null;
             _discardPileOpen = false;
         }
 
@@ -1019,14 +993,6 @@ namespace StarCartel.Interaction
             _options = NoEntries;
             _targets = targets;
             _step = Step.ChoosingTarget;
-            var owners = targets.SelectMany(t => t.Cards).Select(id => Locate(Screen.View, id).Owner)
-                .Where(owner => owner != Screen.Viewer).Distinct().ToList();
-            if (owners.Count == 1 && _inspected != owners[0])
-            {
-                _inspected = owners[0];
-                _inspectedByPlay = true;
-                _discardPileOpen = false;
-            }
             if (targets.Any(t => t.Cards.Count > 0))
             {
                 _picks = new int?[StepCount(targets)];
@@ -1143,7 +1109,6 @@ namespace StarCartel.Interaction
             if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
             _choosingForDrop = false;
-            _inspectedByPlay = false;
             _selectedCard = null;
             _options = NoEntries;
             _targets = NoTargets;
@@ -1200,7 +1165,6 @@ namespace StarCartel.Interaction
                 targetCards,
                 TargetedCards,
                 choosing && targetCards.Count > 0 ? TargetText(view) : null,
-                hidden ? null : _inspected,
                 !hidden && _discardPileOpen ? view.DiscardPile : null,
                 moveLog,
                 canEndTurn,
@@ -1224,7 +1188,8 @@ namespace StarCartel.Interaction
                 aiThinking,
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
-                hidden ? null : DropZonesOf(view));
+                hidden ? null : DropZonesOf(view),
+                hidden ? null : RailNode.Of(view, viewer));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1272,6 +1237,7 @@ namespace StarCartel.Interaction
                     view.UnassignedRoguePlanets[player],
                     view.OpponentHandSizes[player],
                     view.VaultValue(player),
+                    view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
                     player == view.NextPlayer))
@@ -1389,7 +1355,7 @@ namespace StarCartel.Interaction
             var plays = new List<DropPlay>();
             plays.AddRange(PlanetGroupPlays(card, view, onGroups));
             plays.AddRange(UnassignedRoguePlanetPlays(card, view, onUnassigned));
-            var table = TablePlay(card, entries, onGroups);
+            var table = TablePlay(card, view, entries, onGroups);
             if (table != null) plays.Add(table);
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
@@ -1432,11 +1398,11 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Planet Groups the card would go to: a Dual Planet, Rogue Planet or add-on lists the group GameCore puts it
-        /// in for each Star System it can go in. A single-system Planet goes anywhere on the Table, so it lists none.
+        /// in for each Star System it can go in; a single-system Planet lists the Planet Group of its Star System it joins,
+        /// if it has one. None listed means the card starts a new Planet Group, so only the Table is offered.
         /// </summary>
         private static IEnumerable<DropPlay> PlanetGroupPlays(Card card, PlayerView view, IReadOnlyList<Placement> onGroups)
         {
-            if (card.Definition.Kind == CardKind.Planet) yield break;
             var groups = view.Tables[view.Viewer];
             var joined = onGroups.Select(p => (Placement: p, Index: GroupIndexTaking(card, p.System, view))).Where(j => j.Index >= 0);
             foreach (var (placement, index) in joined.OrderBy(j => j.Index))
@@ -1454,12 +1420,20 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Dropping the card on the Table: placing it in the Star System it can go in, or a choice of them. A Rogue Planet
-        /// with none to join lies unassigned instead. Null when the card cannot be placed.
+        /// Dropping the card on the Table: placing it in the Star System it can go in, or a choice of them. A Planet is
+        /// offered the Table only for the Star Systems where it would start a new Planet Group; where it would join an
+        /// existing one, only that group is offered. A Rogue Planet with none to join lies unassigned instead. Null when
+        /// the card cannot be placed that way.
         /// </summary>
-        private static DropPlay TablePlay(Card card, IReadOnlyList<MenuEntry> entries, IReadOnlyList<Placement> onGroups)
+        private static DropPlay TablePlay(Card card, PlayerView view, IReadOnlyList<MenuEntry> entries, IReadOnlyList<Placement> onGroups)
         {
-            if (onGroups.Count > 0) return PlayOrChoice(card, DropZone.Table, onGroups, card.Definition.IsPlanet ? "Place in" : "Place on");
+            if (onGroups.Count > 0)
+            {
+                var starting = card.Definition.IsPlanet
+                    ? onGroups.Where(p => GroupIndexTaking(card, p.System, view) < 0).ToList()
+                    : onGroups;
+                return starting.Count == 0 ? null : PlayOrChoice(card, DropZone.Table, starting, card.Definition.IsPlanet ? "Place in" : "Place on");
+            }
             if (card.Definition.Kind != CardKind.RoguePlanet) return null;
             var unassigned = entries.FirstOrDefault(e => e.Command is PlacePlanet place && place.System == null);
             return unassigned == null ? null : new DropPlay(DropZone.Table, unassigned.Option.Label, unassigned.Command, null);

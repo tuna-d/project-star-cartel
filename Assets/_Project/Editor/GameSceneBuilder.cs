@@ -86,6 +86,8 @@ namespace StarCartel.EditorTools
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
+            // The Player Orbs open into drawers here, over the screen's middle and under the overlay.
+            var orbDrawers = Ui.Stretch(Ui.Rect("Orb drawers", safe));
             var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
@@ -108,7 +110,14 @@ namespace StarCartel.EditorTools
             r.FindProperty("bodyFont").objectReferenceValue = body;
             r.FindProperty("boldFont").objectReferenceValue = bold;
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
+            PlaceholderArt.EnsureAll();
+            r.FindProperty("orbitRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.OrbitRing);
+            r.FindProperty("planetDotSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetDot);
+            r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
+            r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
+            r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
             r.FindProperty("opponentsArea").objectReferenceValue = opponents;
+            r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;
             r.FindProperty("handArea").objectReferenceValue = hand;

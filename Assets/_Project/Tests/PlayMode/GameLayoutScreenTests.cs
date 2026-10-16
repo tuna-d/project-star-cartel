@@ -86,6 +86,10 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>Touches the first node of the Orbit Rail, which opens its popover with the cards.</summary>
+        private static void OpenFirstNode(ScreenRenderer renderer) => UnityEngine.EventSystems.ExecuteEvents.Execute(renderer.RailNodes[0].gameObject,
+            new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+
         [UnityTest]
         public IEnumerator DualPlanetFrame_FollowsItsStarSystem_OnOwnAndOpponentTables()
         {
@@ -99,40 +103,22 @@ namespace StarCartel.Tests
 
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstNode(renderer);
             Assert.AreEqual("F1F4FA", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new MovePlanet(player, dual.InstanceId, StarSystemId.Phoenix)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstNode(renderer);
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
-            var opponentCard = renderer.TableOf(player).GetComponentsInChildren<CardPointer>()
+            renderer.ToggleOrb(player);
+            var opponentCard = renderer.OrbDrawerOf(player).GetComponentsInChildren<CardPointer>()
                 .Single(p => p.name == dual.ToString());
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(opponentCard.GetComponent<Image>().color));
-        }
-
-        [UnityTest]
-        public IEnumerator OpponentPanels_FollowTurnOrderLeftToRight_ForTwoThroughFivePlayers()
-        {
-            for (var count = 2; count <= 5; count++)
-            {
-                var names = Enumerable.Range(1, count).Select(i => $"Seat {i}").ToArray();
-                GameLaunch.Setup = new GameSetup(count, names, seed: 7UL);
-                yield return Open();
-
-                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-                var panels = Enumerable.Range(1, count - 1).Select(i => renderer.TableOf(new PlayerId(i))).ToArray();
-                Assert.AreEqual(count - 1, panels.Length);
-                Assert.IsTrue(panels[0].GetComponentsInChildren<TMP_Text>().Any(t => t.text == "NEXT"));
-                for (var i = 1; i < panels.Length; i++)
-                    Assert.Less(panels[i - 1].position.x, panels[i].position.x, $"Turn order in a {count}-player game.");
-                if (count == 2)
-                    Assert.AreEqual(((RectTransform)panels[0].parent).rect.width,
-                        panels[0].anchoredPosition.x + panels[0].rect.width, 0.1f, "The single panel keeps its right-edge position.");
-            }
         }
 
         [UnityTest]

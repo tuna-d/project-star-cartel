@@ -23,7 +23,7 @@ namespace StarCartel.Presentation
     /// badge over everything says so. In the Spectator View every opponent's hand shows small in their panel, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
-    public sealed class ScreenRenderer : MonoBehaviour
+    public sealed partial class ScreenRenderer : MonoBehaviour
     {
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
@@ -51,12 +51,6 @@ namespace StarCartel.Presentation
 
         /// <summary>How small an opponent's open hand is drawn in their panel's header, in the Spectator View.</summary>
         private const float OpenHandScale = 0.19f;
-
-        /// <summary>The widest an opponent's panel grows when there are few opponents.</summary>
-        private const float MaxPanelWidth = 900f;
-
-        /// <summary>Where an opponent's Table starts in their panel, under the header.</summary>
-        private const float OpponentTableTop = 66f;
 
         private const float MiniCaptionHeight = 18f;
         private const float MiniCardWidth = 78f;
@@ -211,9 +205,6 @@ namespace StarCartel.Presentation
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
 
-        /// <summary>An opponent's panel was clicked while they were not a player to choose: their Table is to be enlarged.</summary>
-        public event Action<PlayerId> PlayerInspected;
-
         /// <summary>The piles in the middle were clicked: the discard pile's cards are to be shown.</summary>
         public event Action DiscardPileInspected;
 
@@ -354,6 +345,7 @@ namespace StarCartel.Presentation
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
                 if (_screen.SelectablePlayers.Any(player => _opponentPanels.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
+                if (IsInOrbDrawer(hit)) return;
             }
             Cancelled?.Invoke();
         }
@@ -374,7 +366,7 @@ namespace StarCartel.Presentation
             ShowPiles(view);
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
-            ShowTable(tableArea, TableTitle(screen, screen.Viewer), screen, view, screen.Viewer);
+            ShowRail(screen);
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
@@ -401,14 +393,17 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHandoff(ScreenModel screen)
         {
-            foreach (var area in new[] { opponentsArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
+            foreach (var area in new[] { opponentsArea, orbDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
             _cards.Clear();
             _handCards.Clear();
             _opponentPanels.Clear();
+            ForgetOrbDrawers();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
+            _openNode = null;
+            _railNodes.Clear();
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
@@ -492,98 +487,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// One panel per opponent, laid out left to right in the turn order the screen lists them, along the right edge:
-        /// a header with their name, the NEXT tag and the plays they have left while it is their turn, and their hand size,
-        /// Vault total and Complete Systems; below it their Planet Groups and Unassigned Rogue Planets as small fanned
-        /// cards. Clicking a panel chooses them as the target of the play being made when they are one to choose, and
-        /// enlarges their Table otherwise. The panels holding cards to choose are highlighted.
-        /// </summary>
-        private void ShowOpponents(ScreenModel screen, PlayerView view)
-        {
-            Ui.Clear(opponentsArea);
-            _opponentPanels.Clear();
-            var opponents = screen.Opponents;
-            if (opponents.Count == 0) return;
-            var areaWidth = opponentsArea.rect.width;
-            var width = Mathf.Min(MaxPanelWidth, (areaWidth - Gap * (opponents.Count - 1)) / opponents.Count);
-            var height = opponentsArea.rect.height;
-            var left = areaWidth - opponents.Count * width - (opponents.Count - 1) * Gap;
-
-            for (var i = 0; i < opponents.Count; i++)
-            {
-                var table = opponents[i];
-                var player = table.Player;
-                var panel = _style.Panel(screen.NameOf(player), opponentsArea);
-                Ui.Place(panel.rectTransform, left + i * (width + Gap), 0f, width, height);
-                _opponentPanels[player] = panel.rectTransform;
-                var holdsTargets = TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
-                if (screen.SelectablePlayers.Contains(player))
-                {
-                    Highlight(panel.gameObject, 4f, Tokens.Colors.Accent);
-                    Clickable(panel, () => PlayerChosen?.Invoke(player));
-                }
-                else
-                {
-                    if (screen.SelectablePlayers.Count > 0 || (ChoosingCards(screen) && !holdsTargets)) Dim(panel.gameObject);
-                    else if (holdsTargets) Highlight(panel.gameObject, 4f, Tokens.Colors.Accent);
-                    else if (player == view.ActivePlayer) Highlight(panel.gameObject, 3f, Tokens.Colors.Accent);
-                    Clickable(panel, () => PlayerInspected?.Invoke(player));
-                }
-
-                // In the Spectator View the open hand takes the right of the header.
-                var textWidth = screen.IsSpectatorView ? width * OpenHandLeft - 24f : width - 32f;
-                ShowOpponentHeader(screen, table, panel.transform, textWidth);
-                if (screen.IsSpectatorView) ShowOpenHand(panel.rectTransform, screen.Hands[player], width);
-                ShowOpponentTable(screen, table, panel.rectTransform, width, height);
-            }
-        }
-
-        /// <summary>
-        /// An opponent panel's header: their name and Difficulty, the NEXT tag when they play next, a pip per play this
-        /// turn (filled for each used) while it is their turn, and under them their hand size, Vault total and Complete Systems.
-        /// </summary>
-        private void ShowOpponentHeader(ScreenModel screen, OpponentTable table, Transform panel, float textWidth)
-        {
-            const float nextWidth = 56f;
-            const float pip = 12f;
-            var player = table.Player;
-            var name = _style.Heading("Name", panel, screen.NameOf(player), Tokens.Type.Label, colour: Tokens.Colors.Text);
-            name.fontStyle = FontStyles.UpperCase;
-            var difficulty = screen.DifficultyOf(player);
-            if (difficulty != null) name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted)}>{difficulty}</color></size>";
-
-            // The tags follow the name, which leaves them room when it is long.
-            var tagsWidth = (table.IsNext ? nextWidth + 10f : 0f) + (table.PlaysLeft != null ? 10f + CoreInfo.MaxPlaysPerTurn * (pip + 4f) : 0f);
-            var nameWidth = Mathf.Min(name.GetPreferredValues(name.text).x + 4f, textWidth - tagsWidth);
-            Ui.Place(name.rectTransform, 16f, 8f, nameWidth, 30f);
-            var x = 16f + nameWidth + 10f;
-            if (table.IsNext)
-            {
-                var next = Ui.Panel("Next", panel, Tokens.Colors.Accent, roundedSprite);
-                Ui.Place(next.rectTransform, x, 12f, nextWidth, 22f);
-                next.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                var label = Ui.Text("Label", next.transform, boldFont, Tokens.Type.Caption,Tokens.Colors.Background, TextAlignmentOptions.Center, "NEXT");
-                label.characterSpacing = 4f;
-                Ui.Stretch(label.rectTransform);
-                x += nextWidth + 10f;
-            }
-            if (table.PlaysLeft is int left) Pips(panel, left, x, 17f, pip, 4f);
-
-            string Stats(int vault) =>
-                $"Hand {table.HandSize}  Vault {Crystals.Format(vault)}  Systems {table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}";
-            var stats = _style.Body("Stats", panel, Stats(table.VaultTotal), Tokens.Type.Caption, colour: Tokens.Colors.TextMuted);
-            _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            Ui.Place(stats.rectTransform, 16f, 38f, textWidth, 24f);
-        }
-
-        /// <summary>
         /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
         /// a column of small cards fanned downwards with its Planets against the Star System's size and its Tax below,
         /// and its number above when its Star System has more than one Planet Group. Every Planet Group is framed, a
         /// Complete System in the accent colour and the others muted, so two groups of one Star System read apart.
         /// Columns keep enough width to read the labels; crowded Tables scroll horizontally within the panel.
         /// </summary>
-        private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float width, float height)
+        private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height)
         {
             var columns = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (columns == 0) return;
@@ -594,7 +504,7 @@ namespace StarCartel.Presentation
             var viewport = viewportImage.rectTransform;
             viewport.gameObject.AddComponent<RectMask2D>();
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            Ui.Place(viewport, 0f, OpponentTableTop, width, height - OpponentTableTop);
+            Ui.Place(viewport, 0f, viewportTop, width, height);
             var content = Ui.Rect("Table contents", viewport);
             Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewport.rect.height);
             scroll.viewport = viewport;
@@ -618,7 +528,6 @@ namespace StarCartel.Presentation
                     roundedSprite);
                 var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
                 Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
-                RememberGroupArea(table.Player, group, frame.rectTransform);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
                 MiniCaption(panel, table.Groups[g].Label,
                     group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x, top + fan + 4f, columnWidth);
@@ -918,39 +827,6 @@ namespace StarCartel.Presentation
         private static IEnumerable<Card> TableCards(IEnumerable<PlanetGroup> groups) =>
             groups.SelectMany(g => g.Cards.Concat(g.AddOns));
 
-        /// <summary>
-        /// The inspected opponent's Table, enlarged over the opponents' panels and the middle, with a button for each
-        /// other opponent's Table and one to close it. The viewer's own Table stays in view below.
-        /// </summary>
-        private void ShowInspectedTable(ScreenModel screen)
-        {
-            if (!(screen.InspectedPlayer is PlayerId owner)) return;
-
-            var top = TopLeft(opponentsArea).y;
-            var bottom = TopLeft(tableArea).y - Gap;
-            var panel = _style.Panel("Inspected table", overlayArea, catchesClicks: true);
-            Glow(panel.gameObject);
-            Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, opponentsArea.rect.width, bottom - top);
-
-            var width = opponentsArea.rect.width;
-            var close = Plain("CLOSE", () => InspectionClosed?.Invoke(), DismissButtonWidth);
-            close.transform.SetParent(panel.transform, false);
-            Ui.Place((RectTransform)close.transform, width - DismissButtonWidth - 12f, 12f, DismissButtonWidth, ButtonHeight);
-
-            var others = _opponentPanels.Keys.Where(p => p != owner).ToList();
-            for (var i = 0; i < others.Count; i++)
-            {
-                var other = others[i];
-                var button = Plain(screen.NameOf(other).ToUpperInvariant(), () => PlayerInspected?.Invoke(other), StandardButtonWidth);
-                button.transform.SetParent(panel.transform, false);
-                Ui.Place((RectTransform)button.transform, width - DismissButtonWidth - 12f - (i + 1) * (StandardButtonWidth + Gap), 12f, StandardButtonWidth, ButtonHeight);
-            }
-
-            var table = Ui.Rect("Table", panel.transform);
-            Ui.Place(table, 20f, 16f, width - 40f, bottom - top - 24f);
-            ShowTable(table, TableTitle(screen, owner), screen, screen.View, owner);
-        }
-
         /// <summary>Remembers the scene's space for the turn title and prompt, and listens to the Move Log.</summary>
         private void Awake()
         {
@@ -1137,7 +1013,11 @@ namespace StarCartel.Presentation
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
                     .OnComplete(Settle);
                 CardDropped?.Invoke(card.InstanceId, zone);
-            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () => Lights.LightUp(offers));
+            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
+            {
+                RevealRailFree();
+                Lights.LightUp(offers);
+            });
         }
 
         /// <summary>
@@ -1233,6 +1113,7 @@ namespace StarCartel.Presentation
                     {
                         _held = drag;
                         _heldId = id;
+                        RevealRailFree();
                         Lights.LightUp(offers);
                     });
                     if (keeps) drag.Resume();
@@ -1263,7 +1144,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area, a Planet Group or the Unassigned Rogue Planets their
+        /// the viewer's Vault area, the Table the viewer's Table area (while a held card fits a Planet Group, only the free
+        /// part of the Orbit Rail after the last node; the whole rail when no room is left for it), a Planet Group or the Unassigned Rogue Planets their
         /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>
@@ -1272,7 +1154,7 @@ namespace StarCartel.Presentation
             switch (zone.Kind)
             {
                 case DropZoneKind.Vault: return vaultArea;
-                case DropZoneKind.Table: return tableArea;
+                case DropZoneKind.Table: return Lights.OffersPlanetGroup && _railFree != null && _railFree.gameObject.activeSelf ? _railFree : tableArea;
                 case DropZoneKind.DiscardPile: return discardPileArea;
                 case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
@@ -1501,7 +1383,6 @@ namespace StarCartel.Presentation
         private void ShowOverlay(ScreenModel screen)
         {
             Ui.Clear(overlayArea);
-            ShowInspectedTable(screen);
             ShowDiscardPile(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
                 ShowPlayMenu(screen, screen.Hand.First(c => c.InstanceId == screen.SelectedCard), card);

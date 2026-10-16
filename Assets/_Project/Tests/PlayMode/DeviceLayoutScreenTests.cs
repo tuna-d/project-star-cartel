@@ -122,6 +122,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(OrientationLock.None, _layout.Lock);
             Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), _layout.SafeAreaFraction);
             Assert.AreEqual(DeviceLayout.LandscapeReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsFalse(_renderer.OneOrbAtATime, "Orbs open independently on a computer.");
             AssertTheGameIsShown(2);
         }
 
@@ -138,8 +139,40 @@ namespace StarCartel.Tests
             Assert.AreEqual(60f / 2340f, _layout.SafeAreaFraction.yMin, 0.0001f);
             Assert.AreEqual(1f - 100f / 2340f, _layout.SafeAreaFraction.yMax, 0.0001f);
             Assert.AreEqual(DeviceLayout.PortraitReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsTrue(_renderer.OneOrbAtATime, "Opening an orb closes the others on a phone.");
             AssertTheGameIsShown(2);
             AssertEveryControlInsideTheSafeArea();
+        }
+
+        [UnityTest]
+        public IEnumerator AnOpenedPlayerOrb_KeepsItsDrawerInsideTheSafeArea_InBothLayouts()
+        {
+            yield return Open(5);
+            var wide = new Rect(0f, 0f, 2560f, 1600f - 48f);
+            yield return SimulateDevice(DevicePlatform.Mobile, 800f, 2560, 1600, wide);
+            _renderer.ToggleOrb(new PlayerId(1));
+            _renderer.ToggleOrb(new PlayerId(4));
+            AssertEveryControlInsideTheSafeArea();
+            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(1)));
+            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(4)));
+
+            yield return SimulateDevice(DevicePlatform.Web, 400f, 600, 1200, new Rect(0f, 0f, 600f, 1200f));
+            var open = Enumerable.Range(1, 4).Select(i => new PlayerId(i)).Where(_renderer.IsOrbOpen).ToArray();
+            Assert.LessOrEqual(open.Length, 1, "Portrait shows one drawer at a time, also after a switch from landscape.");
+            _renderer.ToggleOrb(new PlayerId(4));
+            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(4)));
+            AssertEveryControlInsideTheSafeArea();
+        }
+
+        private void AssertInsideTheSafeArea(RectTransform rect)
+        {
+            Assert.IsNotNull(rect);
+            var bounds = _layout.SafeArea.rect;
+            var r = LocalBounds(rect, _layout.SafeArea);
+            Assert.GreaterOrEqual(r.xMin, bounds.xMin - 1f, rect.name);
+            Assert.LessOrEqual(r.xMax, bounds.xMax + 1f, rect.name);
+            Assert.GreaterOrEqual(r.yMin, bounds.yMin - 1f, rect.name);
+            Assert.LessOrEqual(r.yMax, bounds.yMax + 1f, rect.name);
         }
 
         [UnityTest]
@@ -226,12 +259,124 @@ namespace StarCartel.Tests
             yield return null;
             var table = _renderer.TableOf(new PlayerId(0));
             var bounds = LocalBounds(table, _layout.SafeArea);
-            foreach (var card in table.GetComponentsInChildren<CardView>())
+            Assert.AreEqual(2, _renderer.RailNodes.Count);
+            foreach (var node in _renderer.RailNodes)
             {
-                var cardBounds = LocalBounds((RectTransform)card.transform, _layout.SafeArea);
-                Assert.GreaterOrEqual(cardBounds.xMin, bounds.xMin - 1f, card.name);
-                Assert.LessOrEqual(cardBounds.xMax, bounds.xMax + 1f, card.name);
+                var nodeBounds = LocalBounds(node, _layout.SafeArea);
+                Assert.GreaterOrEqual(nodeBounds.xMin, bounds.xMin - 1f, node.name);
+                Assert.LessOrEqual(nodeBounds.xMax, bounds.xMax + 1f, node.name);
             }
+        }
+
+        private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
+
+        /// <summary>A two-player game in which the viewer has placed five Planets of five Star Systems over two turns.</summary>
+        private static Scenario FivePlanetGroups()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            var ids = new[] { "planet.lyra", "planet.draco", "planet.orion", "planet.phoenix", "planet.cygnus" };
+            var seats = new[] { 0, 2, 4, 6, 8 };
+            for (var i = 0; i < ids.Length; i++) deck[seats[i]] = definitions.First(d => d.Id == ids[i]);
+            var viewer = new PlayerId(0);
+            var systems = new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Phoenix, StarSystemId.Cygnus };
+            System.Func<Game, Command> Place(int i) => g => new PlacePlanet(viewer,
+                g.ViewFor(viewer).Hand.First(c => c.Definition.Id == ids[i]).InstanceId, systems[i]);
+            return new Scenario("Five Planet Groups", "Five Planet Groups on the Orbit Rail.", 2, deck, new System.Func<Game, Command>[]
+            {
+                Place(0), Place(1), Place(2), g => new EndTurn(viewer), g => new EndTurn(new PlayerId(1)), Place(3), Place(4),
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator InPortrait_TheOrbitRailScrollsSideways_OnceItsNodesDoNotFit_WithTheWheelAndWithADrag()
+        {
+            GameLaunch.Setup = new GameSetup(FivePlanetGroups(), openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _layout = Object.FindFirstObjectByType<DeviceLayout>();
+            _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return SimulateDevice(DevicePlatform.Mobile, 360f, 1080, 2340, new Rect(0f, 0f, 1080f, 2340f));
+            Redraw();
+            yield return null;
+
+            Assert.AreEqual(5, _renderer.RailNodes.Count);
+            var scroll = _renderer.RailScroll;
+            Assert.IsTrue(scroll.horizontal, "The nodes do not fit, so the rail scrolls.");
+            Assert.IsFalse(scroll.vertical);
+            Assert.Greater(scroll.content.rect.width, scroll.viewport.rect.width);
+            scroll.horizontalNormalizedPosition = 0.5f;
+            var start = scroll.content.anchoredPosition.x;
+
+            var events = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { scrollDelta = new Vector2(0f, -1f) };
+            UnityEngine.EventSystems.ExecuteEvents.Execute(scroll.gameObject, events, UnityEngine.EventSystems.ExecuteEvents.scrollHandler);
+            yield return null;
+            var wheeled = scroll.content.anchoredPosition.x;
+            Assert.AreNotEqual(start, wheeled, "The mouse wheel scrolls the rail sideways.");
+
+            var drag = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                { button = UnityEngine.EventSystems.PointerEventData.InputButton.Left, position = new Vector2(500f, 500f), pressPosition = new Vector2(500f, 500f) };
+            UnityEngine.EventSystems.ExecuteEvents.Execute(scroll.gameObject, drag, UnityEngine.EventSystems.ExecuteEvents.initializePotentialDrag);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(scroll.gameObject, drag, UnityEngine.EventSystems.ExecuteEvents.beginDragHandler);
+            drag.position = new Vector2(380f, 500f);
+            drag.delta = new Vector2(-120f, 0f);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(scroll.gameObject, drag, UnityEngine.EventSystems.ExecuteEvents.dragHandler);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(scroll.gameObject, drag, UnityEngine.EventSystems.ExecuteEvents.endDragHandler);
+            Assert.AreNotEqual(wheeled, scroll.content.anchoredPosition.x, "A finger drag scrolls the rail.");
+
+            var scrolled = scroll.content.anchoredPosition.x;
+            Redraw();
+            yield return null;
+            Assert.AreEqual(scrolled, _renderer.RailScroll.content.anchoredPosition.x, 0.01f, "A redraw keeps the scroll.");
+        }
+
+        private RectTransform FreePart() => _renderer.GetComponentsInChildren<RectTransform>(true).Single(r => r.name == "Free part");
+
+        [UnityTest]
+        public IEnumerator InPortrait_WhenTheRailIsScrolledSoTheFreePartIsPartlyHidden_PickingUpACardScrollsItFullyIntoView()
+        {
+            GameLaunch.Setup = new GameSetup(FivePlanetGroups(), openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _layout = Object.FindFirstObjectByType<DeviceLayout>();
+            _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return SimulateDevice(DevicePlatform.Mobile, 360f, 1080, 2340, new Rect(0f, 0f, 1080f, 2340f));
+            Redraw();
+            yield return null;
+
+            var scroll = _renderer.RailScroll;
+            scroll.horizontalNormalizedPosition = 1f;
+            var end = scroll.content.anchoredPosition;
+            // Scrolled back a little, so only a sliver of the free cell shows at the right edge.
+            scroll.content.anchoredPosition = end + new Vector2(110f, 0f);
+            yield return null;
+            yield return null;
+            var free = FreePart();
+            Assert.Less(free.rect.width, DropLights.MinHitSize, "Only part of the free cell shows.");
+
+            _renderer.RevealRailFree();
+
+            free = FreePart();
+            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The free part is at least a fingertip wide.");
+            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The free part is at least a fingertip tall.");
+        }
+
+        [UnityTest]
+        public IEnumerator InLandscape_AFewNodesFitTheRail_WhichDoesNotScroll()
+        {
+            GameLaunch.Setup = new GameSetup(FivePlanetGroups(), openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _layout = Object.FindFirstObjectByType<DeviceLayout>();
+            _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return SimulateDevice(DevicePlatform.Desktop, 400f, 1920, 1080, new Rect(0f, 0f, 1920f, 1080f));
+
+            Assert.AreEqual(5, _renderer.RailNodes.Count);
+            Assert.IsFalse(_renderer.RailScroll.horizontal, "Five nodes fit the landscape rail.");
         }
 
         [UnityTest]
