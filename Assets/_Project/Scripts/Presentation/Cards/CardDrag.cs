@@ -79,6 +79,7 @@ namespace StarCartel.Presentation
         public void OnBeginDrag(PointerEventData eventData)
         {
             var pointer = GetComponent<CardPointer>();
+            if (pointer != null && pointer.ConsumesPress) return;
             if (pointer != null) pointer.CancelPress();
             // One landing slot per hand: another finger must not take over its preview.
             foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())

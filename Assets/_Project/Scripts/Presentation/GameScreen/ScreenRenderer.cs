@@ -290,7 +290,7 @@ namespace StarCartel.Presentation
             _playControls.Clear();
             _shieldsWindowBar = null;
             // A card enlarged for the last player must not stay on screen for the next.
-            if (screen.ShowsHandoffScreen) zoom.Close();
+            if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) zoom.CloseImmediately();
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);

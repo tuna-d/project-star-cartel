@@ -53,6 +53,7 @@ namespace StarCartel.Presentation
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            if (GetComponent<CardPointer>()?.ConsumesPress == true) return;
             _dragging = true;
             Rest();
         }

@@ -1,4 +1,5 @@
 using System;
+using PrimeTween;
 using StarCartel.GameCore;
 using TMPro;
 using UnityEngine;
@@ -6,12 +7,7 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>
-    /// Shows a card enlarged, with its full rule text and Tax tables: the card the player clicked to look at, in the
-    /// middle of the screen over a dimmed backdrop until they click or tap it, and the zoomed card the
-    /// <see cref="ScreenRenderer"/> draws beside the selected card's play menu. Lies over the whole canvas; only the
-    /// backdrop and the HOW IT WORKS button catch the pointer. Built by Star Cartel → Build Game Scene.
-    /// </summary>
+    /// <summary>A public card lifts from its drawing into a dimmed zoom and returns on dismissal.</summary>
     public sealed class CardZoom : MonoBehaviour
     {
         [SerializeField] private CardView zoomedCardPrefab;
@@ -21,40 +17,40 @@ namespace StarCartel.Presentation
 
         private const float ButtonGap = 8f;
         private const float ButtonHeight = 44f;
-
-        /// <summary>How far the HOW IT WORKS button reaches below a zoomed card, at the card's own scale.</summary>
+        private const float LiftDuration = 0.24f;
+        private const float ReturnDuration = 0.18f;
         public const float ButtonSpace = ButtonGap + ButtonHeight;
 
-        /// <summary>
-        /// The player wants the How to Play page explaining an enlarged card; the flag says whether it was the card beside
-        /// the selected card's play menu rather than the one in the middle of the screen.
-        /// </summary>
         public event Action<CardDefinition, bool> HowItWorksChosen;
 
         private Image _backdrop;
         private CardView _zoomed;
+        private RectTransform _source;
+        private CanvasGroup _sourceGroup;
+        private bool _hasOrigin;
+        private Button _explanationButton;
+        private Image _shine;
+        private float _sourceAlpha;
+        private Vector3 _originPosition;
+        private Vector3 _originScale;
+        private Quaternion _originRotation;
+        private Sequence _motion;
+        private bool _open;
 
-        /// <summary>Whether a card is shown enlarged in the middle of the screen.</summary>
-        public bool IsOpen => _backdrop != null && _backdrop.gameObject.activeSelf;
-
-        /// <summary>The size of a zoomed card.</summary>
+        public bool IsOpen => _open;
         public Vector2 CardSize => ((RectTransform)zoomedCardPrefab.transform).sizeDelta;
 
-        /// <summary>
-        /// Shows <paramref name="card"/> enlarged in the middle of the screen, lying as it does, e.g. as a captured Rogue
-        /// Planet.
-        /// </summary>
-        public void Open(CardView card) => Open(card.Definition, card.Placement);
+        public void Open(CardView card) => Open(card.Definition, card.Placement, (RectTransform)card.transform);
+        public void Open(CardDefinition definition, CardPlacement placement) => Open(definition, placement, null);
 
-        /// <summary>Shows <paramref name="definition"/> enlarged in the middle of the screen, lying at <paramref name="placement"/>.</summary>
-        public void Open(CardDefinition definition, CardPlacement placement)
+        /// <summary>The source can be a full card or a miniature; its displayed bounds determine the lift and return.</summary>
+        public void Open(CardDefinition definition, CardPlacement placement, RectTransform source)
         {
+            CloseImmediately();
             if (_backdrop == null)
             {
                 _backdrop = Ui.Panel("Backdrop", transform, CardPalette.WithAlpha(CardPalette.Background, 0.7f));
                 Ui.Stretch(_backdrop.rectTransform);
-                _backdrop.raycastTarget = true;
-                // The zoomed card catches no clicks, so a click on it closes it too.
                 var close = _backdrop.gameObject.AddComponent<Button>();
                 close.targetGraphic = _backdrop;
                 close.transition = Selectable.Transition.None;
@@ -62,24 +58,101 @@ namespace StarCartel.Presentation
                 _zoomed = Create(_backdrop.transform, definition, placement);
             }
 
+            _open = true;
             _backdrop.gameObject.SetActive(true);
+            _backdrop.raycastTarget = true;
             _backdrop.transform.SetAsLastSibling();
             _zoomed.Show(definition, Visual(definition), placement);
             var rect = (RectTransform)_zoomed.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = Vector2.zero;
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.identity;
+
+            // The explanation remains available at its destination while the card itself is in flight.
+            var button = _zoomed.transform.Find("How it works") as RectTransform;
+            if (button != null)
+            {
+                button.SetParent(_backdrop.transform, false);
+                button.anchorMin = button.anchorMax = button.pivot = new Vector2(0.5f, 0.5f);
+                button.sizeDelta = new Vector2(220f, ButtonHeight);
+                button.anchoredPosition = new Vector2(CardSize.x / 2f - 110f, -CardSize.y / 2f - ButtonGap - ButtonHeight / 2f);
+            }
+
+            if (_explanationButton == null) _explanationButton = _backdrop.transform.Find("How it works").GetComponent<Button>();
+            _explanationButton.gameObject.SetActive(true);
+            _backdrop.color = CardPalette.WithAlpha(CardPalette.Background, 0.7f);
+            _source = source;
+            _hasOrigin = source != null;
+            if (source == null) return;
+            CaptureOrigin(source);
+            _sourceGroup = source.GetComponent<CanvasGroup>();
+            if (_sourceGroup == null) _sourceGroup = source.gameObject.AddComponent<CanvasGroup>();
+            _sourceAlpha = _sourceGroup.alpha;
+            _sourceGroup.alpha = 0f;
+            rect.localPosition = _originPosition;
+            rect.localScale = _originScale;
+            var reduced = GetComponentInParent<ScreenRenderer>()?.ReduceMotion ?? GameLaunch.Settings.ReduceMotion;
+            rect.localRotation = reduced ? _originRotation : _originRotation * Quaternion.Euler(0f, 0f, -5f);
+            if (_shine == null)
+            {
+                _shine = Ui.Panel("Zoom shine", _zoomed.transform, Color.white);
+                Ui.Stretch(_shine.rectTransform);
+            }
+            _shine.gameObject.SetActive(!reduced);
+            _motion = Sequence.Create(useUnscaledTime: true)
+                .Group(Tween.LocalPosition(rect, _originPosition, Vector3.zero, LiftDuration, Ease.OutCubic, useUnscaledTime: true))
+                .Group(Tween.Scale(rect, _originScale, Vector3.one, LiftDuration, reduced ? Ease.OutCubic : Ease.OutBack, useUnscaledTime: true))
+                .Group(Tween.LocalRotation(rect, rect.localRotation, Quaternion.identity, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
+            if (!reduced) _motion.Group(Tween.Alpha(_shine, 0.16f, 0f, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
         }
 
-        /// <summary>Closes the card shown enlarged in the middle of the screen, if any.</summary>
+        private void CaptureOrigin(RectTransform source)
+        {
+            var parent = _backdrop.rectTransform;
+            _originPosition = parent.InverseTransformPoint(source.TransformPoint(source.rect.center));
+            var relative = new Vector3(source.lossyScale.x / parent.lossyScale.x, source.lossyScale.y / parent.lossyScale.y, 1f);
+            _originScale = Vector3.Scale(relative, new Vector3(source.rect.width / CardSize.x, source.rect.height / CardSize.y, 1f));
+            _originRotation = Quaternion.Inverse(parent.rotation) * source.rotation;
+        }
+
+        /// <summary>Dismisses input immediately while the card's picture returns to its source.</summary>
         public void Close()
         {
+            if (!_open) return;
+            _open = false;
+            _motion.Stop();
+            _backdrop.raycastTarget = false;
+            if (_explanationButton != null) _explanationButton.gameObject.SetActive(false);
+            if (!_hasOrigin) { CloseImmediately(); return; }
+            if (_source != null && _source.gameObject.activeInHierarchy) CaptureOrigin(_source);
+            var rect = (RectTransform)_zoomed.transform;
+            _motion = Sequence.Create(useUnscaledTime: true)
+                .Group(Tween.LocalPosition(rect, rect.localPosition, _originPosition, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
+                .Group(Tween.Scale(rect, rect.localScale, _originScale, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
+                .Group(Tween.LocalRotation(rect, rect.localRotation, _originRotation, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
+                .ChainCallback(CloseImmediately);
+        }
+
+        /// <summary>Privacy covers and scene teardown discard the picture and restore any source at once.</summary>
+        public void CloseImmediately()
+        {
+            _motion.Stop();
+            _open = false;
+            if (_sourceGroup != null)
+            {
+                _sourceGroup.alpha = _sourceAlpha;
+
+            }
+            _hasOrigin = false;
+            _sourceGroup = null;
+            _source = null;
             if (_backdrop != null) _backdrop.gameObject.SetActive(false);
         }
 
-        /// <summary>
-        /// A zoomed card showing <paramref name="definition"/> lying at <paramref name="placement"/> under
-        /// <paramref name="parent"/>, with a HOW IT WORKS button at its bottom right. The card itself catches no clicks.
-        /// </summary>
+        private void OnDisable() => CloseImmediately();
+
+        /// <summary>A full card with its How to Play link; also used beside a play menu.</summary>
         public CardView Create(Transform parent, CardDefinition definition, CardPlacement placement = default)
         {
             var card = Instantiate(zoomedCardPrefab, parent, false);
@@ -92,13 +165,11 @@ namespace StarCartel.Presentation
                 {
                     var shown = card.Definition;
                     var besidePlayMenu = card != _zoomed;
-                    Close();
+                    CloseImmediately();
                     HowItWorksChosen?.Invoke(shown, besidePlayMenu);
                 }, size: Tokens.Type.Caption);
             button.name = "How it works";
-            // Only this button catches clicks; the enlarged card remains a picture.
-            var buttonGroup = button.gameObject.AddComponent<CanvasGroup>();
-            buttonGroup.ignoreParentGroups = true;
+            button.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             var size = ((RectTransform)card.transform).sizeDelta;
             Ui.Place((RectTransform)button.transform, size.x - 220f, size.y + ButtonGap, 220f, ButtonHeight);
             return card;
