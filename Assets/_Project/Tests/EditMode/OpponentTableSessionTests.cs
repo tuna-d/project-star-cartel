@@ -204,6 +204,51 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void AnOpponentTable_ListsTheCardsOfTheirVault_FromTheHighestCashValue_SoAnOrbCanOpenThem()
+        {
+            var game = GameWhere(new CardDefinition[0], new[] { Money1, Money5, Money3 });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            Play(game, P1, Money1);
+            Play(game, P1, Money5);
+            Play(game, P1, Money3);
+            GameAssert.Accepted(game, new EndTurn(P1));
+
+            var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
+
+            CollectionAssert.AreEqual(new[] { 5, 3, 1 }, table.VaultCards.Select(c => c.Definition.CashValue));
+            Assert.AreEqual(9, table.VaultTotal);
+        }
+
+        [Test]
+        public void AnOpponentWithNoVaultCards_HasAnEmptyVaultList()
+        {
+            var game = GameWhere(new CardDefinition[0], new CardDefinition[0]);
+
+            var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
+
+            Assert.IsEmpty(table.VaultCards);
+            Assert.AreEqual(0, table.VaultTotal);
+        }
+
+        [Test]
+        public void OnlyTheOpponentWhoseTurnItIs_IsActive_SoOnlyTheirOrbPulses()
+        {
+            var game = GameWhere(new CardDefinition[0], new CardDefinition[0], new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var session = HotSeatSession.Start(game, seats: new[] { Human, AI, AI });
+
+            CollectionAssert.AreEqual(new[] { true, false }, session.Screen.Opponents.Select(o => o.IsActive));
+        }
+
+        [Test]
+        public void WhenTheViewerHasTheTurn_NoOpponentIsActive()
+        {
+            var session = HotSeatSession.Start(GameWhere(new CardDefinition[0], new CardDefinition[0], new CardDefinition[0]), openHands: true);
+
+            Assert.IsTrue(session.Screen.Opponents.All(o => !o.IsActive));
+        }
+
+        [Test]
         public void WhileTheHandoffScreenHidesTheGame_NoOpponentTableIsShown()
         {
             var session = HotSeatSession.Start(3, 7UL);

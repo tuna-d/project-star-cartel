@@ -1272,6 +1272,7 @@ namespace StarCartel.Interaction
                     view.UnassignedRoguePlanets[player],
                     view.OpponentHandSizes[player],
                     view.VaultValue(player),
+                    view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
                     player == view.NextPlayer))

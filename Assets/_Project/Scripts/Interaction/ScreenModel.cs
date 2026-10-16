@@ -379,8 +379,11 @@ namespace StarCartel.Interaction
 
         public int HandSize { get; }
 
-        /// <summary>The Crystals in their Vault; its cards stay behind the total.</summary>
+        /// <summary>The Crystals in their Vault.</summary>
         public int VaultTotal { get; }
+
+        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Player Orb.</summary>
+        public IReadOnlyList<Card> VaultCards { get; }
 
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
         public int CompleteSystems { get; }
@@ -391,9 +394,13 @@ namespace StarCartel.Interaction
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
+        /// <summary>Whether it is their turn, so their Player Orb pulses.</summary>
+        public bool IsActive => PlaysLeft != null;
+
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, int completeSystems, int? playsLeft, bool isNext)
+            int handSize, int vaultTotal, IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
         {
+            VaultCards = vaultCards;
             Player = player;
             Groups = groups;
             UnassignedRoguePlanets = unassignedRoguePlanets;
