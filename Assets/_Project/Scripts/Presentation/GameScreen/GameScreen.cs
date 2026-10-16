@@ -177,9 +177,12 @@ namespace StarCartel.Presentation
             }
             if (!_pointerPresses.TryGetValue(context.control, out var pressed)) return;
             _pointerPresses.Remove(context.control);
-            if (eventPlayer.IsPlaying || pauseScreen.IsPaused || EventSystem.current == null) return;
+            if (pauseScreen.IsPaused || EventSystem.current == null) return;
             var threshold = EventSystem.current.pixelDragThreshold;
             if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
+            // The Vault and the Move Log only show cards and entries, so a touch elsewhere closes them even while events play.
+            screenRenderer.CloseBubblesOutside(position);
+            if (eventPlayer.IsPlaying) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
             screenRenderer.CloseRailPopoverOutside(position);

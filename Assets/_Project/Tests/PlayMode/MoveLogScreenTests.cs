@@ -68,6 +68,43 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ADragReleasedElsewhere_KeepsTheLogOpen()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return Click("LOG");
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsTrue(log.IsOpen);
+            Set(_mouse.position, new Vector2(Screen.width / 2f, Screen.height / 2f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Set(_mouse.position, new Vector2(Screen.width / 2f + 120f, Screen.height / 2f - 80f));
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.IsTrue(log.IsOpen, "Dropping a dragged card is not a touch elsewhere.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARebuiltHistory_ShowsNoToast()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return new WaitForSeconds(2.2f);
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry." });
+            yield return null;
+            Assert.IsFalse(Shows("Another viewer's last entry."), "Switching viewers brings no new entry.");
+            log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry.", "A new entry." });
+            yield return null;
+            Assert.IsTrue(Shows("A new entry."));
+        }
+
+        [UnityTest]
         public IEnumerator OpenLog_StaysInsideTheSafeArea_AndBelowDecisionOverlaysAfterResize()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);

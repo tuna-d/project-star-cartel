@@ -28,7 +28,6 @@ namespace StarCartel.Presentation
         private const float CardWidth = 200f;
         private const float CardHeight = 280f;
         private const float TableCardScale = 0.5f;
-        private const float DiscardCardScale = 0.8f;
 
         /// <summary>The width of the outline on a card an AI Player played, as it shows: that of a selected Table card.</summary>
         private const float PlayedOutlineWidth = 8f * TableCardScale;
@@ -146,7 +145,6 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform opponentsArea;
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
-        [SerializeField] private Sprite vaultBubbleSprite;
         private VaultBubble _vaultBubble;
         [SerializeField] private RectTransform handArea;
 
@@ -157,6 +155,10 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform discardPileArea;
         [SerializeField] private TMP_Text drawPileText;
+        [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
+        [SerializeField] private Sprite portalSprite;
+        [SerializeField] private Sprite moonSprite;
+        [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -332,6 +334,13 @@ namespace StarCartel.Presentation
                 1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
         }
 
+        /// <summary>Closes the open Vault and Move Log when a click or tap lands outside them; a drag's release does not.</summary>
+        public void CloseBubblesOutside(Vector2 position)
+        {
+            if (_vaultBubble != null) _vaultBubble.CloseOutside(position);
+            moveLogView.CloseOutside(position);
+        }
+
         /// <summary>
         /// Cancels a selected card on a click outside its menu, current play controls or target players. A play choosing
         /// its target cards is never cancelled this way, only by Cancel or Esc: a click on a target card picks it,
@@ -340,7 +349,6 @@ namespace StarCartel.Presentation
         /// </summary>
         public void CancelSelectionOutside(Vector2 position)
         {
-            _vaultBubble?.CloseOutside(position);
             if (_screen == null || _screen.InputLocked || _screen.SelectedCard == null || !_screen.CanCancel
                 || ChoosingCards(_screen) || zoom.IsOpen || EventSystem.current == null) return;
             _pointerHits.Clear();
@@ -864,10 +872,10 @@ namespace StarCartel.Presentation
             Ui.Clear(drawPileArea);
             Ui.Clear(discardPileArea);
             drawPileText.text = $"DRAW  {view.DrawPileSize}";
-            var portal = HorizonArt.Image("Portal", drawPileArea, "portal");
+            var portal = Art("Portal", drawPileArea, portalSprite, Color.white);
             Ui.Stretch(portal.rectTransform);
             portal.gameObject.AddComponent<PortalMotion>();
-            var moon = HorizonArt.Image("Moon", discardPileArea, "moon");
+            var moon = Art("Moon", discardPileArea, moonSprite, Color.white);
             Ui.Stretch(moon.rectTransform);
             Clickable(moon, () => DiscardPileInspected?.Invoke());
             var count = _style.Body("Discard count", moon.transform,
@@ -875,14 +883,6 @@ namespace StarCartel.Presentation
                 Tokens.Type.Label, TextAlignmentOptions.Center);
             Ui.Stretch(count.rectTransform);
         }
-        /// <summary>A pile's slot filling <paramref name="area"/>, seen when the pile is empty.</summary>
-        private Image EmptySlot(RectTransform area)
-        {
-            var slot = _style.Panel("Empty slot", area, raised: true);
-            Ui.Stretch(slot.rectTransform);
-            return slot;
-        }
-
         /// <summary>Reads the already visible public discard cards without rebuilding the hand or changing game input.</summary>
         public void PreviewDiscardPile()
         {
@@ -1816,16 +1816,6 @@ namespace StarCartel.Presentation
             var label = _style.SectionLabel("Label", area, text);
             Ui.Place(label.rectTransform, 4f, 0f, area.rect.width - 8f, height);
             return label;
-        }
-
-        /// <summary>
-        /// The surface panel behind the viewer's own area, under its label row as the Vault has it, reaching a little past
-        /// the area so the cards at its edges do not touch the panel's edge.
-        /// </summary>
-        private void AreaBackground(RectTransform area)
-        {
-            var panel = _style.Panel("Background", area);
-            Ui.Stretch(panel.rectTransform, -Tokens.Space.S, 28f, -Tokens.Space.S, -Tokens.Space.Xs);
         }
 
         private static void Clickable(Image image, Action clicked)

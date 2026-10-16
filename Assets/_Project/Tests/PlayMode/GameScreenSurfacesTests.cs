@@ -25,9 +25,10 @@ namespace StarCartel.Tests
             yield return Open();
             var table = Object.FindObjectsByType<TableSurface>(FindObjectsSortMode.None).Single();
             var space = table.transform.Find("Space").GetComponent<Image>();
-            Assert.AreSame(Surfaces.Table, space.sprite);
-            Assert.AreSame(Surfaces.Stars, table.transform.Find("Stars near").GetComponent<RawImage>().texture);
-            Assert.AreSame(Surfaces.Stars, table.transform.Find("Stars far").GetComponent<RawImage>().texture);
+            // The placeholders from docs/art-list.md, which final art replaces at the same path.
+            Assert.AreEqual("space-background", space.sprite.texture.name);
+            Assert.AreEqual("stars", table.transform.Find("Stars near").GetComponent<RawImage>().texture.name);
+            Assert.AreEqual("stars", table.transform.Find("Stars far").GetComponent<RawImage>().texture.name);
         }
 
         [UnityTest]
@@ -75,7 +76,7 @@ namespace StarCartel.Tests
             bubble.GetComponentInChildren<Button>().onClick.Invoke();
             Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching the crystal again closes the drawer.");
             bubble.SetOpen(true);
-            renderer.CancelSelectionOutside(new Vector2(-100f, -100f));
+            renderer.CloseBubblesOutside(new Vector2(-100f, -100f));
             Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching elsewhere closes the drawer.");
         }
 

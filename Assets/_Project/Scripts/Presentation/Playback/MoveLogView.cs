@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -64,7 +63,7 @@ namespace StarCartel.Presentation
                 _opening = Tween.Scale(drawer, Vector3.one * 0.92f, Vector3.one, FadeDuration);
         }
 
-        /// <summary>Dismisses the drawer when the player touches another part of the game screen.</summary>
+        /// <summary>Dismisses the drawer when the player clicks or taps another part of the game screen (GameScreen leaves out drags).</summary>
         public void CloseOutside(Vector2 position)
         {
             if (!IsOpen || RectTransformUtility.RectangleContainsScreenPoint(drawer, position) ||
@@ -75,8 +74,6 @@ namespace StarCartel.Presentation
         private void Update()
         {
             PositionPopovers();
-            if (Pointer.current != null && Pointer.current.press.wasReleasedThisFrame)
-                CloseOutside(Pointer.current.position.ReadValue());
             if (_toastLeft <= 0f) return;
             _toastLeft -= Time.deltaTime;
             if (_toastLeft <= 0f) toast.gameObject.SetActive(false);
@@ -120,6 +117,8 @@ namespace StarCartel.Presentation
             if (prefix && entries.Count == _entries.Count) return;
             _fade.Stop();
             var follow = AtBottom;
+            // A rebuilt history (another viewer's in hot-seat) brings no new entry, so it shows no toast.
+            var arrived = prefix;
             if (!prefix)
             {
                 Ui.Clear(scroll.content);
@@ -139,7 +138,7 @@ namespace StarCartel.Presentation
                 toast.gameObject.SetActive(false);
                 _toastLeft = 0f;
             }
-            else NotifyNewest();
+            else if (arrived) NotifyNewest();
         }
 
         /// <summary>Adds the next played event, fading it in and following it if the viewer is at the bottom.</summary>

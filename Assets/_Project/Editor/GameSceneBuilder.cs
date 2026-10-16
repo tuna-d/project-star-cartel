@@ -39,7 +39,12 @@ namespace StarCartel.EditorTools
 
             var style = new UiStyle(heading, body, bold, rounded);
             var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
-            space.gameObject.AddComponent<PlanetHorizon>();
+            PlaceholderArt.EnsureAll();
+            var horizon = new SerializedObject(space.gameObject.AddComponent<PlanetHorizon>());
+            horizon.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
+            horizon.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
+            horizon.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
+            horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
             var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
@@ -74,7 +79,8 @@ namespace StarCartel.EditorTools
             Ui.Place(progress, 72f, 96f, 156f, 34f);
             for (var i = 0; i < 3; i++)
             {
-                var star = HorizonArt.Image("Star", progress, "complete-system-star");
+                // The HUD stars share the Orbit Rail's Complete System star.
+                var star = Art("Star", progress, PlaceholderArt.NodeStar);
                 Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
             }
             var endTurn = EndTurnButton(style, safe);
@@ -118,12 +124,14 @@ namespace StarCartel.EditorTools
             r.FindProperty("bodyFont").objectReferenceValue = body;
             r.FindProperty("boldFont").objectReferenceValue = bold;
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
-            PlaceholderArt.EnsureAll();
             r.FindProperty("orbitRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.OrbitRing);
             r.FindProperty("planetDotSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetDot);
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
             r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
+            r.FindProperty("portalSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Portal);
+            r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
+            r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("opponentsArea").objectReferenceValue = opponents;
             r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
@@ -217,8 +225,7 @@ namespace StarCartel.EditorTools
             var bubble = Ui.Button("Signal bubble", area, bold, Tokens.Type.Caption, "LOG",
                 Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
             Ui.Stretch((RectTransform)bubble.transform);
-            var signal = Ui.Panel("Signal", bubble.transform, Color.white,
-                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/GameScreen/MoveLogSignal.png"));
+            var signal = Art("Signal", bubble.transform, PlaceholderArt.MoveLogSignal);
             Ui.Place(signal.rectTransform, 12f, 2f, 40f, 40f);
             Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
             var background = style.Panel("Drawer", area, catchesClicks: true);
@@ -270,13 +277,21 @@ namespace StarCartel.EditorTools
             var button = Ui.Button("EndTurn", parent, style.HeadingFont, Tokens.Type.Caption, "END TURN",
                 Color.white, Tokens.Colors.Text, null, null);
             ((Image)button.targetGraphic).type = Image.Type.Simple;
-            var ring = HorizonArt.Image("Warp ring", button.transform, "warp-ring");
+            var ring = Art("Warp ring", button.transform, PlaceholderArt.WarpRing);
             Ui.Stretch(ring.rectTransform);
             ring.transform.SetAsFirstSibling();
             ((Image)button.targetGraphic).color = Color.clear;
             button.targetGraphic = ring;
             button.name = "EndTurn";
             return button;
+        }
+
+        /// <summary>An untinted placeholder image from Art/Placeholders (see docs/art-list.md).</summary>
+        private static Image Art(string name, Transform parent, string path)
+        {
+            var image = Ui.Panel(name, parent, Color.white, PlaceholderArt.Load(path));
+            image.type = Image.Type.Simple;
+            return image;
         }
 
         /// <summary>A square icon button with the pause sign, two bars, for the middle panel.</summary>

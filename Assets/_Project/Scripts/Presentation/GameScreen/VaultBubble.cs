@@ -1,7 +1,5 @@
 using PrimeTween;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -15,8 +13,6 @@ namespace StarCartel.Presentation
         private int _viewer = -1;
         private bool _payment;
         private bool _reduceMotion;
-        private Vector2? _pressedAt;
-        private bool _pointerDragged;
         public bool IsOpen { get; private set; }
 
         public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool payment, bool reduceMotion)
@@ -29,7 +25,7 @@ namespace StarCartel.Presentation
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
             var button = Ui.Button("Vault crystal", transform, style.BodyFont, Tokens.Type.Label, "",
-                CardPalette.Crystal, Tokens.Colors.Text, crystal != null ? crystal : Resources.Load<Sprite>("GameScreen/VaultCrystal") ?? VaultCrystal.Placeholder, Toggle);
+                CardPalette.Crystal, Tokens.Colors.Text, crystal, Toggle);
             button.image.type = Image.Type.Simple;
             Ui.Stretch((RectTransform)button.transform);
             var panel = style.Panel("Vault cards", transform, catchesClicks: true);
@@ -82,6 +78,7 @@ namespace StarCartel.Presentation
             if (!open) _motion.ChainCallback(() => { if (_drawer != null) _drawer.gameObject.SetActive(false); });
         }
 
+        /// <summary>Closes the drawer for a click or tap outside the bubble and the drawer (GameScreen leaves out drags).</summary>
         public void CloseOutside(Vector2 position)
         {
             if (!IsOpen || _drawer == null) return;
@@ -90,28 +87,6 @@ namespace StarCartel.Presentation
             SetOpen(false);
         }
 
-        private void Update()
-        {
-            var pointer = Pointer.current;
-            if (pointer == null) return;
-            var position = pointer.position.ReadValue();
-            if (pointer.press.wasPressedThisFrame)
-            {
-                _pressedAt = position;
-                _pointerDragged = false;
-            }
-            if (!_pressedAt.HasValue) return;
-            var threshold = EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 5;
-            _pointerDragged |= (position - _pressedAt.Value).sqrMagnitude >= threshold * threshold;
-            if (!pointer.press.wasReleasedThisFrame) return;
-            _pressedAt = null;
-            if (!_pointerDragged) CloseOutside(position);
-        }
-
-        private void OnDisable()
-        {
-            _motion.Stop();
-            _pressedAt = null;
-        }
+        private void OnDisable() => _motion.Stop();
     }
 }

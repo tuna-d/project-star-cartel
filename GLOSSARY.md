@@ -225,7 +225,7 @@ The sphere in the sky of the game screen that stands for one opponent: their nam
 _Avoid_: Opponent panel, avatar, portrait
 
 **Move Log**:
-The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
+The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small bubble that briefly shows each newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
 **How to Play**:
