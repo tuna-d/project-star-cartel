@@ -104,7 +104,6 @@ namespace StarCartel.Tests
                 images.First(i => i.name == "Middle"),
                 images.First(i => i.name == "Background" && i.transform.parent.name == "Vault"),
                 images.First(i => i.name == "Background" && i.transform.parent.name == "Move log"),
-                images.First(i => i.transform.parent.name == "Opponents"),
             };
             foreach (var panel in panels)
             {

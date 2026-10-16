@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -110,6 +111,8 @@ namespace StarCartel.Tests
                     && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
             yield return ExplainPlanet((RectTransform)table.transform);
 
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleOrb(new PlayerId(1));
+            yield return null;
             var opponent = Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(pointer => pointer.isActiveAndEnabled && pointer.GetComponent<CardView>() == null
                     && pointer.name.StartsWith("planet.lyra#"));

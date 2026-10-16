@@ -127,7 +127,6 @@ namespace StarCartel.Presentation
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
-            screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
             screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
             screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
             screenRenderer.PlayAgainChosen += PlayAgain;
@@ -413,6 +412,7 @@ namespace StarCartel.Presentation
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
+            screenRenderer.OneOrbAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
