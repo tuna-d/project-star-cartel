@@ -141,6 +141,12 @@ namespace StarCartel.Presentation
             if (table.IsActive) _activeOrbs.Add(player);
             var sphereX = (width - SphereSize) / 2f;
             if (table.IsActive) ShowOrbPulse(player, body.transform, sphereX, width);
+            var lit = Ui.Panel("Lit", body.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, OrbLitAlpha));
+            lit.sprite = Or(playerOrbSprite, roundedSprite);
+            lit.raycastTarget = false;
+            lit.enabled = false;
+            var litSize = SphereSize * OrbGlowShare;
+            Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
             var sphere = Ui.Panel("Sphere", body.transform, sphereColour);
             sphere.sprite = Or(playerOrbSprite, roundedSprite);
             Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
@@ -150,6 +156,7 @@ namespace StarCartel.Presentation
             var systems = Ui.Text("Systems", sphere.transform, boldFont, 17f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
             Ui.Place(systems.rectTransform, 0f, 44f, SphereSize, 22f);
+            RememberOrbCounter(player, lit, systems, table.CompleteSystems);
 
             if (screen.SelectablePlayers.Contains(player))
             {
@@ -219,13 +226,14 @@ namespace StarCartel.Presentation
             var viewportHeight = Mathf.Min(OrbMiniHeight, height - OrbMiniTop);
             var content = HorizontalScroll(orb, "Orbits", 0f, OrbMiniTop, width, viewportHeight, contentWidth);
             var start = (content.rect.width - contentWidth) / 2f;
+            var groups = table.Groups.Select(t => t.Group).ToList();
             for (var g = 0; g < table.Groups.Count; g++)
-                ShowOrbit(table.Player, table.Groups[g], content, start + g * (OrbMiniWidth + OrbMiniGap));
+                ShowOrbit(table.Player, table.Groups[g], TableGroup.IndexInSystem(groups, g), content, start + g * (OrbMiniWidth + OrbMiniGap));
             if (table.UnassignedRoguePlanets.Count > 0)
-                ShowUnassignedOrbit(table.UnassignedRoguePlanets.Count, content, start + table.Groups.Count * (OrbMiniWidth + OrbMiniGap));
+                ShowUnassignedOrbit(table.Player, table.UnassignedRoguePlanets.Count, content, start + table.Groups.Count * (OrbMiniWidth + OrbMiniGap));
         }
 
-        private void ShowOrbit(PlayerId owner, TableGroup entry, Transform parent, float x)
+        private void ShowOrbit(PlayerId owner, TableGroup entry, int zone, Transform parent, float x)
         {
             var group = entry.Group;
             var system = StarSystems.Get(group.System);
@@ -234,6 +242,7 @@ namespace StarCartel.Presentation
             var root = Ui.Rect(system.Name, parent);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             RememberGroupArea(owner, group, root);
+            RememberPlanetGroup(owner, group.System, zone, root);
 
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             if (group.IsComplete)
@@ -260,12 +269,14 @@ namespace StarCartel.Presentation
             }
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             OrbText("Held", root, $"{entry.PlanetCount}/{entry.SystemSize}{addOns}", group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text, 46f);
-            OrbText("Tax", root, Crystals.Format(entry.Tax), group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, 64f);
+            var taxLabel = OrbText("Tax", root, Crystals.Format(entry.Tax), group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, 64f);
+            RememberTaxLabel(owner, group.System, zone, taxLabel, taxLabel.text);
         }
 
-        private void ShowUnassignedOrbit(int count, Transform parent, float x)
+        private void ShowUnassignedOrbit(PlayerId owner, int count, Transform parent, float x)
         {
             var root = Ui.Rect("Unassigned", parent);
+            RememberPlanetGroup(owner, null, 0, root);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             var ring = Art("Orbit", root, orbitRingSprite, Tokens.Colors.TextMuted);

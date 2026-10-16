@@ -312,6 +312,7 @@ namespace StarCartel.Presentation
                 var tax = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Caption + 2f, complete ? Tokens.Colors.Accent : Tokens.Colors.Text,
                     TextAlignmentOptions.Center, Crystals.Format(node.Tax));
                 Ui.Stretch(tax.rectTransform);
+                RememberTaxLabel(screen.Viewer, system.Value, node.ZoneIndex, tax, tax.text);
             }
 
             // What touching it does: choose its Star System while one is asked for, else open its popover.
@@ -334,10 +335,15 @@ namespace StarCartel.Presentation
             }
 
             // The Drop Zones of the node, for dragging a card onto it.
-            if (unassigned) _unassignedDropArea = rect;
+            if (unassigned)
+            {
+                _unassignedDropArea = rect;
+                RememberPlanetGroup(screen.Viewer, null, 0, rect);
+            }
             else
             {
                 RememberGroupArea(screen.Viewer, node.Group, rect);
+                RememberPlanetGroup(screen.Viewer, system.Value, node.ZoneIndex, rect);
                 _groupDropAreas[DropZone.OfPlanetGroup(system.Value, node.ZoneIndex)] = rect;
             }
             return rect;
