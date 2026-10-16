@@ -49,26 +49,35 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator VaultHeading_IsFullyVisibleAboveTheStack_IncludingAnEmptyVault()
+        public IEnumerator VaultBubble_ShowsItsTotal_AndOpensItsCardsOnlyWhenTouched()
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var viewer = new PlayerId(0);
-            foreach (var game in new[] { Game.Create(2, 7UL), Scenarios.Find(Scenarios.TablesInPlay).CreateGame() })
-            {
-                renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
-                yield return null;
-                var vault = renderer.VaultOf(viewer);
-                var label = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
-                label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextTruncated, $"The full Vault total fits: {label.text}; preferred height {label.preferredHeight}, actual {label.rectTransform.rect.height}.");
-                Assert.IsTrue(label.textInfo.characterInfo.Take(label.textInfo.characterCount).Any(c => c.isVisible && c.character == 'V'), "VAULT renders glyphs.");
-                Assert.IsTrue(label.text.Contains(Crystals.Format(game.ViewFor(viewer).VaultValue(viewer))));
-                Assert.IsTrue(label.text.Contains("<color=#F2C14E>"), "The total is Crystal gold.");
-                foreach (var card in vault.GetComponentsInChildren<CardView>())
-                    Assert.GreaterOrEqual(label.rectTransform.anchoredPosition.y - label.rectTransform.rect.height,
-                        ((RectTransform)card.transform).anchoredPosition.y, "The heading ends above every card.");
-            }
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            renderer.ReduceMotion = true;
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var vault = renderer.VaultOf(session.Screen.Viewer);
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "The closed bubble takes no card space.");
+            var bubble = vault.GetComponent<VaultBubble>();
+            Assert.IsNotNull(bubble);
+            var label = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
+            label.ForceMeshUpdate();
+            Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
+            Assert.That(label.text, Does.Contain(Crystals.Format(session.Screen.View.VaultValue(session.Screen.Viewer))));
+            bubble.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            var cards = vault.GetComponentsInChildren<CardView>();
+            Assert.AreEqual(session.Screen.Vault.Count, cards.Length);
+            CollectionAssert.AreEqual(session.Screen.Vault.Select(c => c.ToString()), cards.Select(c => c.name));
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsNotEmpty(vault.GetComponentsInChildren<CardView>(), "A redraw preserves the open drawer.");
+            bubble.GetComponentInChildren<Button>().onClick.Invoke();
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching the crystal again closes the drawer.");
+            bubble.SetOpen(true);
+            renderer.CancelSelectionOutside(new Vector2(-100f, -100f));
+            Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "Touching elsewhere closes the drawer.");
         }
 
         [UnityTest]

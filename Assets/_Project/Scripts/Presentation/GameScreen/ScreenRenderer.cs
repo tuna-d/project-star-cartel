@@ -152,6 +152,8 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform opponentsArea;
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
+        [SerializeField] private Sprite vaultBubbleSprite;
+        private VaultBubble _vaultBubble;
         [SerializeField] private RectTransform handArea;
 
         [Header("Middle")]
@@ -343,6 +345,7 @@ namespace StarCartel.Presentation
         /// </summary>
         public void CancelSelectionOutside(Vector2 position)
         {
+            _vaultBubble?.CloseOutside(position);
             if (_screen == null || _screen.InputLocked || _screen.SelectedCard == null || !_screen.CanCancel
                 || ChoosingCards(_screen) || zoom.IsOpen || EventSystem.current == null) return;
             _pointerHits.Clear();
@@ -1061,35 +1064,34 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's Vault as one stack in the screen's order, from the highest Cash Value: each card lies over the
+        /// The viewer's Vault crystal and its drawer, in the screen's order from the highest Cash Value: each card lies over the
         /// one before it and shows its top strip, its value and name, as far as the stack fits; the total heads it in Crystal gold.
         /// </summary>
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(vaultArea);
-            var panel = _style.Panel("Background", vaultArea);
-            Ui.Stretch(panel.rectTransform, 0f, 28f, 0f, 0f);
+            if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
+            var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
+                screen.Panel == DecisionPanel.Payment, ReduceMotion);
             var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
-            string Heading(int total) => $"VAULT  <color=#{gold}>{Crystals.Format(total)}</color>";
+            string Heading(int total) => $"VAULT\n<color=#{gold}>{Crystals.Format(total)}</color>";
             var vaultTotal = view.VaultValue(screen.Viewer);
-            // Rajdhani's 22px line is 28.08px high; the old 26px row ellipsized the entire heading.
-            _vaultReadouts[screen.Viewer] = new VaultReadout(AreaLabel(vaultArea, Heading(vaultTotal), AreaHeadingHeight), Heading, vaultTotal);
-
+            var label = _style.Body("Vault total", vaultArea, Heading(vaultTotal), Tokens.Type.Label,
+                TextAlignmentOptions.Center);
+            Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Heading, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
-            var room = vaultArea.rect.height - 44f - 12f - CardHeight * TableCardScale;
-            var step = cards.Count > 1 ? Mathf.Min(VaultCardStep, room / (cards.Count - 1)) : 0f;
+            content.sizeDelta = new Vector2(content.sizeDelta.x,
+                Mathf.Max(content.rect.height, CardHeight * TableCardScale + Mathf.Max(0, cards.Count - 1) * VaultCardStep));
             for (var c = 0; c < cards.Count; c++)
             {
-                var card = AddCard(vaultArea, cards[c], (vaultArea.rect.width - cardWidth) / 2f, 44f + c * step, TableCardScale,
+                var card = AddCard(content, cards[c], (content.rect.width - cardWidth) / 2f, c * VaultCardStep, TableCardScale,
                     ClickFor(screen, cards[c]));
-                // The cards of the stack overlap: the name has to be at the top of each, where it shows.
                 card.PlateOnTop = true;
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
         }
-
         /// <summary>
         /// How far each of <paramref name="count"/> overlapping cards lies below the one before: <paramref name="preferred"/>, closer
         /// together to fit <paramref name="room"/>, but never so close that a card's name plate and Cash Value badge (see

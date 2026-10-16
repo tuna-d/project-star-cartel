@@ -79,6 +79,8 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             yield return null;
 
+            _renderer.VaultOf(session.Screen.Viewer).GetComponent<VaultBubble>().SetOpen(true);
+            yield return new WaitForSecondsRealtime(0.2f);
             var cards = _renderer.VaultOf(session.Screen.Viewer).GetComponentsInChildren<CardView>().ToList();
             Assert.AreEqual(session.Screen.Vault.Count, cards.Count);
             foreach (var card in cards) Assert.IsTrue(card.PlateOnTop, card.name);
