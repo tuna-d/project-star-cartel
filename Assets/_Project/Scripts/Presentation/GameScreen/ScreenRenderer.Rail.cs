@@ -35,11 +35,12 @@ namespace StarCartel.Presentation
         private const float PopoverRow = 26f;
         private const float PopoverGap = Tokens.Space.S;
 
-        [Header("Orbit Rail art (placeholders, see docs/art-list.md)")]
+        [Header("Orbit Rail and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite orbitRingSprite;
         [SerializeField] private Sprite planetDotSprite;
         [SerializeField] private Sprite nodeStarSprite;
         [SerializeField] private Sprite addOnMarkSprite;
+        [SerializeField] private Sprite playerOrbSprite;
 
         /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
         private (int System, int Zone)? _openNode;
@@ -52,6 +53,7 @@ namespace StarCartel.Presentation
         private RectTransform _railHint;
         private RectTransform _railPopover;
         private RectTransform _railFree;
+        private int _railCount;
         private RectTransform _railContent;
 
         /// <summary>The nodes of the Orbit Rail as last drawn, in order.</summary>
@@ -116,6 +118,7 @@ namespace StarCartel.Presentation
             _railPopover = null;
             _railFree = null;
             _railContent = null;
+            _railCount = 0;
 
             var nodes = screen.Rail.ToList();
             var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
@@ -154,6 +157,7 @@ namespace StarCartel.Presentation
             _railScrollRect = scroll;
             _railContent = content;
             _railFree = Ui.Rect("Free part", tableArea);
+            _railCount = count;
             scroll.onValueChanged.AddListener(_ =>
             {
                 _railScroll = content.anchoredPosition.x;
@@ -200,6 +204,26 @@ namespace StarCartel.Presentation
             var viewport = _railContent.parent as RectTransform;
             var top = viewport != null ? tableArea.rect.height - viewport.rect.height : 0f;
             Ui.Place(_railFree, left, top, right - left, viewport != null ? viewport.rect.height : tableArea.rect.height);
+        }
+
+        /// <summary>
+        /// When a card is picked up and the free part of the rail shows narrower than a fingertip (<see cref="DropLights.MinHitSize"/>)
+        /// because the rail is scrolled, scrolls the rail so the whole free cell is in view.
+        /// </summary>
+        public void RevealRailFree()
+        {
+            if (_railFree == null || _railContent == null || _railScrollRect == null || !_railFree.gameObject.activeSelf) return;
+            if (_railFree.rect.width >= DropLights.MinHitSize) return;
+            var width = tableArea.rect.width;
+            var cell = RailPadding + _railCount * (RailNodeWidth + RailGap);
+            var x = _railContent.anchoredPosition.x;
+            if (x + cell < 0f) x = -cell;
+            else if (x + cell + RailNodeWidth > width) x = width - cell - RailNodeWidth;
+            x = Mathf.Clamp(x, Mathf.Min(0f, width - _railContent.rect.width), 0f);
+            _railScrollRect.velocity = Vector2.zero;
+            _railContent.anchoredPosition = new Vector2(x, _railContent.anchoredPosition.y);
+            _railScroll = x;
+            PlaceRailFree(_railCount);
         }
 
         private void ShowRailHint()

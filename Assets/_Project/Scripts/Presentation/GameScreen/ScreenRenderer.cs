@@ -1013,7 +1013,11 @@ namespace StarCartel.Presentation
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
                     .OnComplete(Settle);
                 CardDropped?.Invoke(card.InstanceId, zone);
-            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () => Lights.LightUp(offers));
+            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
+            {
+                RevealRailFree();
+                Lights.LightUp(offers);
+            });
         }
 
         /// <summary>
@@ -1109,6 +1113,7 @@ namespace StarCartel.Presentation
                     {
                         _held = drag;
                         _heldId = id;
+                        RevealRailFree();
                         Lights.LightUp(offers);
                     });
                     if (keeps) drag.Resume();

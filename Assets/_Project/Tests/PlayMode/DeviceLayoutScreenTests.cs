@@ -332,6 +332,38 @@ namespace StarCartel.Tests
             Assert.AreEqual(scrolled, _renderer.RailScroll.content.anchoredPosition.x, 0.01f, "A redraw keeps the scroll.");
         }
 
+        private RectTransform FreePart() => _renderer.GetComponentsInChildren<RectTransform>(true).Single(r => r.name == "Free part");
+
+        [UnityTest]
+        public IEnumerator InPortrait_WhenTheRailIsScrolledSoTheFreePartIsPartlyHidden_PickingUpACardScrollsItFullyIntoView()
+        {
+            GameLaunch.Setup = new GameSetup(FivePlanetGroups(), openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _layout = Object.FindFirstObjectByType<DeviceLayout>();
+            _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return SimulateDevice(DevicePlatform.Mobile, 360f, 1080, 2340, new Rect(0f, 0f, 1080f, 2340f));
+            Redraw();
+            yield return null;
+
+            var scroll = _renderer.RailScroll;
+            scroll.horizontalNormalizedPosition = 1f;
+            var end = scroll.content.anchoredPosition;
+            // Scrolled back a little, so only a sliver of the free cell shows at the right edge.
+            scroll.content.anchoredPosition = end + new Vector2(110f, 0f);
+            yield return null;
+            yield return null;
+            var free = FreePart();
+            Assert.Less(free.rect.width, DropLights.MinHitSize, "Only part of the free cell shows.");
+
+            _renderer.RevealRailFree();
+
+            free = FreePart();
+            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The free part is at least a fingertip wide.");
+            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The free part is at least a fingertip tall.");
+        }
+
         [UnityTest]
         public IEnumerator InLandscape_AFewNodesFitTheRail_WhichDoesNotScroll()
         {
