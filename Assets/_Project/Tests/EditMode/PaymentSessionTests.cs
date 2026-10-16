@@ -286,5 +286,88 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { P1, P2 }, payments.Select(p => p.Payer));
             Assert.AreEqual(3, session.Screen.View.VaultValue(P0));
         }
+
+        [Test]
+        public void ThePaymentPanel_StatesThePaymentOfTheBountyItAnswered_WithTheCardsGivenAndTheOverpayment()
+        {
+            var session = HotSeatSession.Start(GameWhereP1HasAVaultAndATable(new[] { Bounty }, Money3), openHands: true);
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
+            session.PlaybackFinished();
+            session.AcceptAction();
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
+            var chosen = new[] { InVault(session, Money3), OnTable(session, Draco) };
+            foreach (var card in chosen) session.ClickCard(card);
+
+            session.Confirm();
+
+            var scene = session.Screen.Payments.Single();
+            Assert.AreEqual(PaymentKind.Bounty, scene.Kind);
+            Assert.AreEqual(P0, scene.Creditor);
+            Assert.AreEqual(Bounty, scene.PlayedCard.Definition, "The Bounty was played in an earlier batch of events.");
+            var row = scene.Rows.Single();
+            Assert.AreEqual(P1, row.Payer);
+            Assert.AreEqual(CoreInfo.BountyAmount, row.Owed);
+            CollectionAssert.AreEquivalent(chosen, row.Given.Select(c => c.InstanceId));
+            Assert.AreEqual(3 + 4, row.Total);
+            Assert.AreEqual(2, row.Overpaid);
+            Assert.IsTrue(row.PaidWithPlanets);
+        }
+
+        [Test]
+        public void ThePaymentPanel_KnowsWhatWasOwed_EvenWhenTheSessionStartedAtThePayment()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            session.ClickCard(InVault(session, Money3));
+            session.ClickCard(OnTable(session, Draco));
+
+            session.Confirm();
+
+            var scene = session.Screen.Payments.Single();
+            Assert.AreEqual(PaymentKind.Unknown, scene.Kind, "The Bounty was played before the session began.");
+            Assert.IsNull(scene.PlayedCard);
+            Assert.AreEqual(CoreInfo.BountyAmount, scene.Rows.Single().Owed);
+            Assert.AreEqual(2, scene.Rows.Single().Overpaid);
+        }
+
+        [Test]
+        public void ThePaymentPanel_HasNoScene_WhenNothingIsPaid()
+        {
+            var session = SessionWhereP1MustPayABounty();
+
+            Assert.IsEmpty(session.Screen.Payments);
+        }
+
+        [Test]
+        public void ThePaymentPanel_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
+        {
+            var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new EndTurn(P2));
+            var session = HotSeatSession.Start(game);
+            session.ConfirmHandoff();
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            session.ClickCard(InVault(session, Money3));
+            session.Confirm();
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            session.AcceptAction();
+            session.ConfirmHandoff();
+
+            var scene = session.Screen.Payments.Single();
+
+            Assert.AreEqual(PaymentKind.GalacticGala, scene.Kind);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, scene.Rows.Select(r => r.Payer));
+            Assert.AreEqual(1, scene.Rows[0].Overpaid);
+            Assert.IsTrue(scene.Rows[1].GaveNothing);
+            Assert.AreEqual(CoreInfo.GalacticGalaAmount, scene.Rows[1].Owed);
+        }
     }
 }

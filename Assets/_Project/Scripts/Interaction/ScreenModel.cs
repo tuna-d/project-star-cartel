@@ -98,6 +98,13 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<RailNode> Rail { get; }
 
+        /// <summary>
+        /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
+        /// payment panel's rows, each stating the cards that payer handed over. They are public once paid, so the scenes
+        /// reveal nothing hidden. Empty when no payment plays.
+        /// </summary>
+        public IReadOnlyList<PaymentScene> Payments { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -317,9 +324,11 @@ namespace StarCartel.Interaction
             bool aiThinking,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
-            IReadOnlyList<RailNode> rail = null)
+            IReadOnlyList<RailNode> rail = null,
+            IReadOnlyList<PaymentScene> payments = null)
         {
             Rail = rail ?? new RailNode[0];
+            Payments = payments ?? new PaymentScene[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;
