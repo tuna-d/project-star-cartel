@@ -74,7 +74,7 @@ namespace StarCartel.EditorTools
             Ui.Place(progress, 72f, 96f, 156f, 34f);
             for (var i = 0; i < 3; i++)
             {
-                var star = style.Heading("Star", progress, "★", 30f);
+                var star = HorizonArt.Image("Star", progress, "complete-system-star");
                 Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
             }
             var endTurn = EndTurnButton(style, safe);

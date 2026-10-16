@@ -7,9 +7,10 @@ All images are replaceable placeholders. Import replacements as Sprite (2D and U
 | `planet-rim` | Giant planet horizon behind the hand at the bottom, both layouts | 2048 × 512 | PNG RGBA |
 | `portal` | Spinning draw portal above the rim, left in landscape and in the portrait utility row | 512 × 512 | PNG RGBA |
 | `moon` | Dim discard moon; touching opens all discards | 512 × 512 | PNG RGBA |
+| `complete-system-star` | Three HUD progress stars, tinted per viewer Complete System | 256 × 256 | PNG RGBA |
 | `warp-ring` | End Turn control, bottom right in landscape and above the hand in portrait | 512 × 512 | PNG RGBA |
 
-The background uses the existing generated `Surfaces.Table` nebula and `Surfaces.Stars` far/near star tiles from `TableSurface`. The near stars twinkle; Reduce Motion disables twinkling and portal rotation. The HUD's three stars use the heading font and light up per viewer Complete System.
+The background uses the existing generated `Surfaces.Table` nebula and `Surfaces.Stars` far/near star tiles from `TableSurface`. The near stars twinkle; Reduce Motion disables twinkling and portal rotation. The HUD's three star sprites light up per viewer Complete System. Their generated five-point silhouettes can be replaced through the same Resources path.
 
 | Existing background layer | Purpose | Recommended size | Format / replacement |
 | --- | --- | --- | --- |

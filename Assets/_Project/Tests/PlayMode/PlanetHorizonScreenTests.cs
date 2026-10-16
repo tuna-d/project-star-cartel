@@ -42,8 +42,9 @@ namespace StarCartel.Tests
             var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
             renderer.Render(HotSeatSession.Start(won, openHands: true).Screen, false);
             yield return null;
-            var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<TMP_Text>();
-            Assert.AreEqual(3, stars.Length);
+            var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
+            Assert.AreEqual(3, stars.Length, "Complete Systems are visible star images rather than font-dependent glyphs.");
+            Assert.IsTrue(stars.All(star => star.sprite != null && star.enabled && star.gameObject.activeInHierarchy));
             Assert.AreEqual(2, stars.Count(t => t.color == Tokens.Colors.Accent));
             var player = new PlayerId(0);
             var draco = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");

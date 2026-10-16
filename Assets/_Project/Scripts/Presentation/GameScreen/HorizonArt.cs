@@ -16,6 +16,12 @@ namespace StarCartel.Presentation
             if (Fallbacks.TryGetValue(name, out var cached)) return cached;
             const int size = 256;
             var pixels = new Color[size * size];
+            var star = new Vector2[10];
+            for (var i = 0; i < star.Length; i++)
+            {
+                var angle = i * Mathf.PI / 5f;
+                star[i] = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * (i % 2 == 0 ? 0.9f : 0.4f);
+            }
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
@@ -24,7 +30,19 @@ namespace StarCartel.Presentation
                 var ring = Mathf.Clamp01(1f - Mathf.Abs(radius - 0.82f) / 0.055f);
                 var glow = Mathf.Clamp01(1f - Mathf.Abs(radius - 0.82f) / 0.18f) * 0.35f;
                 Color colour;
-                if (name == "moon")
+                if (name == "complete-system-star")
+                {
+                    var inside = false;
+                    for (var i = 0; i < star.Length; i++)
+                    {
+                        var a = star[i];
+                        var b = star[(i + 1) % star.Length];
+                        if ((a.y > point.y) != (b.y > point.y)
+                            && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+                    }
+                    colour = new Color(1f, 1f, 1f, inside ? 1f : 0f);
+                }
+                else if (name == "moon")
                 {
                     var noise = Mathf.PerlinNoise(x / 21f, y / 21f);
                     colour = Color.Lerp(new Color(0.12f, 0.16f, 0.24f), new Color(0.38f, 0.43f, 0.52f), noise);
