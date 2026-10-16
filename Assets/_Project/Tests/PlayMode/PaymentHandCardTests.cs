@@ -93,6 +93,7 @@ namespace StarCartel.Tests
             yield return null;
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
                 .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
+            renderer.VaultOf(new PlayerId(0)).GetComponent<VaultBubble>()?.SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
             Assert.IsTrue(renderer.TableOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == planetName));
         }
