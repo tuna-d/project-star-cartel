@@ -21,7 +21,7 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
-        public IEnumerator HudButtons_AreDesignSystemButtons()
+        public IEnumerator PauseKeepsItsDesignSystemButton_AndEndTurnUsesTheWarpRing()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
@@ -31,8 +31,7 @@ namespace StarCartel.Tests
             var endTurn = buttons.Single(b => b.name == "EndTurn");
             Assert.IsInstanceOf<HoloButton>(pause);
             Assert.AreEqual(ButtonKind.Icon, ((HoloButton)pause).Kind);
-            Assert.IsInstanceOf<HoloButton>(endTurn);
-            Assert.AreEqual(ButtonKind.Primary, ((HoloButton)endTurn).Kind);
+            Assert.IsNotNull(endTurn.transform.Find("Warp ring"));
         }
 
         [UnityTest]
@@ -93,30 +92,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Panels_UseTheSurfaceTokenAndTheRoundedPanelSprite()
+        public IEnumerator HorizonHudAndHand_AreShownWithoutFramedPanels()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
-
-            var images = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(i => i.isActiveAndEnabled).ToArray();
-            var panels = new[]
-            {
-                images.First(i => i.name == "Middle"),
-                images.First(i => i.name == "Background" && i.transform.parent.name == "Vault"),
-                images.First(i => i.name == "Background" && i.transform.parent.name == "Move log"),
-                images.First(i => i.transform.parent.name == "Opponents"),
-            };
-            foreach (var panel in panels)
-            {
-                Assert.AreEqual(Tokens.Colors.Surface, panel.color, $"{panel.name} in {panel.transform.parent.name}");
-                Assert.IsNotNull(panel.sprite, $"{panel.name} is rounded.");
-                Assert.AreEqual(Tokens.Radius.Panel, panel.pixelsPerUnitMultiplier, 0.001f, panel.name);
-            }
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsNull(renderer.TurnText.parent.GetComponent<Image>());
+            Assert.IsNull(renderer.HandOf(new PlayerId(0)).Find("Background"));
+            Assert.IsNotNull(Object.FindFirstObjectByType<PlanetHorizon>());
         }
-
         private static void AssertAllHolo(ScreenRenderer renderer, HashSet<string> seen)
         {
-            var buttons = renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled && b.transform.Find("Label") != null).ToArray();
+            var buttons = renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled && b.name != "EndTurn" && b.transform.Find("Label") != null).ToArray();
             Assert.IsNotEmpty(buttons);
             foreach (var button in buttons)
             {

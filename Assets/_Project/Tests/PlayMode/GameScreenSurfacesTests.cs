@@ -31,23 +31,22 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Panels_AreGlass()
+        public IEnumerator Hud_IsUnframedAndTheHandRestsOnThePlanetRim()
         {
             yield return Open();
-            var middle = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).First(i => i.name == "Middle");
-            Assert.AreSame(Surfaces.Glass, middle.sprite);
-            Assert.AreEqual(Image.Type.Sliced, middle.type);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsNull(renderer.TurnText.parent.GetComponent<Image>());
+            Assert.IsNotNull(Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Planet rim").GetComponent<Image>().sprite);
         }
 
         [UnityTest]
-        public IEnumerator DrawPile_ShowsTheDesignedCardBack()
+        public IEnumerator DrawPile_ShowsAPortalWithACardCount()
         {
             yield return Open();
-            var backs = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(i => i.name == "Card back").ToArray();
-            Assert.IsNotEmpty(backs);
-            Assert.IsTrue(backs.All(b => b.sprite == Surfaces.CardBack));
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsNotNull(renderer.DrawPile.Find("Portal").GetComponent<Image>().sprite);
+            Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("DRAW  ")));
         }
-
         [UnityTest]
         public IEnumerator VaultBubble_ShowsItsTotal_AndOpensItsCardsOnlyWhenTouched()
         {

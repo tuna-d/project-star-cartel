@@ -17,7 +17,7 @@ namespace StarCartel.Presentation
         {
             if (transform.childCount > 0) return;
             var space = Ui.Panel("Space", transform, Color.white);
-            space.sprite = Surfaces.Table;
+            space.sprite = Resources.Load<Sprite>("GameArt/space-background") ?? Surfaces.Table;
             Ui.Stretch(space.rectTransform);
             Stars("Stars far", FarTiles, new Vector2(0.37f, 0.21f), 0.45f);
             Stars("Stars near", NearTiles, Vector2.zero, 0.9f);
@@ -26,7 +26,7 @@ namespace StarCartel.Presentation
         private void Stars(string name, Vector2 tiles, Vector2 offset, float alpha)
         {
             var stars = Ui.Rect(name, transform, typeof(RawImage)).GetComponent<RawImage>();
-            stars.texture = Surfaces.Stars;
+            stars.texture = Resources.Load<Texture2D>("GameArt/stars") ?? Surfaces.Stars;
             stars.uvRect = new Rect(offset, tiles);
             stars.color = new Color(1f, 1f, 1f, alpha);
             stars.raycastTarget = false;
