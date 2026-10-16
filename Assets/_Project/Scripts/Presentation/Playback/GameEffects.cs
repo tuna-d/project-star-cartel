@@ -62,10 +62,13 @@ namespace StarCartel.Presentation
         private const float RingSize = 110f;
         private const float RingsGrow = 2.2f;
         private const float RingsStagger = 0.25f;
+        private const float RingsStartScale = 0.4f;
         private const float RingsDuration = 0.9f;
         private const float StarSize = 36f;
         private const float StarArc = 70f;
         private const float StarDuration = 0.7f;
+        private const float StarPulse = 0.6f;
+        private const float LitFadeDuration = 0.8f;
         private const float LandPunch = 1.25f;
         private const float LandDuration = 0.3f;
         private const float PopUpWidth = 220f;
@@ -105,16 +108,14 @@ namespace StarCartel.Presentation
         public void Begin(IEnumerable<FeedbackCue> cues)
         {
             Stop();
-            cues = cues.ToList();
-            foreach (var group in cues.Where(c => c.Motion == MotionCueKind.Count && c.Player.HasValue).GroupBy(c => c.Player.Value))
+            var list = cues.ToList();
+            foreach (var group in list.Where(c => c.Motion == MotionCueKind.Count && c.Player.HasValue).GroupBy(c => c.Player.Value))
             {
                 var before = _renderer.DrawnVaultTotal(group.Key) - group.Sum(c => c.Amount);
                 _shown[group.Key] = before;
                 _renderer.ShowVaultTotal(group.Key, before);
             }
-            var list = cues as IList<FeedbackCue> ?? cues.ToList();
-            _renderer.HoldPlayback(list.Count(c => c.Motion == MotionCueKind.StarFlight && c.Player == _renderer.Viewer),
-                list.Where(c => c.Motion == MotionCueKind.TaxUpdate));
+            _renderer.HoldPlayback(list);
         }
 
         /// <summary>Performs the motion cues among <paramref name="cues"/>; sounds are not its business.</summary>
@@ -224,7 +225,7 @@ namespace StarCartel.Presentation
                     // A cue about one Star System marks that Planet Group, not the whole Table.
                     return cue.System.HasValue ? _renderer.GroupAreaOf(player, cue.System.Value) : _renderer.TableOf(player);
                 case CueTarget.PlanetGroup:
-                    return cue.System.HasValue ? _renderer.PlanetGroupOf(player, cue.System.Value, cue.GroupIndex) : _renderer.TableOf(player);
+                    return _renderer.PlanetGroupOf(player, cue.System, cue.GroupIndex);
                 case CueTarget.Player: return _renderer.TableOf(player);
                 default: return EnsureLayer();
             }
@@ -501,7 +502,7 @@ namespace StarCartel.Presentation
                     for (var i = 0; i < rings.Length; i++)
                     {
                         var p = Mathf.Clamp01((t - i * RingsStagger) / (1f - RingsStagger * (rings.Length - 1)));
-                        var size = Mathf.Lerp(0.4f, RingsGrow, 1f - (1f - p) * (1f - p));
+                        var size = Mathf.Lerp(RingsStartScale, RingsGrow, 1f - (1f - p) * (1f - p));
                         rings[i].localScale = p <= 0f ? Vector3.zero : new Vector3(size, size, 1f);
                         var image = rings[i].GetComponent<Image>();
                         image.color = CardPalette.WithAlpha(Tokens.Colors.Accent, p <= 0f ? 0f : 1f - p);
@@ -534,17 +535,44 @@ namespace StarCartel.Presentation
                     if (root == null) return;
                     var eased = t * t * (3f - 2f * t);
                     root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
-                    var size = 1f + 0.6f * Mathf.Sin(t * Mathf.PI);
+                    var size = 1f + StarPulse * Mathf.Sin(t * Mathf.PI);
                     root.localScale = new Vector3(size, size, 1f);
                 }, Ease.Linear))
                 .ChainCallback(() =>
                 {
                     Destroy(root);
-                    var lit = owner == _renderer.Viewer ? _renderer.LightNextStar() : null;
-                    var counter = lit != null ? lit.rectTransform : target;
-                    if (counter != null && !_renderer.ReduceMotion)
-                        Run(Sequence.Create(Tween.Scale(counter, Vector3.one * LandPunch, Vector3.one, LandDuration * scale, Ease.OutBack)));
+                    Land(owner, target, scale);
                 }));
+        }
+
+        // The star lands: the viewer's next HUD star lights, or an opponent's orb does and its glow fades; Reduce Motion keeps
+        // the light and leaves out the punch.
+        private void Land(PlayerId owner, RectTransform counter, float scale)
+        {
+            if (owner == _renderer.Viewer)
+            {
+                var star = _renderer.LightNextStar();
+                if (star != null) counter = star.rectTransform;
+            }
+            else
+            {
+                var glow = _renderer.LightOrb(owner);
+                if (glow != null)
+                {
+                    var lit = glow.color.a;
+                    Run(Sequence.Create(Tween.Custom(1f, 0f, LitFadeDuration * scale, t =>
+                    {
+                        if (glow != null) glow.color = CardPalette.WithAlpha(Tokens.Colors.Accent, lit * t);
+                    }, Ease.InQuad)));
+                }
+            }
+            Punch(counter, scale);
+        }
+
+        private void Punch(RectTransform target, float scale)
+        {
+            if (target != null && !_renderer.ReduceMotion)
+                Run(Sequence.Create(Tween.Scale(target, Vector3.one * LandPunch, Vector3.one, LandDuration * scale, Ease.OutBack)));
         }
 
         // The Tax pill keeps what it showed until the star lands, then shows the Tax now with a small pop.
@@ -556,10 +584,8 @@ namespace StarCartel.Presentation
             var zone = cue.GroupIndex;
             Run(Sequence.Create().ChainDelay(StarDuration * scale).ChainCallback(() =>
             {
-                _renderer.ShowTaxNow(player, system, zone);
-                var area = _renderer.PlanetGroupOf(player, system, zone);
-                if (area != null && !_renderer.ReduceMotion)
-                    Run(Sequence.Create(Tween.Scale(area, Vector3.one * LandPunch, Vector3.one, LandDuration * scale, Ease.OutBack)));
+                _renderer.ShowTaxNow(cue);
+                Punch(_renderer.PlanetGroupOf(player, system, zone), scale);
             }));
         }
 

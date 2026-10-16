@@ -40,7 +40,7 @@ namespace StarCartel.Interaction
         /// <summary>A star flying from the Planet Group to its owner's Complete Systems counter, which it lights. Never left out by Reduce Motion: it is a card-like move.</summary>
         StarFlight,
 
-        /// <summary>The Tax pill of a Planet Group changing to its Tax now; <see cref="FeedbackCue.Amount"/> is the Tax it showed before.</summary>
+        /// <summary>The Tax pill of a Planet Group changing from <see cref="FeedbackCue.TaxBefore"/> to <see cref="FeedbackCue.TaxAfter"/>.</summary>
         TaxUpdate,
     }
 
@@ -61,7 +61,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// One Planet Group of a player: <see cref="FeedbackCue.Player"/>, <see cref="FeedbackCue.System"/> and
-        /// <see cref="FeedbackCue.GroupIndex"/> name it, so later cues (invasion, Spy Satellite, swap) can aim at it too.
+        /// <see cref="FeedbackCue.GroupIndex"/> name it, so later cues (invasion, Spy Satellite, swap) can aim at it too. A null
+        /// <see cref="FeedbackCue.System"/> names the player's Unassigned Rogue Planets, which lie in no Star System.
         /// </summary>
         PlanetGroup,
     }
@@ -100,6 +101,12 @@ namespace StarCartel.Interaction
         /// <summary>For <see cref="CueTarget.PlanetGroup"/>: its position among the player's Planet Groups of <see cref="System"/> from 0, the index of its Drop Zone; 0 otherwise.</summary>
         public int GroupIndex { get; }
 
+        /// <summary>For <see cref="MotionCueKind.TaxUpdate"/>: the Tax the Star System showed to the viewer before the events; 0 otherwise.</summary>
+        public int TaxBefore => Amount;
+
+        /// <summary>For <see cref="MotionCueKind.TaxUpdate"/>: the Tax the Star System shows after the events; 0 otherwise.</summary>
+        public int TaxAfter { get; }
+
         /// <summary>The Crystals a <see cref="MotionCueKind.Count"/> or <see cref="MotionCueKind.PopUp"/> shows, negative for an amount paid by the viewer or counted down; 0 otherwise.</summary>
         public int Amount { get; }
 
@@ -110,9 +117,10 @@ namespace StarCartel.Interaction
         public bool IsMotion => Motion.HasValue;
 
         private FeedbackCue(SoundCue? sound, MotionCueKind? motion, float strength, CueTarget target, PlayerId? player,
-            StarSystemId? system, int amount, float durationScale, int groupIndex = 0)
+            StarSystemId? system, int amount, float durationScale, int groupIndex = 0, int taxAfter = 0)
         {
             GroupIndex = groupIndex;
+            TaxAfter = taxAfter;
             Sound = sound;
             Motion = motion;
             Strength = strength;
@@ -131,12 +139,16 @@ namespace StarCartel.Interaction
             new FeedbackCue(null, motion, strength, target, player, system, amount, 1f);
 
         /// <summary>A motion cue aimed at one Planet Group: the <paramref name="groupIndex"/>th of <paramref name="player"/>'s groups of <paramref name="system"/>.</summary>
-        public static FeedbackCue PlayAtPlanetGroup(MotionCueKind motion, PlayerId player, StarSystemId system, int groupIndex,
+        public static FeedbackCue PlayAtPlanetGroup(MotionCueKind motion, PlayerId player, StarSystemId? system, int groupIndex,
             int amount = 0, float strength = 1f) =>
             new FeedbackCue(null, motion, strength, CueTarget.PlanetGroup, player, system, amount, 1f, groupIndex);
 
+        /// <summary>The Tax pill of one Planet Group changing from <paramref name="before"/> to <paramref name="after"/>.</summary>
+        public static FeedbackCue PlayTaxUpdate(PlayerId player, StarSystemId system, int groupIndex, int before, int after) =>
+            new FeedbackCue(null, MotionCueKind.TaxUpdate, 1f, CueTarget.PlanetGroup, player, system, before, 1f, groupIndex, after);
+
         internal FeedbackCue WithDurationScale(float scale) =>
-            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex);
+            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex, TaxAfter);
 
         public override string ToString() =>
             (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
@@ -338,19 +350,25 @@ namespace StarCartel.Interaction
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, player, system, zone));
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Burst, player, system, zone));
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, player, system, zone));
-                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.TaxUpdate, player, system, zone,
-                    amount: TaxBeforeLastPlanet(view, player, system)));
+                plan[index].Add(FeedbackCue.PlayTaxUpdate(player, system, zone,
+                    PlanetGroup.Tax(TableBefore(events, view, player), system), view.Tax(player, system)));
             }
         }
 
-        /// <summary>The Tax <paramref name="owner"/>'s Star System showed before the Planet that completed it arrived: the Tax now less the last step of the ladder.</summary>
-        private static int TaxBeforeLastPlanet(PlayerView view, PlayerId owner, StarSystemId system)
+        /// <summary>
+        /// <paramref name="owner"/>'s Planet Groups as they were before <paramref name="events"/>, rebuilt from the Table
+        /// <paramref name="view"/> shows after them by taking away every Planet the events put on it, however many. A group
+        /// left with no Planet did not exist yet. Planets that left the Table in the events are not put back: a later cue
+        /// (Planet Swap, Spy Satellite) that needs them extends this.
+        /// </summary>
+        private static IReadOnlyList<PlanetGroup> TableBefore(IReadOnlyList<GameEvent> events, PlayerView view, PlayerId owner)
         {
-            var info = StarSystems.Get(system);
-            var held = view.Tables[owner].Where(g => g.System == system).Sum(g => g.Cards.Count);
-            var step = global::System.Math.Min(held, info.Size) - 1;
-            var drop = step >= 1 ? info.TaxTable[step] - info.TaxTable[step - 1] : info.TaxTable[0];
-            return global::System.Math.Max(0, view.Tax(owner, system) - drop);
+            var arrived = new HashSet<int>(events.SelectMany(PlanetsReceived).Where(r => r.Player == owner).Select(r => r.Card.InstanceId));
+            return view.Tables[owner]
+                .Select(g => new PlanetGroup(g.System, g.Cards.Where(c => !arrived.Contains(c.InstanceId)).ToList(),
+                    g.SpaceStation, g.OrbitalColony, g.CapturedRoguePlanets))
+                .Where(g => g.Cards.Count > 0)
+                .ToList();
         }
 
         /// <summary>The Planets an event put on a Table, each with the player whose Table it joined.</summary>

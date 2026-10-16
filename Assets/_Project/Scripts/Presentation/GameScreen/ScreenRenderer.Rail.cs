@@ -335,7 +335,11 @@ namespace StarCartel.Presentation
             }
 
             // The Drop Zones of the node, for dragging a card onto it.
-            if (unassigned) _unassignedDropArea = rect;
+            if (unassigned)
+            {
+                _unassignedDropArea = rect;
+                RememberPlanetGroup(screen.Viewer, null, 0, rect);
+            }
             else
             {
                 RememberGroupArea(screen.Viewer, node.Group, rect);

@@ -266,7 +266,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ACompletion_UpdatesTheTaxPill_FromTheTaxBeforeThePlanetArrived()
+        public void ACompletion_UpdatesTheTaxPill_FromTheTaxBeforeToTheTaxAfter()
         {
             var holder = new GameCoreHolder();
             var cues = CompletionCues(holder, Context());
@@ -275,8 +275,25 @@ namespace StarCartel.Tests
             Assert.AreEqual(CueTarget.PlanetGroup, update.Target);
             Assert.AreEqual(P0, update.Player);
             Assert.AreEqual(StarSystemId.Lyra, update.System);
-            Assert.AreEqual(StarSystems.Get(StarSystemId.Lyra).TaxTable[0], update.Amount, "With one of two Planets the pill read the first step of the ladder.");
-            Assert.AreEqual(holder.Game.ViewFor(P0).Tax(P0, StarSystemId.Lyra), StarSystems.Get(StarSystemId.Lyra).TaxTable[1] , "Test setup: the Tax now is the last step.");
+            var table = StarSystems.Get(StarSystemId.Lyra).TaxTable;
+            Assert.AreEqual(table[0], update.TaxBefore, "With one of two Planets the pill read the first step of the ladder.");
+            Assert.AreEqual(table[1], update.TaxAfter);
+            Assert.AreEqual(holder.Game.ViewFor(P0).Tax(P0, StarSystemId.Lyra), update.TaxAfter);
+        }
+
+        [Test]
+        public void ATaxUpdate_DoesNotAssumeOnePlanetArrived_WhenBothPlanetsOfTheGroupArriveInOneEventBatch()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra);
+            var events = new List<GameEvent>();
+            foreach (var _ in new[] { 0, 1 })
+                events.AddRange(GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events);
+
+            var cues = Feedback.Plan(events, game.ViewFor(P0), Context()).SelectMany(c => c).ToList();
+
+            var update = Motions(cues, MotionCueKind.TaxUpdate).Single();
+            Assert.AreEqual(0, update.TaxBefore, "Before the batch P0 held no Lyra Planet, so the pill showed nothing.");
+            Assert.AreEqual(StarSystems.Get(StarSystemId.Lyra).TaxTable[1], update.TaxAfter);
         }
 
         [Test]

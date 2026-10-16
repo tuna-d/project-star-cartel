@@ -50,11 +50,14 @@ namespace StarCartel.Tests
 
         private static string TaxOf(RectTransform node) => node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text;
 
+        /// <summary>The scenario's Complete Lyra carries a Space Station.</summary>
+        private static readonly int LyraTaxNow = StarSystems.Get(StarSystemId.Lyra).TaxTable[1] + CoreInfo.SpaceStationTax;
+
         private static FeedbackCue[] CompletionOfLyra() => new[]
         {
             FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, Viewer, StarSystemId.Lyra, 0),
             FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, Viewer, StarSystemId.Lyra, 0),
-            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.TaxUpdate, Viewer, StarSystemId.Lyra, 0, amount: 1),
+            FeedbackCue.PlayTaxUpdate(Viewer, StarSystemId.Lyra, 0, 1, LyraTaxNow),
         };
 
         [UnityTest]
@@ -88,7 +91,8 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.AreEqual(lit, LitStars(_renderer), "The star lit the counter.");
-            Assert.AreEqual(drawn, TaxOf(node), "The pill shows the new Tax.");
+            Assert.AreEqual(Crystals.Format(LyraTaxNow), TaxOf(node), "The pill shows the Tax after, as the cue says.");
+            Assert.AreEqual(drawn, TaxOf(node));
         }
 
         [UnityTest]
@@ -107,6 +111,104 @@ namespace StarCartel.Tests
 
             for (var waited = 0f; waited < 4f && LitStars(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
             Assert.AreEqual(lit, LitStars(_renderer));
+        }
+
+        private static readonly PlayerId Opponent = new PlayerId(2);
+
+        private IEnumerator Show(Game game)
+        {
+            _renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+        }
+
+        /// <summary>Three players with tables; after Player 1 ends their turn Player 2 is the viewer and Player 3 holds a Complete Phoenix.</summary>
+        private static Game TablesInPlay()
+        {
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            Assert.IsTrue(game.Execute(new EndTurn(Viewer)).Accepted);
+            return game;
+        }
+
+        private static string SystemsOf(RectTransform orb) => orb.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
+
+        private static Image LitGlowOf(RectTransform orb) => orb.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
+
+        private static FeedbackCue[] CompletionOfPhoenixByTheOpponent() => new[]
+        {
+            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, Opponent, StarSystemId.Phoenix, 0),
+        };
+
+        [UnityTest]
+        public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheOrb()
+        {
+            yield return Open();
+            yield return Show(TablesInPlay());
+            var orb = _renderer.OrbOf(Opponent);
+            Assert.AreEqual("1/3", SystemsOf(orb), "Test setup: the opponent counts a Complete System.");
+            Assert.IsFalse(LitGlowOf(orb).enabled, "The orb is not lit at rest.");
+
+            var cues = CompletionOfPhoenixByTheOpponent();
+            _effects.Begin(cues);
+            _effects.Play(cues);
+            yield return null;
+
+            Assert.AreEqual("0/3", SystemsOf(orb), "The count is held back while the star flies.");
+            Assert.IsFalse(LitGlowOf(orb).enabled);
+            Assert.IsNotNull(_effects.Layer.Find("Star"));
+
+            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+
+            Assert.AreEqual("1/3", SystemsOf(orb), "The star landed and the count shows.");
+            var glow = LitGlowOf(orb);
+            Assert.IsTrue(glow.enabled, "The orb is lit.");
+            Assert.Greater(glow.color.a, 0.1f);
+        }
+
+        [UnityTest]
+        public IEnumerator AnOpponentsCompletion_WithReduceMotion_StillLightsTheOrb_ButDoesNotPunchIt()
+        {
+            yield return Open();
+            yield return Show(TablesInPlay());
+            _renderer.ReduceMotion = true;
+            var orb = _renderer.OrbOf(Opponent);
+
+            var cues = CompletionOfPhoenixByTheOpponent();
+            _effects.Begin(cues);
+            _effects.Play(cues);
+            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+
+            Assert.IsTrue(LitGlowOf(orb).enabled, "The light is not motion, so Reduce Motion keeps it.");
+            Assert.AreEqual(Vector3.one, orb.Find("Sphere").localScale, "The sphere is not punched.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheUnassignedRoguePlanetsOfAnOpponent_HaveAnOrbitThePlanetGroupLookupFinds()
+        {
+            yield return Open();
+            var game = Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame();
+            Assert.IsTrue(game.Execute(new EndTurn(Viewer)).Accepted);
+            yield return Show(game);
+
+            var orbit = _renderer.OrbOf(Viewer).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
+            Assert.AreSame(orbit, _renderer.PlanetGroupOf(Viewer, null, 0));
+        }
+
+        [UnityTest]
+        public IEnumerator APlanetGroupThatNoLongerExists_IsStillFoundWhereItWasDrawnBeforeTheLastRender()
+        {
+            yield return Open();
+            yield return Show(TablesInPlay());
+            var drawn = _renderer.PlanetGroupOf(Opponent, StarSystemId.Phoenix, 0);
+            var centre = drawn.TransformPoint(drawn.rect.center);
+            Assert.IsNull(_renderer.PlanetGroupBefore(Opponent, StarSystemId.Phoenix, 0), "Nothing was drawn before the first render of the test.");
+
+            var other = Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame();
+            Assert.IsTrue(other.Execute(new EndTurn(Viewer)).Accepted);
+            yield return Show(other);
+
+            Assert.AreNotSame(drawn, _renderer.PlanetGroupOf(Opponent, StarSystemId.Phoenix, 0), "The group is gone from the screen now.");
+            Assert.AreEqual(centre, _renderer.PlanetGroupBefore(Opponent, StarSystemId.Phoenix, 0));
         }
     }
 }
