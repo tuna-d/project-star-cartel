@@ -103,7 +103,8 @@ namespace StarCartel.Tests
         }
         private static void AssertAllHolo(ScreenRenderer renderer, HashSet<string> seen)
         {
-            var buttons = renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled && b.name != "EndTurn" && b.transform.Find("Label") != null).ToArray();
+            var buttons = renderer.OverlayArea.GetComponentsInChildren<Button>()
+                .Where(b => b.isActiveAndEnabled && b.transform.Find("Label") != null).ToArray();
             Assert.IsNotEmpty(buttons);
             foreach (var button in buttons)
             {

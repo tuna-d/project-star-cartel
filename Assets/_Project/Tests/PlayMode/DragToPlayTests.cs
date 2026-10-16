@@ -406,7 +406,9 @@ namespace StarCartel.Tests
             Release(_mouse.leftButton);
             yield return WaitForPlayback();
 
-            var discarded = pile.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
+            pile.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            var discarded = Renderer().OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
             CollectionAssert.Contains(discarded, moneyName);
             CollectionAssert.Contains(discarded, planetName);
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
