@@ -22,6 +22,8 @@ namespace StarCartel.Presentation
 
         [Tooltip("Holds every control; sized to the safe area.")]
         [SerializeField] private RectTransform safeArea;
+        [Tooltip("Holds the Handoff Screen and the pause menu over everything else; sized to the safe area like the other, so their controls stay inside it while their backdrops reach over the whole screen.")]
+        [SerializeField] private RectTransform overlaySafeArea;
         [SerializeField] private CanvasScaler scaler;
         [SerializeField] private GameAreas areas;
 
@@ -85,9 +87,8 @@ namespace StarCartel.Presentation
             if (!Approximately(safe, _normalizedSafeArea) || changed)
             {
                 _normalizedSafeArea = safe;
-                safeArea.anchorMin = safe.min;
-                safeArea.anchorMax = safe.max;
-                safeArea.offsetMin = safeArea.offsetMax = Vector2.zero;
+                FitToSafeArea(safeArea, safe);
+                FitToSafeArea(overlaySafeArea, safe);
                 changed = true;
             }
             if (changed) Version++;
@@ -116,7 +117,8 @@ namespace StarCartel.Presentation
 
         private LayoutChoice Choose(DevicePlatform platform, Vector2Int window)
         {
-            // A phone or tablet decides once: the lock then holds the window in one shape, and a rotation in flight must not flip the layout.
+            // A phone or tablet decides once. The orientation lock holds the screen in one shape, so turning the device must
+            // not reflow the screen; the window may still report the other shape for a moment while the rotation is in flight.
             if (platform == DevicePlatform.Mobile && _mobileChoice.HasValue) return _mobileChoice.Value;
             var choice = LayoutRule.Choose(platform, ShorterSideDp(window), window.x, window.y);
             if (platform == DevicePlatform.Mobile) _mobileChoice = choice;
@@ -152,6 +154,14 @@ namespace StarCartel.Presentation
             var max = new Vector2(Mathf.Clamp01(pixels.xMax / window.x), Mathf.Clamp01(pixels.yMax / window.y));
             if (max.x <= min.x || max.y <= min.y) return new Rect(0f, 0f, 1f, 1f);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private static void FitToSafeArea(RectTransform container, Rect safe)
+        {
+            if (container == null) return;
+            container.anchorMin = safe.min;
+            container.anchorMax = safe.max;
+            container.offsetMin = container.offsetMax = Vector2.zero;
         }
 
         private static bool Approximately(Rect a, Rect b) =>

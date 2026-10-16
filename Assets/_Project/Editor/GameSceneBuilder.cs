@@ -16,9 +16,6 @@ namespace StarCartel.EditorTools
     {
         public const string ScenePath = "Assets/_Project/Scenes/Game.unity";
 
-        private const float Margin = 24f;
-        private const float VaultWidth = 180f;
-
         [MenuItem("Star Cartel/Build Game Scene", priority = 20)]
         public static void Build()
         {
@@ -47,9 +44,11 @@ namespace StarCartel.EditorTools
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
             var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
 
-            var opponents = TopStretch(Ui.Rect("Opponents", safe), Margin, 16f, Margin, 210f);
+            // The builder creates the areas and GameAreas places them (the single source of the layout numbers); the rects
+            // here only hold their content.
+            var opponents = Ui.Rect("Opponents", safe);
 
-            var middle = TopStretch(style.Panel("Middle", safe).rectTransform, Margin, 238f, Margin, 96f);
+            var middle = style.Panel("Middle", safe).rectTransform;
             // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(style, middle);
             // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
@@ -60,7 +59,6 @@ namespace StarCartel.EditorTools
             turn.fontSizeMin = Tokens.Type.Caption;
             turn.fontSizeMax = Tokens.Type.Lead;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            Ui.Place(turn.rectTransform, 88f, 12f, 602f, 40f);
             var plays = Ui.Rect("Plays", turn.rectTransform);
             plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
             plays.pivot = new Vector2(0f, 0.5f);
@@ -71,39 +69,20 @@ namespace StarCartel.EditorTools
             prompt.fontSizeMin = Tokens.Type.Caption;
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            TopStretch(prompt.rectTransform, 88f, 54f, 300f, 30f);
             var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
             var endTurn = EndTurnButton(style, middle);
 
             // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
             var piles = Ui.Rect("Piles", safe);
-            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0f, 1f);
-            piles.anchoredPosition = new Vector2(Margin, -346f);
-            piles.sizeDelta = new Vector2(400f, 312f);
             var drawLabel = style.Body("Draw count", piles, "", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
-            var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
+            var drawPile = Ui.Rect("Draw pile", piles);
             var discardLabel = style.Body("Discard label", piles, "DISCARD", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            Ui.Place(discardLabel.rectTransform, 110f, 0f, 280f, 28f);
-            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 110f, 32f, 280f, 280f);
+            var discardPile = Ui.Rect("Discard pile", piles);
             var moveLog = BuildMoveLog(style, safe, body, bold);
 
-            // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", safe), 440f, 486f, Margin + VaultWidth + 16f, 264f);
+            var table = Ui.Rect("Table", safe);
             var vault = Ui.Rect("Vault", safe);
-            vault.anchorMin = new Vector2(1f, 0f);
-            vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
-            vault.offsetMin = new Vector2(-Margin - VaultWidth, 12f);
-            vault.offsetMax = new Vector2(-Margin, -346f);
-
             var hand = Ui.Rect("Hand", safe);
-            hand.anchorMin = new Vector2(0f, 0f);
-            hand.anchorMax = new Vector2(1f, 0f);
-            hand.pivot = new Vector2(0.5f, 0f);
-            // Tall enough for a full-size card under the hand's label (36 + 280), which ends just above the Table.
-            hand.offsetMin = new Vector2(Margin, 6f);
-            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 6f + 316f);
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
@@ -112,8 +91,10 @@ namespace StarCartel.EditorTools
             var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
-            var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
-            var pauseArea = Ui.Stretch(Ui.Rect("Pause", canvas));
+            // The Handoff Screen and the pause menu lie in a safe area of their own, above the zoom; their backdrops reach over the notch.
+            var overlaySafe = Ui.Stretch(Ui.Rect("Overlay safe", canvas));
+            var handoff = Ui.Stretch(Ui.Rect("Handoff", overlaySafe));
+            var pauseArea = Ui.Stretch(Ui.Rect("Pause", overlaySafe));
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
@@ -190,6 +171,7 @@ namespace StarCartel.EditorTools
             var deviceLayout = canvasObject.AddComponent<DeviceLayout>();
             var d = new SerializedObject(deviceLayout);
             d.FindProperty("safeArea").objectReferenceValue = safe;
+            d.FindProperty("overlaySafeArea").objectReferenceValue = overlaySafe;
             d.FindProperty("scaler").objectReferenceValue = canvasObject.GetComponent<CanvasScaler>();
             d.FindProperty("areas").objectReferenceValue = gameAreas;
             d.ApplyModifiedPropertiesWithoutUndo();
@@ -217,11 +199,6 @@ namespace StarCartel.EditorTools
         {
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
-            // From the screen's middle to just left of the Vault, beside the piles' left column.
-            area.anchorMin = new Vector2(0.5f, 1f);
-            area.anchorMax = area.pivot = new Vector2(1f, 1f);
-            area.offsetMin = new Vector2(-10f, -346f - 128f);
-            area.offsetMax = new Vector2(-Margin - VaultWidth - 16f - 24f, -346f);
 
             var background = style.Panel("Background", area, catchesClicks: true);
             Ui.Stretch(background.rectTransform);
@@ -261,19 +238,14 @@ namespace StarCartel.EditorTools
         {
             var button = style.PrimaryButton(parent, "END TURN", null);
             button.name = "EndTurn";
-            var rect = (RectTransform)button.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-24f, 0f);
-            rect.sizeDelta = new Vector2(240f, 64f);
             return button;
         }
 
-        /// <summary>A square icon button with the pause sign, two bars, at the left of the middle panel.</summary>
+        /// <summary>A square icon button with the pause sign, two bars, for the middle panel.</summary>
         private static Button PauseButton(UiStyle style, RectTransform parent)
         {
             var button = style.IconButton(parent, "II", null);
             button.name = "Pause";
-            Ui.Place((RectTransform)button.transform, 24f, 24f, 48f, 48f);
             return button;
         }
 

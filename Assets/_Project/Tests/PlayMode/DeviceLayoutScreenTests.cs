@@ -88,8 +88,22 @@ namespace StarCartel.Tests
                 Assert.Greater(area.rect.height, 0f, $"{area.name} has a height.");
                 Assert.IsTrue(Inside(area), $"{area.name} lies inside the safe area: {LocalBounds(area, safe)} within {bounds}.");
             }
-            foreach (var button in safe.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled))
-                Assert.IsTrue(Inside((RectTransform)button.transform), $"Button {button.name} lies inside the safe area.");
+            // Every button of the canvas, the overlays above the safe container (Handoff Screen, pause menu) included.
+            foreach (var button in _layout.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled))
+                Assert.IsTrue(Inside((RectTransform)button.transform), $"Button {button.name} lies inside the safe area: {LocalBounds((RectTransform)button.transform, safe)} within {bounds}.");
+        }
+
+        /// <summary>The dim or opaque backdrop of an overlay covers the whole screen, the notch included.</summary>
+        private void AssertCoversTheWholeScreen(string backdropName)
+        {
+            var canvas = (RectTransform)_layout.transform;
+            var backdrop = _layout.GetComponentsInChildren<Image>().Where(i => i.isActiveAndEnabled && i.name == backdropName).Select(i => i.rectTransform).ToArray();
+            Assert.IsNotEmpty(backdrop, $"{backdropName} is shown.");
+            var covered = LocalBounds(backdrop.Last(), canvas);
+            Assert.LessOrEqual(covered.xMin, canvas.rect.xMin + 1f, backdropName);
+            Assert.LessOrEqual(covered.yMin, canvas.rect.yMin + 1f, backdropName);
+            Assert.GreaterOrEqual(covered.xMax, canvas.rect.xMax - 1f, backdropName);
+            Assert.GreaterOrEqual(covered.yMax, canvas.rect.yMax - 1f, backdropName);
         }
 
         private void AssertTheGameIsShown(int opponents)
@@ -268,6 +282,37 @@ namespace StarCartel.Tests
 
             Assert.IsNotEmpty(_renderer.GetComponentsInChildren<Button>().Where(b => b.name == "PlayAgain"));
             AssertEveryControlInsideTheSafeArea();
+        }
+
+        [UnityTest]
+        public IEnumerator OnAPhoneWithACutoutAtOneSide_TheHandoffScreenKeepsItsButtonInsideTheSafeArea_AndHidesTheWholeScreen()
+        {
+            yield return Open(2);
+            yield return SimulateDevice(DevicePlatform.Mobile, 411f, 1080, 2340, new Rect(0f, 60f, 1080f - 240f, 2340f - 60f - 100f));
+
+            _renderer.Render(HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame()).Screen, false);
+            yield return null;
+
+            Assert.IsNotEmpty(_layout.GetComponentsInChildren<Button>().Where(b => b.name == "Confirm"), "The Handoff Screen is shown.");
+            AssertEveryControlInsideTheSafeArea();
+            AssertCoversTheWholeScreen("Handoff cover");
+        }
+
+        [UnityTest]
+        public IEnumerator OnAPhoneWithACutoutAtOneSide_ThePauseMenuKeepsItsButtonsInsideTheSafeArea_AndDimsTheWholeScreen()
+        {
+            yield return Open(2);
+            yield return SimulateDevice(DevicePlatform.Mobile, 411f, 1080, 2340, new Rect(0f, 60f, 1080f - 240f, 2340f - 60f - 100f));
+
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            pause.Open();
+            yield return null;
+
+            Assert.IsTrue(pause.IsPaused);
+            Assert.IsNotEmpty(_layout.GetComponentsInChildren<Button>().Where(b => b.name != "Pause" && b.isActiveAndEnabled), "The pause menu has buttons.");
+            AssertEveryControlInsideTheSafeArea();
+            AssertCoversTheWholeScreen("Backdrop");
+            pause.Back();
         }
     }
 }
