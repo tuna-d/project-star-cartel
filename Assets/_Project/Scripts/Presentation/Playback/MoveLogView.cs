@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -19,10 +20,78 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text hint;
         [SerializeField] private TMP_FontAsset newestFont;
         [SerializeField] private TMP_FontAsset olderFont;
+        [SerializeField] private Button bubble;
+        [SerializeField] private RectTransform drawer;
+        [SerializeField] private TMP_Text toast;
 
         private readonly List<string> _entries = new List<string>();
         private readonly List<TMP_Text> _lines = new List<TMP_Text>();
         private Tween _fade;
+        private Tween _opening;
+        private float _toastLeft;
+
+        public bool IsOpen => drawer.gameObject.activeSelf;
+
+        private void Awake()
+        {
+            bubble.onClick.AddListener(Toggle);
+            drawer.gameObject.SetActive(false);
+            toast.gameObject.SetActive(false);
+        }
+
+        public void Toggle()
+        {
+            _opening.Stop();
+            var opening = !IsOpen;
+            drawer.gameObject.SetActive(opening);
+            toast.gameObject.SetActive(false);
+            PositionPopovers();
+            if (!opening) return;
+            transform.SetAsLastSibling();
+            Layout(AtBottom);
+            drawer.localScale = Vector3.one;
+            if (!GameLaunch.Settings.ReduceMotion)
+                _opening = Tween.Scale(drawer, Vector3.one * 0.92f, Vector3.one, FadeDuration);
+        }
+
+        /// <summary>Dismisses the drawer when the player touches another part of the game screen.</summary>
+        public void CloseOutside(Vector2 position)
+        {
+            if (!IsOpen || RectTransformUtility.RectangleContainsScreenPoint(drawer, position) ||
+                RectTransformUtility.RectangleContainsScreenPoint((RectTransform)bubble.transform, position)) return;
+            Toggle();
+        }
+
+        private void Update()
+        {
+            PositionPopovers();
+            if (Pointer.current != null && Pointer.current.press.wasReleasedThisFrame)
+                CloseOutside(Pointer.current.position.ReadValue());
+            if (_toastLeft <= 0f) return;
+            _toastLeft -= Time.deltaTime;
+            if (_toastLeft <= 0f) toast.gameObject.SetActive(false);
+        }
+
+        private void PositionPopovers()
+        {
+            // Open inward from either edge, including after a portrait/landscape resize.
+            var parent = (RectTransform)transform.parent;
+            var right = parent.InverseTransformPoint(transform.position).x > parent.rect.center.x;
+            var width = Mathf.Min(540f, parent.rect.width - 96f);
+            Ui.Place(drawer, right ? -width - 8f : ((RectTransform)transform).rect.width + 8f,
+                0f, width, 300f);
+            Ui.Place(toast.rectTransform, right ? -width - 8f : ((RectTransform)transform).rect.width + 8f,
+                0f, width, 64f);
+        }
+
+        private void NotifyNewest()
+        {
+            if (IsOpen || _entries.Count == 0) return;
+            toast.text = _entries[_entries.Count - 1];
+            toast.gameObject.SetActive(true);
+            _toastLeft = 2f;
+            // The signal is static, including with Reduce Motion enabled.
+        }
 
         /// <summary>Reconciles the played history without moving a viewer who has scrolled back.</summary>
         public void Show(IReadOnlyList<string> entries)
@@ -43,6 +112,13 @@ namespace StarCartel.Presentation
             for (var i = _entries.Count; i < entries.Count; i++) Append(entries[i]);
             if (_lines.Count > 0) _lines[_lines.Count - 1].alpha = 1f;
             Layout(follow);
+            if (entries.Count == 0)
+            {
+                drawer.gameObject.SetActive(false);
+                toast.gameObject.SetActive(false);
+                _toastLeft = 0f;
+            }
+            else NotifyNewest();
         }
 
         /// <summary>Adds the next played event, fading it in and following it if the viewer is at the bottom.</summary>
@@ -52,9 +128,11 @@ namespace StarCartel.Presentation
             _fade.Stop();
             Append(entry);
             var line = _lines[_lines.Count - 1];
-            line.alpha = 0f;
-            _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
+            line.alpha = 1f;
+            if (!GameLaunch.Settings.ReduceMotion)
+                _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
             Layout(follow);
+            NotifyNewest();
         }
 
         /// <summary>Names the speed-up key during playback; otherwise the hint is empty.</summary>
@@ -96,6 +174,10 @@ namespace StarCartel.Presentation
             }
         }
 
-        private void OnDisable() => _fade.Stop();
+        private void OnDisable()
+        {
+            _fade.Stop();
+            _opening.Stop();
+        }
     }
 }

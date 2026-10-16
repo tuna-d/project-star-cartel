@@ -197,16 +197,27 @@ namespace StarCartel.EditorTools
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
 
-            var background = style.Panel("Background", area, catchesClicks: true);
-            Ui.Stretch(background.rectTransform);
-
-            var title = style.SectionLabel("Title", area, "MOVE LOG");
+            var bubble = Ui.Button("Signal bubble", area, bold, Tokens.Type.Caption, "LOG",
+                Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
+            Ui.Stretch((RectTransform)bubble.transform);
+            var signal = Ui.Panel("Signal", bubble.transform, Color.white,
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/GameScreen/MoveLogSignal.png"));
+            Ui.Place(signal.rectTransform, 12f, 2f, 40f, 40f);
+            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
+            var background = style.Panel("Drawer", area, catchesClicks: true);
+            var drawer = background.rectTransform;
+            Ui.Place(drawer, 72f, 0f, 540f, 300f);
+            var toast = Ui.Text("Newest move", area, body, Tokens.Type.Caption, Tokens.Colors.Accent,
+                TextAlignmentOptions.Left, "");
+            toast.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Place(toast.rectTransform, 72f, 0f, 540f, 64f);
+            var title = style.SectionLabel("Title", drawer, "MOVE LOG");
             TopStretch(title.rectTransform, padding, 8f, padding, 22f);
-            var hint = Ui.Text("Hint", area, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
+            var hint = Ui.Text("Hint", drawer, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
             hint.characterSpacing = 4f;
             TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
 
-            var viewportImage = Ui.Panel("Entries", area, Color.clear);
+            var viewportImage = Ui.Panel("Entries", drawer, Color.clear);
             viewportImage.raycastTarget = true;
             var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -227,7 +238,12 @@ namespace StarCartel.EditorTools
             m.FindProperty("hint").objectReferenceValue = hint;
             m.FindProperty("newestFont").objectReferenceValue = bold;
             m.FindProperty("olderFont").objectReferenceValue = body;
+            m.FindProperty("bubble").objectReferenceValue = bubble;
+            m.FindProperty("drawer").objectReferenceValue = drawer;
+            m.FindProperty("toast").objectReferenceValue = toast;
             m.ApplyModifiedPropertiesWithoutUndo();
+            drawer.gameObject.SetActive(false);
+            toast.gameObject.SetActive(false);
             return view;
         }
 

@@ -17,9 +17,55 @@ namespace StarCartel.Tests
     public class MoveLogScreenTests : PlayModeInputFixture
     {
         private Mouse _mouse;
+        private bool _reduceMotion;
+
+        [SetUp]
+        public void RememberSettings() => _reduceMotion = GameLaunch.Settings.ReduceMotion;
 
         [TearDown]
-        public void ForgetSetup() => GameLaunch.Setup = null;
+        public void ForgetSetup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotion;
+        }
+
+        [UnityTest]
+        public IEnumerator ClosedBubble_ShowsNewestEntryBriefly_WithReduceMotion()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            log.Add("Player 1 played a Planet.");
+            yield return null;
+            Assert.IsFalse(log.IsOpen);
+            Assert.IsTrue(Shows("Player 1 played a Planet."));
+            yield return new WaitForSeconds(2.2f);
+            Assert.IsFalse(Shows("Player 1 played a Planet."));
+            yield return Click("LOG");
+            Assert.IsTrue(Shows("Player 1 played a Planet."), "The entry remains in the full Move Log.");
+            Assert.AreEqual(Vector3.one, log.GetComponentInChildren<ScrollRect>().transform.parent.localScale,
+                "Reduce Motion opens the drawer immediately.");
+        }
+
+        [UnityTest]
+        public IEnumerator TouchingElsewhere_ClosesTheOpenLog()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return Click("LOG");
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsTrue(log.IsOpen);
+            Set(_mouse.position, new Vector2(Screen.width / 2f, Screen.height / 2f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.IsFalse(log.IsOpen);
+        }
 
         [UnityTest]
         public IEnumerator WhileEventsPlay_TheHeaderNamesTheSpeedUpKey_ThenClears()
@@ -35,21 +81,26 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheTableMoveLog_ScrollsBackToTheDeal_WithoutASeeAllButton()
+        public IEnumerator TheBubble_StartsClosed_OpensTheFullLog_AndClosesOnAnotherTouch()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
             yield return Open(GameLaunch.GameScene);
             yield return WaitForEventsToPlay();
 
             var log = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsFalse(log.IsOpen);
+            yield return Click("LOG");
+            Assert.IsTrue(log.IsOpen);
             Assert.IsFalse(Shows("SEE ALL"));
             var scroll = log.GetComponentInChildren<ScrollRect>();
             Assert.IsNotNull(scroll, "The table Move Log scrolls through its full history.");
-            Assert.AreEqual(128f, ((RectTransform)log.transform).rect.height, 0.1f);
+            for (var i = 0; i < 20; i++) log.Add($"Later move {i}");
             scroll.verticalNormalizedPosition = 1f;
             yield return null;
             Assert.AreEqual("Player 1 was dealt 5 cards.", scroll.content.GetComponentsInChildren<TMP_Text>().First().text);
             Assert.Greater(scroll.content.rect.height, scroll.viewport.rect.height);
+            yield return Click("LOG");
+            Assert.IsFalse(log.IsOpen);
         }
 
         [UnityTest]
@@ -59,6 +110,7 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return WaitForEventsToPlay();
             var log = Object.FindFirstObjectByType<MoveLogView>();
+            yield return Click("LOG");
             var scroll = log.GetComponentInChildren<ScrollRect>();
             var entries = Enumerable.Range(1, 20).Select(i => $"Move {i}").ToList();
             log.Show(entries);
@@ -94,6 +146,7 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return WaitForEventsToPlay();
             var log = Object.FindFirstObjectByType<MoveLogView>();
+            yield return Click("LOG");
             var scroll = log.GetComponentInChildren<ScrollRect>();
             log.Show(Enumerable.Range(1, 20).Select(i => $"Move {i}").ToArray());
             yield return null;
@@ -127,10 +180,10 @@ namespace StarCartel.Tests
             yield return WaitForEventsToPlay();
             yield return Click("END TURN");
             var log = Object.FindFirstObjectByType<MoveLogView>();
-            Assert.IsEmpty(log.GetComponentInChildren<ScrollRect>().content.GetComponentsInChildren<TMP_Text>());
+            Assert.IsEmpty(log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true));
             yield return Click("I'M PLAYER 2");
             yield return WaitForEventsToPlay();
-            var lines = log.GetComponentInChildren<ScrollRect>().content.GetComponentsInChildren<TMP_Text>();
+            var lines = log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true);
             Assert.AreEqual("Player 1 was dealt 5 cards.", lines.First().text);
             Assert.AreEqual("Player 2 drew 2 cards.", lines.Last().text);
         }
@@ -158,7 +211,7 @@ namespace StarCartel.Tests
 
         /// <summary>The Move Log header's playback hint.</summary>
         private static TMP_Text Hint() =>
-            Object.FindFirstObjectByType<MoveLogView>().GetComponentsInChildren<TMP_Text>().First(t => t.name == "Hint");
+            Object.FindFirstObjectByType<MoveLogView>().GetComponentsInChildren<TMP_Text>(true).First(t => t.name == "Hint");
 
         private static bool Shows(string text) =>
             Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
