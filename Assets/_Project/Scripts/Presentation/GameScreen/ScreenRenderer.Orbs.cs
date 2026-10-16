@@ -220,12 +220,12 @@ namespace StarCartel.Presentation
             var content = HorizontalScroll(orb, "Orbits", 0f, OrbMiniTop, width, viewportHeight, contentWidth);
             var start = (content.rect.width - contentWidth) / 2f;
             for (var g = 0; g < table.Groups.Count; g++)
-                ShowOrbit(table.Player, table.Groups[g], content, start + g * (OrbMiniWidth + OrbMiniGap));
+                ShowOrbit(table.Player, table.Groups[g], TableGroup.IndexInSystem(table.Groups.Select(t => t.Group).ToList(), g), content, start + g * (OrbMiniWidth + OrbMiniGap));
             if (table.UnassignedRoguePlanets.Count > 0)
                 ShowUnassignedOrbit(table.UnassignedRoguePlanets.Count, content, start + table.Groups.Count * (OrbMiniWidth + OrbMiniGap));
         }
 
-        private void ShowOrbit(PlayerId owner, TableGroup entry, Transform parent, float x)
+        private void ShowOrbit(PlayerId owner, TableGroup entry, int zone, Transform parent, float x)
         {
             var group = entry.Group;
             var system = StarSystems.Get(group.System);
@@ -234,6 +234,7 @@ namespace StarCartel.Presentation
             var root = Ui.Rect(system.Name, parent);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             RememberGroupArea(owner, group, root);
+            RememberPlanetGroup(owner, group.System, zone, root);
 
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             if (group.IsComplete)
@@ -260,7 +261,8 @@ namespace StarCartel.Presentation
             }
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             OrbText("Held", root, $"{entry.PlanetCount}/{entry.SystemSize}{addOns}", group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text, 46f);
-            OrbText("Tax", root, Crystals.Format(entry.Tax), group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, 64f);
+            var taxLabel = OrbText("Tax", root, Crystals.Format(entry.Tax), group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, 64f);
+            RememberTaxLabel(owner, group.System, zone, taxLabel, taxLabel.text);
         }
 
         private void ShowUnassignedOrbit(int count, Transform parent, float x)

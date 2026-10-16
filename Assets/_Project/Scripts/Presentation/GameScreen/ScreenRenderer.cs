@@ -374,6 +374,7 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _paymentDropArea = null;
@@ -415,6 +416,7 @@ namespace StarCartel.Presentation
             ForgetOrbDrawers();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _openNode = null;
