@@ -39,7 +39,7 @@ namespace StarCartel.EditorTools
 
             var style = new UiStyle(heading, body, bold, rounded);
             var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
-            space.gameObject.AddComponent<TableSurface>();
+            space.gameObject.AddComponent<PlanetHorizon>();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
             var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
@@ -48,7 +48,7 @@ namespace StarCartel.EditorTools
             // here only hold their content.
             var opponents = Ui.Rect("Opponents", safe);
 
-            var middle = style.Panel("Middle", safe).rectTransform;
+            var middle = Ui.Rect("HUD", safe);
             // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(style, middle);
             // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
@@ -70,7 +70,14 @@ namespace StarCartel.EditorTools
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
             var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            var endTurn = EndTurnButton(style, middle);
+            var progress = Ui.Rect("Complete Systems", middle);
+            Ui.Place(progress, 72f, 96f, 156f, 34f);
+            for (var i = 0; i < 3; i++)
+            {
+                var star = style.Heading("Star", progress, "★", 30f);
+                Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
+            }
+            var endTurn = EndTurnButton(style, safe);
 
             // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
             var piles = Ui.Rect("Piles", safe);
@@ -233,7 +240,14 @@ namespace StarCartel.EditorTools
 
         private static Button EndTurnButton(UiStyle style, RectTransform parent)
         {
-            var button = style.PrimaryButton(parent, "END TURN", null);
+            var button = Ui.Button("EndTurn", parent, style.HeadingFont, Tokens.Type.Caption, "END TURN",
+                Color.white, Tokens.Colors.Text, null, null);
+            ((Image)button.targetGraphic).type = Image.Type.Simple;
+            var ring = HorizonArt.Image("Warp ring", button.transform, "warp-ring");
+            Ui.Stretch(ring.rectTransform);
+            ring.transform.SetAsFirstSibling();
+            ((Image)button.targetGraphic).color = Color.clear;
+            button.targetGraphic = ring;
             button.name = "EndTurn";
             return button;
         }

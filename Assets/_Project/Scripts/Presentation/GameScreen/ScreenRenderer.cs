@@ -460,6 +460,13 @@ namespace StarCartel.Presentation
             var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
             title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
 
+            var progress = title.parent.Find("Complete Systems");
+            if (progress != null)
+            {
+                var stars = progress.GetComponentsInChildren<TMP_Text>();
+                for (var i = 0; i < stars.Length; i++)
+                    stars[i].color = i < screen.ViewerCompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
+            }
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
@@ -814,7 +821,7 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(area);
             var own = owner == screen.Viewer;
-            if (own) AreaBackground(area);
+
             AreaLabel(area, title.ToUpperInvariant());
 
             var choosing = own && (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned);
@@ -974,36 +981,17 @@ namespace StarCartel.Presentation
             Ui.Clear(drawPileArea);
             Ui.Clear(discardPileArea);
             drawPileText.text = $"DRAW  {view.DrawPileSize}";
-            if (view.DrawPileSize > 0)
-            {
-                var back = CreateCardBack(drawPileArea);
-                back.localScale = Vector3.one * 0.32f;
-            }
-            else EmptySlot(drawPileArea);
-
-            if (view.DiscardPileSize == 0)
-            {
-                var slot = EmptySlot(discardPileArea);
-                Clickable(slot, () => DiscardPileInspected?.Invoke());
-                var empty = _style.Body("Empty", slot.transform, "EMPTY", Tokens.Type.Caption, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-                Ui.Stretch(empty.rectTransform);
-            }
-            else
-            {
-                for (var i = Mathf.Max(0, view.DiscardPileSize - 3); i < view.DiscardPileSize; i++)
-                {
-                    var depth = view.DiscardPileSize - 1 - i;
-                    var card = AddCard(discardPileArea, view.DiscardPile[i], 0f, 0f, DiscardCardScale,
-                        () => DiscardPileInspected?.Invoke());
-                    var rect = (RectTransform)card.transform;
-                    rect.pivot = new Vector2(0.5f, 0.5f);
-                    rect.anchoredPosition = new Vector2(discardPileArea.rect.width / 2f + 24f - depth * 24f,
-                        -16f - CardHeight * DiscardCardScale / 2f - depth * 8f);
-                    rect.localRotation = Quaternion.Euler(0f, 0f, depth * 8f);
-                }
-            }
+            var portal = HorizonArt.Image("Portal", drawPileArea, "portal");
+            Ui.Stretch(portal.rectTransform);
+            portal.gameObject.AddComponent<PortalMotion>();
+            var moon = HorizonArt.Image("Moon", discardPileArea, "moon");
+            Ui.Stretch(moon.rectTransform);
+            Clickable(moon, () => DiscardPileInspected?.Invoke());
+            var count = _style.Body("Discard count", moon.transform,
+                view.DiscardPileSize == 0 ? "EMPTY" : view.DiscardPileSize.ToString(),
+                Tokens.Type.Label, TextAlignmentOptions.Center);
+            Ui.Stretch(count.rectTransform);
         }
-
         /// <summary>A pile's slot filling <paramref name="area"/>, seen when the pile is empty.</summary>
         private Image EmptySlot(RectTransform area)
         {
@@ -1152,7 +1140,7 @@ namespace StarCartel.Presentation
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             Ui.Clear(handArea, held != null ? held.transform : null);
-            AreaBackground(handArea);
+
             AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
