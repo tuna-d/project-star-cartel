@@ -73,6 +73,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Button endTurnButton;
         [SerializeField] private Button pauseButton;
         [SerializeField] private PauseScreen pauseScreen;
+        [SerializeField] private DeviceLayout deviceLayout;
 
         [Header("Input")]
         [Tooltip("Plays the events playing faster; pressed again, skips them. While an AI Player is due to move, moves at once.")]
@@ -90,6 +91,7 @@ namespace StarCartel.Presentation
         private GameEffects _celebration;
         private bool _celebrated;
         private Vector2Int _drawnForScreenSize;
+        private int _drawnForLayout = -1;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
 
@@ -285,6 +287,8 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            // The window may have been resized or the safe area changed; the screen is drawn again once no events play.
+            deviceLayout.Refresh();
             // Reduce Motion may be changed on the Settings screen from the pause menu.
             if (GameLaunch.Settings.ReduceMotion != _reduceMotionApplied)
                 ApplyMotion(FeedbackContext.For(_session.Screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed));
@@ -336,7 +340,7 @@ namespace StarCartel.Presentation
                 else Act(_session.StepAI);
             }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
-            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || deviceLayout.Version != _drawnForLayout) Redraw();
         }
 
         /// <summary>
@@ -408,6 +412,7 @@ namespace StarCartel.Presentation
         private void Show()
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
+            _drawnForLayout = deviceLayout.Version;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);

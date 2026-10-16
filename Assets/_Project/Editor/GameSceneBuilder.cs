@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace StarCartel.EditorTools
 {
     /// <summary>
-    /// Builds the Game scene (uGUI, 1920×1080 reference, ADR-0002): Star Cartel → Build Game Scene. Re-running overwrites
+    /// Builds the Game scene (uGUI, landscape from a 1920×1080 reference and portrait from 720×1280 at run time, ADR-0002): Star Cartel → Build Game Scene. Re-running overwrites
     /// the scene, so change the layout here rather than in the scene; the developer settings on its GameScreen return to their defaults.
     /// </summary>
     public static class GameSceneBuilder
@@ -44,10 +44,12 @@ namespace StarCartel.EditorTools
             var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
             space.gameObject.AddComponent<TableSurface>();
             Ui.Stretch(space.rectTransform);
+            // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
+            var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
 
-            var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
+            var opponents = TopStretch(Ui.Rect("Opponents", safe), Margin, 16f, Margin, 210f);
 
-            var middle = TopStretch(style.Panel("Middle", canvas).rectTransform, Margin, 238f, Margin, 96f);
+            var middle = TopStretch(style.Panel("Middle", safe).rectTransform, Margin, 238f, Margin, 96f);
             // The status bar keeps the turn controls; the piles have their own row below it.
             var pause = PauseButton(style, middle);
             // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
@@ -75,7 +77,7 @@ namespace StarCartel.EditorTools
             var endTurn = EndTurnButton(style, middle);
 
             // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
-            var piles = Ui.Rect("Piles", canvas);
+            var piles = Ui.Rect("Piles", safe);
             piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0f, 1f);
             piles.anchoredPosition = new Vector2(Margin, -346f);
             piles.sizeDelta = new Vector2(400f, 312f);
@@ -85,17 +87,17 @@ namespace StarCartel.EditorTools
             var discardLabel = style.Body("Discard label", piles, "DISCARD", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             Ui.Place(discardLabel.rectTransform, 110f, 0f, 280f, 28f);
             var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 110f, 32f, 280f, 280f);
-            var moveLog = BuildMoveLog(style, canvas, body, bold);
+            var moveLog = BuildMoveLog(style, safe, body, bold);
 
             // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", canvas), 440f, 486f, Margin + VaultWidth + 16f, 264f);
-            var vault = Ui.Rect("Vault", canvas);
+            var table = TopStretch(Ui.Rect("Table", safe), 440f, 486f, Margin + VaultWidth + 16f, 264f);
+            var vault = Ui.Rect("Vault", safe);
             vault.anchorMin = new Vector2(1f, 0f);
             vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
             vault.offsetMin = new Vector2(-Margin - VaultWidth, 12f);
             vault.offsetMax = new Vector2(-Margin, -346f);
 
-            var hand = Ui.Rect("Hand", canvas);
+            var hand = Ui.Rect("Hand", safe);
             hand.anchorMin = new Vector2(0f, 0f);
             hand.anchorMax = new Vector2(1f, 0f);
             hand.pivot = new Vector2(0.5f, 0f);
@@ -105,7 +107,7 @@ namespace StarCartel.EditorTools
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
-            var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
+            var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
             var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
@@ -161,6 +163,35 @@ namespace StarCartel.EditorTools
             ps.FindProperty("area").objectReferenceValue = pauseArea;
             ps.ApplyModifiedPropertiesWithoutUndo();
 
+            var gameAreas = canvasObject.AddComponent<GameAreas>();
+            var a = new SerializedObject(gameAreas);
+            a.FindProperty("opponents").objectReferenceValue = opponents;
+            a.FindProperty("middle").objectReferenceValue = middle;
+            a.FindProperty("pause").objectReferenceValue = pause.transform;
+            a.FindProperty("turn").objectReferenceValue = turn.rectTransform;
+            a.FindProperty("prompt").objectReferenceValue = prompt.rectTransform;
+            a.FindProperty("rejection").objectReferenceValue = rejection.rectTransform;
+            a.FindProperty("endTurn").objectReferenceValue = endTurn.transform;
+            a.FindProperty("piles").objectReferenceValue = piles;
+            a.FindProperty("drawLabel").objectReferenceValue = drawLabel.rectTransform;
+            a.FindProperty("drawPile").objectReferenceValue = drawPile;
+            a.FindProperty("discardLabel").objectReferenceValue = discardLabel.rectTransform;
+            a.FindProperty("discardPile").objectReferenceValue = discardPile;
+            a.FindProperty("moveLog").objectReferenceValue = moveLog.transform;
+            a.FindProperty("table").objectReferenceValue = table;
+            a.FindProperty("vault").objectReferenceValue = vault;
+            a.FindProperty("hand").objectReferenceValue = hand;
+            a.ApplyModifiedPropertiesWithoutUndo();
+
+            // The scene is saved in the landscape layout; the device layout puts the areas where the device wants them when the game starts.
+            var deviceLayout = canvasObject.AddComponent<DeviceLayout>();
+            var d = new SerializedObject(deviceLayout);
+            d.FindProperty("safeArea").objectReferenceValue = safe;
+            d.FindProperty("scaler").objectReferenceValue = canvasObject.GetComponent<CanvasScaler>();
+            d.FindProperty("areas").objectReferenceValue = gameAreas;
+            d.ApplyModifiedPropertiesWithoutUndo();
+            gameAreas.Apply(ScreenLayout.Landscape);
+
             var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();
             var s = new SerializedObject(screen);
             s.FindProperty("screenRenderer").objectReferenceValue = renderer;
@@ -168,6 +199,7 @@ namespace StarCartel.EditorTools
             s.FindProperty("endTurnButton").objectReferenceValue = endTurn;
             s.FindProperty("pauseButton").objectReferenceValue = pause;
             s.FindProperty("pauseScreen").objectReferenceValue = pauseScreen;
+            s.FindProperty("deviceLayout").objectReferenceValue = deviceLayout;
             s.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
