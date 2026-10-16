@@ -170,7 +170,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform overlayArea;
         [SerializeField] private CardZoom zoom;
 
-        [Tooltip("Covers the whole screen while the Handoff Screen hides the game.")]
+        [Tooltip("Covers the safe area while the Handoff Screen hides the game; its cover reaches over the whole screen.")]
         [SerializeField] private RectTransform handoffArea;
 
         /// <summary>A selectable card was clicked, by instance id.</summary>
@@ -412,8 +412,11 @@ namespace StarCartel.Presentation
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
-            var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
-            panel.raycastTarget = true;
+            // The cover hides the whole screen; the panel with the name and the button lies in the safe area.
+            var cover = Ui.Panel("Handoff cover", handoffArea, Tokens.Colors.Background);
+            cover.raycastTarget = true;
+            Ui.StretchOverScreen(cover.rectTransform);
+            var panel = Ui.Panel("Handoff", handoffArea, Color.clear);
             Ui.Stretch(panel.rectTransform);
 
             var name = screen.NameOf(screen.Viewer);
