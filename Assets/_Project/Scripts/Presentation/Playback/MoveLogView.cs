@@ -29,8 +29,9 @@ namespace StarCartel.Presentation
         private Tween _fade;
         private Tween _opening;
         private float _toastLeft;
+        private bool _isOpen;
 
-        public bool IsOpen => drawer.gameObject.activeSelf;
+        public bool IsOpen => _isOpen;
 
         private void Awake()
         {
@@ -42,12 +43,21 @@ namespace StarCartel.Presentation
         public void Toggle()
         {
             _opening.Stop();
-            var opening = !IsOpen;
-            drawer.gameObject.SetActive(opening);
+            _isOpen = !IsOpen;
+            var opening = _isOpen;
+            var group = drawer.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = opening;
+            group.interactable = opening;
             toast.gameObject.SetActive(false);
             PositionPopovers();
-            if (!opening) return;
-            transform.SetAsLastSibling();
+            if (!opening)
+            {
+                if (GameLaunch.Settings.ReduceMotion) drawer.gameObject.SetActive(false);
+                else _opening = Tween.Scale(drawer, drawer.localScale, Vector3.one * 0.92f, FadeDuration)
+                    .OnComplete(() => drawer.gameObject.SetActive(false));
+                return;
+            }
+            drawer.gameObject.SetActive(true);
             Layout(AtBottom);
             drawer.localScale = Vector3.one;
             if (!GameLaunch.Settings.ReduceMotion)
@@ -77,11 +87,20 @@ namespace StarCartel.Presentation
             // Open inward from either edge, including after a portrait/landscape resize.
             var parent = (RectTransform)transform.parent;
             var right = parent.InverseTransformPoint(transform.position).x > parent.rect.center.x;
-            var width = Mathf.Min(540f, parent.rect.width - 96f);
-            Ui.Place(drawer, right ? -width - 8f : ((RectTransform)transform).rect.width + 8f,
-                0f, width, 300f);
-            Ui.Place(toast.rectTransform, right ? -width - 8f : ((RectTransform)transform).rect.width + 8f,
-                0f, width, 64f);
+            var width = Mathf.Max(1f, Mathf.Min(540f, parent.rect.width - 16f));
+            PlacePopover(drawer, parent, right, width, Mathf.Min(300f, parent.rect.height - 16f));
+            PlacePopover(toast.rectTransform, parent, right, width, Mathf.Min(64f, parent.rect.height - 16f));
+        }
+
+        private void PlacePopover(RectTransform popover, RectTransform parent, bool right, float width, float height)
+        {
+            height = Mathf.Max(1f, height);
+            var root = (RectTransform)transform;
+            var corner = (Vector2)parent.InverseTransformPoint(root.TransformPoint(new Vector2(root.rect.xMin, root.rect.yMax)));
+            var desiredLeft = corner.x + (right ? -width - 8f : root.rect.width + 8f);
+            var left = Mathf.Clamp(desiredLeft, parent.rect.xMin + 8f, parent.rect.xMax - width - 8f);
+            var top = Mathf.Clamp(corner.y, parent.rect.yMin + height + 8f, parent.rect.yMax - 8f);
+            Ui.Place(popover, left - corner.x, corner.y - top, width, height);
         }
 
         private void NotifyNewest()
@@ -114,6 +133,8 @@ namespace StarCartel.Presentation
             Layout(follow);
             if (entries.Count == 0)
             {
+                _opening.Stop();
+                _isOpen = false;
                 drawer.gameObject.SetActive(false);
                 toast.gameObject.SetActive(false);
                 _toastLeft = 0f;

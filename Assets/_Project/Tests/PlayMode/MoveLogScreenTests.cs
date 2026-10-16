@@ -68,6 +68,31 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpenLog_StaysInsideTheSafeArea_AndBelowDecisionOverlaysAfterResize()
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return Click("LOG");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            layout.Simulate(DevicePlatform.Web, 500f, new Vector2Int(720, 1280), new Rect(24, 60, 672, 1160));
+            yield return null;
+            yield return new WaitForSeconds(0.2f);
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            var drawer = (RectTransform)log.GetComponentInChildren<ScrollRect>().transform.parent;
+            var corners = new Vector3[4];
+            drawer.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                var local = layout.SafeArea.InverseTransformPoint(corner);
+                Assert.That(local.x, Is.InRange(layout.SafeArea.rect.xMin - 0.1f, layout.SafeArea.rect.xMax + 0.1f));
+                Assert.That(local.y, Is.InRange(layout.SafeArea.rect.yMin - 0.1f, layout.SafeArea.rect.yMax + 0.1f));
+            }
+            Assert.Greater(Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea.GetSiblingIndex(), log.transform.GetSiblingIndex(),
+                "A decision remains above the expanded Move Log.");
+        }
+
+        [UnityTest]
         public IEnumerator WhileEventsPlay_TheHeaderNamesTheSpeedUpKey_ThenClears()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);

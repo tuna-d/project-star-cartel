@@ -83,6 +83,7 @@ namespace StarCartel.EditorTools
             var table = Ui.Rect("Table", safe);
             var vault = Ui.Rect("Vault", safe);
             var hand = Ui.Rect("Hand", safe);
+            moveLog.transform.SetAsLastSibling();
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
@@ -206,6 +207,7 @@ namespace StarCartel.EditorTools
             Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
             var background = style.Panel("Drawer", area, catchesClicks: true);
             var drawer = background.rectTransform;
+            drawer.gameObject.AddComponent<CanvasGroup>();
             Ui.Place(drawer, 72f, 0f, 540f, 300f);
             var toast = Ui.Text("Newest move", area, body, Tokens.Type.Caption, Tokens.Colors.Accent,
                 TextAlignmentOptions.Left, "");
