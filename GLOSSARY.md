@@ -216,6 +216,14 @@ _Avoid_: Auto-arrange, sort button
 A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
+**Orbit Rail**:
+The row on the game screen where a player's own Table is shown, one node per Planet Group (its Star System, how many Planets it holds of how many, its current Tax) and one node for all their Unassigned Rogue Planets. It grows as Planet Groups are started and scrolls sideways once they no longer fit. Its free part is the Drop Zone that starts a new Planet Group; while a Planet is held and no Planet Group has room for it, the whole rail lights up.
+_Avoid_: Slots, system bar, dock
+
+**Player Orb**:
+The sphere in the sky of the game screen that stands for one opponent: their name, Difficulty, hand size, Vault value and a small orbit for each of their Planet Groups with its Tax. Opening it shows that player's Table and Vault card by card.
+_Avoid_: Opponent panel, avatar, portrait
+
 **Move Log**:
 The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip

@@ -170,7 +170,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform overlayArea;
         [SerializeField] private CardZoom zoom;
 
-        [Tooltip("Covers the whole screen while the Handoff Screen hides the game.")]
+        [Tooltip("Covers the safe area while the Handoff Screen hides the game; its cover reaches over the whole screen.")]
         [SerializeField] private RectTransform handoffArea;
 
         /// <summary>A selectable card was clicked, by instance id.</summary>
@@ -412,8 +412,11 @@ namespace StarCartel.Presentation
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
-            var panel = Ui.Panel("Handoff", handoffArea, Tokens.Colors.Background);
-            panel.raycastTarget = true;
+            // The cover hides the whole screen; the panel with the name and the button lies in the safe area.
+            var cover = Ui.Panel("Handoff cover", handoffArea, Tokens.Colors.Background);
+            cover.raycastTarget = true;
+            Ui.StretchOverScreen(cover.rectTransform);
+            var panel = Ui.Panel("Handoff", handoffArea, Color.clear);
             Ui.Stretch(panel.rectTransform);
 
             var name = screen.NameOf(screen.Viewer);
@@ -753,7 +756,7 @@ namespace StarCartel.Presentation
         /// System has more than one Planet Group (see <see cref="TableGroup.NumberOf"/>), Planets against the system's
         /// size, Tax and add-ons.
         /// </summary>
-        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null, bool own = false)
+        private RectTransform GroupChip(Transform parent, PlanetGroup group, int tax, int? number = null, bool own = false, float width = ChipWidth)
         {
             const float StripeWidth = 8f;
             const float RowHeight = 26f;          // Each of the chip's two text rows; the second starts at DetailTop.
@@ -770,12 +773,12 @@ namespace StarCartel.Presentation
             var name = Ui.Text("System", chip.transform, boldFont, size, colour, TextAlignmentOptions.Left,
                 number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
-            Ui.Place(name.rectTransform, 14f, 2f, ChipWidth - 18f, RowHeight);
+            Ui.Place(name.rectTransform, 14f, 2f, width - 18f, RowHeight);
 
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
                 TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
-            Ui.Place(detail.rectTransform, 14f, DetailTop, ChipWidth - 18f, RowHeight);
+            Ui.Place(detail.rectTransform, 14f, DetailTop, width - 18f, RowHeight);
             return chip.rectTransform;
         }
 
@@ -783,7 +786,7 @@ namespace StarCartel.Presentation
         /// A player's Unassigned Rogue Planets at a glance, in the look of a Planet Group chip with a muted stripe, as they
         /// belong to no Star System: how many lie there, and that they demand no Tax.
         /// </summary>
-        private RectTransform UnassignedChip(Transform parent, int count)
+        private RectTransform UnassignedChip(Transform parent, int count, float width = ChipWidth)
         {
             var chip = _style.Panel("Unassigned", parent, raised: true);
 
@@ -792,11 +795,11 @@ namespace StarCartel.Presentation
 
             var name = Ui.Text("Title", chip.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Left, "Unassigned");
             name.fontStyle = FontStyles.UpperCase;
-            Ui.Place(name.rectTransform, 14f, 4f, ChipWidth - 18f, 22f);
+            Ui.Place(name.rectTransform, 14f, 4f, width - 18f, 22f);
 
             var detail = Ui.Text("Detail", chip.transform, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Left,
                 count == 1 ? "1 Rogue Planet" : $"{count} Rogue Planets");
-            Ui.Place(detail.rectTransform, 14f, 28f, ChipWidth - 18f, 22f);
+            Ui.Place(detail.rectTransform, 14f, 28f, width - 18f, 22f);
             return chip.rectTransform;
         }
 
@@ -816,12 +819,14 @@ namespace StarCartel.Presentation
 
             var choosing = own && (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned);
             var groups = view.Tables[owner];
+            var unassignedShown = view.UnassignedRoguePlanets[owner].Count > 0 || (own && screen.CanSelectUnassigned);
+            var columnWidth = ColumnWidthFor(area.rect.width, groups.Count + (unassignedShown ? 1 : 0));
             for (var g = 0; g < groups.Count; g++)
             {
                 var group = groups[g];
-                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g), own);
+                var chip = GroupChip(area, group, view.Tax(owner, group.System), TableGroup.NumberOf(groups, g), own, columnWidth);
                 var system = group.System;
-                var bounds = ShowColumn(area, screen, own, g, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
+                var bounds = ShowColumn(area, screen, own, g, columnWidth, chip, TableCards(new[] { group }).ToList(), card => CardPlacement.In(group, card),
                     own && screen.SelectableSystems.Contains(system) ? () => SystemChosen?.Invoke(system) : (Action)null, choosing);
                 if (own)
                 {
@@ -833,24 +838,31 @@ namespace StarCartel.Presentation
             var unassigned = view.UnassignedRoguePlanets[owner];
             if (unassigned.Count > 0 || (own && screen.CanSelectUnassigned))
             {
-                var bounds = ShowColumn(area, screen, own, groups.Count, UnassignedChip(area, unassigned.Count), unassigned, _ => CardPlacement.Unassigned,
+                var bounds = ShowColumn(area, screen, own, groups.Count, columnWidth, UnassignedChip(area, unassigned.Count, columnWidth), unassigned, _ => CardPlacement.Unassigned,
                     own && screen.CanSelectUnassigned ? () => UnassignedChosen?.Invoke() : (Action)null, choosing);
                 if (own) _unassignedDropArea = bounds;
             }
         }
 
         /// <summary>
+        /// How wide each of <paramref name="columns"/> Table columns is in an area <paramref name="areaWidth"/> wide: a full
+        /// chip, narrowing to a card's width when there are too many to fit side by side, as on a phone held upright.
+        /// </summary>
+        private static float ColumnWidthFor(float areaWidth, int columns) =>
+            columns <= 1 ? ChipWidth : Mathf.Clamp((areaWidth + Gap) / columns - Gap, CardWidth * TableCardScale, ChipWidth);
+
+        /// <summary>
         /// Column <paramref name="index"/> of a Table: <paramref name="chip"/> above <paramref name="cards"/>, stacked, each
         /// drawn as it lies (<paramref name="placementOf"/>). A chip with <paramref name="chosen"/> is outlined and
         /// clickable; while <paramref name="choosing"/>, the others are dimmed.
         /// </summary>
-        private RectTransform ShowColumn(RectTransform area, ScreenModel screen, bool own, int index, RectTransform chip,
+        private RectTransform ShowColumn(RectTransform area, ScreenModel screen, bool own, int index, float columnWidth, RectTransform chip,
             IReadOnlyList<Card> cards, Func<Card, CardPlacement> placementOf, Action chosen, bool choosing)
         {
             var cardWidth = CardWidth * TableCardScale;
             var cardHeight = CardHeight * TableCardScale;
-            var x = index * (ChipWidth + Gap);
-            Ui.Place(chip, x, ColumnTop, ChipWidth, ChipHeight);
+            var x = index * (columnWidth + Gap);
+            Ui.Place(chip, x, ColumnTop, columnWidth, ChipHeight);
             if (chosen != null)
             {
                 _playControls.Add(chip);
@@ -867,7 +879,7 @@ namespace StarCartel.Presentation
             for (var c = 0; c < cards.Count; c++)
             {
                 var id = cards[c].InstanceId;
-                var card = AddCard(area, cards[c], x + (ChipWidth - cardWidth) / 2f, ColumnTop + ChipHeight + 8f + c * step,
+                var card = AddCard(area, cards[c], x + (columnWidth - cardWidth) / 2f, ColumnTop + ChipHeight + 8f + c * step,
                     TableCardScale, ClickFor(screen, cards[c]), placementOf(cards[c]));
                 // The cards fan downwards and overlap: the name must be at the top of each, where it shows.
                 card.PlateOnTop = true;
@@ -886,7 +898,7 @@ namespace StarCartel.Presentation
             // An empty rectangle around the chip and its cards, for the effects that mark this column.
             var bounds = Ui.Rect("Column area", area);
             var columnHeight = Mathf.Min(area.rect.height - ColumnTop, ChipHeight + 8f + cardHeight + Mathf.Max(0, cards.Count - 1) * step);
-            return Ui.Place(bounds, x, ColumnTop, ChipWidth, columnHeight);
+            return Ui.Place(bounds, x, ColumnTop, columnWidth, columnHeight);
         }
 
         /// <summary>Remembers the rectangle <paramref name="group"/> is drawn in, for <see cref="GroupAreaOf"/>; a Complete System's wins over another group of its Star System.</summary>
@@ -943,6 +955,12 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            RememberTurnRow();
+        }
+
+        /// <summary>Takes in the space the current layout gives the turn title and the prompt; the layout changing calls this.</summary>
+        public void RememberTurnRow()
+        {
             _turnRowWidth = turnText.rectTransform.sizeDelta.x;
             _promptRight = promptText.rectTransform.offsetMax.x;
         }

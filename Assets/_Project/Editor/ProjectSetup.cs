@@ -29,7 +29,13 @@ namespace StarCartel.EditorTools
             // Genel
             PlayerSettings.companyName = CompanyName;
             PlayerSettings.productName = ProductName;
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            // The menus are drawn for a landscape screen. The game screen locks a phone to portrait and a tablet to landscape at run time
+            // (DeviceLayout), so nothing here may auto-rotate: it would fight the lock.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
+            PlayerSettings.allowedAutorotateToLandscapeRight = false;
 
             // Windows (Standalone): gelistirmede hizli build icin Mono
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
