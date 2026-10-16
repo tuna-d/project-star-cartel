@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -24,16 +25,13 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator ClickingASmallPlanetInAnOpponentsPanel_ChoosesItForASpySatellite()
         {
-            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's Table opens enlarged.
+            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's orb opens by itself.
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
             yield return Open(GameLaunch.GameScene);
 
             yield return OpenMenuOf("action.spy-satellite", "Steal a Planet");
             yield return Click("Steal a Planet");
             Assert.IsTrue(Shows("Choose a Planet to take"));
-
-            yield return Click("CLOSE");
-            Assert.IsTrue(Shows("Choose a Planet to take"), "Closing the enlarged Table leaves the Spy Satellite choosing.");
 
             var andromeda = SmallCard("planet.andromeda");
             var outline = andromeda.GetComponent<Outline>();
@@ -53,7 +51,8 @@ namespace StarCartel.Tests
 
             yield return OpenMenuOf("action.planet-swap", "Swap Planets");
             yield return Click("Swap Planets");
-            yield return Click("CLOSE");
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleOrb(new PlayerId(2));
+            yield return null;
 
             yield return ClickTop(SmallCard("planet.draco"));
             Assert.IsTrue(Shows("Choose a Planet to take"), "A Planet of a Complete System cannot be taken, and clicking it cancels nothing.");

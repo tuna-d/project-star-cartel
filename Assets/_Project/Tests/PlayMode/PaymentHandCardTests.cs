@@ -64,9 +64,14 @@ namespace StarCartel.Tests
         {
             yield return OpenUncoveredPayment();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            // The Planet to pay with lies on the payer's Orbit Rail: its node shows it once touched.
+            var node = renderer.RailNodes.Single(n => n.name == "Node Draco");
+            ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            Assert.IsNotNull(renderer.RailPopover);
+            yield return null;
             var money = Asset("money.3");
             var moneyName = money.name;
-            var planetName = Asset("planet.draco").name;
+            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be paid with from its node.");
             var area = renderer.DropAreaOf(DropZone.PaymentArea);
             Assert.IsNotNull(area);
 
@@ -95,7 +100,9 @@ namespace StarCartel.Tests
                 .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
             renderer.VaultOf(new PlayerId(0)).GetComponent<VaultBubble>()?.SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
-            Assert.IsTrue(renderer.TableOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == planetName));
+            // The creditor is at the screen now: the Planet joined their Orbit Rail as a node of its own.
+            Assert.AreEqual(0, renderer.Viewer.Index);
+            Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"), "The Draco Planet lies on the creditor's rail.");
         }
 
         private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)

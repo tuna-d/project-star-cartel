@@ -91,6 +91,13 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
 
+        /// <summary>
+        /// The nodes of the <see cref="Viewer"/>'s Orbit Rail, one per Planet Group in a stable order (new groups join at
+        /// the end) and a last one for all Unassigned Rogue Planets when they have any; empty while the Handoff Screen
+        /// hides the game.
+        /// </summary>
+        public IReadOnlyList<RailNode> Rail { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -154,9 +161,6 @@ namespace StarCartel.Interaction
         /// </summary>
         public string TargetText { get; }
 
-        /// <summary>The opponent whose Table is shown enlarged, for inspection and targeting; null while none is.</summary>
-        public PlayerId? InspectedPlayer { get; }
-
         /// <summary>Whether the "End turn" button is enabled.</summary>
         public bool CanEndTurn { get; }
 
@@ -183,7 +187,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or else closes
-        /// the <see cref="InspectedPlayer"/>'s Table, the discard pile or the Move Log.
+        /// the discard pile or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
@@ -289,7 +293,6 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> highlightedCards,
             IReadOnlyCollection<int> targetedCards,
             string targetText,
-            PlayerId? inspectedPlayer,
             IReadOnlyList<Card> discardPile,
             IReadOnlyList<string> moveLog,
             bool canEndTurn,
@@ -313,8 +316,10 @@ namespace StarCartel.Interaction
             bool aiStepDue,
             bool aiThinking,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
-            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null)
+            IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
+            IReadOnlyList<RailNode> rail = null)
         {
+            Rail = rail ?? new RailNode[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;
@@ -335,7 +340,6 @@ namespace StarCartel.Interaction
             HighlightedCards = highlightedCards;
             TargetedCards = targetedCards;
             TargetText = targetText;
-            InspectedPlayer = inspectedPlayer;
             DiscardPile = discardPile;
             MoveLog = moveLog;
             CanEndTurn = canEndTurn;
@@ -382,8 +386,11 @@ namespace StarCartel.Interaction
 
         public int HandSize { get; }
 
-        /// <summary>The Crystals in their Vault; its cards stay behind the total.</summary>
+        /// <summary>The Crystals in their Vault.</summary>
         public int VaultTotal { get; }
+
+        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Player Orb.</summary>
+        public IReadOnlyList<Card> VaultCards { get; }
 
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
         public int CompleteSystems { get; }
@@ -394,9 +401,13 @@ namespace StarCartel.Interaction
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
+        /// <summary>Whether it is their turn, so their Player Orb pulses.</summary>
+        public bool IsActive => PlaysLeft != null;
+
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, int completeSystems, int? playsLeft, bool isNext)
+            int handSize, int vaultTotal, IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
         {
+            VaultCards = vaultCards;
             Player = player;
             Groups = groups;
             UnassignedRoguePlanets = unassignedRoguePlanets;
