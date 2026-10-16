@@ -1,5 +1,6 @@
 using PrimeTween;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -14,6 +15,8 @@ namespace StarCartel.Presentation
         private int _viewer = -1;
         private bool _payment;
         private bool _reduceMotion;
+        private Vector2? _pressedAt;
+        private bool _pointerDragged;
         public bool IsOpen { get; private set; }
 
         public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool payment, bool reduceMotion)
@@ -90,9 +93,25 @@ namespace StarCartel.Presentation
         private void Update()
         {
             var pointer = Pointer.current;
-            if (pointer != null && pointer.press.wasReleasedThisFrame) CloseOutside(pointer.position.ReadValue());
+            if (pointer == null) return;
+            var position = pointer.position.ReadValue();
+            if (pointer.press.wasPressedThisFrame)
+            {
+                _pressedAt = position;
+                _pointerDragged = false;
+            }
+            if (!_pressedAt.HasValue) return;
+            var threshold = EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 5;
+            _pointerDragged |= (position - _pressedAt.Value).sqrMagnitude >= threshold * threshold;
+            if (!pointer.press.wasReleasedThisFrame) return;
+            _pressedAt = null;
+            if (!_pointerDragged) CloseOutside(position);
         }
 
-        private void OnDisable() => _motion.Stop();
+        private void OnDisable()
+        {
+            _motion.Stop();
+            _pressedAt = null;
+        }
     }
 }

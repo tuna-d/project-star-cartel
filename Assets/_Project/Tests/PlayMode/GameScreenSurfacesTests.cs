@@ -80,6 +80,51 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator LockedDiscardPreview_PreservesTheHand_AndClosesForAnotherViewerOrHandoff()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.PaymentDue).CreateGame();
+            var waiting = HotSeatSession.Start(game, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            Assert.IsTrue(waiting.Screen.InputLocked);
+            renderer.Render(waiting.Screen, false);
+            yield return null;
+            var hand = renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>();
+            var before = waiting.Screen;
+
+            renderer.PreviewDiscardPile();
+            yield return null;
+
+            CollectionAssert.AreEqual(before.View.DiscardPile.Select(c => c.ToString()),
+                renderer.OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name));
+            CollectionAssert.AreEqual(hand, renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>(),
+                "Reading the discard does not rebuild cards held by playback.");
+            Assert.AreSame(before, waiting.Screen, "The preview cannot submit or unlock a game intent.");
+            Assert.IsTrue(renderer.CloseDiscardPreview(), "A locked preview can be closed locally.");
+            Assert.IsEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>());
+
+            renderer.PreviewDiscardPile();
+            renderer.Render(waiting.Screen, false);
+            yield return null;
+            Assert.IsNotEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>(), "A redraw preserves the preview.");
+            var humanPayer = HotSeatSession.Start(game, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            Assert.AreNotEqual(before.Viewer, humanPayer.Screen.Viewer);
+            renderer.Render(humanPayer.Screen, false);
+            Assert.IsFalse(renderer.CloseDiscardPreview(), "A new viewer does not inherit the preview.");
+
+            renderer.Render(before, false);
+            renderer.PreviewDiscardPile();
+            var hidden = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            Assert.IsTrue(hidden.Screen.ShowsHandoffScreen);
+            renderer.Render(hidden.Screen, false);
+            renderer.PreviewDiscardPile();
+            Assert.IsFalse(renderer.CloseDiscardPreview(), "The Handoff Screen clears and rejects previews.");
+        }
+
+        [UnityTest]
         public IEnumerator HandHeading_ShowsTheHumanPlayersCount_AfterDrawPlayAndDiscard()
         {
             yield return Open();

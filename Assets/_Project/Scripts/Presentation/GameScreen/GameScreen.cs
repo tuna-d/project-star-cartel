@@ -128,8 +128,11 @@ namespace StarCartel.Presentation
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
-            screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
-            screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
+            screenRenderer.DiscardPileInspected += InspectDiscardPile;
+            screenRenderer.InspectionClosed += () =>
+            {
+                if (!screenRenderer.CloseDiscardPreview()) Act(_session.CloseInspection);
+            };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
             pauseButton.onClick.AddListener(pauseScreen.Open);
@@ -153,6 +156,14 @@ namespace StarCartel.Presentation
         }
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
+
+        private void InspectDiscardPile()
+        {
+            if (pauseScreen.IsPaused || _session.Screen.ShowsHandoffScreen) return;
+            // Reading public cards is available like card zoom, even while game intents are locked.
+            if (_session.Screen.InputLocked) screenRenderer.PreviewDiscardPile();
+            else Act(_session.InspectDiscardPile);
+        }
 
         private void OnPointerClickChanged(InputAction.CallbackContext context)
         {
@@ -301,7 +312,7 @@ namespace StarCartel.Presentation
             {
                 // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom())
+                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();

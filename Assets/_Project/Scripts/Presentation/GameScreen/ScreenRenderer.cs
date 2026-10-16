@@ -268,6 +268,8 @@ namespace StarCartel.Presentation
         private RectTransform _unassignedDropArea;
         private PlayerId _viewer;
         private ScreenModel _screen;
+        private bool _previewingDiscard;
+        private RectTransform _discardPreview;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
         private readonly List<RaycastResult> _pointerHits = new List<RaycastResult>();
 
@@ -286,6 +288,8 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
+                || screen.DiscardPile != null || screen.InspectedPlayer != null) CloseDiscardPreview();
             StopHandSlide();
             _returnFlight.Stop();
             Lights.Clear();
@@ -1003,13 +1007,33 @@ namespace StarCartel.Presentation
             return slot;
         }
 
-        /// <summary>
-        /// The discard pile's cards, face up over the opponents' panels and the middle in the order they were
-        /// discarded, the top card last, overlapping and in more rows as the pile grows, with a button to close it.
-        /// </summary>
+        /// <summary>Reads the already visible public discard cards without rebuilding the hand or changing game input.</summary>
+        public void PreviewDiscardPile()
+        {
+            if (_screen?.View == null || _screen.ShowsHandoffScreen) return;
+            CloseDiscardPreview();
+            _previewingDiscard = true;
+            ShowDiscardPile(_screen);
+        }
+
+        /// <summary>Closes the read-only preview, including while playback or an AI decision locks game intents.</summary>
+        public bool CloseDiscardPreview()
+        {
+            if (!_previewingDiscard) return false;
+            _previewingDiscard = false;
+            if (_discardPreview != null)
+            {
+                _discardPreview.gameObject.SetActive(false);
+                Destroy(_discardPreview.gameObject);
+                _discardPreview = null;
+            }
+            return true;
+        }
+
+        /// <summary>Draws the public discard cards in order, with the top card last and a button to close the inspection.</summary>
         private void ShowDiscardPile(ScreenModel screen)
         {
-            var cards = screen.DiscardPile;
+            var cards = screen.DiscardPile ?? (_previewingDiscard ? screen.View?.DiscardPile : null);
             if (cards == null) return;
 
             const float scale = 0.6f;
@@ -1019,6 +1043,7 @@ namespace StarCartel.Presentation
             var bottom = TopLeft(tableArea).y - Gap;
             var width = opponentsArea.rect.width;
             var panel = _style.Panel("Discard pile", overlayArea, catchesClicks: true);
+            if (_previewingDiscard) _discardPreview = panel.rectTransform;
             Glow(panel.gameObject);
             Ui.Place(panel.rectTransform, TopLeft(opponentsArea).x, top, width, bottom - top);
 
