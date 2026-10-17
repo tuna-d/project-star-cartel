@@ -844,8 +844,7 @@ namespace StarCartel.Presentation
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
                 screen.Panel == DecisionPanel.Payment, ReduceMotion);
-            var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
-            string Heading(int total) => $"VAULT\n<color=#{gold}>{Crystals.Format(total)}</color>";
+            string Heading(int total) => Crystals.Format(total);
             var vaultTotal = view.VaultValue(screen.Viewer);
             var label = _style.Body("Vault total", vaultArea, Heading(vaultTotal), Tokens.Type.Label,
                 TextAlignmentOptions.Center);

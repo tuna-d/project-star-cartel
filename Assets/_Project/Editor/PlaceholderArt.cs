@@ -71,7 +71,7 @@ namespace StarCartel.EditorTools
             Ensure(run, Portal, 256, (x, y) => GlowRing(x, y, new Color(0.48f, 0.42f, 1f)));
             Ensure(run, Moon, 256, MoonBody);
             Ensure(run, WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
-            Ensure(run, VaultCrystal, 128, CrystalBody);
+            Ensure(run, VaultCrystal, 512, CrystalBody);
             Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
@@ -164,12 +164,31 @@ namespace StarCartel.EditorTools
             return colour;
         }
 
-        /// <summary>A dark glass bubble whose rim brightens toward white, leaving the middle clear for the Vault value.</summary>
+        /// <summary>The mockup's teal cut crystal inside a thin glowing glass bubble; the value overlays its middle.</summary>
         private static Color CrystalBody(float x, float y)
         {
             var radius = Mathf.Sqrt(x * x + y * y);
-            var colour = Color.Lerp(new Color(0.08f, 0.13f, 0.20f), Color.white, Mathf.Clamp01((radius - 0.8f) * 10f) * 0.85f);
-            colour.a = Mathf.Clamp01(Disc(x, y, 1f));
+            var teal = new Color(0.184f, 0.902f, 0.769f);
+            var rim = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 160f);
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 20f);
+            var colour = Color.Lerp(new Color(0.035f, 0.065f, 0.14f), new Color(0.08f, 0.13f, 0.25f), (y + 1f) * 0.5f);
+            colour = Color.Lerp(colour, teal, rim * 0.9f);
+            colour.a = Mathf.Max(Mathf.Clamp01(Disc(x, y, 0.82f)) * 0.96f, glow * 0.4f);
+
+            // Four triangular facets meet at the shoulder of the side-view cut gem.
+            const float shoulder = 0.14f;
+            var halfWidth = y >= shoulder ? (0.55f - y) * 0.55f / 0.41f : (y + 0.55f) * 0.55f / 0.69f;
+            var gem = Mathf.Clamp01(Edge(Mathf.Min(halfWidth - Mathf.Abs(x), Mathf.Min(0.55f - y, y + 0.55f))));
+            if (gem > 0f)
+            {
+                var facet = y >= shoulder
+                    ? (x < 0f ? new Color(0.72f, 1f, 0.91f) : teal)
+                    : (x < 0f ? new Color(0.08f, 0.65f, 0.53f) : new Color(0.02f, 0.32f, 0.29f));
+                var ridge = Mathf.Max(Mathf.Exp(-Mathf.Abs(x) * 190f), Mathf.Exp(-Mathf.Abs(y - shoulder) * 190f));
+                facet = Color.Lerp(facet, new Color(0.7f, 1f, 0.92f), ridge * 0.55f);
+                colour = Color.Lerp(colour, facet, gem);
+                colour.a = Mathf.Max(colour.a, gem);
+            }
             return colour;
         }
 
