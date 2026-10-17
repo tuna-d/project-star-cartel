@@ -17,7 +17,7 @@ namespace StarCartel.Presentation
     /// listed by <see cref="Arriving"/>, so they stay hidden until then. A card an AI Player plays stays highlighted
     /// where it lands for a while that follows the AI speed, so their moves can be followed.
     /// </summary>
-    public sealed class EventPlayer : MonoBehaviour
+    public sealed partial class EventPlayer : MonoBehaviour
     {
         /// <summary>How much faster <see cref="PlaybackSpeed.Fast"/> plays.</summary>
         private const float FastSpeed = 4f;
@@ -30,7 +30,7 @@ namespace StarCartel.Presentation
         /// <summary>The delay between cards leaving one after another, as in a deal.</summary>
         private const float Stagger = 0.08f;
 
-        /// <summary>The scale of a card that has flown into an opponent's panel, the discard pile or a Planet's new place.</summary>
+        /// <summary>The scale of a card that has flown into a Player Orb, the discard pile or a Planet's new place.</summary>
         private const float SmallScale = 0.3f;
 
         /// <summary>How much larger than its place a moved Planet starts, before shrinking into it.</summary>
@@ -95,6 +95,7 @@ namespace StarCartel.Presentation
         {
             _animation.Stop();
             EndPayment();
+            EndInvasions();
             _effects?.Stop();
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
@@ -121,6 +122,9 @@ namespace StarCartel.Presentation
             _finished = finished;
             _effects ??= new GameEffects(screenRenderer);
             _effects.Begin(_cues.SelectMany(c => c));
+            PrepareInvasions();
+            PrepareSwaps();
+            PrepareSatellites();
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -149,7 +153,8 @@ namespace StarCartel.Presentation
             while (_next < _events.Count)
             {
                 var gameEvent = _events[_next];
-                Perform(_cues[_next++]);
+                var cues = _cues[_next++];
+                Perform(PlaysArrivals(gameEvent) ? cues.Where(c => !IsArrivalCue(c)).ToArray() : cues);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
                 _animation = Sequence.Create().ChainDelay(MinimumEventTime);
@@ -183,6 +188,7 @@ namespace StarCartel.Presentation
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _animation.Stop();
+            EndInvasions();
             // Skipped, the panel goes at once; a panel left open for a demand that goes on stays, faded down to its tag.
             if (skipped) EndPayment();
             else _sparks?.Stop();
@@ -212,7 +218,8 @@ namespace StarCartel.Presentation
                 case CardPlayedToVault toVault:
                     return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
-                    return Played(action.Player, action.Card, screenRenderer.DiscardPile);
+                    return IsShownLarge(action.Card.Definition.ActionType) ? RevealAction(action)
+                        : Played(action.Player, action.Card, screenRenderer.DiscardPile);
                 case TaxLevied levy:
                     return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
                 case ShieldsRaised shields:
@@ -231,14 +238,11 @@ namespace StarCartel.Presentation
                 case RoguePlanetsUnassigned unassigned:
                     return Staggered(unassigned.Cards, card => Pop(card, screenRenderer.TableOf(unassigned.Player)));
                 case PlanetStolen stolen:
-                    return Fly(stolen.Card, screenRenderer.TableOf(stolen.Victim), screenRenderer.TableOf(stolen.Player));
+                    return MoveSatellite(stolen);
                 case PlanetsSwapped swapped:
-                    return Sequence.Create()
-                        .Insert(0f, Fly(swapped.Taken, screenRenderer.TableOf(swapped.Opponent), screenRenderer.TableOf(swapped.Player)))
-                        .Insert(0f, Fly(swapped.Given, screenRenderer.TableOf(swapped.Player), screenRenderer.TableOf(swapped.Opponent)));
+                    return MoveSwap(swapped);
                 case SystemInvaded invaded:
-                    return Staggered(CardsOf(invaded.Group),
-                        card => Fly(card, screenRenderer.TableOf(invaded.Victim), screenRenderer.TableOf(invaded.Player)));
+                    return MoveInvasion(invaded);
                 case AddOnPlaced addOn:
                     return Played(addOn.Player, addOn.Card, screenRenderer.TableOf(addOn.Player));
                 case AddOnsMovedToVault addOns:

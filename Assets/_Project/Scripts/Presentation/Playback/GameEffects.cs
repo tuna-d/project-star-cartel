@@ -121,8 +121,9 @@ namespace StarCartel.Presentation
         /// <summary>Performs the motion cues among <paramref name="cues"/>; sounds are not its business.</summary>
         public void Play(IEnumerable<FeedbackCue> cues)
         {
-            foreach (var cue in cues)
-                if (cue.IsMotion) Play(cue);
+            var batch = cues.ToList();
+            foreach (var cue in batch)
+                if (cue.IsMotion) Play(cue, batch);
         }
 
         /// <summary>
@@ -169,7 +170,7 @@ namespace StarCartel.Presentation
             Settle();
         }
 
-        private void Play(FeedbackCue cue)
+        private void Play(FeedbackCue cue, IReadOnlyCollection<FeedbackCue> batch)
         {
             var strength = Mathf.Clamp01(cue.Strength);
             var scale = Mathf.Max(cue.DurationScale, 0.1f);
@@ -177,7 +178,7 @@ namespace StarCartel.Presentation
             switch (cue.Motion)
             {
                 case MotionCueKind.Shake:
-                    Shake(strength, scale);
+                    Shake(strength, scale, cue.Target == CueTarget.Screen ? null : Area(cue, player));
                     break;
                 case MotionCueKind.Flash:
                     Flash(Area(cue, player), scale);
@@ -210,7 +211,13 @@ namespace StarCartel.Presentation
                     StarFlight(cue, Area(cue, player), scale);
                     break;
                 case MotionCueKind.TaxUpdate:
-                    TaxUpdate(cue, scale);
+                    TaxUpdate(cue, scale, batch.Any(c => c.Motion == MotionCueKind.StarFlight && c.Player == cue.Player));
+                    break;
+                case MotionCueKind.PlanetGain:
+                    PlanetGain(Area(cue, player), cue.Amount, scale);
+                    break;
+                case MotionCueKind.StarLoss:
+                    StarLoss(cue, Area(cue, player), scale);
                     break;
             }
         }
@@ -274,10 +281,11 @@ namespace StarCartel.Presentation
         private static Vector3 Centre(RectTransform rect) => rect.TransformPoint(rect.rect.center);
 
         // The screen shakes: everything but the backdrop and what lies over it moves together, then comes back to rest.
-        private void Shake(float strength, float scale)
+        private void Shake(float strength, float scale, RectTransform target = null)
         {
             StopShake();
-            foreach (var area in _renderer.ShakeTargets) _shaken.Add((area, area.anchoredPosition));
+            if (target != null) _shaken.Add((target, target.anchoredPosition));
+            else foreach (var area in _renderer.ShakeTargets) _shaken.Add((area, area.anchoredPosition));
             var size = ShakeSize * Mathf.Max(strength, 0.2f);
             _shake = Tween.Custom(0f, 1f, ShakeDuration * scale, t =>
             {
@@ -545,6 +553,55 @@ namespace StarCartel.Presentation
                 }));
         }
 
+        // "+N Planet" rising from the Planet Group that gained the Planets.
+        private void PlanetGain(RectTransform area, int amount, float scale)
+        {
+            if (amount <= 0) return;
+            var root = Root("Planet gain", area, out var group);
+            root.sizeDelta = new Vector2(PopUpWidth, PopUpHeight);
+            var text = Ui.Text("Amount", root, _renderer.HeadingFont, PopUpSize, Tokens.Colors.Accent,
+                TextAlignmentOptions.Center, $"+{amount} Planet");
+            text.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(text.rectTransform);
+            var start = root.position;
+            Run(Sequence.Create(Tween.Custom(0f, 1f, PopUpDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    root.position = start + Vector3.up * (PopUpRise * t * root.lossyScale.y);
+                    group.alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+                }, Ease.OutCubic))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        // A star leaving the counter of a Complete System that was broken: it flies from the counter to the group and fades
+        // there, and the counter shows one less. Reduce Motion keeps the flight.
+        private void StarLoss(FeedbackCue cue, RectTransform to, float scale)
+        {
+            var owner = cue.Player ?? _renderer.Viewer;
+            var layer = EnsureLayer();
+            var root = Ui.Rect("Star", layer, typeof(CanvasGroup));
+            var canvasGroup = root.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            root.sizeDelta = new Vector2(StarSize, StarSize);
+            var image = Ui.Panel("Star", root, Tokens.Colors.Accent, _renderer.StarSprite);
+            image.raycastTarget = false;
+            Ui.Stretch(image.rectTransform);
+            var start = Centre(_renderer.LeavingCounterOf(owner));
+            root.position = start;
+            _renderer.DarkenLeavingStar(owner);
+            var end = Centre(to);
+            var arc = Vector3.up * (StarArc * layer.lossyScale.y);
+            Run(Sequence.Create(Tween.Custom(0f, 1f, StarDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    var eased = t * t * (3f - 2f * t);
+                    root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
+                    canvasGroup.alpha = 1f - t * t;
+                }, Ease.Linear))
+                .ChainCallback(() => Destroy(root)));
+        }
+
         // The star lands: the viewer's next HUD star lights, or an opponent's orb does and its glow fades; Reduce Motion keeps
         // the light and leaves out the punch.
         private void Land(PlayerId owner, RectTransform counter, float scale)
@@ -576,13 +633,13 @@ namespace StarCartel.Presentation
         }
 
         // The Tax pill keeps what it showed until the star lands, then shows the Tax now with a small pop.
-        private void TaxUpdate(FeedbackCue cue, float scale)
+        private void TaxUpdate(FeedbackCue cue, float scale, bool waitsForStar)
         {
             if (!cue.Player.HasValue || !cue.System.HasValue) return;
             var player = cue.Player.Value;
             var system = cue.System.Value;
             var zone = cue.GroupIndex;
-            Run(Sequence.Create().ChainDelay(StarDuration * scale).ChainCallback(() =>
+            Run(Sequence.Create().ChainDelay(waitsForStar ? StarDuration * scale : 0f).ChainCallback(() =>
             {
                 _renderer.ShowTaxNow(cue);
                 Punch(_renderer.PlanetGroupOf(player, system, zone), scale);

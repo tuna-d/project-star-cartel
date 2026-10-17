@@ -85,7 +85,7 @@ namespace StarCartel.EditorTools
             }
             var endTurn = EndTurnButton(style, safe);
 
-            // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
+            // The layout places the portal and discard moon on either side of the Orbit Rail or above the rim.
             var piles = Ui.Rect("Piles", safe);
             var drawLabel = style.Body("Draw count", piles, "", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             var drawPile = Ui.Rect("Draw pile", piles);
@@ -133,7 +133,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
             r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
-            r.FindProperty("opponentsArea").objectReferenceValue = opponents;
+            r.FindProperty("orbsArea").objectReferenceValue = opponents;
             r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;
@@ -295,7 +295,7 @@ namespace StarCartel.EditorTools
             return image;
         }
 
-        /// <summary>A square icon button with the pause sign, two bars, for the middle panel.</summary>
+        /// <summary>A square pause control beside the turn line.</summary>
         private static Button PauseButton(UiStyle style, RectTransform parent)
         {
             var button = style.IconButton(parent, "II", null);

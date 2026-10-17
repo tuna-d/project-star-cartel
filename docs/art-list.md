@@ -60,3 +60,9 @@ The panel itself, its rows and the cards in it use the shared panel surface and 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
 | `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the payment panel to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
+
+System Invasion reuses the existing orbit ring, Planet dot and completion star sprites for its moving Complete System, and the payment spark sprite for its optional trail. It adds no image assets.
+
+Planet Swap reuses the card ghosts, the payment spark sprite for its optional trails and the completion star sprite for a lost star. It adds no image assets.
+
+Spy Satellite draws its satellite and beam from the existing rounded sprite and the payment spark sprite for the trail. It adds no image assets.

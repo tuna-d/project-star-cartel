@@ -63,7 +63,7 @@ namespace StarCartel.Presentation
         public bool OneOrbAtATime { get; set; }
 
         /// <summary>The orb of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
-        public RectTransform OrbOf(PlayerId player) => _opponentPanels.TryGetValue(player, out var orb) && orb != null ? orb : null;
+        public RectTransform OrbOf(PlayerId player) => _playerOrbs.TryGetValue(player, out var orb) && orb != null ? orb : null;
 
         /// <summary>Whether <paramref name="player"/>'s orb is open (its drawer shows, or is still closing out).</summary>
         public bool IsOrbOpen(PlayerId player) => _shownOrbs.Contains(player);
@@ -80,7 +80,7 @@ namespace StarCartel.Presentation
         /// <summary>Opens the orb of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
         public void ToggleOrb(PlayerId player)
         {
-            if (_screen == null || !_opponentPanels.ContainsKey(player)) return;
+            if (_screen == null || !_playerOrbs.ContainsKey(player)) return;
             if (!_openedOrbs.Remove(player))
             {
                 if (OneOrbAtATime) _openedOrbs.Clear();
@@ -108,10 +108,10 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(opponentsArea);
+            Ui.Clear(orbsArea);
             Ui.Clear(orbDrawersArea);
             ForgetOrbDrawers();
-            _opponentPanels.Clear();
+            _playerOrbs.Clear();
             if (_orbViewer != screen.Viewer)
             {
                 _openedOrbs.Clear();
@@ -120,10 +120,10 @@ namespace StarCartel.Presentation
             var opponents = screen.Opponents;
             if (opponents.Count == 0) return;
 
-            var areaWidth = opponentsArea.rect.width;
+            var areaWidth = orbsArea.rect.width;
             var width = Mathf.Min(OrbMaxWidth, (areaWidth - OrbGap * (opponents.Count - 1)) / opponents.Count);
             var left = (areaWidth - opponents.Count * width - (opponents.Count - 1) * OrbGap) / 2f;
-            var height = opponentsArea.rect.height;
+            var height = orbsArea.rect.height;
             for (var i = 0; i < opponents.Count; i++)
                 ShowOrb(screen, view, opponents[i], i, left + i * (width + OrbGap), width, height);
             ShowOrbDrawers(screen, animate: false);
@@ -132,9 +132,9 @@ namespace StarCartel.Presentation
         private void ShowOrb(ScreenModel screen, PlayerView view, OpponentTable table, int seat, float x, float width, float height)
         {
             var player = table.Player;
-            var body = Ui.Panel(screen.NameOf(player), opponentsArea, Color.clear);
+            var body = Ui.Panel(screen.NameOf(player), orbsArea, Color.clear);
             Ui.Place(body.rectTransform, x, 0f, width, height);
-            _opponentPanels[player] = body.rectTransform;
+            _playerOrbs[player] = body.rectTransform;
             var holdsTargets = HoldsTargets(screen, table);
             var sphereColour = OrbColour(player);
 
@@ -242,7 +242,7 @@ namespace StarCartel.Presentation
             var root = Ui.Rect(system.Name, parent);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             RememberGroupArea(owner, group, root);
-            RememberPlanetGroup(owner, group.System, zone, root);
+            RememberPlanetGroup(owner, group.System, zone, root, group.Cards);
 
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             if (group.IsComplete)
@@ -323,7 +323,7 @@ namespace StarCartel.Presentation
         /// <summary>The orbs that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> OrbsToShow(ScreenModel screen)
         {
-            var wanted = new HashSet<PlayerId>(_openedOrbs.Where(p => _opponentPanels.ContainsKey(p)));
+            var wanted = new HashSet<PlayerId>(_openedOrbs.Where(p => _playerOrbs.ContainsKey(p)));
             if (OneOrbAtATime && wanted.Count > 1)
             {
                 // A switch from landscape: keep the first of the open orbs, in turn order.
@@ -378,18 +378,18 @@ namespace StarCartel.Presentation
         private void OpenOrb(ScreenModel screen, OpponentTable table, bool animate)
         {
             var player = table.Player;
-            var orb = _opponentPanels[player];
+            var orb = _playerOrbs[player];
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
             var vaultTop = headerHeight + DrawerTableHeight + 8f;
             var height = vaultTop + 24f + MiniCardHeight + 16f;
 
-            var rowLeft = TopLeftIn(orbDrawersArea, opponentsArea);
-            var width = OneOrbAtATime ? opponentsArea.rect.width
+            var rowLeft = TopLeftIn(orbDrawersArea, orbsArea);
+            var width = OneOrbAtATime ? orbsArea.rect.width
                 : Mathf.Min(Mathf.Max(orb.rect.width, DrawerMinWidth), orbDrawersArea.rect.width);
             var x = OneOrbAtATime ? rowLeft.x
                 : Mathf.Clamp(TopLeftIn(orbDrawersArea, orb).x + (orb.rect.width - width) / 2f, 0f, orbDrawersArea.rect.width - width);
-            var y = rowLeft.y + opponentsArea.rect.height + 4f;
+            var y = rowLeft.y + orbsArea.rect.height + 4f;
 
             var drawer = _style.Panel($"{screen.NameOf(player)} drawer", orbDrawersArea, catchesClicks: true);
             Glow(drawer.gameObject);

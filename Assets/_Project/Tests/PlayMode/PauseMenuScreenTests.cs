@@ -101,7 +101,7 @@ namespace StarCartel.Tests
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAnOpponentPanel()
+        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAPlayerOrb()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);

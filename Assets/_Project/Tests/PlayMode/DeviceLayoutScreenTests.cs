@@ -4,6 +4,7 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -21,6 +22,312 @@ namespace StarCartel.Tests
     {
         private DeviceLayout _layout;
         private ScreenRenderer _renderer;
+
+        private IEnumerator OverlayLayout(bool portrait)
+        {
+            if (portrait)
+                yield return SimulateDevice(DevicePlatform.Web, 360f, 720, 1280, new Rect(24f, 40f, 672f, 1200f));
+            else
+                yield return SimulateDevice(DevicePlatform.Desktop, 800f, 1920, 1080, new Rect(24f, 20f, 1872f, 1040f));
+        }
+
+        private void AssertOverlayFits()
+        {
+            foreach (RectTransform child in _renderer.OverlayArea)
+                if (child.gameObject.activeInHierarchy) AssertInsideTheSafeArea(child);
+            foreach (var button in _renderer.OverlayArea.GetComponentsInChildren<Button>())
+                if (button.isActiveAndEnabled) AssertInsideTheSafeArea((RectTransform)button.transform);
+        }
+
+        private Button OverlayButton(string label) => _renderer.OverlayArea.GetComponentsInChildren<Button>()
+            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        [UnityTest]
+        public IEnumerator TargetChoicesAndConfirmations_FitBothLayouts_AndReportTheChosenTargets()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var systems = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+                var dual = systems.Screen.Hand.First(c => c.Definition.Kind == CardKind.DualPlanet);
+                systems.DropCard(dual.InstanceId, DropZone.Table);
+                Assert.Greater(systems.Screen.SelectableSystems.Count, 1);
+                _renderer.Render(systems.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+                var system = systems.Screen.SelectableSystems.First();
+                _renderer.SystemChosen += systems.SelectSystem;
+                OverlayButton(StarSystems.Get(system).Name.ToUpperInvariant()).onClick.Invoke();
+                _renderer.SystemChosen -= systems.SelectSystem;
+                Assert.IsNull(systems.Screen.SelectedCard, "Choosing the Star System completes the dropped Planet's placement.");
+                Assert.IsFalse(systems.Screen.Hand.Any(c => c.InstanceId == dual.InstanceId));
+                Assert.IsTrue(systems.Screen.View.Tables[new PlayerId(0)].Any(g => g.System == system && g.Cards.Any(c => c.InstanceId == dual.InstanceId)));
+                _renderer.Render(systems.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+
+                var players = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true);
+                players.DropCard(players.Screen.Hand.First(c => c.Definition.Id == "action.bounty").InstanceId, DropZone.DiscardPile);
+                Assert.IsNotEmpty(players.Screen.SelectablePlayers);
+                _renderer.Render(players.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+                var player = players.Screen.SelectablePlayers.First();
+                _renderer.PlayerChosen += players.SelectPlayer;
+                OverlayButton(players.Screen.NameOf(player).ToUpperInvariant()).onClick.Invoke();
+                _renderer.PlayerChosen -= players.SelectPlayer;
+                Assert.IsNotNull(players.Screen.Confirmation);
+                _renderer.Render(players.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+
+                var cards = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+                cards.DropCard(cards.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId, DropZone.DiscardPile);
+                Assert.IsNotEmpty(cards.Screen.HighlightedCards);
+                _renderer.Render(cards.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+                var targetId = cards.Screen.HighlightedCards.First();
+                var owner = cards.Screen.View.Tables.First(pair => pair.Value.Any(g => g.Cards.Any(c => c.InstanceId == targetId))).Key;
+                var drawer = _renderer.OrbDrawerOf(owner);
+                Assert.IsNotNull(drawer, "The Player Orb holding the target opens for the choice.");
+                var card = drawer.GetComponentsInChildren<CardPointer>().Single(p => p.name.EndsWith($"#{targetId}"));
+                Assert.IsTrue(card.isActiveAndEnabled, "The target is visible in the opened Player Orb.");
+                _renderer.CardClicked += cards.ClickCard;
+                card.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                _renderer.CardClicked -= cards.ClickCard;
+                Assert.IsNotNull(cards.Screen.Confirmation);
+                _renderer.Render(cards.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PaymentAndDiscard_FitBothLayouts_AndConfirmOnlyAfterEnoughCardsAreChosen()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                foreach (var scenario in new[] { Scenarios.PaymentDue, Scenarios.OverTheHandLimit })
+                {
+                    var session = HotSeatSession.Start(Scenarios.Find(scenario).CreateGame(), openHands: true);
+                    var payment = scenario == Scenarios.PaymentDue;
+                    var choosingPlayer = session.Screen.Viewer;
+                    Assert.AreEqual(payment ? DecisionPanel.Payment : DecisionPanel.Discard, session.Screen.Panel);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    AssertOverlayFits();
+                    Assert.IsFalse(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    foreach (var id in session.Screen.SelectableCards.ToArray())
+                    {
+                        session.ClickCard(id);
+                        if (session.Screen.CanConfirm) break;
+                    }
+                    Assert.IsTrue(session.Screen.CanConfirm);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    AssertOverlayFits();
+                    Assert.IsTrue(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    var confirmed = false;
+                    System.Action confirm = () => { confirmed = true; session.Confirm(); };
+                    _renderer.Confirmed += confirm;
+                    OverlayButton(payment ? "PAY" : "DISCARD").onClick.Invoke();
+                    _renderer.Confirmed -= confirm;
+                    Assert.IsTrue(confirmed);
+                    session.PlaybackFinished();
+                    Assert.AreNotEqual(payment ? DecisionPanel.Payment : DecisionPanel.Discard, session.Screen.Panel);
+                    if (!payment)
+                    {
+                        Assert.AreNotEqual(choosingPlayer, session.Screen.Viewer, "Finishing the discard advances to the next player.");
+                        Assert.AreEqual(CoreInfo.MaxHandSizeAtTurnEnd, session.Screen.View.OpponentHandSizes[choosingPlayer]);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PauseAndHandoff_KeepTheirControlsInsideBothLayouts_AndResumeTheGame()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                pause.Open();
+                yield return null;
+                Assert.IsTrue(pause.IsPaused);
+                AssertEveryControlInsideTheSafeArea();
+                AssertCoversTheWholeScreen("Backdrop");
+                pause.Back();
+                Assert.IsFalse(pause.IsPaused);
+
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame());
+                Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                AssertEveryControlInsideTheSafeArea();
+                AssertCoversTheWholeScreen("Handoff cover");
+                Assert.IsEmpty(_renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>(),
+                    "The previous hand is hidden until the new Human Player confirms.");
+                var confirmed = false;
+                System.Action confirm = () => { confirmed = true; session.ConfirmHandoff(); };
+                _renderer.HandoffConfirmed += confirm;
+                var button = _layout.GetComponentsInChildren<Button>().Single(b => b.name == "Confirm" && b.isActiveAndEnabled);
+                button.onClick.Invoke();
+                _renderer.HandoffConfirmed -= confirm;
+                Assert.IsTrue(confirmed);
+                Assert.IsFalse(session.Screen.ShowsHandoffScreen);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Assert.IsNotEmpty(_renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>());
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WinnerAndGameSummary_FitBothLayouts_AndPlayAgainStartsAnotherGame()
+        {
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return Open();
+                yield return OverlayLayout(portrait);
+                var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+                var player = new PlayerId(0);
+                var planet = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
+                Assert.IsTrue(won.Execute(new PlacePlanet(player, planet.InstanceId, StarSystemId.Draco)).Accepted);
+                var screen = HotSeatSession.Start(won, openHands: true).Screen;
+                _renderer.Render(screen, false);
+                yield return null;
+                AssertOverlayFits();
+                foreach (var card in _renderer.OverlayArea.GetComponentsInChildren<CardView>())
+                    AssertInsideTheSafeArea((RectTransform)card.transform);
+                var summary = _renderer.OverlayArea.GetComponentsInChildren<RectTransform>().Single(r => r.name == "Game Summary");
+                AssertInsideTheSafeArea(summary);
+                var rows = summary.Cast<Transform>().Where(r => r.name != "Header").ToArray();
+                Assert.AreEqual(screen.WinnerScreen.Summary.Count, rows.Length);
+                Assert.AreEqual(screen.WinnerScreen.Winners.Count, rows.Count(r => r.name == "Winner row"));
+                CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" },
+                    summary.Find("Header").GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray());
+                var summaryBounds = LocalBounds(summary, _layout.SafeArea);
+                foreach (var label in new[] { "PLAY AGAIN", "MAIN MENU" })
+                {
+                    var button = OverlayButton(label);
+                    Assert.IsTrue(button.interactable);
+                    Assert.GreaterOrEqual(summaryBounds.yMin, LocalBounds((RectTransform)button.transform, _layout.SafeArea).yMax - 0.5f);
+                }
+                var playedAgain = false;
+                System.Action again = () => playedAgain = true;
+                _renderer.PlayAgainChosen += again;
+                OverlayButton("PLAY AGAIN").onClick.Invoke();
+                _renderer.PlayAgainChosen -= again;
+                Assert.IsTrue(playedAgain);
+                yield return null;
+                Assert.AreEqual(GameLaunch.GameScene, SceneManager.GetActiveScene().name);
+            }
+        }
+
+        private static HotSeatSession ReceivedPlanetSession()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            CardDefinition Card(string id) => definitions.First(c => c.Id == id);
+            var deck = Enumerable.Repeat(Card("money.1"), 40).ToArray();
+            deck[0] = Card("rogue.planet");
+            deck[1] = Card("planet.orion");
+            deck[2] = Card("action.spy-satellite");
+            var game = Game.Create(2, deck, new Pcg32(1));
+            var p0 = new PlayerId(0);
+            var p1 = new PlayerId(1);
+            int InHand(PlayerId player, string id) => game.ViewFor(player).Hand.First(c => c.Definition.Id == id).InstanceId;
+            Assert.IsTrue(game.Execute(new PlacePlanet(p0, InHand(p0, "rogue.planet"), null)).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(p0)).Accepted);
+            var orion = InHand(p1, "planet.orion");
+            Assert.IsTrue(game.Execute(new PlacePlanet(p1, orion, StarSystemId.Orion)).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(p1)).Accepted);
+            Assert.IsTrue(game.Execute(new PlaySpySatellite(p0, InHand(p0, "action.spy-satellite"), orion)).Accepted);
+            Assert.IsTrue(game.Execute(new DeclineShields(p1)).Accepted);
+            return HotSeatSession.Start(game, openHands: true);
+        }
+
+        [UnityTest]
+        public IEnumerator ReceivedPlanetChoice_FitsBothLayouts_AndBothChoicesPlaceThePlanet()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                foreach (var onRogue in new[] { true, false })
+                {
+                    var session = ReceivedPlanetSession();
+                    Assert.AreEqual(DecisionPanel.RoguePlanet, session.Screen.Panel);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    AssertOverlayFits();
+                    bool? chosen = null;
+                    System.Action<bool> place = choice => { chosen = choice; session.PlaceReceivedPlanet(choice); };
+                    _renderer.ReceivedPlanetPlaced += place;
+                    OverlayButton(onRogue ? "ON ROGUE PLANET" : "AS USUAL").onClick.Invoke();
+                    _renderer.ReceivedPlanetPlaced -= place;
+                    Assert.AreEqual(onRogue, chosen);
+                    session.PlaybackFinished();
+                    Assert.AreEqual(onRogue ? 0 : 1, session.Screen.View.UnassignedRoguePlanets[new PlayerId(0)].Count);
+                    Assert.AreEqual(onRogue ? 2 : 1, session.Screen.View.Tables[new PlayerId(0)].Single().Cards.Count);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayMenu_FitsBothLayouts_AndCancelKeepsTheCardInHand()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+                var planet = session.Screen.Hand.First(c => c.Definition.Id == "planet.andromeda");
+                session.ClickCard(planet.InstanceId);
+                Assert.IsNotEmpty(session.Screen.PlayOptions);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+                var cancelled = false;
+                System.Action cancel = () => { cancelled = true; session.Cancel(); };
+                _renderer.Cancelled += cancel;
+                OverlayButton("CANCEL").onClick.Invoke();
+                _renderer.Cancelled -= cancel;
+                Assert.IsTrue(cancelled);
+                Assert.IsNull(session.Screen.SelectedCard);
+                Assert.IsTrue(session.Screen.Hand.Any(c => c.InstanceId == planet.InstanceId));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShieldsWindow_FitsBothLayouts_AndContinueStillAcceptsTheAction()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+                var player = new PlayerId(0);
+                var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+                var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First();
+                Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
+                var session = HotSeatSession.Start(game, openHands: true);
+                Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                AssertOverlayFits();
+                var accepted = false;
+                System.Action accept = () => { accepted = true; session.AcceptAction(); };
+                _renderer.ActionAccepted += accept;
+                OverlayButton("CONTINUE").onClick.Invoke();
+                _renderer.ActionAccepted -= accept;
+                Assert.IsTrue(accepted, "CONTINUE emits the action response.");
+                Assert.AreNotEqual(DecisionPanel.Shields, session.Screen.Panel);
+            }
+        }
 
         [TearDown]
         public void Cleanup()
