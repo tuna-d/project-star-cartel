@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
+using StarCartel.GameCore;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -70,9 +71,13 @@ namespace StarCartel.Presentation
 
         private readonly List<Image> _litStars = new List<Image>();
 
+        private readonly Dictionary<int, RectTransform> _groupCards = new Dictionary<int, RectTransform>();
+        private readonly Dictionary<int, Vector3> _groupCardsBefore = new Dictionary<int, Vector3>();
+
         private void ForgetPlanetGroups()
         {
             _planetGroups.Clear();
+            _groupCards.Clear();
             _taxLabels.Clear();
             _orbCounters.Clear();
             _heldStars.Clear();
@@ -82,13 +87,48 @@ namespace StarCartel.Presentation
         /// <summary>A new render starts: where every group is now is where it was "before" for the cues of the events that render carries.</summary>
         private void RememberPlanetGroupsBefore()
         {
+            _groupCardsBefore.Clear();
+            foreach (var pair in _groupCards)
+                if (pair.Value != null) _groupCardsBefore[pair.Key] = pair.Value.TransformPoint(pair.Value.rect.center);
             _planetGroupsBefore.Clear();
             foreach (var pair in _planetGroups)
                 if (pair.Value != null) _planetGroupsBefore[pair.Key] = pair.Value.TransformPoint(pair.Value.rect.center);
         }
 
-        private void RememberPlanetGroup(PlayerId owner, StarSystemId? system, int zone, RectTransform area) =>
+        private void RememberPlanetGroup(PlayerId owner, StarSystemId? system, int zone, RectTransform area, IReadOnlyList<Card> cards = null)
+        {
             _planetGroups[new GroupKey(owner, system, zone)] = area;
+            if (cards != null) foreach (var card in cards) _groupCards[card.InstanceId] = area;
+        }
+
+        /// <summary>The previous rendered group holding this public card, even among several groups of one system.</summary>
+        public Vector3? PlanetGroupBefore(Card card) =>
+            _groupCardsBefore.TryGetValue(card.InstanceId, out var at) ? at : (Vector3?)null;
+
+        /// <summary>A non-interactive copy of a taken orbit, reusing the rail's ring, Planet dots and star art.</summary>
+        public RectTransform CreateInvasionOrbit(PlanetGroup group, Transform parent)
+        {
+            var root = Ui.Rect("System Invasion orbit", parent, typeof(CanvasGroup));
+            var canvasGroup = root.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = canvasGroup.interactable = false;
+            root.sizeDelta = new Vector2(128f, 144f);
+            var colour = CardPalette.SystemColour(group.System);
+            var ring = Ui.Panel("Orbit", root, colour, RingSprite);
+            ring.type = Image.Type.Simple;
+            Ui.Place(ring.rectTransform, 16f, 8f, 96f, 96f);
+            for (var i = 0; i < group.Cards.Count; i++)
+            {
+                var angle = i * Mathf.PI * 2f / group.Cards.Count;
+                var dot = Ui.Panel("Planet", root, colour, Or(planetDotSprite, roundedSprite));
+                Ui.Place(dot.rectTransform, 56f + 48f * Mathf.Cos(angle), 48f + 48f * Mathf.Sin(angle), 16f, 16f);
+            }
+            var star = Ui.Panel("Star", root, Tokens.Colors.Accent, StarSprite);
+            Ui.Place(star.rectTransform, 50f, 40f, 28f, 28f);
+            var label = Ui.Text("System", root, headingFont, Tokens.Type.Caption, colour, TextAlignmentOptions.Center,
+                StarSystems.Get(group.System).Name);
+            Ui.Place(label.rectTransform, 0f, 110f, 128f, 28f);
+            return root;
+        }
 
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
             _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);

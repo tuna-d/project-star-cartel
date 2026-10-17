@@ -242,7 +242,7 @@ namespace StarCartel.Presentation
             var root = Ui.Rect(system.Name, parent);
             Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
             RememberGroupArea(owner, group, root);
-            RememberPlanetGroup(owner, group.System, zone, root);
+            RememberPlanetGroup(owner, group.System, zone, root, group.Cards);
 
             var ringX = (OrbMiniWidth - OrbitSize) / 2f;
             if (group.IsComplete)

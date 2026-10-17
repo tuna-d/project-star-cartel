@@ -42,6 +42,9 @@ namespace StarCartel.Interaction
 
         /// <summary>The Tax pill of a Planet Group changing from <see cref="FeedbackCue.TaxBefore"/> to <see cref="FeedbackCue.TaxAfter"/>.</summary>
         TaxUpdate,
+
+        /// <summary>A taken Complete System moving as one orbit from its previous owner to its new owner.</summary>
+        SystemInvasion,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -76,7 +79,7 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// One thing the screen is to play for a moment: a sound (<see cref="Sound"/>) or a motion (<see cref="Motion"/>), with
-    /// its <see cref="Strength"/> and what it is aimed at. A cue never names a card, so it can reveal none. Presentation
+    /// its <see cref="Strength"/> and what it is aimed at. Orbit transfers carry only the public group named by their visible event. Presentation
     /// performs cues and decides nothing about them.
     /// </summary>
     public sealed class FeedbackCue
@@ -113,12 +116,24 @@ namespace StarCartel.Interaction
         /// <summary>How long it lasts against its usual time: 1, or less when an AI Player's move is shortened by Fast AI speed.</summary>
         public float DurationScale { get; }
 
+        /// <summary>The previous owner of an orbit transfer, or null for other cues.</summary>
+        public PlayerId? FromPlayer { get; }
+
+        /// <summary>The public group being transferred by System Invasion; never contains hidden cards.</summary>
+        public PlanetGroup TransferredGroup { get; }
+
+        /// <summary>Whether the orbit leaves a decorative trail. Reduce Motion leaves it out.</summary>
+        public bool LeavesTrail { get; }
+
         public bool IsSound => Sound.HasValue;
         public bool IsMotion => Motion.HasValue;
 
         private FeedbackCue(SoundCue? sound, MotionCueKind? motion, float strength, CueTarget target, PlayerId? player,
-            StarSystemId? system, int amount, float durationScale, int groupIndex = 0, int taxAfter = 0)
+            StarSystemId? system, int amount, float durationScale, int groupIndex = 0, int taxAfter = 0, PlayerId? fromPlayer = null, PlanetGroup transferredGroup = null, bool leavesTrail = false)
         {
+            FromPlayer = fromPlayer;
+            TransferredGroup = transferredGroup;
+            LeavesTrail = leavesTrail;
             GroupIndex = groupIndex;
             TaxAfter = taxAfter;
             Sound = sound;
@@ -147,8 +162,14 @@ namespace StarCartel.Interaction
         public static FeedbackCue PlayTaxUpdate(PlayerId player, StarSystemId system, int groupIndex, int before, int after) =>
             new FeedbackCue(null, MotionCueKind.TaxUpdate, 1f, CueTarget.PlanetGroup, player, system, before, 1f, groupIndex, after);
 
+        /// <summary>The visible orbit taken by an invasion and where it will settle.</summary>
+        public static FeedbackCue PlayInvasion(SystemInvaded invaded, int destinationIndex, bool leavesTrail) =>
+            new FeedbackCue(null, MotionCueKind.SystemInvasion, 1f, CueTarget.PlanetGroup, invaded.Player,
+                invaded.Group.System, 0, 1f, destinationIndex, fromPlayer: invaded.Victim,
+                transferredGroup: invaded.Group, leavesTrail: leavesTrail);
+
         internal FeedbackCue WithDurationScale(float scale) =>
-            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex, TaxAfter);
+            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex, TaxAfter, FromPlayer, TransferredGroup, LeavesTrail);
 
         public override string ToString() =>
             (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
@@ -204,7 +225,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public static IReadOnlyList<IReadOnlyList<FeedbackCue>> Plan(IReadOnlyList<GameEvent> events, PlayerView view, FeedbackContext context)
         {
-            var plan = events.Select(e => CuesOf(e, context)).ToList();
+            var plan = events.Select(e => CuesOf(e, view, context)).ToList();
             if (view != null) AddCompletions(events, view, plan);
 
             var result = new IReadOnlyList<FeedbackCue>[events.Count];
@@ -242,7 +263,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether the cards in hand sway; they do not with Reduce Motion. The sway is not a cue: the hand asks here.</summary>
         public static bool HandSways(FeedbackContext context) => !context.ReduceMotion;
 
-        private static List<FeedbackCue> CuesOf(GameEvent gameEvent, FeedbackContext context)
+        private static List<FeedbackCue> CuesOf(GameEvent gameEvent, PlayerView view, FeedbackContext context)
         {
             var cues = new List<FeedbackCue>();
             switch (gameEvent)
@@ -265,6 +286,17 @@ namespace StarCartel.Interaction
                 case AddOnPlaced _:
                 case PlanetMoved _:
                     cues.Add(FeedbackCue.PlaySound(SoundCue.CardPlace));
+                    break;
+                case SystemInvaded invaded:
+                    var zone = 0;
+                    if (view != null && view.Tables.TryGetValue(invaded.Player, out var groups))
+                    {
+                        var index = groups.ToList().FindIndex(g => g.Cards.Any(c => c.InstanceId == invaded.Group.Cards[0].InstanceId));
+                        if (index >= 0) zone = TableGroup.IndexInSystem(groups, index);
+                    }
+                    cues.Add(FeedbackCue.PlayInvasion(invaded, zone, !context.ReduceMotion));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Flash, CueTarget.Player, invaded.Victim));
+                    cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Player, invaded.Victim));
                     break;
                 case CardsDiscarded _:
                     cues.Add(FeedbackCue.PlaySound(SoundCue.CardDiscard));
@@ -349,7 +381,11 @@ namespace StarCartel.Interaction
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, player, system, zone));
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, player, system, zone));
                 plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Burst, player, system, zone));
-                plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, player, system, zone));
+                // Taking another complete group of a system already counted adds no progress toward three different systems.
+                var alreadyCounted = events[index] is SystemInvaded
+                    && TableBefore(events, view, player).Any(g => g.System == system && g.IsComplete);
+                if (!alreadyCounted)
+                    plan[index].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, player, system, zone));
                 plan[index].Add(FeedbackCue.PlayTaxUpdate(player, system, zone,
                     PlanetGroup.Tax(TableBefore(events, view, player), system), view.Tax(player, system)));
             }
@@ -387,6 +423,9 @@ namespace StarCartel.Interaction
                     break;
                 case DualPlanetJoined joined:
                     yield return (joined.Player, joined.Card);
+                    break;
+                case SystemInvaded invaded:
+                    foreach (var card in invaded.Group.Cards) yield return (invaded.Player, card);
                     break;
                 case PlanetStolen stolen:
                     yield return (stolen.Player, stolen.Card);
@@ -426,6 +465,7 @@ namespace StarCartel.Interaction
                 case CardsDrawn e: return e.Player;
                 case CardPlayedToVault e: return e.Player;
                 case ActionPlayed e: return e.Player;
+                case SystemInvaded e: return e.Player;
                 case TaxLevied e: return e.Player;
                 case PlanetPlaced e: return e.Player;
                 case AddOnPlaced e: return e.Player;
