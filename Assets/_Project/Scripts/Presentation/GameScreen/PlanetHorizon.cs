@@ -15,6 +15,7 @@ namespace StarCartel.Presentation
         private CanvasGroup _stars;
         private Tween _twinkle;
         private ScreenRenderer _renderer;
+        private RectTransform _rim;
         private bool _moving;
 
         private void Awake()
@@ -26,11 +27,26 @@ namespace StarCartel.Presentation
             rim.rectTransform.anchorMax = new Vector2(1f, 0f);
             rim.rectTransform.pivot = Vector2.zero;
             rim.rectTransform.offsetMin = Vector2.zero;
-            rim.rectTransform.offsetMax = new Vector2(0f, 360f);
+            rim.rectTransform.offsetMax = Vector2.zero;
+            _rim = rim.rectTransform;
+            FitRim();
             // TableSurface builds its layers in Awake; the rim stays above them.
             rim.transform.SetAsLastSibling();
             _stars = transform.Find("Stars near").gameObject.AddComponent<CanvasGroup>();
             _renderer = GetComponentInParent<ScreenRenderer>();
+        }
+
+        /// <summary>The planet fills this share of the screen's height, so the hand rests on its rim in both layouts.</summary>
+        private const float LandscapeRimShare = 0.40f;
+        private const float PortraitRimShare = 0.29f;
+
+        private void OnRectTransformDimensionsChange() => FitRim();
+
+        private void FitRim()
+        {
+            if (_rim == null) return;
+            var rect = ((RectTransform)transform).rect;
+            _rim.anchorMax = new Vector2(1f, rect.width < rect.height ? PortraitRimShare : LandscapeRimShare);
         }
 
         private void Update()
