@@ -167,6 +167,52 @@ namespace StarCartel.Tests
             Assert.IsNull(node.Find("Charged"));
         }
 
+        [UnityTest]
+        public IEnumerator AGalacticGalaPanel_ShowsTheGalaLarge_ARowPerPayer_AndNoChargedMark_AndFillsEachRowWithWhatWasGiven()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9101, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var money = new Card(9102, deck.First(d => d.Id == "money.3"));
+            var payer1 = new PlayerId((viewer.Index + 1) % 3);
+            var payer2 = new PlayerId((viewer.Index + 2) % 3);
+            var scene = PaymentBreakdown.Of(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new PaymentRequired(payer1, viewer, CoreInfo.GalacticGalaAmount),
+                new PaymentMade(payer1, viewer, new[] { money }),
+                new PaymentMade(payer2, viewer, new Card[0]),
+            }).Single();
+
+            var view = renderer.CreatePaymentPanel(scene, (RectTransform)renderer.OverlayArea.parent);
+            view.MarkCharged();
+            yield return null;
+
+            var texts = view.Root.GetComponentsInChildren<TMP_Text>();
+            Assert.IsNotNull(view.Root.Find("Played card"), "The Galactic Gala is shown large.");
+            StringAssert.Contains("GALACTIC GALA", texts.Single(t => t.name == "Title").text);
+            Assert.AreEqual(2, view.RowCount, "A row per payer.");
+            Assert.AreEqual(2, texts.Count(t => t.name == "Owes"), "Each payer owed the Galactic Gala's amount.");
+            Assert.IsFalse(renderer.RailNodes.Any(n => n.Find("Charged") != null), "A Galactic Gala charges no Planet Group.");
+
+            view.Land(0, 0);
+            view.ShowNotes(0);
+            view.ShowNotes(1);
+            CollectionAssert.AreEqual(new[] { 9102 }, view.LandedCards(0).ToArray());
+            Assert.AreEqual(Crystals.Format(3), view.TotalText(0));
+            StringAssert.Contains("Overpaid by " + Crystals.Format(1), view.NoteText(0));
+            Assert.AreEqual("Nothing to pay with", view.NoteText(1));
+            view.Destroy();
+        }
+
         private IEnumerator Open(params SeatKind[] seats)
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true, seats: seats);
