@@ -64,3 +64,5 @@ The panel itself, its rows and the cards in it use the shared panel surface and 
 System Invasion reuses the existing orbit ring, Planet dot and completion star sprites for its moving Complete System, and the payment spark sprite for its optional trail. It adds no image assets.
 
 Planet Swap reuses the card ghosts, the payment spark sprite for its optional trails and the completion star sprite for a lost star. It adds no image assets.
+
+Spy Satellite draws its satellite and beam from the existing rounded sprite and the payment spark sprite for the trail. It adds no image assets.

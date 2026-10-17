@@ -23,12 +23,13 @@ namespace StarCartel.Presentation
 
         /// <summary>Whether a cue marks a Planet Group a moving transfer arrives at: it waits for the landing.</summary>
         private static bool IsArrivalCue(FeedbackCue cue) => cue.Target == CueTarget.PlanetGroup
-            && cue.Motion != MotionCueKind.SystemInvasion && cue.Motion != MotionCueKind.PlanetSwap;
+            && cue.Motion != MotionCueKind.SystemInvasion && cue.Motion != MotionCueKind.PlanetSwap
+            && cue.Motion != MotionCueKind.SpySatellite;
 
         /// <summary>Whether the animation of an event plays the arrival cues itself when its Planets land.</summary>
-        private static bool PlaysArrivals(GameEvent gameEvent) => gameEvent is SystemInvaded || gameEvent is PlanetsSwapped;
+        private static bool PlaysArrivals(GameEvent gameEvent) => gameEvent is SystemInvaded || gameEvent is PlanetsSwapped || gameEvent is PlanetStolen;
 
-        private static bool IsShownLarge(ActionType? type) => type == ActionType.SystemInvasion || type == ActionType.PlanetSwap;
+        private static bool IsShownLarge(ActionType? type) => type == ActionType.SystemInvasion || type == ActionType.PlanetSwap || type == ActionType.SpySatellite;
 
         private static string NameOf(ActionType? type)
         {

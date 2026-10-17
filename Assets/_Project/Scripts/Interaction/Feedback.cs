@@ -49,6 +49,12 @@ namespace StarCartel.Interaction
         /// <summary>Two public Planets simultaneously exchanging owners.</summary>
         PlanetSwap,
 
+        /// <summary>A small satellite taking a public Planet from its victim's Planet Group to its thief's.</summary>
+        SpySatellite,
+
+        /// <summary>A "+N Planet" popup over the Planet Group that gained <see cref="FeedbackCue.Amount"/> Planets. Never left out by Reduce Motion.</summary>
+        PlanetGain,
+
         /// <summary>A star leaving its owner's Complete Systems counter for the Planet Group that is no longer complete. Never left out by Reduce Motion.</summary>
         StarLoss,
     }
@@ -204,6 +210,11 @@ namespace StarCartel.Interaction
                 leavesTrail: decorate, transferredCard: swapped.Taken, counterpartCard: swapped.Given,
                 counterpartSystem: swapped.GivenFrom, counterpartGroupIndex: givenDestination, circles: decorate);
 
+        /// <summary>The Planet a Spy Satellite carries to the thief's Planet Group, the <paramref name="destination"/>th of its system.</summary>
+        public static FeedbackCue PlaySatellite(PlanetStolen stolen, int destination, bool decorate) =>
+            new FeedbackCue(null, MotionCueKind.SpySatellite, 1f, CueTarget.PlanetGroup, stolen.Player,
+                stolen.System, 0, 1f, destination, fromPlayer: stolen.Victim, leavesTrail: decorate, transferredCard: stolen.Card);
+
         public override string ToString() =>
             (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
     }
@@ -339,6 +350,12 @@ namespace StarCartel.Interaction
                     cues.Add(FeedbackCue.PlaySwap(swapped,
                         DestinationIndex(view, swapped.Player, swapped.Taken),
                         DestinationIndex(view, swapped.Opponent, swapped.Given), !context.ReduceMotion));
+                    break;
+                case PlanetStolen stolen:
+                    var landing = DestinationIndex(view, stolen.Player, stolen.Card);
+                    cues.Add(FeedbackCue.PlaySatellite(stolen, landing, !context.ReduceMotion));
+                    cues.Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Burst, stolen.Player, stolen.System, landing));
+                    cues.Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.PlanetGain, stolen.Player, stolen.System, landing, amount: 1));
                     break;
                 case CardsDiscarded _:
                     cues.Add(FeedbackCue.PlaySound(SoundCue.CardDiscard));
@@ -606,6 +623,7 @@ namespace StarCartel.Interaction
                 case PaymentMade e: return e.Payer;
                 case TurnStarted e: return e.Player;
                 case PlanetsSwapped e: return e.Player;
+                case PlanetStolen e: return e.Player;
                 default: return null;
             }
         }

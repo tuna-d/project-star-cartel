@@ -137,6 +137,30 @@ namespace StarCartel.Presentation
             return root;
         }
 
+        /// <summary>A small non-interactive satellite, drawn from the rounded sprite: a body with two wings.</summary>
+        public RectTransform CreateSatellite(Transform parent)
+        {
+            var body = Ui.Panel("Spy Satellite", parent, Tokens.Colors.Text, roundedSprite);
+            body.raycastTarget = false;
+            body.rectTransform.sizeDelta = new Vector2(28f, 20f);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var wing = Ui.Panel("Wing", body.transform, Tokens.Colors.Accent, roundedSprite);
+                wing.raycastTarget = false;
+                wing.rectTransform.sizeDelta = new Vector2(22f, 12f);
+                wing.rectTransform.anchoredPosition = new Vector2(side * 26f, 0f);
+            }
+            return body.rectTransform;
+        }
+
+        /// <summary>The beam of a satellite: a soft vertical bar from the satellite down to a Planet.</summary>
+        public Image CreateBeam(Transform parent)
+        {
+            var beam = Ui.Panel("Spy Satellite beam", parent, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.35f), roundedSprite);
+            beam.raycastTarget = false;
+            return beam;
+        }
+
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
             _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);
 

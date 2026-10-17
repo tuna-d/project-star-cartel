@@ -124,6 +124,7 @@ namespace StarCartel.Presentation
             _effects.Begin(_cues.SelectMany(c => c));
             PrepareInvasions();
             PrepareSwaps();
+            PrepareSatellites();
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -237,7 +238,7 @@ namespace StarCartel.Presentation
                 case RoguePlanetsUnassigned unassigned:
                     return Staggered(unassigned.Cards, card => Pop(card, screenRenderer.TableOf(unassigned.Player)));
                 case PlanetStolen stolen:
-                    return Fly(stolen.Card, screenRenderer.TableOf(stolen.Victim), screenRenderer.TableOf(stolen.Player));
+                    return MoveSatellite(stolen);
                 case PlanetsSwapped swapped:
                     return MoveSwap(swapped);
                 case SystemInvaded invaded:
