@@ -8,12 +8,15 @@ namespace StarCartel.EditorTools
 {
     /// <summary>
     /// The placeholder images of the game screen (see docs/art-list.md): plain white shapes with a transparent background,
-    /// written once and never over an existing file, so a final image dropped in at the same path stays. The scene
-    /// builder wires them into the screen.
+    /// written when missing. Every file written is recorded with its content hash in <see cref="ManifestPath"/>, so
+    /// "Regenerate Placeholders" can tell a placeholder (hash still matches: rewritten in place, keeping its GUID and import
+    /// settings) from final art dropped in at the same path (never touched). The scene builder wires them into the screen.
     /// </summary>
     public static class PlaceholderArt
     {
         public const string Folder = "Assets/_Project/Art/Placeholders";
+
+        public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
 
         public const string OrbitRing = Folder + "/orbit-ring.png";
         public const string PlanetDot = Folder + "/planet-dot.png";
@@ -30,8 +33,37 @@ namespace StarCartel.EditorTools
         public const string MoveLogSignal = Folder + "/move-log-signal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
 
+        private static PlaceholderManifest manifest;
+        private static bool regenerate;
+
+        [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
+        public static void RegenerateAll()
+        {
+            Run(true);
+            Debug.Log("Placeholders regenerated; images replaced with final art were left untouched (see docs/art-list.md).");
+        }
+
         /// <summary>Writes the placeholders that are missing and imports them as sprites.</summary>
-        public static void EnsureAll()
+        public static void EnsureAll() => Run(false);
+
+        private static void Run(bool overwritePlaceholders)
+        {
+            regenerate = overwritePlaceholders;
+            manifest = PlaceholderManifest.Parse(File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "");
+            try { Generate(); }
+            finally
+            {
+                File.WriteAllText(ManifestPath, manifest.Serialize());
+                AssetDatabase.ImportAsset(ManifestPath);
+                manifest = null;
+            }
+        }
+
+        /// <summary>A missing file is always written; an existing one only when regenerating and it is still our placeholder.</summary>
+        private static bool ShouldWrite(string path) =>
+            !File.Exists(path) || (regenerate && manifest.ShouldRegenerate(path, File.ReadAllBytes(path)));
+
+        private static void Generate()
         {
             Ensure(OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
             Ensure(PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
@@ -58,7 +90,7 @@ namespace StarCartel.EditorTools
 
         private static void Ensure(string path, int size, Func<float, float, Color> pixel)
         {
-            if (!File.Exists(path))
+            if (ShouldWrite(path))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -81,14 +113,16 @@ namespace StarCartel.EditorTools
         /// <summary>Writes a copy of a texture generated at runtime, which stays in use elsewhere.</summary>
         private static void Copy(string path, Texture2D source, TextureWrapMode wrap)
         {
-            if (!File.Exists(path)) Write(path, source);
+            if (ShouldWrite(path)) Write(path, source);
             Import(path, wrap);
         }
 
         private static void Write(string path, Texture2D texture)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllBytes(path, texture.EncodeToPNG());
+            var bytes = texture.EncodeToPNG();
+            File.WriteAllBytes(path, bytes);
+            manifest.Record(path, bytes);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
         }
 
