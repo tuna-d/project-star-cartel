@@ -84,24 +84,12 @@ namespace StarCartel.Presentation
         private float _aiStepDelay;
         private PaymentSparks _sparks;
 
-        /// <summary>Each payment of the payment panel's scenes, with its scene and row.</summary>
-        private readonly Dictionary<PaymentMade, (PaymentScene Scene, int Row)> _paymentRows =
-            new Dictionary<PaymentMade, (PaymentScene, int)>();
-
-        /// <summary>The payment panel while a scene plays, and the scene it plays.</summary>
-        private PaymentPanelView _panel;
-        private PaymentScene _panelScene;
-
-        /// <summary>The scene whose last payer has filled their row: after the hold, its cards fly to the receiver.</summary>
-        private PaymentScene _release;
-
-        private bool _vaultWasOpen;
-        private bool _vaultForced;
+        private readonly PaymentPlayback _payment = new PaymentPlayback();
 
         public bool IsPlaying => _finished != null;
 
         /// <summary>The payment panel while a Tax Levy, Bounty or Galactic Gala is being paid; null otherwise.</summary>
-        public PaymentPanelView PaymentPanel => _panel;
+        public PaymentPanelView PaymentPanel => _payment.Panel;
 
         private void OnDisable()
         {
@@ -126,10 +114,7 @@ namespace StarCartel.Presentation
             _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _aiStepDelay = aiStepDelay;
             _feedback = feedback;
-            _paymentRows.Clear();
-            foreach (var scene in screen.Payments)
-                for (var row = 0; row < scene.Rows.Count; row++)
-                    _paymentRows[scene.Rows[row].Event] = (scene, row);
+            _payment.Begin(screen.Payments);
             _events = screen.EventsToPlay;
             _cues = Feedback.Plan(_events, screen.View, feedback);
             _next = 0;
@@ -166,12 +151,8 @@ namespace StarCartel.Presentation
                 if (motion.isAlive) _animation.Insert(0f, motion);
                 _animation.timeScale = _speed;
                 yield return _animation.ToYieldInstruction();
-                if (_release != null)
-                {
-                    var scene = _release;
-                    _release = null;
-                    yield return ReleasePayment(scene);
-                }
+                var release = _payment.TakeSceneToRelease();
+                if (release != null) yield return ReleasePayment(release);
             }
             _playing = null;
             Finish(false);
@@ -228,8 +209,8 @@ namespace StarCartel.Presentation
                     return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
                 case ShieldsRaised shields:
                     return Played(shields.Player, shields.Card, screenRenderer.DiscardPile);
-                case PaymentMade payment when _paymentRows.TryGetValue(payment, out var at):
-                    return PayIntoPanel(payment, at.Scene, at.Row);
+                case PaymentMade payment when _payment.TryRowOf(payment, out var scene, out var row):
+                    return PayIntoPanel(payment, scene, row);
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
@@ -295,15 +276,14 @@ namespace StarCartel.Presentation
         private Sequence PayIntoPanel(PaymentMade payment, PaymentScene scene, int row)
         {
             var sequence = Sequence.Create();
-            var opens = _panel == null || _panelScene != scene;
+            var opens = _payment.NeedsPanelFor(scene);
             if (opens)
             {
-                _panel?.Destroy();
-                _panel = screenRenderer.CreatePaymentPanel(scene, flightLayer);
-                _panelScene = scene;
-                _panel.MarkCharged();
+                var created = screenRenderer.CreatePaymentPanel(scene, flightLayer);
+                _payment.Open(created, scene);
+                created.MarkCharged();
             }
-            var view = _panel;
+            var view = _payment.Panel;
             var start = 0f;
             if (opens)
             {
@@ -323,7 +303,7 @@ namespace StarCartel.Presentation
             if (row == scene.Rows.Count - 1)
             {
                 sequence.ChainDelay(PaymentPanelTiming.HoldSeconds(scene, _feedback, _aiStepDelay));
-                _release = scene;
+                _payment.ReleaseAfterHold(scene);
             }
             return sequence;
         }
@@ -335,7 +315,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private IEnumerator ReleasePayment(PaymentScene scene)
         {
-            var view = _panel;
+            var view = _payment.Panel;
             if (view == null) yield break;
             var creditor = scene.Creditor;
             var cards = new List<(Card Card, int Row, int Index)>();
@@ -345,9 +325,7 @@ namespace StarCartel.Presentation
 
             if (creditor == _viewer && cards.Any(c => !c.Card.Definition.IsPlanet))
             {
-                _vaultWasOpen = screenRenderer.IsVaultOpen;
-                _vaultForced = true;
-                screenRenderer.SetVaultOpen(true);
+                _payment.HoldVaultOpen(screenRenderer);
                 // The drawn cards take their places once the opened bubble has been laid out.
                 yield return null;
                 Canvas.ForceUpdateCanvases();
@@ -371,28 +349,21 @@ namespace StarCartel.Presentation
             flights.ChainCallback(() => view.Destroy());
             _animation = flights;
             _animation.timeScale = _speed;
-            _panel = null;
-            _panelScene = null;
+            _payment.TakePanel();
             yield return _animation.ToYieldInstruction();
 
-            if (_vaultForced)
+            if (_payment.VaultHeldOpen)
             {
                 yield return new WaitForSecondsRealtime(VaultStay / _speed);
-                screenRenderer.SetVaultOpen(_vaultWasOpen);
-                _vaultForced = false;
+                _payment.RestoreVault(screenRenderer);
             }
         }
 
         /// <summary>Takes the payment panel, its mark and its trails away, and puts the Vault bubble as it was: playback ended.</summary>
         private void EndPayment()
         {
-            _release = null;
             _sparks?.Stop();
-            _panel?.Destroy();
-            _panel = null;
-            _panelScene = null;
-            if (_vaultForced && screenRenderer != null) screenRenderer.SetVaultOpen(_vaultWasOpen);
-            _vaultForced = false;
+            _payment.End(screenRenderer);
         }
 
         /// <summary>Cards flying from the draw pile into <paramref name="player"/>'s hand; card backs when the viewer may not see them.</summary>
