@@ -135,7 +135,7 @@ namespace StarCartel.Presentation
                 var progress = HudProgress();
                 return progress != null ? progress : turnText.rectTransform;
             }
-            var orb = OpponentPanel(player);
+            var orb = PlayerOrbArea(player);
             var sphere = orb != null ? orb.Find("Sphere") : null;
             return sphere != null ? (RectTransform)sphere : orb;
         }
