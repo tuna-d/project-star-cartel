@@ -7,7 +7,12 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>A public card lifts from its drawing into a dimmed zoom and returns on dismissal.</summary>
+    /// <summary>
+    /// Shows a card enlarged, with its full rule text and Tax tables, over a dimmed backdrop: a public card lifts from its
+    /// drawing into the middle of the screen and returns there on dismissal, and the zoomed card the
+    /// <see cref="ScreenRenderer"/> draws beside the selected card's play menu. Lies over the whole canvas; only the
+    /// backdrop and the HOW IT WORKS button catch the pointer. Built by Star Cartel → Build Game Scene.
+    /// </summary>
     public sealed class CardZoom : MonoBehaviour
     {
         [SerializeField] private CardView zoomedCardPrefab;
@@ -19,8 +24,20 @@ namespace StarCartel.Presentation
         private const float ButtonHeight = 44f;
         private const float LiftDuration = 0.24f;
         private const float ReturnDuration = 0.18f;
+
+        /// <summary>The tilt a lifted card starts with and the opacity of the shine across it, both left out by Reduce Motion.</summary>
+        private const float LiftTilt = -5f;
+        private const float ShineStartAlpha = 0.16f;
+
+        private const float ButtonWidth = 220f;
+
+        /// <summary>How far the HOW IT WORKS button reaches below a zoomed card, at the card's own scale.</summary>
         public const float ButtonSpace = ButtonGap + ButtonHeight;
 
+        /// <summary>
+        /// The player wants the How to Play page explaining an enlarged card; the flag says whether it was the card beside
+        /// the selected card's play menu rather than the one in the middle of the screen.
+        /// </summary>
         public event Action<CardDefinition, bool> HowItWorksChosen;
 
         private Image _backdrop;
@@ -37,10 +54,15 @@ namespace StarCartel.Presentation
         private Sequence _motion;
         private bool _open;
 
+        /// <summary>Whether a card is shown enlarged: it stays open until the return flight starts.</summary>
         public bool IsOpen => _open;
+
+        /// <summary>The size of a zoomed card.</summary>
         public Vector2 CardSize => ((RectTransform)zoomedCardPrefab.transform).sizeDelta;
 
+        /// <summary>Shows <paramref name="card"/> enlarged, lifted from where it is drawn and lying as it does, e.g. as a captured Rogue Planet.</summary>
         public void Open(CardView card) => Open(card.Definition, card.Placement, (RectTransform)card.transform);
+        /// <summary>Shows <paramref name="definition"/> enlarged in the middle of the screen, lying at <paramref name="placement"/>, with no source to lift from.</summary>
         public void Open(CardDefinition definition, CardPlacement placement) => Open(definition, placement, null);
 
         /// <summary>The source can be a full card or a miniature; its displayed bounds determine the lift and return.</summary>
@@ -75,8 +97,8 @@ namespace StarCartel.Presentation
             {
                 button.SetParent(_backdrop.transform, false);
                 button.anchorMin = button.anchorMax = button.pivot = new Vector2(0.5f, 0.5f);
-                button.sizeDelta = new Vector2(220f, ButtonHeight);
-                button.anchoredPosition = new Vector2(CardSize.x / 2f - 110f, -CardSize.y / 2f - ButtonGap - ButtonHeight / 2f);
+                button.sizeDelta = new Vector2(ButtonWidth, ButtonHeight);
+                button.anchoredPosition = new Vector2(CardSize.x / 2f - ButtonWidth / 2f, -CardSize.y / 2f - ButtonGap - ButtonHeight / 2f);
             }
 
             if (_explanationButton == null) _explanationButton = _backdrop.transform.Find("How it works").GetComponent<Button>();
@@ -93,7 +115,7 @@ namespace StarCartel.Presentation
             rect.localPosition = _originPosition;
             rect.localScale = _originScale;
             var reduced = GetComponentInParent<ScreenRenderer>()?.ReduceMotion ?? GameLaunch.Settings.ReduceMotion;
-            rect.localRotation = reduced ? _originRotation : _originRotation * Quaternion.Euler(0f, 0f, -5f);
+            rect.localRotation = reduced ? _originRotation : _originRotation * Quaternion.Euler(0f, 0f, LiftTilt);
             if (_shine == null)
             {
                 _shine = Ui.Panel("Zoom shine", _zoomed.transform, Color.white);
@@ -104,7 +126,7 @@ namespace StarCartel.Presentation
                 .Group(Tween.LocalPosition(rect, _originPosition, Vector3.zero, LiftDuration, Ease.OutCubic, useUnscaledTime: true))
                 .Group(Tween.Scale(rect, _originScale, Vector3.one, LiftDuration, reduced ? Ease.OutCubic : Ease.OutBack, useUnscaledTime: true))
                 .Group(Tween.LocalRotation(rect, rect.localRotation, Quaternion.identity, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
-            if (!reduced) _motion.Group(Tween.Alpha(_shine, 0.16f, 0f, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
+            if (!reduced) _motion.Group(Tween.Alpha(_shine, ShineStartAlpha, 0f, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
         }
 
         private void CaptureOrigin(RectTransform source)
@@ -139,11 +161,7 @@ namespace StarCartel.Presentation
         {
             _motion.Stop();
             _open = false;
-            if (_sourceGroup != null)
-            {
-                _sourceGroup.alpha = _sourceAlpha;
-
-            }
+            if (_sourceGroup != null) _sourceGroup.alpha = _sourceAlpha;
             _hasOrigin = false;
             _sourceGroup = null;
             _source = null;
@@ -171,7 +189,7 @@ namespace StarCartel.Presentation
             button.name = "How it works";
             button.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             var size = ((RectTransform)card.transform).sizeDelta;
-            Ui.Place((RectTransform)button.transform, size.x - 220f, size.y + ButtonGap, 220f, ButtonHeight);
+            Ui.Place((RectTransform)button.transform, size.x - ButtonWidth, size.y + ButtonGap, ButtonWidth, ButtonHeight);
             return card;
         }
 
