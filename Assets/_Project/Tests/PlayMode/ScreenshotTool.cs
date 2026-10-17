@@ -22,11 +22,21 @@ namespace StarCartel.Tests
     [Explicit("Developer tool: saves screenshots of the staged game screen under Logs; run it on purpose.")]
     public class ScreenshotTool : PlayModeInputFixture
     {
-        [TearDown] public void Cleanup() => GameLaunch.Setup = null;
+        private bool _reduceMotionBefore;
+
+        [TearDown]
+        public void Cleanup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
 
         [UnityTest]
         public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
         {
+            // Reduce Motion keeps the entrance animations and the star twinkle out of the picture, so two runs match.
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
@@ -55,39 +65,43 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            // Let the layout, the entrance motion and the rail settle.
+            // Let the layout and the rail settle.
             for (var i = 0; i < 90; i++) yield return null;
             Canvas.ForceUpdateCanvases();
 
             var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var cameraObject = new GameObject("Screenshot camera", typeof(Camera));
             var camera = cameraObject.GetComponent<Camera>();
-            camera.orthographic = true;
-            camera.orthographicSize = rect.sizeDelta.y / 2f;
-            camera.transform.position = new Vector3(0f, 0f, -10f);
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Tokens.Colors.Background;
-            camera.targetTexture = texture;
-            camera.Render();
-
-            var previous = RenderTexture.active;
-            RenderTexture.active = texture;
             var image = new Texture2D(width, height, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            image.Apply();
-            RenderTexture.active = previous;
+            var previous = RenderTexture.active;
+            var path = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs")), fileName);
+            try
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = rect.sizeDelta.y / 2f;
+                camera.transform.position = new Vector3(0f, 0f, -10f);
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Tokens.Colors.Background;
+                camera.targetTexture = texture;
+                camera.Render();
 
-            var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs"));
-            Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, fileName);
-            File.WriteAllBytes(path, image.EncodeToPNG());
-            Debug.Log($"[Star Cartel] Saved screenshot {path}");
+                RenderTexture.active = texture;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
 
-            camera.targetTexture = null;
-            Object.Destroy(cameraObject);
-            texture.Release();
-            Object.Destroy(texture);
-            Object.Destroy(image);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, image.EncodeToPNG());
+                Debug.Log($"[Star Cartel] Saved screenshot {path}");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                Object.Destroy(cameraObject);
+                texture.Release();
+                Object.Destroy(texture);
+                Object.Destroy(image);
+            }
             Assert.IsTrue(File.Exists(path));
         }
     }

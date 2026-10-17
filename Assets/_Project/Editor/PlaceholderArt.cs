@@ -36,113 +36,100 @@ namespace StarCartel.EditorTools
         public const string MoveLogSignal = Folder + "/move-log-signal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
 
-        private static PlaceholderManifest manifest;
-        private static bool regenerate;
-
         [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
         public static void RegenerateAll()
         {
-            Run(true);
-            Debug.Log("Placeholders regenerated; images replaced with final art were left untouched (see docs/art-list.md).");
+            var run = Run(PlaceholderMode.Regenerate);
+            Debug.Log(run.Summary());
         }
 
         /// <summary>Writes the placeholders that are missing and imports them as sprites.</summary>
-        public static void EnsureAll() => Run(false);
+        public static void EnsureAll() => Run(PlaceholderMode.FillMissing);
 
-        private static void Run(bool overwritePlaceholders)
+        private static PlaceholderRun Run(PlaceholderMode mode)
         {
-            regenerate = overwritePlaceholders;
-            manifest = PlaceholderManifest.Parse(File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "");
-            try { Generate(); }
+            var manifest = PlaceholderManifest.Parse(File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "");
+            var run = new PlaceholderRun(mode, manifest);
+            try { Generate(run); }
             finally
             {
                 File.WriteAllText(ManifestPath, manifest.Serialize());
                 AssetDatabase.ImportAsset(ManifestPath);
-                manifest = null;
             }
+            return run;
         }
 
-        /// <summary>A missing file is always written; an existing one only when regenerating and it is still our placeholder.</summary>
-        private static bool ShouldWrite(string path) =>
-            !File.Exists(path) || (regenerate && manifest.ShouldRegenerate(path, File.ReadAllBytes(path)));
-
-        private static void Generate()
+        private static void Generate(PlaceholderRun run)
         {
-            Ensure(OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
-            Ensure(PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
-            Ensure(NodeStar, 128, (x, y) => White(Star(x, y)));
+            Ensure(run, OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
+            Ensure(run, PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
+            Ensure(run, NodeStar, 128, (x, y) => White(Star(x, y)));
             // A Space Station: a small disc with a ring around it.
-            Ensure(AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
-            Ensure(PlayerOrb, 256, OrbBody);
-            EnsureWide(SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
-            EnsureWide(Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
-            EnsureWide(PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
-            Ensure(Portal, 256, (x, y) => GlowRing(x, y, new Color(0.48f, 0.42f, 1f)));
-            Ensure(Moon, 256, MoonBody);
-            Ensure(WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
-            Ensure(VaultCrystal, 128, CrystalBody);
+            Ensure(run, AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
+            Ensure(run, PlayerOrb, 256, OrbBody);
+            EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
+            EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
+            EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
+            Ensure(run, Portal, 256, (x, y) => GlowRing(x, y, new Color(0.48f, 0.42f, 1f)));
+            Ensure(run, Moon, 256, MoonBody);
+            Ensure(run, WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
+            Ensure(run, VaultCrystal, 128, CrystalBody);
             Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
-            Ensure(PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
+            Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
         }
 
         public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
 
         public static Texture2D LoadTexture(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path);
 
-        private static void Ensure(string path, int size, Func<float, float, Color> pixel)
+        private static void Ensure(PlaceholderRun run, string path, int size, Func<float, float, Color> pixel)
         {
-            if (ShouldWrite(path))
+            Write(run, path, () =>
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-                var pixels = new Color[size * size];
-                for (var py = 0; py < size; py++)
-                for (var px = 0; px < size; px++)
+                try
                 {
-                    // Pixel centres in -1..1, y up.
-                    var x = (px + 0.5f) / size * 2f - 1f;
-                    var y = (py + 0.5f) / size * 2f - 1f;
-                    pixels[py * size + px] = pixel(x, y);
+                    var pixels = new Color[size * size];
+                    for (var py = 0; py < size; py++)
+                    for (var px = 0; px < size; px++)
+                    {
+                        // Pixel centres in -1..1, y up.
+                        var x = (px + 0.5f) / size * 2f - 1f;
+                        var y = (py + 0.5f) / size * 2f - 1f;
+                        pixels[py * size + px] = pixel(x, y);
+                    }
+                    texture.SetPixels(pixels);
+                    return texture.EncodeToPNG();
                 }
-                texture.SetPixels(pixels);
-                Write(path, texture);
-                UnityEngine.Object.DestroyImmediate(texture);
-            }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            });
             Import(path, TextureWrapMode.Clamp);
         }
 
         /// <summary>Writes a placeholder of any size; the function gets u and v in 0..1 (v up) at each pixel centre.</summary>
-        private static void EnsureWide(string path, int width, int height, Func<float, float, Color> pixel, TextureWrapMode wrap)
+        private static void EnsureWide(PlaceholderRun run, string path, int width, int height, Func<float, float, Color> pixel, TextureWrapMode wrap)
         {
-            if (ShouldWrite(path))
+            Write(run, path, () =>
             {
                 var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-                var pixels = new Color[width * height];
-                for (var py = 0; py < height; py++)
-                for (var px = 0; px < width; px++)
-                    pixels[py * width + px] = pixel((px + 0.5f) / width, (py + 0.5f) / height);
-                texture.SetPixels(pixels);
-                Write(path, texture);
-                UnityEngine.Object.DestroyImmediate(texture);
-            }
+                try
+                {
+                    var pixels = new Color[width * height];
+                    for (var py = 0; py < height; py++)
+                    for (var px = 0; px < width; px++)
+                        pixels[py * width + px] = pixel((px + 0.5f) / width, (py + 0.5f) / height);
+                    texture.SetPixels(pixels);
+                    return texture.EncodeToPNG();
+                }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            });
             Import(path, wrap);
         }
 
-        /// <summary>Writes a copy of a texture generated at runtime, which stays in use elsewhere.</summary>
-        private static void Copy(string path, Texture2D source, TextureWrapMode wrap)
+        private static void Write(PlaceholderRun run, string path, Func<byte[]> encode)
         {
-            if (ShouldWrite(path)) Write(path, source);
-            Import(path, wrap);
-        }
-
-        private static void Write(string path, Texture2D texture)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var bytes = texture.EncodeToPNG();
-            File.WriteAllBytes(path, bytes);
-            manifest.Record(path, bytes);
-            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            if (run.WriteIfDue(path, encode)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
         }
 
         private static void Import(string path, TextureWrapMode wrap)
