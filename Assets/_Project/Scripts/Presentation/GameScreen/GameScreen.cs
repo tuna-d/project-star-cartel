@@ -430,10 +430,14 @@ namespace StarCartel.Presentation
             screenRenderer.OneOrbAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
+            // A payment panel left open between payers goes when no payer is awaited any more, or the game is hidden or over.
+            if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && !eventPlayer.KeepsPaymentFor(screen.OpenPaymentDemand))
+                eventPlayer.DismissPayment();
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
             screenRenderer.Render(screen, _autoPlaying);
+            eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);

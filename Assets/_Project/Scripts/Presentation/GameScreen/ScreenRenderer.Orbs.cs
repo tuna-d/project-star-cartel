@@ -136,7 +136,7 @@ namespace StarCartel.Presentation
             Ui.Place(body.rectTransform, x, 0f, width, height);
             _opponentPanels[player] = body.rectTransform;
             var holdsTargets = HoldsTargets(screen, table);
-            var sphereColour = Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
+            var sphereColour = OrbColour(player);
 
             if (table.IsActive) _activeOrbs.Add(player);
             var sphereX = (width - SphereSize) / 2f;
