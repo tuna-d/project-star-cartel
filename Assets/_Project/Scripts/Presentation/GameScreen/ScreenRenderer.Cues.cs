@@ -50,6 +50,9 @@ namespace StarCartel.Presentation
             public TMP_Text Label;
             public int Drawn;
             public int Held;
+
+            /// <summary>How many Complete Systems the orb shows beyond what it is drawn with: a star about to leave it.</summary>
+            public int Leaving;
         }
 
         private readonly Dictionary<GroupKey, RectTransform> _planetGroups = new Dictionary<GroupKey, RectTransform>();
@@ -71,6 +74,9 @@ namespace StarCartel.Presentation
 
         private readonly List<Image> _litStars = new List<Image>();
 
+        /// <summary>The HUD stars kept lit while a star leaves them, in the order they go dark.</summary>
+        private readonly Queue<Image> _leavingStars = new Queue<Image>();
+
         private readonly Dictionary<int, RectTransform> _groupCards = new Dictionary<int, RectTransform>();
         private readonly Dictionary<int, Vector3> _groupCardsBefore = new Dictionary<int, Vector3>();
 
@@ -81,6 +87,7 @@ namespace StarCartel.Presentation
             _taxLabels.Clear();
             _orbCounters.Clear();
             _heldStars.Clear();
+            _leavingStars.Clear();
             _litStars.Clear();
         }
 
@@ -128,6 +135,30 @@ namespace StarCartel.Presentation
                 StarSystems.Get(group.System).Name);
             Ui.Place(label.rectTransform, 0f, 110f, 128f, 28f);
             return root;
+        }
+
+        /// <summary>A small non-interactive satellite, drawn from the rounded sprite: a body with two wings.</summary>
+        public RectTransform CreateSatellite(Transform parent)
+        {
+            var body = Ui.Panel("Spy Satellite", parent, Tokens.Colors.Text, roundedSprite);
+            body.raycastTarget = false;
+            body.rectTransform.sizeDelta = new Vector2(28f, 20f);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var wing = Ui.Panel("Wing", body.transform, Tokens.Colors.Accent, roundedSprite);
+                wing.raycastTarget = false;
+                wing.rectTransform.sizeDelta = new Vector2(22f, 12f);
+                wing.rectTransform.anchoredPosition = new Vector2(side * 26f, 0f);
+            }
+            return body.rectTransform;
+        }
+
+        /// <summary>The beam of a satellite: a soft vertical bar from the satellite down to a Planet.</summary>
+        public Image CreateBeam(Transform parent)
+        {
+            var beam = Ui.Panel("Spy Satellite beam", parent, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.35f), roundedSprite);
+            beam.raycastTarget = false;
+            return beam;
         }
 
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
@@ -205,6 +236,11 @@ namespace StarCartel.Presentation
                 if (flight.Key == _viewer) HoldHudStars(flight.Count());
                 else HoldOrb(flight.Key, flight.Count());
             }
+            foreach (var loss in cues.Where(c => c.Motion == MotionCueKind.StarLoss && c.Player.HasValue).GroupBy(c => c.Player.Value))
+            {
+                if (loss.Key == _viewer) HoldLeavingHudStars(loss.Count());
+                else HoldLeavingOrb(loss.Key, loss.Count());
+            }
             foreach (var cue in cues.Where(c => c.Motion == MotionCueKind.TaxUpdate))
                 if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
                     && entry.Label != null)
@@ -219,6 +255,43 @@ namespace StarCartel.Presentation
                 _hudStars[i].color = Tokens.Colors.TextMuted;
                 _heldStars.Enqueue(_hudStars[i]);
                 _litStars.Add(_hudStars[i]);
+            }
+        }
+
+        private void HoldLeavingHudStars(int count)
+        {
+            for (var i = _hudLit; i < Mathf.Min(_hudLit + count, _hudStars.Length); i++)
+            {
+                if (_hudStars[i] == null) continue;
+                _hudStars[i].color = Tokens.Colors.Accent;
+                _leavingStars.Enqueue(_hudStars[i]);
+            }
+        }
+
+        private void HoldLeavingOrb(PlayerId player, int count)
+        {
+            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return;
+            orb.Leaving = Mathf.Min(count, CoreInfo.CompleteSystemsToWin - orb.Drawn);
+            ShowOrbCount(orb, orb.Drawn + orb.Leaving);
+        }
+
+        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their orb.</summary>
+        public RectTransform LeavingCounterOf(PlayerId player) =>
+            player == _viewer && _leavingStars.Count > 0 && _leavingStars.Peek() != null ? _leavingStars.Peek().rectTransform : CounterOf(player);
+
+        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the orb counts one less.</summary>
+        public void DarkenLeavingStar(PlayerId player)
+        {
+            if (player == _viewer)
+            {
+                if (_leavingStars.Count == 0) return;
+                var star = _leavingStars.Dequeue();
+                if (star != null) star.color = Tokens.Colors.TextMuted;
+            }
+            else if (_orbCounters.TryGetValue(player, out var orb) && orb.Label != null && orb.Leaving > 0)
+            {
+                orb.Leaving--;
+                ShowOrbCount(orb, orb.Drawn + orb.Leaving);
             }
         }
 
@@ -273,11 +346,15 @@ namespace StarCartel.Presentation
                 if (star != null) star.color = Tokens.Colors.Accent;
             _litStars.Clear();
             _heldStars.Clear();
+            foreach (var star in _leavingStars)
+                if (star != null) star.color = Tokens.Colors.TextMuted;
+            _leavingStars.Clear();
             foreach (var orb in _orbCounters.Values)
             {
                 if (orb.Label != null) ShowOrbCount(orb, orb.Drawn);
                 if (orb.Glow != null) orb.Glow.enabled = false;
                 orb.Held = 0;
+                orb.Leaving = 0;
             }
             foreach (var entry in _taxLabels.Values)
                 if (entry.Label != null) entry.Label.text = entry.Drawn;
