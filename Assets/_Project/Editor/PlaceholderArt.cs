@@ -68,9 +68,9 @@ namespace StarCartel.EditorTools
             Copy(run, SpaceBackground, Surfaces.Table.texture, TextureWrapMode.Clamp);
             Copy(run, Stars, Surfaces.Stars, TextureWrapMode.Repeat);
             Ensure(run, PlanetRim, 256, RimBody);
-            Ensure(run, Portal, 256, (x, y) => GlowRing(x, y, new Color(0.48f, 0.42f, 1f)));
+            Ensure(run, Portal, 512, PortalBody);
             Ensure(run, Moon, 256, MoonBody);
-            Ensure(run, WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
+            Ensure(run, WarpRing, 512, WarpBody);
             Ensure(run, VaultCrystal, 512, CrystalBody);
             Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
@@ -147,12 +147,58 @@ namespace StarCartel.EditorTools
             return colour;
         }
 
-        /// <summary>A coloured ring with a soft glow around it, for the portal and the warp ring.</summary>
-        private static Color GlowRing(float x, float y, Color colour)
+        /// <summary>A teal and violet conic annulus around a dark portal, with a soft glow beyond its edge.</summary>
+        private static Color PortalBody(float x, float y)
         {
-            var offset = Mathf.Abs(Mathf.Sqrt(x * x + y * y) - 0.82f);
-            colour.a = Mathf.Max(Mathf.Clamp01(1f - offset / 0.055f), Mathf.Clamp01(1f - offset / 0.18f) * 0.35f);
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Repeat(Mathf.Atan2(x, y) / (Mathf.PI * 2f), 1f);
+            var teal = new Color(0.184f, 0.902f, 0.769f);
+            var violet = new Color(0.54f, 0.29f, 1f);
+            var violetAmount = Mathf.Clamp01(1f - Mathf.Abs(angle - 0.40f) / 0.22f);
+            var colour = Color.Lerp(teal, violet, violetAmount);
+            var strength = Mathf.Max(Mathf.Clamp01(Mathf.Sin(angle * Mathf.PI * 3.6f)) * 0.85f + 0.15f, violetAmount * 0.95f);
+            var band = Mathf.Clamp01(Mathf.Min(Edge(radius - 0.53f), Edge(0.82f - radius)));
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.72f) * 18f) * 0.3f;
+            colour.a = Mathf.Max(band, glow) * strength;
+            if (radius < 0.53f)
+            {
+                var centre = Color.Lerp(new Color(0.003f, 0.008f, 0.02f), new Color(0.025f, 0.07f, 0.16f), radius / 0.53f);
+                centre.a = 0.96f;
+                colour = Color.Lerp(colour, centre, Mathf.Clamp01(Edge(0.53f - radius)));
+            }
             return colour;
+        }
+
+        /// <summary>The warp's thin inner ring, two partial outer arcs, twin arrows and a bright spark.</summary>
+        private static Color WarpBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Repeat(Mathf.Atan2(y, x), Mathf.PI * 2f);
+            var inner = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 190f);
+            var arc = (angle > 0.03f && angle < 1.44f) || (angle > 3.17f && angle < 4.58f);
+            var outer = arc ? Mathf.Exp(-Mathf.Abs(radius - 0.88f) * 190f) : 0f;
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 30f) * 0.22f;
+            var point = new Vector2(x, y);
+            var arrow = 0f;
+            for (var i = 0; i < 2; i++)
+            {
+                var left = -0.13f + i * 0.16f;
+                var tip = new Vector2(left + 0.08f, 0.38f);
+                var distance = Mathf.Min(SegmentDistance(point, new Vector2(left, 0.47f), tip),
+                    SegmentDistance(point, tip, new Vector2(left, 0.29f)));
+                arrow = Mathf.Max(arrow, Mathf.Clamp01(Edge(0.012f - distance)));
+            }
+            var sparkDistance = Vector2.Distance(point, new Vector2(0.69f, 0.54f));
+            var spark = Mathf.Exp(-sparkDistance * 62f);
+            var colour = Color.Lerp(new Color(0.184f, 0.902f, 0.769f), new Color(0.82f, 1f, 0.94f), spark);
+            colour.a = Mathf.Max(Mathf.Max(inner, outer), Mathf.Max(glow, Mathf.Max(arrow, spark)));
+            return colour;
+        }
+
+        private static float SegmentDistance(Vector2 point, Vector2 from, Vector2 to)
+        {
+            var line = to - from;
+            return Vector2.Distance(point, from + line * Mathf.Clamp01(Vector2.Dot(point - from, line) / line.sqrMagnitude));
         }
 
         /// <summary>A dim grey-blue moon with soft craters.</summary>

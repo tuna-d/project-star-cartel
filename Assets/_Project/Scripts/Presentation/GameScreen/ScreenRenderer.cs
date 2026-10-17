@@ -736,6 +736,7 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            if (endTurnButton.targetGraphic is Image warpRing) warpRing.preserveAspect = true;
             RememberTurnRow();
         }
 
