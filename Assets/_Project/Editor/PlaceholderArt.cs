@@ -23,6 +23,7 @@ namespace StarCartel.EditorTools
 
         public const string OrbitRing = Folder + "/orbit-ring.png";
         public const string PlanetDot = Folder + "/planet-dot.png";
+        public const string PlanetRing = Folder + "/planet-ring.png";
         public const string NodeStar = Folder + "/node-star.png";
         public const string AddOnMark = Folder + "/addon-mark.png";
         public const string PlayerOrb = Folder + "/player-orb.png";
@@ -63,6 +64,8 @@ namespace StarCartel.EditorTools
         {
             Ensure(run, OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
             Ensure(run, PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
+            // A Planet the Star System still needs: a ring with a transparent middle.
+            Ensure(run, PlanetRing, 64, (x, y) => White(Ring(x, y, 0.9f, 0.3f)));
             Ensure(run, NodeStar, 128, (x, y) => White(Star(x, y)));
             // A Space Station: a small disc with a ring around it.
             Ensure(run, AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));

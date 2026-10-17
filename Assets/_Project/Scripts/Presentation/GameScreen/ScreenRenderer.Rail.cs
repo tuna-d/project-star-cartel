@@ -21,7 +21,16 @@ namespace StarCartel.Presentation
         private const float RailHeaderHeight = 32f;
         private const float RailGap = Tokens.Space.M;
         private const float RailPadding = Tokens.Space.L;
-        private const float RailMaxDots = 8;
+
+        /// <summary>The "MY SYSTEMS" header: the title ends and the count starts this far either side of the middle.</summary>
+        private const float RailHeaderGap = 8f;
+        private const float RailHeaderTitleWidth = 200f;
+        private const float RailHeaderCountWidth = 60f;
+        private const float RailHeaderFont = Tokens.Type.Caption + 2f;
+
+        /// <summary>The swipe hint is at most this wide, and never reaches into the header.</summary>
+        private const float RailMoreHintWidth = 220f;
+        private const float RailMoreHintMinFont = 12f;
 
         private const float PopoverCardColumn = CardWidth * TableCardScale;
         private const float PopoverLadderWidth = 190f;
@@ -33,6 +42,7 @@ namespace StarCartel.Presentation
         [Header("Orbit Rail and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite orbitRingSprite;
         [SerializeField] private Sprite planetDotSprite;
+        [SerializeField] private Sprite planetRingSprite;
         [SerializeField] private Sprite nodeStarSprite;
         [SerializeField] private Sprite addOnMarkSprite;
         [SerializeField] private Sprite playerOrbSprite;
@@ -62,7 +72,7 @@ namespace StarCartel.Presentation
         /// <summary>The style the Orbit Rail nodes are drawn with; the small nodes under the Player Orbs use the same one.</summary>
         public OrbitNodeStyle NodeStyle => new OrbitNodeStyle
         {
-            Ring = orbitRingSprite, Dot = planetDotSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
+            Ring = orbitRingSprite, Dot = planetDotSprite, EmptyDot = planetRingSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
             Heading = headingFont, Bold = boldFont, Body = bodyFont,
         };
 
@@ -265,11 +275,11 @@ namespace StarCartel.Presentation
             var width = tableArea.rect.width;
             var header = Ui.Rect("Header", tableArea);
             Ui.Place(header, 0f, _railTop, width, RailHeaderHeight);
-            var title = Ui.Text("Title", header, boldFont, Tokens.Type.Caption + 2f, Tokens.Colors.Accent, TextAlignmentOptions.Right, "MY SYSTEMS");
+            var title = Ui.Text("Title", header, boldFont, RailHeaderFont, Tokens.Colors.Accent, TextAlignmentOptions.Right, "MY SYSTEMS");
             title.characterSpacing = 6f;
-            Ui.Place(title.rectTransform, width / 2f - 8f - 200f, 0f, 200f, RailHeaderHeight);
-            var count = Ui.Text("Count", header, headingFont, Tokens.Type.Caption + 2f, Tokens.Colors.Text, TextAlignmentOptions.Left, groups.ToString());
-            Ui.Place(count.rectTransform, width / 2f + 8f, 0f, 60f, RailHeaderHeight);
+            Ui.Place(title.rectTransform, width / 2f - RailHeaderGap - RailHeaderTitleWidth, 0f, RailHeaderTitleWidth, RailHeaderHeight);
+            var count = Ui.Text("Count", header, headingFont, RailHeaderFont, Tokens.Colors.Text, TextAlignmentOptions.Left, groups.ToString());
+            Ui.Place(count.rectTransform, width / 2f + RailHeaderGap, 0f, RailHeaderCountWidth, RailHeaderHeight);
             _railHeader = header;
         }
 
@@ -278,9 +288,16 @@ namespace StarCartel.Presentation
         {
             var width = tableArea.rect.width;
             var hint = Ui.Rect("More hint", tableArea);
-            Ui.Place(hint, width - 220f - RailPadding, _railTop, 220f, RailHeaderHeight);
+            // Right-aligned at the edge, but only in the room the header leaves, so on a narrow phone the two never overlap.
+            var headerEnd = width / 2f + RailHeaderGap + RailHeaderCountWidth + RailHeaderGap;
+            var hintWidth = Mathf.Min(RailMoreHintWidth, width - RailPadding - headerEnd);
+            Ui.Place(hint, width - RailPadding - hintWidth, _railTop, hintWidth, RailHeaderHeight);
             var label = Ui.Text("Label", hint, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Right, "SWIPE FOR MORE");
             label.characterSpacing = 4f;
+            label.enableAutoSizing = true;
+            label.fontSizeMax = Tokens.Type.Caption;
+            label.fontSizeMin = RailMoreHintMinFont;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Stretch(label.rectTransform);
             _railMoreHint = hint;
         }
@@ -297,14 +314,13 @@ namespace StarCartel.Presentation
             var colour = unassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(system.Value);
             var complete = node != null && node.IsComplete;
             var planets = node?.Planets ?? 0;
-            var size = unassigned ? Mathf.Min(planets, (int)RailMaxDots) : node.Size;
             var isOpen = node != null && _openNode.HasValue && KeyOf(node) == _openNode.Value;
 
-            var label = unassigned ? "Unassigned" : system.ToString();
-            if (node?.Number != null) label += $" #{node.Number}";
+            var label = unassigned ? null : system.ToString();
+            if (!unassigned && node.Number != null) label += $" #{node.Number}";
             var data = unassigned
-                ? new OrbitNodeData(label, colour, size, planets, false, false, null, planets == 1 ? "1 Rogue Planet" : $"{planets} Rogue Planets", planets.ToString())
-                : new OrbitNodeData(label, colour, size, planets, complete, node.HasAddOns, Crystals.Format(node.Tax));
+                ? OrbitNodeData.ForUnassigned(colour, planets)
+                : OrbitNodeData.ForGroup(label, colour, node.Size, planets, complete, node.HasAddOns, Crystals.Format(node.Tax));
             var rect = OrbitNode.Build(content, NodeStyle, data, OrbitNodeSize.Full, x, y);
             rect.name = unassigned ? "Node Unassigned" : $"Node {system}";
             var root = rect.GetComponent<Image>();

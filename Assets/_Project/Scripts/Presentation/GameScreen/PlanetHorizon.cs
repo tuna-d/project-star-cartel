@@ -1,4 +1,5 @@
 using PrimeTween;
+using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -46,7 +47,7 @@ namespace StarCartel.Presentation
         {
             if (_rim == null) return;
             var rect = ((RectTransform)transform).rect;
-            _rim.anchorMax = new Vector2(1f, rect.width < rect.height ? PortraitRimShare : LandscapeRimShare);
+            _rim.anchorMax = new Vector2(1f, LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare);
         }
 
         private void Update()

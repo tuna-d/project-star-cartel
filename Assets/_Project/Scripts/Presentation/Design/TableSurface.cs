@@ -1,3 +1,4 @@
+using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +16,9 @@ namespace StarCartel.Presentation
 
         /// <summary>In a tall window the space image is this wide as a share of the height (centred, the sides cut off), so the nebulae are not squeezed into streaks.</summary>
         private const float PortraitSpaceWidthShare = 0.75f;
+
+        /// <summary>Where the far layer starts in the star tile (as a share of it), so the two layers do not line up their brightest stars.</summary>
+        private static readonly Vector2 FarLayerOffset = new Vector2(0.37f, 0.21f);
 
         private RawImage _far, _near;
         private RectTransform _space;
@@ -51,12 +55,13 @@ namespace StarCartel.Presentation
             var longer = Mathf.Max(rect.width, rect.height, 1f);
             if (_space != null)
             {
-                var width = rect.width < rect.height ? Mathf.Max(rect.width, rect.height * PortraitSpaceWidthShare) : rect.width;
+                var portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+                var width = portrait ? Mathf.Max(rect.width, rect.height * PortraitSpaceWidthShare) : rect.width;
                 _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
                 _space.anchoredPosition = Vector2.zero;
                 _space.sizeDelta = new Vector2(width, rect.height);
             }
-            _far.uvRect = new Rect(0.37f, 0.21f, rect.width / longer * FarTiles, rect.height / longer * FarTiles);
+            _far.uvRect = new Rect(FarLayerOffset.x, FarLayerOffset.y, rect.width / longer * FarTiles, rect.height / longer * FarTiles);
             _near.uvRect = new Rect(0f, 0f, rect.width / longer * NearTiles, rect.height / longer * NearTiles);
         }
     }

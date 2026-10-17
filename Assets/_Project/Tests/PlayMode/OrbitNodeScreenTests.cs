@@ -81,6 +81,8 @@ namespace StarCartel.Tests
             var dots = node.GetComponentsInChildren<Image>().Where(i => i.name == "Planet" || i.name == "Empty").ToArray();
             Assert.AreEqual(4, dots.Length, "One dot per Planet the Star System needs.");
             Assert.AreEqual(3, dots.Count(d => d.name == "Planet"));
+            var empty = dots.Single(d => d.name == "Empty");
+            Assert.AreEqual(0, empty.transform.childCount, "A missing Planet is a real ring, not a dark disc laid over a dot.");
             foreach (var dot in dots)
             {
                 var local = orbit.InverseTransformPoint(dot.rectTransform.TransformPoint(dot.rectTransform.rect.center));
@@ -119,7 +121,7 @@ namespace StarCartel.Tests
             {
                 var font = TMP_Settings.defaultFontAsset;
                 var style = new OrbitNodeStyle { Heading = font, Bold = font, Body = font };
-                var data = new OrbitNodeData("Lyra", CardPalette.SystemColour(StarSystemId.Lyra), 3, 2, false, true, "3 Cr");
+                var data = OrbitNodeData.ForGroup("Lyra", CardPalette.SystemColour(StarSystemId.Lyra), 3, 2, false, true, "3 Cr");
                 var full = OrbitNode.Build(canvasObject.transform, style, data, OrbitNodeSize.Full, 0f, 0f);
                 var small = OrbitNode.Build(canvasObject.transform, style, data, OrbitNodeSize.Small, 0f, 0f);
 
@@ -181,6 +183,9 @@ namespace StarCartel.Tests
             yield return Open(Scenarios.ScreenShowcase, 4, true);
             Assert.IsTrue(_renderer.RailScroll.horizontal, "Six nodes do not fit a phone's width.");
             Assert.IsNotNull(_renderer.RailMoreHint);
+            var hint = Bounds(_renderer.RailMoreHint);
+            foreach (var part in new[] { "Title", "Count" })
+                Assert.IsFalse(hint.Overlaps(Bounds(TextNamed(_renderer.RailHeader, part).rectTransform)), $"The swipe hint clears the header's {part}.");
             StringAssert.Contains("swipe", TextNamed(_renderer.RailMoreHint, "Label").text.ToLowerInvariant());
 
             yield return Open(Scenarios.ScreenShowcase, 4, false);
