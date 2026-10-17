@@ -45,6 +45,12 @@ namespace StarCartel.Interaction
 
         /// <summary>A taken Complete System moving as one orbit from its previous owner to its new owner.</summary>
         SystemInvasion,
+
+        /// <summary>Two public Planets simultaneously exchanging owners.</summary>
+        PlanetSwap,
+
+        /// <summary>A star leaving its owner's Complete Systems counter for the Planet Group that is no longer complete. Never left out by Reduce Motion.</summary>
+        StarLoss,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -125,12 +131,31 @@ namespace StarCartel.Interaction
         /// <summary>Whether the orbit leaves a decorative trail. Reduce Motion leaves it out.</summary>
         public bool LeavesTrail { get; }
 
+        /// <summary>The public Planet moving to <see cref="Player"/>; null for other cues.</summary>
+        public Card TransferredCard { get; }
+
+        /// <summary>The other public Planet of a swap, moving to <see cref="FromPlayer"/>.</summary>
+        public Card CounterpartCard { get; }
+
+        public StarSystemId? CounterpartSystem { get; }
+
+        public int CounterpartGroupIndex { get; }
+
+        /// <summary>Whether the exchanged Planets circle each other once. Reduce Motion leaves it out.</summary>
+        public bool Circles { get; }
+
         public bool IsSound => Sound.HasValue;
         public bool IsMotion => Motion.HasValue;
 
         private FeedbackCue(SoundCue? sound, MotionCueKind? motion, float strength, CueTarget target, PlayerId? player,
-            StarSystemId? system, int amount, float durationScale, int groupIndex = 0, int taxAfter = 0, PlayerId? fromPlayer = null, PlanetGroup transferredGroup = null, bool leavesTrail = false)
+            StarSystemId? system, int amount, float durationScale, int groupIndex = 0, int taxAfter = 0, PlayerId? fromPlayer = null, PlanetGroup transferredGroup = null, bool leavesTrail = false,
+            Card transferredCard = null, Card counterpartCard = null, StarSystemId? counterpartSystem = null, int counterpartGroupIndex = 0, bool circles = false)
         {
+            TransferredCard = transferredCard;
+            CounterpartCard = counterpartCard;
+            CounterpartSystem = counterpartSystem;
+            CounterpartGroupIndex = counterpartGroupIndex;
+            Circles = circles;
             FromPlayer = fromPlayer;
             TransferredGroup = transferredGroup;
             LeavesTrail = leavesTrail;
@@ -169,7 +194,15 @@ namespace StarCartel.Interaction
                 transferredGroup: invaded.Group, leavesTrail: leavesTrail);
 
         internal FeedbackCue WithDurationScale(float scale) =>
-            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex, TaxAfter, FromPlayer, TransferredGroup, LeavesTrail);
+            new FeedbackCue(Sound, Motion, Strength, Target, Player, System, Amount, scale, GroupIndex, TaxAfter, FromPlayer, TransferredGroup, LeavesTrail,
+                TransferredCard, CounterpartCard, CounterpartSystem, CounterpartGroupIndex, Circles);
+
+        /// <summary>The public Planets of an exchange and the two groups they join.</summary>
+        public static FeedbackCue PlaySwap(PlanetsSwapped swapped, int takenDestination, int givenDestination, bool decorate) =>
+            new FeedbackCue(null, MotionCueKind.PlanetSwap, 1f, CueTarget.PlanetGroup, swapped.Player,
+                swapped.TakenFrom, 0, 1f, takenDestination, fromPlayer: swapped.Opponent,
+                leavesTrail: decorate, transferredCard: swapped.Taken, counterpartCard: swapped.Given,
+                counterpartSystem: swapped.GivenFrom, counterpartGroupIndex: givenDestination, circles: decorate);
 
         public override string ToString() =>
             (IsSound ? Sound.ToString() : Motion.ToString()) + (Player.HasValue ? " " + Player.Value : "") + (Amount != 0 ? " " + Amount : "");
@@ -226,7 +259,11 @@ namespace StarCartel.Interaction
         public static IReadOnlyList<IReadOnlyList<FeedbackCue>> Plan(IReadOnlyList<GameEvent> events, PlayerView view, FeedbackContext context)
         {
             var plan = events.Select(e => CuesOf(e, view, context)).ToList();
-            if (view != null) AddCompletions(events, view, plan);
+            if (view != null)
+            {
+                AddCompletions(events, view, plan);
+                AddTransfers(events, view, plan);
+            }
 
             var result = new IReadOnlyList<FeedbackCue>[events.Count];
             for (var i = 0; i < events.Count; i++)
@@ -298,6 +335,11 @@ namespace StarCartel.Interaction
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Flash, CueTarget.Player, invaded.Victim));
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Player, invaded.Victim));
                     break;
+                case PlanetsSwapped swapped:
+                    cues.Add(FeedbackCue.PlaySwap(swapped,
+                        DestinationIndex(view, swapped.Player, swapped.Taken),
+                        DestinationIndex(view, swapped.Opponent, swapped.Given), !context.ReduceMotion));
+                    break;
                 case CardsDiscarded _:
                     cues.Add(FeedbackCue.PlaySound(SoundCue.CardDiscard));
                     break;
@@ -319,6 +361,13 @@ namespace StarCartel.Interaction
                     break;
             }
             return cues;
+        }
+
+        private static int DestinationIndex(PlayerView view, PlayerId owner, Card card)
+        {
+            if (view == null || !view.Tables.TryGetValue(owner, out var groups)) return 0;
+            var at = groups.ToList().FindIndex(g => g.Cards.Any(c => c.InstanceId == card.InstanceId));
+            return at < 0 ? 0 : TableGroup.IndexInSystem(groups, at);
         }
 
         private static SoundCue SoundOfAction(CardDefinition definition)
@@ -393,18 +442,99 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// <paramref name="owner"/>'s Planet Groups as they were before <paramref name="events"/>, rebuilt from the Table
-        /// <paramref name="view"/> shows after them by taking away every Planet the events put on it, however many. A group
-        /// left with no Planet did not exist yet. Planets that left the Table in the events are not put back: a later cue
-        /// (Planet Swap, Spy Satellite) that needs them extends this.
+        /// <paramref name="view"/> shows after them by taking away every Planet the events put on it, however many, and putting
+        /// back every Planet they took from it (see <see cref="PlanetsGiven"/>). A group left with no Planet did not exist yet.
         /// </summary>
         private static IReadOnlyList<PlanetGroup> TableBefore(IReadOnlyList<GameEvent> events, PlayerView view, PlayerId owner)
         {
             var arrived = new HashSet<int>(events.SelectMany(PlanetsReceived).Where(r => r.Player == owner).Select(r => r.Card.InstanceId));
-            return view.Tables[owner]
+            var groups = view.Tables[owner]
                 .Select(g => new PlanetGroup(g.System, g.Cards.Where(c => !arrived.Contains(c.InstanceId)).ToList(),
                     g.SpaceStation, g.OrbitalColony, g.CapturedRoguePlanets))
                 .Where(g => g.Cards.Count > 0)
                 .ToList();
+            foreach (var (_, card, system) in events.SelectMany(PlanetsGiven).Where(r => r.Player == owner))
+            {
+                var at = RoomFor(groups, system);
+                if (at < 0)
+                    groups.Add(new PlanetGroup(system, new[] { card }));
+                else
+                    groups[at] = new PlanetGroup(system, groups[at].Cards.Append(card).ToList(), groups[at].SpaceStation,
+                        groups[at].OrbitalColony, groups[at].CapturedRoguePlanets);
+            }
+            return groups;
+        }
+
+        /// <summary>
+        /// The group of <paramref name="system"/> a Planet that left the Table most likely left: the one with room for it that
+        /// holds the most Planets, since the group it left is the one it filled up; -1 when there is none.
+        /// </summary>
+        private static int RoomFor(IReadOnlyList<PlanetGroup> groups, StarSystemId system)
+        {
+            var size = StarSystems.Get(system).Size;
+            var at = -1;
+            for (var i = 0; i < groups.Count; i++)
+                if (groups[i].System == system && groups[i].Cards.Count < size && (at < 0 || groups[i].Cards.Count > groups[at].Cards.Count))
+                    at = i;
+            return at;
+        }
+
+        /// <summary>The Planets an event took off a Table, each with the player whose Table it left and the Star System it left.</summary>
+        private static IEnumerable<(PlayerId Player, Card Card, StarSystemId System)> PlanetsGiven(GameEvent gameEvent)
+        {
+            switch (gameEvent)
+            {
+                case PlanetStolen stolen:
+                    yield return (stolen.Victim, stolen.Card, stolen.System);
+                    break;
+                case PlanetsSwapped swapped:
+                    yield return (swapped.Player, swapped.Given, swapped.GivenFrom);
+                    yield return (swapped.Opponent, swapped.Taken, swapped.TakenFrom);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// For each Planet that changed hands in a Planet Swap or Spy Satellite: the Tax update of the groups it left and joined,
+        /// when their Tax changed, and a lost star for a Complete System it broke. (The Complete System a Planet completed is
+        /// <see cref="AddCompletions"/>'s.)
+        /// </summary>
+        private static void AddTransfers(IReadOnlyList<GameEvent> events, PlayerView view, List<List<FeedbackCue>> plan)
+        {
+            for (var i = 0; i < events.Count; i++)
+            {
+                if (!(events[i] is PlanetsSwapped) && !(events[i] is PlanetStolen)) continue;
+                var moves = PlanetsReceived(events[i]).Select(r => (r.Player, r.Card, System: SystemOf(events[i], r.Player), Arrives: true))
+                    .Concat(PlanetsGiven(events[i]).Select(g => (g.Player, g.Card, g.System, Arrives: false)))
+                    .ToList();
+                foreach (var (player, card, system, arrives) in moves)
+                {
+                    if (!view.Tables.TryGetValue(player, out var groups)) continue;
+                    var at = arrives ? groups.ToList().FindIndex(g => g.Cards.Any(c => c.InstanceId == card.InstanceId)) : RoomFor(groups, system);
+                    var zone = at < 0 ? 0 : TableGroup.IndexInSystem(groups, at);
+                    var before = PlanetGroup.Tax(TableBefore(events, view, player), system);
+                    var after = view.Tax(player, system);
+                    var covered = plan[i].Any(c => c.Motion == MotionCueKind.TaxUpdate && c.Player == player && c.System == system && c.GroupIndex == zone);
+                    if (before != after && !covered)
+                        plan[i].Add(FeedbackCue.PlayTaxUpdate(player, system, zone, before, after));
+                    if (arrives) continue;
+                    var wasCounted = PlanetGroup.CountedCompleteSystems(TableBefore(events, view, player)).Any(g => g.System == system);
+                    var isCounted = PlanetGroup.CountedCompleteSystems(groups).Any(g => g.System == system);
+                    if (wasCounted && !isCounted)
+                        plan[i].Add(FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarLoss, player, system, zone));
+                }
+            }
+        }
+
+        /// <summary>The Star System a Planet an event put on <paramref name="player"/>'s Table joined.</summary>
+        private static StarSystemId SystemOf(GameEvent gameEvent, PlayerId player)
+        {
+            switch (gameEvent)
+            {
+                case PlanetStolen stolen: return stolen.System;
+                case PlanetsSwapped swapped: return player == swapped.Player ? swapped.TakenFrom : swapped.GivenFrom;
+                default: return StarSystemId.Orion;
+            }
         }
 
         /// <summary>The Planets an event put on a Table, each with the player whose Table it joined.</summary>
@@ -475,6 +605,7 @@ namespace StarCartel.Interaction
                 case ActionAccepted e: return e.Action.Player;
                 case PaymentMade e: return e.Payer;
                 case TurnStarted e: return e.Player;
+                case PlanetsSwapped e: return e.Player;
                 default: return null;
             }
         }

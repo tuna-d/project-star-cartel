@@ -123,6 +123,7 @@ namespace StarCartel.Presentation
             _effects ??= new GameEffects(screenRenderer);
             _effects.Begin(_cues.SelectMany(c => c));
             PrepareInvasions();
+            PrepareSwaps();
             SetSpeed(screen.Playback);
             if (!IsPlaying) return;
 
@@ -152,7 +153,7 @@ namespace StarCartel.Presentation
             {
                 var gameEvent = _events[_next];
                 var cues = _cues[_next++];
-                Perform(gameEvent is SystemInvaded ? cues.Where(c => !IsArrivalCue(c)).ToArray() : cues);
+                Perform(PlaysArrivals(gameEvent) ? cues.Where(c => !IsArrivalCue(c)).ToArray() : cues);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
                 _animation = Sequence.Create().ChainDelay(MinimumEventTime);
@@ -216,7 +217,7 @@ namespace StarCartel.Presentation
                 case CardPlayedToVault toVault:
                     return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
-                    return action.Card.Definition.ActionType == ActionType.SystemInvasion ? RevealInvasionAction(action)
+                    return IsShownLarge(action.Card.Definition.ActionType) ? RevealAction(action)
                         : Played(action.Player, action.Card, screenRenderer.DiscardPile);
                 case TaxLevied levy:
                     return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
@@ -238,9 +239,7 @@ namespace StarCartel.Presentation
                 case PlanetStolen stolen:
                     return Fly(stolen.Card, screenRenderer.TableOf(stolen.Victim), screenRenderer.TableOf(stolen.Player));
                 case PlanetsSwapped swapped:
-                    return Sequence.Create()
-                        .Insert(0f, Fly(swapped.Taken, screenRenderer.TableOf(swapped.Opponent), screenRenderer.TableOf(swapped.Player)))
-                        .Insert(0f, Fly(swapped.Given, screenRenderer.TableOf(swapped.Player), screenRenderer.TableOf(swapped.Opponent)));
+                    return MoveSwap(swapped);
                 case SystemInvaded invaded:
                     return MoveInvasion(invaded);
                 case AddOnPlaced addOn:

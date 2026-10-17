@@ -212,6 +212,9 @@ namespace StarCartel.Presentation
                 case MotionCueKind.TaxUpdate:
                     TaxUpdate(cue, scale);
                     break;
+                case MotionCueKind.StarLoss:
+                    StarLoss(cue, Area(cue, player), scale);
+                    break;
             }
         }
 
@@ -544,6 +547,35 @@ namespace StarCartel.Presentation
                     Destroy(root);
                     Land(owner, target, scale);
                 }));
+        }
+
+        // A star leaving the counter of a Complete System that was broken: it flies from the counter to the group and fades
+        // there, and the counter shows one less. Reduce Motion keeps the flight.
+        private void StarLoss(FeedbackCue cue, RectTransform to, float scale)
+        {
+            var owner = cue.Player ?? _renderer.Viewer;
+            var layer = EnsureLayer();
+            var root = Ui.Rect("Star", layer, typeof(CanvasGroup));
+            var canvasGroup = root.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            root.sizeDelta = new Vector2(StarSize, StarSize);
+            var image = Ui.Panel("Star", root, Tokens.Colors.Accent, _renderer.StarSprite);
+            image.raycastTarget = false;
+            Ui.Stretch(image.rectTransform);
+            var start = Centre(_renderer.LeavingCounterOf(owner));
+            root.position = start;
+            _renderer.DarkenLeavingStar(owner);
+            var end = Centre(to);
+            var arc = Vector3.up * (StarArc * layer.lossyScale.y);
+            Run(Sequence.Create(Tween.Custom(0f, 1f, StarDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    var eased = t * t * (3f - 2f * t);
+                    root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
+                    canvasGroup.alpha = 1f - t * t;
+                }, Ease.Linear))
+                .ChainCallback(() => Destroy(root)));
         }
 
         // The star lands: the viewer's next HUD star lights, or an opponent's orb does and its glow fades; Reduce Motion keeps

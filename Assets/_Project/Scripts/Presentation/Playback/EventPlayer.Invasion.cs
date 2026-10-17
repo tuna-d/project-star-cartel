@@ -21,8 +21,24 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<SystemInvaded, InvasionDrawing> _invasions = new Dictionary<SystemInvaded, InvasionDrawing>();
 
+        /// <summary>Whether a cue marks a Planet Group a moving transfer arrives at: it waits for the landing.</summary>
         private static bool IsArrivalCue(FeedbackCue cue) => cue.Target == CueTarget.PlanetGroup
-            && cue.Motion != MotionCueKind.SystemInvasion;
+            && cue.Motion != MotionCueKind.SystemInvasion && cue.Motion != MotionCueKind.PlanetSwap;
+
+        /// <summary>Whether the animation of an event plays the arrival cues itself when its Planets land.</summary>
+        private static bool PlaysArrivals(GameEvent gameEvent) => gameEvent is SystemInvaded || gameEvent is PlanetsSwapped;
+
+        private static bool IsShownLarge(ActionType? type) => type == ActionType.SystemInvasion || type == ActionType.PlanetSwap;
+
+        private static string NameOf(ActionType? type)
+        {
+            switch (type)
+            {
+                case ActionType.PlanetSwap: return "Planet Swap";
+                case ActionType.SpySatellite: return "Spy Satellite";
+                default: return "System Invasion";
+            }
+        }
 
         private void PrepareInvasions()
         {
@@ -77,10 +93,11 @@ namespace StarCartel.Presentation
             return sequence.ChainDelay(0.75f * scale);
         }
 
-        private Sequence RevealInvasionAction(ActionPlayed action)
+        /// <summary>The action card shown large for a moment before it goes to the discard pile.</summary>
+        private Sequence RevealAction(ActionPlayed action)
         {
             var ghost = screenRenderer.CreateGhost(action.Card, flightLayer);
-            ghost.name = "Played System Invasion";
+            ghost.name = "Played " + NameOf(action.Card.Definition.ActionType);
             var start = Centre(screenRenderer.HandOf(action.Player));
             var centre = Centre(flightLayer);
             var fromScale = action.Player == _viewer ? 1f : SmallScale;
