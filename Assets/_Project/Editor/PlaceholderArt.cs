@@ -188,12 +188,11 @@ namespace StarCartel.EditorTools
             var colour = dark;
             var cloud = Fbm(x * 2.2f, v * 2.2f, 6, 3f);
             var wisp = Fbm(x * 5f + 9f, v * 5f, 5, 7f);
-            var lane = Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - 0.5f) * 2.4f));
-            colour += Cloud(x, v, 0.12f * aspect, 0.72f, 0.95f, new Color(0.12f, 0.34f, 1f), cloud, 1.5f);
-            colour += Cloud(x, v, 0.02f * aspect, 0.2f, 0.7f, new Color(0.06f, 0.24f, 0.8f), wisp, 1.1f);
-            colour += Cloud(x, v, 0.92f * aspect, 0.62f, 0.95f, new Color(0.55f, 0.16f, 1f), cloud, 1.7f);
-            colour += Cloud(x, v, 1.0f * aspect, 0.95f, 0.7f, new Color(0.7f, 0.22f, 0.95f), wisp, 1.2f);
-            colour += Cloud(x, v, 0.5f * aspect, 1.0f, 0.6f, new Color(0.1f, 0.25f, 0.7f), wisp, 0.7f);
+            var lane = Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - 0.5f) * 3.4f));
+            colour += Cloud(x, v, 0.08f * aspect, 0.78f, 0.85f, new Color(0.10f, 0.26f, 0.72f), cloud, 0.8f);
+            colour += Cloud(x, v, 0.0f * aspect, 0.25f, 0.6f, new Color(0.06f, 0.18f, 0.55f), wisp, 0.5f);
+            colour += Cloud(x, v, 0.94f * aspect, 0.66f, 0.85f, new Color(0.40f, 0.14f, 0.70f), cloud, 0.85f);
+            colour += Cloud(x, v, 1.0f * aspect, 0.95f, 0.6f, new Color(0.48f, 0.18f, 0.68f), wisp, 0.55f);
             var blend = Color.Lerp(dark, colour, lane);
             blend.a = 1f;
             return blend;
@@ -239,22 +238,22 @@ namespace StarCartel.EditorTools
             var pixels = new Color[StarTile * StarTile];
             var random = new System.Random(2626);
             var tints = new[] { Color.white, new Color(0.93f, 0.95f, 1f), new Color(0.62f, 0.72f, 1f), new Color(0.18f, 0.9f, 0.77f), new Color(0.78f, 0.6f, 1f) };
-            for (var i = 0; i < 300; i++)
+            for (var i = 0; i < 110; i++)
             {
                 var cx = random.Next(StarTile);
                 var cy = random.Next(StarTile);
                 var roll = (float)random.NextDouble();
-                var strength = i < 230 ? 0.3f + 0.4f * roll : 0.7f + 0.3f * roll;
-                var radius = i < 230 ? 0.7f : 1.1f + 1.4f * roll;
+                var strength = i < 84 ? 0.18f + 0.3f * roll : 0.55f + 0.45f * roll;
+                var radius = i < 84 ? 0.7f : 1.1f + 1.4f * roll;
                 var tint = tints[random.Next(tints.Length)];
-                var reach = Mathf.CeilToInt(radius * 3f + (i >= 288 ? 9 : 0));
+                var reach = Mathf.CeilToInt(radius * 3f + (i >= 104 ? 9 : 0));
                 for (var dy = -reach; dy <= reach; dy++)
                 for (var dx = -reach; dx <= reach; dx++)
                 {
                     var r = Mathf.Sqrt(dx * dx + dy * dy);
                     var a = strength * Mathf.Exp(-r * r / (radius * radius));
-                    if (i >= 230) a += 0.18f * strength * Mathf.Exp(-r / (radius * 2.2f));
-                    if (i >= 288) a += 0.7f * strength * (Mathf.Exp(-Mathf.Abs(dx) * 1.2f - Mathf.Abs(dy) * 0.12f) + Mathf.Exp(-Mathf.Abs(dy) * 1.2f - Mathf.Abs(dx) * 0.12f)) * Mathf.Clamp01(1f - r / 10f);
+                    if (i >= 84) a += 0.18f * strength * Mathf.Exp(-r / (radius * 2.2f));
+                    if (i >= 104) a += 0.7f * strength * (Mathf.Exp(-Mathf.Abs(dx) * 1.2f - Mathf.Abs(dy) * 0.12f) + Mathf.Exp(-Mathf.Abs(dy) * 1.2f - Mathf.Abs(dx) * 0.12f)) * Mathf.Clamp01(1f - r / 10f);
                     if (a < 0.01f) continue;
                     var x = ((cx + dx) % StarTile + StarTile) % StarTile;
                     var y = ((cy + dy) % StarTile + StarTile) % StarTile;

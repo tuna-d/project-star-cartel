@@ -14,7 +14,7 @@ namespace StarCartel.Presentation
         private const float NearTiles = 5.5f;
 
         /// <summary>In a tall window the space image is this wide as a share of the height (centred, the sides cut off), so the nebulae are not squeezed into streaks.</summary>
-        private const float PortraitSpaceWidthShare = 0.8f;
+        private const float PortraitSpaceWidthShare = 0.75f;
 
         private RawImage _far, _near;
         private RectTransform _space;
@@ -27,8 +27,8 @@ namespace StarCartel.Presentation
             Ui.Stretch(image.rectTransform);
             _space = image.rectTransform;
             if (stars == null) stars = Surfaces.Stars;
-            _far = Stars("Stars far", stars, 0.45f);
-            _near = Stars("Stars near", stars, 0.9f);
+            _far = Stars("Stars far", stars, 0.35f);
+            _near = Stars("Stars near", stars, 0.75f);
             Fit();
         }
 
