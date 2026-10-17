@@ -766,7 +766,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
-            _payments.Record(events);
+            _payments.Record(events, _game.PendingDecision);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
 
@@ -1194,7 +1194,8 @@ namespace StarCartel.Interaction
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
                 hidden ? null : RailNode.Of(view, viewer),
-                hidden ? null : _payments.ScenesOf(_eventsToPlay));
+                hidden ? null : _payments.ScenesOf(_eventsToPlay),
+                hidden ? (int?)null : _payments.OpenDemand);
 
             EndTurnIfNothingElseLeft();
         }

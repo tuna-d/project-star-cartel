@@ -341,6 +341,32 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ThePaymentPanel_StaysOpenForTheDemand_WhileTheNextPayerIsStillToBeAsked()
+        {
+            var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new[] { Money2 });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlayToVault(P2, InHand(game, P2, Money2).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P2));
+            var session = HotSeatSession.Start(game);
+            session.ConfirmHandoff();
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            session.ClickCard(InVault(session, Money3));
+            session.Confirm();
+            session.ConfirmHandoff();
+
+            var scene = session.Screen.Payments.Single();
+
+            Assert.AreEqual(P1, scene.Rows.Single().Payer);
+            Assert.IsTrue(scene.Continues, "P2 is still to be asked about shields.");
+            Assert.AreEqual(scene.DemandId, session.Screen.OpenPaymentDemand);
+        }
+
+        [Test]
         public void ThePaymentPanel_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new CardDefinition[0]);

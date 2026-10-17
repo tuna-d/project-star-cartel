@@ -105,6 +105,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<PaymentScene> Payments { get; }
 
+        /// <summary>
+        /// The <see cref="PaymentScene.DemandId"/> of the demand a payer is still to be asked or to pay for once the events
+        /// have played: its payment panel stays open, faded down while a decision is up. Null when none is.
+        /// </summary>
+        public int? OpenPaymentDemand { get; }
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -325,8 +331,10 @@ namespace StarCartel.Interaction
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
             IReadOnlyList<RailNode> rail = null,
-            IReadOnlyList<PaymentScene> payments = null)
+            IReadOnlyList<PaymentScene> payments = null,
+            int? openPaymentDemand = null)
         {
+            OpenPaymentDemand = openPaymentDemand;
             Rail = rail ?? new RailNode[0];
             Payments = payments ?? new PaymentScene[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();

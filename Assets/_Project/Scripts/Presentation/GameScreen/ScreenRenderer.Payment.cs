@@ -28,6 +28,7 @@ namespace StarCartel.Presentation
         private const float PaymentTotalWidth = 160f;
         private const float PaymentSwatch = 56f;
         private const float PaymentCardGap = 6f;
+        private static readonly Vector2 PaymentTagSize = new Vector2(300f, 52f);
 
         [Header("Payment panel art (placeholder in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite paymentSparkSprite;
@@ -68,7 +69,9 @@ namespace StarCartel.Presentation
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
 
-            var view = new PaymentPanelView(this, scene, root, group, PaymentCardScale * fit);
+            var tagAt = layer.InverseTransformPoint(overlayArea.TransformPoint(
+                new Vector3(overlayArea.rect.center.x, overlayArea.rect.yMax - PaymentTagSize.y, 0f)));
+            var view = new PaymentPanelView(this, scene, root, group, PaymentCardScale * fit, ((Vector2)tagAt - layer.rect.center, PaymentTagSize));
             ShowPaymentHeader(screen, scene, root, width);
             if (hasPlayed) ShowPlayedCard(scene, root, height);
 
@@ -81,7 +84,17 @@ namespace StarCartel.Presentation
                     width - rowsLeft - PaymentPadding, slotsLeft - rowsLeft, slotsWidth);
                 ShowPaymentRow(screen, scene.Rows[r], r, view, root, layout);
             }
+            view.FillRowsBefore(scene.FirstNewRow);
             return view;
+        }
+
+        /// <summary>The label of a payment panel that has faded down to a tag: it fills the tag.</summary>
+        internal TMP_Text CreatePaymentTag(RectTransform root, string text)
+        {
+            var tag = _style.Heading("Tag", root, text, Tokens.Type.Label, colour: Tokens.Colors.Accent);
+            tag.alignment = TextAlignmentOptions.Center;
+            Ui.Stretch(tag.rectTransform);
+            return tag;
         }
 
         /// <summary>What is charged, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1", and who receives it.</summary>
@@ -235,7 +248,15 @@ namespace StarCartel.Presentation
         private readonly List<List<int>> _landed = new List<List<int>>();
         private readonly List<TMP_Text> _totals = new List<TMP_Text>();
         private readonly List<TMP_Text> _notes = new List<TMP_Text>();
+        private const float TagAlpha = 0.85f;
+
         private readonly Vector3 _fullScale;
+        private readonly Vector2 _tagPosition;
+        private readonly Vector2 _tagSize;
+        private Vector2 _fullPosition;
+        private Vector2 _fullSize;
+        private TMP_Text _tag;
+        private readonly List<GameObject> _hiddenForTag = new List<GameObject>();
         private GameObject _marker;
 
         public RectTransform Root { get; }
@@ -247,8 +268,11 @@ namespace StarCartel.Presentation
 
         public int RowCount => _slots.Count;
 
-        internal PaymentPanelView(ScreenRenderer renderer, PaymentScene scene, RectTransform root, CanvasGroup group, float cardScale)
+        internal PaymentPanelView(ScreenRenderer renderer, PaymentScene scene, RectTransform root, CanvasGroup group, float cardScale,
+            (Vector2 Position, Vector2 Size) tag)
         {
+            _tagPosition = tag.Position;
+            _tagSize = tag.Size;
             _renderer = renderer;
             _scene = scene;
             Root = root;
@@ -256,6 +280,57 @@ namespace StarCartel.Presentation
             _fullScale = root.localScale;
             CardScale = cardScale;
             CardScaleInPanel = cardScale / Mathf.Max(root.localScale.x, 0.0001f);
+        }
+
+        /// <summary>Whether the panel is faded down to a small tag, because a decision is up.</summary>
+        public bool IsTag => _tag != null && _tag.gameObject.activeSelf;
+
+        /// <summary>
+        /// Fades the panel down to a small tag at the top of the overlay area, naming the demand and how many have paid, so
+        /// a Shields Window or payment decision can use the middle of the screen. <see cref="ShowFull"/> brings it back.
+        /// </summary>
+        public void ShowAsTag()
+        {
+            if (IsTag) return;
+            _hiddenForTag.Clear();
+            foreach (Transform child in Root)
+            {
+                if (!child.gameObject.activeSelf) continue;
+                _hiddenForTag.Add(child.gameObject);
+                child.gameObject.SetActive(false);
+            }
+            if (_tag == null) _tag = _renderer.CreatePaymentTag(Root, Notifications.PaymentTag(_scene));
+            _tag.gameObject.SetActive(true);
+            _fullSize = Root.sizeDelta;
+            _fullPosition = Root.anchoredPosition;
+            Root.sizeDelta = _tagSize;
+            Root.anchoredPosition = _tagPosition;
+            Root.localScale = Vector3.one;
+            _group.alpha = TagAlpha;
+        }
+
+        /// <summary>The panel in full again, as it was before <see cref="ShowAsTag"/>.</summary>
+        public void ShowFull()
+        {
+            if (!IsTag) return;
+            _tag.gameObject.SetActive(false);
+            foreach (var child in _hiddenForTag)
+                if (child != null) child.SetActive(true);
+            _hiddenForTag.Clear();
+            Root.sizeDelta = _fullSize;
+            Root.anchoredPosition = _fullPosition;
+            Root.localScale = _fullScale;
+            _group.alpha = 1f;
+        }
+
+        /// <summary>Fills the rows before <paramref name="row"/> at once with what their payers gave in earlier batches of events.</summary>
+        internal void FillRowsBefore(int row)
+        {
+            for (var r = 0; r < row && r < RowCount; r++)
+            {
+                for (var i = 0; i < _scene.Rows[r].Given.Count; i++) Land(r, i);
+                ShowNotes(r);
+            }
         }
 
         /// <summary>The scene this panel plays.</summary>

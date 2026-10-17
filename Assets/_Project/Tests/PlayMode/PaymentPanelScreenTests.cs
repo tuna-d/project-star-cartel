@@ -213,6 +213,72 @@ namespace StarCartel.Tests
             view.Destroy();
         }
 
+        [UnityTest]
+        public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOnePanel_ThatFadesToATagBetweenThem_AndClosesAfterTheLastPayer()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            yield return DragPayment(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return null;
+            var confirm = Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "CONFIRM");
+            // Dropping the Galactic Gala charges every opponent at once; a Confirm is only there when the drop asks for one.
+            if (confirm != null)
+            {
+                Set(_mouse.position, Centre((RectTransform)confirm.transform));
+                yield return null;
+                Press(_mouse.leftButton);
+                yield return null;
+                Release(_mouse.leftButton);
+            }
+
+            var panels = new List<PaymentPanelView>();
+            var demands = new HashSet<int>();
+            var sawTagOfOneRow = false;
+            var priorRowFilledWhenGrown = false;
+            var grownHadPlayedCard = false;
+            for (var waited = 0f; waited < 90f; waited += Time.unscaledDeltaTime)
+            {
+                var panel = playback.PaymentPanel;
+                if (panel != null)
+                {
+                    if (!panels.Contains(panel))
+                    {
+                        panels.Add(panel);
+                        demands.Add(panel.Scene.DemandId);
+                        if (panel.RowCount == 2)
+                        {
+                            priorRowFilledWhenGrown = panel.LandedCards(0).Count > 0;
+                            grownHadPlayedCard = panel.Root.Find("Played card") != null;
+                        }
+                    }
+                    if (panel.RowCount == 1 && panel.IsTag) sawTagOfOneRow = true;
+                }
+                else if (panels.Any(p => p.RowCount == 2) && !playback.IsPlaying) break;
+                yield return null;
+            }
+
+            Assert.AreEqual(1, demands.Count, "Both payers answer the one Galactic Gala.");
+            Assert.IsTrue(sawTagOfOneRow, "After the first payer the panel faded down to a tag while the next payer was asked.");
+            Assert.IsTrue(priorRowFilledWhenGrown, "The row of the first payer stays filled when the second joins.");
+            Assert.IsTrue(grownHadPlayedCard, "The Galactic Gala is shown large in the panel.");
+            Assert.AreEqual(2, panels.Max(p => p.RowCount));
+            Assert.IsNull(playback.PaymentPanel, "The panel closed after the last payer.");
+            Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
+        }
+
         private IEnumerator Open(params SeatKind[] seats)
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true, seats: seats);

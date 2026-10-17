@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 
@@ -55,6 +56,21 @@ namespace StarCartel.Presentation
             Panel = panel;
             PanelScene = scene;
         }
+
+        /// <summary>
+        /// The scene of the open panel when the demand it plays is over: <paramref name="screen"/> pays no more of it and
+        /// waits for no payer of it. Null when no panel is open or it stays open.
+        /// </summary>
+        public PaymentScene SceneToCloseFor(ScreenModel screen)
+        {
+            if (Panel == null) return null;
+            var demand = PanelScene.DemandId;
+            var stays = demand != 0 && (screen.OpenPaymentDemand == demand || screen.Payments.Any(s => s.DemandId == demand));
+            return stays ? null : PanelScene;
+        }
+
+        /// <summary>Whether the open panel plays the demand <paramref name="demand"/> and so stays while it is open.</summary>
+        public bool StaysFor(int? demand) => Panel != null && demand != null && PanelScene.DemandId == demand.Value;
 
         /// <summary>The panel of <paramref name="scene"/> is full: once it has held, <see cref="TakeSceneToRelease"/> hands the scene back.</summary>
         public void ReleaseAfterHold(PaymentScene scene) => ScenePendingRelease = scene;

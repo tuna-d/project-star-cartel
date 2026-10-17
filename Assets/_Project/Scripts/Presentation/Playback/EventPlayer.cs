@@ -126,6 +126,9 @@ namespace StarCartel.Presentation
 
             moveLog.ShowHint(speedUpKey);
             foreach (var card in _events.SelectMany(Arriving)) Hide(card.InstanceId);
+            // An open panel still holds the cards its payers gave: they reach the receiver when it closes.
+            if (_payment.PanelScene != null)
+                foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Hide(card.InstanceId);
             _playing = StartCoroutine(PlayAll());
         }
 
@@ -140,6 +143,9 @@ namespace StarCartel.Presentation
 
         private IEnumerator PlayAll()
         {
+            // A panel left open for a demand that ended since, such as one whose last payer raised shields, closes first.
+            var over = _payment.SceneToCloseFor(_screen);
+            if (over != null) yield return ReleasePayment(over);
             while (_next < _events.Count)
             {
                 var gameEvent = _events[_next];
@@ -177,14 +183,16 @@ namespace StarCartel.Presentation
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _animation.Stop();
-            EndPayment();
+            // Skipped, the panel goes at once; a panel left open for a demand that goes on stays, faded down to its tag.
+            if (skipped) EndPayment();
+            else _sparks?.Stop();
             // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
             if (skipped) _effects.Stop();
             else _effects.Settle();
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
-            Ui.Clear(flightLayer);
+            Ui.Clear(flightLayer, _payment.Panel != null ? _payment.Panel.Root : null);
             screenRenderer.TurnText.localScale = Vector3.one;
 
             var finished = _finished;
@@ -276,6 +284,7 @@ namespace StarCartel.Presentation
         private Sequence PayIntoPanel(PaymentMade payment, PaymentScene scene, int row)
         {
             var sequence = Sequence.Create();
+            // The panel of an earlier batch of this demand is replaced by one with the rows paid since, the earlier rows filled.
             var opens = _payment.NeedsPanelFor(scene);
             if (opens)
             {
@@ -303,7 +312,8 @@ namespace StarCartel.Presentation
             if (row == scene.Rows.Count - 1)
             {
                 sequence.ChainDelay(PaymentPanelTiming.HoldSeconds(scene, _feedback, _aiStepDelay));
-                _payment.ReleaseAfterHold(scene);
+                if (scene.Continues) sequence.ChainCallback(view.ShowAsTag);
+                else _payment.ReleaseAfterHold(scene);
             }
             return sequence;
         }
@@ -317,6 +327,7 @@ namespace StarCartel.Presentation
         {
             var view = _payment.Panel;
             if (view == null) yield break;
+            view.ShowFull();
             var creditor = scene.Creditor;
             var cards = new List<(Card Card, int Row, int Index)>();
             for (var row = 0; row < scene.Rows.Count; row++)
@@ -357,6 +368,15 @@ namespace StarCartel.Presentation
                 yield return new WaitForSecondsRealtime(VaultStay / _speed);
                 _payment.RestoreVault(screenRenderer);
             }
+        }
+
+        /// <summary>Whether the open payment panel plays the demand <paramref name="demand"/> and so stays while it is open.</summary>
+        public bool KeepsPaymentFor(int? demand) => _payment.StaysFor(demand);
+
+        /// <summary>Takes an open payment panel away at once, as the screen is hidden or the game is over; nothing flies.</summary>
+        public void DismissPayment()
+        {
+            if (_payment.Panel != null) EndPayment();
         }
 
         /// <summary>Takes the payment panel, its mark and its trails away, and puts the Vault bubble as it was: playback ended.</summary>

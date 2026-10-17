@@ -312,5 +312,84 @@ namespace StarCartel.Tests
             Assert.AreEqual(5, scene.Rows.Single().Total);
             Assert.AreEqual(0, scene.Rows.Single().Overpaid);
         }
+
+        // One panel per demand
+
+        private static PendingDecision ShieldsAsked(PlayerId creditor, PlayerId target, Card card) =>
+            new ShieldDecision(TargetedAction.Demand(creditor, target, card, 2), new Card[0]);
+
+        private static GameEvent[] FirstPayerOfAGala(Card gala) =>
+            new GameEvent[] { new ActionPlayed(P0, gala), new PaymentRequired(P1, P0, 2), new PaymentMade(P1, P0, new[] { C(Money3) }) };
+
+        [Test]
+        public void APayerOfALaterBatch_JoinsTheSceneOfTheSameDemand_WithTheRowsBeforeItAlreadyThere()
+        {
+            var breakdown = new PaymentBreakdown();
+            var gala = C(GalacticGala);
+            var first = FirstPayerOfAGala(gala);
+            breakdown.Record(first, ShieldsAsked(P0, P2, gala));
+            var firstScene = breakdown.ScenesOf(first).Single();
+
+            var second = new GameEvent[] { new PaymentRequired(P2, P0, 2), new PaymentMade(P2, P0, new[] { C(Money2) }) };
+            breakdown.Record(second);
+            var secondScene = breakdown.ScenesOf(second).Single();
+
+            Assert.AreEqual(firstScene.DemandId, secondScene.DemandId);
+            Assert.AreSame(gala, secondScene.PlayedCard);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, secondScene.Rows.Select(r => r.Payer));
+            Assert.AreEqual(1, secondScene.FirstNewRow, "P1 had paid before.");
+            Assert.AreEqual(0, firstScene.FirstNewRow);
+        }
+
+        [Test]
+        public void ASceneContinues_WhileAnotherPayerOfTheDemandIsStillToBeAskedOrToPay()
+        {
+            var breakdown = new PaymentBreakdown();
+            var gala = C(GalacticGala);
+            var first = FirstPayerOfAGala(gala);
+            breakdown.Record(first, ShieldsAsked(P0, P2, gala));
+            var id = breakdown.ScenesOf(first).Single().DemandId;
+            Assert.IsTrue(breakdown.ScenesOf(first).Single().Continues, "The next payer is asked about shields.");
+            Assert.AreEqual(id, breakdown.OpenDemand);
+
+            breakdown.Record(new GameEvent[] { new PaymentRequired(P2, P0, 2) }, new PaymentDecision(P2, P0, 2));
+            Assert.AreEqual(id, breakdown.OpenDemand, "P2 is deciding what to pay.");
+
+            var third = new GameEvent[] { new PaymentMade(P2, P0, new[] { C(Money2) }) };
+            breakdown.Record(third);
+            Assert.IsFalse(breakdown.ScenesOf(third).Single().Continues, "P2 was the last payer.");
+            Assert.IsNull(breakdown.OpenDemand);
+        }
+
+        [Test]
+        public void ADemandEndsWithoutAnotherRow_WhenTheNextPayerRaisesShields()
+        {
+            var breakdown = new PaymentBreakdown();
+            var gala = C(GalacticGala);
+            breakdown.Record(FirstPayerOfAGala(gala), ShieldsAsked(P0, P2, gala));
+
+            var shielded = new GameEvent[] { new ShieldsRaised(P2, C(Universal), TargetedAction.Demand(P0, P2, gala, 2)) };
+            breakdown.Record(shielded);
+
+            Assert.IsNull(breakdown.OpenDemand, "Nothing is left of the demand to pay.");
+            Assert.IsEmpty(breakdown.ScenesOf(shielded), "A payer who raised shields has no row.");
+        }
+
+        [Test]
+        public void TwoDemandsInARow_AreTwoScenes_WithTheirOwnIds()
+        {
+            var breakdown = new PaymentBreakdown();
+            var events = new GameEvent[]
+            {
+                new ActionPlayed(P0, C(Bounty)), new PaymentRequired(P1, P0, 5), new PaymentMade(P1, P0, new[] { C(Money5) }),
+                new ActionPlayed(P0, C(GalacticGala)), new PaymentRequired(P1, P0, 2), new PaymentMade(P1, P0, new[] { C(Money2) }),
+            };
+            breakdown.Record(events);
+
+            var scenes = breakdown.ScenesOf(events);
+
+            Assert.AreEqual(2, scenes.Count);
+            Assert.AreNotEqual(scenes[0].DemandId, scenes[1].DemandId);
+        }
     }
 }

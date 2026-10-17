@@ -21,6 +21,14 @@ namespace StarCartel.Interaction
             return string.Join("\n", lines);
         }
 
+        /// <summary>The small tag a payment panel fades down to while a decision is up, such as "TAX LEVY  1 paid".</summary>
+        public static string PaymentTag(PaymentScene scene)
+        {
+            var name = scene.Kind == PaymentKind.TaxLevy ? "TAX LEVY" : scene.Kind == PaymentKind.Bounty ? "BOUNTY"
+                : scene.Kind == PaymentKind.GalacticGala ? "GALACTIC GALA" : "PAYMENT";
+            return $"{name}  {scene.Rows.Count} paid";
+        }
+
         /// <summary>The header of a payment panel, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
         public static string PaymentTitle(PaymentScene scene)
         {
