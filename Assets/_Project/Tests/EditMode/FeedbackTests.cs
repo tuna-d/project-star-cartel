@@ -30,6 +30,66 @@ namespace StarCartel.Tests
         private static TargetedAction Demand(CardDefinition levy, PlayerId player, PlayerId target) =>
             TargetedAction.Demand(player, target, C(levy), 2);
 
+        [Test]
+        public void SystemInvasion_PlansTheOrbitTransferAndTheVictimsDirectedImpact()
+        {
+            var group = new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) });
+            var cues = Cues(new SystemInvaded(P0, P1, group));
+            var transfer = cues.SingleOrDefault(c => c.Motion?.ToString() == "SystemInvasion");
+            Assert.IsNotNull(transfer, "The whole orbit moves as a single cue.");
+            Assert.AreEqual(P0, transfer.Player);
+            Assert.AreEqual(StarSystemId.Lyra, transfer.System);
+            foreach (var kind in new[] { MotionCueKind.Flash, MotionCueKind.Shake })
+            {
+                var impact = Motions(cues, kind).Single();
+                Assert.AreEqual(CueTarget.Player, impact.Target);
+                Assert.AreEqual(P1, impact.Player);
+            }
+        }
+
+        [Test]
+        public void InvasionWithReduceMotion_StillTransfersThePublicGroup_ButHasNoTrailOrImpact()
+        {
+            var group = new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) });
+            var invaded = new SystemInvaded(P0, P1, group);
+            var cues = Cues(invaded, Context(reduceMotion: true));
+            var transfer = Motions(cues, MotionCueKind.SystemInvasion).Single();
+            Assert.AreSame(group, transfer.TransferredGroup);
+            Assert.AreEqual(P1, transfer.FromPlayer);
+            Assert.IsFalse(transfer.LeavesTrail);
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Flash));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+            var fast = Cues(invaded, Context(P1, false, AISpeed.Fast, P0));
+            var fastTransfer = Motions(fast, MotionCueKind.SystemInvasion).Single();
+            Assert.AreSame(group, fastTransfer.TransferredGroup);
+            Assert.AreEqual(P1, fastTransfer.FromPlayer);
+            Assert.IsTrue(fastTransfer.LeavesTrail);
+            Assert.AreEqual(Feedback.FastAIDurationScale, fastTransfer.DurationScale);
+        }
+
+        [Test]
+        public void InvadingASystemTheRecipientAlreadyCounts_KeepsItsExistingCounterStarLit()
+        {
+            var game = GameWhere(new[] { SystemInvasion, Draco, Draco }, new[] { Draco, Draco });
+            foreach (var player in new[] { P0, P1 })
+            {
+                for (var n = 0; n < 2; n++)
+                    GameAssert.Accepted(game, new PlacePlanet(player, InHand(game, player, Draco).InstanceId, StarSystemId.Draco));
+                GameAssert.Accepted(game, new EndTurn(player));
+            }
+            var target = game.ViewFor(P0).Tables[P1].Single().Cards[0];
+            var events = GameAssert.AcceptedUnshielded(game,
+                new PlaySystemInvasion(P0, InHand(game, P0, SystemInvasion).InstanceId, target.InstanceId)).Events;
+            var view = game.ViewFor(P0);
+            Assert.AreEqual(1, view.CountedCompleteSystems(P0).Count);
+            var cues = Feedback.Plan(events, view, Context()).SelectMany(c => c).ToArray();
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.SystemInvasion).Single().GroupIndex,
+                "The taken Complete System remains a separate second group of Draco.");
+            Assert.IsEmpty(Motions(cues, MotionCueKind.StarFlight),
+                "A second group of an already-counted Star System adds no new counter star.");
+        }
+
         // Cards moving
 
         [Test]

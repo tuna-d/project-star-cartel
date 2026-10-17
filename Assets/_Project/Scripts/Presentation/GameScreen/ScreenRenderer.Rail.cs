@@ -343,7 +343,7 @@ namespace StarCartel.Presentation
             else
             {
                 RememberGroupArea(screen.Viewer, node.Group, rect);
-                RememberPlanetGroup(screen.Viewer, system.Value, node.ZoneIndex, rect);
+                RememberPlanetGroup(screen.Viewer, system.Value, node.ZoneIndex, rect, node.Group.Cards);
                 _groupDropAreas[DropZone.OfPlanetGroup(system.Value, node.ZoneIndex)] = rect;
             }
             return rect;

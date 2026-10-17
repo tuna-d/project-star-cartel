@@ -177,7 +177,7 @@ namespace StarCartel.Presentation
             switch (cue.Motion)
             {
                 case MotionCueKind.Shake:
-                    Shake(strength, scale);
+                    Shake(strength, scale, cue.Target == CueTarget.Screen ? null : Area(cue, player));
                     break;
                 case MotionCueKind.Flash:
                     Flash(Area(cue, player), scale);
@@ -274,10 +274,11 @@ namespace StarCartel.Presentation
         private static Vector3 Centre(RectTransform rect) => rect.TransformPoint(rect.rect.center);
 
         // The screen shakes: everything but the backdrop and what lies over it moves together, then comes back to rest.
-        private void Shake(float strength, float scale)
+        private void Shake(float strength, float scale, RectTransform target = null)
         {
             StopShake();
-            foreach (var area in _renderer.ShakeTargets) _shaken.Add((area, area.anchoredPosition));
+            if (target != null) _shaken.Add((target, target.anchoredPosition));
+            else foreach (var area in _renderer.ShakeTargets) _shaken.Add((area, area.anchoredPosition));
             var size = ShakeSize * Mathf.Max(strength, 0.2f);
             _shake = Tween.Custom(0f, 1f, ShakeDuration * scale, t =>
             {
