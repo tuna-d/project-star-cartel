@@ -83,7 +83,7 @@ namespace StarCartel.EditorTools
 
         private static void Ensure(PlaceholderRun run, string path, int size, Func<float, float, Color> pixel)
         {
-            Write(run, path, () =>
+            var written = Write(run, path, () =>
             {
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 try
@@ -102,7 +102,24 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
+            if (written && (path == VaultCrystal || path == Portal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
+        }
+
+        /// <summary>Older placeholders are single-entry sprite sheets. Resize their slice without changing the scene's sprite ID.</summary>
+        private static void ResizeGeneratedControlSprite(string path, int size)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer == null || importer.spriteImportMode != SpriteImportMode.Multiple) return;
+            using var serialized = new SerializedObject(importer);
+            var sprites = serialized.FindProperty("m_SpriteSheet.m_Sprites");
+            if (sprites.arraySize != 1) return;
+            var rect = sprites.GetArrayElementAtIndex(0).FindPropertyRelative("m_Rect");
+            var fullImage = new Rect(0f, 0f, size, size);
+            if (rect.rectValue == fullImage) return;
+            rect.rectValue = fullImage;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            importer.SaveAndReimport();
         }
 
         /// <summary>Writes a copy of a texture generated at runtime, which stays in use elsewhere.</summary>
@@ -112,9 +129,11 @@ namespace StarCartel.EditorTools
             Import(path, wrap);
         }
 
-        private static void Write(PlaceholderRun run, string path, Func<byte[]> encode)
+        private static bool Write(PlaceholderRun run, string path, Func<byte[]> encode)
         {
-            if (run.WriteIfDue(path, encode)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            if (!run.WriteIfDue(path, encode)) return false;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return true;
         }
 
         private static void Import(string path, TextureWrapMode wrap)
