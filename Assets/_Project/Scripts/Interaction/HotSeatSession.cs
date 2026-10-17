@@ -107,6 +107,7 @@ namespace StarCartel.Interaction
         /// they confirm the Handoff Screen.
         /// </summary>
         private readonly List<GameEvent>[] _unseenEvents;
+        private readonly PaymentBreakdown _payments = new PaymentBreakdown();
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
@@ -234,6 +235,8 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _eventsToPlay = NoEvents;
+            // A game started at a payment (a scenario) did not show the demand being paid, but the debt is known.
+            if (game.PendingDecision is PaymentDecision owed) _payments.Expect(owed.Player, owed.Amount);
             if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
         }
@@ -763,6 +766,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
+            _payments.Record(events, _game.PendingDecision);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
 
@@ -1189,7 +1193,9 @@ namespace StarCartel.Interaction
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
-                hidden ? null : RailNode.Of(view, viewer));
+                hidden ? null : RailNode.Of(view, viewer),
+                hidden ? null : _payments.ScenesOf(_eventsToPlay),
+                hidden ? (int?)null : _payments.OpenDemand);
 
             EndTurnIfNothingElseLeft();
         }

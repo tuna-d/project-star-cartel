@@ -213,7 +213,8 @@ namespace StarCartel.Interaction
             Resolution = choices[next];
         }
 
-        private static float StepDelayOf(AISpeed speed)
+        /// <summary>Seconds an AI Player waits before each step at <paramref name="speed"/>.</summary>
+        public static float StepDelayOf(AISpeed speed)
         {
             switch (speed)
             {

@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// What the motion cues aimed at a Planet Group need from the screen: the node or orbit that shows the group, its Tax
+    /// pill, and the Complete Systems counter a star flies to. Decides nothing; <see cref="GameEffects"/> performs the cues.
+    /// </summary>
+    public sealed partial class ScreenRenderer
+    {
+        /// <summary>The opacity the glow of an opponent's orb lights with when a star lands on it.</summary>
+        private const float OrbLitAlpha = 0.75f;
+
+        /// <summary>
+        /// A Planet Group of a player on screen: its owner, its Star System (null for the Unassigned Rogue Planets, which
+        /// lie outside every Star System) and its position among the owner's groups of that system, the index of its Drop Zone.
+        /// </summary>
+        private readonly struct GroupKey : IEquatable<GroupKey>
+        {
+            public PlayerId Owner { get; }
+            public StarSystemId? System { get; }
+            public int Zone { get; }
+
+            public GroupKey(PlayerId owner, StarSystemId? system, int zone)
+            {
+                Owner = owner;
+                System = system;
+                Zone = zone;
+            }
+
+            public bool Equals(GroupKey other) => Owner.Equals(other.Owner) && System == other.System && Zone == other.Zone;
+
+            public override bool Equals(object obj) => obj is GroupKey other && Equals(other);
+
+            public override int GetHashCode() => HashCode.Combine(Owner, System, Zone);
+        }
+
+        /// <summary>An opponent's orb as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
+        private sealed class OrbCounter
+        {
+            public Image Glow;
+            public TMP_Text Label;
+            public int Drawn;
+            public int Held;
+        }
+
+        private readonly Dictionary<GroupKey, RectTransform> _planetGroups = new Dictionary<GroupKey, RectTransform>();
+
+        /// <summary>Where the groups of the render before the last were, in world space: their rectangles are gone with that render.</summary>
+        private readonly Dictionary<GroupKey, Vector3> _planetGroupsBefore = new Dictionary<GroupKey, Vector3>();
+
+        private readonly Dictionary<GroupKey, (TMP_Text Label, string Drawn)> _taxLabels = new Dictionary<GroupKey, (TMP_Text, string)>();
+
+        private readonly Dictionary<PlayerId, OrbCounter> _orbCounters = new Dictionary<PlayerId, OrbCounter>();
+
+        /// <summary>The HUD stars as drawn, and how many of them were lit.</summary>
+        private Image[] _hudStars = new Image[0];
+
+        private int _hudLit;
+
+        /// <summary>The HUD stars held dark while a star flies to them, in the order they light.</summary>
+        private readonly Queue<Image> _heldStars = new Queue<Image>();
+
+        private readonly List<Image> _litStars = new List<Image>();
+
+        private void ForgetPlanetGroups()
+        {
+            _planetGroups.Clear();
+            _taxLabels.Clear();
+            _orbCounters.Clear();
+            _heldStars.Clear();
+            _litStars.Clear();
+        }
+
+        /// <summary>A new render starts: where every group is now is where it was "before" for the cues of the events that render carries.</summary>
+        private void RememberPlanetGroupsBefore()
+        {
+            _planetGroupsBefore.Clear();
+            foreach (var pair in _planetGroups)
+                if (pair.Value != null) _planetGroupsBefore[pair.Key] = pair.Value.TransformPoint(pair.Value.rect.center);
+        }
+
+        private void RememberPlanetGroup(PlayerId owner, StarSystemId? system, int zone, RectTransform area) =>
+            _planetGroups[new GroupKey(owner, system, zone)] = area;
+
+        private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
+            _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);
+
+        private void RememberOrbCounter(PlayerId owner, Image glow, TMP_Text label, int drawn) =>
+            _orbCounters[owner] = new OrbCounter { Glow = glow, Label = label, Drawn = drawn };
+
+        /// <summary>
+        /// Where <paramref name="player"/>'s <paramref name="zone"/>th Planet Group of <paramref name="system"/> is drawn: the
+        /// rail node for the viewer, the small orbit in the Player Orb for an opponent. A null <paramref name="system"/> asks
+        /// for their Unassigned Rogue Planets. Their group area (or Table) when it is not on screen.
+        /// </summary>
+        /// <remarks>
+        /// The screen is drawn in the outcome of the events being played, so this finds the group where it is after them: the
+        /// destination of a Planet Group that moves (System Invasion, Planet Swap, Spy Satellite). To aim at where it was
+        /// before, use <see cref="PlanetGroupBefore"/>.
+        /// </remarks>
+        public RectTransform PlanetGroupOf(PlayerId player, StarSystemId? system, int zone) =>
+            _planetGroups.TryGetValue(new GroupKey(player, system, zone), out var area) && area != null ? area
+                : system.HasValue ? GroupAreaOf(player, system.Value) : TableOf(player);
+
+        /// <summary>
+        /// The world position the group was drawn at in the render before the one that carries the events being played, or
+        /// null when it was not on screen: the source of a Planet Group that leaves its owner (System Invasion), which
+        /// <see cref="PlanetGroupOf"/> no longer finds there. Read it when playback starts; the next render replaces it.
+        /// </summary>
+        public Vector3? PlanetGroupBefore(PlayerId player, StarSystemId? system, int zone) =>
+            _planetGroupsBefore.TryGetValue(new GroupKey(player, system, zone), out var position) ? position : (Vector3?)null;
+
+        /// <summary>The ring and star art the cues reuse from the Orbit Rail.</summary>
+        public Sprite RingSprite => Or(orbitRingSprite, roundedSprite);
+
+        public Sprite StarSprite => Or(nodeStarSprite, roundedSprite);
+
+        /// <summary>
+        /// Where a star flies to for <paramref name="player"/>: the next dark star of the HUD counter for the viewer, the
+        /// sphere of their Player Orb for an opponent.
+        /// </summary>
+        public RectTransform CounterOf(PlayerId player)
+        {
+            if (player == _viewer)
+            {
+                if (_heldStars.Count > 0) return _heldStars.Peek().rectTransform;
+                var progress = HudProgress();
+                return progress != null ? progress : turnText.rectTransform;
+            }
+            var orb = OpponentPanel(player);
+            var sphere = orb != null ? orb.Find("Sphere") : null;
+            return sphere != null ? (RectTransform)sphere : orb;
+        }
+
+        private RectTransform HudProgress() => turnText.rectTransform.parent.Find("Complete Systems") as RectTransform;
+
+        /// <summary>The HUD stars were drawn: <paramref name="lit"/> of them lit.</summary>
+        private void RememberHudStars(Image[] stars, int lit)
+        {
+            _hudStars = stars;
+            _hudLit = Mathf.Min(lit, stars.Length);
+            foreach (var held in _heldStars)
+                if (held != null) held.color = Tokens.Colors.TextMuted;
+        }
+
+        /// <summary>
+        /// Playback starts: for each star the <paramref name="cues"/> send to a counter, the counter shows one Complete
+        /// System fewer (the newest HUD star goes dark; an opponent's orb counts one less) until the star lands, and the Tax
+        /// pills of the Tax updates show what they were.
+        /// </summary>
+        public void HoldPlayback(IReadOnlyCollection<FeedbackCue> cues)
+        {
+            ReleasePlayback();
+            var flights = cues.Where(c => c.Motion == MotionCueKind.StarFlight && c.Player.HasValue).GroupBy(c => c.Player.Value);
+            foreach (var flight in flights)
+            {
+                if (flight.Key == _viewer) HoldHudStars(flight.Count());
+                else HoldOrb(flight.Key, flight.Count());
+            }
+            foreach (var cue in cues.Where(c => c.Motion == MotionCueKind.TaxUpdate))
+                if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
+                    && entry.Label != null)
+                    entry.Label.text = Crystals.Format(cue.TaxBefore);
+        }
+
+        private void HoldHudStars(int count)
+        {
+            for (var i = Mathf.Max(0, _hudLit - count); i < _hudLit; i++)
+            {
+                if (_hudStars[i] == null) continue;
+                _hudStars[i].color = Tokens.Colors.TextMuted;
+                _heldStars.Enqueue(_hudStars[i]);
+                _litStars.Add(_hudStars[i]);
+            }
+        }
+
+        private void HoldOrb(PlayerId player, int count)
+        {
+            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return;
+            orb.Held = Mathf.Min(count, orb.Drawn);
+            ShowOrbCount(orb, orb.Drawn - orb.Held);
+        }
+
+        private static void ShowOrbCount(OrbCounter orb, int count) => orb.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
+
+        /// <summary>The next held HUD star lights; returns it so the flight can punch it, or null when none is held.</summary>
+        public Image LightNextStar()
+        {
+            if (_heldStars.Count == 0) return null;
+            var star = _heldStars.Dequeue();
+            if (star != null) star.color = Tokens.Colors.Accent;
+            return star;
+        }
+
+        /// <summary>
+        /// A star landed on <paramref name="player"/>'s orb: its count rises by one and its glow lights. Returns the glow so
+        /// the flight can fade it, or null when the orb is not on screen.
+        /// </summary>
+        public Image LightOrb(PlayerId player)
+        {
+            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return null;
+            if (orb.Held > 0)
+            {
+                orb.Held--;
+                ShowOrbCount(orb, orb.Drawn - orb.Held);
+            }
+            if (orb.Glow == null) return null;
+            orb.Glow.enabled = true;
+            orb.Glow.color = CardPalette.WithAlpha(Tokens.Colors.Accent, OrbLitAlpha);
+            return orb.Glow;
+        }
+
+        /// <summary>The Tax pill of a Planet Group shows the Tax <paramref name="cue"/> says it has after the events.</summary>
+        public void ShowTaxNow(FeedbackCue cue)
+        {
+            if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
+                && entry.Label != null)
+                entry.Label.text = Crystals.Format(cue.TaxAfter);
+        }
+
+        /// <summary>Playback ended or was skipped: every held star is lit, every orb shows what it is drawn with and every Tax pill too.</summary>
+        public void ReleasePlayback()
+        {
+            foreach (var star in _litStars)
+                if (star != null) star.color = Tokens.Colors.Accent;
+            _litStars.Clear();
+            _heldStars.Clear();
+            foreach (var orb in _orbCounters.Values)
+            {
+                if (orb.Label != null) ShowOrbCount(orb, orb.Drawn);
+                if (orb.Glow != null) orb.Glow.enabled = false;
+                orb.Held = 0;
+            }
+            foreach (var entry in _taxLabels.Values)
+                if (entry.Label != null) entry.Label.text = entry.Drawn;
+        }
+    }
+}

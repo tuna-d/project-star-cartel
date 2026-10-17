@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
@@ -165,6 +166,35 @@ namespace StarCartel.Tests
             Assert.AreEqual("The cards ran out. Ada and Linus tie!", Describe(new GameEnded(new GameOutcome(new[] { P0, P2 }, GameEnding.DeckExhaustion))));
             Assert.AreEqual("The cards ran out. Ada, Grace and Linus tie!",
                 Describe(new GameEnded(new GameOutcome(new[] { P0, P1, P2 }, GameEnding.DeckExhaustion))));
+        }
+
+        // Payment panel text
+
+        private static PaymentRow RowOf(int? owedBy, params Card[] given)
+        {
+            var events = new System.Collections.Generic.List<GameEvent>();
+            if (owedBy != null)
+            {
+                events.Add(new TaxLevied(P0, C(Universal), new Card[0], StarSystemId.Lyra, owedBy.Value));
+                events.Add(new PaymentRequired(P1, P0, owedBy.Value));
+            }
+            events.Add(new PaymentMade(P1, P0, given));
+            return PaymentBreakdown.Of(events).Single().Rows.Single();
+        }
+
+        [Test]
+        public void ThePaymentPanel_SaysWhatWasOwed_OnlyWhenItIsKnown()
+        {
+            Assert.AreEqual("owes " + Crystals.Format(5), Notifications.PaymentOwes(RowOf(5, C(Money5))));
+            Assert.IsNull(Notifications.PaymentOwes(RowOf(null, C(Money5))));
+        }
+
+        [Test]
+        public void ThePaymentPanelNotes_NameOverpaymentPlanetsAndNothingToPayWith()
+        {
+            StringAssert.Contains("Overpaid by " + Crystals.Format(2), Notifications.PaymentNotes(RowOf(3, C(Money5))));
+            StringAssert.Contains("Paid with a Planet", Notifications.PaymentNotes(RowOf(3, C(Money5), C(Draco))));
+            Assert.AreEqual("Nothing to pay with", Notifications.PaymentNotes(RowOf(3)));
         }
     }
 }

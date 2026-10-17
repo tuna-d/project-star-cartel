@@ -370,6 +370,8 @@ namespace StarCartel.Presentation
             _cards.Clear();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            RememberPlanetGroupsBefore();
+            ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _paymentDropArea = null;
@@ -411,6 +413,8 @@ namespace StarCartel.Presentation
             ForgetOrbDrawers();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
+            _planetGroupsBefore.Clear();
+            ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _openNode = null;
@@ -472,6 +476,7 @@ namespace StarCartel.Presentation
                 var stars = progress.GetComponentsInChildren<Image>();
                 for (var i = 0; i < stars.Length; i++)
                     stars[i].color = i < screen.ViewerCompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
+                RememberHudStars(stars, screen.ViewerCompleteSystems);
             }
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
