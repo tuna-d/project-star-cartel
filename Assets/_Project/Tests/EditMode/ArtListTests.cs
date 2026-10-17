@@ -36,5 +36,16 @@ namespace StarCartel.Tests
                 StringAssert.Contains($"{sprite.texture.width}x{sprite.texture.height}", row, $"{path} has the size the art list gives.");
             }
         }
+
+        [Test]
+        public void SpaceBackgroundAndPlanetRim_AreAtLeastTheirFinalArtSizes()
+        {
+            var space = AssetDatabase.LoadAssetAtPath<Sprite>(PlaceholderArt.SpaceBackground).texture;
+            var rim = AssetDatabase.LoadAssetAtPath<Sprite>(PlaceholderArt.PlanetRim).texture;
+            Assert.GreaterOrEqual(space.width, 2048);
+            Assert.GreaterOrEqual(space.height, 1152);
+            Assert.GreaterOrEqual(rim.width, 2048);
+            Assert.GreaterOrEqual(rim.height, 512);
+        }
     }
 }

@@ -41,6 +41,28 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator NearStars_Twinkle_ButStayStillUnderReduceMotion()
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var stars = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Stars near").GetComponent<CanvasGroup>();
+            renderer.ReduceMotion = false;
+            var dimmest = 1f;
+            for (var waited = 0f; waited < 3.5f; waited += Time.unscaledDeltaTime)
+            {
+                dimmest = Mathf.Min(dimmest, stars.alpha);
+                yield return null;
+            }
+            Assert.Less(dimmest, 0.8f, "The near layer twinkles.");
+            renderer.ReduceMotion = true;
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.AreEqual(1f, stars.alpha, 0.001f, "Reduce Motion stops the twinkle.");
+            var held = stars.alpha;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(held, stars.alpha, 0.001f);
+        }
+
+        [UnityTest]
         public IEnumerator DrawPile_ShowsAPortalWithACardCount()
         {
             yield return Open();

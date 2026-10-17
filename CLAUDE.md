@@ -28,6 +28,7 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 - Testler: Unity → Window → General → Test Runner → EditMode → Run All.
 - Komut satırından: `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Logs/TestResults.xml` (Editor açıkken çalışmaz).
 - Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu): aynı komut `-testPlatform PlayMode` ile.
+- Ekran görüntüsü aracı (görsel PR'lar için; grafik gerekir, `-nographics` yok): `Unity.exe -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter StarCartel.Tests.ScreenshotTool -testResults Logs/TestResults-Screenshots.xml` → `Logs/screenshot-landscape.png`, `Logs/screenshot-portrait.png`.
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
 
 ## Roles: Claude and Codex
