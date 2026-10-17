@@ -370,6 +370,16 @@ namespace StarCartel.Presentation
             }
         }
 
+        /// <summary>
+        /// The screen was drawn again: the cards an open payment panel holds are drawn where they will end up, and stay hidden
+        /// there until they fly in when the panel closes.
+        /// </summary>
+        public void HidePaidCards()
+        {
+            if (_payment.PanelScene == null) return;
+            foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Hide(card.InstanceId);
+        }
+
         /// <summary>Whether the open payment panel plays the demand <paramref name="demand"/> and so stays while it is open.</summary>
         public bool KeepsPaymentFor(int? demand) => _payment.StaysFor(demand);
 
@@ -383,6 +393,8 @@ namespace StarCartel.Presentation
         private void EndPayment()
         {
             _sparks?.Stop();
+            if (_payment.PanelScene != null)
+                foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Reveal(card.InstanceId);
             _payment.End(screenRenderer);
         }
 

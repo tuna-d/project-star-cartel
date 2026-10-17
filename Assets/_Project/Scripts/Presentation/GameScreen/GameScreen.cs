@@ -437,6 +437,7 @@ namespace StarCartel.Presentation
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
             screenRenderer.Render(screen, _autoPlaying);
+            eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);

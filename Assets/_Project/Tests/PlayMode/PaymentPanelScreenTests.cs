@@ -249,6 +249,9 @@ namespace StarCartel.Tests
             var sawTagOfOneRow = false;
             var priorRowFilledWhenGrown = false;
             var grownHadPlayedCard = false;
+            var drawnWhileTag = 0;
+            var shownWhileTag = 0;
+            var sampledTag = false;
             for (var waited = 0f; waited < 90f; waited += Time.unscaledDeltaTime)
             {
                 var panel = playback.PaymentPanel;
@@ -265,6 +268,17 @@ namespace StarCartel.Tests
                         }
                     }
                     if (panel.RowCount == 1 && panel.IsTag) sawTagOfOneRow = true;
+                    if (panel.RowCount == 1 && panel.IsTag && !playback.IsPlaying && !sampledTag)
+                    {
+                        sampledTag = true;
+                        foreach (var given in panel.Scene.Rows[0].Given)
+                        {
+                            var drawn = renderer.FindCard(given.InstanceId);
+                            if (drawn == null) continue;
+                            drawnWhileTag++;
+                            if (!drawn.TryGetComponent<CanvasGroup>(out var shown) || shown.alpha > 0f) shownWhileTag++;
+                        }
+                    }
                 }
                 else if (panels.Any(p => p.RowCount == 2) && !playback.IsPlaying) break;
                 yield return null;
@@ -274,6 +288,8 @@ namespace StarCartel.Tests
             Assert.IsTrue(sawTagOfOneRow, "After the first payer the panel faded down to a tag while the next payer was asked.");
             Assert.IsTrue(priorRowFilledWhenGrown, "The row of the first payer stays filled when the second joins.");
             Assert.IsTrue(grownHadPlayedCard, "The Galactic Gala is shown large in the panel.");
+            Assert.Greater(drawnWhileTag, 0, "The cards the first payer gave are drawn at the receiver.");
+            Assert.AreEqual(0, shownWhileTag, "They stay hidden there while the panel is open, so nothing shows twice.");
             Assert.AreEqual(2, panels.Max(p => p.RowCount));
             Assert.IsNull(playback.PaymentPanel, "The panel closed after the last payer.");
             Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
