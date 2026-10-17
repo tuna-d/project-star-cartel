@@ -61,7 +61,10 @@ namespace StarCartel.Tests
             Assert.IsEmpty(vault.GetComponentsInChildren<CardView>(), "The closed bubble takes no card space.");
             var bubble = vault.GetComponent<VaultBubble>();
             Assert.IsNotNull(bubble);
-            var label = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
+            var label = vault.Find("Vault total").GetComponent<TMP_Text>();
+            Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value overlays the crystal, without a label frame.");
+            Assert.GreaterOrEqual(vault.Find("Vault crystal").GetComponent<Image>().sprite.texture.width, 256,
+                "The crystal remains sharp above the planet rim in both layouts.");
             label.ForceMeshUpdate();
             Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
             Assert.That(label.text, Does.Contain(Crystals.Format(session.Screen.View.VaultValue(session.Screen.Viewer))));
@@ -181,7 +184,7 @@ namespace StarCartel.Tests
 
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             playback.Play(session.Screen, "Space", 0f, FeedbackContext.For(session.Screen, false, AISpeed.Normal), session.PlaybackFinished);
-            var heading = renderer.VaultOf(payer).GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("VAULT"));
+            var heading = renderer.VaultOf(payer).Find("Vault total").GetComponent<TMP_Text>();
             var stats = renderer.VaultOf(creditor).GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("Hand "));
             Assert.That(heading.text, Does.Contain(Crystals.Format(3)), "Payment starts from the payer's old total.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(0)}"), "Receipt starts from the creditor's old total.");
