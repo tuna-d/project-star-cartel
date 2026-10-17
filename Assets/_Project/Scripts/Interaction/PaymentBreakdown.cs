@@ -26,8 +26,8 @@ namespace StarCartel.Interaction
         /// <summary>The event of this payment, which the screen plays when the row fills.</summary>
         public PaymentMade Event { get; }
 
-        /// <summary>What the payer owed.</summary>
-        public int Owed { get; }
+        /// <summary>What the payer owed; null when that is not known (a payment whose demand the screen never saw), so no figure is shown.</summary>
+        public int? Owed { get; }
 
         /// <summary>The cards given, money and Planets, in the order given.</summary>
         public IReadOnlyList<Card> Given { get; }
@@ -42,7 +42,7 @@ namespace StarCartel.Interaction
         /// How much more than owed was given. No change is given, so the receiver keeps it. 0 when the payer gave exactly
         /// or less than owed (everything they could pay with, when less).
         /// </summary>
-        public int Overpaid => Total > Owed ? Total - Owed : 0;
+        public int Overpaid => Owed != null && Total > Owed.Value ? Total - Owed.Value : 0;
 
         /// <summary>The Planets among <see cref="Given"/>, in the order given.</summary>
         public IReadOnlyList<Card> Planets { get; }
@@ -55,7 +55,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether they gave nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.</summary>
         public bool HeldOnlyRoguePlanets { get; }
 
-        internal PaymentRow(PaymentMade payment, int owed)
+        internal PaymentRow(PaymentMade payment, int? owed)
         {
             Payer = payment.Payer;
             Event = payment;
@@ -215,7 +215,7 @@ namespace StarCartel.Interaction
                 if (rows.Count > 0 && (answer.Demand != demand || payment.Creditor != creditor)) Flush();
                 demand = answer.Demand;
                 creditor = payment.Creditor;
-                var owed = answer.Owed ?? demand?.Amount ?? payment.Cards.Sum(c => c.Definition.CashValue);
+                var owed = answer.Owed ?? (demand != null ? demand.Amount : (int?)null);
                 rows.Add(new PaymentRow(payment, owed));
             }
             Flush();
@@ -235,8 +235,8 @@ namespace StarCartel.Interaction
         /// <summary>Seconds more it holds for each payer after the first.</summary>
         public const float HoldPerExtraRow = 0.5f;
 
-        /// <summary>The AI step delay at Normal AI speed, which the hold is scaled against (see <c>Settings.AIStepDelay</c>).</summary>
-        public const float NormalAIStepDelay = 1.2f;
+        /// <summary>The AI step delay at Normal AI speed, which the hold is scaled against; <see cref="Settings"/> is its one source.</summary>
+        private static readonly float NormalAIStepDelay = Settings.StepDelayOf(AISpeed.Normal);
 
         /// <summary>The least share of the hold left however quick the AI speed.</summary>
         private const float LeastScale = 0.25f;

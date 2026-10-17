@@ -76,31 +76,18 @@ namespace StarCartel.Presentation
             var slotsLeft = rowsLeft + PaymentNameWidth;
             var slotsWidth = width - slotsLeft - PaymentTotalWidth - PaymentPadding;
             for (var r = 0; r < rows; r++)
-                ShowPaymentRow(screen, scene.Rows[r], r, view, root, rowsLeft, PaymentPadding + PaymentHeaderHeight + r * (PaymentRowHeight + PaymentRowGap),
+            {
+                var layout = new PaymentRowLayout(rowsLeft, PaymentPadding + PaymentHeaderHeight + r * (PaymentRowHeight + PaymentRowGap),
                     width - rowsLeft - PaymentPadding, slotsLeft - rowsLeft, slotsWidth);
+                ShowPaymentRow(screen, scene.Rows[r], r, view, root, layout);
+            }
             return view;
         }
 
         /// <summary>What is charged, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1", and who receives it.</summary>
         private void ShowPaymentHeader(ScreenModel screen, PaymentScene scene, RectTransform root, float width)
         {
-            string title;
-            switch (scene.Kind)
-            {
-                case PaymentKind.TaxLevy:
-                    title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)} each";
-                    if (scene.DoubleTaxes.Count > 0) title += $"  DOUBLE TAX x{scene.DoubleTaxes.Count}";
-                    break;
-                case PaymentKind.Bounty:
-                    title = $"BOUNTY  {Crystals.Format(scene.Amount)}";
-                    break;
-                case PaymentKind.GalacticGala:
-                    title = $"GALACTIC GALA  {Crystals.Format(scene.Amount)} each";
-                    break;
-                default:
-                    title = "PAYMENT";
-                    break;
-            }
+            var title = Notifications.PaymentTitle(scene);
             var heading = _style.Heading("Title", root, title, Tokens.Type.Label, colour: Tokens.Colors.Accent);
             heading.alignment = TextAlignmentOptions.Left;
             Ui.Place(heading.rectTransform, PaymentPadding, PaymentPadding, width * 0.65f, PaymentHeaderHeight);
@@ -120,9 +107,32 @@ namespace StarCartel.Presentation
             card.localScale = new Vector3(PaymentPlayedScale, PaymentPlayedScale, 1f);
         }
 
-        private void ShowPaymentRow(ScreenModel screen, PaymentRow row, int index, PaymentPanelView view, RectTransform root, float left, float top,
-            float width, float nameWidth, float slotsWidth)
+        /// <summary>Where a payment panel row and its parts lie, in the panel's own units.</summary>
+        private readonly struct PaymentRowLayout
         {
+            public float Left { get; }
+            public float Top { get; }
+            public float Width { get; }
+            public float NameWidth { get; }
+            public float SlotsWidth { get; }
+
+            public PaymentRowLayout(float left, float top, float width, float nameWidth, float slotsWidth)
+            {
+                Left = left;
+                Top = top;
+                Width = width;
+                NameWidth = nameWidth;
+                SlotsWidth = slotsWidth;
+            }
+        }
+
+        private void ShowPaymentRow(ScreenModel screen, PaymentRow row, int index, PaymentPanelView view, RectTransform root, PaymentRowLayout layout)
+        {
+            var left = layout.Left;
+            var top = layout.Top;
+            var width = layout.Width;
+            var nameWidth = layout.NameWidth;
+            var slotsWidth = layout.SlotsWidth;
             var body = Ui.Panel($"Row {index}", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.45f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
 
@@ -138,9 +148,12 @@ namespace StarCartel.Presentation
             name.fontStyle = FontStyles.UpperCase;
             name.alignment = TextAlignmentOptions.Left;
             Ui.Place(name.rectTransform, textLeft, PaymentRowHeight / 2f - 30f, nameWidth - textLeft, 28f);
-            var owes = _style.Body("Owes", body.transform, $"owes {Crystals.Format(row.Owed)}", Tokens.Type.Caption, TextAlignmentOptions.Left,
-                Tokens.Colors.TextMuted);
-            Ui.Place(owes.rectTransform, textLeft, PaymentRowHeight / 2f + 2f, nameWidth - textLeft, 26f);
+            var owesText = Notifications.PaymentOwes(row);
+            if (owesText != null)
+            {
+                var owes = _style.Body("Owes", body.transform, owesText, Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
+                Ui.Place(owes.rectTransform, textLeft, PaymentRowHeight / 2f + 2f, nameWidth - textLeft, 26f);
+            }
 
             var cardWidth = CardWidth * view.CardScaleInPanel;
             var step = row.Given.Count > 1 ? Mathf.Min(cardWidth + PaymentCardGap, (slotsWidth - cardWidth) / (row.Given.Count - 1)) : 0f;
@@ -173,8 +186,9 @@ namespace StarCartel.Presentation
         public GameObject MarkChargedGroup(PaymentScene scene)
         {
             if (scene.ChargedSystem == null) return null;
-            var area = GroupAreaOf(scene.Creditor, scene.ChargedSystem.Value);
-            if (area == null || area == TableOf(scene.Creditor) || area == OpponentPanel(scene.Creditor)) return null;
+            // The Tax Levy names the Star System, not which of the creditor's groups of it; the first is the one marked.
+            var area = PlanetGroupOf(scene.Creditor, scene.ChargedSystem.Value, 0);
+            if (area == null || area == TableOf(scene.Creditor)) return null;
             var marker = Ui.Panel("Charged", area, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), roundedSprite);
             Ui.Stretch(marker.rectTransform, -4f, -4f, -4f, -4f);
             var outline = marker.gameObject.AddComponent<Outline>();
@@ -200,8 +214,8 @@ namespace StarCartel.Presentation
         public RectTransform GroupAreaHolding(PlayerId owner, Card card)
         {
             var groups = _screen?.View != null && _screen.View.Tables.TryGetValue(owner, out var tables) ? tables : null;
-            var group = groups?.FirstOrDefault(g => g.Cards.Any(c => c.InstanceId == card.InstanceId));
-            return group == null ? TableOf(owner) : GroupAreaOf(owner, group.System);
+            var index = groups == null ? -1 : groups.ToList().FindIndex(g => g.Cards.Any(c => c.InstanceId == card.InstanceId));
+            return index < 0 ? PlanetGroupOf(owner, null, 0) : PlanetGroupOf(owner, groups[index].System, TableGroup.IndexInSystem(groups, index));
         }
     }
 
@@ -313,13 +327,8 @@ namespace StarCartel.Presentation
         public void ShowNotes(int row)
         {
             var paid = _scene.Rows[row];
-            var lines = new List<string>();
-            if (paid.GaveNothing)
-                lines.Add(paid.HeldOnlyRoguePlanets ? "Only Rogue Planets, which can't pay" : "Nothing to pay with");
-            if (paid.Overpaid > 0) lines.Add($"Overpaid by {Crystals.Format(paid.Overpaid)}, no change");
-            if (paid.PaidWithPlanets) lines.Add(paid.Planets.Count == 1 ? "Paid with a Planet" : $"Paid with {paid.Planets.Count} Planets");
             _totals[row].text = Crystals.Format(paid.Total);
-            _notes[row].text = string.Join("\n", lines);
+            _notes[row].text = Notifications.PaymentNotes(paid);
         }
 
         /// <summary>Takes the panel and its mark away at once.</summary>

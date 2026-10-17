@@ -308,6 +308,7 @@ namespace StarCartel.Tests
             var scene = Scenes(new PaymentMade(P1, P0, new[] { C(Money5) })).Single();
 
             Assert.IsNull(scene.PlayedCard);
+            Assert.IsNull(scene.Rows.Single().Owed, "What was owed is not known, so no figure is stated.");
             Assert.AreEqual(5, scene.Rows.Single().Total);
             Assert.AreEqual(0, scene.Rows.Single().Overpaid);
         }

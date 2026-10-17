@@ -7,6 +7,37 @@ namespace StarCartel.Interaction
     /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
+        /// <summary>What a payment panel row says its payer owed, such as "owes 5"; null when that is not known.</summary>
+        public static string PaymentOwes(PaymentRow row) => row.Owed == null ? null : $"owes {Crystals.Format(row.Owed.Value)}";
+
+        /// <summary>The notes under a payment panel row, one per line: nothing to pay with, overpaid (no change is given), paid with Planets.</summary>
+        public static string PaymentNotes(PaymentRow row)
+        {
+            var lines = new List<string>();
+            if (row.GaveNothing)
+                lines.Add(row.HeldOnlyRoguePlanets ? "Only Rogue Planets, which can't pay" : "Nothing to pay with");
+            if (row.Overpaid > 0) lines.Add($"Overpaid by {Crystals.Format(row.Overpaid)}, no change");
+            if (row.PaidWithPlanets) lines.Add(row.Planets.Count == 1 ? "Paid with a Planet" : $"Paid with {row.Planets.Count} Planets");
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>The header of a payment panel, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
+        public static string PaymentTitle(PaymentScene scene)
+        {
+            switch (scene.Kind)
+            {
+                case PaymentKind.TaxLevy:
+                    var title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)} each";
+                    return scene.DoubleTaxes.Count > 0 ? title + $"  DOUBLE TAX x{scene.DoubleTaxes.Count}" : title;
+                case PaymentKind.Bounty:
+                    return $"BOUNTY  {Crystals.Format(scene.Amount)}";
+                case PaymentKind.GalacticGala:
+                    return $"GALACTIC GALA  {Crystals.Format(scene.Amount)} each";
+                default:
+                    return "PAYMENT";
+            }
+        }
+
         /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
         public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names)
         {
