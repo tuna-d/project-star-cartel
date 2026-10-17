@@ -8,6 +8,17 @@ Sprite, Single, no mip maps). The Sprite reference stays valid because the file 
 change is needed. Both the Orbit Rail nodes and the Player Orbs use these same images. Rebuild the game scene
 (Star Cartel → Build Game Scene) only after adding a new placeholder, never to pick up a replaced image.
 
+## Regenerating placeholders
+
+Star Cartel → Regenerate Placeholders rewrites the placeholder images with the current generator, so an improved
+placeholder reaches an existing checkout. It never touches final art: the generator records a SHA-256 hash of every
+file it writes in `Assets/_Project/Editor/placeholder-manifest.txt` (one `<hash> <path>` line per file). Regenerating
+rewrites a file only if it is missing or its hash still matches the manifest (still our placeholder). A file with a
+different hash, or an existing file without a manifest entry, counts as final art and is skipped. The bytes are
+overwritten in place, so the file keeps its `.meta` (GUID and import settings) and the sprite references in the game
+scene stay valid. Replacing a placeholder with final art needs no extra step: overwrite the PNG, and regenerating leaves
+it alone. `move-log-signal.png` is not generated, so it is not in the manifest. Commit the manifest after regenerating.
+
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
 
