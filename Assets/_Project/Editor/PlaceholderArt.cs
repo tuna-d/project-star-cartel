@@ -172,7 +172,8 @@ namespace StarCartel.EditorTools
             // The lit limb: brightest at the middle of the curve, then a wide soft glow above it.
             var lit = 0.55f + 0.45f * (1f - d * d);
             var band = Mathf.Exp(-Mathf.Abs(above) * 70f) * lit;
-            var halo = Mathf.Exp(-Mathf.Max(0f, above) * 22f) * 0.55f * lit;
+            // The halo reaches the top of the image, so it fades to nothing there: a cut edge shows as a box in the sky.
+            var halo = Mathf.Exp(-Mathf.Max(0f, above) * 22f) * 0.55f * lit * Mathf.SmoothStep(0f, 1f, (1f - v) / 0.15f);
             var limb = new Color(0.82f, 0.95f, 1f);
             var colour = above <= 0f ? body : new Color(0.25f, 0.55f, 1f);
             colour = Color.Lerp(colour, limb, Mathf.Clamp01(band * 1.2f));
