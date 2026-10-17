@@ -53,5 +53,11 @@ namespace StarCartel.Tests
             Assert.AreEqual(expected, choice.Layout);
             Assert.AreEqual(OrientationLock.None, choice.Lock);
         }
+
+        [TestCase(600f, 1200f, ScreenLayout.Portrait)]
+        [TestCase(1920f, 1080f, ScreenLayout.Landscape)]
+        [TestCase(800f, 800f, ScreenLayout.Landscape)]
+        public void ForShape_IsPortraitOnlyWhileTallerThanWide(float width, float height, ScreenLayout expected) =>
+            Assert.AreEqual(expected, LayoutRule.ForShape(width, height));
     }
 }
