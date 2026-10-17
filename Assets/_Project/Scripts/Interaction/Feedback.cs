@@ -91,7 +91,7 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// One thing the screen is to play for a moment: a sound (<see cref="Sound"/>) or a motion (<see cref="Motion"/>), with
-    /// its <see cref="Strength"/> and what it is aimed at. Orbit transfers carry only the public group named by their visible event. Presentation
+    /// its <see cref="Strength"/> and what it is aimed at. A cue reveals nothing hidden: the only cards it carries are the public Planets and Planet Groups that a visible event moves between Tables (System Invasion, Planet Swap, Spy Satellite; see ADR-0006). Presentation
     /// performs cues and decides nothing about them.
     /// </summary>
     public sealed class FeedbackCue

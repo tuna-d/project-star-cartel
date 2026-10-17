@@ -133,7 +133,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
             r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
-            r.FindProperty("opponentsArea").objectReferenceValue = opponents;
+            r.FindProperty("orbsArea").objectReferenceValue = opponents;
             r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;

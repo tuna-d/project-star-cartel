@@ -108,7 +108,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(opponentsArea);
+            Ui.Clear(orbsArea);
             Ui.Clear(orbDrawersArea);
             ForgetOrbDrawers();
             _playerOrbs.Clear();
@@ -120,10 +120,10 @@ namespace StarCartel.Presentation
             var opponents = screen.Opponents;
             if (opponents.Count == 0) return;
 
-            var areaWidth = opponentsArea.rect.width;
+            var areaWidth = orbsArea.rect.width;
             var width = Mathf.Min(OrbMaxWidth, (areaWidth - OrbGap * (opponents.Count - 1)) / opponents.Count);
             var left = (areaWidth - opponents.Count * width - (opponents.Count - 1) * OrbGap) / 2f;
-            var height = opponentsArea.rect.height;
+            var height = orbsArea.rect.height;
             for (var i = 0; i < opponents.Count; i++)
                 ShowOrb(screen, view, opponents[i], i, left + i * (width + OrbGap), width, height);
             ShowOrbDrawers(screen, animate: false);
@@ -132,7 +132,7 @@ namespace StarCartel.Presentation
         private void ShowOrb(ScreenModel screen, PlayerView view, OpponentTable table, int seat, float x, float width, float height)
         {
             var player = table.Player;
-            var body = Ui.Panel(screen.NameOf(player), opponentsArea, Color.clear);
+            var body = Ui.Panel(screen.NameOf(player), orbsArea, Color.clear);
             Ui.Place(body.rectTransform, x, 0f, width, height);
             _playerOrbs[player] = body.rectTransform;
             var holdsTargets = HoldsTargets(screen, table);
@@ -384,12 +384,12 @@ namespace StarCartel.Presentation
             var vaultTop = headerHeight + DrawerTableHeight + 8f;
             var height = vaultTop + 24f + MiniCardHeight + 16f;
 
-            var rowLeft = TopLeftIn(orbDrawersArea, opponentsArea);
-            var width = OneOrbAtATime ? opponentsArea.rect.width
+            var rowLeft = TopLeftIn(orbDrawersArea, orbsArea);
+            var width = OneOrbAtATime ? orbsArea.rect.width
                 : Mathf.Min(Mathf.Max(orb.rect.width, DrawerMinWidth), orbDrawersArea.rect.width);
             var x = OneOrbAtATime ? rowLeft.x
                 : Mathf.Clamp(TopLeftIn(orbDrawersArea, orb).x + (orb.rect.width - width) / 2f, 0f, orbDrawersArea.rect.width - width);
-            var y = rowLeft.y + opponentsArea.rect.height + 4f;
+            var y = rowLeft.y + orbsArea.rect.height + 4f;
 
             var drawer = _style.Panel($"{screen.NameOf(player)} drawer", orbDrawersArea, catchesClicks: true);
             Glow(drawer.gameObject);

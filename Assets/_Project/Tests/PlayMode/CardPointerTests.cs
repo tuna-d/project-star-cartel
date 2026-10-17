@@ -245,6 +245,31 @@ namespace StarCartel.Tests
             Assert.Greater(source.GetComponent<CanvasGroup>().alpha, 0f, "The original drawing is restored.");
         }
         [UnityTest]
+        public IEnumerator HowToPlayLink_OfALiftedCard_StillWorks_AndClosesTheZoom()
+        {
+            yield return Ready();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            renderer.HandSways = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var card = renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardPointer>().First();
+            CardDefinition chosen = null;
+            _zoom.HowItWorksChosen += (definition, _) => chosen = definition;
+            var right = PointerData(UIPointerType.MouseOrPen);
+            right.button = PointerEventData.InputButton.Right;
+            card.OnPointerClick(right);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsTrue(_zoom.IsOpen);
+            var link = _zoom.GetComponentsInChildren<Button>(true).First(b => b.name == "How it works");
+            Assert.IsTrue(link.gameObject.activeInHierarchy);
+            link.onClick.Invoke();
+            Assert.IsFalse(_zoom.IsOpen);
+            Assert.AreSame(card.GetComponent<CardView>().Definition, chosen);
+        }
+
+        [UnityTest]
         public IEnumerator LongMousePress_DoesNotEnlarge_AndStillClicks()
         {
             yield return Ready();

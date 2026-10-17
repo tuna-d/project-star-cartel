@@ -16,7 +16,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// Cards drawn overlapping (the winner screen's Complete Systems, the Vault, the discard pile, the Table) show their name
-    /// plate at the top, where it is not covered; a small card of an opponent's panel is drawn by the same card rules.
+    /// plate at the top, where it is not covered; a small card of a Player Orb is drawn by the same card rules.
     /// </summary>
     public class FannedCardsScreenTests : PlayModeInputFixture
     {

@@ -87,7 +87,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows(option), $"The {definitionId} menu offers \"{option}\".");
         }
 
-        /// <summary>The small card of <paramref name="definitionId"/> in an opponent's panel.</summary>
+        /// <summary>The small card of <paramref name="definitionId"/> in a Player Orb.</summary>
         private static RectTransform SmallCard(string definitionId) =>
             (RectTransform)Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(p => p.isActiveAndEnabled && p.GetComponent<CardView>() == null && p.name.StartsWith(definitionId + "#")).transform;
