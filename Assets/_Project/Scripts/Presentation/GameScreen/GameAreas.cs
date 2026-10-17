@@ -44,7 +44,12 @@ namespace StarCartel.Presentation
             if (portrait)
             {
                 // The sky and Orbit Rail remain above the portal / Vault / moon row.
-                Top(table, 16f, 394f, 16f, 260f);
+                // The band between the Player Orbs and the portal row; the rail centres itself in it.
+                table.anchorMin = Vector2.zero;
+                table.anchorMax = Vector2.one;
+                table.pivot = new Vector2(0.5f, 0.5f);
+                table.offsetMin = new Vector2(16f, 570f);
+                table.offsetMax = new Vector2(-16f, -380f);
                 Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, 456f), new Vector2(104f, 104f));
                 Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, 564f), new Vector2(128f, 28f));
                 Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, 456f), new Vector2(104f, 104f));

@@ -152,7 +152,7 @@ namespace StarCartel.Tests
 
             yield return Click(ScreenCentre(renderer.RailNodes[0]));
             Assert.IsNotNull(renderer.RailPopover);
-            var elsewhere = ScreenCentre((RectTransform)renderer.TurnText.parent);
+            var elsewhere = ScreenCentre(renderer.TurnText);
             yield return Click(elsewhere);
             Assert.IsNull(renderer.RailPopover, "Touching elsewhere closes it.");
         }
