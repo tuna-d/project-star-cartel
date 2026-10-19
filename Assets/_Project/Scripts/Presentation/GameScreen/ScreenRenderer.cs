@@ -849,7 +849,7 @@ namespace StarCartel.Presentation
             var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
                 TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
-            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Heading, vaultTotal);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,

@@ -132,7 +132,7 @@ namespace StarCartel.Tests
         {
             yield return Open();
             var drawn = _renderer.DrawnVaultTotal(Viewer);
-            var label = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).First(t => t.text.StartsWith("VAULT"));
+            var label = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).First(t => t.name == "Vault total");
             var cue = Motion(MotionCueKind.Count, CueTarget.Vault, Viewer, 4);
 
             _effects.Begin(new[] { cue });
