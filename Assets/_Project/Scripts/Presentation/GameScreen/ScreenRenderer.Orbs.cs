@@ -23,11 +23,15 @@ namespace StarCartel.Presentation
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
         private const float SphereSize = 96f;
-        private const float OrbNameTop = SphereSize + 2f;
-        private const float OrbStatsTop = OrbNameTop + 20f;
+        private const float OrbNameTop = SphereSize;
+        private const float OrbNameHeight = 18f;
+        private const float OrbStatsTop = OrbNameTop + OrbNameHeight;
         private const float OrbMiniTop = OrbStatsTop + 18f;
         private static float OrbMiniWidth => OrbitNode.SizeOf(OrbitNodeSize.Small).x;
         private const float OrbMiniGap = 6f;
+        // Tilted rings, glow outlines and stars extend beyond the shared node's nominal top edge.
+        private const float OrbMiniTopPadding = 10f;
+        private const float OrbMiniBottomPadding = 2f;
         private static float OrbMiniHeight => OrbitNode.SizeOf(OrbitNodeSize.Small).y;
         private const float NextWidth = 52f;
 
@@ -154,7 +158,6 @@ namespace StarCartel.Presentation
             var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
             sphere.sprite = Or(playerOrbSprite, roundedSprite);
             Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
-            sphere.material = Resources.Load<Material>("PlayerOrbSurface");
             var initial = Ui.Text("Initial", sphere.transform, headingFont, 36f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
             // Orbitron's line metrics exceed its font size. Leave room for the glyph, not just the nominal point size.
@@ -213,7 +216,8 @@ namespace StarCartel.Presentation
             name.enableAutoSizing = true;
             name.fontSizeMin = 12f;
             name.fontSizeMax = Tokens.Type.Label;
-            Ui.Place(name.rectTransform, 0f, OrbNameTop, width, 20f);
+            name.overflowMode = TextOverflowModes.Overflow;
+            Ui.Place(name.rectTransform, 0f, OrbNameTop, width, OrbNameHeight);
 
             string Stats(int vault) => $"Hand {table.HandSize}  Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Stats", orb, Stats(table.VaultTotal), Tokens.Type.Caption, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
@@ -233,7 +237,7 @@ namespace StarCartel.Presentation
             var count = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (count == 0) return;
             var contentWidth = count * OrbMiniWidth + (count - 1) * OrbMiniGap;
-            var viewportHeight = Mathf.Min(OrbMiniHeight, height - OrbMiniTop);
+            var viewportHeight = Mathf.Min(OrbMiniHeight + OrbMiniTopPadding + OrbMiniBottomPadding, height - OrbMiniTop);
             var content = HorizontalScroll(orb, "Orbits", 0f, OrbMiniTop, width, viewportHeight, contentWidth);
             var start = (content.rect.width - contentWidth) / 2f;
             var groups = table.Groups.Select(t => t.Group).ToList();
@@ -249,8 +253,8 @@ namespace StarCartel.Presentation
             var previous = Ui.Text("Previous systems", orb, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "<");
             var next = Ui.Text("More systems", orb, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, ">");
             previous.overflowMode = next.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(previous.rectTransform, 0f, OrbMiniTop + 4f, 16f, 32f);
-            Ui.Place(next.rectTransform, width - 16f, OrbMiniTop + 4f, 16f, 32f);
+            Ui.Place(previous.rectTransform, 0f, OrbMiniTop + OrbMiniTopPadding + 4f, 16f, 32f);
+            Ui.Place(next.rectTransform, width - 16f, OrbMiniTop + OrbMiniTopPadding + 4f, 16f, 32f);
             var scroll = content.GetComponentInParent<ScrollRect>();
             void UpdateHints(Vector2 position)
             {
@@ -270,7 +274,7 @@ namespace StarCartel.Presentation
             var label = system.Name + (entry.Number != null ? $" #{entry.Number}" : "");
             var data = OrbitNodeData.ForGroup(label, CardPalette.SystemColour(group.System), entry.SystemSize,
                 entry.PlanetCount, group.IsComplete, group.SpaceStation != null || group.OrbitalColony != null, Crystals.Format(entry.Tax));
-            var root = OrbitNode.Build(parent, NodeStyle, data, OrbitNodeSize.Small, x, 0f);
+            var root = OrbitNode.Build(parent, NodeStyle, data, OrbitNodeSize.Small, x, OrbMiniTopPadding);
             // The shared Small label has tight line metrics; keep its full name visible in the orb's scroll viewport.
             root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
             root.name = system.Name;
@@ -283,7 +287,7 @@ namespace StarCartel.Presentation
         private void ShowUnassignedOrbit(PlayerId owner, int count, Transform parent, float x)
         {
             var root = OrbitNode.Build(parent, NodeStyle, OrbitNodeData.ForUnassigned(Tokens.Colors.TextMuted, count),
-                OrbitNodeSize.Small, x, 0f);
+                OrbitNodeSize.Small, x, OrbMiniTopPadding);
             root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
             root.name = "Unassigned";
             RememberPlanetGroup(owner, null, 0, root);

@@ -256,6 +256,45 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SmallCompleteNodeDecorationFitsInsideItsScrollViewport([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            Canvas.ForceUpdateCanvases();
+            var node = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
+            var viewport = node.GetComponentInParent<ScrollRect>().viewport;
+            Assert.IsNotNull(node.Find("Star"));
+            Assert.IsNotNull(node.Find("Orbit area/Glow"));
+            var visibleParts = 0;
+            foreach (var graphic in node.GetComponentsInChildren<Graphic>().Where(g => g.enabled && g.color.a > 0f))
+            {
+                var mesh = graphic.canvasRenderer.GetMesh();
+                if (mesh == null || mesh.vertexCount == 0) continue;
+                visibleParts++;
+                foreach (var vertex in mesh.vertices)
+                {
+                    var point = viewport.InverseTransformPoint(graphic.transform.TransformPoint(vertex));
+                    Assert.LessOrEqual(point.y, viewport.rect.yMax + 0.1f, $"{graphic.name} must not be clipped above the small node.");
+                    Assert.GreaterOrEqual(point.y, viewport.rect.yMin - 0.1f, $"{graphic.name} must not be clipped below the small node.");
+                }
+            }
+            Assert.Greater(visibleParts, 4, "Check the rendered orbit, glow, star, Planets and labels, including outline vertices.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheOrbShowsItsReplaceableSpriteWithTheStandardUiMaterial()
+        {
+            yield return Open(2);
+            var sphere = _renderer.SphereOf(P1).GetComponent<Image>();
+            Assert.IsNotNull(sphere.sprite);
+            Assert.AreSame(Graphic.defaultGraphicMaterial, sphere.material,
+                "Replacing the PNG must show its own shading and silhouette without a runtime relighting/cropping shader.");
+        }
+
+        [UnityTest]
         public IEnumerator OpeningAnOrb_ShowsTheirTableCardByCard_AndTheirVault_AndClosingHidesThem()
         {
             yield return Open();
