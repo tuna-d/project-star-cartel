@@ -73,10 +73,10 @@ namespace StarCartel.EditorTools
             EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
-            Ensure(run, Portal, 256, (x, y) => GlowRing(x, y, new Color(0.48f, 0.42f, 1f)));
+            Ensure(run, Portal, 512, PortalBody);
             Ensure(run, Moon, 256, MoonBody);
-            Ensure(run, WarpRing, 256, (x, y) => GlowRing(x, y, new Color(0.18f, 0.9f, 0.77f)));
-            Ensure(run, VaultCrystal, 128, CrystalBody);
+            Ensure(run, WarpRing, 512, WarpBody);
+            Ensure(run, VaultCrystal, 512, CrystalBody);
             Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
@@ -88,7 +88,7 @@ namespace StarCartel.EditorTools
 
         private static void Ensure(PlaceholderRun run, string path, int size, Func<float, float, Color> pixel)
         {
-            Write(run, path, () =>
+            var written = Write(run, path, () =>
             {
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 try
@@ -107,7 +107,24 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
+            if (written && (path == VaultCrystal || path == Portal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
+        }
+
+        /// <summary>Older placeholders are single-entry sprite sheets. Resize their slice without changing the scene's sprite ID.</summary>
+        private static void ResizeGeneratedControlSprite(string path, int size)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer == null || importer.spriteImportMode != SpriteImportMode.Multiple) return;
+            using var serialized = new SerializedObject(importer);
+            var sprites = serialized.FindProperty("m_SpriteSheet.m_Sprites");
+            if (sprites.arraySize != 1) return;
+            var rect = sprites.GetArrayElementAtIndex(0).FindPropertyRelative("m_Rect");
+            var fullImage = new Rect(0f, 0f, size, size);
+            if (rect.rectValue == fullImage) return;
+            rect.rectValue = fullImage;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            importer.SaveAndReimport();
         }
 
         /// <summary>Writes a placeholder of any size; the function gets u and v in 0..1 (v up) at each pixel centre.</summary>
@@ -130,9 +147,11 @@ namespace StarCartel.EditorTools
             Import(path, wrap);
         }
 
-        private static void Write(PlaceholderRun run, string path, Func<byte[]> encode)
+        private static bool Write(PlaceholderRun run, string path, Func<byte[]> encode)
         {
-            if (run.WriteIfDue(path, encode)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            if (!run.WriteIfDue(path, encode)) return false;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return true;
         }
 
         private static void Import(string path, TextureWrapMode wrap)
@@ -270,12 +289,58 @@ namespace StarCartel.EditorTools
             return pixels;
         }
 
-        /// <summary>A coloured ring with a soft glow around it, for the portal and the warp ring.</summary>
-        private static Color GlowRing(float x, float y, Color colour)
+        /// <summary>A teal and violet conic annulus around a dark portal, with a soft glow beyond its edge.</summary>
+        private static Color PortalBody(float x, float y)
         {
-            var offset = Mathf.Abs(Mathf.Sqrt(x * x + y * y) - 0.82f);
-            colour.a = Mathf.Max(Mathf.Clamp01(1f - offset / 0.055f), Mathf.Clamp01(1f - offset / 0.18f) * 0.35f);
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Repeat(Mathf.Atan2(x, y) / (Mathf.PI * 2f), 1f);
+            var teal = new Color(0.184f, 0.902f, 0.769f);
+            var violet = new Color(0.54f, 0.29f, 1f);
+            var violetAmount = Mathf.Clamp01(1f - Mathf.Abs(angle - 0.40f) / 0.22f);
+            var colour = Color.Lerp(teal, violet, violetAmount);
+            var strength = Mathf.Max(Mathf.Clamp01(Mathf.Sin(angle * Mathf.PI * 3.6f)) * 0.85f + 0.15f, violetAmount * 0.95f);
+            var band = Mathf.Clamp01(Mathf.Min(Edge(radius - 0.53f), Edge(0.82f - radius)));
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.72f) * 18f) * 0.3f;
+            colour.a = Mathf.Max(band, glow) * strength;
+            if (radius < 0.53f)
+            {
+                var centre = Color.Lerp(new Color(0.003f, 0.008f, 0.02f), new Color(0.025f, 0.07f, 0.16f), radius / 0.53f);
+                centre.a = 0.96f;
+                colour = Color.Lerp(colour, centre, Mathf.Clamp01(Edge(0.53f - radius)));
+            }
             return colour;
+        }
+
+        /// <summary>The warp's thin inner ring, two partial outer arcs, twin arrows and a bright spark.</summary>
+        private static Color WarpBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Repeat(Mathf.Atan2(y, x), Mathf.PI * 2f);
+            var inner = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 190f);
+            var arc = (angle > 0.03f && angle < 1.44f) || (angle > 3.17f && angle < 4.58f);
+            var outer = arc ? Mathf.Exp(-Mathf.Abs(radius - 0.88f) * 190f) : 0f;
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 30f) * 0.22f;
+            var point = new Vector2(x, y);
+            var arrow = 0f;
+            for (var i = 0; i < 2; i++)
+            {
+                var left = -0.13f + i * 0.16f;
+                var tip = new Vector2(left + 0.08f, 0.38f);
+                var distance = Mathf.Min(SegmentDistance(point, new Vector2(left, 0.47f), tip),
+                    SegmentDistance(point, tip, new Vector2(left, 0.29f)));
+                arrow = Mathf.Max(arrow, Mathf.Clamp01(Edge(0.012f - distance)));
+            }
+            var sparkDistance = Vector2.Distance(point, new Vector2(0.69f, 0.54f));
+            var spark = Mathf.Exp(-sparkDistance * 62f);
+            var colour = Color.Lerp(new Color(0.184f, 0.902f, 0.769f), new Color(0.82f, 1f, 0.94f), spark);
+            colour.a = Mathf.Max(Mathf.Max(inner, outer), Mathf.Max(glow, Mathf.Max(arrow, spark)));
+            return colour;
+        }
+
+        private static float SegmentDistance(Vector2 point, Vector2 from, Vector2 to)
+        {
+            var line = to - from;
+            return Vector2.Distance(point, from + line * Mathf.Clamp01(Vector2.Dot(point - from, line) / line.sqrMagnitude));
         }
 
         /// <summary>A dim grey-blue moon with soft craters.</summary>
@@ -287,12 +352,31 @@ namespace StarCartel.EditorTools
             return colour;
         }
 
-        /// <summary>A dark glass bubble whose rim brightens toward white, leaving the middle clear for the Vault value.</summary>
+        /// <summary>The mockup's teal cut crystal inside a thin glowing glass bubble; the value overlays its middle.</summary>
         private static Color CrystalBody(float x, float y)
         {
             var radius = Mathf.Sqrt(x * x + y * y);
-            var colour = Color.Lerp(new Color(0.08f, 0.13f, 0.20f), Color.white, Mathf.Clamp01((radius - 0.8f) * 10f) * 0.85f);
-            colour.a = Mathf.Clamp01(Disc(x, y, 1f));
+            var teal = new Color(0.184f, 0.902f, 0.769f);
+            var rim = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 160f);
+            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 20f);
+            var colour = Color.Lerp(new Color(0.035f, 0.065f, 0.14f), new Color(0.08f, 0.13f, 0.25f), (y + 1f) * 0.5f);
+            colour = Color.Lerp(colour, teal, rim * 0.9f);
+            colour.a = Mathf.Max(Mathf.Clamp01(Disc(x, y, 0.82f)) * 0.96f, glow * 0.4f);
+
+            // Four triangular facets meet at the shoulder of the side-view cut gem.
+            const float shoulder = 0.14f;
+            var halfWidth = y >= shoulder ? (0.55f - y) * 0.55f / 0.41f : (y + 0.55f) * 0.55f / 0.69f;
+            var gem = Mathf.Clamp01(Edge(Mathf.Min(halfWidth - Mathf.Abs(x), Mathf.Min(0.55f - y, y + 0.55f))));
+            if (gem > 0f)
+            {
+                var facet = y >= shoulder
+                    ? (x < 0f ? new Color(0.72f, 1f, 0.91f) : teal)
+                    : (x < 0f ? new Color(0.08f, 0.65f, 0.53f) : new Color(0.02f, 0.32f, 0.29f));
+                var ridge = Mathf.Max(Mathf.Exp(-Mathf.Abs(x) * 190f), Mathf.Exp(-Mathf.Abs(y - shoulder) * 190f));
+                facet = Color.Lerp(facet, new Color(0.7f, 1f, 0.92f), ridge * 0.55f);
+                colour = Color.Lerp(colour, facet, gem);
+                colour.a = Mathf.Max(colour.a, gem);
+            }
             return colour;
         }
 

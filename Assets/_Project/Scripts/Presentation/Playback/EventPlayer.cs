@@ -100,6 +100,11 @@ namespace StarCartel.Presentation
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _finished = null;
+            foreach (var id in _hidden.Keys.ToList()) Reveal(id);
+            if (flightLayer != null) Ui.Clear(flightLayer);
+            if (moveLog != null) moveLog.ShowHint(null);
+            if (screenRenderer != null && screenRenderer.TurnText != null)
+                screenRenderer.TurnText.localScale = Vector3.one;
         }
 
         /// <summary>Plays <paramref name="screen"/>'s events, then calls <paramref name="finished"/>.</summary>
@@ -402,14 +407,14 @@ namespace StarCartel.Presentation
             _payment.End(screenRenderer);
         }
 
-        /// <summary>Cards flying from the draw pile into <paramref name="player"/>'s hand; card backs when the viewer may not see them.</summary>
+        /// <summary>Visible cards fly into the hand; hidden draws send light into the opponent's Player Orb.</summary>
         private Sequence DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
         {
             var from = screenRenderer.DrawPile;
             var to = screenRenderer.HandOf(player);
             var sequence = Sequence.Create();
             for (var i = 0; i < count; i++)
-                sequence.Insert(i * Stagger, cards != null ? Fly(cards[i], from, to) : FlyBack(from, to));
+                sequence.Insert(i * Stagger, cards != null ? Fly(cards[i], from, to) : HiddenDraw(from, player));
             return sequence;
         }
 
@@ -444,10 +449,48 @@ namespace StarCartel.Presentation
         private Sequence FlyCard(Card card, RectTransform from, Landing landing, Action landed, float? fromScale = null, bool trail = false) =>
             Flight(screenRenderer.CreateGhost(card, flightLayer), from, landing, landed, fromScale: fromScale, trail: trail);
 
-        private Sequence FlyBack(RectTransform from, RectTransform to)
+        private Sequence HiddenDraw(RectTransform from, PlayerId player)
         {
-            var back = screenRenderer.CreateCardBack(flightLayer);
-            return Flight(back, from, Landing.Away(Centre(to)), null);
+            var sphere = screenRenderer.SphereOf(player);
+            var destination = Centre(sphere != null ? sphere : screenRenderer.HandOf(player));
+            var start = Centre(from);
+            var light = Ui.Panel("Hidden draw trail", flightLayer, Tokens.Colors.Accent);
+            light.sprite = screenRenderer.PaymentSpark;
+            var rect = light.rectTransform;
+            rect.sizeDelta = new Vector2(18f, 18f);
+            rect.position = start;
+            var group = light.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            var reduced = _feedback.ReduceMotion;
+            GameObject tail = null;
+            if (!reduced)
+            {
+                var direction = destination - start;
+                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+                var streak = Ui.Panel("Tail", rect, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f));
+                streak.sprite = screenRenderer.PaymentSpark;
+                streak.rectTransform.sizeDelta = new Vector2(64f, 14f);
+                streak.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
+                tail = streak.gameObject;
+            }
+            var sequence = Sequence.Create()
+                .ChainCallback(() => light.gameObject.SetActive(true))
+                .Chain(Tween.Position(rect, start, destination, reduced ? 0.18f : 0.24f, Ease.OutCubic));
+            if (!reduced)
+            {
+                sequence.ChainCallback(() =>
+                {
+                    tail.SetActive(false);
+                    rect.name = "Orb arrival flash";
+                    rect.localRotation = Quaternion.identity;
+                    rect.sizeDelta = new Vector2(38f, 38f);
+                })
+                .Chain(Tween.Alpha(group, 1f, 0f, 0.12f, Ease.OutQuad))
+                .Group(Tween.Scale(rect, Vector3.one, Vector3.one * 1.6f, 0.12f, Ease.OutQuad));
+            }
+            sequence.ChainCallback(() => Destroy(light.gameObject));
+            light.gameObject.SetActive(false);
+            return sequence;
         }
 
         /// <summary>

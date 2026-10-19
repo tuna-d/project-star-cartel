@@ -1,23 +1,32 @@
-using PrimeTween;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The portal spins without moving its count, and pauses decorative motion for Reduce Motion.</summary>
+    /// <summary>The portal spins without moving its count; Reduce Motion keeps the spin but leaves its glow steady.</summary>
     public sealed class PortalMotion : MonoBehaviour
     {
-        private Tween _spin;
+        private const float SpinDegreesPerSecond = -20f;
+        private const float GlowMin = 0.84f;
+        private const float GlowRange = 0.16f;
+        private const float GlowPeriodSeconds = 3f;
+
         private ScreenRenderer _renderer;
-        private bool _moving;
-        private void Awake() => _renderer = GetComponentInParent<ScreenRenderer>();
+        private Image _image;
+        private float _elapsed;
+        private void Awake()
+        {
+            _renderer = GetComponentInParent<ScreenRenderer>();
+            _image = GetComponent<Image>();
+        }
         private void Update()
         {
-            var moving = _renderer != null && !_renderer.ReduceMotion;
-            if (moving == _moving) return;
-            _moving = moving;
-            _spin.Stop();
-            if (moving) _spin = Tween.LocalEulerAngles(transform, Vector3.zero, new Vector3(0f, 0f, -360f), 18f, Ease.Linear, cycles: -1);
+            _elapsed += Time.unscaledDeltaTime;
+            transform.Rotate(0f, 0f, SpinDegreesPerSecond * Time.unscaledDeltaTime);
+            if (_image == null) return;
+            var colour = _image.color;
+            colour.a = _renderer != null && _renderer.ReduceMotion ? 1f : GlowMin + GlowRange * Mathf.Sin(_elapsed * Mathf.PI * 2f / GlowPeriodSeconds);
+            _image.color = colour;
         }
-        private void OnDestroy() => _spin.Stop();
     }
 }

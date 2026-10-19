@@ -736,6 +736,7 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            if (endTurnButton.targetGraphic is Image warpRing) warpRing.preserveAspect = true;
             RememberTurnRow();
         }
 
@@ -844,10 +845,8 @@ namespace StarCartel.Presentation
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
                 screen.Panel == DecisionPanel.Payment, ReduceMotion);
-            var gold = ColorUtility.ToHtmlStringRGB(CardPalette.Crystal);
-            string Heading(int total) => $"VAULT\n<color=#{gold}>{Crystals.Format(total)}</color>";
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Heading(vaultTotal), Tokens.Type.Label,
+            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
                 TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, Heading, vaultTotal);

@@ -25,8 +25,9 @@ namespace StarCartel.Presentation
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
             var button = Ui.Button("Vault crystal", transform, style.BodyFont, Tokens.Type.Label, "",
-                CardPalette.Crystal, Tokens.Colors.Text, crystal, Toggle);
+                Color.white, Tokens.Colors.Text, crystal, Toggle);
             button.image.type = Image.Type.Simple;
+            button.image.preserveAspect = true;
             Ui.Stretch((RectTransform)button.transform);
             var panel = style.Panel("Vault cards", transform, catchesClicks: true);
             _drawer = panel.rectTransform;

@@ -18,6 +18,46 @@ namespace StarCartel.Tests
         [TearDown] public void Cleanup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator Portal_KeepsSpinningUnderReduceMotion_WhileItsGlowPulseStops()
+        {
+            GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Grace" }, seed: 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            // The final playback redraw retires its previous portal until the end of the frame.
+            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            var portal = renderer.DrawPile.GetComponentsInChildren<Image>().Single(i => i.name == "Portal");
+            var count = renderer.GetComponentsInChildren<TMP_Text>().Single(t => t.text.StartsWith("DRAW  "));
+            var drawCount = count.text;
+            // Sample several times so the assertion does not depend on the pulse's starting phase.
+            var faintest = 1f;
+            var brightest = 0f;
+            for (var sample = 0; sample < 8; sample++)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                faintest = Mathf.Min(faintest, portal.color.a);
+                brightest = Mathf.Max(brightest, portal.color.a);
+            }
+            Assert.Greater(brightest - faintest, 0.03f, "The portal's glow breathes while full motion is enabled.");
+            renderer.ReduceMotion = true;
+            yield return null;
+            var rotation = portal.transform.localRotation;
+            var opacity = portal.color.a;
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(Quaternion.Angle(rotation, portal.transform.localRotation), 1f,
+                "Reduce Motion preserves the portal's slow spin.");
+            Assert.AreEqual(opacity, portal.color.a, 0.001f, "Reduce Motion leaves the glow steady.");
+            Assert.AreEqual(drawCount, count.text, "Decorative motion leaves the draw count unchanged.");
+        }
+
+        [UnityTest]
         public IEnumerator PortalMoonAndWarpRing_ReplaceThePilesAndEndTurn()
         {
             GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Grace" }, seed: 7UL, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
