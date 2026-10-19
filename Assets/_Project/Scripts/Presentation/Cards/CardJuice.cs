@@ -56,6 +56,10 @@ namespace StarCartel.Presentation
         public void OnPointerEnter(PointerEventData eventData)
         {
             _pointerInside = true;
+            // A held card uses its own Canvas, so raycasts can reach the hand underneath it.
+            // Do not let those cards rise above the card that is about to return.
+            foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())
+                if (drag.IsHeld) return;
             SetHovered(true);
         }
 
