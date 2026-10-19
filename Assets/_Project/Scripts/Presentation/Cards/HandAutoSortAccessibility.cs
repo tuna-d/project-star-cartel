@@ -21,13 +21,13 @@ namespace StarCartel.Presentation
         {
             _autoSort = enabled;
             _initialized = true;
-            if (_node != null) _hierarchy.RemoveNode(_node);
-            _node = null;
+            Unregister();
             if (isActiveAndEnabled) Register();
         }
 
         private void Register()
         {
+            Unregister();
             _hierarchy = AssistiveSupport.activeHierarchy ?? new AccessibilityHierarchy();
             _node = _hierarchy.AddNode("Auto-sort");
             _node.role = AccessibilityRole.Button;
@@ -52,10 +52,14 @@ namespace StarCartel.Presentation
             AssistiveSupport.activeHierarchy = _hierarchy;
         }
 
-        private void OnDisable()
+        private void OnDisable() => Unregister();
+
+        /// <summary>Removes the node from the hierarchy it was added to, even if another hierarchy has become active since.</summary>
+        private void Unregister()
         {
             if (_node != null) _hierarchy.RemoveNode(_node);
             _node = null;
+            _hierarchy = null;
         }
     }
 }

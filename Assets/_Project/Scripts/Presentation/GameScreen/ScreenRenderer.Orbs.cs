@@ -22,6 +22,12 @@ namespace StarCartel.Presentation
     {
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
+        // Glow, pulse and ring are drawn as multiples of the sphere; the ring is a wide, flat ellipse tilted off level.
+        private const float OrbGlowShare = 2.1f;
+        private const float OrbPulseShare = 2.3f;
+        private const float OrbRingWidthShare = 1.4f;
+        private const float OrbRingHeightShare = 0.8f;
+        private const float OrbRingTilt = -18f;
         private const float SphereSize = 96f;
         private const float OrbNameTop = SphereSize;
         private const float OrbNameHeight = 18f;
@@ -275,8 +281,7 @@ namespace StarCartel.Presentation
             var data = OrbitNodeData.ForGroup(label, CardPalette.SystemColour(group.System), entry.SystemSize,
                 entry.PlanetCount, group.IsComplete, group.SpaceStation != null || group.OrbitalColony != null, Crystals.Format(entry.Tax));
             var root = OrbitNode.Build(parent, NodeStyle, data, OrbitNodeSize.Small, x, OrbMiniTopPadding);
-            // The shared Small label has tight line metrics; keep its full name visible in the orb's scroll viewport.
-            root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
+            ShowFullNodeName(root);
             root.name = system.Name;
             RememberGroupArea(owner, group, root);
             RememberPlanetGroup(owner, group.System, zone, root, group.Cards);
@@ -288,31 +293,32 @@ namespace StarCartel.Presentation
         {
             var root = OrbitNode.Build(parent, NodeStyle, OrbitNodeData.ForUnassigned(Tokens.Colors.TextMuted, count),
                 OrbitNodeSize.Small, x, OrbMiniTopPadding);
-            root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
+            ShowFullNodeName(root);
             root.name = "Unassigned";
             RememberPlanetGroup(owner, null, 0, root);
         }
+
+        /// <summary>The shared Small label has tight line metrics; keep its full name visible in the orb's scroll viewport.</summary>
+        private static void ShowFullNodeName(Transform node) =>
+            node.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
 
         /// <summary>Separate soft light and a tilted ring leave the sphere's replaceable art and cue target intact.</summary>
         private void ShowOrbSurface(Transform parent, float sphereX, Color colour)
         {
             var glow = Art("Glow", parent, PaymentSpark, CardPalette.WithAlpha(colour, 0.65f));
-            PlaceOrbHalo(glow.rectTransform, sphereX, SphereSize * 2.1f);
+            PlaceOrbDecoration(glow.rectTransform, sphereX, SphereSize * OrbGlowShare, SphereSize * OrbGlowShare);
             var ring = Art("Ring", parent, orbitRingSprite, Color.Lerp(colour, Color.white, 0.3f));
-            const float ringWidth = SphereSize * 1.4f;
-            const float ringHeight = SphereSize * 0.8f;
-            Ui.Place(ring.rectTransform, sphereX - (ringWidth - SphereSize) / 2f, (SphereSize - ringHeight) / 2f, ringWidth, ringHeight);
-            ring.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            ring.rectTransform.anchoredPosition += new Vector2(ringWidth / 2f, -ringHeight / 2f);
-            ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            PlaceOrbDecoration(ring.rectTransform, sphereX, SphereSize * OrbRingWidthShare, SphereSize * OrbRingHeightShare);
+            ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, OrbRingTilt);
             ring.raycastTarget = false;
         }
 
-        private static void PlaceOrbHalo(RectTransform halo, float sphereX, float size)
+        /// <summary>Centres a glow or ring of any size on the sphere, with its pivot in the middle so it can tilt or pulse.</summary>
+        private static void PlaceOrbDecoration(RectTransform decoration, float sphereX, float width, float height)
         {
-            Ui.Place(halo, sphereX - (size - SphereSize) / 2f, -(size - SphereSize) / 2f, size, size);
-            halo.pivot = new Vector2(0.5f, 0.5f);
-            halo.anchoredPosition += new Vector2(size / 2f, -size / 2f);
+            Ui.Place(decoration, sphereX - (width - SphereSize) / 2f, (SphereSize - height) / 2f, width, height);
+            decoration.pivot = new Vector2(0.5f, 0.5f);
+            decoration.anchoredPosition += new Vector2(width / 2f, -height / 2f);
         }
 
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
@@ -330,8 +336,8 @@ namespace StarCartel.Presentation
         private void ShowOrbPulse(PlayerId player, Transform orb, float sphereX, float width)
         {
             var glow = Art("Pulse", orb, PaymentSpark, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.65f));
-            var size = SphereSize * 2.3f;
-            PlaceOrbHalo(glow.rectTransform, sphereX, size);
+            var size = SphereSize * OrbPulseShare;
+            PlaceOrbDecoration(glow.rectTransform, sphereX, size, size);
             if (ReduceMotion) return;
             _orbPulses[player] = Tween.Scale(glow.transform, 1f / PulseGrow, 1f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
         }

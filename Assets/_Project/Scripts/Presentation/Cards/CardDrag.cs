@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -65,6 +66,11 @@ namespace StarCartel.Presentation
         /// <summary>Whether the card is being held now.</summary>
         public bool IsHeld => _dragPointer.HasValue;
 
+        private static readonly HashSet<CardDrag> Holding = new();
+
+        /// <summary>Whether any card is being held now. Cheap to ask on every hover.</summary>
+        public static bool AnyHeld => Holding.Count > 0;
+
         /// <summary>
         /// For the owner that redrew around the card while it is held, with new callbacks (see <see cref="Init"/>): reports
         /// again that it was picked up and where it is now. A no-op while it is not held.
@@ -85,6 +91,7 @@ namespace StarCartel.Presentation
             foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())
                 if (drag._dragPointer.HasValue) return;
             _dragPointer = eventData.pointerId;
+            Holding.Add(this);
             _event = eventData;
             transform.SetAsLastSibling();
             var rect = (RectTransform)transform;
@@ -125,6 +132,7 @@ namespace StarCartel.Presentation
             if (_dragPointer != eventData.pointerId) return;
             if (_touch) Follow(eventData);
             _dragPointer = null;
+            Holding.Remove(this);
             _dropped?.Invoke(Point(eventData));
         }
 
@@ -137,7 +145,11 @@ namespace StarCartel.Presentation
             return new DragPoint(rect.anchoredPosition, screenPoint);
         }
 
-        private void OnDisable() => _dragPointer = null;
+        private void OnDisable()
+        {
+            _dragPointer = null;
+            Holding.Remove(this);
+        }
 
         private Vector2 PointerInParent(PointerEventData eventData)
         {

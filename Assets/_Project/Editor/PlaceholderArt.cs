@@ -170,6 +170,17 @@ namespace StarCartel.EditorTools
 
         private static readonly Vector3 OrbLight = new Vector3(-0.45f, 0.55f, 0.8f).normalized;
         private static readonly Vector3 OrbHighlight = new Vector3(-0.3f, 0.4f, 1f).normalized;
+        private static readonly Vector2 OrbBrightSpot = new Vector2(-0.35f, 0.4f);
+        private const float OrbHighlightSharpness = 24f;
+        private const float OrbBrightSpotReach = 1.4f;
+        // The sphere keeps this much of its shade in the dark, and the lit side adds OrbDiffuseGain on top.
+        private const float OrbAmbient = 0.2f;
+        private const float OrbDiffuseGain = 0.9f;
+        private const float OrbHighlightGain = 0.5f;
+        // The silhouette fades out between these radii, just inside the disc edge.
+        private const float OrbEdgeFadeStart = 0.93f;
+        private const float OrbEdgeFadeEnd = 0.97f;
+        private const float OrbDiscRadius = 0.96f;
 
         /// <summary>A neutral sphere with continuous normal lighting and a soft silhouette, baked into the replaceable PNG.</summary>
         private static Color OrbBody(float x, float y)
@@ -177,11 +188,11 @@ namespace StarCartel.EditorTools
             var radius = Mathf.Sqrt(x * x + y * y);
             var normal = new Vector3(x, y, Mathf.Sqrt(Mathf.Max(0f, 1f - radius * radius)));
             var diffuse = Mathf.Clamp01(Vector3.Dot(normal, OrbLight));
-            var highlight = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(normal, OrbHighlight)), 24f);
-            var baseShade = Mathf.Clamp01(0.7f + 0.3f * (1f - Vector2.Distance(new Vector2(x, y), new Vector2(-0.35f, 0.4f)) / 1.4f));
-            var shade = Mathf.Clamp01(baseShade * (0.2f + 0.9f * diffuse) + 0.5f * highlight);
-            var softEdge = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.93f, 0.97f, radius));
-            return new Color(shade, shade, shade, Mathf.Clamp01(Disc(x, y, 0.96f)) * softEdge);
+            var highlight = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(normal, OrbHighlight)), OrbHighlightSharpness);
+            var baseShade = Mathf.Clamp01(0.7f + 0.3f * (1f - Vector2.Distance(new Vector2(x, y), OrbBrightSpot) / OrbBrightSpotReach));
+            var shade = Mathf.Clamp01(baseShade * (OrbAmbient + OrbDiffuseGain * diffuse) + OrbHighlightGain * highlight);
+            var softEdge = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(OrbEdgeFadeStart, OrbEdgeFadeEnd, radius));
+            return new Color(shade, shade, shade, Mathf.Clamp01(Disc(x, y, OrbDiscRadius)) * softEdge);
         }
 
         /// <summary>
