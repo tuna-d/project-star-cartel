@@ -104,6 +104,69 @@ namespace StarCartel.Tests
             card.OnEndDrag(new PointerEventData(EventSystem.current));
         }
 
+        [UnityTest]
+        public IEnumerator TouchingAFanCard_LiftsItAboveItsNeighbours_AndSettlesOnRelease()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var card = renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>().First();
+            var rect = (RectTransform)card.transform;
+            var rest = rect.anchoredPosition;
+            var rotation = rect.localRotation;
+            var touch = new UnityEngine.InputSystem.UI.ExtendedPointerEventData(EventSystem.current)
+            {
+                pointerType = UnityEngine.InputSystem.UI.UIPointerType.Touch,
+                pointerId = 42
+            };
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerDownHandler);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(rect.anchoredPosition.y, rest.y + 15f);
+            Assert.AreEqual(card.transform.parent.childCount - 1, card.transform.GetSiblingIndex(), "The lifted card draws above the overlapping fan.");
+            ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerUpHandler);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual(rest.y, rect.anchoredPosition.y, 0.01f);
+            Assert.Less(Quaternion.Angle(rotation, rect.localRotation), 0.1f, "Release returns to the same fan angle.");
+        }
+
+        [UnityTest]
+        public IEnumerator ReleasingTheMouseWhileStillOverTheCard_KeepsTheHoverLift()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return Open();
+            var card = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>().First();
+            var data = new PointerEventData(EventSystem.current);
+            card.OnPointerEnter(data);
+            card.OnPointerDown(data);
+            card.OnPointerUp(data);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.Greater(card.Hover, 0.9f, "A mouse release still hovering over the card keeps it lifted.");
+            card.OnPointerExit(data);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual(0f, card.Hover, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoSortIcon_TogglesAndReportsItsAccessibleNameAndState()
+        {
+            yield return Open();
+            var hierarchy = UnityEngine.Accessibility.AssistiveSupport.activeHierarchy;
+            var node = hierarchy.rootNodes.Single(n => n.label == "Auto-sort");
+            Assert.AreEqual("Off", node.value);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var toggle = renderer.HandOf(new PlayerId(0)).Find("AutoSort").GetComponent<HoloButton>();
+            Assert.IsFalse(toggle.Chosen);
+            toggle.onClick.Invoke();
+            yield return null;
+            node = hierarchy.rootNodes.Single(n => n.label == "Auto-sort");
+            Assert.AreEqual("On", node.value);
+            toggle = renderer.HandOf(new PlayerId(0)).Find("AutoSort").GetComponent<HoloButton>();
+            Assert.IsTrue(toggle.Chosen);
+            toggle.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual("Off", hierarchy.rootNodes.Single(n => n.label == "Auto-sort").value);
+        }
+
         private static IEnumerator Open()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);

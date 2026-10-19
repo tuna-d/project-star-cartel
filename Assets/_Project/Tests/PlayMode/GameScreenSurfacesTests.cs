@@ -151,7 +151,56 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HandHeading_ShowsTheHumanPlayersCount_AfterDrawPlayAndDiscard()
+        public IEnumerator Hand_FollowsAnOverlappingArc_InBothLayouts_AndFitsTheWholeDeck()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(1080, 2340) })
+            {
+                layout.Simulate(DevicePlatform.Web, 720f, size, new Rect(0, 0, size.x, size.y));
+                layout.Refresh();
+                Canvas.ForceUpdateCanvases();
+                var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
+                renderer.Render(session.Screen, false);
+                yield return null;
+                var hand = renderer.HandOf(session.Screen.Viewer);
+                var cards = hand.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
+                Assert.Greater(Mathf.DeltaAngle(cards.Last().localEulerAngles.z, cards.First().localEulerAngles.z), 5f);
+                Assert.Greater(cards[cards.Length / 2].anchoredPosition.y, cards[0].anchoredPosition.y, "The centre rises along the horizon.");
+                Assert.Less(cards[1].anchoredPosition.x - cards[0].anchoredPosition.x, cards[0].rect.width, "Neighbours overlap.");
+                var smallHandSpacing = cards[1].anchoredPosition.x - cards[0].anchoredPosition.x;
+                var fullDeck = DeckFactory.CreateDeck().Select((definition, id) => new Card(id, definition)).ToArray();
+                Assert.AreEqual(106, fullDeck.Length, "Use the real playable deck bound, not the end-turn limit.");
+                renderer.Render(WithHand(session.Screen, fullDeck), false);
+                yield return null;
+                Assert.IsEmpty(hand.GetComponentsInChildren<ScrollRect>(), "The whole fan fits without scrolling.");
+                var fullHand = hand.GetComponentsInChildren<CardView>();
+                Assert.Less(((RectTransform)fullHand[1].transform).anchoredPosition.x - ((RectTransform)fullHand[0].transform).anchoredPosition.x,
+                    smallHandSpacing, "A growing hand tightens its spacing.");
+                Assert.AreEqual(106, fullHand.Length);
+                foreach (var card in fullHand)
+                {
+                    var juice = card.GetComponent<CardJuice>();
+                    juice.OnPointerEnter(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    var corners = new Vector3[4];
+                    ((RectTransform)card.transform).GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                    {
+                        var local = layout.SafeArea.InverseTransformPoint(corner);
+                        Assert.That(local.x, Is.InRange(layout.SafeArea.rect.xMin - 1f, layout.SafeArea.rect.xMax + 1f));
+                        Assert.That(local.y, Is.InRange(layout.SafeArea.rect.yMin - 1f, layout.SafeArea.rect.yMax + 1f));
+                    }
+                    juice.OnPointerExit(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Hand_ShowsCardsWithoutPanelLabels_AfterDrawPlayAndDiscard()
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -165,13 +214,11 @@ namespace StarCartel.Tests
                 renderer.Render(session.Screen, false);
                 yield return null;
                 var hand = renderer.HandOf(viewer);
-                var label = hand.GetComponentsInChildren<TMP_Text>().Single(t => t.text == $"HAND  {expected}");
-                label.ForceMeshUpdate();
-                Assert.IsFalse(label.isTextTruncated, "The entire hand count is visible.");
+                Assert.AreEqual(expected, hand.GetComponentsInChildren<CardView>().Length);
+                Assert.IsFalse(hand.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("HAND") || t.text.Contains("AUTO-SORT")));
                 var toggle = (RectTransform)hand.Find("AutoSort");
-                Assert.AreEqual(label.rectTransform.anchoredPosition.y - label.rectTransform.rect.height / 2f,
-                    toggle.anchoredPosition.y - toggle.rect.height / 2f, 1.1f, "HAND is level with Auto-sort.");
-                Assert.Less(label.rectTransform.anchoredPosition.x, toggle.anchoredPosition.x);
+                Assert.GreaterOrEqual(toggle.rect.width, 48f);
+                Assert.GreaterOrEqual(toggle.rect.height, 48f);
             }
 
             yield return ShowCount(7);
@@ -220,6 +267,55 @@ namespace StarCartel.Tests
             Assert.That(heading.text, Does.Contain(Crystals.Format(0)), "Payment counts down to VAULT 0.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(3)}"), "Receipt counts up to the paid Cash Value.");
         }
+
+        private static ScreenModel WithHand(ScreenModel screen, System.Collections.Generic.IReadOnlyList<Card> hand) =>
+            new ScreenModel(
+                viewer: screen.Viewer,
+                view: screen.View,
+                playerNames: screen.PlayerNames,
+                difficulties: screen.Difficulties,
+                opponents: screen.Opponents,
+                vault: screen.Vault,
+                hand: hand,
+                autoSort: screen.AutoSort,
+                selectableCards: screen.SelectableCards,
+                selectedCard: screen.SelectedCard,
+                playOptions: screen.PlayOptions,
+                selectableSystems: screen.SelectableSystems,
+                canSelectUnassigned: screen.CanSelectUnassigned,
+                selectablePlayers: screen.SelectablePlayers,
+                confirmation: screen.Confirmation,
+                chosenCards: screen.ChosenCards,
+                highlightedCards: screen.HighlightedCards,
+                targetedCards: screen.TargetedCards,
+                targetText: screen.TargetText,
+                discardPile: screen.DiscardPile,
+                moveLog: screen.MoveLog,
+                canEndTurn: screen.CanEndTurn,
+                canConfirm: screen.CanConfirm,
+                canAcceptAction: screen.CanAcceptAction,
+                canRaiseShields: screen.CanRaiseShields,
+                shieldPrompt: screen.ShieldPrompt,
+                canCancel: screen.CanCancel,
+                prompt: screen.Prompt,
+                panel: screen.Panel,
+                panelText: screen.PanelText,
+                shieldsWindowTimeLeft: screen.ShieldsWindowTimeLeft,
+                turnTimeLeft: screen.TurnTimeLeft,
+                eventsToPlay: new GameEvent[0],
+                playback: PlaybackSpeed.Normal,
+                showsHandoffScreen: screen.ShowsHandoffScreen,
+                inputLocked: screen.InputLocked,
+                rejection: screen.Rejection,
+                winnerScreen: screen.WinnerScreen,
+                waitingOnAI: screen.WaitingOnAI,
+                aiStepDue: screen.AIStepDue,
+                aiThinking: screen.AIThinking,
+                hands: screen.Hands,
+                dropZones: screen.DropZones,
+                rail: screen.Rail,
+                payments: screen.Payments,
+                openPaymentDemand: screen.OpenPaymentDemand);
 
         private static IEnumerator Open()
         {
