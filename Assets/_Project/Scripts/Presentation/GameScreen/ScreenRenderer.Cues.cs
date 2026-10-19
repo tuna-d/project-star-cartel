@@ -207,7 +207,7 @@ namespace StarCartel.Presentation
                 return progress != null ? progress : turnText.rectTransform;
             }
             var orb = PlayerOrbArea(player);
-            var sphere = orb != null ? orb.Find("Sphere") : null;
+            var sphere = orb != null ? orb.Find(SphereName) : null;
             return sphere != null ? (RectTransform)sphere : orb;
         }
 

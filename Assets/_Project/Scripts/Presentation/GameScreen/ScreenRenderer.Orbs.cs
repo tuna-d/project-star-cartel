@@ -59,6 +59,11 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, Tween> _orbPulses = new Dictionary<PlayerId, Tween>();
         private PlayerId? _orbViewer;
 
+        /// <summary>The glowing sphere inside <paramref name="player"/>'s orb; null when no orb is shown.</summary>
+        public RectTransform SphereOf(PlayerId player) => OrbOf(player)?.Find(SphereName) as RectTransform;
+
+        private const string SphereName = "Sphere";
+
         /// <summary>Whether opening an orb closes the others (a phone), instead of orbs opening independently.</summary>
         public bool OneOrbAtATime { get; set; }
 
@@ -147,7 +152,7 @@ namespace StarCartel.Presentation
             lit.enabled = false;
             var litSize = SphereSize * OrbGlowShare;
             Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
-            var sphere = Ui.Panel("Sphere", body.transform, sphereColour);
+            var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
             sphere.sprite = Or(playerOrbSprite, roundedSprite);
             Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
             var initial = Ui.Text("Initial", sphere.transform, headingFont, 28f, Tokens.Colors.Background, TextAlignmentOptions.Center,
