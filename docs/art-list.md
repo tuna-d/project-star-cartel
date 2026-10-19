@@ -38,7 +38,7 @@ The orbits under a Player Orb reuse the orbit ring and planet dot images from th
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `player-orb.png` | The sphere of an opponent's orb; tinted per seat, so it should be light and neutral. Also drawn larger and softer behind the orb of the player whose turn it is (its pulsing glow) and behind the orbit of a Complete System. | 256x256 | PNG, transparent corners, white or light grey with shading | Top of the game screen, one per opponent | Overwrite `Art/Placeholders/player-orb.png` |
+| `player-orb.png` | Neutral sphere with smooth baked normal lighting, an upper-left highlight and a softly fading silhouette, tinted per seat. The surrounding soft glow and tilted ring are separate UI layers. Final replacement art supplies its own shading and silhouette and is shown directly, without a runtime surface shader. | 256x256 | PNG, transparent corners, white or light grey with smooth shading | Top of the game screen, one per opponent; also reused in payment rows | Overwrite `Art/Placeholders/player-orb.png` |
 
 ## Planet Horizon (spec #287, ticket #289)
 

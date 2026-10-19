@@ -122,6 +122,7 @@ namespace StarCartel.Tests
             yield return null;
             var source = (RectTransform)_pointer.transform;
             var start = source.TransformPoint(source.rect.center);
+            var fanRotation = source.localRotation;
             var eventData = PointerData(UIPointerType.MouseOrPen);
             eventData.button = PointerEventData.InputButton.Right;
             _pointer.OnPointerClick(eventData);
@@ -140,7 +141,7 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.45f);
             Assert.IsFalse(enlarged.gameObject.activeInHierarchy);
             Assert.Less(Vector3.Distance(start, source.TransformPoint(source.rect.center)), 1f);
-            Assert.AreEqual(Quaternion.identity, rect.localRotation, "Reduce Motion returns without decorative tilt.");
+            Assert.AreEqual(fanRotation, rect.localRotation, "Reduce Motion returns to the hand fan without decorative tilt.");
         }
         [UnityTest]
         public IEnumerator ASourceRedrawnWhileZoomed_StillReturnsToItsCapturedOrigin()

@@ -32,6 +32,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator MouseNoOpDrop_RestoresTheHoverWithoutLeavingTheCard()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var juice = card.GetComponent<CardJuice>();
+            var drag = card.GetComponent<CardDrag>();
+            var grab = ClickablePoint(card);
+            Set(_mouse.position, grab);
+            yield return new WaitForSecondsRealtime(0.4f);
+            var home = card.anchoredPosition - Vector2.up * CardJuice.HoverLift;
+            // Keep the same drawn card on a no-op drop, rather than replacing it with a redraw.
+            drag.Init(_ => { card.anchoredPosition = home; drag.PutDown(); });
+            yield return Press(grab);
+            yield return MoveTo(grab, grab + Vector2.right * 18f);
+            Assert.IsTrue(drag.IsHeld, "The Input System has started a real mouse drag.");
+            Release();
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(drag.IsHeld);
+            Assert.Greater(juice.Hover, 0.9f, "Releasing a no-op drag under the mouse restores the lift without another enter.");
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
+        }
+
+        [UnityTest]
         public IEnumerator ATouchDrag_KeepsTheCardHalfItsHeightAboveTheFinger_FromPickupThroughMovementAndRedraw()
         {
             yield return OpenGame();

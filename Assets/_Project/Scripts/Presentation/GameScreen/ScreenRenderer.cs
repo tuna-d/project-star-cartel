@@ -37,6 +37,17 @@ namespace StarCartel.Presentation
         private const float AreaHeadingHeight = 32f;
         private const float Gap = Tokens.Space.M;
         private const float Raised = 28f;
+        // The hand fans along the planet rim: cards overlap by FanStepShare of a card, and the fan keeps FanEdgeReserve
+        // free across the screen for rotated corners and hover growth. The middle sits FanDip below the ends' curve.
+        private const float FanStepShare = 0.68f;
+        private const float FanEdgeReserve = 160f;
+        private const float FanTiltDegrees = 12f;
+        private const float FanDip = 12f;
+        private const float FanCurve = 18f;
+        // The Auto-sort icon sits below the hand's top edge, off to one side.
+        private const float AutoSortSize = 56f;
+        private const float AutoSortInset = 4f;
+        private const float AutoSortTop = -76f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
 
@@ -930,12 +941,11 @@ namespace StarCartel.Presentation
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             Ui.Clear(handArea, held != null ? held.transform : null);
 
-            AreaLabel(handArea, $"HAND  {screen.Hand.Count}", AreaHeadingHeight);
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
-            var step = hand.Count > 1 ? Mathf.Min(CardWidth + Gap, (width - CardWidth) / (hand.Count - 1)) : 0f;
+            var step = hand.Count > 1 ? Mathf.Min(CardWidth * FanStepShare, Mathf.Max(0f, width - CardWidth - FanEdgeReserve) / (hand.Count - 1)) : 0f;
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
             var cards = new RectTransform[hand.Count];
             var positions = new Vector2[hand.Count];
@@ -945,7 +955,10 @@ namespace StarCartel.Presentation
                 var id = hand[i].InstanceId;
                 var selected = screen.SelectedCard == id;
                 var chosen = screen.ChosenCards.Contains(id);
-                var y = selected || chosen ? 36f - Raised : 36f;
+                // Reserve the rotated corners and hover growth at both ends, even for a full deck.
+                var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
+                var angle = -FanTiltDegrees * offset;
+                var y = -FanDip + FanCurve * offset * offset - (selected || chosen ? Raised : 0f);
                 var keeps = held != null && id == _heldId;
                 CardView card;
                 if (keeps)
@@ -966,6 +979,7 @@ namespace StarCartel.Presentation
                 }
                 else
                 {
+                    cards[i].localRotation = Quaternion.Euler(0f, 0f, angle);
                     positions[i] = cards[i].anchoredPosition;
                     if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
                 }
@@ -1023,17 +1037,33 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Auto-sort toggle at the right end of the hand's label row, lit while it is on; it waits while events play.
+        /// The Auto-sort icon near the hand, opposite the End Turn control, lit while it is on; it waits while events play.
         /// </summary>
         private void ShowAutoSortToggle(ScreenModel screen)
         {
-            const float width = 190f;
             var on = screen.AutoSort;
-            var toggle = _style.SecondaryButton(handArea, on ? "AUTO-SORT  ON" : "AUTO-SORT  OFF", () => AutoSortToggled?.Invoke(!on),
+            var toggle = _style.SecondaryButton(handArea, "", () => AutoSortToggled?.Invoke(!on),
                 screen.EventsToPlay.Count == 0, Tokens.Type.Caption, boldFont);
             toggle.name = "AutoSort";
             toggle.Chosen = on;
-            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, 1f, width, 30f);
+            toggle.gameObject.AddComponent<HandAutoSortAccessibility>().Init(on);
+            // Two opposing arrows, drawn without a font-dependent glyph.
+            var color = on ? Tokens.Colors.Accent : Tokens.Colors.Text;
+            for (var arrow = 0; arrow < 2; arrow++)
+            {
+                var x = 20f + arrow * 16f;
+                var stem = Ui.Panel("Sort arrow", toggle.transform, color);
+                Ui.Place(stem.rectTransform, x, 16f, 3f, 24f);
+                for (var side = -1; side <= 1; side += 2)
+                {
+                    var head = Ui.Panel("Arrow head", toggle.transform, color);
+                    Ui.Place(head.rectTransform, x + 1.5f, arrow == 0 ? 16f : 40f, 3f, 11f);
+                    head.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (arrow == 0 ? 0f : 180f) + side * 45f);
+                }
+            }
+            var portrait = GetComponent<DeviceLayout>().Layout == ScreenLayout.Portrait;
+            var toggleX = portrait ? AutoSortInset : handArea.rect.width - AutoSortSize - AutoSortInset;
+            Ui.Place((RectTransform)toggle.transform, toggleX, AutoSortTop, AutoSortSize, AutoSortSize);
         }
 
         /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>

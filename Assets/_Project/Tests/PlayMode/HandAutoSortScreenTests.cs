@@ -1,0 +1,101 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using UnityEngine;
+using UnityEngine.Accessibility;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    public class HandAutoSortScreenTests : PlayModeInputFixture
+    {
+        [TearDown]
+        public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator AutoSort_ReenabledRetainsOneAccessibleNodeAndItsAction()
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var hierarchy = AssistiveSupport.activeHierarchy;
+            var toggle = renderer.HandOf(new PlayerId(0)).Find("AutoSort").gameObject;
+            toggle.GetComponent<HoloButton>().onClick.Invoke();
+            yield return null;
+            toggle = renderer.HandOf(new PlayerId(0)).Find("AutoSort").gameObject;
+            for (var cycle = 0; cycle < 3; cycle++)
+            {
+                toggle.SetActive(false);
+                Assert.IsEmpty(hierarchy.rootNodes.Where(n => n.label == "Auto-sort"));
+                toggle.SetActive(true);
+                var nodes = hierarchy.rootNodes.Where(n => n.label == "Auto-sort").ToArray();
+                Assert.AreEqual(1, nodes.Length, "Reopening exposes exactly one Auto-sort control.");
+                Assert.AreEqual("On", nodes[0].value);
+                Assert.That(nodes[0].state.HasFlag(AccessibilityState.Selected));
+            }
+            var node = hierarchy.rootNodes.Single(n => n.label == "Auto-sort");
+            // Unity has no public screen-reader activation simulator. Deliver the native invocation event.
+            var invoked = typeof(AccessibilityNode).GetField("invoked", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(invoked);
+            Assert.IsTrue(((System.Func<bool>)invoked.GetValue(node))());
+            yield return null;
+            Assert.AreEqual("Off", hierarchy.rootNodes.Single(n => n.label == "Auto-sort").value);
+            Assert.IsFalse(renderer.HandOf(new PlayerId(0)).Find("AutoSort").GetComponent<HoloButton>().Chosen);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoSort_DoesNotOverlapEndTurn_InEitherLayout()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(1080, 2340) })
+            {
+                layout.Simulate(DevicePlatform.Web, 720f, size, new Rect(0, 0, size.x, size.y));
+                layout.Refresh();
+                Canvas.ForceUpdateCanvases();
+                var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
+                renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var toggle = (RectTransform)renderer.HandOf(session.Screen.Viewer).Find("AutoSort");
+                var endTurn = (RectTransform)renderer.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "EndTurn").transform;
+                var iconBounds = BoundsInSafeArea(toggle, layout.SafeArea);
+                Assert.IsFalse(iconBounds.Overlaps(BoundsInSafeArea(endTurn, layout.SafeArea)),
+                    $"Auto-sort must leave End Turn visible and touchable at {size}.");
+                Assert.IsFalse(iconBounds.Overlaps(BoundsInSafeArea(renderer.DrawPile, layout.SafeArea)),
+                    $"Auto-sort must leave the Draw portal clear at {size}.");
+                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.min));
+                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.max));
+                Assert.GreaterOrEqual(toggle.rect.width, 48f);
+                Assert.GreaterOrEqual(toggle.rect.height, 48f);
+            }
+        }
+
+        private static Rect BoundsInSafeArea(RectTransform target, RectTransform safeArea)
+        {
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            var min = (Vector2)safeArea.InverseTransformPoint(corners[0]);
+            var max = (Vector2)safeArea.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+        private static IEnumerator Open()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            yield return null;
+        }
+    }
+}
