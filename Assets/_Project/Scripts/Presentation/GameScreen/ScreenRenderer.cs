@@ -1026,7 +1026,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Auto-sort icon above the right end of the hand, lit while it is on; it waits while events play.
+        /// The Auto-sort icon near the hand, opposite the End Turn control, lit while it is on; it waits while events play.
         /// </summary>
         private void ShowAutoSortToggle(ScreenModel screen)
         {
@@ -1051,7 +1051,9 @@ namespace StarCartel.Presentation
                     head.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (arrow == 0 ? 0f : 180f) + side * 45f);
                 }
             }
-            Ui.Place((RectTransform)toggle.transform, handArea.rect.width - width - 4f, -76f, width, width);
+            var portrait = GetComponent<DeviceLayout>().Layout == ScreenLayout.Portrait;
+            var toggleX = portrait ? 4f : handArea.rect.width - width - 4f;
+            Ui.Place((RectTransform)toggle.transform, toggleX, -76f, width, width);
         }
 
         /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>

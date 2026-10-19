@@ -9,14 +9,30 @@ namespace StarCartel.Presentation
     {
         private AccessibilityHierarchy _hierarchy;
         private AccessibilityNode _node;
+        private bool _initialized;
+        private bool _autoSort;
+
+        private void OnEnable()
+        {
+            if (_initialized) Register();
+        }
 
         public void Init(bool enabled)
+        {
+            _autoSort = enabled;
+            _initialized = true;
+            if (_node != null) _hierarchy.RemoveNode(_node);
+            _node = null;
+            if (isActiveAndEnabled) Register();
+        }
+
+        private void Register()
         {
             _hierarchy = AssistiveSupport.activeHierarchy ?? new AccessibilityHierarchy();
             _node = _hierarchy.AddNode("Auto-sort");
             _node.role = AccessibilityRole.Button;
-            _node.value = enabled ? "On" : "Off";
-            _node.state = enabled ? AccessibilityState.Selected : AccessibilityState.None;
+            _node.value = _autoSort ? "On" : "Off";
+            _node.state = _autoSort ? AccessibilityState.Selected : AccessibilityState.None;
             _node.frameGetter = () =>
             {
                 var corners = new Vector3[4];
