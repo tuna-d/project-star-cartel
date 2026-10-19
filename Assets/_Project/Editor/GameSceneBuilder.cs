@@ -126,6 +126,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
             r.FindProperty("orbitRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.OrbitRing);
             r.FindProperty("planetDotSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetDot);
+            r.FindProperty("planetRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRing);
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
             r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);

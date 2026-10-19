@@ -23,6 +23,17 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
+        /// <summary>The portrait stack, top to bottom: the Player Orbs, the band for the Orbit Rail, the portal / Vault / moon row, the End Turn control and the hand.</summary>
+        private const float PortraitOrbsTop = 160f;
+        private const float PortraitOrbsHeight = 210f;
+        private const float PortraitPortalRowBottom = 456f;
+        private const float PortraitPortalSize = 104f;
+        private const float PortraitLabelGap = 4f;
+        private const float PortraitLabelHeight = 28f;
+
+        /// <summary>The air between the Rail's band and the Player Orbs above it and the portal row below it.</summary>
+        private const float PortraitBandGap = 10f;
+
         public RectTransform[] All => new[]
         {
             opponents, middle, pause, turn, prompt, rejection, endTurn, piles, moveLog, table, vault, hand,
@@ -32,7 +43,7 @@ namespace StarCartel.Presentation
         {
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
-            Top(opponents, 16f, portrait ? 160f : 16f, 16f, 210f);
+            Top(opponents, 16f, portrait ? PortraitOrbsTop : 16f, 16f, PortraitOrbsHeight);
             Top(middle, 16f, portrait ? 8f : 240f, 16f, 140f);
             Ui.Place(pause, 0f, 12f, 48f, 48f);
             Ui.Place(turn, 64f, 12f, portrait ? 400f : 620f, 40f);
@@ -43,13 +54,19 @@ namespace StarCartel.Presentation
 
             if (portrait)
             {
-                // The sky and Orbit Rail remain above the portal / Vault / moon row.
-                Top(table, 16f, 394f, 16f, 260f);
-                Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, 456f), new Vector2(104f, 104f));
-                Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, 564f), new Vector2(128f, 28f));
-                Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, 456f), new Vector2(104f, 104f));
-                Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-20f, 564f), new Vector2(128f, 28f));
-                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(0f, 456f), new Vector2(112f, 104f));
+                // The band between the bottom of the Player Orbs and the top of the portal row; the rail centres itself in it.
+                var portalRowTop = PortraitPortalRowBottom + PortraitPortalSize;
+                var labelBottom = portalRowTop + PortraitLabelGap;
+                table.anchorMin = Vector2.zero;
+                table.anchorMax = Vector2.one;
+                table.pivot = new Vector2(0.5f, 0.5f);
+                table.offsetMin = new Vector2(16f, portalRowTop + PortraitBandGap);
+                table.offsetMax = new Vector2(-16f, -(PortraitOrbsTop + PortraitOrbsHeight + PortraitBandGap));
+                Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
+                Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
+                Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
+                Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
+                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(0f, PortraitPortalRowBottom), new Vector2(112f, PortraitPortalSize));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 324f), new Vector2(152f, 120f));
                 TopRight(moveLog, 16f, 16f, 64f, 64f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);

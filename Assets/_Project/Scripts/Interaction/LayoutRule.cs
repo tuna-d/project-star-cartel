@@ -53,6 +53,9 @@ namespace StarCartel.Interaction
         /// <summary>The shorter side, in density-independent pixels, from which a mobile device is a tablet.</summary>
         public const float PhoneMaxDp = 600f;
 
+        /// <summary>The layout of an area of this shape: portrait while it is taller than it is wide, landscape otherwise.</summary>
+        public static ScreenLayout ForShape(float width, float height) => height > width ? ScreenLayout.Portrait : ScreenLayout.Landscape;
+
         public static LayoutChoice Choose(DevicePlatform platform, float shorterSideDp, int windowWidth, int windowHeight)
         {
             switch (platform)
@@ -62,7 +65,7 @@ namespace StarCartel.Interaction
                         ? new LayoutChoice(ScreenLayout.Portrait, OrientationLock.Portrait)
                         : new LayoutChoice(ScreenLayout.Landscape, OrientationLock.Landscape);
                 case DevicePlatform.Web:
-                    return new LayoutChoice(windowHeight > windowWidth ? ScreenLayout.Portrait : ScreenLayout.Landscape, OrientationLock.None);
+                    return new LayoutChoice(ForShape(windowWidth, windowHeight), OrientationLock.None);
                 default:
                     return new LayoutChoice(ScreenLayout.Landscape, OrientationLock.None);
             }

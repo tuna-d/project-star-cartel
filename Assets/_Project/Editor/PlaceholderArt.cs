@@ -16,10 +16,14 @@ namespace StarCartel.EditorTools
     {
         public const string Folder = "Assets/_Project/Art/Placeholders";
 
+        /// <summary>The final-art sizes of the big images (docs/art-list.md); the placeholders are generated at them.</summary>
+        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 2048, RimHeight = 512, StarTile = 512;
+
         public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
 
         public const string OrbitRing = Folder + "/orbit-ring.png";
         public const string PlanetDot = Folder + "/planet-dot.png";
+        public const string PlanetRing = Folder + "/planet-ring.png";
         public const string NodeStar = Folder + "/node-star.png";
         public const string AddOnMark = Folder + "/addon-mark.png";
         public const string PlayerOrb = Folder + "/player-orb.png";
@@ -60,14 +64,15 @@ namespace StarCartel.EditorTools
         {
             Ensure(run, OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
             Ensure(run, PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
+            // A Planet the Star System still needs: a ring with a transparent middle.
+            Ensure(run, PlanetRing, 64, (x, y) => White(Ring(x, y, 0.9f, 0.3f)));
             Ensure(run, NodeStar, 128, (x, y) => White(Star(x, y)));
             // A Space Station: a small disc with a ring around it.
             Ensure(run, AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
             Ensure(run, PlayerOrb, 256, OrbBody);
-            // The space backdrop starts as the generated image the table used before Planet Horizon; the stars tile.
-            Copy(run, SpaceBackground, Surfaces.Table.texture, TextureWrapMode.Clamp);
-            Copy(run, Stars, Surfaces.Stars, TextureWrapMode.Repeat);
-            Ensure(run, PlanetRim, 256, RimBody);
+            EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
+            EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
+            EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
             Ensure(run, Portal, 512, PortalBody);
             Ensure(run, Moon, 256, MoonBody);
             Ensure(run, WarpRing, 512, WarpBody);
@@ -122,10 +127,23 @@ namespace StarCartel.EditorTools
             importer.SaveAndReimport();
         }
 
-        /// <summary>Writes a copy of a texture generated at runtime, which stays in use elsewhere.</summary>
-        private static void Copy(PlaceholderRun run, string path, Texture2D source, TextureWrapMode wrap)
+        /// <summary>Writes a placeholder of any size; the function gets u and v in 0..1 (v up) at each pixel centre.</summary>
+        private static void EnsureWide(PlaceholderRun run, string path, int width, int height, Func<float, float, Color> pixel, TextureWrapMode wrap)
         {
-            Write(run, path, source.EncodeToPNG);
+            Write(run, path, () =>
+            {
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                try
+                {
+                    var pixels = new Color[width * height];
+                    for (var py = 0; py < height; py++)
+                    for (var px = 0; px < width; px++)
+                        pixels[py * width + px] = pixel((px + 0.5f) / width, (py + 0.5f) / height);
+                    texture.SetPixels(pixels);
+                    return texture.EncodeToPNG();
+                }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            });
             Import(path, wrap);
         }
 
@@ -157,13 +175,118 @@ namespace StarCartel.EditorTools
             return new Color(shade, shade, shade, Mathf.Clamp01(Disc(x, y, 0.96f)));
         }
 
-        /// <summary>The planet curving along the bottom: dark below its horizon, which glows teal.</summary>
-        private static Color RimBody(float x, float y)
+        /// <summary>
+        /// The planet curving along the bottom, lit from above: a bright atmosphere band along its horizon, a halo above it,
+        /// and a body that deepens from sky blue to navy with soft cloud bands. u runs 0..1 left to right, v 0..1 bottom to top.
+        /// </summary>
+        private static Color RimBody(float u, float v)
         {
-            var inside = 0.55f - x * x * 0.4f - y;
-            var colour = Color.Lerp(new Color(0.025f, 0.055f, 0.12f), new Color(0.12f, 0.55f, 0.62f), Mathf.Exp(-Mathf.Abs(inside) * 38f));
-            colour.a = Mathf.Clamp01(Edge(inside));
+            var d = 2f * u - 1f;
+            var horizon = 0.82f - 0.42f * d * d;
+            var above = v - horizon;
+            var depth = Mathf.Clamp01(-above / 0.7f);
+            var cloud = Fbm(u * 6f, v * 14f, 4, 11f);
+            var body = Color.Lerp(new Color(0.42f, 0.68f, 0.95f), new Color(0.03f, 0.13f, 0.40f), Mathf.Pow(depth, 0.6f));
+            body = Color.Lerp(body, body * (0.7f + 0.6f * cloud), 0.5f);
+            // The lit limb: brightest at the middle of the curve, then a wide soft glow above it.
+            var lit = 0.55f + 0.45f * (1f - d * d);
+            var band = Mathf.Exp(-Mathf.Abs(above) * 70f) * lit;
+            // The halo reaches the top of the image, so it fades to nothing there: a cut edge shows as a box in the sky.
+            var halo = Mathf.Exp(-Mathf.Max(0f, above) * 22f) * 0.55f * lit * Mathf.SmoothStep(0f, 1f, (1f - v) / 0.15f);
+            var limb = new Color(0.82f, 0.95f, 1f);
+            var colour = above <= 0f ? body : new Color(0.25f, 0.55f, 1f);
+            colour = Color.Lerp(colour, limb, Mathf.Clamp01(band * 1.2f));
+            var alpha = above <= 0f ? Mathf.Clamp01(Edge(-above * 3.5f)) : halo;
+            alpha = Mathf.Max(alpha, Mathf.Clamp01(band));
+            colour.a = Mathf.Clamp01(alpha);
             return colour;
+        }
+
+        /// <summary>Deep space with layered nebulae: blue at the upper left, purple at the right, a dark lane through the middle.</summary>
+        private static Color Nebulae(float u, float v)
+        {
+            const float aspect = 16f / 9f;
+            var x = u * aspect;
+            var dark = new Color(0.012f, 0.02f, 0.06f);
+            var colour = dark;
+            var cloud = Fbm(x * 2.2f, v * 2.2f, 6, 3f);
+            var wisp = Fbm(x * 5f + 9f, v * 5f, 5, 7f);
+            var lane = Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - 0.5f) * 3.4f));
+            colour += Cloud(x, v, 0.08f * aspect, 0.78f, 0.85f, new Color(0.10f, 0.26f, 0.72f), cloud, 0.8f);
+            colour += Cloud(x, v, 0.0f * aspect, 0.25f, 0.6f, new Color(0.06f, 0.18f, 0.55f), wisp, 0.5f);
+            colour += Cloud(x, v, 0.94f * aspect, 0.66f, 0.85f, new Color(0.40f, 0.14f, 0.70f), cloud, 0.85f);
+            colour += Cloud(x, v, 1.0f * aspect, 0.95f, 0.6f, new Color(0.48f, 0.18f, 0.68f), wisp, 0.55f);
+            var blend = Color.Lerp(dark, colour, lane);
+            blend.a = 1f;
+            return blend;
+        }
+
+        private static Color Cloud(float x, float v, float cx, float cy, float radius, Color tint, float noise, float strength)
+        {
+            var d = Mathf.Sqrt((x - cx) * (x - cx) + (v - cy) * (v - cy)) / radius;
+            var falloff = Mathf.Pow(1f - Mathf.SmoothStep(0f, 1f, d), 1.4f);
+            return tint * (falloff * Mathf.Clamp01(noise * 1.5f - 0.1f) * strength);
+        }
+
+        /// <summary>Fractal noise in 0..1: layers of Perlin noise, each twice as fine and half as strong.</summary>
+        private static float Fbm(float x, float y, int octaves, float seed)
+        {
+            var sum = 0f;
+            var amplitude = 0.5f;
+            var total = 0f;
+            for (var i = 0; i < octaves; i++)
+            {
+                sum += amplitude * Mathf.PerlinNoise(x + seed * 13.7f, y + seed * 7.3f);
+                total += amplitude;
+                x *= 2f; y *= 2f; amplitude *= 0.5f;
+                seed += 1.7f;
+            }
+            return sum / total;
+        }
+
+        /// <summary>
+        /// A tile of stars (transparent background, wraps at its edges): many faint pinpoints, some brighter ones with a
+        /// soft glow and a few with cross spikes, in white and pale blue, teal and violet tints.
+        /// </summary>
+        private static Color StarTileBody(float u, float v)
+        {
+            if (starTile == null) starTile = BuildStarTile();
+            return starTile[Mathf.Min((int)(v * StarTile), StarTile - 1) * StarTile + Mathf.Min((int)(u * StarTile), StarTile - 1)];
+        }
+
+        private static Color[] starTile;
+
+        private static Color[] BuildStarTile()
+        {
+            var pixels = new Color[StarTile * StarTile];
+            var random = new System.Random(2626);
+            var tints = new[] { Color.white, new Color(0.93f, 0.95f, 1f), new Color(0.62f, 0.72f, 1f), new Color(0.18f, 0.9f, 0.77f), new Color(0.78f, 0.6f, 1f) };
+            for (var i = 0; i < 110; i++)
+            {
+                var cx = random.Next(StarTile);
+                var cy = random.Next(StarTile);
+                var roll = (float)random.NextDouble();
+                var strength = i < 84 ? 0.18f + 0.3f * roll : 0.55f + 0.45f * roll;
+                var radius = i < 84 ? 0.7f : 1.1f + 1.4f * roll;
+                var tint = tints[random.Next(tints.Length)];
+                var reach = Mathf.CeilToInt(radius * 3f + (i >= 104 ? 9 : 0));
+                for (var dy = -reach; dy <= reach; dy++)
+                for (var dx = -reach; dx <= reach; dx++)
+                {
+                    var r = Mathf.Sqrt(dx * dx + dy * dy);
+                    var a = strength * Mathf.Exp(-r * r / (radius * radius));
+                    if (i >= 84) a += 0.18f * strength * Mathf.Exp(-r / (radius * 2.2f));
+                    if (i >= 104) a += 0.7f * strength * (Mathf.Exp(-Mathf.Abs(dx) * 1.2f - Mathf.Abs(dy) * 0.12f) + Mathf.Exp(-Mathf.Abs(dy) * 1.2f - Mathf.Abs(dx) * 0.12f)) * Mathf.Clamp01(1f - r / 10f);
+                    if (a < 0.01f) continue;
+                    var x = ((cx + dx) % StarTile + StarTile) % StarTile;
+                    var y = ((cy + dy) % StarTile + StarTile) % StarTile;
+                    var existing = pixels[y * StarTile + x];
+                    var alpha = Mathf.Clamp01(existing.a + a * (1f - existing.a));
+                    var mix = Color.Lerp(existing, tint, a / Mathf.Max(alpha, 0.001f));
+                    pixels[y * StarTile + x] = new Color(mix.r, mix.g, mix.b, alpha);
+                }
+            }
+            return pixels;
         }
 
         /// <summary>A teal and violet conic annulus around a dark portal, with a soft glow beyond its edge.</summary>

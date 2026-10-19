@@ -92,6 +92,7 @@ namespace StarCartel.Presentation
         private bool _celebrated;
         private Vector2Int _drawnForScreenSize;
         private int _drawnForLayout = -1;
+        private Vector2 _drawnForAreaSize;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
 
@@ -354,7 +355,8 @@ namespace StarCartel.Presentation
                 else Act(_session.StepAI);
             }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
-            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || deviceLayout.Version != _drawnForLayout) Redraw();
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || deviceLayout.Version != _drawnForLayout
+                     || deviceLayout.SafeArea.rect.size != _drawnForAreaSize) Redraw();
         }
 
         /// <summary>
@@ -427,6 +429,7 @@ namespace StarCartel.Presentation
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
+            _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
             screenRenderer.OneOrbAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
