@@ -22,15 +22,13 @@ namespace StarCartel.Presentation
     {
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
-        private const float SphereSize = 72f;
+        private const float SphereSize = 96f;
         private const float OrbNameTop = SphereSize + 2f;
-        private const float OrbStatsTop = OrbNameTop + 24f;
-        private const float OrbMiniTop = OrbStatsTop + 26f;
-        private const float OrbMiniWidth = 58f;
+        private const float OrbStatsTop = OrbNameTop + 20f;
+        private const float OrbMiniTop = OrbStatsTop + 18f;
+        private static float OrbMiniWidth => OrbitNode.SizeOf(OrbitNodeSize.Small).x;
         private const float OrbMiniGap = 6f;
-        private const float OrbMiniHeight = 86f;
-        private const float OrbitSize = 44f;
-        private const float OrbitDotSize = 9f;
+        private static float OrbMiniHeight => OrbitNode.SizeOf(OrbitNodeSize.Small).y;
         private const float NextWidth = 52f;
 
         private const float DrawerMinWidth = 460f;
@@ -152,15 +150,22 @@ namespace StarCartel.Presentation
             lit.enabled = false;
             var litSize = SphereSize * OrbGlowShare;
             Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
+            ShowOrbSurface(body.transform, sphereX, sphereColour);
             var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
             sphere.sprite = Or(playerOrbSprite, roundedSprite);
             Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
-            var initial = Ui.Text("Initial", sphere.transform, headingFont, 28f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+            sphere.material = Resources.Load<Material>("PlayerOrbSurface");
+            var initial = Ui.Text("Initial", sphere.transform, headingFont, 36f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
-            Ui.Place(initial.rectTransform, 0f, 10f, SphereSize, 34f);
-            var systems = Ui.Text("Systems", sphere.transform, boldFont, 17f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+            // Orbitron's line metrics exceed its font size. Leave room for the glyph, not just the nominal point size.
+            initial.textWrappingMode = TextWrappingModes.NoWrap;
+            initial.overflowMode = TextOverflowModes.Overflow;
+            Ui.Place(initial.rectTransform, 0f, 4f, SphereSize, 68f);
+            var systems = Ui.Text("Systems", sphere.transform, boldFont, 12f, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
-            Ui.Place(systems.rectTransform, 0f, 44f, SphereSize, 22f);
+            systems.textWrappingMode = TextWrappingModes.NoWrap;
+            systems.overflowMode = TextOverflowModes.Overflow;
+            Ui.Place(systems.rectTransform, 0f, 72f, SphereSize, 18f);
             RememberOrbCounter(player, lit, systems, table.CompleteSystems);
 
             if (screen.SelectablePlayers.Contains(player))
@@ -208,7 +213,7 @@ namespace StarCartel.Presentation
             name.enableAutoSizing = true;
             name.fontSizeMin = 12f;
             name.fontSizeMax = Tokens.Type.Label;
-            Ui.Place(name.rectTransform, 0f, OrbNameTop, width, 24f);
+            Ui.Place(name.rectTransform, 0f, OrbNameTop, width, 20f);
 
             string Stats(int vault) => $"Hand {table.HandSize}  Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Stats", orb, Stats(table.VaultTotal), Tokens.Type.Caption, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
@@ -216,7 +221,7 @@ namespace StarCartel.Presentation
             stats.fontSizeMin = 11f;
             stats.fontSizeMax = Tokens.Type.Caption;
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            Ui.Place(stats.rectTransform, 0f, OrbStatsTop, width, 24f);
+            Ui.Place(stats.rectTransform, 0f, OrbStatsTop, width, 18f);
         }
 
         /// <summary>
@@ -236,69 +241,74 @@ namespace StarCartel.Presentation
                 ShowOrbit(table.Player, table.Groups[g], TableGroup.IndexInSystem(groups, g), content, start + g * (OrbMiniWidth + OrbMiniGap));
             if (table.UnassignedRoguePlanets.Count > 0)
                 ShowUnassignedOrbit(table.Player, table.UnassignedRoguePlanets.Count, content, start + table.Groups.Count * (OrbMiniWidth + OrbMiniGap));
+            if (contentWidth > width) ShowOrbScrollHints(orb, content, width);
+        }
+
+        private void ShowOrbScrollHints(Transform orb, RectTransform content, float width)
+        {
+            var previous = Ui.Text("Previous systems", orb, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "<");
+            var next = Ui.Text("More systems", orb, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, ">");
+            previous.overflowMode = next.overflowMode = TextOverflowModes.Overflow;
+            Ui.Place(previous.rectTransform, 0f, OrbMiniTop + 4f, 16f, 32f);
+            Ui.Place(next.rectTransform, width - 16f, OrbMiniTop + 4f, 16f, 32f);
+            var scroll = content.GetComponentInParent<ScrollRect>();
+            void UpdateHints(Vector2 position)
+            {
+                var remaining = content.rect.width - scroll.viewport.rect.width;
+                var offset = -content.anchoredPosition.x;
+                previous.gameObject.SetActive(offset > 1f);
+                next.gameObject.SetActive(offset < remaining - 1f);
+            }
+            scroll.onValueChanged.AddListener(UpdateHints);
+            UpdateHints(Vector2.zero);
         }
 
         private void ShowOrbit(PlayerId owner, TableGroup entry, int zone, Transform parent, float x)
         {
             var group = entry.Group;
             var system = StarSystems.Get(group.System);
-            var colour = CardPalette.SystemColour(group.System);
-            var ringColour = group.IsComplete ? Tokens.Colors.Accent : colour;
-            var root = Ui.Rect(system.Name, parent);
-            Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
+            var label = system.Name + (entry.Number != null ? $" #{entry.Number}" : "");
+            var data = OrbitNodeData.ForGroup(label, CardPalette.SystemColour(group.System), entry.SystemSize,
+                entry.PlanetCount, group.IsComplete, group.SpaceStation != null || group.OrbitalColony != null, Crystals.Format(entry.Tax));
+            var root = OrbitNode.Build(parent, NodeStyle, data, OrbitNodeSize.Small, x, 0f);
+            // The shared Small label has tight line metrics; keep its full name visible in the orb's scroll viewport.
+            root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
+            root.name = system.Name;
             RememberGroupArea(owner, group, root);
             RememberPlanetGroup(owner, group.System, zone, root, group.Cards);
-
-            var ringX = (OrbMiniWidth - OrbitSize) / 2f;
-            if (group.IsComplete)
-            {
-                var glow = Art("Complete", root, playerOrbSprite, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f));
-                Ui.Place(glow.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
-            }
-            var ring = Art("Orbit", root, orbitRingSprite, ringColour);
-            Ui.Place(ring.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
-            var radius = OrbitSize / 2f * 0.93f;
-            for (var p = 0; p < entry.SystemSize; p++)
-            {
-                var angle = (-90f + p * 360f / entry.SystemSize) * Mathf.Deg2Rad;
-                var dot = Art(p < entry.PlanetCount ? "Planet" : "Empty", root, planetDotSprite,
-                    p < entry.PlanetCount ? colour : CardPalette.WithAlpha(colour, 0.25f));
-                Ui.Place(dot.rectTransform, ringX + OrbitSize / 2f + radius * Mathf.Cos(angle) - OrbitDotSize / 2f,
-                    OrbitSize / 2f + radius * Mathf.Sin(angle) - OrbitDotSize / 2f, OrbitDotSize, OrbitDotSize);
-            }
-
-            if (entry.Number != null)
-            {
-                var number = Ui.Text("Number", root, boldFont, 13f, Tokens.Colors.TextMuted, TextAlignmentOptions.Left, $"#{entry.Number}");
-                Ui.Place(number.rectTransform, 0f, 0f, 22f, 16f);
-            }
-            var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
-            OrbText("Held", root, $"{entry.PlanetCount}/{entry.SystemSize}{addOns}", group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text, 46f);
-            var taxLabel = OrbText("Tax", root, Crystals.Format(entry.Tax), group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, 64f);
-            RememberTaxLabel(owner, group.System, zone, taxLabel, taxLabel.text);
+            var tax = OrbitNode.TaxLabel(root);
+            RememberTaxLabel(owner, group.System, zone, tax, tax.text);
         }
 
         private void ShowUnassignedOrbit(PlayerId owner, int count, Transform parent, float x)
         {
-            var root = Ui.Rect("Unassigned", parent);
+            var root = OrbitNode.Build(parent, NodeStyle, OrbitNodeData.ForUnassigned(Tokens.Colors.TextMuted, count),
+                OrbitNodeSize.Small, x, 0f);
+            root.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
+            root.name = "Unassigned";
             RememberPlanetGroup(owner, null, 0, root);
-            Ui.Place(root, x, 0f, OrbMiniWidth, OrbMiniHeight);
-            var ringX = (OrbMiniWidth - OrbitSize) / 2f;
-            var ring = Art("Orbit", root, orbitRingSprite, Tokens.Colors.TextMuted);
-            Ui.Place(ring.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
-            var number = Ui.Text("Count", root, boldFont, 20f, Tokens.Colors.Text, TextAlignmentOptions.Center, count.ToString());
-            Ui.Place(number.rectTransform, ringX, 0f, OrbitSize, OrbitSize);
-            OrbText("Held", root, "Unassigned", Tokens.Colors.TextMuted, 46f);
         }
 
-        private TMP_Text OrbText(string name, Transform parent, string text, Color colour, float top)
+        /// <summary>Separate soft light and a tilted ring leave the sphere's replaceable art and cue target intact.</summary>
+        private void ShowOrbSurface(Transform parent, float sphereX, Color colour)
         {
-            var label = Ui.Text(name, parent, boldFont, 15f, colour, TextAlignmentOptions.Center, text);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 9f;
-            label.fontSizeMax = 15f;
-            Ui.Place(label.rectTransform, 0f, top, OrbMiniWidth, 18f);
-            return label;
+            var glow = Art("Glow", parent, PaymentSpark, CardPalette.WithAlpha(colour, 0.65f));
+            PlaceOrbHalo(glow.rectTransform, sphereX, SphereSize * 2.1f);
+            var ring = Art("Ring", parent, orbitRingSprite, Color.Lerp(colour, Color.white, 0.3f));
+            const float ringWidth = SphereSize * 1.4f;
+            const float ringHeight = SphereSize * 0.8f;
+            Ui.Place(ring.rectTransform, sphereX - (ringWidth - SphereSize) / 2f, (SphereSize - ringHeight) / 2f, ringWidth, ringHeight);
+            ring.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            ring.rectTransform.anchoredPosition += new Vector2(ringWidth / 2f, -ringHeight / 2f);
+            ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            ring.raycastTarget = false;
+        }
+
+        private static void PlaceOrbHalo(RectTransform halo, float sphereX, float size)
+        {
+            Ui.Place(halo, sphereX - (size - SphereSize) / 2f, -(size - SphereSize) / 2f, size, size);
+            halo.pivot = new Vector2(0.5f, 0.5f);
+            halo.anchoredPosition += new Vector2(size / 2f, -size / 2f);
         }
 
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
@@ -315,9 +325,9 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowOrbPulse(PlayerId player, Transform orb, float sphereX, float width)
         {
-            var glow = Art("Pulse", orb, playerOrbSprite, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f));
-            var size = SphereSize * OrbGlowShare;
-            Ui.Place(glow.rectTransform, sphereX - (size - SphereSize) / 2f, -(size - SphereSize) / 2f, size, size);
+            var glow = Art("Pulse", orb, PaymentSpark, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.65f));
+            var size = SphereSize * 2.3f;
+            PlaceOrbHalo(glow.rectTransform, sphereX, size);
             if (ReduceMotion) return;
             _orbPulses[player] = Tween.Scale(glow.transform, 1f / PulseGrow, 1f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
         }

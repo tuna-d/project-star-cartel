@@ -144,11 +144,11 @@ namespace StarCartel.Tests
             Assert.AreEqual("Lyra", lyra.name);
             Assert.IsTrue(_renderer.OrbOf(P1).GetComponentsInChildren<Transform>().Contains(lyra), "The orbit lies on the orb.");
             var held = lyra.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
-            Assert.AreEqual("2/2 +S +C", held.text);
-            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)), lyra.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Tax").text);
+            Assert.AreEqual("2/2", held.text);
+            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)), lyra.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.AreEqual(2, lyra.GetComponentsInChildren<Image>().Count(i => i.name == "Planet"), "A dot for each Planet held.");
             Assert.AreEqual(0, lyra.GetComponentsInChildren<Image>().Count(i => i.name == "Empty"));
-            Assert.IsNotNull(lyra.Find("Complete"), "A Complete System glows.");
+            Assert.IsNotNull(lyra.Find("Star"), "A Complete System glows.");
             Assert.AreEqual("1/3", _renderer.OrbOf(P1).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text);
         }
 
@@ -162,14 +162,97 @@ namespace StarCartel.Tests
             yield return Show(game);
 
             var orb = _renderer.OrbOf(P0);
-            var orbits = orb.GetComponentsInChildren<Image>().Where(i => i.name == "Orbit").Select(i => i.transform.parent).ToArray();
+            var orbits = orb.GetComponentsInChildren<Image>().Where(i => i.name == "Orbit").Select(i => i.transform.parent.parent).ToArray();
             var unassigned = orbits.Single(o => o.name == "Unassigned");
-            Assert.AreEqual("1", unassigned.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Count").text);
+            Assert.AreEqual("1", unassigned.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
             var system = orbits.First(o => o != unassigned);
             Assert.AreEqual(system.GetComponentsInChildren<Image>().Count(i => i.name == "Planet") + system.GetComponentsInChildren<Image>().Count(i => i.name == "Empty"),
                 int.Parse(system.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text.Split('/')[1].Split(' ')[0]),
                 "One dot for each Planet the Star System needs.");
-            Assert.IsNull(system.Find("Complete"));
+            Assert.IsNull(system.Find("Star"));
+        }
+
+        private IEnumerator UseLayout(bool portrait)
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0, 0, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            rect.localScale = Vector3.one;
+            rect.position = Vector3.zero;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        [UnityTest]
+        public IEnumerator SmallOrbitsKeepTheSharedNodeUnderTheRingedSphere_InBothLayouts([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+
+            var orb = _renderer.OrbOf(P1);
+            var sphere = _renderer.SphereOf(P1);
+            var initial = sphere.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Initial");
+            Assert.AreEqual("P", initial.text);
+            initial.ForceMeshUpdate();
+            Assert.IsTrue(initial.textInfo.characterInfo[0].isVisible, "The initial must actually render, not just exist in a clipped label.");
+            Assert.IsNotNull(orb.Find("Glow"), "Every sphere has a soft glow, even off turn.");
+            var ring = (RectTransform)orb.Find("Ring");
+            Assert.IsNotNull(ring);
+            Assert.Greater(ring.rect.width, ring.rect.height, "The ring wraps the sphere as an ellipse.");
+            Assert.AreNotEqual(0f, ring.localEulerAngles.z, "The ring is tilted.");
+            Assert.IsNotNull(_renderer.OrbOf(P2).Find("Glow"));
+            var node = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
+            Assert.AreEqual(OrbitNode.SizeOf(OrbitNodeSize.Small), node.rect.size);
+            var systemName = node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "System");
+            Assert.AreEqual("Lyra", systemName.text);
+            systemName.ForceMeshUpdate();
+            Assert.IsTrue(systemName.textInfo.characterInfo.Take(4).All(c => c.isVisible), "The small node name must be legible, not clipped away.");
+            Assert.AreEqual("2/2", node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)), OrbitNode.TaxLabel(node).text);
+            Assert.IsNotNull(node.Find("Add-ons"));
+            Assert.IsNotNull(node.Find("Star"));
+            var orbit = node.GetComponentsInChildren<Image>().Single(i => i.name == "Orbit").rectTransform;
+            Assert.Greater(orbit.rect.width, orbit.rect.height * 1.5f);
+            Assert.Less(node.position.y, sphere.position.y, "Small nodes sit below the sphere.");
+            Assert.IsFalse(OrbitNode.TaxLabel(node).text.Contains("Kr"));
+        }
+
+        [UnityTest]
+        public IEnumerator SmallOrbitsOfferAScrollHintOnlyWhileMoreSystemsAreOffscreen([Values(false, true)] bool portrait)
+        {
+            yield return Open(4);
+            yield return UseLayout(portrait);
+            yield return Show(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame());
+            var orb = _renderer.OrbOf(P1);
+            var scroll = orb.GetComponentsInChildren<ScrollRect>().Single();
+            Assert.AreEqual(portrait, scroll.horizontal);
+            var hint = orb.Find("More systems");
+            if (!portrait)
+            {
+                Assert.IsNull(hint, "No scroll hint when all small nodes fit.");
+                yield break;
+            }
+            Assert.IsNotNull(hint);
+            Assert.IsTrue(hint.gameObject.activeSelf);
+            scroll.horizontalNormalizedPosition = 1f;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(hint.gameObject.activeSelf, "No right hint after the last system is reached.");
+            Assert.IsTrue(orb.Find("Previous systems").gameObject.activeSelf);
         }
 
         [UnityTest]
