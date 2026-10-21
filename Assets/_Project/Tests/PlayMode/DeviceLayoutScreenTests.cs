@@ -121,6 +121,19 @@ namespace StarCartel.Tests
                     yield return null;
                     AssertOverlayFits();
                     Assert.IsFalse(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    if (payment)
+                    {
+                        var panel = _renderer.OverlayArea.Find(portrait ? "Payment bottom sheet" : "Payment decision");
+                        Assert.IsNotNull(panel, "Payment uses the layout's panel over the map or bottom sheet.");
+                        var labels = panel.GetComponentsInChildren<TMP_Text>();
+                        Assert.IsTrue(labels.Any(t => t.text.EndsWith(" CHARGES YOU")));
+                        Assert.IsTrue(labels.Any(t => t.text == "OR YOUR PLANETS"));
+                        Assert.IsTrue(labels.Any(t => t.text == $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"));
+                        Assert.IsNotNull(panel.Find("Played card"));
+                        Assert.IsNotEmpty(panel.Find("Vault cards").GetComponentsInChildren<CardView>());
+                        Assert.IsNotEmpty(panel.Find("Planet cards").GetComponentsInChildren<CardView>());
+                        Assert.IsFalse(OverlayButton("UNDO").interactable);
+                    }
                     foreach (var id in session.Screen.SelectableCards.ToArray())
                     {
                         session.ClickCard(id);
@@ -131,6 +144,14 @@ namespace StarCartel.Tests
                     yield return null;
                     AssertOverlayFits();
                     Assert.IsTrue(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    if (payment)
+                    {
+                        var chosenValue = session.Screen.Vault.Concat(session.Screen.View.Tables[choosingPlayer].SelectMany(g => g.Cards))
+                            .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
+                        Assert.IsTrue(_renderer.OverlayArea.GetComponentsInChildren<TMP_Text>()
+                            .Any(t => t.text == $"Paid {Crystals.Format(chosenValue)} / {Crystals.Format(5)}"));
+                        Assert.IsTrue(OverlayButton("UNDO").interactable);
+                    }
                     var confirmed = false;
                     System.Action confirm = () => { confirmed = true; session.Confirm(); };
                     _renderer.Confirmed += confirm;
