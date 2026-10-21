@@ -1882,21 +1882,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 710c926fd3beee84c9aec574766eb4f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.ScreenRenderer
-  orbDrawersArea: {fileID: 1032305793}
+  commPodDrawersArea: {fileID: 1032305793}
   paymentSparkSprite: {fileID: 7277811199206012712, guid: 5b328f7b9ee00ab4b96e563b402b4e13, type: 3}
   orbitRingSprite: {fileID: 5767989774824805427, guid: 37dfd6a4c550cf74f9b176200d34efcb, type: 3}
   planetDotSprite: {fileID: -354363312926246544, guid: 40cbf203aae42a746b277a237785cc15, type: 3}
   planetRingSprite: {fileID: -1459482215992290424, guid: f72f5f9801271f34e8f51d28f7c6193f, type: 3}
   nodeStarSprite: {fileID: -939352110726902117, guid: 6fe7bc560b97d444fad56bf596976fac, type: 3}
   addOnMarkSprite: {fileID: -6173639204097341982, guid: f8593437727c46c45a10c5d9896dace5, type: 3}
-  playerOrbSprite: {fileID: -2736476765124075070, guid: e4ea72347379bca4791c46d0f3b19cbe, type: 3}
+  commPodSprite: {fileID: -2736476765124075070, guid: e4ea72347379bca4791c46d0f3b19cbe, type: 3}
   cardPrefab: {fileID: 2762610945640841770, guid: 52392db02a8ef6e448e65120a93fa0ef, type: 3}
   library: {fileID: 11400000, guid: 160f9891698cf444c999bf1081209e48, type: 2}
   headingFont: {fileID: 11400000, guid: 13c02582bd92abc46aaad92209e12d70, type: 2}
   bodyFont: {fileID: 11400000, guid: 471a0fcca898be74084a13e5ff002d2e, type: 2}
   boldFont: {fileID: 11400000, guid: f4e4303a072e9b143a41aa74c8905401, type: 2}
   roundedSprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
-  orbsArea: {fileID: 1302228890}
+  commPodsArea: {fileID: 1302228890}
   tableArea: {fileID: 1426374836}
   vaultArea: {fileID: 2091623046}
   handArea: {fileID: 1616409384}
@@ -2000,7 +2000,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1032305793}
   m_Layer: 0
-  m_Name: Orb drawers
+  m_Name: CommPod drawers
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

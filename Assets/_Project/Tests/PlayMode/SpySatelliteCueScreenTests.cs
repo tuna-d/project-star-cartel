@@ -200,7 +200,7 @@ namespace StarCartel.Tests
                 AssertGroup(actor, 2, 2);
                 AssertGroup(victim, 1, 1);
                 foreach (var opponent in screen.Opponents)
-                    Assert.IsEmpty(_renderer.OrbOf(opponent.Player).GetComponentsInChildren<CardView>(), "A transfer does not reveal opponents' hands.");
+                    Assert.IsEmpty(_renderer.CommPodOf(opponent.Player).GetComponentsInChildren<CardView>(), "A transfer does not reveal opponents' hands.");
                 Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" || i.name == "Spy Satellite beam"));
             }
         }
@@ -221,7 +221,7 @@ namespace StarCartel.Tests
             // The completion star lands and the Tax pill changes after playback ended: effects never hold the game back.
             for (var time = 0f; time < 2f; time += Time.unscaledDeltaTime) yield return null;
             AssertGroup(new PlayerId(0), 4, 4);
-            Assert.IsFalse(_renderer.OrbOf(new PlayerId(1)).GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Held"));
+            Assert.IsFalse(_renderer.CommPodOf(new PlayerId(1)).GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Held"));
         }
 
         [UnityTest]

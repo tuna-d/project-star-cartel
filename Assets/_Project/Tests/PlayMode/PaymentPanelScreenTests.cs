@@ -106,10 +106,10 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { money, planet }, watched.Landed);
             Assert.AreEqual(Crystals.Format(7), watched.Total);
             Assert.IsFalse(watched.SawVaultOpen, "The viewer's Vault only opens when the viewer receives.");
-            Assert.IsNotNull(renderer.OrbOf(Creditor), "The receiver is an orb.");
+            Assert.IsNotNull(renderer.CommPodOf(Creditor), "The receiver is an commPod.");
             Assert.AreEqual(3, renderer.DrawnVaultTotal(Creditor), "The money reached the receiver's Vault.");
             Assert.AreNotEqual(renderer.TableOf(Creditor), renderer.GroupAreaOf(Creditor, StarSystemId.Draco),
-                "The Planet joined a Planet Group of the receiver's orb.");
+                "The Planet joined a Planet Group of the receiver's commPod.");
         }
 
         [UnityTest]

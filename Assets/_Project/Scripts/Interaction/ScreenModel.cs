@@ -406,7 +406,7 @@ namespace StarCartel.Interaction
         /// <summary>The Crystals in their Vault.</summary>
         public int VaultTotal { get; }
 
-        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Player Orb.</summary>
+        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Comm Pod.</summary>
         public IReadOnlyList<Card> VaultCards { get; }
 
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
@@ -418,7 +418,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
-        /// <summary>Whether it is their turn, so their Player Orb pulses.</summary>
+        /// <summary>Whether it is their turn, so their Comm Pod pulses.</summary>
         public bool IsActive => PlaysLeft != null;
 
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
