@@ -44,6 +44,11 @@ namespace StarCartel.EditorTools
             horizon.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
             horizon.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
             horizon.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
+            horizon.FindProperty("ringedPlanetSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.RingedPlanet);
+            horizon.FindProperty("ambientMoonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AmbientMoon);
+            horizon.FindProperty("asteroidSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Asteroid);
+            horizon.FindProperty("satelliteSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Satellite);
+            horizon.FindProperty("ambientGlowSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
             horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.

@@ -33,6 +33,10 @@ namespace StarCartel.EditorTools
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
+        public const string RingedPlanet = Folder + "/ringed-planet.png";
+        public const string AmbientMoon = Folder + "/ambient-moon.png";
+        public const string Asteroid = Folder + "/asteroid.png";
+        public const string Satellite = Folder + "/satellite.png";
 
         [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
         public static void RegenerateAll()
@@ -74,6 +78,46 @@ namespace StarCartel.EditorTools
             Ensure(run, VaultCrystal, 512, CrystalBody);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
+            Ensure(run, RingedPlanet, 256, RingedPlanetBody);
+            Ensure(run, AmbientMoon, 128, AmbientMoonBody);
+            Ensure(run, Asteroid, 128, AsteroidBody);
+            Ensure(run, Satellite, 128, SatelliteBody);
+        }
+
+        private static Color RingedPlanetBody(float x, float y)
+        {
+            var ring = Mathf.Clamp01(Ring(x, (y + x * 0.2f) * 3f, 0.95f, 0.04f));
+            var disc = Mathf.Clamp01(Disc(x, y, 0.54f));
+            var shade = Mathf.Clamp01(0.55f - x * 0.4f + y * 0.35f);
+            return new Color(shade, shade, shade, Mathf.Max(disc, ring * 0.9f));
+        }
+
+        private static Color AmbientMoonBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var light = Mathf.Clamp01(0.55f - x * 0.3f + y * 0.4f);
+            var craters = 0.8f + 0.2f * Mathf.PerlinNoise(x * 8f + 13f, y * 8f + 7f);
+            return new Color(light * craters, light * craters, light * craters, Mathf.Clamp01(Edge(0.9f - radius)));
+        }
+
+        private static Color AsteroidBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Atan2(y, x);
+            var edge = 0.75f + 0.1f * Mathf.Sin(angle * 5f) + 0.06f * Mathf.Cos(angle * 7f);
+            var shade = Mathf.Clamp01(0.55f - x * 0.25f + y * 0.3f) *
+                (0.7f + 0.3f * Mathf.PerlinNoise(x * 5f + 4f, y * 5f + 10f));
+            return new Color(shade, shade, shade, Mathf.Clamp01(Edge(edge - radius)));
+        }
+
+        private static Color SatelliteBody(float x, float y)
+        {
+            var body = Mathf.Abs(x) < 0.16f && Mathf.Abs(y) < 0.35f;
+            var panels = Mathf.Abs(x) > 0.24f && Mathf.Abs(x) < 0.88f && Mathf.Abs(y) < 0.48f;
+            var boom = Mathf.Abs(x) < 0.8f && Mathf.Abs(y) < 0.045f;
+            var antenna = Mathf.Abs(x) < 0.025f && y > 0.3f && y < 0.8f;
+            var shade = panels ? 0.45f + 0.2f * Mathf.Abs(Mathf.Sin(x * 26f)) : 0.9f;
+            return new Color(shade, shade, shade, body || panels || boom || antenna ? 1f : 0f);
         }
 
         public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
