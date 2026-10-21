@@ -166,14 +166,14 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRail_DoesNotRunIntoThePortalOrTheMoveLogBubble([Values(false, true)] bool portrait)
+        public IEnumerator TheRail_DoesNotRunIntoTheDeckOrTheMoveLogBubble([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.ScreenShowcase, 4, portrait);
 
             var rail = Bounds((RectTransform)_renderer.RailScroll.viewport);
-            var portal = Bounds(_renderer.DrawPile);
+            var deck = Bounds(_renderer.DrawPile);
             var log = Bounds((RectTransform)GameObject.Find("Move log").transform);
-            Assert.IsFalse(rail.Overlaps(portal), "The rail clears the portal.");
+            Assert.IsFalse(rail.Overlaps(deck), "The rail clears the deck.");
             Assert.IsFalse(rail.Overlaps(log), "The rail clears the Move Log bubble.");
         }
 
