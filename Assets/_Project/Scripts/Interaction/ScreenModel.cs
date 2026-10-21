@@ -98,6 +98,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<RailNode> Rail { get; }
 
+        /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
+        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => OrbitMap.Place(Rail.Count, layout);
+
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
         /// payment panel's rows, each stating the cards that payer handed over. They are public once paid, so the scenes
