@@ -43,11 +43,12 @@ namespace StarCartel.Presentation
             public override int GetHashCode() => HashCode.Combine(Owner, System, Zone);
         }
 
-        /// <summary>An opponent's Comm Pod as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
+        /// <summary>An opponent's Comm Pod as the cues need it: the glow that lights it, the count its avatar arcs show, the count it was drawn with and how many of those a flying star still holds back.</summary>
         private sealed class CommPodCounter
         {
             public Image Glow;
             public TMP_Text Label;
+            public Image[] Arcs;
             public int Drawn;
             public int Held;
 
@@ -164,8 +165,8 @@ namespace StarCartel.Presentation
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
             _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);
 
-        private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn) =>
-            _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn };
+        private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn, Image[] arcs) =>
+            _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn, Arcs = arcs };
 
         /// <summary>
         /// Where <paramref name="player"/>'s <paramref name="zone"/>th Planet Group of <paramref name="system"/> is drawn: the
@@ -196,7 +197,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where a star flies to for <paramref name="player"/>: the next dark star of the HUD counter for the viewer, the
-        /// sphere of their Comm Pod for an opponent.
+        /// avatar of their Comm Pod for an opponent.
         /// </summary>
         public RectTransform CounterOf(PlayerId player)
         {
@@ -207,8 +208,8 @@ namespace StarCartel.Presentation
                 return progress != null ? progress : turnText.rectTransform;
             }
             var commPod = CommPodArea(player);
-            var sphere = commPod != null ? commPod.Find(SphereName) : null;
-            return sphere != null ? (RectTransform)sphere : commPod;
+            var avatar = commPod != null ? commPod.Find(AvatarName) : null;
+            return avatar != null ? (RectTransform)avatar : commPod;
         }
 
         private RectTransform HudProgress() => turnText.rectTransform.parent.Find("Complete Systems") as RectTransform;
@@ -302,7 +303,13 @@ namespace StarCartel.Presentation
             ShowCommPodCount(commPod, commPod.Drawn - commPod.Held);
         }
 
-        private static void ShowCommPodCount(CommPodCounter commPod, int count) => commPod.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
+        private static void ShowCommPodCount(CommPodCounter commPod, int count)
+        {
+            commPod.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
+            for (var i = 0; i < commPod.Arcs.Length; i++)
+                if (commPod.Arcs[i] != null)
+                    commPod.Arcs[i].color = i < count ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
+        }
 
         /// <summary>The next held HUD star lights; returns it so the flight can punch it, or null when none is held.</summary>
         public Image LightNextStar()

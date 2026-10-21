@@ -150,7 +150,7 @@ namespace StarCartel.Presentation
             Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
 
             var swatch = Ui.Panel("Comm Pod", body.transform, CommPodColour(row.Payer));
-            swatch.sprite = Or(commPodSprite, roundedSprite);
+            swatch.sprite = Or(planetDotSprite, roundedSprite);
             Ui.Place(swatch.rectTransform, Tokens.Space.S, (PaymentRowHeight - PaymentSwatch) / 2f, PaymentSwatch, PaymentSwatch);
             var initial = Ui.Text("Initial", swatch.transform, headingFont, 26f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(row.Payer).Substring(0, 1).ToUpperInvariant());

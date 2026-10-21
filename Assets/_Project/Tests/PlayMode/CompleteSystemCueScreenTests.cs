@@ -179,7 +179,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.IsTrue(LitGlowOf(commPod).enabled, "The light is not motion, so Reduce Motion keeps it.");
-            Assert.AreEqual(Vector3.one, commPod.Find("Sphere").localScale, "The sphere is not punched.");
+            Assert.AreEqual(Vector3.one, commPod.Find("Avatar").localScale, "The sphere is not punched.");
         }
 
         [UnityTest]
