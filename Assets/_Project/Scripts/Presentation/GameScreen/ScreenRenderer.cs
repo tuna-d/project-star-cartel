@@ -14,7 +14,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the space game screen: Player Orbs above the Orbit Rail, the hand on the
-    /// planet rim, the Vault and Move Log bubbles, the portal and the discard moon. Above them sit the opened drawers,
+    /// planet rim, the Vault and Move Log bubbles, the deck and the discard pile. Above them sit the opened drawers,
     /// the discard pile's cards, the selected card enlarged beside its play menu and the
     /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
     /// the shield prompt, or once the game is over the winner screen; or, instead of all that, the
@@ -162,10 +162,8 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform discardPileArea;
-        [SerializeField] private TMP_Text drawPileText;
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
-        [SerializeField] private Sprite portalSprite;
-        [SerializeField] private Sprite moonSprite;
+        [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
@@ -388,7 +386,7 @@ namespace StarCartel.Presentation
             _unassignedDropArea = null;
             _paymentDropArea = null;
             ShowMiddle(screen, view);
-            ShowPiles(view);
+            ShowPiles(screen, view);
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
             ShowRail(screen);
@@ -758,26 +756,6 @@ namespace StarCartel.Presentation
             _promptRight = promptText.rectTransform.offsetMax.x;
         }
 
-        /// <summary>
-        /// The draw pile's back and count, and the last three discards fanned out as card faces, newest in front;
-        /// an empty pile shows an empty slot. Clicking the discard opens the whole pile.
-        /// </summary>
-        private void ShowPiles(PlayerView view)
-        {
-            Ui.Clear(drawPileArea);
-            Ui.Clear(discardPileArea);
-            drawPileText.text = $"DRAW  {view.DrawPileSize}";
-            var portal = Art("Portal", drawPileArea, portalSprite, Color.white);
-            Ui.Stretch(portal.rectTransform);
-            portal.gameObject.AddComponent<PortalMotion>();
-            var moon = Art("Moon", discardPileArea, moonSprite, Color.white);
-            Ui.Stretch(moon.rectTransform);
-            Clickable(moon, () => DiscardPileInspected?.Invoke());
-            var count = _style.Body("Discard count", moon.transform,
-                view.DiscardPileSize == 0 ? "EMPTY" : view.DiscardPileSize.ToString(),
-                Tokens.Type.Label, TextAlignmentOptions.Center);
-            Ui.Stretch(count.rectTransform);
-        }
         /// <summary>Reads the already visible public discard cards without rebuilding the hand or changing game input.</summary>
         public void PreviewDiscardPile()
         {
