@@ -141,6 +141,7 @@ namespace StarCartel.Interaction
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
+        private readonly DiscardPileOwners _discardOwners = new DiscardPileOwners();
 
         /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
@@ -767,6 +768,7 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             _payments.Record(events, _game.PendingDecision);
+            _discardOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
 
@@ -1195,7 +1197,8 @@ namespace StarCartel.Interaction
                 hidden ? null : DropZonesOf(view),
                 hidden ? null : RailNode.Of(view, viewer),
                 hidden ? null : _payments.ScenesOf(_eventsToPlay),
-                hidden ? (int?)null : _payments.OpenDemand);
+                hidden ? (int?)null : _payments.OpenDemand,
+                hidden ? null : _discardOwners.TopOwner(view.DiscardPile));
 
             EndTurnIfNothingElseLeft();
         }

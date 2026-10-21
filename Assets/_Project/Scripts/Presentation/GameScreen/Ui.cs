@@ -35,6 +35,15 @@ namespace StarCartel.Presentation
             return rect;
         }
 
+        /// <summary>Anchors <paramref name="rect"/> to the middle of its parent, <paramref name="share"/> of its width and height, no offsets.</summary>
+        public static RectTransform CentreShare(RectTransform rect, float share)
+        {
+            rect.anchorMin = new Vector2(0.5f - share / 2f, 0.5f - share / 2f);
+            rect.anchorMax = new Vector2(0.5f + share / 2f, 0.5f + share / 2f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+
         /// <summary>A plain or rounded (with <paramref name="sprite"/>, sliced) coloured panel that does not catch clicks.</summary>
         public static Image Panel(string name, Transform parent, Color colour, Sprite sprite = null)
         {

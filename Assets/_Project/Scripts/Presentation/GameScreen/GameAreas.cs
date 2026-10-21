@@ -14,25 +14,36 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform rejection;
         [SerializeField] private RectTransform endTurn;
         [SerializeField] private RectTransform piles;
-        [SerializeField] private RectTransform drawLabel;
         [SerializeField] private RectTransform drawPile;
-        [SerializeField] private RectTransform discardLabel;
         [SerializeField] private RectTransform discardPile;
         [SerializeField] private RectTransform moveLog;
         [SerializeField] private RectTransform table;
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
-        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the portal / Vault / moon row, the End Turn control and the hand.</summary>
+        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
         private const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 210f;
-        private const float PortraitPortalRowBottom = 456f;
-        private const float PortraitPortalSize = 104f;
-        private const float PortraitLabelGap = 4f;
-        private const float PortraitLabelHeight = 28f;
 
-        /// <summary>The air between the Rail's band and the Comm Pods above it and the portal row below it.</summary>
+        /// <summary>The row above the hand: where the cards of the deck and the discard pile start from the bottom, and their size.</summary>
+        private const float PortraitPileBottom = 400f;
+        private const float PortraitPileWidth = 116f;
+        private const float PortraitPileHeight = 162f;
+        private const float PortraitPileMargin = 24f;
+        private const float PortraitPileGap = 14f;
+
+        /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
+        private const float PortraitVaultCentreShift = 56f;
+
+        /// <summary>The air between the Rail's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
+
+        /// <summary>The deck and the discard pile in landscape: on the left above the rim, their captions under them.</summary>
+        private const float LandscapePileBottom = 402f;
+        private const float LandscapePileWidth = 124f;
+        private const float LandscapePileHeight = 174f;
+        private const float LandscapePileMargin = 40f;
+        private const float LandscapePileGap = 16f;
 
         public RectTransform[] All => new[]
         {
@@ -52,30 +63,28 @@ namespace StarCartel.Presentation
 
             if (portrait)
             {
-                // The band between the bottom of the Comm Pods and the top of the portal row; the rail centres itself in it.
-                var portalRowTop = PortraitPortalRowBottom + PortraitPortalSize;
-                var labelBottom = portalRowTop + PortraitLabelGap;
+                // The band between the bottom of the Comm Pods and the top of the row; the rail centres itself in it.
+                var rowTop = PortraitPileBottom + PortraitPileHeight;
                 table.anchorMin = Vector2.zero;
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
-                table.offsetMin = new Vector2(16f, portalRowTop + PortraitBandGap);
+                table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
                 table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
-                Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
-                Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
-                Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
-                Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
-                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(0f, PortraitPortalRowBottom), new Vector2(112f, PortraitPortalSize));
-                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 324f), new Vector2(152f, 120f));
+                var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
+                Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
+                Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
+                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(112f, 104f));
+                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
                 TopRight(moveLog, 16f, 16f, 64f, 64f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
             }
             else
             {
-                Top(table, 220f, 422f, 220f, 260f);
-                Bottom(drawPile, Vector2.zero, new Vector2(36f, 356f), new Vector2(140f, 140f));
-                Bottom(drawLabel, Vector2.zero, new Vector2(36f, 500f), new Vector2(140f, 28f));
-                Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-36f, 356f), new Vector2(140f, 140f));
-                Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-36f, 500f), new Vector2(140f, 28f));
+                // The orbit map: from under the Comm Pods to above the hand, between the piles on the left and the Vault on the right.
+                Top(table, 320f, 240f, 320f, 510f);
+                var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
+                Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
+                Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
                 Ui.Place(moveLog, 32f, 400f, 64f, 64f);
