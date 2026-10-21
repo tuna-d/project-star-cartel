@@ -9,6 +9,34 @@ namespace StarCartel.Tests
     /// <summary>Where the viewer's Orbit Rail nodes sit on the orbit map: on the inner orbit while it has room, then on the outer orbit.</summary>
     public class OrbitPlacementTests
     {
+        [TestCase(0, 3, false)]
+        [TestCase(1, 2, false)]
+        [TestCase(2, 1, false)]
+        [TestCase(3, 0, true)]
+        public void SystemPlaces_FillTheFirstThreePlanetGroups_ThenOfferOneNewGroup(int groupCount, int emptyPlaces, bool newPlace)
+        {
+            var game = GameWhereP0Holds(Draco, Lyra, Orion);
+            if (groupCount > 0) Play(game, Draco, StarSystemId.Draco);
+            if (groupCount > 1) Play(game, Lyra, StarSystemId.Lyra);
+            if (groupCount > 2) Play(game, Orion, StarSystemId.Orion);
+
+            var screen = ScreenOf(game);
+
+            Assert.AreEqual(emptyPlaces, screen.EmptySystemPlaces);
+            Assert.AreEqual(newPlace, screen.ShowsNewSystemPlace);
+        }
+
+        [Test]
+        public void UnassignedRoguePlanets_DoNotUseAnEmptySystemPlace()
+        {
+            var game = GameWhereP0Holds(Rogue, Draco);
+            Play(game, Rogue);
+            Assert.AreEqual(3, ScreenOf(game).EmptySystemPlaces, "An Unassigned Rogue Planet is not a Planet Group.");
+            Play(game, Draco, StarSystemId.Draco);
+            Assert.AreEqual(2, ScreenOf(game).EmptySystemPlaces);
+            Assert.IsFalse(ScreenOf(game).ShowsNewSystemPlace);
+        }
+
         private static void Play(Game game, CardDefinition definition, StarSystemId? system = null)
         {
             var card = InHand(game, P0, definition);
