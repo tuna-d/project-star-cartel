@@ -26,7 +26,6 @@ namespace StarCartel.EditorTools
         public const string PlanetRing = Folder + "/planet-ring.png";
         public const string NodeStar = Folder + "/node-star.png";
         public const string AddOnMark = Folder + "/addon-mark.png";
-        public const string CommPod = Folder + "/comm-pod.png";
         public const string SpaceBackground = Folder + "/space-background.png";
         public const string Stars = Folder + "/stars.png";
         public const string PlanetRim = Folder + "/planet-rim.png";
@@ -34,6 +33,10 @@ namespace StarCartel.EditorTools
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
+        public const string RingedPlanet = Folder + "/ringed-planet.png";
+        public const string AmbientMoon = Folder + "/ambient-moon.png";
+        public const string Asteroid = Folder + "/asteroid.png";
+        public const string Satellite = Folder + "/satellite.png";
 
         [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
         public static void RegenerateAll()
@@ -67,7 +70,6 @@ namespace StarCartel.EditorTools
             Ensure(run, NodeStar, 128, (x, y) => White(Star(x, y)));
             // A Space Station: a small disc with a ring around it.
             Ensure(run, AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
-            Ensure(run, CommPod, 256, CommPodBody);
             EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
@@ -76,6 +78,46 @@ namespace StarCartel.EditorTools
             Ensure(run, VaultCrystal, 512, CrystalBody);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
+            Ensure(run, RingedPlanet, 256, RingedPlanetBody);
+            Ensure(run, AmbientMoon, 128, AmbientMoonBody);
+            Ensure(run, Asteroid, 128, AsteroidBody);
+            Ensure(run, Satellite, 128, SatelliteBody);
+        }
+
+        private static Color RingedPlanetBody(float x, float y)
+        {
+            var ring = Mathf.Clamp01(Ring(x, (y + x * 0.2f) * 3f, 0.95f, 0.04f));
+            var disc = Mathf.Clamp01(Disc(x, y, 0.54f));
+            var shade = Mathf.Clamp01(0.55f - x * 0.4f + y * 0.35f);
+            return new Color(shade, shade, shade, Mathf.Max(disc, ring * 0.9f));
+        }
+
+        private static Color AmbientMoonBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var light = Mathf.Clamp01(0.55f - x * 0.3f + y * 0.4f);
+            var craters = 0.8f + 0.2f * Mathf.PerlinNoise(x * 8f + 13f, y * 8f + 7f);
+            return new Color(light * craters, light * craters, light * craters, Mathf.Clamp01(Edge(0.9f - radius)));
+        }
+
+        private static Color AsteroidBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Atan2(y, x);
+            var edge = 0.75f + 0.1f * Mathf.Sin(angle * 5f) + 0.06f * Mathf.Cos(angle * 7f);
+            var shade = Mathf.Clamp01(0.55f - x * 0.25f + y * 0.3f) *
+                (0.7f + 0.3f * Mathf.PerlinNoise(x * 5f + 4f, y * 5f + 10f));
+            return new Color(shade, shade, shade, Mathf.Clamp01(Edge(edge - radius)));
+        }
+
+        private static Color SatelliteBody(float x, float y)
+        {
+            var body = Mathf.Abs(x) < 0.16f && Mathf.Abs(y) < 0.35f;
+            var panels = Mathf.Abs(x) > 0.24f && Mathf.Abs(x) < 0.88f && Mathf.Abs(y) < 0.48f;
+            var boom = Mathf.Abs(x) < 0.8f && Mathf.Abs(y) < 0.045f;
+            var antenna = Mathf.Abs(x) < 0.025f && y > 0.3f && y < 0.8f;
+            var shade = panels ? 0.45f + 0.2f * Mathf.Abs(Mathf.Sin(x * 26f)) : 0.9f;
+            return new Color(shade, shade, shade, body || panels || boom || antenna ? 1f : 0f);
         }
 
         public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -103,7 +145,7 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
-            if (written && (path == CommPod || path == VaultCrystal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
+            if (written && (path == VaultCrystal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
         }
 
@@ -163,33 +205,6 @@ namespace StarCartel.EditorTools
         }
 
         private static Color White(float coverage) => new Color(1f, 1f, 1f, Mathf.Clamp01(coverage));
-
-        private static readonly Vector3 CommPodLight = new Vector3(-0.45f, 0.55f, 0.8f).normalized;
-        private static readonly Vector3 CommPodHighlight = new Vector3(-0.3f, 0.4f, 1f).normalized;
-        private static readonly Vector2 CommPodBrightSpot = new Vector2(-0.35f, 0.4f);
-        private const float CommPodHighlightSharpness = 24f;
-        private const float CommPodBrightSpotReach = 1.4f;
-        // The sphere keeps this much of its shade in the dark, and the lit side adds CommPodDiffuseGain on top.
-        private const float CommPodAmbient = 0.2f;
-        private const float CommPodDiffuseGain = 0.9f;
-        private const float CommPodHighlightGain = 0.5f;
-        // The silhouette fades out between these radii, just inside the disc edge.
-        private const float CommPodEdgeFadeStart = 0.93f;
-        private const float CommPodEdgeFadeEnd = 0.97f;
-        private const float CommPodDiscRadius = 0.96f;
-
-        /// <summary>A neutral sphere with continuous normal lighting and a soft silhouette, baked into the replaceable PNG.</summary>
-        private static Color CommPodBody(float x, float y)
-        {
-            var radius = Mathf.Sqrt(x * x + y * y);
-            var normal = new Vector3(x, y, Mathf.Sqrt(Mathf.Max(0f, 1f - radius * radius)));
-            var diffuse = Mathf.Clamp01(Vector3.Dot(normal, CommPodLight));
-            var highlight = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(normal, CommPodHighlight)), CommPodHighlightSharpness);
-            var baseShade = Mathf.Clamp01(0.7f + 0.3f * (1f - Vector2.Distance(new Vector2(x, y), CommPodBrightSpot) / CommPodBrightSpotReach));
-            var shade = Mathf.Clamp01(baseShade * (CommPodAmbient + CommPodDiffuseGain * diffuse) + CommPodHighlightGain * highlight);
-            var softEdge = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CommPodEdgeFadeStart, CommPodEdgeFadeEnd, radius));
-            return new Color(shade, shade, shade, Mathf.Clamp01(Disc(x, y, CommPodDiscRadius)) * softEdge);
-        }
 
         /// <summary>
         /// The planet curving along the bottom, lit from above: a bright atmosphere band along its horizon, a halo above it,
