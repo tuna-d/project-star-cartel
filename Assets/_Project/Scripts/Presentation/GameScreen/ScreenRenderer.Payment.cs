@@ -36,12 +36,12 @@ namespace StarCartel.Presentation
         /// <summary>The soft dot the payment trails and bursts are made of; null before the scene is built.</summary>
         public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : planetDotSprite;
 
-        /// <summary>The tint of a player's commPod, the same on the commPod itself and wherever the player is shown by it.</summary>
+        /// <summary>The tint of a player's Comm Pod, the same on the Comm Pod itself and wherever the player is shown by it.</summary>
         private static Color CommPodColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
 
         /// <summary>
         /// Opens the payment panel for <paramref name="scene"/> in the middle of the overlay area, on <paramref name="layer"/>:
-        /// the played card large, a header saying what is charged, and a row per payer with their commPod, name, what they owed
+        /// the played card large, a header saying what is charged, and a row per payer with their Comm Pod, name, what they owed
         /// and an empty place for each card they will hand over. The cards come in one by one (<see cref="PaymentPanelView.Land"/>).
         /// </summary>
         public PaymentPanelView CreatePaymentPanel(PaymentScene scene, RectTransform layer)
@@ -194,7 +194,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its node on the rail, or over
-        /// its small orbit under the commPod of an opponent. Null when the group is not on screen.
+        /// its small orbit under the Comm Pod of an opponent. Null when the group is not on screen.
         /// </summary>
         public GameObject MarkChargedGroup(PaymentScene scene)
         {
