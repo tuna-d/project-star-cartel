@@ -129,9 +129,9 @@ namespace StarCartel.Tests
             return game;
         }
 
-        private static string SystemsOf(RectTransform orb) => orb.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
+        private static string SystemsOf(RectTransform commPod) => commPod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
 
-        private static Image LitGlowOf(RectTransform orb) => orb.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
+        private static Image LitGlowOf(RectTransform commPod) => commPod.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
 
         private static FeedbackCue[] CompletionOfPhoenixByTheOpponent() => new[]
         {
@@ -139,47 +139,47 @@ namespace StarCartel.Tests
         };
 
         [UnityTest]
-        public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheOrb()
+        public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheCommPod()
         {
             yield return Open();
             yield return Show(TablesInPlay());
-            var orb = _renderer.OrbOf(Opponent);
-            Assert.AreEqual("1/3", SystemsOf(orb), "Test setup: the opponent counts a Complete System.");
-            Assert.IsFalse(LitGlowOf(orb).enabled, "The orb is not lit at rest.");
+            var commPod = _renderer.CommPodOf(Opponent);
+            Assert.AreEqual("1/3", SystemsOf(commPod), "Test setup: the opponent counts a Complete System.");
+            Assert.IsFalse(LitGlowOf(commPod).enabled, "The commPod is not lit at rest.");
 
             var cues = CompletionOfPhoenixByTheOpponent();
             _effects.Begin(cues);
             _effects.Play(cues);
             yield return null;
 
-            Assert.AreEqual("0/3", SystemsOf(orb), "The count is held back while the star flies.");
-            Assert.IsFalse(LitGlowOf(orb).enabled);
+            Assert.AreEqual("0/3", SystemsOf(commPod), "The count is held back while the star flies.");
+            Assert.IsFalse(LitGlowOf(commPod).enabled);
             Assert.IsNotNull(_effects.Layer.Find("Star"));
 
-            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
 
-            Assert.AreEqual("1/3", SystemsOf(orb), "The star landed and the count shows.");
-            var glow = LitGlowOf(orb);
-            Assert.IsTrue(glow.enabled, "The orb is lit.");
+            Assert.AreEqual("1/3", SystemsOf(commPod), "The star landed and the count shows.");
+            var glow = LitGlowOf(commPod);
+            Assert.IsTrue(glow.enabled, "The commPod is lit.");
             Assert.Greater(glow.color.a, 0.1f);
         }
 
         [UnityTest]
-        public IEnumerator AnOpponentsCompletion_WithReduceMotion_StillLightsTheOrb_ButDoesNotPunchIt()
+        public IEnumerator AnOpponentsCompletion_WithReduceMotion_StillLightsTheCommPod_ButDoesNotPunchIt()
         {
             yield return Open();
             yield return Show(TablesInPlay());
             _renderer.ReduceMotion = true;
-            var orb = _renderer.OrbOf(Opponent);
+            var commPod = _renderer.CommPodOf(Opponent);
 
             var cues = CompletionOfPhoenixByTheOpponent();
             _effects.Begin(cues);
             _effects.Play(cues);
-            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
 
-            Assert.IsTrue(LitGlowOf(orb).enabled, "The light is not motion, so Reduce Motion keeps it.");
-            Assert.AreEqual(Vector3.one, orb.Find("Sphere").localScale, "The sphere is not punched.");
+            Assert.IsTrue(LitGlowOf(commPod).enabled, "The light is not motion, so Reduce Motion keeps it.");
+            Assert.AreEqual(Vector3.one, commPod.Find("Sphere").localScale, "The sphere is not punched.");
         }
 
         [UnityTest]
@@ -190,7 +190,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(game.Execute(new EndTurn(Viewer)).Accepted);
             yield return Show(game);
 
-            var orbit = _renderer.OrbOf(Viewer).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
+            var orbit = _renderer.CommPodOf(Viewer).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
             Assert.AreSame(orbit, _renderer.PlanetGroupOf(Viewer, null, 0));
         }
 

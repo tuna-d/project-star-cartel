@@ -25,7 +25,7 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator ClickingASmallPlanetInAnOpponentsPanel_ChoosesItForASpySatellite()
         {
-            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's orb opens by itself.
+            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's commPod opens by itself.
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
             yield return Open(GameLaunch.GameScene);
 
@@ -51,7 +51,7 @@ namespace StarCartel.Tests
 
             yield return OpenMenuOf("action.planet-swap", "Swap Planets");
             yield return Click("Swap Planets");
-            Object.FindFirstObjectByType<ScreenRenderer>().ToggleOrb(new PlayerId(2));
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleCommPod(new PlayerId(2));
             yield return null;
 
             yield return ClickTop(SmallCard("planet.draco"));
@@ -87,7 +87,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows(option), $"The {definitionId} menu offers \"{option}\".");
         }
 
-        /// <summary>The small card of <paramref name="definitionId"/> in a Player Orb.</summary>
+        /// <summary>The small card of <paramref name="definitionId"/> in a Comm Pod.</summary>
         private static RectTransform SmallCard(string definitionId) =>
             (RectTransform)Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(p => p.isActiveAndEnabled && p.GetComponent<CardView>() == null && p.name.StartsWith(definitionId + "#")).transform;

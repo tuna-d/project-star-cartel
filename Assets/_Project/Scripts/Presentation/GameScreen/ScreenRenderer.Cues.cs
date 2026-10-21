@@ -16,8 +16,8 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        /// <summary>The opacity the glow of an opponent's orb lights with when a star lands on it.</summary>
-        private const float OrbLitAlpha = 0.75f;
+        /// <summary>The opacity the glow of an opponent's commPod lights with when a star lands on it.</summary>
+        private const float CommPodLitAlpha = 0.75f;
 
         /// <summary>
         /// A Planet Group of a player on screen: its owner, its Star System (null for the Unassigned Rogue Planets, which
@@ -43,15 +43,15 @@ namespace StarCartel.Presentation
             public override int GetHashCode() => HashCode.Combine(Owner, System, Zone);
         }
 
-        /// <summary>An opponent's orb as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
-        private sealed class OrbCounter
+        /// <summary>An opponent's commPod as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
+        private sealed class CommPodCounter
         {
             public Image Glow;
             public TMP_Text Label;
             public int Drawn;
             public int Held;
 
-            /// <summary>How many Complete Systems the orb shows beyond what it is drawn with: a star about to leave it.</summary>
+            /// <summary>How many Complete Systems the commPod shows beyond what it is drawn with: a star about to leave it.</summary>
             public int Leaving;
         }
 
@@ -62,7 +62,7 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<GroupKey, (TMP_Text Label, string Drawn)> _taxLabels = new Dictionary<GroupKey, (TMP_Text, string)>();
 
-        private readonly Dictionary<PlayerId, OrbCounter> _orbCounters = new Dictionary<PlayerId, OrbCounter>();
+        private readonly Dictionary<PlayerId, CommPodCounter> _commPodCounters = new Dictionary<PlayerId, CommPodCounter>();
 
         /// <summary>The HUD stars as drawn, and how many of them were lit.</summary>
         private Image[] _hudStars = new Image[0];
@@ -85,7 +85,7 @@ namespace StarCartel.Presentation
             _planetGroups.Clear();
             _groupCards.Clear();
             _taxLabels.Clear();
-            _orbCounters.Clear();
+            _commPodCounters.Clear();
             _heldStars.Clear();
             _leavingStars.Clear();
             _litStars.Clear();
@@ -164,12 +164,12 @@ namespace StarCartel.Presentation
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
             _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);
 
-        private void RememberOrbCounter(PlayerId owner, Image glow, TMP_Text label, int drawn) =>
-            _orbCounters[owner] = new OrbCounter { Glow = glow, Label = label, Drawn = drawn };
+        private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn) =>
+            _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn };
 
         /// <summary>
         /// Where <paramref name="player"/>'s <paramref name="zone"/>th Planet Group of <paramref name="system"/> is drawn: the
-        /// rail node for the viewer, the small orbit in the Player Orb for an opponent. A null <paramref name="system"/> asks
+        /// rail node for the viewer, the small orbit in the Comm Pod for an opponent. A null <paramref name="system"/> asks
         /// for their Unassigned Rogue Planets. Their group area (or Table) when it is not on screen.
         /// </summary>
         /// <remarks>
@@ -196,7 +196,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where a star flies to for <paramref name="player"/>: the next dark star of the HUD counter for the viewer, the
-        /// sphere of their Player Orb for an opponent.
+        /// sphere of their Comm Pod for an opponent.
         /// </summary>
         public RectTransform CounterOf(PlayerId player)
         {
@@ -206,9 +206,9 @@ namespace StarCartel.Presentation
                 var progress = HudProgress();
                 return progress != null ? progress : turnText.rectTransform;
             }
-            var orb = PlayerOrbArea(player);
-            var sphere = orb != null ? orb.Find(SphereName) : null;
-            return sphere != null ? (RectTransform)sphere : orb;
+            var commPod = CommPodArea(player);
+            var sphere = commPod != null ? commPod.Find(SphereName) : null;
+            return sphere != null ? (RectTransform)sphere : commPod;
         }
 
         private RectTransform HudProgress() => turnText.rectTransform.parent.Find("Complete Systems") as RectTransform;
@@ -224,7 +224,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Playback starts: for each star the <paramref name="cues"/> send to a counter, the counter shows one Complete
-        /// System fewer (the newest HUD star goes dark; an opponent's orb counts one less) until the star lands, and the Tax
+        /// System fewer (the newest HUD star goes dark; an opponent's commPod counts one less) until the star lands, and the Tax
         /// pills of the Tax updates show what they were.
         /// </summary>
         public void HoldPlayback(IReadOnlyCollection<FeedbackCue> cues)
@@ -234,12 +234,12 @@ namespace StarCartel.Presentation
             foreach (var flight in flights)
             {
                 if (flight.Key == _viewer) HoldHudStars(flight.Count());
-                else HoldOrb(flight.Key, flight.Count());
+                else HoldCommPod(flight.Key, flight.Count());
             }
             foreach (var loss in cues.Where(c => c.Motion == MotionCueKind.StarLoss && c.Player.HasValue).GroupBy(c => c.Player.Value))
             {
                 if (loss.Key == _viewer) HoldLeavingHudStars(loss.Count());
-                else HoldLeavingOrb(loss.Key, loss.Count());
+                else HoldLeavingCommPod(loss.Key, loss.Count());
             }
             foreach (var cue in cues.Where(c => c.Motion == MotionCueKind.TaxUpdate))
                 if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
@@ -268,18 +268,18 @@ namespace StarCartel.Presentation
             }
         }
 
-        private void HoldLeavingOrb(PlayerId player, int count)
+        private void HoldLeavingCommPod(PlayerId player, int count)
         {
-            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return;
-            orb.Leaving = Mathf.Min(count, CoreInfo.CompleteSystemsToWin - orb.Drawn);
-            ShowOrbCount(orb, orb.Drawn + orb.Leaving);
+            if (!_commPodCounters.TryGetValue(player, out var commPod) || commPod.Label == null) return;
+            commPod.Leaving = Mathf.Min(count, CoreInfo.CompleteSystemsToWin - commPod.Drawn);
+            ShowCommPodCount(commPod, commPod.Drawn + commPod.Leaving);
         }
 
-        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their orb.</summary>
+        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their commPod.</summary>
         public RectTransform LeavingCounterOf(PlayerId player) =>
             player == _viewer && _leavingStars.Count > 0 && _leavingStars.Peek() != null ? _leavingStars.Peek().rectTransform : CounterOf(player);
 
-        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the orb counts one less.</summary>
+        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the commPod counts one less.</summary>
         public void DarkenLeavingStar(PlayerId player)
         {
             if (player == _viewer)
@@ -288,21 +288,21 @@ namespace StarCartel.Presentation
                 var star = _leavingStars.Dequeue();
                 if (star != null) star.color = Tokens.Colors.TextMuted;
             }
-            else if (_orbCounters.TryGetValue(player, out var orb) && orb.Label != null && orb.Leaving > 0)
+            else if (_commPodCounters.TryGetValue(player, out var commPod) && commPod.Label != null && commPod.Leaving > 0)
             {
-                orb.Leaving--;
-                ShowOrbCount(orb, orb.Drawn + orb.Leaving);
+                commPod.Leaving--;
+                ShowCommPodCount(commPod, commPod.Drawn + commPod.Leaving);
             }
         }
 
-        private void HoldOrb(PlayerId player, int count)
+        private void HoldCommPod(PlayerId player, int count)
         {
-            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return;
-            orb.Held = Mathf.Min(count, orb.Drawn);
-            ShowOrbCount(orb, orb.Drawn - orb.Held);
+            if (!_commPodCounters.TryGetValue(player, out var commPod) || commPod.Label == null) return;
+            commPod.Held = Mathf.Min(count, commPod.Drawn);
+            ShowCommPodCount(commPod, commPod.Drawn - commPod.Held);
         }
 
-        private static void ShowOrbCount(OrbCounter orb, int count) => orb.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
+        private static void ShowCommPodCount(CommPodCounter commPod, int count) => commPod.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
 
         /// <summary>The next held HUD star lights; returns it so the flight can punch it, or null when none is held.</summary>
         public Image LightNextStar()
@@ -314,21 +314,21 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A star landed on <paramref name="player"/>'s orb: its count rises by one and its glow lights. Returns the glow so
-        /// the flight can fade it, or null when the orb is not on screen.
+        /// A star landed on <paramref name="player"/>'s commPod: its count rises by one and its glow lights. Returns the glow so
+        /// the flight can fade it, or null when the commPod is not on screen.
         /// </summary>
-        public Image LightOrb(PlayerId player)
+        public Image LightCommPod(PlayerId player)
         {
-            if (!_orbCounters.TryGetValue(player, out var orb) || orb.Label == null) return null;
-            if (orb.Held > 0)
+            if (!_commPodCounters.TryGetValue(player, out var commPod) || commPod.Label == null) return null;
+            if (commPod.Held > 0)
             {
-                orb.Held--;
-                ShowOrbCount(orb, orb.Drawn - orb.Held);
+                commPod.Held--;
+                ShowCommPodCount(commPod, commPod.Drawn - commPod.Held);
             }
-            if (orb.Glow == null) return null;
-            orb.Glow.enabled = true;
-            orb.Glow.color = CardPalette.WithAlpha(Tokens.Colors.Accent, OrbLitAlpha);
-            return orb.Glow;
+            if (commPod.Glow == null) return null;
+            commPod.Glow.enabled = true;
+            commPod.Glow.color = CardPalette.WithAlpha(Tokens.Colors.Accent, CommPodLitAlpha);
+            return commPod.Glow;
         }
 
         /// <summary>The Tax pill of a Planet Group shows the Tax <paramref name="cue"/> says it has after the events.</summary>
@@ -339,7 +339,7 @@ namespace StarCartel.Presentation
                 entry.Label.text = Crystals.Format(cue.TaxAfter);
         }
 
-        /// <summary>Playback ended or was skipped: every held star is lit, every orb shows what it is drawn with and every Tax pill too.</summary>
+        /// <summary>Playback ended or was skipped: every held star is lit, every commPod shows what it is drawn with and every Tax pill too.</summary>
         public void ReleasePlayback()
         {
             foreach (var star in _litStars)
@@ -349,12 +349,12 @@ namespace StarCartel.Presentation
             foreach (var star in _leavingStars)
                 if (star != null) star.color = Tokens.Colors.TextMuted;
             _leavingStars.Clear();
-            foreach (var orb in _orbCounters.Values)
+            foreach (var commPod in _commPodCounters.Values)
             {
-                if (orb.Label != null) ShowOrbCount(orb, orb.Drawn);
-                if (orb.Glow != null) orb.Glow.enabled = false;
-                orb.Held = 0;
-                orb.Leaving = 0;
+                if (commPod.Label != null) ShowCommPodCount(commPod, commPod.Drawn);
+                if (commPod.Glow != null) commPod.Glow.enabled = false;
+                commPod.Held = 0;
+                commPod.Leaving = 0;
             }
             foreach (var entry in _taxLabels.Values)
                 if (entry.Label != null) entry.Label.text = entry.Drawn;

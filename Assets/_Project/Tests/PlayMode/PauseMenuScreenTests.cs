@@ -101,7 +101,7 @@ namespace StarCartel.Tests
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAPlayerOrb()
+        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInACommPod()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);
@@ -116,7 +116,7 @@ namespace StarCartel.Tests
                     && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
             yield return ExplainPlanet((RectTransform)table.transform);
 
-            Object.FindFirstObjectByType<ScreenRenderer>().ToggleOrb(new PlayerId(1));
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleCommPod(new PlayerId(1));
             yield return null;
             var opponent = Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(pointer => pointer.isActiveAndEnabled && pointer.GetComponent<CardView>() == null

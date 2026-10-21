@@ -1,8 +1,8 @@
-# Planet Horizon hand and Player Orb evidence
+# Planet Horizon hand and Comm Pod evidence
 
 Visual evidence for #317 and #319, part of #311. The reference images are the owner's R · Planet Horizon mockups from `output/ui-concepts/s6_Rd.png` and `s6_Rm.png`.
 
-The before and after captures use the explicit `StarCartel.Tests.ScreenshotTool` with its fixed Interaction-layer showcase. Before captures precede these two tickets. The full reference includes other screen elements; this PR changes the hand, Auto-sort control and Player Orbs only.
+The before and after captures use the explicit `StarCartel.Tests.ScreenshotTool` with its fixed Interaction-layer showcase. Before captures precede these two tickets. The full reference includes other screen elements; this PR changes the hand, Auto-sort control and Comm Pods only.
 
 | Layout | Reference | Before | After |
 | --- | --- | --- | --- |

@@ -128,13 +128,13 @@ namespace StarCartel.Tests
             Assert.IsTrue(sawLargeAction);
             Assert.IsTrue(sawArrivalStar);
             Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"));
-            Assert.IsFalse(renderer.OrbOf(victim).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Draco"));
+            Assert.IsFalse(renderer.CommPodOf(victim).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Draco"));
             var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
             Assert.AreEqual(2, stars.Count(i => i.color == Tokens.Colors.Accent));
         }
         private static int Counter(ScreenRenderer renderer, PlayerId owner) => owner == renderer.Viewer
             ? renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>().Count(i => i.color == Tokens.Colors.Accent)
-            : int.Parse(renderer.OrbOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
+            : int.Parse(renderer.CommPodOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
 
         private static IReadOnlyList<GameEvent> Invade(Game game, PlanetGroup group)
         {
@@ -160,7 +160,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InvasionMovesToAnOpponentsOrb_FromTheViewersRailOrAnotherOrb_WithOrWithoutReduceMotion()
+        public IEnumerator InvasionMovesToAnOpponentsCommPod_FromTheViewersRailOrAnotherCommPod_WithOrWithoutReduceMotion()
         {
             foreach (var viewer in new[] { 2, 1 })
             foreach (var reduced in new[] { false, true })
@@ -190,7 +190,7 @@ namespace StarCartel.Tests
                 var sawVictimShake = false;
                 var victimArea = renderer.TableOf(victim);
                 var victimHome = victimArea.anchoredPosition;
-                var other = renderer.OrbOf(winner);
+                var other = renderer.CommPodOf(winner);
                 var otherHome = other.anchoredPosition;
                 for (var elapsed = 0f; playback.IsPlaying && elapsed < 12f; elapsed += Time.unscaledDeltaTime)
                 {
@@ -199,7 +199,7 @@ namespace StarCartel.Tests
                         sawMoving = true;
                         sawVictimShake |= Vector2.Distance(victimHome, victimArea.anchoredPosition) > 0.1f;
                         Assert.Less(Vector2.Distance(otherHome, other.anchoredPosition), 0.1f,
-                            "The victim's impact does not shake an unrelated orb.");
+                            "The victim's impact does not shake an unrelated commPod.");
                     }
                     var all = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None);
                     sawSpark |= all.Any(r => r.name == "Spark");
