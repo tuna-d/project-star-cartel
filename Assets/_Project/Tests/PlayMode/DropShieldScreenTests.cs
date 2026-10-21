@@ -79,7 +79,7 @@ namespace StarCartel.Tests
             yield return null;
             renderer.DiscardPile.GetComponentInChildren<Button>().onClick.Invoke();
             yield return null;
-            Assert.IsTrue(renderer.OverlayArea.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "The moon drawer shows the discarded Raise Shields.");
+            Assert.IsTrue(renderer.OverlayArea.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "The discard pile drawer shows the discarded Raise Shields.");
             Assert.AreEqual(P0, renderer.Viewer, "The Shield Chain passes back to the action's player.");
         }
 

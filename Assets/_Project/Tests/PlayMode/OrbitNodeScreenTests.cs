@@ -232,6 +232,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheOrbitMap_DoesNotRunIntoTheDeckOrTheMoveLogBubble([Values(false, true)] bool portrait)
+        {
+            yield return OpenSeven(portrait);
+
+            var map = Bounds(_renderer.RailMap);
+            var deck = Bounds(_renderer.DrawPile);
+            var log = Bounds((RectTransform)GameObject.Find("Move log").transform);
+            Assert.IsFalse(map.Overlaps(deck), "The orbit map clears the deck.");
+            Assert.IsFalse(map.Overlaps(log), "The orbit map clears the Move Log bubble.");
+        }
+
+        [UnityTest]
         public IEnumerator InPortrait_FourNodesSitOnTheInnerOrbit_AndTheRestAreSmallerAndNameless_KeepingTheirTax()
         {
             yield return OpenSeven(true);

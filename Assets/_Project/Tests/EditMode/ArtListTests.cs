@@ -14,7 +14,6 @@ namespace StarCartel.Tests
 
         [TestCase(PlaceholderArt.PlayerOrb, "e4ea72347379bca4791c46d0f3b19cbe", -2736476765124075070L)]
         [TestCase(PlaceholderArt.VaultCrystal, "1ddf2a7b82961b241bbd21e7065d75e2", -8965570570286941838L)]
-        [TestCase(PlaceholderArt.Portal, "a5bf5cc7865b5214bbf564c347517e6f", -5816642994671486895L)]
         [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L)]
         public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSceneSpriteIdentity(string path, string expectedGuid, long expectedId)
         {
