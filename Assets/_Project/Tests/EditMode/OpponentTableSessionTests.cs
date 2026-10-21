@@ -18,6 +18,27 @@ namespace StarCartel.Tests
 
         private static readonly PlayerId P3 = new PlayerId(3);
 
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void MatchPoint_RequiresCompleteSystemsOfTwoDifferentStarSystems_ForViewerAndOpponent(bool sameSystem, bool expected)
+        {
+            var second = sameSystem ? Lyra : Phoenix;
+            var game = GameWhereP0Holds(Lyra, Lyra, second, second);
+            Assert.IsFalse(HotSeatSession.Start(game, openHands: true).Screen.ViewerAtMatchPoint);
+            Play(game, P0, Lyra, StarSystemId.Lyra);
+            Play(game, P0, Lyra, StarSystemId.Lyra);
+            Assert.IsFalse(HotSeatSession.Start(game, openHands: true).Screen.ViewerAtMatchPoint);
+            Play(game, P0, second, second.Systems[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            Play(game, P0, second, second.Systems[0]);
+
+            var viewer = HotSeatSession.Start(game, openHands: true).Screen;
+            var opponent = HotSeatSession.Start(game, openHands: true, seats: new[] { AI, Human }).Screen;
+            Assert.AreEqual(expected, viewer.ViewerAtMatchPoint);
+            Assert.AreEqual(expected, opponent.Opponents.Single(o => o.Player == P0).IsMatchPoint);
+        }
+
         private static void Play(Game game, PlayerId player, CardDefinition definition, StarSystemId? system = null)
         {
             var card = InHand(game, player, definition);

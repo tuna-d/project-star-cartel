@@ -42,6 +42,9 @@ namespace StarCartel.Interaction
         /// <summary>The viewer's Complete Systems toward the three needed to win; hidden during Handoff.</summary>
         public int ViewerCompleteSystems => View?.CountedCompleteSystems(Viewer).Count ?? 0;
 
+        /// <summary>The viewer holds Complete Systems of two different Star Systems; hidden during Handoff.</summary>
+        public bool ViewerAtMatchPoint => ViewerCompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
@@ -420,6 +423,8 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class OpponentTable
     {
+        /// <summary>Whether this opponent holds Complete Systems of two different Star Systems.</summary>
+        public bool IsMatchPoint => CompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
         public PlayerId Player { get; }
 
         /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
