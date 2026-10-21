@@ -204,7 +204,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void AnOpponentTable_ListsTheCardsOfTheirVault_FromTheHighestCashValue_SoAnOrbCanOpenThem()
+        public void AnOpponentTable_ListsTheCardsOfTheirVault_FromTheHighestCashValue_SoAnCommPodCanOpenThem()
         {
             var game = GameWhere(new CardDefinition[0], new[] { Money1, Money5, Money3 });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -231,7 +231,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void OnlyTheOpponentWhoseTurnItIs_IsActive_SoOnlyTheirOrbPulses()
+        public void OnlyTheOpponentWhoseTurnItIs_IsActive_SoOnlyTheirCommPodPulses()
         {
             var game = GameWhere(new CardDefinition[0], new CardDefinition[0], new CardDefinition[0]);
             GameAssert.Accepted(game, new EndTurn(P0));
