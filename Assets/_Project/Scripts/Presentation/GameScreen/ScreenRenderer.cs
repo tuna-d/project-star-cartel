@@ -37,17 +37,15 @@ namespace StarCartel.Presentation
         private const float AreaHeadingHeight = 32f;
         private const float Gap = Tokens.Space.M;
         private const float Raised = 28f;
-        // The hand fans along the planet rim: cards overlap by FanStepShare of a card, and the fan keeps FanEdgeReserve
+        // The hand fans along the planet rim: cards expose FanStepShare of a card, and the fan keeps FanEdgeReserve
         // free across the screen for rotated corners and hover growth. The middle sits FanDip below the ends' curve.
-        private const float FanStepShare = 0.68f;
+        private const float FanStepShare = 0.8f;
         private const float FanEdgeReserve = 160f;
         private const float FanTiltDegrees = 12f;
         private const float FanDip = 12f;
         private const float FanCurve = 18f;
-        // The Auto-sort icon sits below the hand's top edge, off to one side.
+        // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
-        private const float AutoSortInset = 4f;
-        private const float AutoSortTop = -76f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
 
@@ -1000,7 +998,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Auto-sort icon near the hand, opposite the End Turn control, lit while it is on; it waits while events play.
+        /// The Auto-sort icon beside the hand in landscape, or between the discard pile and Vault in portrait; it waits while events play.
         /// </summary>
         private void ShowAutoSortToggle(ScreenModel screen)
         {
@@ -1010,23 +1008,45 @@ namespace StarCartel.Presentation
             toggle.name = "AutoSort";
             toggle.Chosen = on;
             toggle.gameObject.AddComponent<HandAutoSortAccessibility>().Init(on);
-            // Two opposing arrows, drawn without a font-dependent glyph.
-            var color = on ? Tokens.Colors.Accent : Tokens.Colors.Text;
+            // The round surface and horizontal arrows follow the row of hand cards.
+            var surface = toggle.GetComponent<Image>();
+            surface.sprite = planetDotSprite;
+            surface.type = Image.Type.Simple;
+            surface.preserveAspect = true;
+            var color = on ? Tokens.Colors.Background : Tokens.Colors.Text;
             for (var arrow = 0; arrow < 2; arrow++)
             {
-                var x = 20f + arrow * 16f;
+                var y = 18f + arrow * 16f;
                 var stem = Ui.Panel("Sort arrow", toggle.transform, color);
-                Ui.Place(stem.rectTransform, x, 16f, 3f, 24f);
+                Ui.Place(stem.rectTransform, 16f, y, 24f, 3f);
                 for (var side = -1; side <= 1; side += 2)
                 {
                     var head = Ui.Panel("Arrow head", toggle.transform, color);
-                    Ui.Place(head.rectTransform, x + 1.5f, arrow == 0 ? 16f : 40f, 3f, 11f);
+                    Ui.Place(head.rectTransform, 0f, 0f, 11f, 3f);
+                    head.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    head.rectTransform.anchoredPosition = new Vector2(arrow == 0 ? 16f : 40f, -y - 1.5f);
                     head.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (arrow == 0 ? 0f : 180f) + side * 45f);
                 }
             }
             var portrait = GetComponent<DeviceLayout>().Layout == ScreenLayout.Portrait;
-            var toggleX = portrait ? AutoSortInset : handArea.rect.width - AutoSortSize - AutoSortInset;
-            Ui.Place((RectTransform)toggle.transform, toggleX, AutoSortTop, AutoSortSize, AutoSortSize);
+            Vector2 InHand(RectTransform area, Vector2 point) => handArea.InverseTransformPoint(area.TransformPoint(point));
+            Vector2 centre;
+            if (portrait)
+            {
+                var afterDiscard = InHand(discardPileArea, new Vector2(discardPileArea.rect.xMax, discardPileArea.rect.center.y));
+                var beforeVault = InHand(vaultArea, new Vector2(vaultArea.rect.xMin, vaultArea.rect.center.y));
+                centre = new Vector2((afterDiscard.x + beforeVault.x) / 2f, beforeVault.y);
+            }
+            else
+            {
+                var endTurn = (RectTransform)endTurnButton.transform;
+                var beforeEndTurn = InHand(endTurn, new Vector2(endTurn.rect.xMin, endTurn.rect.center.y));
+                centre = new Vector2(beforeEndTurn.x - Tokens.Space.L - AutoSortSize / 2f, handArea.rect.yMax);
+            }
+            var rect = (RectTransform)toggle.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(AutoSortSize, AutoSortSize);
+            rect.anchoredPosition = centre - handArea.rect.center;
         }
 
         /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>
