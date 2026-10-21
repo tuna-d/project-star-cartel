@@ -315,6 +315,7 @@ namespace StarCartel.Tests
         private int ChoosePlanetFromRail()
         {
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            if (renderer.OverlayArea.Find("Payment decision") != null) return IdOf(Asset("planet.draco"));
             var node = renderer.RailNodes.Single(n => n.name == "Node Draco");
             ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
             return IdOf(Asset("planet.draco"));
@@ -382,8 +383,13 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        private static RectTransform Asset(string definition) => (RectTransform)Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-            .Single(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).transform;
+        private static RectTransform Asset(string definition)
+        {
+            var overlay = Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea;
+            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
+            return (RectTransform)(cards.FirstOrDefault(c => c.transform.IsChildOf(overlay)) ?? cards.Single()).transform;
+        }
 
         /// <summary>The instance id of a drawn card, which its name ends with after the '#'.</summary>
         private static int IdOf(RectTransform card) => int.Parse(card.name.Substring(card.name.IndexOf('#') + 1).Split(' ')[0]);
