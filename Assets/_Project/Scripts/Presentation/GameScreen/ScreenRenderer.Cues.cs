@@ -183,7 +183,7 @@ namespace StarCartel.Presentation
         public Sprite StarSprite => Or(nodeStarSprite, roundedSprite);
 
         /// <summary>
-        /// Where a star flies to for <paramref name="player"/>: the next dark star of the HUD counter for the viewer, the
+        /// Where a star flies to for <paramref name="player"/>: the banner count for the viewer, the
         /// sphere of their Comm Pod for an opponent.
         /// </summary>
         public RectTransform CounterOf(PlayerId player)
@@ -207,7 +207,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Playback starts: for each star the <paramref name="cues"/> send to a counter, the counter shows one Complete
-        /// System fewer (the newest HUD star goes dark; an opponent's Comm Pod counts one less) until the star lands, and the Tax
+        /// System fewer (the viewer's banner or an opponent's Comm Pod counts one less) until the star lands, and the Tax
         /// pills of the Tax updates show what they were.
         /// </summary>
         public void HoldPlayback(IReadOnlyCollection<FeedbackCue> cues)
@@ -216,12 +216,12 @@ namespace StarCartel.Presentation
             var flights = cues.Where(c => c.Motion == MotionCueKind.StarFlight && c.Player.HasValue).GroupBy(c => c.Player.Value);
             foreach (var flight in flights)
             {
-                if (flight.Key == _viewer) HoldHudStars(flight.Count());
+                if (flight.Key == _viewer) HoldHudSystems(flight.Count());
                 else HoldCommPod(flight.Key, flight.Count());
             }
             foreach (var loss in cues.Where(c => c.Motion == MotionCueKind.StarLoss && c.Player.HasValue).GroupBy(c => c.Player.Value))
             {
-                if (loss.Key == _viewer) HoldLeavingHudStars(loss.Count());
+                if (loss.Key == _viewer) HoldLeavingHudSystems(loss.Count());
                 else HoldLeavingCommPod(loss.Key, loss.Count());
             }
             foreach (var cue in cues.Where(c => c.Motion == MotionCueKind.TaxUpdate))
@@ -230,13 +230,13 @@ namespace StarCartel.Presentation
                     entry.Label.text = Crystals.Format(cue.TaxBefore);
         }
 
-        private void HoldHudStars(int count)
+        private void HoldHudSystems(int count)
         {
             _hudHeld = Mathf.Min(_hudDrawn, count);
             ShowHudSystems();
         }
 
-        private void HoldLeavingHudStars(int count)
+        private void HoldLeavingHudSystems(int count)
         {
             _hudLeaving = Mathf.Min(CoreInfo.CompleteSystemsToWin - _hudDrawn, count);
             ShowHudSystems();
@@ -249,10 +249,10 @@ namespace StarCartel.Presentation
             ShowCommPodCount(commPod, commPod.Drawn + commPod.Leaving);
         }
 
-        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their Comm Pod.</summary>
+        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the banner count about to fall, or their Comm Pod.</summary>
         public RectTransform LeavingCounterOf(PlayerId player) => CounterOf(player);
 
-        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the Comm Pod counts one less.</summary>
+        /// <summary>A star left <paramref name="player"/>'s counter: the banner count falls, or the Comm Pod counts one less.</summary>
         public void DarkenLeavingStar(PlayerId player)
         {
             if (player == _viewer)

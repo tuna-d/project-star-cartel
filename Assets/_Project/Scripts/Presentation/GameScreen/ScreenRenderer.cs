@@ -159,6 +159,9 @@ namespace StarCartel.Presentation
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text systemsText;
+        [SerializeField] private RectTransform turnTimerArea;
+        [SerializeField] private Image turnTimerBar;
+        [SerializeField] private TMP_Text turnTimerSeconds;
         [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
@@ -471,10 +474,20 @@ namespace StarCartel.Presentation
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
             turnText.text = $"{screen.NameOf(view.ActivePlayer).ToUpperInvariant()}'S TURN";
+            turnText.color = view.ActivePlayer == screen.Viewer ? Tokens.Colors.Accent : CommPodColour(view.ActivePlayer);
             var room = turnText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 120f;
             var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
             GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
             RememberHudSystems(screen.ViewerCompleteSystems);
+            turnTimerArea.gameObject.SetActive(screen.TurnTimeLeft.HasValue);
+            if (screen.TurnTimeLeft is int seconds)
+            {
+                var colour = seconds <= HotSeatSession.TurnTimerWarningSeconds ? Tokens.Colors.Warning : Tokens.Colors.Accent;
+                turnTimerBar.color = turnTimerSeconds.color = colour;
+                turnTimerSeconds.text = $"{seconds}s";
+                var limit = Mathf.Max(1f, screen.TurnTimeLimit ?? seconds);
+                turnTimerBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / limit), 1f);
+            }
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
@@ -1168,6 +1181,10 @@ namespace StarCartel.Presentation
         public RectTransform TurnText => turnText.rectTransform;
 
         public TMP_Text SystemsCount => systemsText;
+
+        public Image TurnTimerBar => turnTimerBar;
+
+        public TMP_Text TurnTimerSeconds => turnTimerSeconds;
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;

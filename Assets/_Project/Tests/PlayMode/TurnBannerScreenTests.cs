@@ -67,5 +67,54 @@ namespace StarCartel.Tests
             Assert.AreEqual("SYSTEMS 3 / 3", count.GetComponent<TMP_Text>().text);
             Assert.AreEqual(1, pips.Cast<Transform>().Count(p => p.name == "Used"));
         }
+        [UnityTest]
+        public IEnumerator OpponentTurn_UsesTheirSeatColour_AndOwnTurnUsesAccent()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, new[] { "Ada", "Grace" }, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            Assert.AreEqual(Tokens.Colors.Accent, _renderer.TurnText.GetComponent<TMP_Text>().color);
+            session.EndTurn();
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(new PlayerId(0), session.Screen.Viewer);
+            Assert.AreEqual("GRACE'S TURN", _renderer.TurnText.GetComponent<TMP_Text>().text);
+            var seat = _renderer.CommPodOf(new PlayerId(1)).Find("Sphere").GetComponent<Image>().color;
+            Assert.AreEqual(seat, _renderer.TurnText.GetComponent<TMP_Text>().color);
+        }
+        [UnityTest]
+        public IEnumerator TurnTimer_CountsDownItsBarAndSeconds_TurnsAmberForLastTenSeconds_AndHidesWhenOff()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            var timer = _renderer.TurnText.parent.Find("Turn timer");
+            Assert.IsNotNull(timer, "The timed turn shows a countdown bar under the banner.");
+            Assert.IsTrue(timer.gameObject.activeInHierarchy);
+            var bar = _renderer.TurnTimerBar;
+            var seconds = _renderer.TurnTimerSeconds;
+            Assert.AreEqual("60s", seconds.text);
+            Assert.AreEqual(1f, bar.rectTransform.anchorMax.x, 0.001f);
+            session.TimePassed(30f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual("30s", seconds.text);
+            Assert.AreEqual(0.5f, bar.rectTransform.anchorMax.x, 0.001f);
+            session.TimePassed(19f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual(Tokens.Colors.Accent, bar.color, "Eleven seconds is outside the warning interval.");
+            session.TimePassed(1f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual("10s", seconds.text);
+            Assert.AreEqual(Tokens.Colors.Warning, bar.color);
+            Assert.AreEqual(Tokens.Colors.Warning, seconds.color);
+            var untimed = HotSeatSession.Start(2, 7UL, openHands: true);
+            untimed.PlaybackFinished();
+            _renderer.Render(untimed.Screen, false);
+            Assert.IsFalse(timer.gameObject.activeInHierarchy, "An untimed turn has no countdown bar or seconds.");
+        }
     }
 }

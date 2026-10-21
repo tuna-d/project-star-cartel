@@ -129,11 +129,10 @@ namespace StarCartel.Tests
             Assert.IsTrue(sawArrivalStar);
             Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"));
             Assert.IsFalse(renderer.CommPodOf(victim).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Draco"));
-            var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
-            Assert.AreEqual(2, stars.Count(i => i.color == Tokens.Colors.Accent));
+            Assert.AreEqual("SYSTEMS 2 / 3", renderer.SystemsCount.text);
         }
         private static int Counter(ScreenRenderer renderer, PlayerId owner) => owner == renderer.Viewer
-            ? renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>().Count(i => i.color == Tokens.Colors.Accent)
+            ? int.Parse(renderer.SystemsCount.text.Split(' ')[1])
             : int.Parse(renderer.CommPodOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
 
         private static IReadOnlyList<GameEvent> Invade(Game game, PlanetGroup group)
