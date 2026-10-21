@@ -1198,7 +1198,8 @@ namespace StarCartel.Interaction
                 hidden ? null : RailNode.Of(view, viewer),
                 hidden ? null : _payments.ScenesOf(_eventsToPlay),
                 hidden ? (int?)null : _payments.OpenDemand,
-                hidden ? null : _discardOwners.TopOwner(view.DiscardPile));
+                hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
+                turnTimeLimit: _timed?.Limit);
 
             EndTurnIfNothingElseLeft();
         }

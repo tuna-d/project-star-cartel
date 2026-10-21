@@ -158,7 +158,11 @@ namespace StarCartel.Presentation
 
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
-        [Tooltip("The pips of the plays this turn, a child of the turn title that follows its right edge.")]
+        [SerializeField] private TMP_Text systemsText;
+        [SerializeField] private RectTransform turnTimerArea;
+        [SerializeField] private Image turnTimerBar;
+        [SerializeField] private TMP_Text turnTimerSeconds;
+        [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform discardPileArea;
@@ -460,59 +464,42 @@ namespace StarCartel.Presentation
             ShowTurn(screen, view);
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
-            // The prompt shares its row with a rejection, right-aligned at its end, and stops short of it.
-            var rejectionWidth = screen.Rejection == null ? 0f
-                : Mathf.Min(rejectionText.GetPreferredValues(screen.Rejection).x, rejectionText.rectTransform.rect.width) + Gap;
-            var prompt = promptText.rectTransform;
-            prompt.offsetMax = new Vector2(_promptRight - rejectionWidth, prompt.offsetMax.y);
+            var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
+                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, 160f, 56f, 30f);
             endTurnButton.interactable = screen.CanEndTurn;
         }
 
-        /// <summary>
-        /// The turn title with the Turn Timer's time left beside it, as wide as its text but leaving room for the plays
-        /// pips beside it, shrinking a long name to fit; then a pip per play this turn, filled for each the active player
-        /// has left.
-        /// </summary>
+        /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
-            turnText.text = $"{screen.NameOf(view.ActivePlayer)}'s turn{TurnTime(screen)}";
-            var title = turnText.rectTransform;
-            var room = _turnRowWidth - playsArea.anchoredPosition.x - playsArea.sizeDelta.x;
-            title.sizeDelta = new Vector2(Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, room), title.sizeDelta.y);
-
-            var progress = title.parent.Find("Complete Systems");
-            if (progress != null)
+            turnText.text = $"{screen.NameOf(view.ActivePlayer).ToUpperInvariant()}'S TURN";
+            turnText.color = view.ActivePlayer == screen.Viewer ? Tokens.Colors.Accent : CommPodColour(view.ActivePlayer);
+            var room = turnText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 120f;
+            var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
+            GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
+            RememberHudSystems(screen.ViewerCompleteSystems);
+            turnTimerArea.gameObject.SetActive(screen.TurnTimeLeft.HasValue);
+            if (screen.TurnTimeLeft is int seconds)
             {
-                var stars = progress.GetComponentsInChildren<Image>();
-                for (var i = 0; i < stars.Length; i++)
-                    stars[i].color = i < screen.ViewerCompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
-                RememberHudStars(stars, screen.ViewerCompleteSystems);
+                var colour = seconds <= HotSeatSession.TurnTimerWarningSeconds ? Tokens.Colors.Warning : Tokens.Colors.Accent;
+                turnTimerBar.color = turnTimerSeconds.color = colour;
+                turnTimerSeconds.text = $"{seconds}s";
+                var limit = Mathf.Max(1f, screen.TurnTimeLimit ?? seconds);
+                turnTimerBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / limit), 1f);
             }
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
-            Pips(playsArea, view.PlaysLeft, 0f, 0f, pip, gap);
+            Pips(playsArea, CoreInfo.MaxPlaysPerTurn - view.PlaysLeft, 0f, 0f, pip, gap);
         }
 
-        /// <summary>
-        /// The Turn Timer's time left as minutes and seconds, after a gap: muted, then bold in the Attack colour for the
-        /// last <see cref="HotSeatSession.TurnTimerWarningSeconds"/>. Empty while it times nothing.
-        /// </summary>
-        private static string TurnTime(ScreenModel screen)
-        {
-            if (!(screen.TurnTimeLeft is int left)) return "";
-            var time = $"{left / 60}:{left % 60:00}";
-            return left <= HotSeatSession.TurnTimerWarningSeconds
-                ? $"  <b><color=#{ColorUtility.ToHtmlStringRGB(CardPalette.Attack)}>{time}</color></b>"
-                : $"  <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted)}>{time}</color>";
-        }
-
-        /// <summary>A row of pips, one per play this turn: filled in the accent colour for each of the <paramref name="left"/>, hollow for each used.</summary>
+        /// <summary>A pip per play, filled for each play already used.</summary>
         private void Pips(Transform parent, int left, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < left ? "Left" : "Used", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
+                var dot = Ui.Panel(p < left ? "Used" : "Left", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
                 dot.pixelsPerUnitMultiplier = Tokens.Radius.Control;
                 if (p >= left) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
@@ -1192,6 +1179,12 @@ namespace StarCartel.Presentation
         public RectTransform DiscardPile => discardPileArea;
 
         public RectTransform TurnText => turnText.rectTransform;
+
+        public TMP_Text SystemsCount => systemsText;
+
+        public Image TurnTimerBar => turnTimerBar;
+
+        public TMP_Text TurnTimerSeconds => turnTimerSeconds;
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;
