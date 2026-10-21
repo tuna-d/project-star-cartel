@@ -140,7 +140,7 @@ namespace StarCartel.Tests
         }
 
         private int Counter(PlayerId owner) => owner == _renderer.Viewer
-            ? _renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>().Count(i => i.color == Tokens.Colors.Accent)
+            ? int.Parse(_renderer.SystemsCount.text.Split(' ')[1])
             : int.Parse(_renderer.CommPodOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
 
         [UnityTest]

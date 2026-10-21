@@ -86,21 +86,18 @@ namespace StarCartel.Tests
             Assert.IsFalse(renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<Image>().Any(i => i.name == "Background"));
             warp.onClick.Invoke();
             yield return null;
-            Assert.That(renderer.TurnText.GetComponent<TMP_Text>().text, Does.Contain("Grace"));
+            Assert.That(renderer.TurnText.GetComponent<TMP_Text>().text, Does.Contain("GRACE"));
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
             renderer.Render(HotSeatSession.Start(won, openHands: true).Screen, false);
             yield return null;
-            var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
-            Assert.AreEqual(3, stars.Length, "Complete Systems are visible star images rather than font-dependent glyphs.");
-            Assert.IsTrue(stars.All(star => star.sprite != null && star.enabled && star.gameObject.activeInHierarchy));
-            Assert.AreEqual(2, stars.Count(t => t.color == Tokens.Colors.Accent));
+            Assert.AreEqual("SYSTEMS 2 / 3", renderer.SystemsCount.text);
             var player = new PlayerId(0);
             var draco = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
             Assert.IsTrue(won.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
             renderer.Render(HotSeatSession.Start(won, openHands: true).Screen, false);
             yield return null;
-            Assert.AreEqual(3, stars.Count(t => t.color == Tokens.Colors.Accent));
+            Assert.AreEqual("SYSTEMS 3 / 3", renderer.SystemsCount.text);
 
         }
     }

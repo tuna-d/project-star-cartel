@@ -43,10 +43,7 @@ namespace StarCartel.Tests
             _effects = new GameEffects(_renderer);
         }
 
-        private static Image[] HudStars(ScreenRenderer renderer) =>
-            renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
-
-        private static int LitStars(ScreenRenderer renderer) => HudStars(renderer).Count(s => s.color == Tokens.Colors.Accent);
+        private static int SystemsCount(ScreenRenderer renderer) => int.Parse(renderer.SystemsCount.text.Split(' ')[1]);
 
         private static string TaxOf(RectTransform node) => node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text;
 
@@ -75,7 +72,7 @@ namespace StarCartel.Tests
             yield return Open();
             var node = _renderer.RailNodes[0];
             var drawn = TaxOf(node);
-            var lit = LitStars(_renderer);
+            var lit = SystemsCount(_renderer);
             Assert.Greater(lit, 0, "Test setup: the scenario already counts Complete Systems.");
 
             var cues = CompletionOfLyra();
@@ -83,14 +80,14 @@ namespace StarCartel.Tests
             _effects.Play(cues);
             yield return null;
 
-            Assert.AreEqual(lit - 1, LitStars(_renderer), "The newest star is dark while the star flies.");
+            Assert.AreEqual(lit - 1, SystemsCount(_renderer), "The count is held back while the star flies.");
             Assert.AreEqual(Crystals.Format(1), TaxOf(node), "The pill still shows the old Tax.");
             Assert.IsNotNull(_effects.Layer.Find("Rings"), "The rings expand from the group.");
 
-            for (var waited = 0f; waited < 4f && LitStars(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
 
-            Assert.AreEqual(lit, LitStars(_renderer), "The star lit the counter.");
+            Assert.AreEqual(lit, SystemsCount(_renderer), "The arriving star updates the banner count.");
             Assert.AreEqual(Crystals.Format(LyraTaxNow), TaxOf(node), "The pill shows the Tax after, as the cue says.");
             Assert.AreEqual(drawn, TaxOf(node));
         }
@@ -100,7 +97,7 @@ namespace StarCartel.Tests
         {
             yield return Open();
             _renderer.ReduceMotion = true;
-            var lit = LitStars(_renderer);
+            var lit = SystemsCount(_renderer);
             var cues = CompletionOfLyra().Skip(1).ToArray();
 
             _effects.Begin(cues);
@@ -109,8 +106,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(_effects.Layer.Find("Star"));
             Assert.IsNull(_effects.Layer.Find("Rings"));
 
-            for (var waited = 0f; waited < 4f && LitStars(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.AreEqual(lit, LitStars(_renderer));
+            for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual(lit, SystemsCount(_renderer));
         }
 
         private static readonly PlayerId Opponent = new PlayerId(2);

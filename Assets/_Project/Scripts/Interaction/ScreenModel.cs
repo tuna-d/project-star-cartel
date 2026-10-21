@@ -234,6 +234,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public int? TurnTimeLeft { get; }
 
+        /// <summary>The full duration of the timed decision, so its countdown bar can show the fraction left.</summary>
+        public float? TurnTimeLimit { get; }
+
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
         /// already shows their outcome. The screen reports when it has played them all.
@@ -351,7 +354,8 @@ namespace StarCartel.Interaction
             IReadOnlyList<RailNode> rail = null,
             IReadOnlyList<PaymentScene> payments = null,
             int? openPaymentDemand = null,
-            PlayerId? discardPileTopOwner = null)
+            PlayerId? discardPileTopOwner = null,
+            float? turnTimeLimit = null)
         {
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
@@ -391,6 +395,7 @@ namespace StarCartel.Interaction
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             TurnTimeLeft = turnTimeLeft;
+            TurnTimeLimit = turnTimeLimit;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
