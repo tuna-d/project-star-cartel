@@ -286,7 +286,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// One payer's row of the payment panel: the panel opens with the first payer of its scene, then the cards they gave
-        /// fly in one by one from their commPod (or from the viewer's Vault and Table), each counting up the row's total, and
+        /// fly in one by one from their Comm Pod (or from the viewer's Vault and Table), each counting up the row's total, and
         /// the row's notes appear. After the last payer's row the panel holds (<see cref="PaymentPanelTiming"/>) and
         /// <see cref="ReleasePayment"/> sends the cards on.
         /// </summary>

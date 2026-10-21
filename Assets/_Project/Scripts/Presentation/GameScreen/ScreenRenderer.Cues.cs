@@ -16,7 +16,7 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        /// <summary>The opacity the glow of an opponent's commPod lights with when a star lands on it.</summary>
+        /// <summary>The opacity the glow of an opponent's Comm Pod lights with when a star lands on it.</summary>
         private const float CommPodLitAlpha = 0.75f;
 
         /// <summary>
@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
             public override int GetHashCode() => HashCode.Combine(Owner, System, Zone);
         }
 
-        /// <summary>An opponent's commPod as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
+        /// <summary>An opponent's Comm Pod as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
         private sealed class CommPodCounter
         {
             public Image Glow;
@@ -51,7 +51,7 @@ namespace StarCartel.Presentation
             public int Drawn;
             public int Held;
 
-            /// <summary>How many Complete Systems the commPod shows beyond what it is drawn with: a star about to leave it.</summary>
+            /// <summary>How many Complete Systems the Comm Pod shows beyond what it is drawn with: a star about to leave it.</summary>
             public int Leaving;
         }
 
@@ -224,7 +224,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Playback starts: for each star the <paramref name="cues"/> send to a counter, the counter shows one Complete
-        /// System fewer (the newest HUD star goes dark; an opponent's commPod counts one less) until the star lands, and the Tax
+        /// System fewer (the newest HUD star goes dark; an opponent's Comm Pod counts one less) until the star lands, and the Tax
         /// pills of the Tax updates show what they were.
         /// </summary>
         public void HoldPlayback(IReadOnlyCollection<FeedbackCue> cues)
@@ -275,11 +275,11 @@ namespace StarCartel.Presentation
             ShowCommPodCount(commPod, commPod.Drawn + commPod.Leaving);
         }
 
-        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their commPod.</summary>
+        /// <summary>Where a star leaves <paramref name="player"/>'s counter from: the lit HUD star about to go dark, or their Comm Pod.</summary>
         public RectTransform LeavingCounterOf(PlayerId player) =>
             player == _viewer && _leavingStars.Count > 0 && _leavingStars.Peek() != null ? _leavingStars.Peek().rectTransform : CounterOf(player);
 
-        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the commPod counts one less.</summary>
+        /// <summary>A star left <paramref name="player"/>'s counter: the HUD star goes dark, or the Comm Pod counts one less.</summary>
         public void DarkenLeavingStar(PlayerId player)
         {
             if (player == _viewer)
@@ -314,8 +314,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A star landed on <paramref name="player"/>'s commPod: its count rises by one and its glow lights. Returns the glow so
-        /// the flight can fade it, or null when the commPod is not on screen.
+        /// A star landed on <paramref name="player"/>'s Comm Pod: its count rises by one and its glow lights. Returns the glow so
+        /// the flight can fade it, or null when the Comm Pod is not on screen.
         /// </summary>
         public Image LightCommPod(PlayerId player)
         {
@@ -339,7 +339,7 @@ namespace StarCartel.Presentation
                 entry.Label.text = Crystals.Format(cue.TaxAfter);
         }
 
-        /// <summary>Playback ended or was skipped: every held star is lit, every commPod shows what it is drawn with and every Tax pill too.</summary>
+        /// <summary>Playback ended or was skipped: every held star is lit, every Comm Pod shows what it is drawn with and every Tax pill too.</summary>
         public void ReleasePlayback()
         {
             foreach (var star in _litStars)

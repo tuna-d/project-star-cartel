@@ -11,11 +11,11 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Comm Pods of <see cref="ScreenRenderer"/>: one commPod per opponent in turn order, closed showing the opponent's
+    /// The Comm Pods of <see cref="ScreenRenderer"/>: one Comm Pod per opponent in turn order, closed showing the opponent's
     /// name, Difficulty, hand size, Vault value and a small orbit per Planet Group, and opened into a drawer below the row
     /// with their Table card by card and their Vault. Opening is the viewer's choice and lives here, not in the rules:
-    /// commPods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
-    /// a Table, the commPods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
+    /// Comm Pods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
+    /// a Table, the Comm Pods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
     /// the open hands of the Spectator View.
     /// </summary>
     public sealed partial class ScreenRenderer
@@ -57,40 +57,40 @@ namespace StarCartel.Presentation
         [Tooltip("Holds the drawers the Comm Pods open into, over the screen's middle and under the overlay.")]
         [SerializeField] private RectTransform commPodDrawersArea;
 
-        /// <summary>The commPods the viewer opened.</summary>
+        /// <summary>The Comm Pods the viewer opened.</summary>
         private readonly HashSet<PlayerId> _openedCommPods = new HashSet<PlayerId>();
 
-        /// <summary>The commPods whose drawer is open now: the ones the viewer opened and the ones holding cards to choose.</summary>
+        /// <summary>The Comm Pods whose drawer is open now: the ones the viewer opened and the ones holding cards to choose.</summary>
         private readonly HashSet<PlayerId> _shownCommPods = new HashSet<PlayerId>();
         private readonly HashSet<PlayerId> _activeCommPods = new HashSet<PlayerId>();
         private readonly Dictionary<PlayerId, RectTransform> _commPodDrawers = new Dictionary<PlayerId, RectTransform>();
         private readonly Dictionary<PlayerId, Tween> _commPodPulses = new Dictionary<PlayerId, Tween>();
         private PlayerId? _commPodViewer;
 
-        /// <summary>The glowing sphere inside <paramref name="player"/>'s commPod; null when no commPod is shown.</summary>
+        /// <summary>The glowing sphere inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
         public RectTransform SphereOf(PlayerId player) => CommPodOf(player)?.Find(SphereName) as RectTransform;
 
         private const string SphereName = "Sphere";
 
-        /// <summary>Whether opening an commPod closes the others (a phone), instead of commPods opening independently.</summary>
+        /// <summary>Whether opening an Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
         public bool OneCommPodAtATime { get; set; }
 
-        /// <summary>The commPod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
+        /// <summary>The Comm Pod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
         public RectTransform CommPodOf(PlayerId player) => _commPods.TryGetValue(player, out var commPod) && commPod != null ? commPod : null;
 
-        /// <summary>Whether <paramref name="player"/>'s commPod is open (its drawer shows, or is still closing out).</summary>
+        /// <summary>Whether <paramref name="player"/>'s Comm Pod is open (its drawer shows, or is still closing out).</summary>
         public bool IsCommPodOpen(PlayerId player) => _shownCommPods.Contains(player);
 
-        /// <summary>The drawer of an open commPod with the Table and Vault of <paramref name="player"/>; null while it is closed.</summary>
+        /// <summary>The drawer of an open Comm Pod with the Table and Vault of <paramref name="player"/>; null while it is closed.</summary>
         public RectTransform CommPodDrawerOf(PlayerId player) => _commPodDrawers.TryGetValue(player, out var drawer) && drawer != null ? drawer : null;
 
-        /// <summary>Whether it is <paramref name="player"/>'s turn and their commPod marks it.</summary>
+        /// <summary>Whether it is <paramref name="player"/>'s turn and their Comm Pod marks it.</summary>
         public bool CommPodIsActive(PlayerId player) => _activeCommPods.Contains(player);
 
-        /// <summary>Whether the active commPod of <paramref name="player"/> is pulsing now; false under Reduce Motion, when it glows steadily.</summary>
+        /// <summary>Whether the active Comm Pod of <paramref name="player"/> is pulsing now; false under Reduce Motion, when it glows steadily.</summary>
         public bool CommPodPulses(PlayerId player) => _commPodPulses.TryGetValue(player, out var pulse) && pulse.isAlive;
 
-        /// <summary>Opens the commPod of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
+        /// <summary>Opens the Comm Pod of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
         public void ToggleCommPod(PlayerId player)
         {
             if (_screen == null || !_commPods.ContainsKey(player)) return;
@@ -115,9 +115,9 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// One commPod per opponent, in the turn order the screen lists them, centred along the top. Clicking an commPod chooses
+        /// One Comm Pod per opponent, in the turn order the screen lists them, centred along the top. Clicking an Comm Pod chooses
         /// the player as the target of the play being made when they are one to choose, and opens or closes it otherwise.
-        /// An commPod holding cards to choose is highlighted and the others are dimmed.
+        /// An Comm Pod holding cards to choose is highlighted and the others are dimmed.
         /// </summary>
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
@@ -209,7 +209,7 @@ namespace StarCartel.Presentation
             if (table.PlaysLeft is int left) Pips(commPod, left, 2f, 6f, 10f, 3f);
         }
 
-        /// <summary>Their name and Difficulty under the commPod, then their hand size and Vault value.</summary>
+        /// <summary>Their name and Difficulty under the Comm Pod, then their hand size and Vault value.</summary>
         private void ShowCommPodTexts(ScreenModel screen, OpponentTable table, Transform commPod, float width)
         {
             var player = table.Player;
@@ -298,7 +298,7 @@ namespace StarCartel.Presentation
             RememberPlanetGroup(owner, null, 0, root);
         }
 
-        /// <summary>The shared Small label has tight line metrics; keep its full name visible in the commPod's scroll viewport.</summary>
+        /// <summary>The shared Small label has tight line metrics; keep its full name visible in the Comm Pod's scroll viewport.</summary>
         private static void ShowFullNodeName(Transform node) =>
             node.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
 
@@ -331,7 +331,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The glow behind the sphere of the commPod whose turn it is: it pulses, or under Reduce Motion stays lit without moving.
+        /// The glow behind the sphere of the Comm Pod whose turn it is: it pulses, or under Reduce Motion stays lit without moving.
         /// </summary>
         private void ShowCommPodPulse(PlayerId player, Transform commPod, float sphereX, float width)
         {
@@ -345,13 +345,13 @@ namespace StarCartel.Presentation
         private static bool HoldsTargets(ScreenModel screen, OpponentTable table) =>
             TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
 
-        /// <summary>The commPods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
+        /// <summary>The Comm Pods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
         {
             var wanted = new HashSet<PlayerId>(_openedCommPods.Where(p => _commPods.ContainsKey(p)));
             if (OneCommPodAtATime && wanted.Count > 1)
             {
-                // A switch from landscape: keep the first of the open commPods, in turn order.
+                // A switch from landscape: keep the first of the open Comm Pods, in turn order.
                 var first = screen.Opponents.First(t => wanted.Contains(t.Player)).Player;
                 _openedCommPods.IntersectWith(new[] { first });
                 wanted.IntersectWith(new[] { first });
@@ -399,7 +399,7 @@ namespace StarCartel.Presentation
             Tween.Alpha(group, 0f, CommPodCloseDuration, useUnscaledTime: true).OnComplete(drawer.gameObject, d => { if (d != null) Destroy(d); }, warnIfTargetDestroyed: false);
         }
 
-        /// <summary>The drawer of an opened commPod below the row of commPods: the opponent's Table card by card, then their Vault.</summary>
+        /// <summary>The drawer of an opened Comm Pod below the row of Comm Pods: the opponent's Table card by card, then their Vault.</summary>
         private void OpenCommPod(ScreenModel screen, OpponentTable table, bool animate)
         {
             var player = table.Player;

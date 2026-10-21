@@ -602,7 +602,7 @@ namespace StarCartel.Presentation
                 .ChainCallback(() => Destroy(root)));
         }
 
-        // The star lands: the viewer's next HUD star lights, or an opponent's commPod does and its glow fades; Reduce Motion keeps
+        // The star lands: the viewer's next HUD star lights, or an opponent's Comm Pod does and its glow fades; Reduce Motion keeps
         // the light and leaves out the punch.
         private void Land(PlayerId owner, RectTransform counter, float scale)
         {

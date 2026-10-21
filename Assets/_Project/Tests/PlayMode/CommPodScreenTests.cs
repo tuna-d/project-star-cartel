@@ -17,8 +17,8 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// The Comm Pods of the Game scene, with a simulated mouse: one commPod per opponent in turn order, what a closed commPod shows,
-    /// opening and closing (independent commPods, or one at a time), the pulse of the active player's commPod, and that nothing but what
+    /// The Comm Pods of the Game scene, with a simulated mouse: one Comm Pod per opponent in turn order, what a closed Comm Pod shows,
+    /// opening and closing (independent Comm Pods, or one at a time), the pulse of the active player's Comm Pod, and that nothing but what
     /// the Player View allows is drawn.
     /// </summary>
     public class CommPodScreenTests : PlayModeInputFixture
