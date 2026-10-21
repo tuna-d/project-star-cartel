@@ -38,8 +38,6 @@ Comm Pod avatars reuse the orbit ring for their three arcs and the planet dot fo
 
 ## Planet Horizon (spec #287, ticket #289)
 
-The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit Rail section, tinted per Complete System.
-
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
 | `space-background.png` | Deep space with layered nebulae, stretched over the whole screen behind everything: a soft dim blue glow toward the upper left, a soft dim purple glow toward the right, a near-black navy lane through the middle so the HUD text stays readable, no stars (the star tile adds those). Final art must look the same and be at least this size. | 2048x1152 | PNG, opaque | Full screen, both layouts, reaching past the safe area | Overwrite `Art/Placeholders/space-background.png` |
