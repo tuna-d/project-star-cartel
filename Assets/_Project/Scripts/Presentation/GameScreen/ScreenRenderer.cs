@@ -460,7 +460,7 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            promptText.text = screen.Prompt;
+            promptText.text = screen.ViewerAtMatchPoint ? "One system from victory" : screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
                 promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
@@ -898,6 +898,9 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHand(ScreenModel screen)
         {
+            var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
+            if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
+            handGroup.alpha = opponentTurn ? 0.45f : 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
@@ -993,7 +996,7 @@ namespace StarCartel.Presentation
                 if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
-                else if (!screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
+                else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
         }
 
@@ -1329,10 +1332,7 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Payment)
             {
-                var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm);
-                if (screen.ShieldPrompt != null) ShowBar(screen.PanelText, LowBarBottom, pay, RaiseShieldsButton(screen.CanRaiseShields));
-                else ShowBar(screen.PanelText, LowBarBottom, pay);
-                _paymentDropArea = (RectTransform)pay.transform.parent;
+                ShowPaymentDecision(screen);
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {

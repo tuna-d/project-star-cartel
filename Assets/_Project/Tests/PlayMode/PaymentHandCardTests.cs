@@ -64,14 +64,11 @@ namespace StarCartel.Tests
         {
             yield return OpenUncoveredPayment();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            // The Planet to pay with lies on the payer's Orbit Rail: its node shows it once touched.
-            var node = renderer.RailNodes.Single(n => n.name == "Node Draco");
-            ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
-            Assert.IsNotNull(renderer.RailPopover);
+            Assert.IsNotNull(renderer.OverlayArea.Find("Payment decision"));
             yield return null;
             var money = Asset("money.3");
             var moneyName = money.name;
-            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be paid with from its node.");
+            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be chosen in the payment panel.");
             var area = renderer.DropAreaOf(DropZone.PaymentArea);
             Assert.IsNotNull(area);
 
@@ -124,8 +121,13 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        private static RectTransform Asset(string definition) => (RectTransform)Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-            .Single(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).transform;
+        private static RectTransform Asset(string definition)
+        {
+            var overlay = Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea;
+            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
+            return (RectTransform)(cards.FirstOrDefault(c => c.transform.IsChildOf(overlay)) ?? cards.Single()).transform;
+        }
 
         private static Vector2 Centre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
 

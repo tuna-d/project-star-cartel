@@ -190,7 +190,8 @@ namespace StarCartel.Presentation
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
-            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - (table.IsNext ? 142f : 84f), 24f);
+            var tagWidth = table.IsMatchPoint ? 110f : table.IsNext ? 58f : 0f;
+            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - 84f - tagWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
@@ -222,13 +223,20 @@ namespace StarCartel.Presentation
 
         private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait)
         {
-            if (!table.IsNext) return;
-            var tag = Ui.Panel("Next", parent, Tokens.Colors.Accent, roundedSprite);
+            if (!table.IsNext && !table.IsMatchPoint) return;
+            var widthOfTag = table.IsMatchPoint ? 104f : NextWidth;
+            var tag = Ui.Panel(table.IsMatchPoint ? "Match Point" : "Next", parent,
+                table.IsMatchPoint ? CardPalette.Attack : Tokens.Colors.Accent, roundedSprite);
             var pillWidth = Mathf.Min(width - 8f, 252f);
-            Ui.Place(tag.rectTransform, portrait ? (width - NextWidth) / 2f : (width + pillWidth) / 2f - NextWidth - 6f,
-                portrait ? 194f : 10f, NextWidth, 16f);
-            var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center, "NEXT");
+            Ui.Place(tag.rectTransform, portrait ? (width - widthOfTag) / 2f : (width + pillWidth) / 2f - widthOfTag - 6f,
+                portrait ? 194f : 10f, widthOfTag, 16f);
+            var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+                table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             Ui.Stretch(text.rectTransform);
+            if (!table.IsMatchPoint) return;
+            var opacity = tag.gameObject.AddComponent<CanvasGroup>();
+            if (!ReduceMotion)
+                Tween.Alpha(opacity, 1f, 0.45f, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
         private void ShowHandBacks(int count, Transform parent, float width)
