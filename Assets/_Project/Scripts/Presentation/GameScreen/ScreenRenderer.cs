@@ -923,7 +923,6 @@ namespace StarCartel.Presentation
                 CardDropped?.Invoke(card.InstanceId, zone);
             }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
             {
-                RevealRailFree();
                 Lights.LightUp(offers);
             });
         }
@@ -1024,7 +1023,6 @@ namespace StarCartel.Presentation
                     {
                         _held = drag;
                         _heldId = id;
-                        RevealRailFree();
                         Lights.LightUp(offers);
                     });
                     if (keeps) drag.Resume();
@@ -1072,7 +1070,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
         /// the viewer's Vault area, the Table the viewer's Table area (while a held card fits a Planet Group, only the free
-        /// part of the Orbit Rail after the last node; the whole rail when no room is left for it), a Planet Group or the Unassigned Rogue Planets their
+        /// part in the middle of the orbit map; the whole map when no Planet Group fits), a Planet Group or the Unassigned Rogue Planets their
         /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>

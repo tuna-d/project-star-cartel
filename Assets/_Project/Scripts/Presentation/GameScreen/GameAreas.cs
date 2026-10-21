@@ -73,7 +73,8 @@ namespace StarCartel.Presentation
             }
             else
             {
-                Top(table, 220f, 422f, 220f, 260f);
+                // The orbit map: from under the Player Orbs to above the hand, between the piles on the left and the Vault on the right.
+                Top(table, 220f, 240f, 220f, 510f);
                 Bottom(drawPile, Vector2.zero, new Vector2(36f, 356f), new Vector2(140f, 140f));
                 Bottom(drawLabel, Vector2.zero, new Vector2(36f, 500f), new Vector2(140f, 28f));
                 Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-36f, 356f), new Vector2(140f, 140f));

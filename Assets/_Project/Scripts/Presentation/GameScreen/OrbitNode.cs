@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Draws a node under <paramref name="parent"/> with its top left at (<paramref name="x"/>, <paramref name="y"/>); it is <see cref="SizeOf"/> big.</summary>
-        public static RectTransform Build(Transform parent, OrbitNodeStyle style, OrbitNodeData data, OrbitNodeSize size, float x, float y)
+        public static RectTransform Build(Transform parent, OrbitNodeStyle style, OrbitNodeData data, OrbitNodeSize size, float x, float y, bool showName = true)
         {
             var m = OrbitNodeMetrics.Of(size);
             var root = Ui.Panel("Node", parent, Color.clear, style.Rounded);
@@ -157,7 +157,7 @@ namespace StarCartel.Presentation
 
             var orbit = BuildOrbit(root.transform, style, data, m);
             BuildDots(orbit, style, data, m);
-            BuildLabels(root.transform, style, data, m);
+            BuildLabels(root.transform, style, data, m, showName);
             if (data.Tax != null) BuildPill(root.transform, style, data, m);
             else if (data.Detail != null) BuildDetail(root.transform, style, data, m);
             return root.rectTransform;
@@ -211,7 +211,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The count in the orbit's middle, the star and add-on marks at its right end, and the Star System's name under it.</summary>
-        private static void BuildLabels(Transform root, OrbitNodeStyle style, OrbitNodeData data, OrbitNodeMetrics m)
+        private static void BuildLabels(Transform root, OrbitNodeStyle style, OrbitNodeData data, OrbitNodeMetrics m, bool showName)
         {
             var held = Ui.Text("Held", root, style.Heading, m.HeldFont, data.Complete ? Tokens.Colors.Accent : Tokens.Colors.Text,
                 TextAlignmentOptions.Center, data.Held);
@@ -229,6 +229,7 @@ namespace StarCartel.Presentation
                 Ui.Place(addOn.rectTransform, markX, m.OrbitHeight - m.Mark * 0.75f, m.Mark, m.Mark);
             }
 
+            if (!showName) return;
             var name = Ui.Text("System", root, style.Bold, m.NameFont, data.Colour, TextAlignmentOptions.Center, data.Name);
             name.fontStyle = FontStyles.UpperCase;
             Ui.Place(name.rectTransform, 0f, m.NameTop, m.Size.x, m.NameHeight);
