@@ -51,7 +51,7 @@ namespace StarCartel.Presentation
         private const float OrbCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
         private const float PulseGrow = 1.14f;
-        private const float OrbGlowShare = 1.55f;
+        private const float OrbLitShare = 1.55f;
 
         [Header("Player Orbs")]
         [Tooltip("Holds the drawers the Player Orbs open into, over the screen's middle and under the overlay.")]
@@ -158,7 +158,7 @@ namespace StarCartel.Presentation
             lit.sprite = Or(playerOrbSprite, roundedSprite);
             lit.raycastTarget = false;
             lit.enabled = false;
-            var litSize = SphereSize * OrbGlowShare;
+            var litSize = SphereSize * OrbLitShare;
             Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
             ShowOrbSurface(body.transform, sphereX, sphereColour);
             var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
