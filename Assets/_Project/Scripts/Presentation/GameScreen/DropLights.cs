@@ -39,6 +39,9 @@ namespace StarCartel.Presentation
         /// </summary>
         public bool OffersPlanetGroup { get; private set; }
 
+        /// <summary>Whether drop offers are being shown, including while a released card's drop is resolved.</summary>
+        public bool IsActive { get; private set; }
+
         private readonly struct Light
         {
             public Image Highlight { get; }
@@ -92,6 +95,7 @@ namespace StarCartel.Presentation
         {
             Clear();
             if (offers == null) return;
+            IsActive = true;
             foreach (var offer in offers)
                 if (offer.Zone.Kind == DropZoneKind.PlanetGroup) OffersPlanetGroup = true;
             foreach (var offer in offers)
@@ -131,6 +135,7 @@ namespace StarCartel.Presentation
                 if (light.Highlight != null) UnityEngine.Object.Destroy(light.Highlight.gameObject);
             _lights.Clear();
             OffersPlanetGroup = false;
+            IsActive = false;
         }
 
         /// <summary>The camera the canvas draws with, null for an overlay canvas; the root canvas is looked up once.</summary>

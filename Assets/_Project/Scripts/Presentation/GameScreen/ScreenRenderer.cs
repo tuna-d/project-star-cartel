@@ -1067,7 +1067,7 @@ namespace StarCartel.Presentation
             switch (zone.Kind)
             {
                 case DropZoneKind.Vault: return vaultArea;
-                case DropZoneKind.Table: return Lights.OffersPlanetGroup && _railFree != null && _railFree.gameObject.activeSelf ? _railFree : tableArea;
+                case DropZoneKind.Table: return Lights.IsActive && !Lights.OffersPlanetGroup ? _railMap : _railFree ?? _railMap;
                 case DropZoneKind.DiscardPile: return discardPileArea;
                 case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;

@@ -102,10 +102,23 @@ namespace StarCartel.Interaction
         public IReadOnlyList<RailNode> Rail { get; }
 
         /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
-        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => RailOrbits.Place(Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0), layout);
+        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => AllRailSlots(layout).Take(RailNodeSlotCount).ToArray();
+
+        /// <summary>The empty or new-system places follow the drawn Planet Group and Unassigned Rogue Planet nodes.</summary>
+        public IReadOnlyList<OrbitSlot> SystemPlaceSlots(ScreenLayout layout) => AllRailSlots(layout).Skip(RailNodeSlotCount).ToArray();
+
+        private int RailNodeSlotCount => Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0);
+        private IReadOnlyList<OrbitSlot> AllRailSlots(ScreenLayout layout) =>
+            RailOrbits.Place(RailNodeSlotCount + EmptySystemPlaces + (ShowsNewSystemPlace ? 1 : 0), layout);
 
         /// <summary>A Rogue Planet may be left unassigned and no Unassigned node exists yet, so an empty one is offered last on the rail.</summary>
         public bool HasEmptyUnassignedSlot => CanSelectUnassigned && !Rail.Any(n => n.IsUnassigned);
+
+        /// <summary>The empty places toward three Planet Groups. Unassigned Rogue Planets do not use a system place.</summary>
+        public int EmptySystemPlaces => View == null ? 0 : System.Math.Max(0, 3 - Rail.Count(n => !n.IsUnassigned));
+
+        /// <summary>After the first three Planet Groups, one place starts the next group.</summary>
+        public bool ShowsNewSystemPlace => View != null && Rail.Count(n => !n.IsUnassigned) >= 3;
 
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
