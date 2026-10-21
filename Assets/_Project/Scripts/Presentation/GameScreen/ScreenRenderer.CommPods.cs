@@ -12,7 +12,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The Comm Pods of <see cref="ScreenRenderer"/>: one Comm Pod per opponent in turn order, closed showing the opponent's
-    /// name, Difficulty, hand size, Vault value and a small orbit per Planet Group, and opened into a drawer below the row
+    /// name, avatar arcs, hand size, Vault value and a mini card or chip per Planet Group, and opened into a drawer below the row
     /// with their Table card by card and their Vault. Opening is the viewer's choice and lives here, not in the rules:
     /// Comm Pods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
     /// a Table, the Comm Pods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
@@ -49,12 +49,12 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, Tween> _commPodPulses = new Dictionary<PlayerId, Tween>();
         private PlayerId? _commPodViewer;
 
-        /// <summary>The glowing sphere inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
+        /// <summary>The letter avatar inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
         public RectTransform AvatarOf(PlayerId player) => CommPodOf(player)?.Find(AvatarName) as RectTransform;
 
         private const string AvatarName = "Avatar";
 
-        /// <summary>Whether opening an Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
+        /// <summary>Whether opening a Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
         public bool OneCommPodAtATime { get; set; }
 
         /// <summary>The Comm Pod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
@@ -116,11 +116,12 @@ namespace StarCartel.Presentation
             if (opponents.Count == 0) return;
 
             var areaWidth = commPodsArea.rect.width;
-            var width = Mathf.Min(CommPodMaxWidth, (areaWidth - CommPodGap * (opponents.Count - 1)) / opponents.Count);
-            var left = (areaWidth - opponents.Count * width - (opponents.Count - 1) * CommPodGap) / 2f;
+            var share = areaWidth / opponents.Count;
+            var width = Mathf.Min(CommPodMaxWidth, share - CommPodGap);
+            var left = (share - width) / 2f;
             var height = commPodsArea.rect.height;
             for (var i = 0; i < opponents.Count; i++)
-                ShowCommPod(screen, view, opponents[i], i, left + i * (width + CommPodGap), width, height);
+                ShowCommPod(screen, view, opponents[i], i, left + i * share, width, height);
             ShowCommPodDrawers(screen, animate: false);
         }
 
@@ -189,7 +190,7 @@ namespace StarCartel.Presentation
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
-            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - 84f, 24f);
+            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - (table.IsNext ? 142f : 84f), 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
@@ -223,7 +224,9 @@ namespace StarCartel.Presentation
         {
             if (!table.IsNext) return;
             var tag = Ui.Panel("Next", parent, Tokens.Colors.Accent, roundedSprite);
-            Ui.Place(tag.rectTransform, (width - NextWidth) / 2f, portrait ? 190f : 48f, NextWidth, 16f);
+            var pillWidth = Mathf.Min(width - 8f, 252f);
+            Ui.Place(tag.rectTransform, portrait ? (width - NextWidth) / 2f : (width + pillWidth) / 2f - NextWidth - 6f,
+                portrait ? 194f : 10f, NextWidth, 16f);
             var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center, "NEXT");
             Ui.Stretch(text.rectTransform);
         }

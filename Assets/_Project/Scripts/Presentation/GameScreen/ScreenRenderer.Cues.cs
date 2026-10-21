@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
             public override int GetHashCode() => HashCode.Combine(Owner, System, Zone);
         }
 
-        /// <summary>An opponent's Comm Pod as the cues need it: the glow that lights it, the count its sphere shows, the count it was drawn with and how many of those a flying star still holds back.</summary>
+        /// <summary>An opponent's Comm Pod as the cues need it: the glow that lights it, the count its avatar arcs show, the count it was drawn with and how many of those a flying star still holds back.</summary>
         private sealed class CommPodCounter
         {
             public Image Glow;
@@ -197,7 +197,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where a star flies to for <paramref name="player"/>: the next dark star of the HUD counter for the viewer, the
-        /// sphere of their Comm Pod for an opponent.
+        /// avatar of their Comm Pod for an opponent.
         /// </summary>
         public RectTransform CounterOf(PlayerId player)
         {
@@ -208,8 +208,8 @@ namespace StarCartel.Presentation
                 return progress != null ? progress : turnText.rectTransform;
             }
             var commPod = CommPodArea(player);
-            var sphere = commPod != null ? commPod.Find(AvatarName) : null;
-            return sphere != null ? (RectTransform)sphere : commPod;
+            var avatar = commPod != null ? commPod.Find(AvatarName) : null;
+            return avatar != null ? (RectTransform)avatar : commPod;
         }
 
         private RectTransform HudProgress() => turnText.rectTransform.parent.Find("Complete Systems") as RectTransform;

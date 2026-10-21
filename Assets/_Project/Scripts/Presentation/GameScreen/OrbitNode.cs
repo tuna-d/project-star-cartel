@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The two sizes of the Orbit Rail node: full on the viewer's rail, small under a Comm Pod.</summary>
+    /// <summary>The full and compact sizes supported by an Orbit Rail node.</summary>
     public enum OrbitNodeSize
     {
         Full,
@@ -123,8 +123,8 @@ namespace StarCartel.Presentation
     /// <summary>
     /// The Orbit Rail node: a tilted elliptical orbit tinted in the Star System's colour with a filled dot per Planet held
     /// and an empty ring per Planet missing, all on the ellipse; the Star System's name below in its colour; and a Tax pill
-    /// bordered in that colour. One element in two sizes (<see cref="OrbitNodeSize"/>): the viewer's rail uses the full one,
-    /// the Comm Pods the small one. Size it with <see cref="SizeOf"/>, then draw it with <see cref="Build"/>.
+    /// bordered in that colour. One element in two sizes (<see cref="OrbitNodeSize"/>): the viewer rail uses the full one.
+    /// Size it with <see cref="SizeOf"/>, then draw it with <see cref="Build"/>.
     /// <para>
     /// Children of the returned root, by name: "Orbit area" (holding "Orbit", the optional "Glow", and the dots "Planet" /
     /// "Empty"), "Held", "Star" (complete only), "Add-ons" (add-ons only), "System" (the name), and either "Tax" (the pill,
