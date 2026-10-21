@@ -22,6 +22,7 @@ namespace StarCartel.Presentation
         private static Texture2D _stars;
         private static Sprite _cardBack;
         private static Sprite _glass;
+        private static Sprite _dashedCardOutline;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -31,6 +32,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The back of every card: a lattice, a double rim and an orbit emblem in the accent colour.</summary>
         public static Sprite CardBack => _cardBack != null ? _cardBack : _cardBack = BuildCardBack();
+
+        /// <summary>A white, dashed outline of a card's shape on a transparent ground, tinted by its colour: the place of an empty pile.</summary>
+        public static Sprite DashedCardOutline => _dashedCardOutline != null ? _dashedCardOutline : _dashedCardOutline = BuildDashedCardOutline();
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
         public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
@@ -170,6 +174,25 @@ namespace StarCartel.Presentation
             }
             var texture = NewTexture(w, h, TextureWrapMode.Clamp, pixels);
             return WholeSprite(texture);
+        }
+
+        private static Sprite BuildDashedCardOutline()
+        {
+            const int w = BackWidth, h = BackHeight;
+            const float dash = 18f, on = 10f;
+            var pixels = new Color32[w * h];
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var d = RoundedBox(x, y, w, h, 12f);
+                var stroke = Mathf.Clamp01(1.5f - Mathf.Abs(d + 3f));
+                if (stroke <= 0f) continue;
+                // Dashes run along the perimeter: by x along the long horizontal edges, by y along the vertical ones.
+                var nearHorizontalEdge = Mathf.Min(y, h - 1 - y) < Mathf.Min(x, w - 1 - x);
+                if (Mathf.Repeat(nearHorizontalEdge ? x : y, dash) > on) continue;
+                pixels[y * w + x] = new Color32(255, 255, 255, (byte)(stroke * 255f));
+            }
+            return WholeSprite(NewTexture(w, h, TextureWrapMode.Clamp, pixels));
         }
 
         private static Sprite BuildGlass()
