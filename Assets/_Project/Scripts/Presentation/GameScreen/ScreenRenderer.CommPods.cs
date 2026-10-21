@@ -11,35 +11,18 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Comm Pods of <see cref="ScreenRenderer"/>: one commPod per opponent in turn order, closed showing the opponent's
-    /// name, Difficulty, hand size, Vault value and a small orbit per Planet Group, and opened into a drawer below the row
+    /// The Comm Pods of <see cref="ScreenRenderer"/>: one Comm Pod per opponent in turn order, closed showing the opponent's
+    /// name, avatar arcs, hand size, Vault value and a mini card or chip per Planet Group, and opened into a drawer below the row
     /// with their Table card by card and their Vault. Opening is the viewer's choice and lives here, not in the rules:
-    /// commPods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
-    /// a Table, the commPods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
+    /// Comm Pods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
+    /// a Table, the Comm Pods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
     /// the open hands of the Spectator View.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
         private const float CommPodMaxWidth = 360f;
         private const float CommPodGap = 16f;
-        // Glow, pulse and ring are drawn as multiples of the sphere; the ring is a wide, flat ellipse tilted off level.
-        // The always-on soft glow in the seat colour behind the sphere (the commPod's surface); not the cue highlight.
-        private const float CommPodSurfaceGlowShare = 2.1f;
-        private const float CommPodPulseShare = 2.3f;
-        private const float CommPodRingWidthShare = 1.4f;
-        private const float CommPodRingHeightShare = 0.8f;
-        private const float CommPodRingTilt = -18f;
-        private const float SphereSize = 96f;
-        private const float CommPodNameTop = SphereSize;
-        private const float CommPodNameHeight = 18f;
-        private const float CommPodStatsTop = CommPodNameTop + CommPodNameHeight;
-        private const float CommPodMiniTop = CommPodStatsTop + 18f;
-        private static float CommPodMiniWidth => OrbitNode.SizeOf(OrbitNodeSize.Small).x;
-        private const float CommPodMiniGap = 6f;
-        // Tilted rings, glow outlines and stars extend beyond the shared node's nominal top edge.
-        private const float CommPodMiniTopPadding = 10f;
-        private const float CommPodMiniBottomPadding = 2f;
-        private static float CommPodMiniHeight => OrbitNode.SizeOf(OrbitNodeSize.Small).y;
+        private const float AvatarSize = 64f;
         private const float NextWidth = 52f;
 
         private const float DrawerMinWidth = 460f;
@@ -51,48 +34,45 @@ namespace StarCartel.Presentation
         private const float CommPodOpenDuration = 0.18f;
         private const float CommPodCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
-        private const float PulseGrow = 1.14f;
-        // The accent disc behind the sphere that a cue switches on to light the commPod up; hidden otherwise.
-        private const float CommPodLitShare = 1.55f;
 
         [Header("Comm Pods")]
         [Tooltip("Holds the drawers the Comm Pods open into, over the screen's middle and under the overlay.")]
         [SerializeField] private RectTransform commPodDrawersArea;
 
-        /// <summary>The commPods the viewer opened.</summary>
+        /// <summary>The Comm Pods the viewer opened.</summary>
         private readonly HashSet<PlayerId> _openedCommPods = new HashSet<PlayerId>();
 
-        /// <summary>The commPods whose drawer is open now: the ones the viewer opened and the ones holding cards to choose.</summary>
+        /// <summary>The Comm Pods whose drawer is open now: the ones the viewer opened and the ones holding cards to choose.</summary>
         private readonly HashSet<PlayerId> _shownCommPods = new HashSet<PlayerId>();
         private readonly HashSet<PlayerId> _activeCommPods = new HashSet<PlayerId>();
         private readonly Dictionary<PlayerId, RectTransform> _commPodDrawers = new Dictionary<PlayerId, RectTransform>();
         private readonly Dictionary<PlayerId, Tween> _commPodPulses = new Dictionary<PlayerId, Tween>();
         private PlayerId? _commPodViewer;
 
-        /// <summary>The glowing sphere inside <paramref name="player"/>'s commPod; null when no commPod is shown.</summary>
-        public RectTransform SphereOf(PlayerId player) => CommPodOf(player)?.Find(SphereName) as RectTransform;
+        /// <summary>The letter avatar inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
+        public RectTransform AvatarOf(PlayerId player) => CommPodOf(player)?.Find(AvatarName) as RectTransform;
 
-        private const string SphereName = "Sphere";
+        private const string AvatarName = "Avatar";
 
-        /// <summary>Whether opening an commPod closes the others (a phone), instead of commPods opening independently.</summary>
+        /// <summary>Whether opening a Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
         public bool OneCommPodAtATime { get; set; }
 
-        /// <summary>The commPod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
+        /// <summary>The Comm Pod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
         public RectTransform CommPodOf(PlayerId player) => _commPods.TryGetValue(player, out var commPod) && commPod != null ? commPod : null;
 
-        /// <summary>Whether <paramref name="player"/>'s commPod is open (its drawer shows, or is still closing out).</summary>
+        /// <summary>Whether <paramref name="player"/>'s Comm Pod is open (its drawer shows, or is still closing out).</summary>
         public bool IsCommPodOpen(PlayerId player) => _shownCommPods.Contains(player);
 
-        /// <summary>The drawer of an open commPod with the Table and Vault of <paramref name="player"/>; null while it is closed.</summary>
+        /// <summary>The drawer of an open Comm Pod with the Table and Vault of <paramref name="player"/>; null while it is closed.</summary>
         public RectTransform CommPodDrawerOf(PlayerId player) => _commPodDrawers.TryGetValue(player, out var drawer) && drawer != null ? drawer : null;
 
-        /// <summary>Whether it is <paramref name="player"/>'s turn and their commPod marks it.</summary>
+        /// <summary>Whether it is <paramref name="player"/>'s turn and their Comm Pod marks it.</summary>
         public bool CommPodIsActive(PlayerId player) => _activeCommPods.Contains(player);
 
-        /// <summary>Whether the active commPod of <paramref name="player"/> is pulsing now; false under Reduce Motion, when it glows steadily.</summary>
+        /// <summary>Whether the active Comm Pod of <paramref name="player"/> is pulsing now; false under Reduce Motion, when it glows steadily.</summary>
         public bool CommPodPulses(PlayerId player) => _commPodPulses.TryGetValue(player, out var pulse) && pulse.isAlive;
 
-        /// <summary>Opens the commPod of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
+        /// <summary>Opens the Comm Pod of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
         public void ToggleCommPod(PlayerId player)
         {
             if (_screen == null || !_commPods.ContainsKey(player)) return;
@@ -117,9 +97,9 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// One commPod per opponent, in the turn order the screen lists them, centred along the top. Clicking an commPod chooses
+        /// One Comm Pod per opponent, in the turn order the screen lists them, centred along the top. Clicking an Comm Pod chooses
         /// the player as the target of the play being made when they are one to choose, and opens or closes it otherwise.
-        /// An commPod holding cards to choose is highlighted and the others are dimmed.
+        /// An Comm Pod holding cards to choose is highlighted and the others are dimmed.
         /// </summary>
         private void ShowOpponents(ScreenModel screen, PlayerView view)
         {
@@ -136,11 +116,12 @@ namespace StarCartel.Presentation
             if (opponents.Count == 0) return;
 
             var areaWidth = commPodsArea.rect.width;
-            var width = Mathf.Min(CommPodMaxWidth, (areaWidth - CommPodGap * (opponents.Count - 1)) / opponents.Count);
-            var left = (areaWidth - opponents.Count * width - (opponents.Count - 1) * CommPodGap) / 2f;
+            var share = areaWidth / opponents.Count;
+            var width = Mathf.Min(CommPodMaxWidth, share - CommPodGap);
+            var left = (share - width) / 2f;
             var height = commPodsArea.rect.height;
             for (var i = 0; i < opponents.Count; i++)
-                ShowCommPod(screen, view, opponents[i], i, left + i * (width + CommPodGap), width, height);
+                ShowCommPod(screen, view, opponents[i], i, left + i * share, width, height);
             ShowCommPodDrawers(screen, animate: false);
         }
 
@@ -150,179 +131,195 @@ namespace StarCartel.Presentation
             var body = Ui.Panel(screen.NameOf(player), commPodsArea, Color.clear);
             Ui.Place(body.rectTransform, x, 0f, width, height);
             _commPods[player] = body.rectTransform;
-            var holdsTargets = HoldsTargets(screen, table);
-            var sphereColour = CommPodColour(player);
-
-            if (table.IsActive) _activeCommPods.Add(player);
-            var sphereX = (width - SphereSize) / 2f;
-            if (table.IsActive) ShowCommPodPulse(player, body.transform, sphereX, width);
-            var lit = Ui.Panel("Lit", body.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, CommPodLitAlpha));
-            lit.sprite = Or(commPodSprite, roundedSprite);
-            lit.raycastTarget = false;
+            var colour = CommPodColour(player);
+            var portrait = OneCommPodAtATime;
+            var pillWidth = Mathf.Min(width - 8f, 252f);
+            var pillX = (width - pillWidth) / 2f;
+            var avatarX = portrait ? (width - AvatarSize) / 2f : pillX + 2f;
+            if (!portrait)
+            {
+                var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
+                Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, AvatarSize);
+                var outline = pill.gameObject.AddComponent<Outline>();
+                outline.effectColor = CardPalette.WithAlpha(colour, 0.7f);
+                outline.effectDistance = Vector2.one;
+                pill.raycastTarget = false;
+            }
+            var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
+            Ui.Place(lit.rectTransform, pillX - 8f, -8f, pillWidth + 16f, AvatarSize + 16f);
             lit.enabled = false;
-            var litSize = SphereSize * CommPodLitShare;
-            Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
-            ShowCommPodSurface(body.transform, sphereX, sphereColour);
-            var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
-            sphere.sprite = Or(commPodSprite, roundedSprite);
-            Ui.Place(sphere.rectTransform, sphereX, 0f, SphereSize, SphereSize);
-            var initial = Ui.Text("Initial", sphere.transform, headingFont, 36f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+            if (table.IsActive)
+            {
+                _activeCommPods.Add(player);
+                var pulse = Art("Pulse", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, 0.55f));
+                Ui.Place(pulse.rectTransform, pillX - 8f, -8f, pillWidth + 16f, AvatarSize + 16f);
+                pulse.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                pulse.rectTransform.anchoredPosition += new Vector2((pillWidth + 16f) / 2f, -(AvatarSize + 16f) / 2f);
+                if (!ReduceMotion)
+                    _commPodPulses[player] = Tween.Scale(pulse.transform, 1f, 1.08f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
+            }
+            var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), planetDotSprite);
+            Ui.Place(avatar.rectTransform, avatarX, 0f, AvatarSize, AvatarSize);
+            var initial = Ui.Text("Initial", avatar.transform, headingFont, 28f, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
-            // Orbitron's line metrics exceed its font size. Leave room for the glyph, not just the nominal point size.
-            initial.textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Stretch(initial.rectTransform);
             initial.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(initial.rectTransform, 0f, 4f, SphereSize, 68f);
-            var systems = Ui.Text("Systems", sphere.transform, boldFont, 12f, Tokens.Colors.Text, TextAlignmentOptions.Center,
+            var arcs = new Image[CoreInfo.CompleteSystemsToWin];
+            for (var i = 0; i < arcs.Length; i++)
+            {
+                var arc = Ui.Panel($"Complete System {i + 1}", avatar.transform,
+                    i < table.CompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, orbitRingSprite);
+                Ui.Stretch(arc.rectTransform);
+                arc.type = Image.Type.Filled;
+                arc.fillMethod = Image.FillMethod.Radial360;
+                arc.fillOrigin = (int)Image.Origin360.Top;
+                arc.fillAmount = 0.30f;
+                arc.rectTransform.localRotation = Quaternion.Euler(0, 0, -120f * i);
+                arc.raycastTarget = false;
+                arcs[i] = arc;
+            }
+            // Playback owns when the arcs advance; keep its counter beside the avatar without drawing a second counter.
+            var systems = Ui.Text("Systems", avatar.transform, boldFont, 12f, Color.clear, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
-            systems.textWrappingMode = TextWrappingModes.NoWrap;
-            systems.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(systems.rectTransform, 0f, 72f, SphereSize, 18f);
-            RememberCommPodCounter(player, lit, systems, table.CompleteSystems);
-
+            systems.enabled = false;
+            RememberCommPodCounter(player, lit, systems, table.CompleteSystems, arcs);
+            var name = _style.Heading("Name", body.transform, screen.NameOf(player), portrait ? 16f : 20f, colour: Tokens.Colors.Text);
+            name.fontStyle = FontStyles.UpperCase;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 10f;
+            name.overflowMode = TextOverflowModes.Ellipsis;
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
+            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - (table.IsNext ? 142f : 84f), 24f);
+            string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
+            var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
+                portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
+            Ui.Place(stats.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 110f : 34f, portrait ? width : pillWidth - 84f, 20f);
+            _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
+            if (portrait)
+            {
+                var icon = Ui.Panel("Hand icon", body.transform, Tokens.Colors.Accent, roundedSprite);
+                Ui.Place(icon.rectTransform, width / 2f - 24f, 94f, 10f, 14f);
+                var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left, table.HandSize.ToString());
+                Ui.Place(hand.rectTransform, width / 2f - 10f, 90f, 40f, 20f);
+            }
+            else ShowHandBacks(table.HandSize, body.transform, width);
+            ShowCommPodTags(table, body.transform, width, portrait);
+            ShowCommPodSystems(table, body.transform, width, portrait);
+            var holdsTargets = HoldsTargets(screen, table);
             if (screen.SelectablePlayers.Contains(player))
             {
-                Highlight(sphere.gameObject, 4f, Tokens.Colors.Accent);
+                Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
                 Clickable(body, () => PlayerChosen?.Invoke(player));
             }
             else
             {
                 if (screen.SelectablePlayers.Count > 0 || (ChoosingCards(screen) && !holdsTargets)) Dim(body.gameObject);
-                else if (holdsTargets) Highlight(sphere.gameObject, 4f, Tokens.Colors.Accent);
+                else if (holdsTargets) Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
                 Clickable(body, () => ToggleCommPod(player));
             }
-
-            ShowCommPodTags(table, body.transform, width);
-            ShowCommPodTexts(screen, table, body.transform, width);
-            ShowOrbits(table, body.transform, width, height);
         }
 
-        /// <summary>The NEXT tag when they play next, and a pip per play this turn (filled for each left) while it is their turn.</summary>
-        private void ShowCommPodTags(OpponentTable table, Transform commPod, float width)
+        private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait)
         {
-            if (table.IsNext)
+            if (!table.IsNext) return;
+            var tag = Ui.Panel("Next", parent, Tokens.Colors.Accent, roundedSprite);
+            var pillWidth = Mathf.Min(width - 8f, 252f);
+            Ui.Place(tag.rectTransform, portrait ? (width - NextWidth) / 2f : (width + pillWidth) / 2f - NextWidth - 6f,
+                portrait ? 194f : 10f, NextWidth, 16f);
+            var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center, "NEXT");
+            Ui.Stretch(text.rectTransform);
+        }
+
+        private void ShowHandBacks(int count, Transform parent, float width)
+        {
+            var shown = Mathf.Min(count, 7);
+            const float cardWidth = 28f, gap = 5f;
+            var total = shown * (cardWidth + gap) - gap + (count > shown ? 34f : 0f);
+            var left = (width - total) / 2f;
+            for (var i = 0; i < shown; i++)
             {
-                var next = Ui.Panel("Next", commPod, Tokens.Colors.Accent, roundedSprite);
-                Ui.Place(next.rectTransform, width - NextWidth, 2f, NextWidth, 22f);
-                next.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                var label = Ui.Text("Label", next.transform, boldFont, Tokens.Type.Caption - 4f, Tokens.Colors.Background, TextAlignmentOptions.Center, "NEXT");
-                label.characterSpacing = 3f;
-                Ui.Stretch(label.rectTransform);
+                var back = Ui.Panel("Card back", parent, Color.white);
+                back.sprite = Surfaces.CardBack;
+                back.raycastTarget = false;
+                Ui.Place(back.rectTransform, left + i * (cardWidth + gap), 72f, cardWidth, 38f);
             }
-            if (table.PlaysLeft is int left) Pips(commPod, left, 2f, 6f, 10f, 3f);
+            if (count <= shown) return;
+            var more = Ui.Text("More cards", parent, boldFont, 16f, Tokens.Colors.Text, TextAlignmentOptions.Center, $"+{count - shown}");
+            Ui.Place(more.rectTransform, left + shown * (cardWidth + gap), 72f, 34f, 38f);
         }
 
-        /// <summary>Their name and Difficulty under the commPod, then their hand size and Vault value.</summary>
-        private void ShowCommPodTexts(ScreenModel screen, OpponentTable table, Transform commPod, float width)
+        private void ShowCommPodSystems(OpponentTable table, Transform parent, float width, bool portrait)
         {
-            var player = table.Player;
-            var name = _style.Heading("Name", commPod, screen.NameOf(player), Tokens.Type.Label, colour: Tokens.Colors.Text);
-            name.fontStyle = FontStyles.UpperCase;
-            var difficulty = screen.DifficultyOf(player);
-            if (difficulty != null)
-                name.text += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted)}>{difficulty}</color></size>";
-            name.alignment = TextAlignmentOptions.Center;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 12f;
-            name.fontSizeMax = Tokens.Type.Label;
-            name.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(name.rectTransform, 0f, CommPodNameTop, width, CommPodNameHeight);
-
-            string Stats(int vault) => $"Hand {table.HandSize}  Vault {Crystals.Format(vault)}";
-            var stats = _style.Body("Stats", commPod, Stats(table.VaultTotal), Tokens.Type.Caption, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            stats.enableAutoSizing = true;
-            stats.fontSizeMin = 11f;
-            stats.fontSizeMax = Tokens.Type.Caption;
-            _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            Ui.Place(stats.rectTransform, 0f, CommPodStatsTop, width, 18f);
-        }
-
-        /// <summary>
-        /// A small orbit per Planet Group in the order of their Table, then one for the Unassigned Rogue Planets, scrolling
-        /// sideways when they do not fit. Each carries its Planets as dots, how many it holds of how many and its Tax.
-        /// </summary>
-        private void ShowOrbits(OpponentTable table, Transform commPod, float width, float height)
-        {
+            if (!portrait)
+            {
+                var label = Ui.Text("Systems label", parent, headingFont, 12f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SYSTEMS");
+                Ui.Place(label.rectTransform, 0f, 112f, width, 18f);
+            }
+            if (table.Groups.Count == 0)
+            {
+                var none = Ui.Text("No systems", parent, bodyFont, portrait ? 11f : 16f, Tokens.Colors.TextMuted,
+                    TextAlignmentOptions.Center, "No systems yet");
+                Ui.Place(none.rectTransform, 0f, 136f, width, 24f);
+            }
             var count = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (count == 0) return;
-            var contentWidth = count * CommPodMiniWidth + (count - 1) * CommPodMiniGap;
-            var viewportHeight = Mathf.Min(CommPodMiniHeight + CommPodMiniTopPadding + CommPodMiniBottomPadding, height - CommPodMiniTop);
-            var content = HorizontalScroll(commPod, "Orbits", 0f, CommPodMiniTop, width, viewportHeight, contentWidth);
-            var start = (content.rect.width - contentWidth) / 2f;
+            var cardWidth = portrait ? 32f : 58f;
+            var cardHeight = portrait ? 52f : 76f;
+            const float gap = 8f;
+            var contentWidth = count * (cardWidth + gap) - gap + 8f;
+            var content = HorizontalScroll(parent, "Systems row", 0f, 132f, width, cardHeight + 8f, contentWidth);
+            var start = (content.rect.width - (contentWidth - 8f)) / 2f;
             var groups = table.Groups.Select(t => t.Group).ToList();
-            for (var g = 0; g < table.Groups.Count; g++)
-                ShowOrbit(table.Player, table.Groups[g], TableGroup.IndexInSystem(groups, g), content, start + g * (CommPodMiniWidth + CommPodMiniGap));
-            if (table.UnassignedRoguePlanets.Count > 0)
-                ShowUnassignedOrbit(table.Player, table.UnassignedRoguePlanets.Count, content, start + table.Groups.Count * (CommPodMiniWidth + CommPodMiniGap));
-            if (contentWidth > width) ShowCommPodScrollHints(commPod, content, width);
-        }
-
-        private void ShowCommPodScrollHints(Transform commPod, RectTransform content, float width)
-        {
-            var previous = Ui.Text("Previous systems", commPod, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "<");
-            var next = Ui.Text("More systems", commPod, boldFont, 20f, Tokens.Colors.Accent, TextAlignmentOptions.Center, ">");
-            previous.overflowMode = next.overflowMode = TextOverflowModes.Overflow;
-            Ui.Place(previous.rectTransform, 0f, CommPodMiniTop + CommPodMiniTopPadding + 4f, 16f, 32f);
-            Ui.Place(next.rectTransform, width - 16f, CommPodMiniTop + CommPodMiniTopPadding + 4f, 16f, 32f);
-            var scroll = content.GetComponentInParent<ScrollRect>();
-            void UpdateHints(Vector2 position)
+            for (var i = 0; i < table.Groups.Count; i++)
             {
-                var remaining = content.rect.width - scroll.viewport.rect.width;
-                var offset = -content.anchoredPosition.x;
-                previous.gameObject.SetActive(offset > 1f);
-                next.gameObject.SetActive(offset < remaining - 1f);
+                var entry = table.Groups[i];
+                var group = entry.Group;
+                var colour = CardPalette.SystemColour(group.System);
+                var root = Ui.Panel(StarSystems.Get(group.System).Name, content, Color.Lerp(Tokens.Colors.Surface, colour, 0.15f), roundedSprite);
+                Ui.Place(root.rectTransform, start + i * (cardWidth + gap), 4f, cardWidth, cardHeight);
+                if (group.IsComplete) Glow(root.gameObject);
+                var art = Art("System colour", root.transform, planetDotSprite, colour);
+                Ui.Place(art.rectTransform, portrait ? 7f : 17f, 5f, portrait ? 18f : 24f, portrait ? 18f : 24f);
+                var tax = Ui.Rect("Tax", root.transform);
+                Ui.Place(tax, 0f, portrait ? 30f : 0f, cardWidth, 18f);
+                var amount = Ui.Text("Amount", tax, boldFont, portrait ? 11f : 10f, portrait ? Tokens.Colors.Text : Tokens.Colors.Accent,
+                    TextAlignmentOptions.Center, Crystals.Format(entry.Tax));
+                Ui.Stretch(amount.rectTransform);
+                if (!portrait)
+                {
+                    var name = Ui.Text("System", root.transform, headingFont, 8f, colour, TextAlignmentOptions.Center, StarSystems.Get(group.System).Name.ToUpperInvariant());
+                    Ui.Place(name.rectTransform, 1f, 32f, cardWidth - 2f, 20f);
+                    name.enableAutoSizing = true;
+                    name.fontSizeMin = 5f;
+                    name.fontSizeMax = 8f;
+                    for (var dot = 0; dot < entry.SystemSize; dot++)
+                    {
+                        var held = dot < entry.PlanetCount;
+                        var planet = Art(held ? "Planet" : "Empty", root.transform, held ? planetDotSprite : planetRingSprite, colour);
+                        Ui.Place(planet.rectTransform, (cardWidth - entry.SystemSize * 8f) / 2f + dot * 8f, 62f, 6f, 6f);
+                    }
+                }
+                if (group.IsComplete)
+                {
+                    var star = Art("Star", root.transform, nodeStarSprite, Tokens.Colors.Accent);
+                    Ui.Place(star.rectTransform, cardWidth - 12f, -2f, 14f, 14f);
+                }
+                RememberGroupArea(table.Player, group, root.rectTransform);
+                var zone = TableGroup.IndexInSystem(groups, i);
+                RememberPlanetGroup(table.Player, group.System, zone, root.rectTransform, group.Cards);
+                RememberTaxLabel(table.Player, group.System, zone, amount, amount.text);
             }
-            scroll.onValueChanged.AddListener(UpdateHints);
-            UpdateHints(Vector2.zero);
+            if (table.UnassignedRoguePlanets.Count > 0)
+            {
+                var rogue = Ui.Panel("Unassigned", content, Tokens.Colors.Surface, roundedSprite);
+                Ui.Place(rogue.rectTransform, start + table.Groups.Count * (cardWidth + gap), 4f, cardWidth, cardHeight);
+                var countLabel = Ui.Text("Held", rogue.transform, bodyFont, 12f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+                    $"{table.UnassignedRoguePlanets.Count} Rogue");
+                Ui.Stretch(countLabel.rectTransform);
+                RememberPlanetGroup(table.Player, null, 0, rogue.rectTransform);
+            }
         }
-
-        private void ShowOrbit(PlayerId owner, TableGroup entry, int zone, Transform parent, float x)
-        {
-            var group = entry.Group;
-            var system = StarSystems.Get(group.System);
-            var label = system.Name + (entry.Number != null ? $" #{entry.Number}" : "");
-            var data = OrbitNodeData.ForGroup(label, CardPalette.SystemColour(group.System), entry.SystemSize,
-                entry.PlanetCount, group.IsComplete, group.SpaceStation != null || group.OrbitalColony != null, Crystals.Format(entry.Tax));
-            var root = OrbitNode.Build(parent, NodeStyle, data, OrbitNodeSize.Small, x, CommPodMiniTopPadding);
-            ShowFullNodeName(root);
-            root.name = system.Name;
-            RememberGroupArea(owner, group, root);
-            RememberPlanetGroup(owner, group.System, zone, root, group.Cards);
-            var tax = OrbitNode.TaxLabel(root);
-            RememberTaxLabel(owner, group.System, zone, tax, tax.text);
-        }
-
-        private void ShowUnassignedOrbit(PlayerId owner, int count, Transform parent, float x)
-        {
-            var root = OrbitNode.Build(parent, NodeStyle, OrbitNodeData.ForUnassigned(Tokens.Colors.TextMuted, count),
-                OrbitNodeSize.Small, x, CommPodMiniTopPadding);
-            ShowFullNodeName(root);
-            root.name = "Unassigned";
-            RememberPlanetGroup(owner, null, 0, root);
-        }
-
-        /// <summary>The shared Small label has tight line metrics; keep its full name visible in the commPod's scroll viewport.</summary>
-        private static void ShowFullNodeName(Transform node) =>
-            node.Find("System").GetComponent<TMP_Text>().overflowMode = TextOverflowModes.Overflow;
-
-        /// <summary>Separate soft light and a tilted ring leave the sphere's replaceable art and cue target intact.</summary>
-        private void ShowCommPodSurface(Transform parent, float sphereX, Color colour)
-        {
-            var glow = Art("Glow", parent, PaymentSpark, CardPalette.WithAlpha(colour, 0.65f));
-            PlaceCommPodDecoration(glow.rectTransform, sphereX, SphereSize * CommPodSurfaceGlowShare, SphereSize * CommPodSurfaceGlowShare);
-            var ring = Art("Ring", parent, orbitRingSprite, Color.Lerp(colour, Color.white, 0.3f));
-            PlaceCommPodDecoration(ring.rectTransform, sphereX, SphereSize * CommPodRingWidthShare, SphereSize * CommPodRingHeightShare);
-            ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, CommPodRingTilt);
-            ring.raycastTarget = false;
-        }
-
-        /// <summary>Centres a glow or ring of any size on the sphere, with its pivot in the middle so it can tilt or pulse.</summary>
-        private static void PlaceCommPodDecoration(RectTransform decoration, float sphereX, float width, float height)
-        {
-            Ui.Place(decoration, sphereX - (width - SphereSize) / 2f, (SphereSize - height) / 2f, width, height);
-            decoration.pivot = new Vector2(0.5f, 0.5f);
-            decoration.anchoredPosition += new Vector2(width / 2f, -height / 2f);
-        }
-
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, parent, colour);
@@ -332,28 +329,16 @@ namespace StarCartel.Presentation
             return image;
         }
 
-        /// <summary>
-        /// The glow behind the sphere of the commPod whose turn it is: it pulses, or under Reduce Motion stays lit without moving.
-        /// </summary>
-        private void ShowCommPodPulse(PlayerId player, Transform commPod, float sphereX, float width)
-        {
-            var glow = Art("Pulse", commPod, PaymentSpark, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.65f));
-            var size = SphereSize * CommPodPulseShare;
-            PlaceCommPodDecoration(glow.rectTransform, sphereX, size, size);
-            if (ReduceMotion) return;
-            _commPodPulses[player] = Tween.Scale(glow.transform, 1f / PulseGrow, 1f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
-        }
-
         private static bool HoldsTargets(ScreenModel screen, OpponentTable table) =>
             TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
 
-        /// <summary>The commPods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
+        /// <summary>The Comm Pods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
         {
             var wanted = new HashSet<PlayerId>(_openedCommPods.Where(p => _commPods.ContainsKey(p)));
             if (OneCommPodAtATime && wanted.Count > 1)
             {
-                // A switch from landscape: keep the first of the open commPods, in turn order.
+                // A switch from landscape: keep the first of the open Comm Pods, in turn order.
                 var first = screen.Opponents.First(t => wanted.Contains(t.Player)).Player;
                 _openedCommPods.IntersectWith(new[] { first });
                 wanted.IntersectWith(new[] { first });
@@ -401,7 +386,7 @@ namespace StarCartel.Presentation
             Tween.Alpha(group, 0f, CommPodCloseDuration, useUnscaledTime: true).OnComplete(drawer.gameObject, d => { if (d != null) Destroy(d); }, warnIfTargetDestroyed: false);
         }
 
-        /// <summary>The drawer of an opened commPod below the row of commPods: the opponent's Table card by card, then their Vault.</summary>
+        /// <summary>The drawer of an opened Comm Pod below the row of Comm Pods: the opponent's Table card by card, then their Vault.</summary>
         private void OpenCommPod(ScreenModel screen, OpponentTable table, bool animate)
         {
             var player = table.Player;

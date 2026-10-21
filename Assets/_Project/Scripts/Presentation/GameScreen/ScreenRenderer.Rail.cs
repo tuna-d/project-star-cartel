@@ -61,7 +61,6 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite planetRingSprite;
         [SerializeField] private Sprite nodeStarSprite;
         [SerializeField] private Sprite addOnMarkSprite;
-        [SerializeField] private Sprite commPodSprite;
 
         /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
         private (int System, int Zone)? _openNode;

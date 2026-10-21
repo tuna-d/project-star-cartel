@@ -67,7 +67,7 @@ namespace StarCartel.Tests
             Draw();
             Assert.IsNull(_flights.Find("Card back"), "Hidden draws never create a card back.");
             Assert.IsNotNull(_flights.Find("Hidden draw trail"));
-            var sphere = (RectTransform)_renderer.CommPodOf(new PlayerId(1)).Find("Sphere");
+            var sphere = (RectTransform)_renderer.CommPodOf(new PlayerId(1)).Find("Avatar");
             var target = sphere.TransformPoint(sphere.rect.center);
             Transform flash = null;
             for (var time = 0f; flash == null && time < 1f; time += Time.unscaledDeltaTime)
