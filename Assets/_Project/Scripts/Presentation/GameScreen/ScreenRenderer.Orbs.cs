@@ -23,7 +23,7 @@ namespace StarCartel.Presentation
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
         // Glow, pulse and ring are drawn as multiples of the sphere; the ring is a wide, flat ellipse tilted off level.
-        private const float OrbGlowShare = 2.1f;
+        private const float OrbSurfaceGlowShare = 2.1f;
         private const float OrbPulseShare = 2.3f;
         private const float OrbRingWidthShare = 1.4f;
         private const float OrbRingHeightShare = 0.8f;
@@ -306,7 +306,7 @@ namespace StarCartel.Presentation
         private void ShowOrbSurface(Transform parent, float sphereX, Color colour)
         {
             var glow = Art("Glow", parent, PaymentSpark, CardPalette.WithAlpha(colour, 0.65f));
-            PlaceOrbDecoration(glow.rectTransform, sphereX, SphereSize * OrbGlowShare, SphereSize * OrbGlowShare);
+            PlaceOrbDecoration(glow.rectTransform, sphereX, SphereSize * OrbSurfaceGlowShare, SphereSize * OrbSurfaceGlowShare);
             var ring = Art("Ring", parent, orbitRingSprite, Color.Lerp(colour, Color.white, 0.3f));
             PlaceOrbDecoration(ring.rectTransform, sphereX, SphereSize * OrbRingWidthShare, SphereSize * OrbRingHeightShare);
             ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, OrbRingTilt);
