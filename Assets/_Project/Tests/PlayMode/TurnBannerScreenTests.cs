@@ -44,6 +44,48 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpponentAtMatchPoint_ReplacesNextWithRedTag_AndReduceMotionStopsItsPulse(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
+        {
+            yield return Open(portrait);
+            var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(0))).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            Assert.IsTrue(session.Screen.Opponents.Single(o => o.Player.Index == 0).IsNext);
+            _renderer.OneCommPodAtATime = portrait;
+            _renderer.ReduceMotion = reduceMotion;
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            var pod = _renderer.CommPodOf(new PlayerId(0));
+            var tag = pod.Find("Match Point");
+            Assert.IsNotNull(tag);
+            Assert.AreEqual("MATCH POINT", tag.GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual(CardPalette.Attack, tag.GetComponent<Image>().color);
+            Assert.IsNull(pod.Find("Next"), "Match Point takes the NEXT tag's place.");
+            var alpha = tag.GetComponent<CanvasGroup>();
+            Assert.IsNotNull(alpha);
+            yield return new WaitForSecondsRealtime(0.25f);
+            if (reduceMotion) Assert.AreEqual(1f, alpha.alpha, "The tag remains steadily visible.");
+            else Assert.Less(alpha.alpha, 1f, "The threat tag pulses while motion is enabled.");
+        }
+
+        [UnityTest]
+        public IEnumerator ViewerAtMatchPoint_SeesOneSystemFromVictoryInTheBanner([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            _renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
+            yield return null;
+            Assert.IsTrue(_renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                .Any(t => t.text == "One system from victory"));
+            var ordinary = HotSeatSession.Start(Game.Create(2, 7UL), openHands: true).Screen;
+            _renderer.Render(ordinary, false);
+            yield return null;
+            Assert.IsFalse(_renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                .Any(t => t.text == "One system from victory"), "The ordinary prompt returns outside Match Point.");
+        }
+
+        [UnityTest]
         public IEnumerator Banner_ShowsActivePlayerUsedPlaysAndViewerSystems_WithoutHudStars([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
