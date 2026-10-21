@@ -30,7 +30,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ClosedBubble_ShowsNewestEntryBriefly_WithReduceMotion()
+        public IEnumerator ClosedPill_KeepsNewestEntryVisible_AndClearsUnreadWhenOpened()
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
@@ -42,8 +42,11 @@ namespace StarCartel.Tests
             Assert.IsFalse(log.IsOpen);
             Assert.IsTrue(Shows("Player 1 played a Planet."));
             yield return new WaitForSeconds(2.2f);
-            Assert.IsFalse(Shows("Player 1 played a Planet."));
+            Assert.IsTrue(Shows("Player 1 played a Planet."), "The closed pill keeps the newest entry visible.");
+            var unread = log.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Unread");
+            Assert.Greater(int.Parse(unread.text), 0);
             yield return Click("LOG");
+            Assert.IsFalse(unread.gameObject.activeSelf, "Opening the log marks its entries read.");
             Assert.IsTrue(Shows("Player 1 played a Planet."), "The entry remains in the full Move Log.");
             Assert.AreEqual(Vector3.one, log.GetComponentInChildren<ScrollRect>().transform.parent.localScale,
                 "Reduce Motion opens the drawer immediately.");
@@ -88,7 +91,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ARebuiltHistory_ShowsNoToast()
+        public IEnumerator ARebuiltHistory_UpdatesThePill_WithoutAnUnreadBadge()
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
@@ -98,7 +101,9 @@ namespace StarCartel.Tests
             var log = Object.FindFirstObjectByType<MoveLogView>();
             log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry." });
             yield return null;
-            Assert.IsFalse(Shows("Another viewer's last entry."), "Switching viewers brings no new entry.");
+            Assert.IsTrue(Shows("Another viewer's last entry."));
+            Assert.IsFalse(log.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Unread").gameObject.activeSelf,
+                "Switching viewers brings no unread entry.");
             log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry.", "A new entry." });
             yield return null;
             Assert.IsTrue(Shows("A new entry."));

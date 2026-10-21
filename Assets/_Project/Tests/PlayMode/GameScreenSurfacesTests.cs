@@ -63,14 +63,6 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DrawPile_ShowsAPortalWithACardCount()
-        {
-            yield return Open();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            Assert.IsNotNull(renderer.DrawPile.Find("Portal").GetComponent<Image>().sprite);
-            Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("DRAW  ")));
-        }
-        [UnityTest]
         public IEnumerator VaultBubble_ShowsItsTotal_AndOpensItsCardsOnlyWhenTouched()
         {
             yield return Open();

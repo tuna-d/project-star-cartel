@@ -30,11 +30,9 @@ namespace StarCartel.EditorTools
         public const string SpaceBackground = Folder + "/space-background.png";
         public const string Stars = Folder + "/stars.png";
         public const string PlanetRim = Folder + "/planet-rim.png";
-        public const string Portal = Folder + "/portal.png";
-        public const string Moon = Folder + "/moon.png";
+        public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
-        public const string MoveLogSignal = Folder + "/move-log-signal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
 
         [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
@@ -73,11 +71,9 @@ namespace StarCartel.EditorTools
             EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
-            Ensure(run, Portal, 512, PortalBody);
-            Ensure(run, Moon, 256, MoonBody);
+            Ensure(run, CardBackEmblem, 256, EmblemBody);
             Ensure(run, WarpRing, 512, WarpBody);
             Ensure(run, VaultCrystal, 512, CrystalBody);
-            Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
         }
@@ -107,7 +103,7 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
-            if (written && (path == CommPod || path == VaultCrystal || path == Portal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
+            if (written && (path == CommPod || path == VaultCrystal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
         }
 
@@ -309,26 +305,21 @@ namespace StarCartel.EditorTools
             return pixels;
         }
 
-        /// <summary>A teal and violet conic annulus around a dark portal, with a soft glow beyond its edge.</summary>
-        private static Color PortalBody(float x, float y)
+        /// <summary>The card-back emblem: a planet with a tilted ring that passes in front of it below and behind it above.</summary>
+        private static Color EmblemBody(float x, float y)
         {
-            var radius = Mathf.Sqrt(x * x + y * y);
-            var angle = Mathf.Repeat(Mathf.Atan2(x, y) / (Mathf.PI * 2f), 1f);
-            var teal = new Color(0.184f, 0.902f, 0.769f);
-            var violet = new Color(0.54f, 0.29f, 1f);
-            var violetAmount = Mathf.Clamp01(1f - Mathf.Abs(angle - 0.40f) / 0.22f);
-            var colour = Color.Lerp(teal, violet, violetAmount);
-            var strength = Mathf.Max(Mathf.Clamp01(Mathf.Sin(angle * Mathf.PI * 3.6f)) * 0.85f + 0.15f, violetAmount * 0.95f);
-            var band = Mathf.Clamp01(Mathf.Min(Edge(radius - 0.53f), Edge(0.82f - radius)));
-            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.72f) * 18f) * 0.3f;
-            colour.a = Mathf.Max(band, glow) * strength;
-            if (radius < 0.53f)
-            {
-                var centre = Color.Lerp(new Color(0.003f, 0.008f, 0.02f), new Color(0.025f, 0.07f, 0.16f), radius / 0.53f);
-                centre.a = 0.96f;
-                colour = Color.Lerp(colour, centre, Mathf.Clamp01(Edge(0.53f - radius)));
-            }
-            return colour;
+            const float tilt = -0.35f;
+            var cos = Mathf.Cos(tilt);
+            var sin = Mathf.Sin(tilt);
+            var u = x * cos - y * sin;
+            var v = x * sin + y * cos;
+            // The ring is an ellipse around the planet in the tilted frame; the distance is measured in its own units.
+            var ellipse = Mathf.Sqrt(u * u / (0.92f * 0.92f) + v * v / (0.3f * 0.3f));
+            var ring = Mathf.Clamp01(1f - Mathf.Abs(ellipse - 1f) * 9f);
+            var planet = Mathf.Clamp01(Disc(x, y, 0.42f));
+            var inFront = v < 0f;
+            var alpha = inFront ? Mathf.Max(planet, ring) : Mathf.Max(planet, ring * (1f - planet));
+            return White(alpha);
         }
 
         /// <summary>The warp's thin inner ring, two partial outer arcs, twin arrows and a bright spark.</summary>
@@ -361,15 +352,6 @@ namespace StarCartel.EditorTools
         {
             var line = to - from;
             return Vector2.Distance(point, from + line * Mathf.Clamp01(Vector2.Dot(point - from, line) / line.sqrMagnitude));
-        }
-
-        /// <summary>A dim grey-blue moon with soft craters.</summary>
-        private static Color MoonBody(float x, float y)
-        {
-            var colour = Color.Lerp(new Color(0.12f, 0.16f, 0.24f), new Color(0.38f, 0.43f, 0.52f),
-                Mathf.PerlinNoise((x + 1f) * 6f, (y + 1f) * 6f));
-            colour.a = Mathf.Clamp01(Disc(x, y, 0.88f));
-            return colour;
         }
 
         /// <summary>The mockup's teal cut crystal inside a thin glowing glass bubble; the value overlays its middle.</summary>

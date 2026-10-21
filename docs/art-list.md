@@ -17,7 +17,7 @@ rewrites a file only if it is missing or its hash still matches the manifest (st
 different hash, or an existing file without a manifest entry, counts as final art and is skipped. The bytes are
 overwritten in place, so the file keeps its `.meta` (GUID and import settings) and the sprite references in the game
 scene stay valid. Replacing a placeholder with final art needs no extra step: overwrite the PNG, and regenerating leaves
-it alone. `move-log-signal.png` is not generated, so it is not in the manifest. Commit the manifest after regenerating.
+it alone. Commit the manifest after regenerating.
 
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
@@ -49,8 +49,7 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 | `space-background.png` | Deep space with layered nebulae, stretched over the whole screen behind everything: a soft dim blue glow toward the upper left, a soft dim purple glow toward the right, a near-black navy lane through the middle so the HUD text stays readable, no stars (the star tile adds those). Final art must look the same and be at least this size. | 2048x1152 | PNG, opaque | Full screen, both layouts, reaching past the safe area | Overwrite `Art/Placeholders/space-background.png` |
 | `stars.png` | A dense field of stars, drawn twice at two scales over the background; the near layer twinkles unless Reduce Motion is on. Mostly small, dim stars, with a few bright ones that have a soft glow and a few with cross spikes, in white, pale blue, teal and violet. | 512x512 | PNG, transparent background, tiles seamlessly (imported with Repeat wrap) | Full screen over the background | Overwrite `Art/Placeholders/stars.png` |
 | `planet-rim.png` | The giant planet curving along the bottom, its horizon glowing; the hand rests on it. Stretched to the screen width and 40 % of the screen height in landscape, 29 % in portrait. A large, thick curve: a bright, thin white-blue atmosphere band along the horizon with a soft blue halo above it, and a body that deepens from sky blue to navy with faint cloud bands. Final art must look the same and be at least this size. | 2048x512 | PNG, transparent above the halo | Bottom of the screen, behind the hand, both layouts | Overwrite `Art/Placeholders/planet-rim.png` |
-| `portal.png` | The draw pile as a glowing teal/violet conic portal with a dark centre. Spins slowly even under Reduce Motion; its glow pulses only with full motion. The draw count stays separate and upright. | 512x512 | PNG, transparent background, already coloured | Left above the rim in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/portal.png` |
-| `moon.png` | The discard pile as a dim moon showing the number of discards; touching it opens the whole pile. | 256x256 | PNG, transparent background | Right above the rim in landscape; next to the portal in portrait | Overwrite `Art/Placeholders/moon.png` |
+| `card-back-emblem.png` | The planet-and-ring emblem in the middle of the deck's card back (a planet with a tilted ring). The glowing cyan frame, the inner frame and the edge layers are drawn in code. It is tinted the accent colour on the deck and shown faint grey inside the dashed outline of an empty discard pile. | 256x256 | PNG, transparent background, white or light grey | Middle of the deck and of the empty discard pile: on the left above the rim in landscape; in the row above the hand in portrait | Overwrite `Art/Placeholders/card-back-emblem.png` |
 | `warp-ring.png` | The End Turn control: a thin glowing teal inner ring, twin forward arrows, two partial outer arcs and a bright spark. END TURN is overlaid as text. | 512x512 | PNG, transparent background, already coloured | Bottom right in landscape; above the hand on the right in portrait | Overwrite `Art/Placeholders/warp-ring.png` |
 
 ## Vault (spec #287, ticket #293)
@@ -59,11 +58,9 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 | --- | --- | --- | --- | --- | --- |
 | `vault-crystal.png` | The viewer's Vault as a faceted teal cut crystal inside a glowing glass bubble, with only the Vault value over its middle; it is also the Vault Drop Zone. The image keeps its circular proportions in both layouts. The drawer of Vault cards uses the shared panel surface and needs no image. | 512x512 | PNG, transparent background, already coloured | Right side in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/vault-crystal.png` |
 
-## Move Log (spec #287, ticket #294)
+## Move Log (spec #327, ticket #333)
 
-| File | Purpose | Size | Format | Where it appears | How to replace |
-| --- | --- | --- | --- | --- | --- |
-| `move-log-signal.png` | Signal waves on the closed Move Log bubble, above its LOG label. The newest-entry toast and the open Move Log are text on the shared panel surface and need no image. | 128x128 | PNG, transparent background | Left side in landscape; top right in portrait | Overwrite `Art/Placeholders/move-log-signal.png` |
+The pill, list icon, newest entry, unread badge and full log use shared UI shapes and text, with no image assets.
 
 ## Payment panel (spec #287, ticket #300)
 
