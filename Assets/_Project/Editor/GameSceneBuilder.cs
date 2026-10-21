@@ -100,8 +100,8 @@ namespace StarCartel.EditorTools
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
-            // The Player Orbs open into drawers here, over the screen's middle and under the overlay.
-            var orbDrawers = Ui.Stretch(Ui.Rect("Orb drawers", safe));
+            // The Comm Pods open into drawers here, over the screen's middle and under the overlay.
+            var commPodDrawers = Ui.Stretch(Ui.Rect("CommPod drawers", safe));
             var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
@@ -129,13 +129,13 @@ namespace StarCartel.EditorTools
             r.FindProperty("planetRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRing);
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
-            r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
+            r.FindProperty("commPodSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CommPod);
             r.FindProperty("portalSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Portal);
             r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
             r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
-            r.FindProperty("orbsArea").objectReferenceValue = opponents;
-            r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
+            r.FindProperty("commPodsArea").objectReferenceValue = opponents;
+            r.FindProperty("commPodDrawersArea").objectReferenceValue = commPodDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;
             r.FindProperty("handArea").objectReferenceValue = hand;

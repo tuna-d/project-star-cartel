@@ -1,11 +1,11 @@
 # Art list
 
-Every image of the game screen (Planet Horizon, Vault, Move Log, Orbit Rail, Player Orbs) ships as a placeholder PNG in
+Every image of the game screen (Planet Horizon, Vault, Move Log, Orbit Rail, Comm Pods) ships as a placeholder PNG in
 `Assets/_Project/Art/Placeholders/`. The scene builder (`PlaceholderArt`, run by `GameSceneBuilder`) writes a missing
 placeholder once and never overwrites an existing file, and wires each image into the screen (`ScreenRenderer`,
 `PlanetHorizon` or the scene itself) through a serialized sprite field. To use final art, overwrite the PNG at the same path with the same file name (keep the import settings:
 Sprite, Single, no mip maps). The Sprite reference stays valid because the file keeps its GUID, so no code or scene
-change is needed. Both the Orbit Rail nodes and the Player Orbs use these same images. Rebuild the game scene
+change is needed. Both the Orbit Rail nodes and the Comm Pods use these same images. Rebuild the game scene
 (Star Cartel → Build Game Scene) only after adding a new placeholder, never to pick up a replaced image.
 
 ## Regenerating placeholders
@@ -26,19 +26,19 @@ Each section belongs to the ticket that added it. Add new sections below, and ke
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `orbit-ring.png` | The orbit of a Planet Group: a thin ring the Planet dots sit on. Tinted in the Star System's colour, or the accent colour when the system is complete. Also used for the small orbits of the Player Orbs. | 256x256 | PNG, transparent background, white ring so it can be tinted | Behind the dots of every Orbit Rail node; under each Player Orb | Overwrite `Art/Placeholders/orbit-ring.png` |
-| `planet-dot.png` | One Planet on an orbit. Tinted filled (Star System colour) or empty (muted). Also used on the Player Orbs' small orbits. | 64x64 | PNG, transparent background, white disc | On the ring of every Orbit Rail node and of every orbit under a Player Orb | Overwrite `Art/Placeholders/planet-dot.png` |
+| `orbit-ring.png` | The orbit of a Planet Group: a thin ring the Planet dots sit on. Tinted in the Star System's colour, or the accent colour when the system is complete. Also used for the small orbits of the Comm Pods. | 256x256 | PNG, transparent background, white ring so it can be tinted | Behind the dots of every Orbit Rail node; under each Comm Pod | Overwrite `Art/Placeholders/orbit-ring.png` |
+| `planet-dot.png` | One Planet on an orbit. Tinted filled (Star System colour) or empty (muted). Also used on the Comm Pods' small orbits. | 64x64 | PNG, transparent background, white disc | On the ring of every Orbit Rail node and of every orbit under a Comm Pod | Overwrite `Art/Placeholders/planet-dot.png` |
 | `planet-ring.png` | A Planet the Star System still needs: an empty ring on the orbit, tinted in the Star System's colour. Its middle must be transparent. | 64x64 | PNG, transparent background, white ring (thick, about a third of the radius) so it can be tinted | On the ring of every Orbit Rail node, one per missing Planet | Overwrite `Art/Placeholders/planet-ring.png` |
 | `node-star.png` | The star that marks a Complete System. Tinted in the accent colour. | 128x128 | PNG, transparent background, white star | Top right of a complete Orbit Rail node | Overwrite `Art/Placeholders/node-star.png` |
 | `addon-mark.png` | The mark of a Planet Group that carries a Space Station or an Orbital Colony. | 128x128 | PNG, transparent background, white shape | Bottom right of an Orbit Rail node with add-ons | Overwrite `Art/Placeholders/addon-mark.png` |
 
-## Player Orbs (spec #287, ticket #292)
+## Comm Pods (spec #287, ticket #292)
 
-The orbits under a Player Orb reuse the orbit ring and planet dot images from the Orbit Rail section.
+The orbits under a Comm Pod reuse the orbit ring and planet dot images from the Orbit Rail section.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `player-orb.png` | Neutral sphere with smooth baked normal lighting, an upper-left highlight and a softly fading silhouette, tinted per seat. The surrounding soft glow and tilted ring are separate UI layers. Final replacement art supplies its own shading and silhouette and is shown directly, without a runtime surface shader. | 256x256 | PNG, transparent corners, white or light grey with smooth shading | Top of the game screen, one per opponent; also reused in payment rows | Overwrite `Art/Placeholders/player-orb.png` |
+| `comm-pod.png` | Neutral sphere with smooth baked normal lighting, an upper-left highlight and a softly fading silhouette, tinted per seat. The surrounding soft glow and tilted ring are separate UI layers. Final replacement art supplies its own shading and silhouette and is shown directly, without a runtime surface shader. | 256x256 | PNG, transparent corners, white or light grey with smooth shading | Top of the game screen, one per opponent; also reused in payment rows | Overwrite `Art/Placeholders/comm-pod.png` |
 
 ## Planet Horizon (spec #287, ticket #289)
 
@@ -67,7 +67,7 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 
 ## Payment panel (spec #287, ticket #300)
 
-The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. The player orb in each row reuses player-orb.png from the Player Orbs section.
+The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. The player Comm Pod in each row reuses comm-pod.png from the Comm Pods section.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |

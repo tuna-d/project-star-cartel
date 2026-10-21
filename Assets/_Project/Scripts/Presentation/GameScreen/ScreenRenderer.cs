@@ -13,14 +13,14 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Draws a <see cref="ScreenModel"/> on the space game screen: Player Orbs above the Orbit Rail, the hand on the
+    /// Draws a <see cref="ScreenModel"/> on the space game screen: Comm Pods above the Orbit Rail, the hand on the
     /// planet rim, the Vault and Move Log bubbles, the portal and the discard moon. Above them sit the opened drawers,
     /// the discard pile's cards, the selected card enlarged beside its play menu and the
     /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
     /// the shield prompt, or once the game is over the winner screen; or, instead of all that, the
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
     /// can be enlarged in the <see cref="CardZoom"/> with right click or a touch long press. While auto-play is on, a
-    /// badge over everything says so. In the Spectator View every opponent's hand shows in their Player Orb, and a badge says so.
+    /// badge over everything says so. In the Spectator View every opponent's hand shows in their Comm Pod, and a badge says so.
     /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed partial class ScreenRenderer : MonoBehaviour
@@ -150,7 +150,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite roundedSprite;
 
         [Header("Areas")]
-        [FormerlySerializedAs("opponentsArea")] [SerializeField] private RectTransform orbsArea;
+        [FormerlySerializedAs("opponentsArea")] [SerializeField] private RectTransform commPodsArea;
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
         private VaultBubble _vaultBubble;
@@ -258,7 +258,7 @@ namespace StarCartel.Presentation
         /// <summary>Every card drawn face up on the screen, by instance id.</summary>
         private readonly Dictionary<int, CardView> _cards = new Dictionary<int, CardView>();
 
-        private readonly Dictionary<PlayerId, RectTransform> _playerOrbs = new Dictionary<PlayerId, RectTransform>();
+        private readonly Dictionary<PlayerId, RectTransform> _commPods = new Dictionary<PlayerId, RectTransform>();
 
         /// <summary>Each player's Vault total as the screen shows it, so it can count up or down while events play.</summary>
         private readonly Dictionary<PlayerId, VaultReadout> _vaultReadouts = new Dictionary<PlayerId, VaultReadout>();
@@ -352,7 +352,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// Cancels a selected card on a click outside its menu, current play controls or target players. A play choosing
         /// its target cards is never cancelled this way, only by Cancel or Esc: a click on a target card picks it,
-        /// wherever it is drawn, even small in a Player Orb, and a click elsewhere cancels nothing.
+        /// wherever it is drawn, even small in a Comm Pod, and a click elsewhere cancels nothing.
         /// Hand cards keep their own click and drag, so changing cards or reordering does not lose the pointer.
         /// </summary>
         public void CancelSelectionOutside(Vector2 position)
@@ -366,9 +366,9 @@ namespace StarCartel.Presentation
                 var hit = _pointerHits[0].gameObject.transform;
                 if (_playControls.Any(control => hit.IsChildOf(control))) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
-                if (_screen.SelectablePlayers.Any(player => _playerOrbs.TryGetValue(player, out var panel)
+                if (_screen.SelectablePlayers.Any(player => _commPods.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
-                if (IsInOrbDrawer(hit)) return;
+                if (IsInCommPodDrawer(hit)) return;
             }
             Cancelled?.Invoke();
         }
@@ -418,11 +418,11 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHandoff(ScreenModel screen)
         {
-            foreach (var area in new[] { orbsArea, orbDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
+            foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
             _cards.Clear();
             _handCards.Clear();
-            _playerOrbs.Clear();
-            ForgetOrbDrawers();
+            _commPods.Clear();
+            ForgetCommPodDrawers();
             _vaultReadouts.Clear();
             _groupAreas.Clear();
             _planetGroupsBefore.Clear();
@@ -601,7 +601,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A small card for a Player Orb in the colours of its <see cref="CardFace"/>: frame, face and its name
+        /// A small card for a Comm Pod in the colours of its <see cref="CardFace"/>: frame, face and its name
         /// plate, which show where the cards fan out. Clicking it reports <paramref name="clicked"/>,
         /// if any, and otherwise shows the card enlarged.
         /// </summary>
@@ -810,13 +810,13 @@ namespace StarCartel.Presentation
             const float scale = 0.6f;
             const float minStep = 44f;
             const float rowStep = 64f;
-            var top = TopLeft(orbsArea).y;
+            var top = TopLeft(commPodsArea).y;
             var bottom = TopLeft(tableArea).y - Gap;
-            var width = orbsArea.rect.width;
+            var width = commPodsArea.rect.width;
             var panel = _style.Panel("Discard pile", overlayArea, catchesClicks: true);
             if (_previewingDiscard) _discardPreview = panel.rectTransform;
             Glow(panel.gameObject);
-            Ui.Place(panel.rectTransform, TopLeft(orbsArea).x, top, width, bottom - top);
+            Ui.Place(panel.rectTransform, TopLeft(commPodsArea).x, top, width, bottom - top);
 
             var label = _style.SectionLabel("Label", panel.transform,
                 cards.Count == 0 ? "DISCARD PILE  EMPTY" : $"DISCARD PILE  {cards.Count}  ·  TOP CARD LAST");
@@ -1193,18 +1193,18 @@ namespace StarCartel.Presentation
         /// <summary>The card drawn face up with instance id <paramref name="cardId"/> in the last render, or null.</summary>
         public CardView FindCard(int cardId) => _cards.TryGetValue(cardId, out var card) ? card : null;
 
-        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s hand: the viewer's hand, or their Player Orb.</summary>
-        public RectTransform HandOf(PlayerId player) => player == _viewer ? handArea : PlayerOrbArea(player);
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s hand: the viewer's hand, or their Comm Pod.</summary>
+        public RectTransform HandOf(PlayerId player) => player == _viewer ? handArea : CommPodArea(player);
 
-        /// <summary>Where cards arrive at for <paramref name="player"/>'s Vault: the viewer's Vault, or their Player Orb.</summary>
-        public RectTransform VaultOf(PlayerId player) => player == _viewer ? vaultArea : PlayerOrbArea(player);
+        /// <summary>Where cards arrive at for <paramref name="player"/>'s Vault: the viewer's Vault, or their Comm Pod.</summary>
+        public RectTransform VaultOf(PlayerId player) => player == _viewer ? vaultArea : CommPodArea(player);
 
-        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or their Player Orb.</summary>
-        public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : PlayerOrbArea(player);
+        /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s Table: the viewer's Table, or their Comm Pod.</summary>
+        public RectTransform TableOf(PlayerId player) => player == _viewer ? tableArea : CommPodArea(player);
 
         /// <summary>
         /// Where <paramref name="player"/>'s Planet Group of <paramref name="system"/> is drawn (the group's frame in a
-        /// Player Orb, the group's node on the Orbit Rail), or their whole Table when it is not on screen.
+        /// Comm Pod, the group's node on the Orbit Rail), or their whole Table when it is not on screen.
         /// </summary>
         public RectTransform GroupAreaOf(PlayerId player, StarSystemId system) =>
             _groupAreas.TryGetValue((player, system), out var area) && area != null ? area : TableOf(player);
@@ -1231,7 +1231,7 @@ namespace StarCartel.Presentation
         {
             get
             {
-                yield return orbsArea;
+                yield return commPodsArea;
                 yield return tableArea;
                 yield return vaultArea;
                 yield return handArea;
@@ -1264,8 +1264,8 @@ namespace StarCartel.Presentation
             }
         }
 
-        private RectTransform PlayerOrbArea(PlayerId player) =>
-            _playerOrbs.TryGetValue(player, out var panel) ? panel : orbsArea;
+        private RectTransform CommPodArea(PlayerId player) =>
+            _commPods.TryGetValue(player, out var panel) ? panel : commPodsArea;
 
         /// <summary>A card face that only shows <paramref name="card"/>, centred on its pivot, for animations under <paramref name="parent"/>.</summary>
         public RectTransform CreateGhost(Card card, Transform parent)

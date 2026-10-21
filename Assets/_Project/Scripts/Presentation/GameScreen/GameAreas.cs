@@ -23,15 +23,15 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
-        /// <summary>The portrait stack, top to bottom: the Player Orbs, the band for the Orbit Rail, the portal / Vault / moon row, the End Turn control and the hand.</summary>
-        private const float PortraitOrbsTop = 160f;
-        private const float PortraitOrbsHeight = 210f;
+        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the portal / Vault / moon row, the End Turn control and the hand.</summary>
+        private const float PortraitCommPodsTop = 160f;
+        private const float PortraitCommPodsHeight = 210f;
         private const float PortraitPortalRowBottom = 456f;
         private const float PortraitPortalSize = 104f;
         private const float PortraitLabelGap = 4f;
         private const float PortraitLabelHeight = 28f;
 
-        /// <summary>The air between the Rail's band and the Player Orbs above it and the portal row below it.</summary>
+        /// <summary>The air between the Rail's band and the Comm Pods above it and the portal row below it.</summary>
         private const float PortraitBandGap = 10f;
 
         public RectTransform[] All => new[]
@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
         {
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
-            Top(opponents, 16f, portrait ? PortraitOrbsTop : 16f, 16f, PortraitOrbsHeight);
+            Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
             Top(middle, 16f, portrait ? 8f : 240f, 16f, 140f);
             Ui.Place(pause, 0f, 12f, 48f, 48f);
             Ui.Place(turn, 64f, 12f, portrait ? 400f : 620f, 40f);
@@ -54,14 +54,14 @@ namespace StarCartel.Presentation
 
             if (portrait)
             {
-                // The band between the bottom of the Player Orbs and the top of the portal row; the rail centres itself in it.
+                // The band between the bottom of the Comm Pods and the top of the portal row; the rail centres itself in it.
                 var portalRowTop = PortraitPortalRowBottom + PortraitPortalSize;
                 var labelBottom = portalRowTop + PortraitLabelGap;
                 table.anchorMin = Vector2.zero;
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, portalRowTop + PortraitBandGap);
-                table.offsetMax = new Vector2(-16f, -(PortraitOrbsTop + PortraitOrbsHeight + PortraitBandGap));
+                table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap));
                 Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
                 Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
                 Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));

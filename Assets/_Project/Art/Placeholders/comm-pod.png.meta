@@ -4,7 +4,7 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: -2736476765124075070
-    second: player-orb_0
+    second: comm-pod_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -126,7 +126,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: player-orb_0
+      name: comm-pod_0
       rect:
         serializedVersion: 2
         x: 0
@@ -161,7 +161,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      player-orb_0: -2736476765124075070
+      comm-pod_0: -2736476765124075070
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

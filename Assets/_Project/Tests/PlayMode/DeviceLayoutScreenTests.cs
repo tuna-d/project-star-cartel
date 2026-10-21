@@ -90,10 +90,10 @@ namespace StarCartel.Tests
                 AssertOverlayFits();
                 var targetId = cards.Screen.HighlightedCards.First();
                 var owner = cards.Screen.View.Tables.First(pair => pair.Value.Any(g => g.Cards.Any(c => c.InstanceId == targetId))).Key;
-                var drawer = _renderer.OrbDrawerOf(owner);
-                Assert.IsNotNull(drawer, "The Player Orb holding the target opens for the choice.");
+                var drawer = _renderer.CommPodDrawerOf(owner);
+                Assert.IsNotNull(drawer, "The Comm Pod holding the target opens for the choice.");
                 var card = drawer.GetComponentsInChildren<CardPointer>().Single(p => p.name.EndsWith($"#{targetId}"));
-                Assert.IsTrue(card.isActiveAndEnabled, "The target is visible in the opened Player Orb.");
+                Assert.IsTrue(card.isActiveAndEnabled, "The target is visible in the opened Comm Pod.");
                 _renderer.CardClicked += cards.ClickCard;
                 card.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
                 _renderer.CardClicked -= cards.ClickCard;
@@ -429,7 +429,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(OrientationLock.None, _layout.Lock);
             Assert.AreEqual(new Rect(0f, 0f, 1f, 1f), _layout.SafeAreaFraction);
             Assert.AreEqual(DeviceLayout.LandscapeReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
-            Assert.IsFalse(_renderer.OneOrbAtATime, "Orbs open independently on a computer.");
+            Assert.IsFalse(_renderer.OneCommPodAtATime, "CommPods open independently on a computer.");
             AssertTheGameIsShown(2);
         }
 
@@ -446,28 +446,28 @@ namespace StarCartel.Tests
             Assert.AreEqual(60f / 2340f, _layout.SafeAreaFraction.yMin, 0.0001f);
             Assert.AreEqual(1f - 100f / 2340f, _layout.SafeAreaFraction.yMax, 0.0001f);
             Assert.AreEqual(DeviceLayout.PortraitReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
-            Assert.IsTrue(_renderer.OneOrbAtATime, "Opening an orb closes the others on a phone.");
+            Assert.IsTrue(_renderer.OneCommPodAtATime, "Opening an commPod closes the others on a phone.");
             AssertTheGameIsShown(2);
             AssertEveryControlInsideTheSafeArea();
         }
 
         [UnityTest]
-        public IEnumerator AnOpenedPlayerOrb_KeepsItsDrawerInsideTheSafeArea_InBothLayouts()
+        public IEnumerator AnOpenedCommPod_KeepsItsDrawerInsideTheSafeArea_InBothLayouts()
         {
             yield return Open(5);
             var wide = new Rect(0f, 0f, 2560f, 1600f - 48f);
             yield return SimulateDevice(DevicePlatform.Mobile, 800f, 2560, 1600, wide);
-            _renderer.ToggleOrb(new PlayerId(1));
-            _renderer.ToggleOrb(new PlayerId(4));
+            _renderer.ToggleCommPod(new PlayerId(1));
+            _renderer.ToggleCommPod(new PlayerId(4));
             AssertEveryControlInsideTheSafeArea();
-            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(1)));
-            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(4)));
+            AssertInsideTheSafeArea(_renderer.CommPodDrawerOf(new PlayerId(1)));
+            AssertInsideTheSafeArea(_renderer.CommPodDrawerOf(new PlayerId(4)));
 
             yield return SimulateDevice(DevicePlatform.Web, 400f, 600, 1200, new Rect(0f, 0f, 600f, 1200f));
-            var open = Enumerable.Range(1, 4).Select(i => new PlayerId(i)).Where(_renderer.IsOrbOpen).ToArray();
+            var open = Enumerable.Range(1, 4).Select(i => new PlayerId(i)).Where(_renderer.IsCommPodOpen).ToArray();
             Assert.LessOrEqual(open.Length, 1, "Portrait shows one drawer at a time, also after a switch from landscape.");
-            _renderer.ToggleOrb(new PlayerId(4));
-            AssertInsideTheSafeArea(_renderer.OrbDrawerOf(new PlayerId(4)));
+            _renderer.ToggleCommPod(new PlayerId(4));
+            AssertInsideTheSafeArea(_renderer.CommPodDrawerOf(new PlayerId(4)));
             AssertEveryControlInsideTheSafeArea();
         }
 

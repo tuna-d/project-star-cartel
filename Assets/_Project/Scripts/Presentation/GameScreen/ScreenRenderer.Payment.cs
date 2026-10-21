@@ -36,12 +36,12 @@ namespace StarCartel.Presentation
         /// <summary>The soft dot the payment trails and bursts are made of; null before the scene is built.</summary>
         public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : planetDotSprite;
 
-        /// <summary>The tint of a player's orb, the same on the orb itself and wherever the player is shown by it.</summary>
-        private static Color OrbColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
+        /// <summary>The tint of a player's Comm Pod, the same on the Comm Pod itself and wherever the player is shown by it.</summary>
+        private static Color CommPodColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
 
         /// <summary>
         /// Opens the payment panel for <paramref name="scene"/> in the middle of the overlay area, on <paramref name="layer"/>:
-        /// the played card large, a header saying what is charged, and a row per payer with their orb, name, what they owed
+        /// the played card large, a header saying what is charged, and a row per payer with their Comm Pod, name, what they owed
         /// and an empty place for each card they will hand over. The cards come in one by one (<see cref="PaymentPanelView.Land"/>).
         /// </summary>
         public PaymentPanelView CreatePaymentPanel(PaymentScene scene, RectTransform layer)
@@ -149,8 +149,8 @@ namespace StarCartel.Presentation
             var body = Ui.Panel($"Row {index}", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.45f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
 
-            var swatch = Ui.Panel("Orb", body.transform, OrbColour(row.Payer));
-            swatch.sprite = Or(playerOrbSprite, roundedSprite);
+            var swatch = Ui.Panel("CommPod", body.transform, CommPodColour(row.Payer));
+            swatch.sprite = Or(commPodSprite, roundedSprite);
             Ui.Place(swatch.rectTransform, Tokens.Space.S, (PaymentRowHeight - PaymentSwatch) / 2f, PaymentSwatch, PaymentSwatch);
             var initial = Ui.Text("Initial", swatch.transform, headingFont, 26f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(row.Payer).Substring(0, 1).ToUpperInvariant());
@@ -194,7 +194,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its node on the rail, or over
-        /// its small orbit under the orb of an opponent. Null when the group is not on screen.
+        /// its small orbit under the Comm Pod of an opponent. Null when the group is not on screen.
         /// </summary>
         public GameObject MarkChargedGroup(PaymentScene scene)
         {

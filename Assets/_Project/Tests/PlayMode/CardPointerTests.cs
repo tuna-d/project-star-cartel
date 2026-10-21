@@ -73,7 +73,7 @@ namespace StarCartel.Tests
             .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
 
         [UnityTest]
-        public IEnumerator ClickingOutsideOnAPlayerOrb_OnlyCancelsWithoutOpeningIt()
+        public IEnumerator ClickingOutsideOnACommPod_OnlyCancelsWithoutOpeningIt()
         {
             yield return Ready();
             _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
@@ -89,7 +89,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.IsFalse(ShowsPlayMenu());
-            Assert.IsFalse(Object.FindFirstObjectByType<ScreenRenderer>().IsOrbOpen(new PlayerId(1)), "The orb stays closed.");
+            Assert.IsFalse(Object.FindFirstObjectByType<ScreenRenderer>().IsCommPodOpen(new PlayerId(1)), "The commPod stays closed.");
         }
 
         [UnityTest]
@@ -194,9 +194,9 @@ namespace StarCartel.Tests
             renderer.RailNodes.First().GetComponent<Button>().onClick.Invoke();
             yield return null;
             yield return ZoomAndReturn(renderer.RailPopover.GetComponentsInChildren<CardPointer>().First());
-            renderer.ToggleOrb(new PlayerId(1));
+            renderer.ToggleCommPod(new PlayerId(1));
             yield return new WaitForSecondsRealtime(0.2f);
-            var miniature = renderer.OrbDrawerOf(new PlayerId(1)).GetComponentsInChildren<CardPointer>()
+            var miniature = renderer.CommPodDrawerOf(new PlayerId(1)).GetComponentsInChildren<CardPointer>()
                 .First(p => p.GetComponent<CardView>() == null && p.name.StartsWith("planet.lyra#"));
             yield return ZoomAndReturn(miniature, "planet.lyra");
             var vault = renderer.VaultOf(session.Screen.Viewer);

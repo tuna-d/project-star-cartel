@@ -15,7 +15,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Orbit Rail node as the player sees it (a tilted orbit with its Planets on it, the Star System's name and a Tax
-    /// pill), and the rail's place on the screen: centred between the Player Orbs and the hand under a MY SYSTEMS header,
+    /// pill), and the rail's place on the screen: centred between the Comm Pods and the hand under a MY SYSTEMS header,
     /// with a swipe hint only while it overflows. Runs in both layouts.
     /// </summary>
     public class OrbitNodeScreenTests : PlayModeInputFixture
@@ -142,7 +142,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRail_IsCentredBetweenThePlayerOrbsAndTheHand_UnderAHeaderWithTheNumberOfPlanetGroups([Values(false, true)] bool portrait)
+        public IEnumerator TheRail_IsCentredBetweenTheCommPodsAndTheHand_UnderAHeaderWithTheNumberOfPlanetGroups([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.TablesInPlay, 3, portrait);
 
@@ -159,9 +159,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(safe.center.x, Bounds(header).center.x, 1f, "So is its header.");
             Assert.Greater(Bounds(header).yMin, nodes.Max(n => n.yMax) - 0.5f, "The header is above the nodes.");
 
-            var orbsBottom = new[] { 1, 2 }.Min(i => Bounds(_renderer.OrbOf(new PlayerId(i))).yMin);
+            var commPodsBottom = new[] { 1, 2 }.Min(i => Bounds(_renderer.CommPodOf(new PlayerId(i))).yMin);
             var handTop = Bounds(_renderer.HandOf(new PlayerId(0))).yMax;
-            Assert.LessOrEqual(Bounds(header).yMax, orbsBottom + 0.5f, "The rail lies under the Player Orbs.");
+            Assert.LessOrEqual(Bounds(header).yMax, commPodsBottom + 0.5f, "The rail lies under the Comm Pods.");
             Assert.GreaterOrEqual(nodes.Min(n => n.yMin), handTop - 0.5f, "The rail lies above the hand.");
         }
 

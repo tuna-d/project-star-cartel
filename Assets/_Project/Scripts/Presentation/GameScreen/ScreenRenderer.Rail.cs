@@ -39,13 +39,13 @@ namespace StarCartel.Presentation
         private const float PopoverRow = 26f;
         private const float PopoverGap = Tokens.Space.S;
 
-        [Header("Orbit Rail and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
+        [Header("Orbit Rail and Comm Pod art (placeholders in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite orbitRingSprite;
         [SerializeField] private Sprite planetDotSprite;
         [SerializeField] private Sprite planetRingSprite;
         [SerializeField] private Sprite nodeStarSprite;
         [SerializeField] private Sprite addOnMarkSprite;
-        [SerializeField] private Sprite playerOrbSprite;
+        [SerializeField] private Sprite commPodSprite;
 
         /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
         private (int System, int Zone)? _openNode;
@@ -69,7 +69,7 @@ namespace StarCartel.Presentation
         /// <summary>The space above the header: the rail is centred vertically in its area.</summary>
         private float _railTop;
 
-        /// <summary>The style the Orbit Rail nodes are drawn with; the small nodes under the Player Orbs use the same one.</summary>
+        /// <summary>The style the Orbit Rail nodes are drawn with; the small nodes under the Comm Pods use the same one.</summary>
         public OrbitNodeStyle NodeStyle => new OrbitNodeStyle
         {
             Ring = orbitRingSprite, Dot = planetDotSprite, EmptyDot = planetRingSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
