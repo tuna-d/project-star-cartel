@@ -71,6 +71,8 @@ namespace StarCartel.Tests
         public void ThePlayerWhoPlayedLast_OwnsTheTopCard()
         {
             var game = GameWhere(new[] { WarpJump }, new[] { WarpJump });
+            // A card in the Vault keeps P0 at seven cards after their Warp Jump, so no discard comes first.
+            GameAssert.Accepted(game, new PlayToVault(P0, game.ViewFor(P0).Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId));
             var session = HotSeatSession.Start(game, openHands: true);
             session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == WarpJump.Id).InstanceId, DropZone.DiscardPile);
             session.PlaybackFinished();
