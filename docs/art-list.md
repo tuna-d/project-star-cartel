@@ -75,3 +75,14 @@ System Invasion reuses the existing orbit ring, Planet dot and completion star s
 Planet Swap reuses the card ghosts, the payment spark sprite for its optional trails and the completion star sprite for a lost star. It adds no image assets.
 
 Spy Satellite draws its satellite and beam from the existing rounded sprite and the payment spark sprite for the trail. It adds no image assets.
+
+## Ambient sky (spec #327, ticket #335)
+
+Decorations stay behind all controls in both layouts. Reduce Motion freezes the asteroids, comets and satellite, including its blinking light; every picture stays visible. Comet trails and the horizon glow reuse the soft `payment-spark.png` shape.
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `ringed-planet.png` | Distant planet with a tilted ring, tinted violet. | 256x256 | PNG, transparent background | Right side of the sky behind the game screen | Overwrite `Art/Placeholders/ringed-planet.png` |
+| `ambient-moon.png` | Small, softly lit moon with a mottled surface. | 128x128 | PNG, transparent background | Left side of the sky | Overwrite `Art/Placeholders/ambient-moon.png` |
+| `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 128x128 | PNG, transparent background | Edges of the sky around the orbit map | Overwrite `Art/Placeholders/asteroid.png` |
+| `satellite.png` | Small satellite with solar panels and an antenna; its light is a separate layer. | 128x128 | PNG, transparent background | Passing slowly between the Comm Pods and banner | Overwrite `Art/Placeholders/satellite.png` |
