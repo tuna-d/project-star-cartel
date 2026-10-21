@@ -250,6 +250,18 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> DiscardPile { get; }
 
         /// <summary>
+        /// The player who discarded or played the top card of the discard pile, from the game events the session has seen;
+        /// null when the pile is empty, the owner is unknown or the Handoff Screen hides the game. Public information.
+        /// </summary>
+        public PlayerId? DiscardPileTopOwner { get; }
+
+        /// <summary>The draw pile holds fewer than <see cref="LowDeckBelow"/> cards, so its count shows as a warning.</summary>
+        public bool IsDeckLow { get; }
+
+        /// <summary>The draw pile size under which <see cref="IsDeckLow"/> is on.</summary>
+        public const int LowDeckBelow = 12;
+
+        /// <summary>
         /// The Move Log: one line per event the <see cref="Viewer"/> may see since the game started, oldest first, such as
         /// "Player 2 drew 2 cards."; the lines of <see cref="EventsToPlay"/> join once they have played. Empty while the
         /// Handoff Screen hides the game.
@@ -332,8 +344,11 @@ namespace StarCartel.Interaction
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
             IReadOnlyList<RailNode> rail = null,
             IReadOnlyList<PaymentScene> payments = null,
-            int? openPaymentDemand = null)
+            int? openPaymentDemand = null,
+            PlayerId? discardPileTopOwner = null)
         {
+            DiscardPileTopOwner = discardPileTopOwner;
+            IsDeckLow = view != null && view.DrawPileSize < LowDeckBelow;
             OpenPaymentDemand = openPaymentDemand;
             Rail = rail ?? new RailNode[0];
             Payments = payments ?? new PaymentScene[0];
