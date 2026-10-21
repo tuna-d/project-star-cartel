@@ -20,14 +20,14 @@ namespace StarCartel.Tests
         [Test]
         public void TheInnerOrbit_HoldsSixNodesInLandscape_AndFourInPortrait()
         {
-            Assert.AreEqual(6, OrbitMap.InnerCapacity(ScreenLayout.Landscape));
-            Assert.AreEqual(4, OrbitMap.InnerCapacity(ScreenLayout.Portrait));
+            Assert.AreEqual(6, RailOrbits.InnerCapacity(ScreenLayout.Landscape));
+            Assert.AreEqual(4, RailOrbits.InnerCapacity(ScreenLayout.Portrait));
         }
 
         [Test]
         public void SixNodesInLandscape_AllSitOnTheInnerOrbit_InSlotsInOrder()
         {
-            var slots = OrbitMap.Place(6, ScreenLayout.Landscape);
+            var slots = RailOrbits.Place(6, ScreenLayout.Landscape);
 
             CollectionAssert.AreEqual(Enumerable.Repeat(Orbit.Inner, 6), slots.Select(s => s.Orbit));
             CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, slots.Select(s => s.Index));
@@ -36,7 +36,7 @@ namespace StarCartel.Tests
         [Test]
         public void TheSeventhNodeInLandscape_MovesToTheOuterOrbit_AndTheRestFollowIt()
         {
-            var slots = OrbitMap.Place(9, ScreenLayout.Landscape);
+            var slots = RailOrbits.Place(9, ScreenLayout.Landscape);
 
             CollectionAssert.AreEqual(Enumerable.Repeat(Orbit.Inner, 6), slots.Take(6).Select(s => s.Orbit));
             CollectionAssert.AreEqual(Enumerable.Repeat(Orbit.Outer, 3), slots.Skip(6).Select(s => s.Orbit));
@@ -47,8 +47,8 @@ namespace StarCartel.Tests
         [Test]
         public void TheFifthNodeInPortrait_MovesToTheOuterOrbit()
         {
-            var four = OrbitMap.Place(4, ScreenLayout.Portrait);
-            var five = OrbitMap.Place(5, ScreenLayout.Portrait);
+            var four = RailOrbits.Place(4, ScreenLayout.Portrait);
+            var five = RailOrbits.Place(5, ScreenLayout.Portrait);
 
             CollectionAssert.AreEqual(Enumerable.Repeat(Orbit.Inner, 4), four.Select(s => s.Orbit));
             Assert.AreEqual(Orbit.Outer, five[4].Orbit);
@@ -58,7 +58,7 @@ namespace StarCartel.Tests
         [Test]
         public void NoNodes_HaveNoSlots()
         {
-            Assert.IsEmpty(OrbitMap.Place(0, ScreenLayout.Landscape));
+            Assert.IsEmpty(RailOrbits.Place(0, ScreenLayout.Landscape));
         }
 
         [Test]

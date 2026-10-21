@@ -177,6 +177,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheUnassignedRoguePlanetNode_IsDrawnLast_InTheLastSlotOfTheMap([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.PlanetsToPlace, 2, portrait);
+
+            var nodes = _renderer.RailNodes;
+
+            Assert.AreEqual(2, nodes.Count, "An Orion group and the Unassigned Rogue Planet node.");
+            Assert.AreEqual("Node Orion", nodes[0].name);
+            Assert.AreEqual("Node Unassigned", nodes[nodes.Count - 1].name, "The Unassigned node is the last one drawn, in the last slot.");
+        }
+
+        [UnityTest]
         public IEnumerator TheOrbitMap_DrawsACore_Orbits_AFaintGrid_AndAnAsteroidBelt([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.TablesInPlay, 3, portrait);

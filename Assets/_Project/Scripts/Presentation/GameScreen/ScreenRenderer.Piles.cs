@@ -19,12 +19,15 @@ namespace StarCartel.Presentation
         private const float PileCountHeight = 24f;
         private const float PileInnerFrameInset = 10f;
         private const float EmblemShare = 0.62f;
-
-        /// <summary>The colour of <paramref name="player"/>'s seat: the tag on the discard pile's top card wears it.</summary>
-        public Color SeatColourOf(PlayerId player) => OrbColour(player);
+        private const float OwnerTagWidthShare = 0.78f;
+        private const float CaptionOverhang = 24f;
+        private const float EdgeInsetStep = 2f;
+        private const float EdgeMinGlow = 0.12f;
+        private const float EdgeGlowStart = 0.45f;
+        private const float EdgeGlowFade = 0.08f;
 
         /// <summary>The edge layers a draw pile of <paramref name="cards"/> shows below its card back: fewer as it runs out.</summary>
-        public static int DeckEdgeLayers(int cards) => cards >= 40 ? 4 : cards >= 20 ? 3 : cards >= 8 ? 2 : cards > 0 ? 1 : 0;
+        public static int DrawPileEdgeLayers(int cards) => cards >= 40 ? 4 : cards >= 20 ? 3 : cards >= 8 ? 2 : cards > 0 ? 1 : 0;
 
         /// <summary>
         /// The deck: a flat card back with a glowing frame, an inner frame and the planet-and-ring emblem, edge layers below
@@ -36,18 +39,17 @@ namespace StarCartel.Presentation
         {
             Ui.Clear(drawPileArea);
             Ui.Clear(discardPileArea);
-            ShowDeck(screen, view);
+            ShowDrawPile(screen, view);
             ShowDiscardStack(screen, view);
         }
 
-        private void ShowDeck(ScreenModel screen, PlayerView view)
+        private void ShowDrawPile(ScreenModel screen, PlayerView view)
         {
             var cards = view.DrawPileSize;
-            var layers = DeckEdgeLayers(cards);
+            var layers = DrawPileEdgeLayers(cards);
             for (var i = layers; i >= 1; i--) PileEdge("Deck edge", drawPileArea, i);
 
-            var face = Ui.Panel("Deck card", drawPileArea, Tokens.Colors.Surface, roundedSprite);
-            face.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            var face = PileLayer("Deck card", drawPileArea, Tokens.Colors.Surface);
             Ui.Stretch(face.rectTransform);
             Highlight(face.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
             var inner = Ui.Panel("Inner frame", face.transform, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
@@ -56,12 +58,12 @@ namespace StarCartel.Presentation
             Highlight(inner.gameObject, 1.5f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.7f));
             var emblem = Art("Emblem", inner.transform, cardBackEmblemSprite, Tokens.Colors.Accent);
             emblem.preserveAspect = true;
-            CentreShare(emblem.rectTransform, EmblemShare);
+            Ui.CentreShare(emblem.rectTransform, EmblemShare);
             if (cards == 0) Dim(face.gameObject);
 
             var count = PileCaptions(drawPileArea, "DECK", cards);
             count.name = "Deck count";
-            if (screen.IsDeckLow) count.color = Tokens.Colors.Warning;
+            if (screen.IsDrawPileLow) count.color = Tokens.Colors.Warning;
         }
 
         private void ShowDiscardStack(ScreenModel screen, PlayerView view)
@@ -74,7 +76,7 @@ namespace StarCartel.Presentation
                 Ui.Stretch(outline.rectTransform);
                 var faint = Art("Emblem", outline.transform, cardBackEmblemSprite, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.25f));
                 faint.preserveAspect = true;
-                CentreShare(faint.rectTransform, EmblemShare);
+                Ui.CentreShare(faint.rectTransform, EmblemShare);
                 Clickable(outline, () => open());
             }
             else
@@ -103,12 +105,11 @@ namespace StarCartel.Presentation
         private void ShowOwnerTag(ScreenModel screen, PlayerId owner)
         {
             var colour = OrbColour(owner);
-            var tag = Ui.Panel("Owner tag", discardPileArea, colour, roundedSprite);
-            tag.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            var tag = PileLayer("Owner tag", discardPileArea, colour);
             tag.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             tag.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             tag.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            tag.rectTransform.sizeDelta = new Vector2(discardPileArea.rect.width * 0.78f, PileTagHeight);
+            tag.rectTransform.sizeDelta = new Vector2(discardPileArea.rect.width * OwnerTagWidthShare, PileTagHeight);
             tag.rectTransform.anchoredPosition = Vector2.zero;
             var label = Ui.Text("Owner", tag.transform, boldFont, Tokens.Type.Caption, CardPalette.InkFor(colour),
                 TextAlignmentOptions.Center, screen.NameOf(owner).ToUpperInvariant());
@@ -121,11 +122,18 @@ namespace StarCartel.Presentation
         /// <summary>A card-sized layer lying <paramref name="depth"/> steps below the pile's top card, a little narrower.</summary>
         private void PileEdge(string name, RectTransform area, int depth)
         {
-            var edge = Ui.Panel(name, area, Tokens.Colors.SurfaceRaised, roundedSprite);
-            edge.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-            var inset = depth * 2f;
+            var edge = PileLayer(name, area, Tokens.Colors.SurfaceRaised);
+            var inset = depth * EdgeInsetStep;
             Ui.Stretch(edge.rectTransform, inset, -depth * PileEdgeStep, inset, depth * PileEdgeStep);
-            Highlight(edge.gameObject, 1f, CardPalette.WithAlpha(Tokens.Colors.Accent, Mathf.Max(0.12f, 0.45f - depth * 0.08f)));
+            Highlight(edge.gameObject, 1f, CardPalette.WithAlpha(Tokens.Colors.Accent, Mathf.Max(EdgeMinGlow, EdgeGlowStart - depth * EdgeGlowFade)));
+        }
+
+        /// <summary>A rounded panel of the pile's corner radius, the base of a card back, an edge layer or the owner tag.</summary>
+        private Image PileLayer(string name, RectTransform parent, Color colour)
+        {
+            var layer = Ui.Panel(name, parent, colour, roundedSprite);
+            layer.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            return layer;
         }
 
         /// <summary>The title and "N cards" below <paramref name="area"/>; returns the count label.</summary>
@@ -146,15 +154,8 @@ namespace StarCartel.Presentation
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(0.5f, 1f);
-            rect.offsetMin = new Vector2(-24f, -gap - height - PileEdgeStep * 4f);
-            rect.offsetMax = new Vector2(24f, -gap - PileEdgeStep * 4f);
-        }
-
-        private static void CentreShare(RectTransform rect, float share)
-        {
-            rect.anchorMin = new Vector2(0.5f - share / 2f, 0.5f - share / 2f);
-            rect.anchorMax = new Vector2(0.5f + share / 2f, 0.5f + share / 2f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.offsetMin = new Vector2(-CaptionOverhang, -gap - height - PileEdgeStep * 4f);
+            rect.offsetMax = new Vector2(CaptionOverhang, -gap - PileEdgeStep * 4f);
         }
     }
 }

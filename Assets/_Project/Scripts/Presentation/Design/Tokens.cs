@@ -21,7 +21,7 @@ namespace StarCartel.Presentation
             public static readonly Color TextMuted = CardPalette.TextMuted;
             public static readonly Color Danger = CardPalette.Attack;
 
-            /// <summary>The amber of a counter running low, such as the deck's below twelve cards.</summary>
+            /// <summary>The amber of a counter running low, such as the draw pile's below twelve cards.</summary>
             public static readonly Color Warning = CardPalette.TaxLevy;
 
             /// <summary>The dimmed layer under a menu panel.</summary>

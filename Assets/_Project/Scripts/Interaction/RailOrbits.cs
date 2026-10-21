@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace StarCartel.Interaction
 {
-    /// <summary>The two orbits the nodes of the orbit map sit on.</summary>
+    /// <summary>The two orbits the nodes of the Orbit Rail sit on.</summary>
     public enum Orbit
     {
         /// <summary>The middle orbit, which holds the first nodes at full size.</summary>
@@ -12,7 +12,7 @@ namespace StarCartel.Interaction
         Outer,
     }
 
-    /// <summary>Where one node of the orbit map sits: on which orbit, and its place on it.</summary>
+    /// <summary>Where one node of the Orbit Rail sits: on which orbit, and its place on it.</summary>
     public readonly struct OrbitSlot
     {
         public OrbitSlot(Orbit orbit, int index, int outerCount)
@@ -35,11 +35,11 @@ namespace StarCartel.Interaction
     }
 
     /// <summary>
-    /// The placement rule of the viewer's orbit map: the nodes of the Orbit Rail (Planet Groups in the order they were
+    /// The placement rule of the viewer's Orbit Rail orbits: the nodes of the Orbit Rail (Planet Groups in the order they were
     /// started, then the Unassigned Rogue Planet node last) take the inner orbit's slots in order, six in landscape and
     /// four in portrait, and the rest go on the outer orbit. Completing a system never moves it.
     /// </summary>
-    public static class OrbitMap
+    public static class RailOrbits
     {
         /// <summary>How many nodes the inner orbit holds in <paramref name="layout"/>.</summary>
         public static int InnerCapacity(ScreenLayout layout) => layout == ScreenLayout.Portrait ? 4 : 6;

@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
             var portrait = layout == ScreenLayout.Portrait;
             var nodes = screen.Rail.ToList();
             var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
-            var emptyUnassigned = screen.CanSelectUnassigned && !nodes.Any(n => n.IsUnassigned);
+            var slots = screen.RailSlots(layout);
             var width = tableArea.rect.width;
             var height = tableArea.rect.height;
 
@@ -158,7 +158,7 @@ namespace StarCartel.Presentation
             _railMap = map;
             var geometry = new MapGeometry(width, height, portrait);
             DrawMapBackdrop(map, geometry);
-            if (nodes.Count == 0 && !emptyUnassigned)
+            if (slots.Count == 0)
             {
                 _openNode = null;
                 ShowRailHint(map, geometry);
@@ -171,7 +171,6 @@ namespace StarCartel.Presentation
             var freeHeight = portrait ? FreeZoneHeightPortrait : FreeZoneHeight;
             Ui.Place(_railFree, (width - freeWidth) / 2f, (height - freeHeight) / 2f, freeWidth, freeHeight);
 
-            var slots = OrbitMap.Place(nodes.Count + (emptyUnassigned ? 1 : 0), layout);
             var open = (RailNode)null;
             RectTransform openRect = null;
             for (var i = 0; i < slots.Count; i++)
@@ -209,6 +208,9 @@ namespace StarCartel.Presentation
                 Width = width;
                 Height = height;
                 _portrait = portrait;
+                var capacity = RailOrbits.InnerCapacity(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape);
+                if ((portrait ? InnerAnglesPortrait : InnerAnglesLandscape).Length < capacity)
+                    throw new InvalidOperationException($"The inner orbit holds {capacity} nodes but has fewer angles.");
                 InnerX = width * (portrait ? InnerRadiusXPortrait : InnerRadiusXLandscape);
                 InnerY = height * (portrait ? InnerRadiusYPortrait : InnerRadiusYLandscape);
                 OuterX = width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare);
@@ -224,7 +226,7 @@ namespace StarCartel.Presentation
                 if (slot.Orbit == Orbit.Inner)
                 {
                     var angles = _portrait ? InnerAnglesPortrait : InnerAnglesLandscape;
-                    degrees = angles[slot.Index % angles.Length];
+                    degrees = angles[slot.Index];
                     rx = InnerX;
                     ry = InnerY;
                 }

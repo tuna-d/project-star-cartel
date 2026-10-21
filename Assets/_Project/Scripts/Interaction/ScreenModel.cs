@@ -99,7 +99,10 @@ namespace StarCartel.Interaction
         public IReadOnlyList<RailNode> Rail { get; }
 
         /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
-        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => OrbitMap.Place(Rail.Count, layout);
+        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => RailOrbits.Place(Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0), layout);
+
+        /// <summary>A Rogue Planet may be left unassigned and no Unassigned node exists yet, so an empty one is offered last on the rail.</summary>
+        public bool HasEmptyUnassignedSlot => CanSelectUnassigned && !Rail.Any(n => n.IsUnassigned);
 
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
@@ -258,11 +261,11 @@ namespace StarCartel.Interaction
         /// </summary>
         public PlayerId? DiscardPileTopOwner { get; }
 
-        /// <summary>The draw pile holds fewer than <see cref="LowDeckBelow"/> cards, so its count shows as a warning.</summary>
-        public bool IsDeckLow { get; }
+        /// <summary>The draw pile holds fewer than <see cref="LowDrawPileBelow"/> cards, so its count shows as a warning.</summary>
+        public bool IsDrawPileLow { get; }
 
-        /// <summary>The draw pile size under which <see cref="IsDeckLow"/> is on.</summary>
-        public const int LowDeckBelow = 12;
+        /// <summary>The draw pile size under which <see cref="IsDrawPileLow"/> is on.</summary>
+        public const int LowDrawPileBelow = 12;
 
         /// <summary>
         /// The Move Log: one line per event the <see cref="Viewer"/> may see since the game started, oldest first, such as
@@ -351,7 +354,7 @@ namespace StarCartel.Interaction
             PlayerId? discardPileTopOwner = null)
         {
             DiscardPileTopOwner = discardPileTopOwner;
-            IsDeckLow = view != null && view.DrawPileSize < LowDeckBelow;
+            IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             OpenPaymentDemand = openPaymentDemand;
             Rail = rail ?? new RailNode[0];
             Payments = payments ?? new PaymentScene[0];

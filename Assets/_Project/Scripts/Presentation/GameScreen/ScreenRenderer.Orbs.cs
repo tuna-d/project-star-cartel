@@ -23,6 +23,7 @@ namespace StarCartel.Presentation
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
         // Glow, pulse and ring are drawn as multiples of the sphere; the ring is a wide, flat ellipse tilted off level.
+        // The always-on soft glow in the seat colour behind the sphere (the orb's surface); not the cue highlight.
         private const float OrbSurfaceGlowShare = 2.1f;
         private const float OrbPulseShare = 2.3f;
         private const float OrbRingWidthShare = 1.4f;
@@ -51,6 +52,7 @@ namespace StarCartel.Presentation
         private const float OrbCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
         private const float PulseGrow = 1.14f;
+        // The accent disc behind the sphere that a cue switches on to light the orb up; hidden otherwise.
         private const float OrbLitShare = 1.55f;
 
         [Header("Player Orbs")]

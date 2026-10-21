@@ -89,6 +89,23 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, session.Screen.DiscardPileTopOwner);
         }
 
+        [Test]
+        public void ARaiseShieldsPlayedInResponse_NamesTheShieldingPlayerAsTheTopCardOwner()
+        {
+            var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == Bounty.Id).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            var shield = session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields).InstanceId;
+
+            session.RaiseShields();
+
+            Assert.AreEqual(shield, session.Screen.View.DiscardPile.Last().InstanceId, "The Raise Shields lands on the discard pile.");
+            Assert.AreEqual(P1, session.Screen.DiscardPileTopOwner);
+        }
+
         [TestCase(22, true)]
         [TestCase(23, true)]
         [TestCase(24, false)]
@@ -99,7 +116,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhereP0Holds(deckSize, Lyra), openHands: true);
 
             Assert.AreEqual(deckSize - 12, session.Screen.View.DrawPileSize);
-            Assert.AreEqual(low, session.Screen.IsDeckLow);
+            Assert.AreEqual(low, session.Screen.IsDrawPileLow);
         }
     }
 }
