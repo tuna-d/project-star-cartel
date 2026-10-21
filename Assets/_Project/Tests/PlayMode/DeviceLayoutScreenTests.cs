@@ -105,6 +105,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpponentTurn_DimsTheHandAndDisablesEndTurn_EvenWhileWaitingForAI()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreNotEqual(session.Screen.Viewer, session.Screen.View.ActivePlayer);
+            Assert.IsTrue(session.Screen.InputLocked, "The screen is waiting for the AI Player.");
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            var hand = _renderer.HandOf(session.Screen.Viewer);
+            Assert.Less(hand.TryGetComponent<CanvasGroup>(out var dimmed) ? dimmed.alpha : 1f, 1f,
+                "The whole hand dims on an opponent's turn.");
+            Assert.IsFalse(_renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn").interactable);
+            var ownTurn = HotSeatSession.Start(2, 7UL, openHands: true);
+            _renderer.Render(ownTurn.Screen, false);
+            yield return null;
+            Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var bright) ? bright.alpha : 1f,
+                "The hand regains its brightness on the viewer's turn.");
+        }
+
+        [UnityTest]
         public IEnumerator PaymentAndDiscard_FitBothLayouts_AndConfirmOnlyAfterEnoughCardsAreChosen()
         {
             yield return Open();
@@ -133,6 +157,18 @@ namespace StarCartel.Tests
                         Assert.IsNotEmpty(panel.Find("Vault cards").GetComponentsInChildren<CardView>());
                         Assert.IsNotEmpty(panel.Find("Planet cards").GetComponentsInChildren<CardView>());
                         Assert.IsFalse(OverlayButton("UNDO").interactable);
+                        var selectable = panel.Find("Vault cards").GetComponentsInChildren<CardView>().First();
+                        _renderer.CardClicked += session.ClickCard;
+                        selectable.GetComponent<CardPointer>().OnPointerClick(
+                            new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                        Assert.AreEqual(1, session.Screen.ChosenCards.Count, "The panel's Vault cards select the same payment choices.");
+                        _renderer.Render(session.Screen, false);
+                        yield return null;
+                        OverlayButton("UNDO").onClick.Invoke();
+                        _renderer.CardClicked -= session.ClickCard;
+                        Assert.IsEmpty(session.Screen.ChosenCards, "UNDO removes the most recently selected card.");
+                        _renderer.Render(session.Screen, false);
+                        yield return null;
                     }
                     foreach (var id in session.Screen.SelectableCards.ToArray())
                     {

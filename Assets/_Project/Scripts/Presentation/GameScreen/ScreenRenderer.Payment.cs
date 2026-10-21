@@ -39,6 +39,107 @@ namespace StarCartel.Presentation
         /// <summary>The tint of a player's commPod, the same on the commPod itself and wherever the player is shown by it.</summary>
         internal static Color CommPodColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
 
+        /// <summary>The existing payment choice, over the map or in a phone's bottom sheet.</summary>
+        private void ShowPaymentDecision(ScreenModel screen)
+        {
+            var payment = screen.View.PendingDecision as PaymentDecision;
+            var action = (screen.View.PendingDecision as ShieldDecision)?.Action;
+            var creditor = payment != null ? payment.Creditor : action.Player;
+            var amount = payment != null ? payment.Amount : action.Amount;
+            var played = action?.Card ?? screen.View.DiscardPile.LastOrDefault(c =>
+                c.Definition.Kind == CardKind.RegionalTaxLevy || c.Definition.Kind == CardKind.UniversalTaxLevy
+                || c.Definition.ActionType == ActionType.Bounty || c.Definition.ActionType == ActionType.GalacticGala);
+            var planets = TableCards(screen.View.Tables[screen.Viewer]).ToArray();
+            var paid = screen.Vault.Concat(planets).Where(c => screen.ChosenCards.Contains(c.InstanceId))
+                .Sum(c => c.Definition.CashValue);
+            var portrait = GetComponent<DeviceLayout>().Layout == ScreenLayout.Portrait;
+            var area = overlayArea.rect;
+            var width = Mathf.Min(780f, area.width - 32f);
+            const float height = 608f;
+            var dim = Ui.Panel("Payment dim", overlayArea, Tokens.Colors.Overlay);
+            Ui.Stretch(dim.rectTransform);
+            var panel = _style.Panel(portrait ? "Payment bottom sheet" : "Payment decision", overlayArea, raised: true, catchesClicks: true);
+            var root = panel.rectTransform;
+            Ui.Place(root, (area.width - width) / 2f, portrait ? area.height - height - 8f : (area.height - height) / 2f, width, height);
+            _playControls.Add(root);
+            _paymentDropArea = root;
+            Glow(panel.gameObject);
+
+            if (played != null)
+            {
+                var card = CreateGhost(played, root);
+                card.name = "Played card";
+                Ui.Place(card, 24f, 24f, CardWidth, CardHeight);
+                card.localScale = Vector3.one * PaymentCardScale;
+            }
+            var title = _style.Heading("Charger", root, $"{screen.NameOf(creditor).ToUpperInvariant()} CHARGES YOU",
+                Tokens.Type.Label, colour: CommPodColour(creditor));
+            title.enableAutoSizing = true;
+            title.fontSizeMin = Tokens.Type.Caption;
+            title.fontSizeMax = Tokens.Type.Label;
+            Ui.Place(title.rectTransform, 132f, 24f, width - 156f, 36f);
+            var debt = _style.Heading("Amount", root, Crystals.Format(amount), Tokens.Type.Heading, colour: CardPalette.Crystal);
+            Ui.Place(debt.rectTransform, 132f, 64f, width - 156f, 40f);
+            var progress = _style.Body("Paid", root, $"Paid {Crystals.Format(paid)} / {Crystals.Format(amount)}", Tokens.Type.Label);
+            Ui.Place(progress.rectTransform, 132f, 108f, width - 156f, 28f);
+            var track = Ui.Panel("Payment progress", root, Tokens.Colors.Background, roundedSprite);
+            Ui.Place(track.rectTransform, 132f, 144f, width - 156f, 8f);
+            var fill = Ui.Panel("Paid amount", track.transform, CardPalette.Crystal, roundedSprite);
+            Ui.Place(fill.rectTransform, 0f, 0f, (width - 156f) * Mathf.Clamp01((float)paid / Mathf.Max(1, amount)), 8f);
+
+            var vaultLabel = _style.SectionLabel("Vault label", root, "YOUR VAULT");
+            Ui.Place(vaultLabel.rectTransform, 24f, 176f, width - 48f, 28f);
+            ShowPaymentAssets(screen, root, "Vault cards", screen.Vault, 208f, width);
+            var planetLabel = _style.SectionLabel("Planets label", root, "OR YOUR PLANETS");
+            Ui.Place(planetLabel.rectTransform, 24f, 352f, width - 48f, 28f);
+            ShowPaymentAssets(screen, root, "Planet cards", planets, 384f, width);
+
+            var buttons = new List<Button>
+            {
+                Plain("UNDO", () => CardClicked?.Invoke(screen.ChosenCards.Last()), 110f, screen.ChosenCards.Count > 0),
+            };
+            if (screen.ShieldPrompt != null) buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
+            buttons.Add(Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm));
+            var buttonWidth = (width - 48f - (buttons.Count - 1) * 12f) / buttons.Count;
+            for (var i = 0; i < buttons.Count; i++)
+            {
+                buttons[i].transform.SetParent(root, false);
+                Ui.Place((RectTransform)buttons[i].transform, 24f + i * (buttonWidth + 12f), 532f, buttonWidth, ButtonHeight);
+            }
+        }
+
+        private void ShowPaymentAssets(ScreenModel screen, RectTransform panel, string name, IReadOnlyList<Card> cards, float top, float width)
+        {
+            var viewport = Ui.Panel(name, panel, Color.clear);
+            Ui.Place(viewport.rectTransform, 24f, top, width - 48f, 132f);
+            viewport.raycastTarget = true;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            var content = Ui.Rect("Cards", viewport.transform);
+            var cardWidth = CardWidth * PaymentCardScale;
+            var contentWidth = Mathf.Max(width - 48f, cards.Count * (cardWidth + 12f));
+            Ui.Place(content, 0f, 0f, contentWidth, 132f);
+            scroll.viewport = viewport.rectTransform;
+            scroll.content = content;
+            scroll.horizontal = contentWidth > width - 48f;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var placement = default(CardPlacement);
+                foreach (var group in screen.View.Tables[screen.Viewer])
+                    if (TableCards(new[] { group }).Any(c => c.InstanceId == cards[i].InstanceId)) placement = CardPlacement.In(group, cards[i]);
+                var card = AddCard(content, cards[i], i * (cardWidth + 12f), 4f, PaymentCardScale, ClickFor(screen, cards[i]), placement);
+                card.PlateOnTop = true;
+                MarkForPayment(screen, card, cards[i]);
+            }
+            if (cards.Count == 0)
+            {
+                var empty = _style.Body("Empty", content, "No cards", Tokens.Type.Caption, colour: Tokens.Colors.TextMuted);
+                Ui.Stretch(empty.rectTransform);
+            }
+        }
+
         /// <summary>
         /// Opens the payment panel for <paramref name="scene"/> in the middle of the overlay area, on <paramref name="layer"/>:
         /// the played card large, a header saying what is charged, and a row per payer with their commPod, name, what they owed
@@ -150,7 +251,7 @@ namespace StarCartel.Presentation
             Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
 
             var swatch = Ui.Panel("Comm Pod", body.transform, CommPodColour(row.Payer));
-            swatch.sprite = Or(commPodSprite, roundedSprite);
+            swatch.sprite = Or(planetDotSprite, roundedSprite);
             Ui.Place(swatch.rectTransform, Tokens.Space.S, (PaymentRowHeight - PaymentSwatch) / 2f, PaymentSwatch, PaymentSwatch);
             var initial = Ui.Text("Initial", swatch.transform, headingFont, 26f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(row.Payer).Substring(0, 1).ToUpperInvariant());
