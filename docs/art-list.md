@@ -17,7 +17,7 @@ rewrites a file only if it is missing or its hash still matches the manifest (st
 different hash, or an existing file without a manifest entry, counts as final art and is skipped. The bytes are
 overwritten in place, so the file keeps its `.meta` (GUID and import settings) and the sprite references in the game
 scene stay valid. Replacing a placeholder with final art needs no extra step: overwrite the PNG, and regenerating leaves
-it alone. `move-log-signal.png` is not generated, so it is not in the manifest. Commit the manifest after regenerating.
+it alone. Commit the manifest after regenerating.
 
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
@@ -59,11 +59,9 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 | --- | --- | --- | --- | --- | --- |
 | `vault-crystal.png` | The viewer's Vault as a faceted teal cut crystal inside a glowing glass bubble, with only the Vault value over its middle; it is also the Vault Drop Zone. The image keeps its circular proportions in both layouts. The drawer of Vault cards uses the shared panel surface and needs no image. | 512x512 | PNG, transparent background, already coloured | Right side in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/vault-crystal.png` |
 
-## Move Log (spec #287, ticket #294)
+## Move Log (spec #327, ticket #333)
 
-| File | Purpose | Size | Format | Where it appears | How to replace |
-| --- | --- | --- | --- | --- | --- |
-| `move-log-signal.png` | Signal waves on the closed Move Log bubble, above its LOG label. The newest-entry toast and the open Move Log are text on the shared panel surface and need no image. | 128x128 | PNG, transparent background | Left side in landscape; top right in portrait | Overwrite `Art/Placeholders/move-log-signal.png` |
+The pill, list icon, newest entry, unread badge and full log use shared UI shapes and text, with no image assets.
 
 ## Payment panel (spec #287, ticket #300)
 

@@ -224,20 +224,30 @@ namespace StarCartel.EditorTools
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
 
-            var bubble = Ui.Button("Signal bubble", area, bold, Tokens.Type.Caption, "LOG",
+            var bubble = Ui.Button("Move Log pill", area, bold, Tokens.Type.Caption, "LOG",
                 Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
             Ui.Stretch((RectTransform)bubble.transform);
-            var signal = Art("Signal", bubble.transform, PlaceholderArt.MoveLogSignal);
-            Ui.Place(signal.rectTransform, 12f, 2f, 40f, 40f);
-            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
+            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 34f, 0f, 44f, 42f);
+            for (var i = 0; i < 3; i++)
+            {
+                var dot = Ui.Panel("List dot", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(dot.rectTransform, 12f, 12f + i * 7f, 3f, 3f);
+                var line = Ui.Panel("List line", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(line.rectTransform, 19f, 12f + i * 7f, 10f, 3f);
+            }
             var background = style.Panel("Drawer", area, catchesClicks: true);
             var drawer = background.rectTransform;
             drawer.gameObject.AddComponent<CanvasGroup>();
             Ui.Place(drawer, 72f, 0f, 540f, 300f);
-            var toast = Ui.Text("Newest move", area, body, Tokens.Type.Caption, Tokens.Colors.Accent,
-                TextAlignmentOptions.Left, "");
-            toast.textWrappingMode = TextWrappingModes.Normal;
-            Ui.Place(toast.rectTransform, 72f, 0f, 540f, 64f);
+            var newest = Ui.Text("Newest move", bubble.transform, body, Tokens.Type.Caption, Tokens.Colors.Text,
+                TextAlignmentOptions.Left, "No moves yet");
+            Ui.Stretch(newest.rectTransform, 86f, 0f, 40f, 0f);
+            var unread = Ui.Text("Unread", bubble.transform, bold, Tokens.Type.Caption, Tokens.Colors.Accent,
+                TextAlignmentOptions.Center, "");
+            unread.rectTransform.anchorMin = unread.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            unread.rectTransform.pivot = new Vector2(1f, 0.5f);
+            unread.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
+            unread.rectTransform.sizeDelta = new Vector2(28f, 32f);
             var title = style.SectionLabel("Title", drawer, "MOVE LOG");
             TopStretch(title.rectTransform, padding, 8f, padding, 22f);
             var hint = Ui.Text("Hint", drawer, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
@@ -267,10 +277,11 @@ namespace StarCartel.EditorTools
             m.FindProperty("olderFont").objectReferenceValue = body;
             m.FindProperty("bubble").objectReferenceValue = bubble;
             m.FindProperty("drawer").objectReferenceValue = drawer;
-            m.FindProperty("toast").objectReferenceValue = toast;
+            m.FindProperty("newestEntry").objectReferenceValue = newest;
+            m.FindProperty("unread").objectReferenceValue = unread;
             m.ApplyModifiedPropertiesWithoutUndo();
             drawer.gameObject.SetActive(false);
-            toast.gameObject.SetActive(false);
+            unread.gameObject.SetActive(false);
             return view;
         }
 

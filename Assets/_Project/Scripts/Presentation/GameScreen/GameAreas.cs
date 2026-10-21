@@ -68,7 +68,7 @@ namespace StarCartel.Presentation
                 Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
                 Bottom(vault, new Vector2(0.5f, 0f), new Vector2(0f, PortraitPortalRowBottom), new Vector2(112f, PortraitPortalSize));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 324f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 16f, 64f, 64f);
+                TopRight(moveLog, 16f, 350f, 360f, 42f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
             }
             else
@@ -80,7 +80,7 @@ namespace StarCartel.Presentation
                 Bottom(discardLabel, new Vector2(1f, 0f), new Vector2(-36f, 500f), new Vector2(140f, 28f));
                 Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                Ui.Place(moveLog, 32f, 400f, 64f, 64f);
+                TopRight(moveLog, 16f, 360f, 360f, 42f);
                 BottomStretch(hand, 24f, 6f, 220f, 316f);
             }
         }

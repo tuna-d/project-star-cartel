@@ -67,8 +67,7 @@ namespace StarCartel.Tests
         {
             var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
             foreach (var file in Directory.GetFiles(PlaceholderArt.Folder, "*.png"))
-                if (file.Replace('\\', '/') != PlaceholderArt.MoveLogSignal) // hand-made, never generated
-                    Assert.IsTrue(manifest.Contains(file.Replace('\\', '/')), file + " is in the manifest.");
+                Assert.IsTrue(manifest.Contains(file.Replace('\\', '/')), file + " is in the manifest.");
         }
     }
 }
