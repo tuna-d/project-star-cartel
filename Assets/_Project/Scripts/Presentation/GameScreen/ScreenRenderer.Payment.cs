@@ -37,7 +37,7 @@ namespace StarCartel.Presentation
         public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : planetDotSprite;
 
         /// <summary>The tint of a player's orb, the same on the orb itself and wherever the player is shown by it.</summary>
-        private static Color OrbColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
+        internal static Color OrbColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
 
         /// <summary>
         /// Opens the payment panel for <paramref name="scene"/> in the middle of the overlay area, on <paramref name="layer"/>:

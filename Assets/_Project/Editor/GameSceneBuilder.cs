@@ -85,11 +85,9 @@ namespace StarCartel.EditorTools
             }
             var endTurn = EndTurnButton(style, safe);
 
-            // The layout places the portal and discard moon on either side of the Orbit Rail or above the rim.
+            // The layout places the deck and the discard pile on the left above the rim, or in the row above the hand.
             var piles = Ui.Rect("Piles", safe);
-            var drawLabel = style.Body("Draw count", piles, "", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             var drawPile = Ui.Rect("Draw pile", piles);
-            var discardLabel = style.Body("Discard label", piles, "DISCARD", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             var discardPile = Ui.Rect("Discard pile", piles);
             var moveLog = BuildMoveLog(style, safe, body, bold);
 
@@ -130,8 +128,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
             r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
-            r.FindProperty("portalSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Portal);
-            r.FindProperty("moonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Moon);
+            r.FindProperty("cardBackEmblemSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBackEmblem);
             r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
             r.FindProperty("orbsArea").objectReferenceValue = opponents;
@@ -143,7 +140,6 @@ namespace StarCartel.EditorTools
             r.FindProperty("playsArea").objectReferenceValue = plays;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
             r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
-            r.FindProperty("drawPileText").objectReferenceValue = drawLabel;
             r.FindProperty("moveLogView").objectReferenceValue = moveLog;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
@@ -181,9 +177,7 @@ namespace StarCartel.EditorTools
             a.FindProperty("rejection").objectReferenceValue = rejection.rectTransform;
             a.FindProperty("endTurn").objectReferenceValue = endTurn.transform;
             a.FindProperty("piles").objectReferenceValue = piles;
-            a.FindProperty("drawLabel").objectReferenceValue = drawLabel.rectTransform;
             a.FindProperty("drawPile").objectReferenceValue = drawPile;
-            a.FindProperty("discardLabel").objectReferenceValue = discardLabel.rectTransform;
             a.FindProperty("discardPile").objectReferenceValue = discardPile;
             a.FindProperty("moveLog").objectReferenceValue = moveLog.transform;
             a.FindProperty("table").objectReferenceValue = table;

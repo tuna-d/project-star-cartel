@@ -23,7 +23,8 @@ namespace StarCartel.Presentation
         private const float OrbMaxWidth = 360f;
         private const float OrbGap = 16f;
         // Glow, pulse and ring are drawn as multiples of the sphere; the ring is a wide, flat ellipse tilted off level.
-        private const float OrbGlowShare = 2.1f;
+        // The always-on soft glow in the seat colour behind the sphere (the orb's surface); not the cue highlight.
+        private const float OrbSurfaceGlowShare = 2.1f;
         private const float OrbPulseShare = 2.3f;
         private const float OrbRingWidthShare = 1.4f;
         private const float OrbRingHeightShare = 0.8f;
@@ -51,7 +52,8 @@ namespace StarCartel.Presentation
         private const float OrbCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
         private const float PulseGrow = 1.14f;
-        private const float OrbGlowShare = 1.55f;
+        // The accent disc behind the sphere that a cue switches on to light the orb up; hidden otherwise.
+        private const float OrbLitShare = 1.55f;
 
         [Header("Player Orbs")]
         [Tooltip("Holds the drawers the Player Orbs open into, over the screen's middle and under the overlay.")]
@@ -158,7 +160,7 @@ namespace StarCartel.Presentation
             lit.sprite = Or(playerOrbSprite, roundedSprite);
             lit.raycastTarget = false;
             lit.enabled = false;
-            var litSize = SphereSize * OrbGlowShare;
+            var litSize = SphereSize * OrbLitShare;
             Ui.Place(lit.rectTransform, sphereX - (litSize - SphereSize) / 2f, -(litSize - SphereSize) / 2f, litSize, litSize);
             ShowOrbSurface(body.transform, sphereX, sphereColour);
             var sphere = Ui.Panel(SphereName, body.transform, sphereColour);
@@ -306,7 +308,7 @@ namespace StarCartel.Presentation
         private void ShowOrbSurface(Transform parent, float sphereX, Color colour)
         {
             var glow = Art("Glow", parent, PaymentSpark, CardPalette.WithAlpha(colour, 0.65f));
-            PlaceOrbDecoration(glow.rectTransform, sphereX, SphereSize * OrbGlowShare, SphereSize * OrbGlowShare);
+            PlaceOrbDecoration(glow.rectTransform, sphereX, SphereSize * OrbSurfaceGlowShare, SphereSize * OrbSurfaceGlowShare);
             var ring = Art("Ring", parent, orbitRingSprite, Color.Lerp(colour, Color.white, 0.3f));
             PlaceOrbDecoration(ring.rectTransform, sphereX, SphereSize * OrbRingWidthShare, SphereSize * OrbRingHeightShare);
             ring.rectTransform.localRotation = Quaternion.Euler(0f, 0f, OrbRingTilt);

@@ -98,6 +98,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<RailNode> Rail { get; }
 
+        /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
+        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => RailOrbits.Place(Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0), layout);
+
+        /// <summary>A Rogue Planet may be left unassigned and no Unassigned node exists yet, so an empty one is offered last on the rail.</summary>
+        public bool HasEmptyUnassignedSlot => CanSelectUnassigned && !Rail.Any(n => n.IsUnassigned);
+
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
         /// payment panel's rows, each stating the cards that payer handed over. They are public once paid, so the scenes
@@ -250,6 +256,18 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> DiscardPile { get; }
 
         /// <summary>
+        /// The player who discarded or played the top card of the discard pile, from the game events the session has seen;
+        /// null when the pile is empty, the owner is unknown or the Handoff Screen hides the game. Public information.
+        /// </summary>
+        public PlayerId? DiscardPileTopOwner { get; }
+
+        /// <summary>The draw pile holds fewer than <see cref="LowDrawPileBelow"/> cards, so its count shows as a warning.</summary>
+        public bool IsDrawPileLow { get; }
+
+        /// <summary>The draw pile size under which <see cref="IsDrawPileLow"/> is on.</summary>
+        public const int LowDrawPileBelow = 12;
+
+        /// <summary>
         /// The Move Log: one line per event the <see cref="Viewer"/> may see since the game started, oldest first, such as
         /// "Player 2 drew 2 cards."; the lines of <see cref="EventsToPlay"/> join once they have played. Empty while the
         /// Handoff Screen hides the game.
@@ -332,8 +350,11 @@ namespace StarCartel.Interaction
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
             IReadOnlyList<RailNode> rail = null,
             IReadOnlyList<PaymentScene> payments = null,
-            int? openPaymentDemand = null)
+            int? openPaymentDemand = null,
+            PlayerId? discardPileTopOwner = null)
         {
+            DiscardPileTopOwner = discardPileTopOwner;
+            IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             OpenPaymentDemand = openPaymentDemand;
             Rail = rail ?? new RailNode[0];
             Payments = payments ?? new PaymentScene[0];

@@ -11,26 +11,42 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The viewer's Orbit Rail: their Table as one node per Planet Group in the middle of the screen, with the popover of
-    /// the node that is open. Draws what <see cref="ScreenModel.Rail"/> states.
+    /// The viewer's Orbit Rail as an orbit map in the middle of the screen: a pulsing core, concentric orbits, a faint
+    /// radial grid and an asteroid belt, with one node per Planet Group on the middle orbit and the rest on an outer orbit,
+    /// and the popover of the node that is open. Draws what <see cref="ScreenModel.Rail"/> and
+    /// <see cref="ScreenModel.RailSlots"/> state.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        private static float RailNodeWidth => OrbitNode.SizeOf(OrbitNodeSize.Full).x;
-        private static float RailNodeHeight => OrbitNode.SizeOf(OrbitNodeSize.Full).y;
-        private const float RailHeaderHeight = 32f;
-        private const float RailGap = Tokens.Space.M;
-        private const float RailPadding = Tokens.Space.L;
+        /// <summary>The scale an inner-orbit node is drawn at; a phone's smaller map needs smaller nodes.</summary>
+        private const float InnerNodeScaleLandscape = 0.85f;
+        private const float InnerNodeScalePortrait = 0.75f;
 
-        /// <summary>The "MY SYSTEMS" header: the title ends and the count starts this far either side of the middle.</summary>
-        private const float RailHeaderGap = 8f;
-        private const float RailHeaderTitleWidth = 200f;
-        private const float RailHeaderCountWidth = 60f;
-        private const float RailHeaderFont = Tokens.Type.Caption + 2f;
+        // The orbits are ellipses, as shares of the map's width and height (the outer one in the room the small nodes leave).
+        private const float InnerRadiusXLandscape = 0.25f;
+        private const float InnerRadiusYLandscape = 0.28f;
+        private const float InnerRadiusXPortrait = 0.30f;
+        private const float InnerRadiusYPortrait = 0.26f;
+        private const float OuterRadiusXShare = 0.40f;
+        private const float OuterRadiusXSharePortrait = 0.44f;
+        private const float OuterEdgeMargin = 4f;
+        private const float OuterStartAngle = 15f;
+        private const float OuterStartAnglePortrait = 90f;
+        private const float CoreSize = 64f;
+        private const float CoreGlowShare = 2.2f;
+        private const float CorePulseGrow = 0.14f;
+        private const float CorePulsePeriod = 3f;
+        private const int GridSpokes = 12;
+        private const int BeltAsteroids = 36;
+        private const float BeltShare = 1.22f;
+        private const float FreeZoneWidth = 340f;
+        private const float FreeZoneHeight = 150f;
+        private const float FreeZoneWidthPortrait = 140f;
+        private const float FreeZoneHeightPortrait = 110f;
 
-        /// <summary>The swipe hint is at most this wide, and never reaches into the header.</summary>
-        private const float RailMoreHintWidth = 220f;
-        private const float RailMoreHintMinFont = 12f;
+        /// <summary>The angles the inner orbit's slots sit at, in degrees counter-clockwise from the right: the first three make a triangle, so a young Table looks balanced.</summary>
+        private static readonly float[] InnerAnglesLandscape = { 150f, 30f, 270f, 210f, 330f, 90f };
+        private static readonly float[] InnerAnglesPortrait = { 135f, 45f, 225f, 315f };
 
         private const float PopoverCardColumn = CardWidth * TableCardScale;
         private const float PopoverLadderWidth = 190f;
@@ -39,7 +55,7 @@ namespace StarCartel.Presentation
         private const float PopoverRow = 26f;
         private const float PopoverGap = Tokens.Space.S;
 
-        [Header("Orbit Rail and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
+        [Header("Orbit map and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite orbitRingSprite;
         [SerializeField] private Sprite planetDotSprite;
         [SerializeField] private Sprite planetRingSprite;
@@ -50,45 +66,30 @@ namespace StarCartel.Presentation
         /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
         private (int System, int Zone)? _openNode;
 
-        /// <summary>How far the rail is scrolled, as its contents' anchored x (zero or negative).</summary>
-        private float _railScroll;
-
         private readonly List<RectTransform> _railNodes = new List<RectTransform>();
-        private ScrollRect _railScrollRect;
         private RectTransform _railHint;
         private RectTransform _railPopover;
         private RectTransform _railFree;
-        private int _railCount;
-        private RectTransform _railContent;
-        private RectTransform _railHeader;
-        private RectTransform _railMoreHint;
+        private RectTransform _railMap;
+        private RectTransform _railCore;
 
-        /// <summary>Where the first node starts in the rail's contents: the padding while it scrolls, else what centres the nodes.</summary>
-        private float _railLead;
-
-        /// <summary>The space above the header: the rail is centred vertically in its area.</summary>
-        private float _railTop;
-
-        /// <summary>The style the Orbit Rail nodes are drawn with; the small nodes under the Player Orbs use the same one.</summary>
+        /// <summary>The style the orbit map nodes are drawn with; the small nodes under the Player Orbs use the same one.</summary>
         public OrbitNodeStyle NodeStyle => new OrbitNodeStyle
         {
             Ring = orbitRingSprite, Dot = planetDotSprite, EmptyDot = planetRingSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
             Heading = headingFont, Bold = boldFont, Body = bodyFont,
         };
 
-        /// <summary>The "MY SYSTEMS" header above the rail (children "Title" and "Count"), or null before the first draw.</summary>
-        public RectTransform RailHeader => _railHeader;
+        /// <summary>The orbit map (core, orbits, grid, belt and nodes), or null before the first draw.</summary>
+        public RectTransform RailMap => _railMap;
 
-        /// <summary>The swipe-for-more hint, shown only while the rail holds more nodes than fit; null otherwise.</summary>
-        public RectTransform RailMoreHint => _railMoreHint;
+        /// <summary>The map's pulsing core, or null before the first draw.</summary>
+        public RectTransform RailCore => _railCore;
 
-        /// <summary>The nodes of the Orbit Rail as last drawn, in order.</summary>
+        /// <summary>The nodes of the orbit map as last drawn, in the order of <see cref="ScreenModel.Rail"/>.</summary>
         public IReadOnlyList<RectTransform> RailNodes => _railNodes;
 
-        /// <summary>The scrolling rail, or null while it is empty.</summary>
-        public ScrollRect RailScroll => _railScrollRect;
-
-        /// <summary>The hint on an empty rail, or null while it has nodes.</summary>
+        /// <summary>The hint on an empty map, or null while it has nodes.</summary>
         public RectTransform RailHint => _railHint;
 
         /// <summary>The open node's popover, or null while none is open.</summary>
@@ -98,7 +99,7 @@ namespace StarCartel.Presentation
 
         private static (int, int) KeyOf(RailNode node) => (node.System.HasValue ? (int)node.System.Value : -1, node.ZoneIndex);
 
-        /// <summary>Opens the popover of node <paramref name="index"/>, or closes it when it is the open one.</summary>
+        /// <summary>Opens the popover of node <paramref name="node"/>, or closes it when it is the open one.</summary>
         private void ToggleNode(RailNode node)
         {
             var key = KeyOf(node);
@@ -132,80 +133,54 @@ namespace StarCartel.Presentation
 
         private void ShowRail(ScreenModel screen)
         {
-            if (_railScrollRect != null) _railScroll = _railScrollRect.content.anchoredPosition.x;
             // The cards of the popover about to go are no longer on screen.
             if (_railPopover != null)
                 foreach (var gone in _railPopover.GetComponentsInChildren<CardView>(true))
                     foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
             Ui.Clear(tableArea);
             _railNodes.Clear();
-            _railScrollRect = null;
             _railHint = null;
             _railPopover = null;
             _railFree = null;
-            _railContent = null;
-            _railHeader = null;
-            _railMoreHint = null;
-            _railCount = 0;
+            _railMap = null;
+            _railCore = null;
 
+            var layout = GetComponent<DeviceLayout>().Layout;
+            var portrait = layout == ScreenLayout.Portrait;
             var nodes = screen.Rail.ToList();
             var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
-            var emptyUnassigned = screen.CanSelectUnassigned && !nodes.Any(n => n.IsUnassigned);
-            var count = nodes.Count + (emptyUnassigned ? 1 : 0);
-            _railTop = Mathf.Max(0f, (tableArea.rect.height - (RailHeaderHeight + RailNodeHeight + 2f * Tokens.Space.S)) / 2f);
-            ShowRailHeader(nodes.Count(n => !n.IsUnassigned));
-            if (count == 0)
+            var slots = screen.RailSlots(layout);
+            var width = tableArea.rect.width;
+            var height = tableArea.rect.height;
+
+            var map = Ui.Rect("Orbit map", tableArea);
+            Ui.Stretch(map);
+            _railMap = map;
+            var geometry = new MapGeometry(width, height, portrait);
+            DrawMapBackdrop(map, geometry);
+            if (slots.Count == 0)
             {
                 _openNode = null;
-                ShowRailHint();
+                ShowRailHint(map, geometry);
                 return;
             }
 
-            var width = tableArea.rect.width;
-            var height = tableArea.rect.height;
-            // The rail scrolls when its nodes do not fit; then it also scrolls to the free cell after the last node, where a
-            // new Planet Group starts when a card is dragged onto it. When they fit, the free cell is what room is left.
-            var nodesWidth = count * RailNodeWidth + (count - 1) * RailGap;
-            var contentWidth = 2f * RailPadding + nodesWidth;
-            var overflows = contentWidth > width;
-            if (overflows) contentWidth += RailGap + RailNodeWidth;
-            // Fitting, the nodes sit in the middle of the screen; overflowing, they start at the padding and scroll.
-            _railLead = overflows ? RailPadding : (width - nodesWidth) / 2f;
-            if (overflows) ShowRailMoreHint();
-            var viewportImage = Ui.Panel("Rail", tableArea, Color.clear);
-            viewportImage.raycastTarget = true;
-            var viewport = viewportImage.rectTransform;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            var viewportHeight = Mathf.Min(height - _railTop - RailHeaderHeight, RailNodeHeight + 2f * Tokens.Space.S);
-            Ui.Place(viewport, 0f, _railTop + RailHeaderHeight, width, viewportHeight);
-            var content = Ui.Rect("Nodes", viewport);
-            Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewportHeight);
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = contentWidth > width;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 40f;
-            var maxScroll = Mathf.Max(0f, contentWidth - width);
-            content.anchoredPosition = new Vector2(-Mathf.Min(-_railScroll, maxScroll), 0f);
-            _railScrollRect = scroll;
-            _railContent = content;
+            // The free part of the map, where a new Planet Group starts when a card is dragged onto it: the middle, inside the inner orbit.
             _railFree = Ui.Rect("Free part", tableArea);
-            _railCount = count;
-            scroll.onValueChanged.AddListener(_ =>
-            {
-                _railScroll = content.anchoredPosition.x;
-                PlaceRailFree(count);
-            });
+            var freeWidth = portrait ? FreeZoneWidthPortrait : FreeZoneWidth;
+            var freeHeight = portrait ? FreeZoneHeightPortrait : FreeZoneHeight;
+            Ui.Place(_railFree, (width - freeWidth) / 2f, (height - freeHeight) / 2f, freeWidth, freeHeight);
 
-            var top = (viewportHeight - RailNodeHeight) / 2f;
             var open = (RailNode)null;
             RectTransform openRect = null;
-            for (var i = 0; i < count; i++)
+            for (var i = 0; i < slots.Count; i++)
             {
                 var node = i < nodes.Count ? nodes[i] : null;
-                var rect = ShowNode(screen, content, node, _railLead + i * (RailNodeWidth + RailGap), top, choosing);
+                var slot = slots[i];
+                var centre = geometry.CentreOf(slot);
+                var scale = slot.Orbit == Orbit.Inner ? geometry.InnerScale : 1f;
+                var size = slot.Orbit == Orbit.Inner ? OrbitNodeSize.Full : OrbitNodeSize.Small;
+                var rect = ShowNode(screen, map, node, size, scale, centre, slot.Orbit == Orbit.Inner || !portrait, choosing);
                 _railNodes.Add(rect);
                 if (node != null && _openNode.HasValue && KeyOf(node) == _openNode.Value)
                 {
@@ -214,92 +189,121 @@ namespace StarCartel.Presentation
                 }
             }
 
-            PlaceRailFree(count);
             if (open == null)
             {
                 _openNode = null;
                 return;
             }
-            ShowPopover(screen, open, openRect, viewport);
+            ShowPopover(screen, open, openRect);
         }
 
-        /// <summary>
-        /// Puts the free part of the rail, the cell after the last node, where it shows, cut to the rail's view. Out of view
-        /// it has no area at all, so it is neither lit nor hit.
-        /// </summary>
-        private void PlaceRailFree(int nodes)
+        /// <summary>The ellipses and sizes of the orbit map for an area of this size.</summary>
+        private readonly struct MapGeometry
         {
-            if (_railFree == null || _railContent == null) return;
-            var width = tableArea.rect.width;
-            var left = Mathf.Max(0f, _railContent.anchoredPosition.x + _railLead + nodes * (RailNodeWidth + RailGap));
-            var right = Mathf.Min(width, _railContent.anchoredPosition.x + _railLead + nodes * (RailNodeWidth + RailGap) + RailNodeWidth);
-            var visible = right > left;
-            _railFree.gameObject.SetActive(visible);
-            if (!visible) return;
-            var viewport = _railContent.parent as RectTransform;
-            var top = viewport != null ? -viewport.anchoredPosition.y : 0f;
-            Ui.Place(_railFree, left, top, right - left, viewport != null ? viewport.rect.height : tableArea.rect.height);
+            public readonly float Width, Height, InnerX, InnerY, OuterX, OuterY, InnerScale;
+            private readonly bool _portrait;
+
+            public MapGeometry(float width, float height, bool portrait)
+            {
+                Width = width;
+                Height = height;
+                _portrait = portrait;
+                var capacity = RailOrbits.InnerCapacity(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape);
+                if ((portrait ? InnerAnglesPortrait : InnerAnglesLandscape).Length < capacity)
+                    throw new InvalidOperationException($"The inner orbit holds {capacity} nodes but has fewer angles.");
+                InnerX = width * (portrait ? InnerRadiusXPortrait : InnerRadiusXLandscape);
+                InnerY = height * (portrait ? InnerRadiusYPortrait : InnerRadiusYLandscape);
+                OuterX = width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare);
+                OuterY = Mathf.Max(InnerY + 1f, height / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).y / 2f - OuterEdgeMargin);
+                InnerScale = portrait ? InnerNodeScalePortrait : InnerNodeScaleLandscape;
+            }
+
+            /// <summary>Where a slot's node is centred, relative to the middle of the map, in canvas units with y downwards.</summary>
+            public Vector2 CentreOf(OrbitSlot slot)
+            {
+                float degrees;
+                float rx, ry;
+                if (slot.Orbit == Orbit.Inner)
+                {
+                    var angles = _portrait ? InnerAnglesPortrait : InnerAnglesLandscape;
+                    degrees = angles[slot.Index];
+                    rx = InnerX;
+                    ry = InnerY;
+                }
+                else
+                {
+                    degrees = (_portrait ? OuterStartAnglePortrait : OuterStartAngle) + 360f * slot.Index / Mathf.Max(1, slot.OuterCount);
+                    rx = OuterX;
+                    ry = OuterY;
+                }
+                var radians = degrees * Mathf.Deg2Rad;
+                return new Vector2(rx * Mathf.Cos(radians), -ry * Mathf.Sin(radians));
+            }
         }
 
-        /// <summary>
-        /// When a card is picked up and the free part of the rail shows narrower than a fingertip (<see cref="DropLights.MinHitSize"/>)
-        /// because the rail is scrolled, scrolls the rail so the whole free cell is in view.
-        /// </summary>
-        public void RevealRailFree()
+        /// <summary>The map's still life: a faint radial grid, the orbits, the asteroid belt and the pulsing core.</summary>
+        private void DrawMapBackdrop(RectTransform map, MapGeometry g)
         {
-            if (_railFree == null || _railContent == null || _railScrollRect == null || !_railFree.gameObject.activeSelf) return;
-            if (_railFree.rect.width >= DropLights.MinHitSize) return;
-            var width = tableArea.rect.width;
-            var cell = _railLead + _railCount * (RailNodeWidth + RailGap);
-            var x = _railContent.anchoredPosition.x;
-            if (x + cell < 0f) x = -cell;
-            else if (x + cell + RailNodeWidth > width) x = width - cell - RailNodeWidth;
-            x = Mathf.Clamp(x, Mathf.Min(0f, width - _railContent.rect.width), 0f);
-            _railScrollRect.velocity = Vector2.zero;
-            _railContent.anchoredPosition = new Vector2(x, _railContent.anchoredPosition.y);
-            _railScroll = x;
-            PlaceRailFree(_railCount);
+            var back = Ui.Rect("Backdrop", map);
+            Ui.Stretch(back);
+            var gridColour = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.07f);
+            for (var s = 0; s < GridSpokes; s++)
+            {
+                var radians = s * 360f / GridSpokes * Mathf.Deg2Rad;
+                var end = new Vector2(g.OuterX * Mathf.Cos(radians), g.OuterY * Mathf.Sin(radians));
+                var spoke = Ui.Panel("Grid", back, gridColour);
+                MapPlace(spoke.rectTransform, Vector2.zero, end.magnitude, 1.5f);
+                spoke.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(end.y, end.x) * Mathf.Rad2Deg);
+                spoke.rectTransform.pivot = new Vector2(0f, 0.5f);
+            }
+            MapRing(back, "Orbit core", g.InnerX * 0.45f, g.InnerY * 0.45f, 0.14f);
+            MapRing(back, "Orbit inner", g.InnerX, g.InnerY, 0.26f);
+            MapRing(back, "Orbit outer", g.OuterX, g.OuterY, 0.16f);
+
+            var rng = new System.Random(331);
+            for (var a = 0; a < BeltAsteroids; a++)
+            {
+                var radians = (a + (float)rng.NextDouble() * 0.6f) * 360f / BeltAsteroids * Mathf.Deg2Rad;
+                var share = BeltShare + ((float)rng.NextDouble() - 0.5f) * 0.08f;
+                var size = 2f + (float)rng.NextDouble() * 3f;
+                var rock = Ui.Panel("Asteroid", back, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.35f), roundedSprite);
+                MapPlace(rock.rectTransform, new Vector2(g.InnerX * share * Mathf.Cos(radians), -g.InnerY * share * Mathf.Sin(radians)), size, size);
+            }
+
+            var core = Ui.Rect("Core", map);
+            MapPlace(core, Vector2.zero, CoreSize, CoreSize);
+            var glow = Ui.Panel("Glow", core, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f), Or(planetDotSprite, roundedSprite));
+            MapPlace(glow.rectTransform, Vector2.zero, CoreSize * CoreGlowShare, CoreSize * CoreGlowShare);
+            var body = Ui.Panel("Body", core, Tokens.Colors.Accent, Or(planetDotSprite, roundedSprite));
+            MapPlace(body.rectTransform, Vector2.zero, CoreSize * 0.5f, CoreSize * 0.5f);
+            var pulse = core.gameObject.AddComponent<OrbitCorePulse>();
+            pulse.Configure(glow.rectTransform, CorePulseGrow, CorePulsePeriod);
+            _railCore = core;
         }
 
-        private void ShowRailHint()
+        private void MapRing(RectTransform parent, string name, float radiusX, float radiusY, float alpha)
         {
-            var hint = Ui.Text("Hint", tableArea, bodyFont, Tokens.Type.Body, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+            var ring = Ui.Panel(name, parent, CardPalette.WithAlpha(Tokens.Colors.Accent, alpha));
+            ring.sprite = orbitRingSprite;
+            ring.type = Image.Type.Simple;
+            if (orbitRingSprite == null) ring.enabled = false;
+            MapPlace(ring.rectTransform, Vector2.zero, radiusX * 2f, radiusY * 2f);
+        }
+
+        /// <summary>Centres <paramref name="rect"/> on a point of the map, <paramref name="offset"/> from its middle (y downwards).</summary>
+        private static void MapPlace(RectTransform rect, Vector2 offset, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2(offset.x, -offset.y);
+        }
+
+        private void ShowRailHint(RectTransform map, MapGeometry g)
+        {
+            var hint = Ui.Text("Hint", map, bodyFont, Tokens.Type.Body, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Drop a Planet here to found a system");
-            Ui.Stretch(hint.rectTransform, 0f, _railTop + RailHeaderHeight, 0f, 0f);
+            MapPlace(hint.rectTransform, new Vector2(0f, CoreSize * 1.2f), g.Width, 40f);
             _railHint = hint.rectTransform;
-        }
-
-        /// <summary>The "MY SYSTEMS" header, centred over the rail, with the number of Planet Groups.</summary>
-        private void ShowRailHeader(int groups)
-        {
-            var width = tableArea.rect.width;
-            var header = Ui.Rect("Header", tableArea);
-            Ui.Place(header, 0f, _railTop, width, RailHeaderHeight);
-            var title = Ui.Text("Title", header, boldFont, RailHeaderFont, Tokens.Colors.Accent, TextAlignmentOptions.Right, "MY SYSTEMS");
-            title.characterSpacing = 6f;
-            Ui.Place(title.rectTransform, width / 2f - RailHeaderGap - RailHeaderTitleWidth, 0f, RailHeaderTitleWidth, RailHeaderHeight);
-            var count = Ui.Text("Count", header, headingFont, RailHeaderFont, Tokens.Colors.Text, TextAlignmentOptions.Left, groups.ToString());
-            Ui.Place(count.rectTransform, width / 2f + RailHeaderGap, 0f, RailHeaderCountWidth, RailHeaderHeight);
-            _railHeader = header;
-        }
-
-        /// <summary>The hint at the right end of the header that the rail scrolls; made only while it does.</summary>
-        private void ShowRailMoreHint()
-        {
-            var width = tableArea.rect.width;
-            var hint = Ui.Rect("More hint", tableArea);
-            // Right-aligned at the edge, but only in the room the header leaves, so on a narrow phone the two never overlap.
-            var headerEnd = width / 2f + RailHeaderGap + RailHeaderCountWidth + RailHeaderGap;
-            var hintWidth = Mathf.Min(RailMoreHintWidth, width - RailPadding - headerEnd);
-            Ui.Place(hint, width - RailPadding - hintWidth, _railTop, hintWidth, RailHeaderHeight);
-            var label = Ui.Text("Label", hint, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Right, "SWIPE FOR MORE");
-            label.characterSpacing = 4f;
-            label.enableAutoSizing = true;
-            label.fontSizeMax = Tokens.Type.Caption;
-            label.fontSizeMin = RailMoreHintMinFont;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            Ui.Stretch(label.rectTransform);
-            _railMoreHint = hint;
         }
 
         /// <summary>
@@ -307,7 +311,8 @@ namespace StarCartel.Presentation
         /// star when complete and a mark when it carries add-ons, the Star System's name in its colour and the Tax pill. A
         /// node of <c>null</c> is an empty Unassigned Rogue Planet node, offered while a Rogue Planet may be left unassigned.
         /// </summary>
-        private RectTransform ShowNode(ScreenModel screen, RectTransform content, RailNode node, float x, float y, bool choosing)
+        private RectTransform ShowNode(ScreenModel screen, RectTransform map, RailNode node, OrbitNodeSize size, float scale, Vector2 centre,
+            bool showName, bool choosing)
         {
             var unassigned = node == null || node.IsUnassigned;
             var system = node?.System;
@@ -321,7 +326,10 @@ namespace StarCartel.Presentation
             var data = unassigned
                 ? OrbitNodeData.ForUnassigned(colour, planets)
                 : OrbitNodeData.ForGroup(label, colour, node.Size, planets, complete, node.HasAddOns, Crystals.Format(node.Tax));
-            var rect = OrbitNode.Build(content, NodeStyle, data, OrbitNodeSize.Full, x, y);
+            var rect = OrbitNode.Build(map, NodeStyle, data, size, 0f, 0f, showName);
+            var nodeSize = OrbitNode.SizeOf(size);
+            MapPlace(rect, centre, nodeSize.x, nodeSize.y);
+            rect.localScale = new Vector3(scale, scale, 1f);
             rect.name = unassigned ? "Node Unassigned" : $"Node {system}";
             var root = rect.GetComponent<Image>();
             root.raycastTarget = true;
@@ -370,7 +378,7 @@ namespace StarCartel.Presentation
         /// The open node's popover above it: its cards and its Tax ladder, the Tax for each number of Planets with the
         /// current one highlighted, its add-ons and the Tax now. A touch anywhere else closes it.
         /// </summary>
-        private void ShowPopover(ScreenModel screen, RailNode node, RectTransform nodeRect, RectTransform viewport)
+        private void ShowPopover(ScreenModel screen, RailNode node, RectTransform nodeRect)
         {
             var cards = node.Cards.Concat(node.AddOns).ToList();
             var cardWidth = CardWidth * TableCardScale;
