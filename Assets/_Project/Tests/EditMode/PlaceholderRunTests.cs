@@ -21,7 +21,7 @@ namespace StarCartel.Tests
         {
             _folder = Path.Combine(Path.GetTempPath(), "star-cartel-placeholder-" + Path.GetRandomFileName());
             Directory.CreateDirectory(_folder);
-            _path = Path.Combine(_folder, "moon.png").Replace('\\', '/');
+            _path = Path.Combine(_folder, "node-star.png").Replace('\\', '/');
         }
 
         [TearDown]
