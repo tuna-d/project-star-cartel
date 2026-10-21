@@ -25,7 +25,7 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator ClickingASmallPlanetInAnOpponentsPanel_ChoosesItForASpySatellite()
         {
-            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's commPod opens by itself.
+            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's Comm Pod opens by itself.
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
             yield return Open(GameLaunch.GameScene);
 

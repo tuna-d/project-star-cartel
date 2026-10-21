@@ -67,7 +67,7 @@ The three Complete Systems stars in the HUD reuse `node-star.png` from the Orbit
 
 ## Payment panel (spec #287, ticket #300)
 
-The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. The player commPod in each row reuses comm-pod.png from the Comm Pods section.
+The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. The player Comm Pod in each row reuses comm-pod.png from the Comm Pods section.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
