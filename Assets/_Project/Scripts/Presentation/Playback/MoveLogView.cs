@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace StarCartel.Presentation
@@ -21,13 +22,14 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_FontAsset olderFont;
         [SerializeField] private Button bubble;
         [SerializeField] private RectTransform drawer;
-        [SerializeField] private TMP_Text toast;
+        [FormerlySerializedAs("toast")] [SerializeField] private TMP_Text newestEntry;
+        [SerializeField] private TMP_Text unread;
 
         private readonly List<string> _entries = new List<string>();
         private readonly List<TMP_Text> _lines = new List<TMP_Text>();
         private Tween _fade;
         private Tween _opening;
-        private float _toastLeft;
+        private int _unread;
         private bool _isOpen;
 
         public bool IsOpen => _isOpen;
@@ -36,7 +38,7 @@ namespace StarCartel.Presentation
         {
             bubble.onClick.AddListener(Toggle);
             drawer.gameObject.SetActive(false);
-            toast.gameObject.SetActive(false);
+            UpdatePill();
         }
 
         public void Toggle()
@@ -47,7 +49,6 @@ namespace StarCartel.Presentation
             var group = drawer.GetComponent<CanvasGroup>();
             group.blocksRaycasts = opening;
             group.interactable = opening;
-            toast.gameObject.SetActive(false);
             PositionPopovers();
             if (!opening)
             {
@@ -57,6 +58,8 @@ namespace StarCartel.Presentation
                 return;
             }
             drawer.gameObject.SetActive(true);
+            _unread = 0;
+            UpdatePill();
             Layout(AtBottom);
             drawer.localScale = Vector3.one;
             if (!GameLaunch.Settings.ReduceMotion)
@@ -74,39 +77,34 @@ namespace StarCartel.Presentation
         private void Update()
         {
             PositionPopovers();
-            if (_toastLeft <= 0f) return;
-            _toastLeft -= Time.deltaTime;
-            if (_toastLeft <= 0f) toast.gameObject.SetActive(false);
         }
 
         private void PositionPopovers()
         {
-            // Open inward from either edge, including after a portrait/landscape resize.
+            // The pill opens down over the Table, including after a portrait/landscape resize.
             var parent = (RectTransform)transform.parent;
-            var right = parent.InverseTransformPoint(transform.position).x > parent.rect.center.x;
             var width = Mathf.Max(1f, Mathf.Min(540f, parent.rect.width - 16f));
-            PlacePopover(drawer, parent, right, width, Mathf.Min(300f, parent.rect.height - 16f));
-            PlacePopover(toast.rectTransform, parent, right, width, Mathf.Min(64f, parent.rect.height - 16f));
+            PlacePopover(drawer, parent, width, Mathf.Min(300f, parent.rect.height - 16f));
         }
 
-        private void PlacePopover(RectTransform popover, RectTransform parent, bool right, float width, float height)
+        private void PlacePopover(RectTransform popover, RectTransform parent, float width, float height)
         {
             height = Mathf.Max(1f, height);
             var root = (RectTransform)transform;
             var corner = (Vector2)parent.InverseTransformPoint(root.TransformPoint(new Vector2(root.rect.xMin, root.rect.yMax)));
-            var desiredLeft = corner.x + (right ? -width - 8f : root.rect.width + 8f);
+            var desiredLeft = corner.x + root.rect.width - width;
             var left = Mathf.Clamp(desiredLeft, parent.rect.xMin + 8f, parent.rect.xMax - width - 8f);
-            var top = Mathf.Clamp(corner.y, parent.rect.yMin + height + 8f, parent.rect.yMax - 8f);
+            var top = Mathf.Clamp(corner.y - root.rect.height - 8f, parent.rect.yMin + height + 8f, parent.rect.yMax - 8f);
             Ui.Place(popover, left - corner.x, corner.y - top, width, height);
         }
 
-        private void NotifyNewest()
+        private void UpdatePill(int arrived = 0)
         {
-            if (IsOpen || _entries.Count == 0) return;
-            toast.text = _entries[_entries.Count - 1];
-            toast.gameObject.SetActive(true);
-            _toastLeft = 2f;
-            // The signal is static, including with Reduce Motion enabled.
+            if (!IsOpen) _unread += arrived;
+            newestEntry.text = _entries.Count == 0 ? "No moves yet" : _entries[_entries.Count - 1];
+            newestEntry.gameObject.SetActive(true);
+            unread.text = _unread.ToString();
+            unread.gameObject.SetActive(_unread > 0);
         }
 
         /// <summary>Reconciles the played history without moving a viewer who has scrolled back.</summary>
@@ -117,13 +115,15 @@ namespace StarCartel.Presentation
             if (prefix && entries.Count == _entries.Count) return;
             _fade.Stop();
             var follow = AtBottom;
-            // A rebuilt history (another viewer's in hot-seat) brings no new entry, so it shows no toast.
+            // A rebuilt history (another viewer's in hot-seat) brings no unread entries.
             var arrived = prefix;
+            var previousCount = _entries.Count;
             if (!prefix)
             {
                 Ui.Clear(scroll.content);
                 _entries.Clear();
                 _lines.Clear();
+                _unread = 0;
                 scroll.StopMovement();
                 follow = true;
             }
@@ -135,10 +135,9 @@ namespace StarCartel.Presentation
                 _opening.Stop();
                 _isOpen = false;
                 drawer.gameObject.SetActive(false);
-                toast.gameObject.SetActive(false);
-                _toastLeft = 0f;
+                _unread = 0;
             }
-            else if (arrived) NotifyNewest();
+            UpdatePill(arrived ? entries.Count - previousCount : 0);
         }
 
         /// <summary>Adds the next played event, fading it in and following it if the viewer is at the bottom.</summary>
@@ -152,7 +151,7 @@ namespace StarCartel.Presentation
             if (IsOpen && !GameLaunch.Settings.ReduceMotion)
                 _fade = Tween.Alpha(line, 0f, 1f, FadeDuration, Ease.Linear);
             Layout(follow);
-            NotifyNewest();
+            UpdatePill(1);
         }
 
         /// <summary>Names the speed-up key during playback; otherwise the hint is empty.</summary>

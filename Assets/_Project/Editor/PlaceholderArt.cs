@@ -32,7 +32,6 @@ namespace StarCartel.EditorTools
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
-        public const string MoveLogSignal = Folder + "/move-log-signal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
 
         [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
@@ -73,7 +72,6 @@ namespace StarCartel.EditorTools
             Ensure(run, CardBackEmblem, 256, EmblemBody);
             Ensure(run, WarpRing, 512, WarpBody);
             Ensure(run, VaultCrystal, 512, CrystalBody);
-            Import(MoveLogSignal, TextureWrapMode.Clamp);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
         }
