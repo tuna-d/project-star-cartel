@@ -451,7 +451,7 @@ namespace StarCartel.Presentation
 
         private Sequence HiddenDraw(RectTransform from, PlayerId player)
         {
-            var sphere = screenRenderer.SphereOf(player);
+            var sphere = screenRenderer.AvatarOf(player);
             var destination = Centre(sphere != null ? sphere : screenRenderer.HandOf(player));
             var start = Centre(from);
             var light = Ui.Panel("Hidden draw trail", flightLayer, Tokens.Colors.Accent);

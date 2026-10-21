@@ -92,6 +92,58 @@ namespace StarCartel.Tests
         private static string[] Texts(Component root) => root.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
 
         [UnityTest]
+        public IEnumerator LandscapeHandBacks_CountCards_AndCollapseThoseBeyondSeven()
+        {
+            yield return Open(2);
+            yield return UseLayout(false);
+            var warp = DeckFactory.CreateDeck().First(c => c.Id == "action.warp-jump");
+            var game = Game.Create(2, Enumerable.Repeat(warp, 40).ToArray(), new Pcg32(7UL), startingPlayer: 1);
+            var seats = new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer };
+            yield return Show(game, seats, new[] { Difficulty.Normal, Difficulty.Hard });
+            var pod = _renderer.CommPodOf(P1);
+            Assert.AreEqual(7, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            Assert.IsFalse(Texts(pod).Any(t => t.Contains("Hand ") || t.Contains("Hard")));
+            Assert.IsFalse(Texts(pod).Any(t => t.StartsWith("+")));
+
+            for (var i = 0; i < 3; i++)
+                Assert.IsTrue(game.Execute(new PlayAction(P1, game.ViewFor(P1).Hand.First().InstanceId)).Accepted);
+            yield return Show(game, seats);
+            pod = _renderer.CommPodOf(P1);
+            Assert.AreEqual(7, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            CollectionAssert.Contains(Texts(pod), "+3", "Ten cards show seven backs and three more.");
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaPods_ShowAvatarArcs_AndSystemCardsOrChipsWithTax([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var pod = _renderer.CommPodOf(P1);
+            var avatar = pod.Find("Avatar");
+            Assert.IsNotNull(avatar, "A letter avatar replaces the sphere.");
+            Assert.AreEqual("P", avatar.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Initial").text);
+            Assert.AreEqual(3, avatar.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("Complete System ")));
+            Assert.IsNull(pod.Find("Sphere"));
+            if (!portrait) CollectionAssert.Contains(Texts(pod), "SYSTEMS");
+            else
+            {
+                Assert.IsNotNull(pod.Find("Hand icon"));
+                CollectionAssert.Contains(Texts(pod), game.ViewFor(P0).OpponentHandSizes[P1].ToString());
+                Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            }
+            var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
+            Assert.IsNotNull(group);
+            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)),
+                group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
+            Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
+            if (!portrait)
+                Assert.AreEqual(2, group.GetComponentsInChildren<Image>().Count(i => i.name == "Planet"));
+        }
+
+        [UnityTest]
         public IEnumerator OneCommPodPerOpponent_FollowsTurnOrderLeftToRight_ForTwoThroughFivePlayers()
         {
             for (var count = 2; count <= 5; count++)
@@ -203,7 +255,7 @@ namespace StarCartel.Tests
             yield return Show(game, OneHuman);
 
             var commPod = _renderer.CommPodOf(P1);
-            var sphere = _renderer.SphereOf(P1);
+            var sphere = _renderer.AvatarOf(P1);
             var initial = sphere.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Initial");
             Assert.AreEqual("P", initial.text);
             initial.ForceMeshUpdate();
@@ -288,7 +340,7 @@ namespace StarCartel.Tests
         public IEnumerator TheCommPodShowsItsReplaceableSpriteWithTheStandardUiMaterial()
         {
             yield return Open(2);
-            var sphere = _renderer.SphereOf(P1).GetComponent<Image>();
+            var sphere = _renderer.AvatarOf(P1).GetComponent<Image>();
             Assert.IsNotNull(sphere.sprite);
             Assert.AreSame(Graphic.defaultGraphicMaterial, sphere.material,
                 "Replacing the PNG must show its own shading and silhouette without a runtime relighting/cropping shader.");
