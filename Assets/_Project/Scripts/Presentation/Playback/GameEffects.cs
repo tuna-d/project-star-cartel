@@ -608,8 +608,7 @@ namespace StarCartel.Presentation
         {
             if (owner == _renderer.Viewer)
             {
-                var star = _renderer.LightNextStar();
-                if (star != null) counter = star.rectTransform;
+                _renderer.LightNextStar();
             }
             else
             {

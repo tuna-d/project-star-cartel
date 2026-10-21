@@ -24,7 +24,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform hand;
 
         /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the portal / Vault / moon row, the End Turn control and the hand.</summary>
-        private const float PortraitCommPodsTop = 160f;
+        private const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 210f;
         private const float PortraitPortalRowBottom = 456f;
         private const float PortraitPortalSize = 104f;
@@ -44,13 +44,11 @@ namespace StarCartel.Presentation
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
             Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
-            Top(middle, 16f, portrait ? 8f : 240f, 16f, 140f);
-            Ui.Place(pause, 0f, 12f, 48f, 48f);
-            Ui.Place(turn, 64f, 12f, portrait ? 400f : 620f, 40f);
-            Top(prompt, 64f, 54f, 12f, 30f);
-            Top(rejection, 64f, 84f, 12f, 26f);
-            var progress = middle.Find("Complete Systems") as RectTransform;
-            if (progress != null) Ui.Place(progress, 64f, 112f, 156f, 28f);
+            Top(middle, 16f, portrait ? 234f : 240f, 16f, 140f);
+            Ui.Place(pause, 16f, portrait ? 350f : 252f, 48f, 48f);
+            BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
+            BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 160f, 56f, 30f);
+            Top(rejection, 64f, 108f, 64f, 26f);
 
             if (portrait)
             {
@@ -61,7 +59,7 @@ namespace StarCartel.Presentation
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, portalRowTop + PortraitBandGap);
-                table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap));
+                table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
                 Bottom(drawPile, new Vector2(0f, 0f), new Vector2(32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
                 Bottom(drawLabel, new Vector2(0f, 0f), new Vector2(20f, labelBottom), new Vector2(128f, PortraitLabelHeight));
                 Bottom(discardPile, new Vector2(1f, 0f), new Vector2(-32f, PortraitPortalRowBottom), new Vector2(PortraitPortalSize, PortraitPortalSize));
@@ -83,6 +81,19 @@ namespace StarCartel.Presentation
                 Ui.Place(moveLog, 32f, 400f, 64f, 64f);
                 BottomStretch(hand, 24f, 6f, 220f, 316f);
             }
+        }
+
+        /// <summary>Two pieces of a banner line, centred together in their parent.</summary>
+        public static void BannerRow(RectTransform left, RectTransform right, float leftWidth, float rightWidth, float top, float height)
+        {
+            const float gap = 12f;
+            var start = -(leftWidth + gap + rightWidth) / 2f;
+            left.anchorMin = left.anchorMax = right.anchorMin = right.anchorMax = new Vector2(0.5f, 1f);
+            left.pivot = right.pivot = new Vector2(0f, 1f);
+            left.anchoredPosition = new Vector2(start, -top);
+            left.sizeDelta = new Vector2(leftWidth, height);
+            right.anchoredPosition = new Vector2(start + leftWidth + gap, -top + (height - right.sizeDelta.y) / 2f);
+            right.sizeDelta = new Vector2(rightWidth, right.sizeDelta.y);
         }
 
         private static void Top(RectTransform rect, float left, float top, float right, float height)

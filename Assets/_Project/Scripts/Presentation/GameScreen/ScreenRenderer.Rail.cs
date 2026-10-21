@@ -76,7 +76,7 @@ namespace StarCartel.Presentation
             Heading = headingFont, Bold = boldFont, Body = bodyFont,
         };
 
-        /// <summary>The "MY SYSTEMS" header above the rail (children "Title" and "Count"), or null before the first draw.</summary>
+        /// <summary>The retired rail header; progress is shown in the turn banner.</summary>
         public RectTransform RailHeader => _railHeader;
 
         /// <summary>The swipe-for-more hint, shown only while the rail holds more nodes than fit; null otherwise.</summary>
@@ -153,7 +153,7 @@ namespace StarCartel.Presentation
             var emptyUnassigned = screen.CanSelectUnassigned && !nodes.Any(n => n.IsUnassigned);
             var count = nodes.Count + (emptyUnassigned ? 1 : 0);
             _railTop = Mathf.Max(0f, (tableArea.rect.height - (RailHeaderHeight + RailNodeHeight + 2f * Tokens.Space.S)) / 2f);
-            ShowRailHeader(nodes.Count(n => !n.IsUnassigned));
+
             if (count == 0)
             {
                 _openNode = null;
@@ -267,20 +267,6 @@ namespace StarCartel.Presentation
                 "Drop a Planet here to found a system");
             Ui.Stretch(hint.rectTransform, 0f, _railTop + RailHeaderHeight, 0f, 0f);
             _railHint = hint.rectTransform;
-        }
-
-        /// <summary>The "MY SYSTEMS" header, centred over the rail, with the number of Planet Groups.</summary>
-        private void ShowRailHeader(int groups)
-        {
-            var width = tableArea.rect.width;
-            var header = Ui.Rect("Header", tableArea);
-            Ui.Place(header, 0f, _railTop, width, RailHeaderHeight);
-            var title = Ui.Text("Title", header, boldFont, RailHeaderFont, Tokens.Colors.Accent, TextAlignmentOptions.Right, "MY SYSTEMS");
-            title.characterSpacing = 6f;
-            Ui.Place(title.rectTransform, width / 2f - RailHeaderGap - RailHeaderTitleWidth, 0f, RailHeaderTitleWidth, RailHeaderHeight);
-            var count = Ui.Text("Count", header, headingFont, RailHeaderFont, Tokens.Colors.Text, TextAlignmentOptions.Left, groups.ToString());
-            Ui.Place(count.rectTransform, width / 2f + RailHeaderGap, 0f, RailHeaderCountWidth, RailHeaderHeight);
-            _railHeader = header;
         }
 
         /// <summary>The hint at the right end of the header that the rail scrolls; made only while it does.</summary>

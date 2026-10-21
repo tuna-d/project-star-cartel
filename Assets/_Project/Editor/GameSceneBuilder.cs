@@ -55,34 +55,26 @@ namespace StarCartel.EditorTools
 
             var middle = Ui.Rect("HUD", safe);
             // The status bar keeps the turn controls; the piles have their own row below it.
-            var pause = PauseButton(style, middle);
-            // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
-            // it. The prompt has the row below to itself.
+            var pause = PauseButton(style, safe);
+            // A centred banner keeps the active player, used plays and viewer progress together.
             var turn = style.Heading("Turn", middle, "", Tokens.Type.Lead);
-            turn.fontStyle = FontStyles.UpperCase;
+            turn.alignment = TextAlignmentOptions.Center;
             turn.enableAutoSizing = true;
             turn.fontSizeMin = Tokens.Type.Caption;
             turn.fontSizeMax = Tokens.Type.Lead;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            var plays = Ui.Rect("Plays", turn.rectTransform);
-            plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
-            plays.pivot = new Vector2(0f, 0.5f);
-            plays.anchoredPosition = new Vector2(12f, 0f);
+            var plays = Ui.Rect("Plays", middle);
             plays.sizeDelta = new Vector2(66f, 18f);
             var prompt = style.Body("Prompt", middle, "", Tokens.Type.Label);
+            prompt.alignment = TextAlignmentOptions.Right;
             prompt.enableAutoSizing = true;
             prompt.fontSizeMin = Tokens.Type.Caption;
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            var progress = Ui.Rect("Complete Systems", middle);
-            Ui.Place(progress, 72f, 96f, 156f, 34f);
-            for (var i = 0; i < 3; i++)
-            {
-                // The HUD stars share the Orbit Rail's Complete System star.
-                var star = Art("Star", progress, PlaceholderArt.NodeStar);
-                Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
-            }
+            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Center);
+            var systems = Ui.Text("Systems count", middle, heading, Tokens.Type.Caption, Tokens.Colors.TextMuted,
+                TextAlignmentOptions.Left);
+            systems.rectTransform.sizeDelta = new Vector2(160f, 30f);
             var endTurn = EndTurnButton(style, safe);
 
             // The layout places the portal and discard moon on either side of the Orbit Rail or above the rim.
@@ -141,6 +133,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
+            r.FindProperty("systemsText").objectReferenceValue = systems;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
             r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
             r.FindProperty("drawPileText").objectReferenceValue = drawLabel;
