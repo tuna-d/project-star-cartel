@@ -128,6 +128,10 @@ _Avoid_: Pass Go
 
 ## End of game
 
+**Match Point**:
+The state of a player who holds Complete Systems of two different Star Systems, so one more wins the game.
+_Avoid_: Game point, one away
+
 **Deck Exhaustion**:
 The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
 _Avoid_: Stalemate, deck-out, running out
@@ -217,15 +221,15 @@ A place on the game screen where a dragged card can be let go to act on it: the 
 _Avoid_: Target area, slot, drop target
 
 **Orbit Rail**:
-The row on the game screen where a player's own Table is shown, one node per Planet Group (its Star System, how many Planets it holds of how many, its current Tax) and one node for all their Unassigned Rogue Planets. It grows as Planet Groups are started and scrolls sideways once they no longer fit. Its free part is the Drop Zone that starts a new Planet Group; while a Planet is held and no Planet Group has room for it, the whole rail lights up.
-_Avoid_: Slots, system bar, dock
+The orbit map in the middle of the game screen where a player's own Table is shown: one node per Planet Group (its Star System, how many Planets it holds of how many, its current Tax) in the order they were started, then one node for all their Unassigned Rogue Planets. When the inner orbit is full, further nodes go on an outer one. Its free place (empty system places while the Table has fewer than three Planet Groups, then a single new-system place) is the Drop Zone that starts a new Planet Group; while a Planet is held and no Planet Group has room for it, the whole map lights up.
+_Avoid_: Slots, system bar, dock, orbit map (as a separate thing)
 
-**Player Orb**:
-The sphere in the sky of the game screen that stands for one opponent: their name, Difficulty, hand size, Vault value and a small orbit for each of their Planet Groups with its Tax. Opening it shows that player's Table and Vault card by card.
-_Avoid_: Opponent panel, avatar, portrait
+**Comm Pod**:
+The badge at the top of the game screen that stands for one opponent: their name, a ring of their Complete Systems, their hand size, their Vault value and each of their Planet Groups with its Tax. Opening it shows that player's Table and Vault card by card.
+_Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Move Log**:
-The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small bubble that briefly shows each newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
+The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small pill that shows the newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
 **How to Play**:
