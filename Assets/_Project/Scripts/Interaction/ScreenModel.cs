@@ -43,7 +43,13 @@ namespace StarCartel.Interaction
         public int ViewerCompleteSystems => View?.CountedCompleteSystems(Viewer).Count ?? 0;
 
         /// <summary>The viewer holds Complete Systems of two different Star Systems; hidden during Handoff.</summary>
-        public bool ViewerAtMatchPoint => ViewerCompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+        public bool ViewerAtMatchPoint => CoreInfo.IsMatchPoint(ViewerCompleteSystems);
+
+        /// <summary>
+        /// For a viewer at Match Point who may play now: the Planet Groups one more Planet wins, and the hand cards that
+        /// complete them (see <see cref="Interaction.WinningHint"/>); empty otherwise, and during Handoff.
+        /// </summary>
+        public WinningHint WinningHint { get; }
 
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
@@ -371,8 +377,10 @@ namespace StarCartel.Interaction
             IReadOnlyList<PaymentScene> payments = null,
             int? openPaymentDemand = null,
             PlayerId? discardPileTopOwner = null,
-            float? turnTimeLimit = null)
+            float? turnTimeLimit = null,
+            WinningHint winningHint = null)
         {
+            WinningHint = winningHint ?? WinningHint.None;
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             OpenPaymentDemand = openPaymentDemand;
@@ -437,7 +445,7 @@ namespace StarCartel.Interaction
     public sealed class OpponentTable
     {
         /// <summary>Whether this opponent holds Complete Systems of two different Star Systems.</summary>
-        public bool IsMatchPoint => CompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+        public bool IsMatchPoint => CoreInfo.IsMatchPoint(CompleteSystems);
         public PlayerId Player { get; }
 
         /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>

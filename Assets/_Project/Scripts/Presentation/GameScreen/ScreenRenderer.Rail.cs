@@ -168,6 +168,7 @@ namespace StarCartel.Presentation
                 var scale = slot.Orbit == Orbit.Inner ? geometry.InnerScale : 1f;
                 var size = slot.Orbit == Orbit.Inner ? OrbitNodeSize.Full : OrbitNodeSize.Small;
                 var rect = ShowNode(screen, map, node, size, scale, centre, slot.Orbit == Orbit.Inner || !portrait, choosing);
+                if (node != null && !node.IsUnassigned && screen.WinningHint.Groups.Any(g => g.NodeIndex == i)) MarkWinningNode(rect, node, size);
                 _railNodes.Add(rect);
                 if (node != null && _openNode.HasValue && KeyOf(node) == _openNode.Value)
                 {
@@ -182,6 +183,42 @@ namespace StarCartel.Presentation
                 return;
             }
             ShowPopover(screen, open, openRect);
+        }
+
+        /// <summary>What stands above the ring of the Planet that wins the game.</summary>
+        public const string WinHintText = "1 Planet to win";
+
+        /// <summary>The missing Planet's ring: its lowest opacity while pulsing, and how much it swells.</summary>
+        private const float WinRingLowAlpha = 0.3f, WinRingGrow = 0.35f;
+
+        /// <summary>The "1 Planet to win" label's lowest opacity while pulsing.</summary>
+        private const float WinLabelLowAlpha = 0.55f;
+
+        /// <summary>The label's width, height and font size on a full node and on a small one, and the gap between it and the node's top.</summary>
+        private const float WinLabelFullWidth = 120f, WinLabelFullHeight = 18f, WinLabelSmallWidth = 78f, WinLabelSmallHeight = 12f, WinLabelSmallFont = 10f, WinLabelGap = 2f;
+
+        /// <summary>
+        /// The winning hint on a node: its missing Planet's ring pulses and "1 Planet to win" stands above it. Both hold
+        /// still under Reduce Motion (<see cref="HintPulse"/>).
+        /// </summary>
+        private void MarkWinningNode(RectTransform node, RailNode group, OrbitNodeSize size)
+        {
+            var ring = OrbitNode.FirstMissingRing(node);
+            if (ring != null)
+            {
+                ring.name = "Winning ring";
+                ring.gameObject.AddComponent<HintPulse>().Configure(WinRingLowAlpha, WinRingGrow);
+            }
+            var full = size == OrbitNodeSize.Full;
+            var width = full ? WinLabelFullWidth : WinLabelSmallWidth;
+            var height = full ? WinLabelFullHeight : WinLabelSmallHeight;
+            var nodeSize = OrbitNode.SizeOf(size);
+            var at = OrbitNode.DotCentre(size, group.Size, group.Planets);
+            var text = Ui.Text("Win hint", node, boldFont, full ? Tokens.Type.Caption : WinLabelSmallFont, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
+            text.fontStyle = FontStyles.UpperCase;
+            text.raycastTarget = false;
+            Ui.Place(text.rectTransform, Mathf.Clamp(at.x - width / 2f, 0f, nodeSize.x - width), -height - WinLabelGap, width, height);
+            text.gameObject.AddComponent<HintPulse>().Configure(WinLabelLowAlpha);
         }
 
         /// <summary>The ellipses and sizes of the orbit map for an area of this size.</summary>

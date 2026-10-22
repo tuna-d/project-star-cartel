@@ -10,6 +10,9 @@ namespace StarCartel.Interaction
         /// <summary>The banner line for a viewer at Match Point who is free to play, in place of the plays-left line.</summary>
         public const string OneSystemFromVictory = "One system from victory";
 
+        /// <summary>The banner line for a viewer at Match Point who is free to play and can win with one more Planet (see <see cref="WinningHint"/>).</summary>
+        public const string OnePlanetFromVictory = "One Planet from victory";
+
         public static string For(PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];

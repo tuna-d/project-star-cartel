@@ -109,7 +109,7 @@ namespace StarCartel.AI
                 foreach (var addOn in seat.AddOnsIn(s)) value += AddOnStrength(addOn);
             }
             if (completes >= CoreInfo.CompleteSystemsToWin) return Win;
-            if (completes == CoreInfo.CompleteSystemsToWin - 1) value += OneShortOfWinning;
+            if (CoreInfo.IsMatchPoint(completes)) value += OneShortOfWinning;
 
             value += seat.UnassignedRoguePlanets.Count * UnassignedRoguePlanet;
             value += Cash(seat.VaultValue());

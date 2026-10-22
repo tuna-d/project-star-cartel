@@ -923,7 +923,8 @@ namespace StarCartel.Presentation
                 // Reserve the rotated corners and hover growth at both ends, even for a full deck.
                 var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
                 var angle = -FanTiltDegrees * offset;
-                var y = -FanDip + FanCurve * offset * offset - (selected || chosen ? Raised : 0f);
+                var winning = screen.WinningHint.CompletingCardIds.Contains(id);
+                var y = -FanDip + FanCurve * offset * offset - (selected || chosen || winning ? Raised : 0f);
                 var keeps = held != null && id == _heldId;
                 CardView card;
                 if (keeps)
@@ -993,11 +994,31 @@ namespace StarCartel.Presentation
                     });
                     if (keeps) drag.Resume();
                 }
+                // A card still held keeps the glow it has, and gains or loses it as the hint comes and goes.
+                var glow = card.transform.Find(WinningGlowName);
+                if (winning && glow == null) MarkWinningCard(card);
+                else if (!winning && glow != null) Destroy(glow.gameObject);
                 if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        private const string WinningGlowName = "Winning glow";
+
+        /// <summary>The glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
+        private const float WinGlowAlpha = 0.45f, WinGlowLowAlpha = 0.35f, WinGlowReach = 8f;
+
+        /// <summary>
+        /// The winning hint on a hand card: it glows in the accent colour, pulsing unless Reduce Motion is on.
+        /// </summary>
+        private void MarkWinningCard(CardView card)
+        {
+            var glow = Ui.Panel(WinningGlowName, card.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, WinGlowAlpha), roundedSprite);
+            Ui.Stretch(glow.rectTransform, -WinGlowReach, -WinGlowReach, -WinGlowReach, -WinGlowReach);
+            glow.rectTransform.SetAsFirstSibling();
+            glow.gameObject.AddComponent<HintPulse>().Configure(WinGlowLowAlpha);
         }
 
         /// <summary>
