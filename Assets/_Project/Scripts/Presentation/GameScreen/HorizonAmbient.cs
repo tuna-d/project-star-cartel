@@ -10,6 +10,7 @@ namespace StarCartel.Presentation
         private RectTransform _planet, _moon, _satellite, _horizon;
         private readonly RectTransform[] _asteroids = new RectTransform[3];
         private readonly RectTransform[] _comets = new RectTransform[2];
+        private readonly Vector3[] _titleCorners = new Vector3[4];
         private Image _light;
         private ScreenRenderer _renderer;
         private DeviceLayout _layout;
@@ -81,7 +82,12 @@ namespace StarCartel.Presentation
 
         private void Update()
         {
-            if (_horizon == null || (_renderer != null && _renderer.ReduceMotion)) return;
+            if (_horizon == null) return;
+            if (_renderer != null && _renderer.ReduceMotion)
+            {
+                PositionSatellite();
+                return;
+            }
             _elapsed += Time.deltaTime;
             DrawMotion();
         }
@@ -100,19 +106,44 @@ namespace StarCartel.Presentation
                 _comets[i].anchorMin = _comets[i].anchorMax = new Vector2(0.08f + phase * 0.78f, 0.61f + phase * 0.09f);
                 _comets[i].anchoredPosition = Vector2.zero;
             }
-            // A short pass in the left sky gutter clears the banner and controls. The pods end 226 units below
-            // the safe area's top; leave 12 more after accounting for the satellite's half-height and four-unit drift.
+            PositionSatellite();
+            var colour = Tokens.Colors.Accent;
+            colour.a = 0.25f + 0.75f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(_elapsed * 3f), 3f);
+            _light.color = colour;
+        }
+
+        private void PositionSatellite()
+        {
+            // Keep the pass below the pods; a long title shortens its sweep into the outer canvas gutter.
             var rect = (RectTransform)transform;
             var safe = _layout != null ? _layout.SafeArea : null;
             var topLeft = safe != null
                 ? (Vector2)rect.InverseTransformPoint(safe.TransformPoint(new Vector2(safe.rect.xMin, safe.rect.yMax)))
                 : new Vector2(rect.rect.xMin, rect.rect.yMax);
-            _satellite.anchoredPosition = topLeft - rect.rect.min + new Vector2(
-                (_portrait ? 36f : 114f) + Mathf.PingPong(_elapsed / 8f, 1f) * 16f - 8f,
-                -226f - 12f - _satellite.rect.height / 2f - 4f + Mathf.Sin(_elapsed * 0.08f) * 4f);
-            var colour = Tokens.Colors.Accent;
-            colour.a = 0.25f + 0.75f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(_elapsed * 3f), 3f);
-            _light.color = colour;
+            var centre = topLeft + new Vector2(_portrait ? 36f : 114f, -226f - 12f - _satellite.rect.height / 2f - 4f);
+            var drift = 8f;
+            var title = _renderer != null ? _renderer.TurnText : null;
+            if (title != null && title.gameObject.activeInHierarchy)
+            {
+                title.GetWorldCorners(_titleCorners);
+                var left = float.PositiveInfinity;
+                var right = float.NegativeInfinity;
+                foreach (var corner in _titleCorners)
+                {
+                    var point = rect.InverseTransformPoint(corner);
+                    left = Mathf.Min(left, point.x);
+                    right = Mathf.Max(right, point.x);
+                }
+                var reach = _satellite.rect.width / 2f + 8f + 12f;
+                if (centre.x + reach > left && centre.x - reach < right)
+                {
+                    var gutter = left - 12f - rect.rect.xMin;
+                    drift = Mathf.Clamp((gutter - _satellite.rect.width) / 2f, 0f, drift);
+                    centre.x = rect.rect.xMin + _satellite.rect.width / 2f + drift;
+                }
+            }
+            centre += new Vector2((Mathf.PingPong(_elapsed / 8f, 1f) * 2f - 1f) * drift, Mathf.Sin(_elapsed * 0.08f) * 4f);
+            _satellite.anchoredPosition = centre - rect.rect.min;
         }
     }
 }
