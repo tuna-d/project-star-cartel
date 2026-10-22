@@ -155,7 +155,13 @@ namespace StarCartel.Tests
 
             yield return Click(ScreenCentre(renderer.RailNodes[0]));
             Assert.IsNotNull(renderer.RailPopover);
-            var elsewhere = ScreenCentre(renderer.TurnText);
+            var background = (RectTransform)renderer.GetComponent<Canvas>().transform;
+            var elsewhere = RectTransformUtility.WorldToScreenPoint(null, background.TransformPoint(
+                new Vector2(background.rect.xMin + 8f, background.rect.yMin + 8f)));
+            Assert.IsFalse(RectTransformUtility.RectangleContainsScreenPoint(renderer.RailPopover, elsewhere),
+                $"The outside-click point {elsewhere} must be outside the popover.");
+            Assert.IsFalse(renderer.RailNodes.Any(node => RectTransformUtility.RectangleContainsScreenPoint(node, elsewhere)),
+                "The background point must also be outside every node.");
             yield return Click(elsewhere);
             Assert.IsNull(renderer.RailPopover, "Touching elsewhere closes it.");
         }
