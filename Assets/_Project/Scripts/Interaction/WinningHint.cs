@@ -56,21 +56,13 @@ namespace StarCartel.Interaction
         public static WinningHint Of(PlayerView view, PlayerId viewer, IReadOnlyList<Card> hand, LegalMoves moves)
         {
             if (view == null || moves == null || moves.Player != viewer) return None;
-            var counted = view.CountedCompleteSystems(viewer);
-            if (counted.Count != CoreInfo.CompleteSystemsToWin - 1) return None;
-            var held = counted.Select(g => g.System).ToArray();
             var groups = view.Tables[viewer];
             var winning = new List<WinningGroup>();
-            for (var i = 0; i < groups.Count; i++)
+            foreach (var i in view.WinningGroupIndexes(viewer))
             {
-                var group = groups[i];
-                if (group.IsComplete || held.Contains(group.System)) continue;
-                if (group.Cards.Count != StarSystems.Get(group.System).Size - 1) continue;
-                // A Planet joins the first group of its Star System that is not complete.
-                if (groups.First(g => g.System == group.System && !g.IsComplete) != group) continue;
-                var completing = hand.Where(card => moves.PlaysOf(card).OfType<PlacePlanet>()
-                    .Any(play => play.System == group.System && !play.OnUnassignedRoguePlanet)).ToArray();
-                if (completing.Length > 0) winning.Add(new WinningGroup(i, group.System, completing));
+                var system = groups[i].System;
+                var completing = hand.Where(card => moves.PlaysOf(card).OfType<PlacePlanet>().Any(play => play.System == system)).ToArray();
+                if (completing.Length > 0) winning.Add(new WinningGroup(i, system, completing));
             }
             return winning.Count == 0 ? None : new WinningHint(winning);
         }

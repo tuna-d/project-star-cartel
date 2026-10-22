@@ -116,7 +116,6 @@ namespace StarCartel.Interaction
 
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
         private LegalMoves _moves;
-        private WinningHint _winningHint = WinningHint.None;
 
         // The play in progress: a card is selected, then its menu is open, a Star System or a player is being chosen or
         // the play waits to be confirmed.
@@ -1136,7 +1135,7 @@ namespace StarCartel.Interaction
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : _game.LegalMoves();
-            _winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
+            var winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
             var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
 
@@ -1184,7 +1183,7 @@ namespace StarCartel.Interaction
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
                     : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
-                    : Prompt(view),
+                    : Prompt(view, winningHint),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
                 shieldsWindow ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
@@ -1202,7 +1201,7 @@ namespace StarCartel.Interaction
                 hidden ? (int?)null : _payments.OpenDemand,
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
                 turnTimeLimit: _timed?.Limit,
-                winningHint: _winningHint);
+                winningHint: winningHint);
 
             EndTurnIfNothingElseLeft();
         }
@@ -1571,7 +1570,7 @@ namespace StarCartel.Interaction
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled);
         }
 
-        private string Prompt(PlayerView view)
+        private string Prompt(PlayerView view, WinningHint winningHint)
         {
             var name = _names[Viewer.Index];
             switch (_step)
@@ -1592,8 +1591,8 @@ namespace StarCartel.Interaction
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
             var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
-            if (freePlay && view.CountedCompleteSystems(Viewer).Count == CoreInfo.CompleteSystemsToWin - 1)
-                return _winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
+            if (freePlay && view.IsAtMatchPoint(Viewer))
+                return winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
             return Prompts.For(view, _names);
         }
 

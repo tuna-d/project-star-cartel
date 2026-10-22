@@ -111,6 +111,15 @@ namespace StarCartel.GameCore
         /// <summary>A player's Complete Systems that count towards winning, one per Star System, in the order of their Table.</summary>
         public IReadOnlyList<PlanetGroup> CountedCompleteSystems(PlayerId player) => PlanetGroup.CountedCompleteSystems(Tables[player]);
 
+        /// <summary>Whether a player holds one counted Complete System fewer than it takes to win (see <see cref="CoreInfo.IsMatchPoint"/>).</summary>
+        public bool IsAtMatchPoint(PlayerId player) => CoreInfo.IsMatchPoint(CountedCompleteSystems(player).Count);
+
+        /// <summary>
+        /// The indexes, in the player's Planet Groups, of those one Planet short of the Complete System that wins them the
+        /// game (see <see cref="PlanetGroup.WinningGroupIndexes"/>).
+        /// </summary>
+        public IReadOnlyList<int> WinningGroupIndexes(PlayerId player) => PlanetGroup.WinningGroupIndexes(Tables[player]);
+
         /// <summary>What a Tax Levy on a Star System charges for its owner, played with <paramref name="doubleTaxes"/> Double Taxes.</summary>
         public int TaxLevyAmount(PlayerId owner, StarSystemId system, int doubleTaxes) =>
             PlayTaxLevy.Amount(Tax(owner, system), doubleTaxes);

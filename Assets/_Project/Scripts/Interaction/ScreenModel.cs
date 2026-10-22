@@ -43,7 +43,7 @@ namespace StarCartel.Interaction
         public int ViewerCompleteSystems => View?.CountedCompleteSystems(Viewer).Count ?? 0;
 
         /// <summary>The viewer holds Complete Systems of two different Star Systems; hidden during Handoff.</summary>
-        public bool ViewerAtMatchPoint => ViewerCompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+        public bool ViewerAtMatchPoint => CoreInfo.IsMatchPoint(ViewerCompleteSystems);
 
         /// <summary>
         /// For a viewer at Match Point who may play now: the Planet Groups one more Planet wins, and the hand cards that
@@ -445,7 +445,7 @@ namespace StarCartel.Interaction
     public sealed class OpponentTable
     {
         /// <summary>Whether this opponent holds Complete Systems of two different Star Systems.</summary>
-        public bool IsMatchPoint => CompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+        public bool IsMatchPoint => CoreInfo.IsMatchPoint(CompleteSystems);
         public PlayerId Player { get; }
 
         /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
