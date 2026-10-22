@@ -296,7 +296,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheNodeAndTheFreePart_AndDroppingOnTheFreePartStartsTheNewGroup()
+        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheNodeAndTheEmptySystemPlace_AndDroppingThereStartsTheNewGroup()
         {
             yield return OpenGame(PhoenixGroupAndAPhoenixOrionDual());
             var card = HandCard("dual.phoenix-orion");
@@ -307,12 +307,12 @@ namespace StarCartel.Tests
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(phoenix));
             var free = Renderer().DropAreaOf(DropZone.Table);
-            Assert.AreEqual("Free part", free.name);
-            Assert.AreEqual(2, Lights().Count, "The Phoenix node and the free part light up.");
+            Assert.AreSame(Renderer().RailMap.Find("System place 2"), free);
+            Assert.AreEqual(2, Lights().Count, "The Phoenix node and the empty system place light up.");
             Assert.IsTrue(Lights().Any(l => l.transform.parent == phoenix), "The fitting node is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The free part is lit: it starts an Orion group.");
-            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The free part is at least a fingertip wide.");
-            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The free part is at least a fingertip tall.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The empty system place is lit: it starts an Orion group.");
+            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The empty system place is at least a fingertip wide.");
+            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The empty system place is at least a fingertip tall.");
             yield return MoveTo(ScreenCentre(phoenix), ScreenCentre(free));
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
@@ -329,15 +329,15 @@ namespace StarCartel.Tests
         {
             yield return OpenGame();
             var card = HandCard("planet.andromeda");
-            var rail = Renderer().DropAreaOf(DropZone.Table);
+            var rail = Renderer().RailMap;
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
 
-            Assert.AreEqual(rail, Renderer().DropAreaOf(DropZone.Table), "Nothing to fit, so the Table is the whole rail.");
+            Assert.AreSame(rail, Renderer().DropAreaOf(DropZone.Table), "Nothing to fit, so the Table is the whole rail.");
             Assert.IsTrue(Lights().Any(l => l.transform.parent == rail), "The whole rail is lit.");
-            Assert.IsFalse(Lights().Any(l => l.transform.parent != null && l.transform.parent.name == "Free part"));
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == rail.Find("System place 2")), "The empty system place is part of the lit map.");
             StringAssert.StartsWith("Place in Andromeda", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return WaitForPlayback();

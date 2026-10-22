@@ -30,7 +30,7 @@ namespace StarCartel.Presentation
         /// <summary>The delay between cards leaving one after another, as in a deal.</summary>
         private const float Stagger = 0.08f;
 
-        /// <summary>The scale of a card that has flown into a Player Orb, the discard pile or a Planet's new place.</summary>
+        /// <summary>The scale of a card that has flown into a Comm Pod, the discard pile or a Planet's new place.</summary>
         private const float SmallScale = 0.3f;
 
         /// <summary>How much larger than its place a moved Planet starts, before shrinking into it.</summary>
@@ -286,7 +286,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// One payer's row of the payment panel: the panel opens with the first payer of its scene, then the cards they gave
-        /// fly in one by one from their orb (or from the viewer's Vault and Table), each counting up the row's total, and
+        /// fly in one by one from their Comm Pod (or from the viewer's Vault and Table), each counting up the row's total, and
         /// the row's notes appear. After the last payer's row the panel holds (<see cref="PaymentPanelTiming"/>) and
         /// <see cref="ReleasePayment"/> sends the cards on.
         /// </summary>
@@ -407,7 +407,7 @@ namespace StarCartel.Presentation
             _payment.End(screenRenderer);
         }
 
-        /// <summary>Visible cards fly into the hand; hidden draws send light into the opponent's Player Orb.</summary>
+        /// <summary>Visible cards fly into the hand; hidden draws send light into the opponent's Comm Pod.</summary>
         private Sequence DrawInto(PlayerId player, IReadOnlyList<Card> cards, int count)
         {
             var from = screenRenderer.DrawPile;
@@ -451,8 +451,8 @@ namespace StarCartel.Presentation
 
         private Sequence HiddenDraw(RectTransform from, PlayerId player)
         {
-            var sphere = screenRenderer.SphereOf(player);
-            var destination = Centre(sphere != null ? sphere : screenRenderer.HandOf(player));
+            var avatar = screenRenderer.AvatarOf(player);
+            var destination = Centre(avatar != null ? avatar : screenRenderer.HandOf(player));
             var start = Centre(from);
             var light = Ui.Panel("Hidden draw trail", flightLayer, Tokens.Colors.Accent);
             light.sprite = screenRenderer.PaymentSpark;
@@ -481,7 +481,7 @@ namespace StarCartel.Presentation
                 sequence.ChainCallback(() =>
                 {
                     tail.SetActive(false);
-                    rect.name = "Orb arrival flash";
+                    rect.name = "CommPod arrival flash";
                     rect.localRotation = Quaternion.identity;
                     rect.sizeDelta = new Vector2(38f, 38f);
                 })

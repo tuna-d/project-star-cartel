@@ -42,6 +42,9 @@ namespace StarCartel.Interaction
         /// <summary>The viewer's Complete Systems toward the three needed to win; hidden during Handoff.</summary>
         public int ViewerCompleteSystems => View?.CountedCompleteSystems(Viewer).Count ?? 0;
 
+        /// <summary>The viewer holds Complete Systems of two different Star Systems; hidden during Handoff.</summary>
+        public bool ViewerAtMatchPoint => ViewerCompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
+
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
@@ -99,10 +102,23 @@ namespace StarCartel.Interaction
         public IReadOnlyList<RailNode> Rail { get; }
 
         /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
-        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => RailOrbits.Place(Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0), layout);
+        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => AllRailSlots(layout).Take(RailNodeSlotCount).ToArray();
+
+        /// <summary>The empty or new-system places follow the drawn Planet Group and Unassigned Rogue Planet nodes.</summary>
+        public IReadOnlyList<OrbitSlot> SystemPlaceSlots(ScreenLayout layout) => AllRailSlots(layout).Skip(RailNodeSlotCount).ToArray();
+
+        private int RailNodeSlotCount => Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0);
+        private IReadOnlyList<OrbitSlot> AllRailSlots(ScreenLayout layout) =>
+            RailOrbits.Place(RailNodeSlotCount + EmptySystemPlaces + (ShowsNewSystemPlace ? 1 : 0), layout);
 
         /// <summary>A Rogue Planet may be left unassigned and no Unassigned node exists yet, so an empty one is offered last on the rail.</summary>
         public bool HasEmptyUnassignedSlot => CanSelectUnassigned && !Rail.Any(n => n.IsUnassigned);
+
+        /// <summary>The empty places toward three Planet Groups. Unassigned Rogue Planets do not use a system place.</summary>
+        public int EmptySystemPlaces => View == null ? 0 : System.Math.Max(0, 3 - Rail.Count(n => !n.IsUnassigned));
+
+        /// <summary>After the first three Planet Groups, one place starts the next group.</summary>
+        public bool ShowsNewSystemPlace => View != null && Rail.Count(n => !n.IsUnassigned) >= 3;
 
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
@@ -234,6 +250,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public int? TurnTimeLeft { get; }
 
+        /// <summary>The full duration of the timed decision, so its countdown bar can show the fraction left.</summary>
+        public float? TurnTimeLimit { get; }
+
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
         /// already shows their outcome. The screen reports when it has played them all.
@@ -351,7 +370,8 @@ namespace StarCartel.Interaction
             IReadOnlyList<RailNode> rail = null,
             IReadOnlyList<PaymentScene> payments = null,
             int? openPaymentDemand = null,
-            PlayerId? discardPileTopOwner = null)
+            PlayerId? discardPileTopOwner = null,
+            float? turnTimeLimit = null)
         {
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
@@ -391,6 +411,7 @@ namespace StarCartel.Interaction
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             TurnTimeLeft = turnTimeLeft;
+            TurnTimeLimit = turnTimeLimit;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
@@ -415,6 +436,8 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class OpponentTable
     {
+        /// <summary>Whether this opponent holds Complete Systems of two different Star Systems.</summary>
+        public bool IsMatchPoint => CompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
         public PlayerId Player { get; }
 
         /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
@@ -427,7 +450,7 @@ namespace StarCartel.Interaction
         /// <summary>The Crystals in their Vault.</summary>
         public int VaultTotal { get; }
 
-        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Player Orb.</summary>
+        /// <summary>The cards of their Vault (a public zone), from the highest Cash Value, cards of equal value in the order they went in, for an opened Comm Pod.</summary>
         public IReadOnlyList<Card> VaultCards { get; }
 
         /// <summary>Their Complete Systems as they count towards winning: one per Star System.</summary>
@@ -439,7 +462,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether their turn comes after the active player's.</summary>
         public bool IsNext { get; }
 
-        /// <summary>Whether it is their turn, so their Player Orb pulses.</summary>
+        /// <summary>Whether it is their turn, so their Comm Pod pulses.</summary>
         public bool IsActive => PlaysLeft != null;
 
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,

@@ -119,7 +119,7 @@ namespace StarCartel.Tests
             var tag = renderer.DiscardPile.Find("Owner tag");
             Assert.IsNotNull(tag);
             Assert.AreEqual("ADA", tag.GetComponentInChildren<TMP_Text>().text);
-            Assert.AreEqual(ScreenRenderer.OrbColour(new PlayerId(0)), tag.GetComponent<Image>().color, "The tag wears Ada's seat colour.");
+            Assert.AreEqual(ScreenRenderer.CommPodColour(new PlayerId(0)), tag.GetComponent<Image>().color, "The tag wears Ada's seat colour.");
             var pileSize = session.Screen.View.DiscardPileSize;
             Assert.AreEqual(pileSize == 1 ? "1 card" : $"{pileSize} cards", TextIn(renderer.DiscardPile, "Discard count").text);
         }

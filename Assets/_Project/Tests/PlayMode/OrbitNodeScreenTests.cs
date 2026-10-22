@@ -6,6 +6,7 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -15,7 +16,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Orbit Rail node as the player sees it (a tilted orbit with its Planets on it, the Star System's name and a Tax
-    /// pill), and the orbit map it sits on: centred between the Player Orbs and the hand, six nodes (four in portrait) on
+    /// pill), and the orbit map it sits on: centred between the Comm Pods and the hand, six nodes (four in portrait) on
     /// the inner orbit and the rest smaller on the outer one, with its core pulsing unless Reduce Motion is on. Runs in both layouts.
     /// </summary>
     public class OrbitNodeScreenTests : PlayModeInputFixture
@@ -70,6 +71,70 @@ namespace StarCartel.Tests
         private static TMP_Text TextNamed(Transform root, string name) => root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
 
         private static Image ImageNamed(Transform root, string name) => root.GetComponentsInChildren<Image>().Single(i => i.name == name);
+
+        private static Scenario SystemPlaceScenario(int groups)
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            var ids = new[] { "planet.draco", "planet.lyra", "planet.orion", "dual.draco-andromeda", "planet.phoenix" };
+            for (var i = 0; i < ids.Length; i++) deck[i * 2] = definitions.First(d => d.Id == ids[i]);
+            var systems = new[] { StarSystemId.Draco, StarSystemId.Lyra, StarSystemId.Orion };
+            var viewer = new PlayerId(0);
+            var script = new System.Collections.Generic.List<System.Func<Game, Command>>();
+            for (var i = 0; i < groups; i++)
+            {
+                var group = i;
+                script.Add(g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == ids[group]).InstanceId, systems[group]));
+            }
+            script.Add(g => new EndTurn(viewer));
+            script.Add(g => new EndTurn(new PlayerId(1)));
+            return new Scenario("System places", "Empty and new-system places accept a Planet.", 2, deck, script);
+        }
+
+        private static Vector2 Centre(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+
+        [UnityTest]
+        public IEnumerator EmptyAndNewSystemPlaces_AcceptADroppedPlanet_InBothLayouts([Values(false, true)] bool portrait, [Values(0, 1, 3)] int groups)
+        {
+            yield return Open(SystemPlaceScenario(groups), 2, portrait);
+            var place = _renderer.RailMap.Find(groups < 3 ? $"System place {groups + 1}" : "New system place") as RectTransform;
+            Assert.IsNotNull(place, "The remaining SYSTEM places or the new-system + place are visible.");
+            var labels = _renderer.RailMap.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
+            for (var i = groups + 1; i <= 3; i++) CollectionAssert.Contains(labels, $"SYSTEM {i}");
+            if (groups >= 3) CollectionAssert.Contains(labels, "+");
+            var card = _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>()
+                .Single(c => c.name.StartsWith(groups == 0 ? "planet.draco#" : "dual.draco-andromeda#"));
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = 42, position = Centre((RectTransform)card.transform), dragging = true };
+            var drag = card.GetComponent<CardDrag>();
+            drag.OnBeginDrag(pointer);
+            if (groups > 0) Assert.AreSame(place, _renderer.DropAreaOf(DropZone.Table), "A Planet with an existing-group option starts a new group at the free place.");
+            pointer.position = Centre(place);
+            drag.OnDrag(pointer);
+            drag.OnEndDrag(pointer);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            Assert.AreEqual(groups + 1, _renderer.RailNodes.Count, "Dropping on the place starts a new Planet Group.");
+        }
+
+        [UnityTest]
+        public IEnumerator APlanetThatFitsNoGroup_LightsAndDropsOnTheWholeMap([Values(false, true)] bool portrait)
+        {
+            yield return Open(SystemPlaceScenario(1), 2, portrait);
+            var card = _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"));
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = 43, position = Centre((RectTransform)card.transform), dragging = true };
+            var drag = card.GetComponent<CardDrag>();
+            drag.OnBeginDrag(pointer);
+            Assert.AreSame(_renderer.RailMap, _renderer.DropAreaOf(DropZone.Table));
+            Assert.IsNotNull(_renderer.RailMap.Find("DropHighlight"), "The whole map lights up.");
+            pointer.position = Centre(_renderer.RailMap);
+            drag.OnDrag(pointer);
+            drag.OnEndDrag(pointer);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            Assert.IsTrue(_renderer.RailNodes.Any(n => n.name == "Node Phoenix"));
+        }
 
         [UnityTest]
         public IEnumerator ANode_DrawsAWiderThanTallOrbit_WithOneDotPerPlanetTheSystemNeedsOnTheEllipse([Values(false, true)] bool portrait)
@@ -204,16 +269,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheOrbitMap_IsCentredBetweenThePlayerOrbsAndTheHand_AndEveryNodeLiesInsideIt([Values(false, true)] bool portrait)
+        public IEnumerator TheOrbitMap_IsCentredBetweenTheCommPodsAndTheHand_AndEveryNodeLiesInsideIt([Values(false, true)] bool portrait)
         {
             yield return OpenSeven(portrait);
 
             var safe = Bounds(_layout.SafeArea);
             var map = Bounds(_renderer.RailMap);
             Assert.AreEqual(safe.center.x, map.center.x, 1f, "The map is horizontally centred.");
-            var orbsBottom = Bounds(_renderer.OrbOf(new PlayerId(1))).yMin;
+            var commPodsBottom = Bounds(_renderer.CommPodOf(new PlayerId(1))).yMin;
             var handTop = Bounds(_renderer.HandOf(new PlayerId(0))).yMax;
-            Assert.LessOrEqual(map.yMax, orbsBottom + 0.5f, "The map lies under the Player Orbs.");
+            Assert.LessOrEqual(map.yMax, commPodsBottom + 0.5f, "The map lies under the Comm Pods.");
             Assert.GreaterOrEqual(map.yMin, handTop - 0.5f, "The map lies above the hand.");
             foreach (var node in _renderer.RailNodes)
             {

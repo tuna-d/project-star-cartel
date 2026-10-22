@@ -104,7 +104,7 @@ namespace StarCartel.Presentation
         /// <summary>The tag over the top discard naming the player who put it there, in their seat colour.</summary>
         private void ShowOwnerTag(ScreenModel screen, PlayerId owner)
         {
-            var colour = OrbColour(owner);
+            var colour = CommPodColour(owner);
             var tag = PileLayer("Owner tag", discardPileArea, colour);
             tag.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             tag.rectTransform.anchorMax = new Vector2(0.5f, 1f);

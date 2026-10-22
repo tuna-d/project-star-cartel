@@ -12,6 +12,11 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite spaceSprite;
         [SerializeField] private Texture2D starsTexture;
         [SerializeField] private Sprite rimSprite;
+        [SerializeField] private Sprite ringedPlanetSprite;
+        [SerializeField] private Sprite ambientMoonSprite;
+        [SerializeField] private Sprite asteroidSprite;
+        [SerializeField] private Sprite satelliteSprite;
+        [SerializeField] private Sprite ambientGlowSprite;
 
         private CanvasGroup _stars;
         private Tween _twinkle;
@@ -22,6 +27,9 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             gameObject.AddComponent<TableSurface>().Build(spaceSprite, starsTexture);
+            var ambient = Ui.Stretch(Ui.Rect("Ambient sky", transform));
+            ambient.gameObject.AddComponent<HorizonAmbient>().Build(ringedPlanetSprite, ambientMoonSprite,
+                asteroidSprite, satelliteSprite, ambientGlowSprite);
             var rim = Ui.Panel("Planet rim", transform, Color.white, rimSprite);
             rim.type = Image.Type.Simple;
             rim.rectTransform.anchorMin = Vector2.zero;

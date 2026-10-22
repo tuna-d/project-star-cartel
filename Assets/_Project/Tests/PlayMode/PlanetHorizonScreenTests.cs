@@ -17,6 +17,148 @@ namespace StarCartel.Tests
     {
         [TearDown] public void Cleanup() => GameLaunch.Setup = null;
 
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator ThePassingSatellite_KeepsClearOfTheBannerPodsMapAndControls(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool longName, [Values(0f, 24f)] float safeInset)
+        {
+            var names = Enumerable.Range(0, 5).Select(GameSetup.DefaultName).ToArray();
+            if (longName) names[0] = new string('W', 16);
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 5).ToArray());
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(safeInset, safeInset, width - safeInset * 2f, height - safeInset * 2f));
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = new Vector2(width, height);
+            canvasRect.localScale = Vector3.one;
+            canvasRect.position = Vector3.zero;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            renderer.Render(HotSeatSession.Start(5, 7UL, playerNames: names, openHands: true).Screen, false);
+            yield return null;
+            renderer.ReduceMotion = false;
+            var satellite = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky/Satellite") as RectTransform;
+            var protectedAreas = renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                .Where(t => t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text)).Select(t => t.rectTransform)
+                .Concat(Enumerable.Range(1, 4).Select(i => renderer.CommPodOf(new PlayerId(i))))
+                .Concat(new[] { renderer.RailMap, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.DiscardPile, renderer.VaultOf(new PlayerId(0)) })
+                .Concat(renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled).Select(b => (RectTransform)b.transform)).ToArray();
+            var before = Time.timeScale;
+            try
+            {
+                // Advance the real scene's public animation through a whole pass without waiting minutes in real time.
+                Time.timeScale = 50f;
+                var leftmost = float.PositiveInfinity;
+                var rightmost = float.NegativeInfinity;
+                for (var elapsed = 0f; elapsed < 140f; elapsed += Time.deltaTime)
+                {
+                    var passing = Bounds(satellite);
+                    var canvasBounds = Bounds(canvasRect);
+                    Assert.GreaterOrEqual(passing.xMin, canvasBounds.xMin - 0.01f);
+                    Assert.LessOrEqual(passing.xMax, canvasBounds.xMax + 0.01f);
+                    Assert.GreaterOrEqual(passing.yMin, canvasBounds.yMin - 0.01f);
+                    Assert.LessOrEqual(passing.yMax, canvasBounds.yMax + 0.01f);
+                    leftmost = Mathf.Min(leftmost, passing.center.x);
+                    rightmost = Mathf.Max(rightmost, passing.center.x);
+                    foreach (var area in protectedAreas)
+                    {
+                        var clear = Bounds(area);
+                        clear.xMin -= 8f;
+                        clear.xMax += 8f;
+                        clear.yMin -= 8f;
+                        clear.yMax += 8f;
+                        if (passing.Overlaps(clear))
+                            Assert.Fail($"The passing satellite clears {area.name}, including its sprite size and drift. " +
+                                $"Satellite: {passing}. Protected: " +
+                                string.Join("; ", protectedAreas.Select(r => $"{r.name}: {Bounds(r)}")));
+                    }
+                    yield return null;
+                }
+                Assert.Greater(rightmost - leftmost, 1f, "The clearance check follows a moving satellite.");
+                Assert.AreEqual(62f / 38f, Bounds(satellite).width / Bounds(satellite).height, 0.001f, "Gutter fitting preserves the sprite aspect ratio.");
+                if (!portrait || !longName || safeInset > 0f)
+                    Assert.AreEqual(portrait ? 37.2f : 62f, Bounds(satellite).width, 0.01f, "The normal sprite size is retained when it fits.");
+                renderer.ReduceMotion = true;
+                yield return null;
+                var frozen = satellite.anchoredPosition;
+                var frozenSize = satellite.sizeDelta;
+                var frozenScale = satellite.localScale;
+                yield return null;
+                Assert.AreEqual(frozen, satellite.anchoredPosition);
+                Assert.AreEqual(frozenSize, satellite.sizeDelta);
+                Assert.AreEqual(frozenScale, satellite.localScale);
+            }
+            finally { Time.timeScale = before; }
+        }
+
+        [UnityTest]
+        public IEnumerator AmbientSky_IsVisibleInBothLayouts_AndStopsUnderReduceMotion([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            yield return null;
+            var sky = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky");
+            Assert.IsNotNull(sky, "The distant planet, moon, asteroids, comets and satellite fill the sky.");
+            var pictures = sky.GetComponentsInChildren<Image>();
+            foreach (var name in new[] { "Ringed planet", "Ambient moon", "Asteroid 1", "Comet 1", "Comet 2", "Satellite", "Satellite light", "Horizon glow" })
+                Assert.IsTrue(pictures.Any(image => image.name == name && image.isActiveAndEnabled && image.sprite != null), name);
+            Assert.IsTrue(pictures.All(image => !image.raycastTarget), "The sky leaves every control reachable.");
+
+            var parts = sky.GetComponentsInChildren<RectTransform>();
+            renderer.ReduceMotion = false;
+            var before = parts.Select(part => part.position).ToArray();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.IsTrue(parts.Where((part, i) => Vector3.Distance(before[i], part.position) > 0.05f).Any(),
+                "Ambient objects drift while motion is enabled.");
+
+            renderer.ReduceMotion = true;
+            yield return null;
+            var positions = parts.Select(part => part.position).ToArray();
+            var rotations = parts.Select(part => part.localRotation).ToArray();
+            var scales = parts.Select(part => part.localScale).ToArray();
+            var colours = pictures.Select(picture => picture.color).ToArray();
+            yield return new WaitForSecondsRealtime(0.3f);
+            for (var i = 0; i < parts.Length; i++)
+            {
+                Assert.AreEqual(positions[i], parts[i].position, parts[i].name);
+                Assert.AreEqual(rotations[i], parts[i].localRotation, parts[i].name);
+                Assert.AreEqual(scales[i], parts[i].localScale, parts[i].name);
+            }
+            CollectionAssert.AreEqual(colours, pictures.Select(picture => picture.color).ToArray(),
+                "The satellite light and all glows also stop changing.");
+        }
+
         [UnityTest]
         public IEnumerator DeckDiscardPileAndWarpRing_ReplaceThePilesAndEndTurn()
         {
@@ -36,21 +178,18 @@ namespace StarCartel.Tests
             Assert.IsFalse(renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<Image>().Any(i => i.name == "Background"));
             warp.onClick.Invoke();
             yield return null;
-            Assert.That(renderer.TurnText.GetComponent<TMP_Text>().text, Does.Contain("Grace"));
+            Assert.That(renderer.TurnText.GetComponent<TMP_Text>().text, Does.Contain("GRACE"));
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
             renderer.Render(HotSeatSession.Start(won, openHands: true).Screen, false);
             yield return null;
-            var stars = renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
-            Assert.AreEqual(3, stars.Length, "Complete Systems are visible star images rather than font-dependent glyphs.");
-            Assert.IsTrue(stars.All(star => star.sprite != null && star.enabled && star.gameObject.activeInHierarchy));
-            Assert.AreEqual(2, stars.Count(t => t.color == Tokens.Colors.Accent));
+            Assert.AreEqual("SYSTEMS 2 / 3", renderer.SystemsCount.text);
             var player = new PlayerId(0);
             var draco = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
             Assert.IsTrue(won.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
             renderer.Render(HotSeatSession.Start(won, openHands: true).Screen, false);
             yield return null;
-            Assert.AreEqual(3, stars.Count(t => t.color == Tokens.Colors.Accent));
+            Assert.AreEqual("SYSTEMS 3 / 3", renderer.SystemsCount.text);
 
         }
     }

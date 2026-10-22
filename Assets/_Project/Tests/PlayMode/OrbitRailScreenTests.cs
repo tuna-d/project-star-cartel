@@ -105,7 +105,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AnEmptyRail_ShowsTheFoundASystemHint_WhichGoesWithTheFirstPlanetGroup()
+        public IEnumerator AnEmptyRail_ShowsThreeSystemPlaces_AndTheFirstGroupUsesOne()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             SceneManager.LoadScene(GameLaunch.GameScene);
@@ -117,13 +117,16 @@ namespace StarCartel.Tests
             var renderer = Renderer();
 
             Assert.IsEmpty(renderer.RailNodes);
-            Assert.IsNotNull(renderer.RailHint);
-            StringAssert.Contains("Drop a Planet", renderer.RailHint.GetComponent<TMP_Text>().text);
+            Assert.IsNotNull(renderer.RailMap.Find("System place 1"));
+            Assert.IsNotNull(renderer.RailMap.Find("System place 2"));
+            Assert.IsNotNull(renderer.RailMap.Find("System place 3"));
 
             renderer.Render(HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true).Screen, false);
             yield return null;
 
-            Assert.IsNull(renderer.RailHint);
+            Assert.IsNull(renderer.RailMap.Find("System place 1"));
+            Assert.IsNotNull(renderer.RailMap.Find("System place 2"));
+            Assert.IsNotNull(renderer.RailMap.Find("System place 3"));
             Assert.IsNotEmpty(renderer.RailNodes);
         }
 
@@ -152,7 +155,13 @@ namespace StarCartel.Tests
 
             yield return Click(ScreenCentre(renderer.RailNodes[0]));
             Assert.IsNotNull(renderer.RailPopover);
-            var elsewhere = ScreenCentre(renderer.TurnText);
+            var background = (RectTransform)renderer.GetComponent<Canvas>().transform;
+            var elsewhere = RectTransformUtility.WorldToScreenPoint(null, background.TransformPoint(
+                new Vector2(background.rect.xMin + 8f, background.rect.yMin + 8f)));
+            Assert.IsFalse(RectTransformUtility.RectangleContainsScreenPoint(renderer.RailPopover, elsewhere),
+                $"The outside-click point {elsewhere} must be outside the popover.");
+            Assert.IsFalse(renderer.RailNodes.Any(node => RectTransformUtility.RectangleContainsScreenPoint(node, elsewhere)),
+                "The background point must also be outside every node.");
             yield return Click(elsewhere);
             Assert.IsNull(renderer.RailPopover, "Touching elsewhere closes it.");
         }

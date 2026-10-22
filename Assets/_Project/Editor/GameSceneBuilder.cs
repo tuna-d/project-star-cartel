@@ -44,6 +44,11 @@ namespace StarCartel.EditorTools
             horizon.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
             horizon.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
             horizon.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
+            horizon.FindProperty("ringedPlanetSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.RingedPlanet);
+            horizon.FindProperty("ambientMoonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AmbientMoon);
+            horizon.FindProperty("asteroidSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Asteroid);
+            horizon.FindProperty("satelliteSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Satellite);
+            horizon.FindProperty("ambientGlowSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
             horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
@@ -55,34 +60,38 @@ namespace StarCartel.EditorTools
 
             var middle = Ui.Rect("HUD", safe);
             // The status bar keeps the turn controls; the piles have their own row below it.
-            var pause = PauseButton(style, middle);
-            // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
-            // it. The prompt has the row below to itself.
+            var pause = PauseButton(style, safe);
+            // A centred banner keeps the active player, used plays and viewer progress together.
             var turn = style.Heading("Turn", middle, "", Tokens.Type.Lead);
-            turn.fontStyle = FontStyles.UpperCase;
+            turn.alignment = TextAlignmentOptions.Center;
             turn.enableAutoSizing = true;
             turn.fontSizeMin = Tokens.Type.Caption;
             turn.fontSizeMax = Tokens.Type.Lead;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            var plays = Ui.Rect("Plays", turn.rectTransform);
-            plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
-            plays.pivot = new Vector2(0f, 0.5f);
-            plays.anchoredPosition = new Vector2(12f, 0f);
+            var plays = Ui.Rect("Plays", middle);
             plays.sizeDelta = new Vector2(66f, 18f);
             var prompt = style.Body("Prompt", middle, "", Tokens.Type.Label);
+            prompt.alignment = TextAlignmentOptions.Right;
             prompt.enableAutoSizing = true;
             prompt.fontSizeMin = Tokens.Type.Caption;
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            var progress = Ui.Rect("Complete Systems", middle);
-            Ui.Place(progress, 72f, 96f, 156f, 34f);
-            for (var i = 0; i < 3; i++)
-            {
-                // The HUD stars share the Orbit Rail's Complete System star.
-                var star = Art("Star", progress, PlaceholderArt.NodeStar);
-                Ui.Place(star.rectTransform, i * 44f, 0f, 40f, 34f);
-            }
+            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Center);
+            var systems = Ui.Text("Systems count", middle, heading, Tokens.Type.Caption, Tokens.Colors.TextMuted,
+                TextAlignmentOptions.Left);
+            systems.rectTransform.sizeDelta = new Vector2(160f, 30f);
+            var timer = Ui.Rect("Turn timer", middle);
+            timer.anchorMin = timer.anchorMax = timer.pivot = new Vector2(0.5f, 1f);
+            timer.anchoredPosition = new Vector2(0f, -92f);
+            timer.sizeDelta = new Vector2(320f, 22f);
+            var timerTrack = Ui.Panel("Track", timer, Tokens.Colors.SurfaceRaised);
+            Ui.Place(timerTrack.rectTransform, 0f, 9f, 264f, 4f);
+            var timerBar = Ui.Panel("Bar", timerTrack.transform, Tokens.Colors.Accent);
+            Ui.Stretch(timerBar.rectTransform);
+            var timerSeconds = Ui.Text("Seconds", timer, bold, Tokens.Type.Caption, Tokens.Colors.Accent,
+                TextAlignmentOptions.Right);
+            Ui.Place(timerSeconds.rectTransform, 272f, 0f, 48f, 22f);
+            timer.gameObject.SetActive(false);
             var endTurn = EndTurnButton(style, safe);
 
             // The layout places the deck and the discard pile on the left above the rim, or in the row above the hand.
@@ -98,8 +107,8 @@ namespace StarCartel.EditorTools
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
-            // The Player Orbs open into drawers here, over the screen's middle and under the overlay.
-            var orbDrawers = Ui.Stretch(Ui.Rect("Orb drawers", safe));
+            // The Comm Pods open into drawers here, over the screen's middle and under the overlay.
+            var commPodDrawers = Ui.Stretch(Ui.Rect("Comm Pod drawers", safe));
             var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
@@ -127,17 +136,20 @@ namespace StarCartel.EditorTools
             r.FindProperty("planetRingSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRing);
             r.FindProperty("nodeStarSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.NodeStar);
             r.FindProperty("addOnMarkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AddOnMark);
-            r.FindProperty("playerOrbSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlayerOrb);
             r.FindProperty("cardBackEmblemSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBackEmblem);
             r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
-            r.FindProperty("orbsArea").objectReferenceValue = opponents;
-            r.FindProperty("orbDrawersArea").objectReferenceValue = orbDrawers;
+            r.FindProperty("commPodsArea").objectReferenceValue = opponents;
+            r.FindProperty("commPodDrawersArea").objectReferenceValue = commPodDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
+            r.FindProperty("systemsText").objectReferenceValue = systems;
+            r.FindProperty("turnTimerArea").objectReferenceValue = timer;
+            r.FindProperty("turnTimerBar").objectReferenceValue = timerBar;
+            r.FindProperty("turnTimerSeconds").objectReferenceValue = timerSeconds;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
             r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
             r.FindProperty("moveLogView").objectReferenceValue = moveLog;
@@ -218,20 +230,30 @@ namespace StarCartel.EditorTools
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
 
-            var bubble = Ui.Button("Signal bubble", area, bold, Tokens.Type.Caption, "LOG",
+            var bubble = Ui.Button("Move Log pill", area, bold, Tokens.Type.Caption, "LOG",
                 Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
             Ui.Stretch((RectTransform)bubble.transform);
-            var signal = Art("Signal", bubble.transform, PlaceholderArt.MoveLogSignal);
-            Ui.Place(signal.rectTransform, 12f, 2f, 40f, 40f);
-            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 0f, 40f, 64f, 22f);
+            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 34f, 0f, 44f, 42f);
+            for (var i = 0; i < 3; i++)
+            {
+                var dot = Ui.Panel("List dot", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(dot.rectTransform, 12f, 12f + i * 7f, 3f, 3f);
+                var line = Ui.Panel("List line", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(line.rectTransform, 19f, 12f + i * 7f, 10f, 3f);
+            }
             var background = style.Panel("Drawer", area, catchesClicks: true);
             var drawer = background.rectTransform;
             drawer.gameObject.AddComponent<CanvasGroup>();
             Ui.Place(drawer, 72f, 0f, 540f, 300f);
-            var toast = Ui.Text("Newest move", area, body, Tokens.Type.Caption, Tokens.Colors.Accent,
-                TextAlignmentOptions.Left, "");
-            toast.textWrappingMode = TextWrappingModes.Normal;
-            Ui.Place(toast.rectTransform, 72f, 0f, 540f, 64f);
+            var newest = Ui.Text("Newest move", bubble.transform, body, Tokens.Type.Caption, Tokens.Colors.Text,
+                TextAlignmentOptions.Left, "No moves yet");
+            Ui.Stretch(newest.rectTransform, 86f, 0f, 40f, 0f);
+            var unread = Ui.Text("Unread", bubble.transform, bold, Tokens.Type.Caption, Tokens.Colors.Accent,
+                TextAlignmentOptions.Center, "");
+            unread.rectTransform.anchorMin = unread.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            unread.rectTransform.pivot = new Vector2(1f, 0.5f);
+            unread.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
+            unread.rectTransform.sizeDelta = new Vector2(28f, 32f);
             var title = style.SectionLabel("Title", drawer, "MOVE LOG");
             TopStretch(title.rectTransform, padding, 8f, padding, 22f);
             var hint = Ui.Text("Hint", drawer, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
@@ -261,10 +283,11 @@ namespace StarCartel.EditorTools
             m.FindProperty("olderFont").objectReferenceValue = body;
             m.FindProperty("bubble").objectReferenceValue = bubble;
             m.FindProperty("drawer").objectReferenceValue = drawer;
-            m.FindProperty("toast").objectReferenceValue = toast;
+            m.FindProperty("newestEntry").objectReferenceValue = newest;
+            m.FindProperty("unread").objectReferenceValue = unread;
             m.ApplyModifiedPropertiesWithoutUndo();
             drawer.gameObject.SetActive(false);
-            toast.gameObject.SetActive(false);
+            unread.gameObject.SetActive(false);
             return view;
         }
 

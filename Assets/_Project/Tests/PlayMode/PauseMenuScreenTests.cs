@@ -101,7 +101,7 @@ namespace StarCartel.Tests
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAPlayerOrb()
+        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInACommPod()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);
@@ -116,7 +116,7 @@ namespace StarCartel.Tests
                     && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
             yield return ExplainPlanet((RectTransform)table.transform);
 
-            Object.FindFirstObjectByType<ScreenRenderer>().ToggleOrb(new PlayerId(1));
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleCommPod(new PlayerId(1));
             yield return null;
             var opponent = Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(pointer => pointer.isActiveAndEnabled && pointer.GetComponent<CardView>() == null
@@ -447,18 +447,19 @@ namespace StarCartel.Tests
             yield return FinishPlayback();
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
-            var turn = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
-                .Single(label => label.name == "Turn");
-            var pausedTime = turn.text;
-            StringAssert.Contains(":", pausedTime, "The Turn Timer is displayed.");
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var seconds = renderer.TurnTimerSeconds;
+            var pausedTime = seconds.text;
+            Assert.IsTrue(renderer.TurnTimerBar.isActiveAndEnabled, "The Turn Timer bar is displayed.");
+            StringAssert.EndsWith("s", pausedTime, "The Turn Timer seconds are displayed.");
 
             yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreEqual(pausedTime, turn.text, "Reading How to Play costs no time.");
+            Assert.AreEqual(pausedTime, seconds.text, "Reading How to Play costs no time.");
 
             yield return Click("X");
             yield return Click("RESUME");
             yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreNotEqual(pausedTime, turn.text, "The Turn Timer runs again after resuming.");
+            Assert.AreNotEqual(pausedTime, seconds.text, "The Turn Timer runs again after resuming.");
         }
 
         [UnityTest]

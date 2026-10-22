@@ -1198,7 +1198,8 @@ namespace StarCartel.Interaction
                 hidden ? null : RailNode.Of(view, viewer),
                 hidden ? null : _payments.ScenesOf(_eventsToPlay),
                 hidden ? (int?)null : _payments.OpenDemand,
-                hidden ? null : _discardOwners.TopOwner(view.DiscardPile));
+                hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
+                turnTimeLimit: _timed?.Limit);
 
             EndTurnIfNothingElseLeft();
         }
@@ -1587,6 +1588,9 @@ namespace StarCartel.Interaction
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
+            var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
+            if (freePlay && view.CountedCompleteSystems(Viewer).Count == CoreInfo.CompleteSystemsToWin - 1)
+                return Prompts.OneSystemFromVictory;
             return Prompts.For(view, _names);
         }
 

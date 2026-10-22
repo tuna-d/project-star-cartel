@@ -60,23 +60,23 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HiddenDraw_FliesAsLightIntoTheOrb_AndFlashesOnArrival()
+        public IEnumerator HiddenDraw_FliesAsLightIntoTheCommPod_AndFlashesOnArrival()
         {
             yield return Open();
             yield return Finish();
             Draw();
             Assert.IsNull(_flights.Find("Card back"), "Hidden draws never create a card back.");
             Assert.IsNotNull(_flights.Find("Hidden draw trail"));
-            var sphere = (RectTransform)_renderer.OrbOf(new PlayerId(1)).Find("Sphere");
+            var sphere = (RectTransform)_renderer.CommPodOf(new PlayerId(1)).Find("Avatar");
             var target = sphere.TransformPoint(sphere.rect.center);
             Transform flash = null;
             for (var time = 0f; flash == null && time < 1f; time += Time.unscaledDeltaTime)
             {
-                flash = _flights.Find("Orb arrival flash");
+                flash = _flights.Find("CommPod arrival flash");
                 if (flash == null) yield return null;
             }
             Assert.IsNotNull(flash);
-            Assert.Less(Vector3.Distance(target, flash.position), 1f, "The trail arrives on the Player Orb sphere.");
+            Assert.Less(Vector3.Distance(target, flash.position), 1f, "The trail arrives on the Comm Pod sphere.");
             yield return Finish();
             Assert.AreEqual(0, _flights.childCount);
         }
@@ -114,7 +114,7 @@ namespace StarCartel.Tests
             Assert.IsNull(_flights.Find("Card back"));
             for (var time = 0f; _playback.IsPlaying && time < 2f; time += Time.unscaledDeltaTime)
             {
-                Assert.IsNull(_flights.Find("Orb arrival flash"));
+                Assert.IsNull(_flights.Find("CommPod arrival flash"));
                 yield return null;
             }
             yield return null;

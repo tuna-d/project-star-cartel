@@ -39,10 +39,6 @@ namespace StarCartel.Presentation
         private const int GridSpokes = 12;
         private const int BeltAsteroids = 36;
         private const float BeltShare = 1.22f;
-        private const float FreeZoneWidth = 340f;
-        private const float FreeZoneHeight = 150f;
-        private const float FreeZoneWidthPortrait = 140f;
-        private const float FreeZoneHeightPortrait = 110f;
 
         /// <summary>The angles the inner orbit's slots sit at, in degrees counter-clockwise from the right: the first three make a triangle, so a young Table looks balanced.</summary>
         private static readonly float[] InnerAnglesLandscape = { 150f, 30f, 270f, 210f, 330f, 90f };
@@ -55,25 +51,23 @@ namespace StarCartel.Presentation
         private const float PopoverRow = 26f;
         private const float PopoverGap = Tokens.Space.S;
 
-        [Header("Orbit map and Player Orb art (placeholders in Art/Placeholders, see docs/art-list.md)")]
+        [Header("Orbit map and Comm Pod art (placeholders in Art/Placeholders, see docs/art-list.md)")]
         [SerializeField] private Sprite orbitRingSprite;
         [SerializeField] private Sprite planetDotSprite;
         [SerializeField] private Sprite planetRingSprite;
         [SerializeField] private Sprite nodeStarSprite;
         [SerializeField] private Sprite addOnMarkSprite;
-        [SerializeField] private Sprite playerOrbSprite;
 
         /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
         private (int System, int Zone)? _openNode;
 
         private readonly List<RectTransform> _railNodes = new List<RectTransform>();
-        private RectTransform _railHint;
         private RectTransform _railPopover;
         private RectTransform _railFree;
         private RectTransform _railMap;
         private RectTransform _railCore;
 
-        /// <summary>The style the orbit map nodes are drawn with; the small nodes under the Player Orbs use the same one.</summary>
+        /// <summary>The style the orbit map nodes are drawn with; the small nodes under the Comm Pods use the same one.</summary>
         public OrbitNodeStyle NodeStyle => new OrbitNodeStyle
         {
             Ring = orbitRingSprite, Dot = planetDotSprite, EmptyDot = planetRingSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
@@ -88,9 +82,6 @@ namespace StarCartel.Presentation
 
         /// <summary>The nodes of the orbit map as last drawn, in the order of <see cref="ScreenModel.Rail"/>.</summary>
         public IReadOnlyList<RectTransform> RailNodes => _railNodes;
-
-        /// <summary>The hint on an empty map, or null while it has nodes.</summary>
-        public RectTransform RailHint => _railHint;
 
         /// <summary>The open node's popover, or null while none is open.</summary>
         public RectTransform RailPopover => _railPopover;
@@ -139,7 +130,6 @@ namespace StarCartel.Presentation
                     foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
             Ui.Clear(tableArea);
             _railNodes.Clear();
-            _railHint = null;
             _railPopover = null;
             _railFree = null;
             _railMap = null;
@@ -158,18 +148,15 @@ namespace StarCartel.Presentation
             _railMap = map;
             var geometry = new MapGeometry(width, height, portrait);
             DrawMapBackdrop(map, geometry);
-            if (slots.Count == 0)
+            var places = screen.SystemPlaceSlots(layout);
+            for (var i = 0; i < places.Count; i++)
             {
-                _openNode = null;
-                ShowRailHint(map, geometry);
-                return;
+                var slot = places[i];
+                var number = 4 - screen.EmptySystemPlaces + i;
+                var place = ShowSystemPlace(map, geometry.CentreOf(slot), screen.ShowsNewSystemPlace ? (int?)null : number,
+                    slot.Orbit == Orbit.Inner ? geometry.InnerScale : 0.65f);
+                if (i == 0) _railFree = place;
             }
-
-            // The free part of the map, where a new Planet Group starts when a card is dragged onto it: the middle, inside the inner orbit.
-            _railFree = Ui.Rect("Free part", tableArea);
-            var freeWidth = portrait ? FreeZoneWidthPortrait : FreeZoneWidth;
-            var freeHeight = portrait ? FreeZoneHeightPortrait : FreeZoneHeight;
-            Ui.Place(_railFree, (width - freeWidth) / 2f, (height - freeHeight) / 2f, freeWidth, freeHeight);
 
             var open = (RailNode)null;
             RectTransform openRect = null;
@@ -213,7 +200,8 @@ namespace StarCartel.Presentation
                     throw new InvalidOperationException($"The inner orbit holds {capacity} nodes but has fewer angles.");
                 InnerX = width * (portrait ? InnerRadiusXPortrait : InnerRadiusXLandscape);
                 InnerY = height * (portrait ? InnerRadiusYPortrait : InnerRadiusYLandscape);
-                OuterX = width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare);
+                OuterX = Mathf.Min(width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare),
+                    Mathf.Max(0f, width / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).x / 2f - OuterEdgeMargin));
                 OuterY = Mathf.Max(InnerY + 1f, height / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).y / 2f - OuterEdgeMargin);
                 InnerScale = portrait ? InnerNodeScalePortrait : InnerNodeScaleLandscape;
             }
@@ -298,12 +286,47 @@ namespace StarCartel.Presentation
             rect.anchoredPosition = new Vector2(offset.x, -offset.y);
         }
 
-        private void ShowRailHint(RectTransform map, MapGeometry g)
+        private RectTransform ShowSystemPlace(RectTransform map, Vector2 centre, int? number, float scale)
         {
-            var hint = Ui.Text("Hint", map, bodyFont, Tokens.Type.Body, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
-                "Drop a Planet here to found a system");
-            MapPlace(hint.rectTransform, new Vector2(0f, CoreSize * 1.2f), g.Width, 40f);
-            _railHint = hint.rectTransform;
+            var root = Ui.Rect(number.HasValue ? $"System place {number}" : "New system place", map);
+            MapPlace(root, centre, 120f, 142f);
+            root.localScale = Vector3.one * scale;
+            var ring = Ui.Rect("Dashed circle", root);
+            MapPlace(ring, new Vector2(0f, -12f), 92f, 92f);
+            var colour = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f);
+            for (var dash = 0; dash < 24; dash++)
+            {
+                var angle = dash * Mathf.PI * 2f / 24f;
+                var part = Ui.Panel("Dash", ring, colour);
+                MapPlace(part.rectTransform, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 46f, 7f, 2f);
+                part.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f - angle * Mathf.Rad2Deg);
+            }
+            ring.gameObject.AddComponent<OrbitPlaceMotion>();
+            if (number.HasValue)
+            {
+                for (var edge = 0; edge < 10; edge++)
+                {
+                    Vector2 Point(int index)
+                    {
+                        var angle = (index * 36f - 90f) * Mathf.Deg2Rad;
+                        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (index % 2 == 0 ? 20f : 9f);
+                    }
+                    var from = Point(edge);
+                    var to = Point(edge + 1);
+                    var line = Ui.Panel("Star outline", root, colour);
+                    MapPlace(line.rectTransform, (from + to) / 2f + new Vector2(0f, -12f), Vector2.Distance(from, to), 2f);
+                    line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg);
+                }
+                var label = Ui.Text("System place label", root, headingFont, Tokens.Type.Caption, Tokens.Colors.TextMuted,
+                    TextAlignmentOptions.Center, $"SYSTEM {number}");
+                Ui.Place(label.rectTransform, 0f, 112f, 120f, 30f);
+            }
+            else
+            {
+                var plus = Ui.Text("New system label", root, headingFont, Tokens.Type.Heading, Tokens.Colors.Accent, TextAlignmentOptions.Center, "+");
+                MapPlace(plus.rectTransform, new Vector2(0f, -12f), 64f, 64f);
+            }
+            return root;
         }
 
         /// <summary>

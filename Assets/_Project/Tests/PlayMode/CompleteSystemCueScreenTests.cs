@@ -43,10 +43,7 @@ namespace StarCartel.Tests
             _effects = new GameEffects(_renderer);
         }
 
-        private static Image[] HudStars(ScreenRenderer renderer) =>
-            renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>();
-
-        private static int LitStars(ScreenRenderer renderer) => HudStars(renderer).Count(s => s.color == Tokens.Colors.Accent);
+        private static int SystemsCount(ScreenRenderer renderer) => int.Parse(renderer.SystemsCount.text.Split(' ')[1]);
 
         private static string TaxOf(RectTransform node) => node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text;
 
@@ -75,7 +72,7 @@ namespace StarCartel.Tests
             yield return Open();
             var node = _renderer.RailNodes[0];
             var drawn = TaxOf(node);
-            var lit = LitStars(_renderer);
+            var lit = SystemsCount(_renderer);
             Assert.Greater(lit, 0, "Test setup: the scenario already counts Complete Systems.");
 
             var cues = CompletionOfLyra();
@@ -83,14 +80,14 @@ namespace StarCartel.Tests
             _effects.Play(cues);
             yield return null;
 
-            Assert.AreEqual(lit - 1, LitStars(_renderer), "The newest star is dark while the star flies.");
+            Assert.AreEqual(lit - 1, SystemsCount(_renderer), "The count is held back while the star flies.");
             Assert.AreEqual(Crystals.Format(1), TaxOf(node), "The pill still shows the old Tax.");
             Assert.IsNotNull(_effects.Layer.Find("Rings"), "The rings expand from the group.");
 
-            for (var waited = 0f; waited < 4f && LitStars(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
 
-            Assert.AreEqual(lit, LitStars(_renderer), "The star lit the counter.");
+            Assert.AreEqual(lit, SystemsCount(_renderer), "The arriving star updates the banner count.");
             Assert.AreEqual(Crystals.Format(LyraTaxNow), TaxOf(node), "The pill shows the Tax after, as the cue says.");
             Assert.AreEqual(drawn, TaxOf(node));
         }
@@ -100,7 +97,7 @@ namespace StarCartel.Tests
         {
             yield return Open();
             _renderer.ReduceMotion = true;
-            var lit = LitStars(_renderer);
+            var lit = SystemsCount(_renderer);
             var cues = CompletionOfLyra().Skip(1).ToArray();
 
             _effects.Begin(cues);
@@ -109,8 +106,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(_effects.Layer.Find("Star"));
             Assert.IsNull(_effects.Layer.Find("Rings"));
 
-            for (var waited = 0f; waited < 4f && LitStars(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.AreEqual(lit, LitStars(_renderer));
+            for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual(lit, SystemsCount(_renderer));
         }
 
         private static readonly PlayerId Opponent = new PlayerId(2);
@@ -129,9 +126,9 @@ namespace StarCartel.Tests
             return game;
         }
 
-        private static string SystemsOf(RectTransform orb) => orb.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
+        private static string SystemsOf(RectTransform commPod) => commPod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
 
-        private static Image LitGlowOf(RectTransform orb) => orb.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
+        private static Image LitGlowOf(RectTransform commPod) => commPod.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
 
         private static FeedbackCue[] CompletionOfPhoenixByTheOpponent() => new[]
         {
@@ -139,47 +136,47 @@ namespace StarCartel.Tests
         };
 
         [UnityTest]
-        public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheOrb()
+        public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheCommPod()
         {
             yield return Open();
             yield return Show(TablesInPlay());
-            var orb = _renderer.OrbOf(Opponent);
-            Assert.AreEqual("1/3", SystemsOf(orb), "Test setup: the opponent counts a Complete System.");
-            Assert.IsFalse(LitGlowOf(orb).enabled, "The orb is not lit at rest.");
+            var commPod = _renderer.CommPodOf(Opponent);
+            Assert.AreEqual("1/3", SystemsOf(commPod), "Test setup: the opponent counts a Complete System.");
+            Assert.IsFalse(LitGlowOf(commPod).enabled, "The commPod is not lit at rest.");
 
             var cues = CompletionOfPhoenixByTheOpponent();
             _effects.Begin(cues);
             _effects.Play(cues);
             yield return null;
 
-            Assert.AreEqual("0/3", SystemsOf(orb), "The count is held back while the star flies.");
-            Assert.IsFalse(LitGlowOf(orb).enabled);
+            Assert.AreEqual("0/3", SystemsOf(commPod), "The count is held back while the star flies.");
+            Assert.IsFalse(LitGlowOf(commPod).enabled);
             Assert.IsNotNull(_effects.Layer.Find("Star"));
 
-            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
 
-            Assert.AreEqual("1/3", SystemsOf(orb), "The star landed and the count shows.");
-            var glow = LitGlowOf(orb);
-            Assert.IsTrue(glow.enabled, "The orb is lit.");
+            Assert.AreEqual("1/3", SystemsOf(commPod), "The star landed and the count shows.");
+            var glow = LitGlowOf(commPod);
+            Assert.IsTrue(glow.enabled, "The commPod is lit.");
             Assert.Greater(glow.color.a, 0.1f);
         }
 
         [UnityTest]
-        public IEnumerator AnOpponentsCompletion_WithReduceMotion_StillLightsTheOrb_ButDoesNotPunchIt()
+        public IEnumerator AnOpponentsCompletion_WithReduceMotion_StillLightsTheCommPod_ButDoesNotPunchIt()
         {
             yield return Open();
             yield return Show(TablesInPlay());
             _renderer.ReduceMotion = true;
-            var orb = _renderer.OrbOf(Opponent);
+            var commPod = _renderer.CommPodOf(Opponent);
 
             var cues = CompletionOfPhoenixByTheOpponent();
             _effects.Begin(cues);
             _effects.Play(cues);
-            for (var waited = 0f; waited < 4f && SystemsOf(orb) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
 
-            Assert.IsTrue(LitGlowOf(orb).enabled, "The light is not motion, so Reduce Motion keeps it.");
-            Assert.AreEqual(Vector3.one, orb.Find("Sphere").localScale, "The sphere is not punched.");
+            Assert.IsTrue(LitGlowOf(commPod).enabled, "The light is not motion, so Reduce Motion keeps it.");
+            Assert.AreEqual(Vector3.one, commPod.Find("Avatar").localScale, "The sphere is not punched.");
         }
 
         [UnityTest]
@@ -190,7 +187,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(game.Execute(new EndTurn(Viewer)).Accepted);
             yield return Show(game);
 
-            var orbit = _renderer.OrbOf(Viewer).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
+            var orbit = _renderer.CommPodOf(Viewer).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
             Assert.AreSame(orbit, _renderer.PlanetGroupOf(Viewer, null, 0));
         }
 

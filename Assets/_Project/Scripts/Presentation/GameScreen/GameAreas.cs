@@ -21,9 +21,9 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
-        /// <summary>The portrait stack, top to bottom: the Player Orbs, the band for the Orbit Rail, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
-        private const float PortraitOrbsTop = 160f;
-        private const float PortraitOrbsHeight = 210f;
+        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
+        private const float PortraitCommPodsTop = 16f;
+        private const float PortraitCommPodsHeight = 210f;
 
         /// <summary>The row above the hand: where the cards of the deck and the discard pile start from the bottom, and their size.</summary>
         private const float PortraitPileBottom = 400f;
@@ -35,7 +35,7 @@ namespace StarCartel.Presentation
         /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
 
-        /// <summary>The air between the Rail's band and the Player Orbs above it and the row below it.</summary>
+        /// <summary>The air between the Rail's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
 
         /// <summary>The deck and the discard pile in landscape: on the left above the rim, their captions under them.</summary>
@@ -54,44 +54,55 @@ namespace StarCartel.Presentation
         {
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
-            Top(opponents, 16f, portrait ? PortraitOrbsTop : 16f, 16f, PortraitOrbsHeight);
-            Top(middle, 16f, portrait ? 8f : 240f, 16f, 140f);
-            Ui.Place(pause, 0f, 12f, 48f, 48f);
-            Ui.Place(turn, 64f, 12f, portrait ? 400f : 620f, 40f);
-            Top(prompt, 64f, 54f, 12f, 30f);
-            Top(rejection, 64f, 84f, 12f, 26f);
-            var progress = middle.Find("Complete Systems") as RectTransform;
-            if (progress != null) Ui.Place(progress, 64f, 112f, 156f, 28f);
+            Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
+            Top(middle, 16f, portrait ? 234f : 240f, 16f, 140f);
+            Ui.Place(pause, 16f, portrait ? 350f : 252f, 48f, 48f);
+            BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
+            BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 160f, 56f, 30f);
+            Top(rejection, 64f, 108f, 64f, 26f);
 
             if (portrait)
             {
-                // The band between the bottom of the Player Orbs and the top of the row; the rail centres itself in it.
+                // The band between the bottom of the Comm Pods and the top of the row; the rail centres itself in it.
                 var rowTop = PortraitPileBottom + PortraitPileHeight;
                 table.anchorMin = Vector2.zero;
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
-                table.offsetMax = new Vector2(-16f, -(PortraitOrbsTop + PortraitOrbsHeight + PortraitBandGap));
+                table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
                 var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(112f, 104f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 16f, 64f, 64f);
+                TopRight(moveLog, 16f, 350f, 360f, 42f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
             }
             else
             {
-                // The orbit map: from under the Player Orbs to above the hand, between the piles on the left and the Vault on the right.
-                Top(table, 320f, 240f, 320f, 510f);
+                // The orbit map: from under the Comm Pods to above the hand, between the piles on the left and the Vault on the right.
+                Top(table, 380f, 240f, 380f, 510f);
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                Ui.Place(moveLog, 32f, 400f, 64f, 64f);
+                TopRight(moveLog, 16f, 360f, 360f, 42f);
                 BottomStretch(hand, 24f, 6f, 220f, 316f);
             }
+        }
+
+        /// <summary>Two pieces of a banner line, centred together in their parent.</summary>
+        public static void BannerRow(RectTransform left, RectTransform right, float leftWidth, float rightWidth, float top, float height)
+        {
+            const float gap = 12f;
+            var start = -(leftWidth + gap + rightWidth) / 2f;
+            left.anchorMin = left.anchorMax = right.anchorMin = right.anchorMax = new Vector2(0.5f, 1f);
+            left.pivot = right.pivot = new Vector2(0f, 1f);
+            left.anchoredPosition = new Vector2(start, -top);
+            left.sizeDelta = new Vector2(leftWidth, height);
+            right.anchoredPosition = new Vector2(start + leftWidth + gap, -top + (height - right.sizeDelta.y) / 2f);
+            right.sizeDelta = new Vector2(rightWidth, right.sizeDelta.y);
         }
 
         private static void Top(RectTransform rect, float left, float top, float right, float height)

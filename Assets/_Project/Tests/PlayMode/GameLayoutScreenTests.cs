@@ -115,8 +115,8 @@ namespace StarCartel.Tests
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
-            renderer.ToggleOrb(player);
-            var opponentCard = renderer.OrbDrawerOf(player).GetComponentsInChildren<CardPointer>()
+            renderer.ToggleCommPod(player);
+            var opponentCard = renderer.CommPodDrawerOf(player).GetComponentsInChildren<CardPointer>()
                 .Single(p => p.name == dual.ToString());
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(opponentCard.GetComponent<Image>().color));
         }

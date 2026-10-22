@@ -134,14 +134,23 @@ namespace StarCartel.Tests
         {
             var group = _renderer.PlanetGroupOf(owner, system, 0);
             Assert.IsNotNull(group);
-            var held = group.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Held");
-            Assert.IsNotNull(held, $"{owner} shows its {system} group.");
-            Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", held.text);
+            if (owner == _renderer.Viewer)
+            {
+                var held = group.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Held");
+                Assert.IsNotNull(held, $"{owner} shows its {system} group.");
+                Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", held.text);
+            }
+            else
+            {
+                var dots = group.GetComponentsInChildren<Image>();
+                Assert.AreEqual(count, dots.Count(i => i.name == "Planet"), "The Comm Pod shows each held Planet.");
+                Assert.AreEqual(StarSystems.Get(system).Size - count, dots.Count(i => i.name == "Empty"), "The Comm Pod shows each missing Planet.");
+            }
         }
 
         private int Counter(PlayerId owner) => owner == _renderer.Viewer
-            ? _renderer.TurnText.parent.Find("Complete Systems").GetComponentsInChildren<Image>().Count(i => i.color == Tokens.Colors.Accent)
-            : int.Parse(_renderer.OrbOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
+            ? int.Parse(_renderer.SystemsCount.text.Split(' ')[1])
+            : int.Parse(_renderer.CommPodOf(owner).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text.Split('/')[0]);
 
         [UnityTest]
         public IEnumerator PlanetsMeetCircleAndFlyOn_BreakingTheCompleteSystem_ForEveryViewerAndMotionSetting()

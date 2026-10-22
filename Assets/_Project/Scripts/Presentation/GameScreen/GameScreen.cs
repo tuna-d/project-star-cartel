@@ -430,7 +430,7 @@ namespace StarCartel.Presentation
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
             _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
-            screenRenderer.OneOrbAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
+            screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             // A payment panel left open between payers goes when no payer is awaited any more, or the game is hidden or over.
