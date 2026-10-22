@@ -26,7 +26,7 @@ namespace StarCartel.Tests
 
         [UnityTest]
         public IEnumerator ThePassingSatellite_KeepsClearOfTheBannerPodsMapAndControls(
-            [Values(false, true)] bool portrait, [Values(false, true)] bool longName)
+            [Values(false, true)] bool portrait, [Values(false, true)] bool longName, [Values(0f, 24f)] float safeInset)
         {
             var names = Enumerable.Range(0, 5).Select(GameSetup.DefaultName).ToArray();
             if (longName) names[0] = new string('W', 16);
@@ -45,7 +45,7 @@ namespace StarCartel.Tests
             var width = portrait ? 720 : 1920;
             var height = portrait ? 1280 : 1080;
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
-                new Vector2Int(width, height), new Rect(24f, 24f, width - 48f, height - 48f));
+                new Vector2Int(width, height), new Rect(safeInset, safeInset, width - safeInset * 2f, height - safeInset * 2f));
             var canvasRect = (RectTransform)canvas.transform;
             canvasRect.sizeDelta = new Vector2(width, height);
             canvasRect.localScale = Vector3.one;
@@ -71,6 +71,11 @@ namespace StarCartel.Tests
                 for (var elapsed = 0f; elapsed < 140f; elapsed += Time.deltaTime)
                 {
                     var passing = Bounds(satellite);
+                    var canvasBounds = Bounds(canvasRect);
+                    Assert.GreaterOrEqual(passing.xMin, canvasBounds.xMin - 0.01f);
+                    Assert.LessOrEqual(passing.xMax, canvasBounds.xMax + 0.01f);
+                    Assert.GreaterOrEqual(passing.yMin, canvasBounds.yMin - 0.01f);
+                    Assert.LessOrEqual(passing.yMax, canvasBounds.yMax + 0.01f);
                     leftmost = Mathf.Min(leftmost, passing.center.x);
                     rightmost = Mathf.Max(rightmost, passing.center.x);
                     foreach (var area in protectedAreas)
@@ -88,6 +93,18 @@ namespace StarCartel.Tests
                     yield return null;
                 }
                 Assert.Greater(rightmost - leftmost, 1f, "The clearance check follows a moving satellite.");
+                Assert.AreEqual(62f / 38f, Bounds(satellite).width / Bounds(satellite).height, 0.001f, "Gutter fitting preserves the sprite aspect ratio.");
+                if (!portrait || !longName || safeInset > 0f)
+                    Assert.AreEqual(portrait ? 37.2f : 62f, Bounds(satellite).width, 0.01f, "The normal sprite size is retained when it fits.");
+                renderer.ReduceMotion = true;
+                yield return null;
+                var frozen = satellite.anchoredPosition;
+                var frozenSize = satellite.sizeDelta;
+                var frozenScale = satellite.localScale;
+                yield return null;
+                Assert.AreEqual(frozen, satellite.anchoredPosition);
+                Assert.AreEqual(frozenSize, satellite.sizeDelta);
+                Assert.AreEqual(frozenScale, satellite.localScale);
             }
             finally { Time.timeScale = before; }
         }
