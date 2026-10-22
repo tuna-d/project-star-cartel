@@ -129,6 +129,20 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheCompletingCardGlow_StandsStillUnderReduceMotion([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            _renderer.ReduceMotion = true;
+            var screen = WinningScreen();
+            _renderer.Render(screen, false);
+            yield return null;
+            var glow = _renderer.FindCard(screen.WinningHint.CompletingCardIds.Single()).transform.Find("Winning glow");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.AreEqual(1f, glow.GetComponent<CanvasGroup>().alpha);
+            Assert.AreEqual(Vector3.one, glow.localScale);
+        }
+
+        [UnityTest]
         public IEnumerator WithoutAWinningGroup_NothingIsHinted([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);

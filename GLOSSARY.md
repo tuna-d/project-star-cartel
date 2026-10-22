@@ -132,6 +132,10 @@ _Avoid_: Pass Go
 The state of a player who holds Complete Systems of two different Star Systems, so one more wins the game.
 _Avoid_: Game point, one away
 
+**Winning Hint**:
+What the screen shows a viewer at Match Point who can win now: a Planet Group one Planet short of a Star System they do not yet hold is marked "1 Planet to win", and the hand cards the rules let complete it are raised and glow. It never shows when no hand card can complete such a group, and during Handoff.
+_Avoid_: Win hint, lethal marker
+
 **Deck Exhaustion**:
 The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
 _Avoid_: Stalemate, deck-out, running out

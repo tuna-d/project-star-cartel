@@ -994,23 +994,31 @@ namespace StarCartel.Presentation
                     });
                     if (keeps) drag.Resume();
                 }
+                // A card still held keeps the glow it has, and gains or loses it as the hint comes and goes.
+                var glow = card.transform.Find(WinningGlowName);
+                if (winning && glow == null) MarkWinningCard(card);
+                else if (!winning && glow != null) Destroy(glow.gameObject);
                 if (keeps) continue;
-                if (winning) MarkWinningCard(card);
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
         }
 
+        private const string WinningGlowName = "Winning glow";
+
+        /// <summary>The glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
+        private const float WinGlowAlpha = 0.45f, WinGlowLowAlpha = 0.35f, WinGlowReach = 8f;
+
         /// <summary>
         /// The winning hint on a hand card: it glows in the accent colour, pulsing unless Reduce Motion is on.
         /// </summary>
         private void MarkWinningCard(CardView card)
         {
-            var glow = Ui.Panel("Winning glow", card.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f), roundedSprite);
-            Ui.Stretch(glow.rectTransform, -8f, -8f, -8f, -8f);
+            var glow = Ui.Panel(WinningGlowName, card.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, WinGlowAlpha), roundedSprite);
+            Ui.Stretch(glow.rectTransform, -WinGlowReach, -WinGlowReach, -WinGlowReach, -WinGlowReach);
             glow.rectTransform.SetAsFirstSibling();
-            glow.gameObject.AddComponent<HintPulse>().Configure(0.35f, 0f, PulseDuration);
+            glow.gameObject.AddComponent<HintPulse>().Configure(WinGlowLowAlpha);
         }
 
         /// <summary>

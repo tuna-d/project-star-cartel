@@ -138,6 +138,9 @@ namespace StarCartel.Presentation
         /// <summary>How far round the ellipse the dots sit, as a share of its radii, so they lie on the line and do not cross it.</summary>
         private const float DotRadiusShare = 0.9f;
 
+        /// <summary>The name of the ring that stands for a missing Planet, and of the shape that does when there is no ring sprite.</summary>
+        public const string EmptyDotName = "Empty";
+
         /// <summary>The size of a node, in canvas units.</summary>
         public static Vector2 SizeOf(OrbitNodeSize size) => OrbitNodeMetrics.Of(size).Size;
 
@@ -148,13 +151,19 @@ namespace StarCartel.Presentation
         public static Vector2 DotCentre(OrbitNodeSize size, int dots, int index)
         {
             var m = OrbitNodeMetrics.Of(size);
-            var a = m.OrbitWidth / 2f * DotRadiusShare;
-            var b = m.OrbitHeight / 2f * DotRadiusShare;
-            var angle = (180f - index * 360f / Mathf.Max(1, dots)) * Mathf.Deg2Rad;
-            var local = new Vector2(a * Mathf.Cos(angle), b * Mathf.Sin(angle));
+            var local = DotOffset(m, dots, index);
             var tilt = Tilt * Mathf.Deg2Rad;
             var turned = new Vector2(local.x * Mathf.Cos(tilt) - local.y * Mathf.Sin(tilt), local.x * Mathf.Sin(tilt) + local.y * Mathf.Cos(tilt));
             return new Vector2(m.Size.x / 2f + turned.x, m.OrbitHeight / 2f - turned.y);
+        }
+
+        /// <summary>Where dot <paramref name="index"/> of <paramref name="dots"/> lies from the ellipse's centre, y upwards, before the tilt; the first dot is at the left.</summary>
+        private static Vector2 DotOffset(OrbitNodeMetrics m, int dots, int index)
+        {
+            var a = m.OrbitWidth / 2f * DotRadiusShare;
+            var b = m.OrbitHeight / 2f * DotRadiusShare;
+            var angle = (180f - index * 360f / Mathf.Max(1, dots)) * Mathf.Deg2Rad;
+            return new Vector2(a * Mathf.Cos(angle), b * Mathf.Sin(angle));
         }
 
         /// <summary>The first ring that stands for a missing Planet in a node built by <see cref="Build"/>, or null when it holds every Planet.</summary>
@@ -163,7 +172,7 @@ namespace StarCartel.Presentation
             var area = node.Find("Orbit area");
             if (area == null) return null;
             foreach (Transform child in area)
-                if (child.name == "Empty") return (RectTransform)child;
+                if (child.name == EmptyDotName) return (RectTransform)child;
             return null;
         }
 
@@ -212,27 +221,25 @@ namespace StarCartel.Presentation
         /// <summary>The dots on the ellipse, starting at the left so the first Planet reads first: filled for a Planet held, a ring for one missing.</summary>
         private static void BuildDots(RectTransform area, OrbitNodeStyle style, OrbitNodeData data, OrbitNodeMetrics m)
         {
-            var a = m.OrbitWidth / 2f * DotRadiusShare;
-            var b = m.OrbitHeight / 2f * DotRadiusShare;
             for (var d = 0; d < data.Size; d++)
             {
-                var angle = (180f - d * 360f / data.Size) * Mathf.Deg2Rad;
+                var at = DotOffset(m, data.Size, d);
                 Image dot;
                 if (d < data.Planets)
                 {
                     dot = Art("Planet", area, style.Dot ?? style.Rounded, data.Colour);
                     Soften(dot.gameObject, data.Colour, m.DotGlowDistance);
                 }
-                else if (style.EmptyDot != null) dot = Art("Empty", area, style.EmptyDot, CardPalette.WithAlpha(data.Colour, 0.85f));
+                else if (style.EmptyDot != null) dot = Art(EmptyDotName, area, style.EmptyDot, CardPalette.WithAlpha(data.Colour, 0.85f));
                 else
                 {
                     // Without a ring sprite a missing Planet is a filled shape with a hole punched in the colour of the sky.
-                    dot = Art("Empty", area, style.Dot ?? style.Rounded, CardPalette.WithAlpha(data.Colour, 0.85f));
+                    dot = Art(EmptyDotName, area, style.Dot ?? style.Rounded, CardPalette.WithAlpha(data.Colour, 0.85f));
                     var hole = Art("Hole", dot.transform, style.Dot ?? style.Rounded, Tokens.Colors.Background);
                     Ui.Stretch(hole.rectTransform, m.RingInset, m.RingInset, m.RingInset, m.RingInset);
                 }
                 if (dot.sprite == style.Rounded && dot.sprite != null) dot.type = Image.Type.Sliced;
-                Ui.Place(dot.rectTransform, m.OrbitWidth / 2f + a * Mathf.Cos(angle) - m.Dot / 2f, m.OrbitHeight / 2f - b * Mathf.Sin(angle) - m.Dot / 2f, m.Dot, m.Dot);
+                Ui.Place(dot.rectTransform, m.OrbitWidth / 2f + at.x - m.Dot / 2f, m.OrbitHeight / 2f - at.y - m.Dot / 2f, m.Dot, m.Dot);
             }
         }
 
