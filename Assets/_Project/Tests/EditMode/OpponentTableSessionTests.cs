@@ -36,6 +36,7 @@ namespace StarCartel.Tests
             var viewer = HotSeatSession.Start(game, openHands: true).Screen;
             var opponent = HotSeatSession.Start(game, openHands: true, seats: new[] { AI, Human }).Screen;
             Assert.AreEqual(expected, viewer.ViewerAtMatchPoint);
+            Assert.AreEqual(expected, viewer.Prompt == Prompts.OneSystemFromVictory);
             Assert.AreEqual(expected, opponent.Opponents.Single(o => o.Player == P0).IsMatchPoint);
         }
 

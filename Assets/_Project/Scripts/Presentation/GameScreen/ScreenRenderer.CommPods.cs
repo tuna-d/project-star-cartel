@@ -24,6 +24,8 @@ namespace StarCartel.Presentation
         private const float CommPodGap = 16f;
         private const float AvatarSize = 64f;
         private const float NextWidth = 52f;
+        private const float MatchPointWidth = 104f;
+        private const float TagNameGap = 6f;
 
         private const float DrawerMinWidth = 460f;
         private const float DrawerHeaderHeight = 38f;
@@ -190,7 +192,7 @@ namespace StarCartel.Presentation
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
-            var tagWidth = table.IsMatchPoint ? 110f : table.IsNext ? 58f : 0f;
+            var tagWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
             Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - 84f - tagWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
@@ -224,12 +226,12 @@ namespace StarCartel.Presentation
         private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait)
         {
             if (!table.IsNext && !table.IsMatchPoint) return;
-            var widthOfTag = table.IsMatchPoint ? 104f : NextWidth;
+            var tagWidth = table.IsMatchPoint ? MatchPointWidth : NextWidth;
             var tag = Ui.Panel(table.IsMatchPoint ? "Match Point" : "Next", parent,
                 table.IsMatchPoint ? CardPalette.Attack : Tokens.Colors.Accent, roundedSprite);
             var pillWidth = Mathf.Min(width - 8f, 252f);
-            Ui.Place(tag.rectTransform, portrait ? (width - widthOfTag) / 2f : (width + pillWidth) / 2f - widthOfTag - 6f,
-                portrait ? 194f : 10f, widthOfTag, 16f);
+            Ui.Place(tag.rectTransform, portrait ? (width - tagWidth) / 2f : (width + pillWidth) / 2f - tagWidth - 6f,
+                portrait ? 194f : 10f, tagWidth, 16f);
             var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             Ui.Stretch(text.rectTransform);
