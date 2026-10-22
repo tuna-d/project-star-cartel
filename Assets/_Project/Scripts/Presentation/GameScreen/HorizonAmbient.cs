@@ -12,12 +12,14 @@ namespace StarCartel.Presentation
         private readonly RectTransform[] _comets = new RectTransform[2];
         private Image _light;
         private ScreenRenderer _renderer;
+        private DeviceLayout _layout;
         private float _elapsed;
         private bool _portrait;
 
         public void Build(Sprite planet, Sprite moon, Sprite asteroid, Sprite satellite, Sprite glow)
         {
             _renderer = GetComponentInParent<ScreenRenderer>();
+            _layout = _renderer != null ? _renderer.GetComponent<DeviceLayout>() : null;
             _planet = Picture("Ringed planet", planet, new Color(0.62f, 0.45f, 0.95f, 0.7f));
             _moon = Picture("Ambient moon", moon, new Color(0.7f, 0.8f, 1f, 0.8f));
             for (var i = 0; i < _asteroids.Length; i++)
@@ -72,7 +74,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < _asteroids.Length; i++)
                 Place(_asteroids[i], i == 1 ? 0.81f : 0.14f + i * 0.05f, 0.47f - i * 0.035f,
                     (18f + i * 4f) * scale, (16f + i * 4f) * scale);
-            Place(_satellite, 0.2f, _portrait ? 0.8f : 0.76f, 62f * scale, 38f * scale);
+            Place(_satellite, 0f, 0f, 62f * scale, 38f * scale);
             Place(_horizon, 0.5f, _portrait ? 0.24f : 0.33f, rect.width * 1.2f, rect.height * 0.14f);
             DrawMotion();
         }
@@ -98,9 +100,16 @@ namespace StarCartel.Presentation
                 _comets[i].anchorMin = _comets[i].anchorMax = new Vector2(0.08f + phase * 0.78f, 0.61f + phase * 0.09f);
                 _comets[i].anchoredPosition = Vector2.zero;
             }
-            // This lane lies between the Comm Pods and banner; its light uses the same clock as its flight.
-            _satellite.anchoredPosition = new Vector2(((RectTransform)transform).rect.width * 0.6f *
-                Mathf.PingPong(_elapsed / 65f, 1f), Mathf.Sin(_elapsed * 0.08f) * 4f);
+            // A short pass in the left sky gutter clears the banner and controls. The pods end 226 units below
+            // the safe area's top; leave 12 more after accounting for the satellite's half-height and four-unit drift.
+            var rect = (RectTransform)transform;
+            var safe = _layout != null ? _layout.SafeArea : null;
+            var topLeft = safe != null
+                ? (Vector2)rect.InverseTransformPoint(safe.TransformPoint(new Vector2(safe.rect.xMin, safe.rect.yMax)))
+                : new Vector2(rect.rect.xMin, rect.rect.yMax);
+            _satellite.anchoredPosition = topLeft - rect.rect.min + new Vector2(
+                (_portrait ? 36f : 114f) + Mathf.PingPong(_elapsed / 8f, 1f) * 16f - 8f,
+                -226f - 12f - _satellite.rect.height / 2f - 4f + Mathf.Sin(_elapsed * 0.08f) * 4f);
             var colour = Tokens.Colors.Accent;
             colour.a = 0.25f + 0.75f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(_elapsed * 3f), 3f);
             _light.color = colour;

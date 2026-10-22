@@ -493,13 +493,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A pip per play, filled for each play already used.</summary>
-        private void Pips(Transform parent, int left, float x, float y, float size, float gap)
+        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < left ? "Used" : "Left", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
+                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
                 dot.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                if (p >= left) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
+                if (p >= used) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
             }
         }
