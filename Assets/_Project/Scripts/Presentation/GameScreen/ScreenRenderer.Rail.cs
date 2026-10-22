@@ -200,7 +200,8 @@ namespace StarCartel.Presentation
                     throw new InvalidOperationException($"The inner orbit holds {capacity} nodes but has fewer angles.");
                 InnerX = width * (portrait ? InnerRadiusXPortrait : InnerRadiusXLandscape);
                 InnerY = height * (portrait ? InnerRadiusYPortrait : InnerRadiusYLandscape);
-                OuterX = width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare);
+                OuterX = Mathf.Min(width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare),
+                    Mathf.Max(0f, width / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).x / 2f - OuterEdgeMargin));
                 OuterY = Mathf.Max(InnerY + 1f, height / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).y / 2f - OuterEdgeMargin);
                 InnerScale = portrait ? InnerNodeScalePortrait : InnerNodeScaleLandscape;
             }

@@ -134,9 +134,18 @@ namespace StarCartel.Tests
         {
             var group = _renderer.PlanetGroupOf(owner, system, 0);
             Assert.IsNotNull(group);
-            var held = group.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Held");
-            Assert.IsNotNull(held, $"{owner} shows its {system} group.");
-            Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", held.text);
+            if (owner == _renderer.Viewer)
+            {
+                var held = group.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Held");
+                Assert.IsNotNull(held, $"{owner} shows its {system} group.");
+                Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", held.text);
+            }
+            else
+            {
+                var dots = group.GetComponentsInChildren<Image>();
+                Assert.AreEqual(count, dots.Count(i => i.name == "Planet"), "The Comm Pod shows each held Planet.");
+                Assert.AreEqual(StarSystems.Get(system).Size - count, dots.Count(i => i.name == "Empty"), "The Comm Pod shows each missing Planet.");
+            }
         }
 
         private int Counter(PlayerId owner) => owner == _renderer.Viewer

@@ -81,7 +81,7 @@ namespace StarCartel.Presentation
             else
             {
                 // The orbit map: from under the Comm Pods to above the hand, between the piles on the left and the Vault on the right.
-                Top(table, 320f, 240f, 320f, 510f);
+                Top(table, 380f, 240f, 380f, 510f);
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);

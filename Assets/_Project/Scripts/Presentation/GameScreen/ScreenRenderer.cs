@@ -1057,8 +1057,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area (while a held card fits a Planet Group, only the free
-        /// part in the middle of the orbit map; the whole map when no Planet Group fits), a Planet Group or the Unassigned Rogue Planets their
+        /// the viewer's Vault area, the Table the first empty or new-system place (the whole map while a held Planet
+        /// fits no Planet Group), a Planet Group or the Unassigned Rogue Planets their
         /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>
