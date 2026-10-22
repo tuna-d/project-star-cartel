@@ -116,6 +116,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
         private LegalMoves _moves;
+        private WinningHint _winningHint = WinningHint.None;
 
         // The play in progress: a card is selected, then its menu is open, a Star System or a player is being chosen or
         // the play waits to be confirmed.
@@ -1135,6 +1136,7 @@ namespace StarCartel.Interaction
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : _game.LegalMoves();
+            _winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
             var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
 
@@ -1199,7 +1201,8 @@ namespace StarCartel.Interaction
                 hidden ? null : _payments.ScenesOf(_eventsToPlay),
                 hidden ? (int?)null : _payments.OpenDemand,
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
-                turnTimeLimit: _timed?.Limit);
+                turnTimeLimit: _timed?.Limit,
+                winningHint: _winningHint);
 
             EndTurnIfNothingElseLeft();
         }
@@ -1590,7 +1593,7 @@ namespace StarCartel.Interaction
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
             var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
             if (freePlay && view.CountedCompleteSystems(Viewer).Count == CoreInfo.CompleteSystemsToWin - 1)
-                return Prompts.OneSystemFromVictory;
+                return _winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
             return Prompts.For(view, _names);
         }
 

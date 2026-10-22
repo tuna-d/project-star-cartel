@@ -70,14 +70,14 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ViewerAtMatchPoint_SeesOneSystemFromVictoryInTheBanner([Values(false, true)] bool portrait)
+        public IEnumerator ViewerAtMatchPoint_WithAWinningGroup_SeesOnePlanetFromVictoryInTheBanner([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
             _renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
             Assert.IsTrue(_renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
-                .Any(t => t.text == "One system from victory"));
+                .Any(t => t.text == "One Planet from victory"));
             var ordinary = HotSeatSession.Start(Game.Create(2, 7UL), openHands: true).Screen;
             _renderer.Render(ordinary, false);
             yield return null;

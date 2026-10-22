@@ -141,6 +141,32 @@ namespace StarCartel.Presentation
         /// <summary>The size of a node, in canvas units.</summary>
         public static Vector2 SizeOf(OrbitNodeSize size) => OrbitNodeMetrics.Of(size).Size;
 
+        /// <summary>
+        /// Where the centre of dot <paramref name="index"/> of a node of <paramref name="dots"/> dots lies, from the node's
+        /// top left with y downwards, in the node's own units (before its scale).
+        /// </summary>
+        public static Vector2 DotCentre(OrbitNodeSize size, int dots, int index)
+        {
+            var m = OrbitNodeMetrics.Of(size);
+            var a = m.OrbitWidth / 2f * DotRadiusShare;
+            var b = m.OrbitHeight / 2f * DotRadiusShare;
+            var angle = (180f - index * 360f / Mathf.Max(1, dots)) * Mathf.Deg2Rad;
+            var local = new Vector2(a * Mathf.Cos(angle), b * Mathf.Sin(angle));
+            var tilt = Tilt * Mathf.Deg2Rad;
+            var turned = new Vector2(local.x * Mathf.Cos(tilt) - local.y * Mathf.Sin(tilt), local.x * Mathf.Sin(tilt) + local.y * Mathf.Cos(tilt));
+            return new Vector2(m.Size.x / 2f + turned.x, m.OrbitHeight / 2f - turned.y);
+        }
+
+        /// <summary>The first ring that stands for a missing Planet in a node built by <see cref="Build"/>, or null when it holds every Planet.</summary>
+        public static RectTransform FirstMissingRing(RectTransform node)
+        {
+            var area = node.Find("Orbit area");
+            if (area == null) return null;
+            foreach (Transform child in area)
+                if (child.name == "Empty") return (RectTransform)child;
+            return null;
+        }
+
         /// <summary>The Tax pill's text of a node built by <see cref="Build"/>, or null when it has none.</summary>
         public static TMP_Text TaxLabel(RectTransform node)
         {

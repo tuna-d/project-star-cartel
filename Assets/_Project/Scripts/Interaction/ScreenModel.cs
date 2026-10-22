@@ -45,6 +45,12 @@ namespace StarCartel.Interaction
         /// <summary>The viewer holds Complete Systems of two different Star Systems; hidden during Handoff.</summary>
         public bool ViewerAtMatchPoint => ViewerCompleteSystems == CoreInfo.CompleteSystemsToWin - 1;
 
+        /// <summary>
+        /// For a viewer at Match Point who may play now: the Planet Groups one more Planet wins, and the hand cards that
+        /// complete them (see <see cref="Interaction.WinningHint"/>); empty otherwise, and during Handoff.
+        /// </summary>
+        public WinningHint WinningHint { get; }
+
         /// <summary>Every player's name, in seat order.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
@@ -371,8 +377,10 @@ namespace StarCartel.Interaction
             IReadOnlyList<PaymentScene> payments = null,
             int? openPaymentDemand = null,
             PlayerId? discardPileTopOwner = null,
-            float? turnTimeLimit = null)
+            float? turnTimeLimit = null,
+            WinningHint winningHint = null)
         {
+            WinningHint = winningHint ?? WinningHint.None;
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             OpenPaymentDemand = openPaymentDemand;

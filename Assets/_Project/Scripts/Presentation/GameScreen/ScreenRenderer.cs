@@ -923,7 +923,8 @@ namespace StarCartel.Presentation
                 // Reserve the rotated corners and hover growth at both ends, even for a full deck.
                 var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
                 var angle = -FanTiltDegrees * offset;
-                var y = -FanDip + FanCurve * offset * offset - (selected || chosen ? Raised : 0f);
+                var winning = screen.WinningHint.CompletingCardIds.Contains(id);
+                var y = -FanDip + FanCurve * offset * offset - (selected || chosen || winning ? Raised : 0f);
                 var keeps = held != null && id == _heldId;
                 CardView card;
                 if (keeps)
@@ -994,10 +995,22 @@ namespace StarCartel.Presentation
                     if (keeps) drag.Resume();
                 }
                 if (keeps) continue;
+                if (winning) MarkWinningCard(card);
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        /// <summary>
+        /// The winning hint on a hand card: it glows in the accent colour, pulsing unless Reduce Motion is on.
+        /// </summary>
+        private void MarkWinningCard(CardView card)
+        {
+            var glow = Ui.Panel("Winning glow", card.transform, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f), roundedSprite);
+            Ui.Stretch(glow.rectTransform, -8f, -8f, -8f, -8f);
+            glow.rectTransform.SetAsFirstSibling();
+            glow.gameObject.AddComponent<HintPulse>().Configure(0.35f, 0f, PulseDuration);
         }
 
         /// <summary>
