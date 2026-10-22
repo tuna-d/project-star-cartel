@@ -110,20 +110,10 @@ namespace StarCartel.Presentation
 
         private void ShowPaymentAssets(ScreenModel screen, RectTransform panel, string name, IReadOnlyList<Card> cards, float top, float width)
         {
-            var viewport = Ui.Panel(name, panel, Color.clear);
-            Ui.Place(viewport.rectTransform, 24f, top, width - 48f, 132f);
-            viewport.raycastTarget = true;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            var content = Ui.Rect("Cards", viewport.transform);
             var cardWidth = CardWidth * PaymentCardScale;
             var contentWidth = Mathf.Max(width - 48f, cards.Count * (cardWidth + 12f));
-            Ui.Place(content, 0f, 0f, contentWidth, 132f);
-            scroll.viewport = viewport.rectTransform;
-            scroll.content = content;
-            scroll.horizontal = contentWidth > width - 48f;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
+            var content = HorizontalScroll(panel, name, 24f, top, width - 48f, 132f, contentWidth);
+            content.name = "Cards";
             for (var i = 0; i < cards.Count; i++)
             {
                 var placement = default(CardPlacement);

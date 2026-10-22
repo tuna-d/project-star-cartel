@@ -131,7 +131,14 @@ namespace StarCartel.Tests
             var group = _renderer.PlanetGroupOf(owner, StarSystemId.Orion, 0);
             Assert.IsNotNull(group);
             var labels = group.GetComponentsInChildren<TMP_Text>();
-            Assert.AreEqual($"{count}/4", labels.Single(t => t.name == "Held").text);
+            if (owner == _renderer.Viewer)
+                Assert.AreEqual($"{count}/4", labels.Single(t => t.name == "Held").text);
+            else
+            {
+                var dots = group.GetComponentsInChildren<Image>();
+                Assert.AreEqual(count, dots.Count(i => i.name == "Planet"), "The Comm Pod shows each held Planet.");
+                Assert.AreEqual(4 - count, dots.Count(i => i.name == "Empty"), "The Comm Pod shows each missing Planet.");
+            }
             Assert.AreEqual(Crystals.Format(tax), labels.Single(t => t.name == "Tax" || (t.name == "Amount" && t.transform.parent.name == "Tax")).text);
         }
 
@@ -221,7 +228,8 @@ namespace StarCartel.Tests
             // The completion star lands and the Tax pill changes after playback ended: effects never hold the game back.
             for (var time = 0f; time < 2f; time += Time.unscaledDeltaTime) yield return null;
             AssertGroup(new PlayerId(0), 4, 4);
-            Assert.IsFalse(_renderer.CommPodOf(new PlayerId(1)).GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Held"));
+            Assert.IsFalse(_renderer.CommPodOf(new PlayerId(1)).GetComponentsInChildren<RectTransform>().Any(t => t.name == "Orion"),
+                "The Orion mini card disappears after its last Planet is taken.");
         }
 
         [UnityTest]

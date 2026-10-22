@@ -259,6 +259,7 @@ namespace StarCartel.Presentation
 
         private void ShowCommPodSystems(OpponentTable table, Transform parent, float width, bool portrait)
         {
+            var rogueOnly = table.Groups.Count == 0 && table.UnassignedRoguePlanets.Count > 0;
             if (!portrait)
             {
                 var label = Ui.Text("Systems label", parent, headingFont, 12f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SYSTEMS");
@@ -268,15 +269,15 @@ namespace StarCartel.Presentation
             {
                 var none = Ui.Text("No systems", parent, bodyFont, portrait ? 11f : 16f, Tokens.Colors.TextMuted,
                     TextAlignmentOptions.Center, "No systems yet");
-                Ui.Place(none.rectTransform, 0f, 136f, width, 24f);
+                Ui.Place(none.rectTransform, 0f, rogueOnly ? 132f : 136f, width, rogueOnly ? 20f : 24f);
             }
             var count = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
             if (count == 0) return;
             var cardWidth = portrait ? 32f : 58f;
-            var cardHeight = portrait ? 52f : 76f;
+            var cardHeight = portrait ? (rogueOnly ? 32f : 52f) : (rogueOnly ? 48f : 76f);
             const float gap = 8f;
             var contentWidth = count * (cardWidth + gap) - gap + 8f;
-            var content = HorizontalScroll(parent, "Systems row", 0f, 132f, width, cardHeight + 8f, contentWidth);
+            var content = HorizontalScroll(parent, "Systems row", 0f, rogueOnly ? 154f : 132f, width, cardHeight + 8f, contentWidth);
             var start = (content.rect.width - (contentWidth - 8f)) / 2f;
             var groups = table.Groups.Select(t => t.Group).ToList();
             for (var i = 0; i < table.Groups.Count; i++)

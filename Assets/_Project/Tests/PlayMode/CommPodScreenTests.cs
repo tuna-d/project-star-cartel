@@ -91,6 +91,48 @@ namespace StarCartel.Tests
 
         private static string[] Texts(Component root) => root.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
 
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator ARogueOnlyOpponent_KeepsTheEmptySystemsLabelSeparateFromTheRogueCount(
+            [Values(false, true)] bool portrait, [Values(1, 2)] int rogueCount)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            yield return Show(Game.Create(5, 7UL));
+            var normalHeight = Bounds(_renderer.CommPodOf(P1)).height;
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[1] = deck[6] = definitions.First(d => d.Id == "rogue.planet");
+            var game = Game.Create(5, deck, new Pcg32(7UL));
+            Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
+            for (var i = 0; i < rogueCount; i++)
+            {
+                var rogue = game.ViewFor(P1).Hand.First(c => c.Definition.Kind == CardKind.RoguePlanet);
+                Assert.IsTrue(game.Execute(new PlacePlanet(P1, rogue.InstanceId, null)).Accepted);
+            }
+            Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+            yield return Show(game);
+
+            var pod = _renderer.CommPodOf(P1);
+            var empty = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "No systems");
+            var rogues = pod.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Unassigned");
+            StringAssert.Contains($"{rogueCount} Rogue", rogues.GetComponentInChildren<TMP_Text>().text);
+            Assert.IsFalse(Bounds(empty.rectTransform).Overlaps(Bounds(rogues)), "No systems yet and the Rogue panel have separate readable space.");
+            Assert.AreEqual(normalHeight, Bounds(pod).height, 0.1f, "A Rogue-only pod keeps the normal row height.");
+            var within = Bounds(pod);
+            var rogueBounds = Bounds(rogues);
+            Assert.GreaterOrEqual(rogueBounds.yMin, within.yMin - 0.1f);
+            Assert.LessOrEqual(rogueBounds.yMax, within.yMax + 0.1f);
+            foreach (var other in new[] { P0, new PlayerId(3), new PlayerId(4) })
+                Assert.IsFalse(within.Overlaps(Bounds(_renderer.CommPodOf(other))), "The opponent pods keep their own space.");
+        }
+
         [UnityTest]
         public IEnumerator LandscapeHandBacks_CountCards_AndCollapseThoseBeyondSeven()
         {

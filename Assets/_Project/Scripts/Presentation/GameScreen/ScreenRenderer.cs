@@ -493,13 +493,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A pip per play, filled for each play already used.</summary>
-        private void Pips(Transform parent, int left, float x, float y, float size, float gap)
+        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < left ? "Used" : "Left", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
+                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
                 dot.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                if (p >= left) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
+                if (p >= used) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
             }
         }
@@ -1057,8 +1057,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the viewer's Table area (while a held card fits a Planet Group, only the free
-        /// part in the middle of the orbit map; the whole map when no Planet Group fits), a Planet Group or the Unassigned Rogue Planets their
+        /// the viewer's Vault area, the Table the first empty or new-system place (the whole map while a held Planet
+        /// fits no Planet Group), a Planet Group or the Unassigned Rogue Planets their
         /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>

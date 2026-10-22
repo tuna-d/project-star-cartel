@@ -17,6 +17,75 @@ namespace StarCartel.Tests
     {
         [TearDown] public void Cleanup() => GameLaunch.Setup = null;
 
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator ThePassingSatellite_KeepsClearOfTheBannerPodsMapAndControls([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Setup = new GameSetup(5, seed: 7UL, openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 5).ToArray());
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(24f, 24f, width - 48f, height - 48f));
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = new Vector2(width, height);
+            canvasRect.localScale = Vector3.one;
+            canvasRect.position = Vector3.zero;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            renderer.Render(HotSeatSession.Start(5, 7UL, openHands: true).Screen, false);
+            yield return null;
+            renderer.ReduceMotion = false;
+            var satellite = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky/Satellite") as RectTransform;
+            var protectedAreas = renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                .Where(t => t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text)).Select(t => t.rectTransform)
+                .Concat(Enumerable.Range(1, 4).Select(i => renderer.CommPodOf(new PlayerId(i))))
+                .Concat(new[] { renderer.RailMap, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.DiscardPile, renderer.VaultOf(new PlayerId(0)) })
+                .Concat(renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled).Select(b => (RectTransform)b.transform)).ToArray();
+            var before = Time.timeScale;
+            try
+            {
+                // Advance the real scene's public animation through a whole pass without waiting minutes in real time.
+                Time.timeScale = 50f;
+                var leftmost = float.PositiveInfinity;
+                var rightmost = float.NegativeInfinity;
+                for (var elapsed = 0f; elapsed < 140f; elapsed += Time.deltaTime)
+                {
+                    var passing = Bounds(satellite);
+                    leftmost = Mathf.Min(leftmost, passing.center.x);
+                    rightmost = Mathf.Max(rightmost, passing.center.x);
+                    foreach (var area in protectedAreas)
+                    {
+                        var clear = Bounds(area);
+                        clear.xMin -= 8f;
+                        clear.xMax += 8f;
+                        clear.yMin -= 8f;
+                        clear.yMax += 8f;
+                        Assert.IsFalse(passing.Overlaps(clear), $"The passing satellite clears {area.name}, including its sprite size and drift.");
+                    }
+                    yield return null;
+                }
+                Assert.Greater(rightmost - leftmost, 1f, "The clearance check follows a moving satellite.");
+            }
+            finally { Time.timeScale = before; }
+        }
+
         [UnityTest]
         public IEnumerator AmbientSky_IsVisibleInBothLayouts_AndStopsUnderReduceMotion([Values(false, true)] bool portrait)
         {
