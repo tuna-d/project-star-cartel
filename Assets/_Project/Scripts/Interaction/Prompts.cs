@@ -7,6 +7,9 @@ namespace StarCartel.Interaction
     /// <summary>The English text the screen shows to say what the player a decision waits on is asked to do.</summary>
     public static class Prompts
     {
+        /// <summary>The banner line for a viewer at Match Point who is free to play, in place of the plays-left line.</summary>
+        public const string OneSystemFromVictory = "One system from victory";
+
         public static string For(PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];

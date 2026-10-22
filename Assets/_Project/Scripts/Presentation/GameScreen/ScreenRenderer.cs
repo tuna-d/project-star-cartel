@@ -460,7 +460,7 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            promptText.text = screen.ViewerAtMatchPoint ? "One system from victory" : screen.Prompt;
+            promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
                 promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
