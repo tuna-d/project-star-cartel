@@ -25,9 +25,12 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ThePassingSatellite_KeepsClearOfTheBannerPodsMapAndControls([Values(false, true)] bool portrait)
+        public IEnumerator ThePassingSatellite_KeepsClearOfTheBannerPodsMapAndControls(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool longName)
         {
-            GameLaunch.Setup = new GameSetup(5, seed: 7UL, openHands: true,
+            var names = Enumerable.Range(0, 5).Select(GameSetup.DefaultName).ToArray();
+            if (longName) names[0] = new string('W', 16);
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, 5).ToArray());
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
@@ -49,7 +52,7 @@ namespace StarCartel.Tests
             canvasRect.position = Vector3.zero;
             yield return null;
             Canvas.ForceUpdateCanvases();
-            renderer.Render(HotSeatSession.Start(5, 7UL, openHands: true).Screen, false);
+            renderer.Render(HotSeatSession.Start(5, 7UL, playerNames: names, openHands: true).Screen, false);
             yield return null;
             renderer.ReduceMotion = false;
             var satellite = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky/Satellite") as RectTransform;
@@ -77,7 +80,10 @@ namespace StarCartel.Tests
                         clear.xMax += 8f;
                         clear.yMin -= 8f;
                         clear.yMax += 8f;
-                        Assert.IsFalse(passing.Overlaps(clear), $"The passing satellite clears {area.name}, including its sprite size and drift.");
+                        if (passing.Overlaps(clear))
+                            Assert.Fail($"The passing satellite clears {area.name}, including its sprite size and drift. " +
+                                $"Satellite: {passing}. Protected: " +
+                                string.Join("; ", protectedAreas.Select(r => $"{r.name}: {Bounds(r)}")));
                     }
                     yield return null;
                 }
