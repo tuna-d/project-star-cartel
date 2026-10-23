@@ -285,7 +285,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its column on the Holo Floor, or over
-        /// its small orbit under the commPod of an opponent. Null when the group is not on screen.
+        /// its group in an opponent's Comm Pod. Null when the group is not on screen.
         /// </summary>
         public GameObject MarkChargedGroup(PaymentScene scene)
         {

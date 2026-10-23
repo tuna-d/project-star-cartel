@@ -131,10 +131,7 @@ namespace StarCartel.AI
             return scarce * ScarceCashWeight + plain + surplus * SurplusCashWeight;
         }
 
-        private static int AddOnTax(Card addOn) =>
-            addOn.Definition.ActionType == ActionType.SpaceStation ? CoreInfo.SpaceStationTax : CoreInfo.OrbitalColonyTax;
-
-        private static double AddOnStrength(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * AddOnTax(addOn);
+        private static double AddOnStrength(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * CoreInfo.AddOnTaxOf(addOn.Definition);
 
         /// <summary>
         /// How much a card counts kept in the viewer's hand, for what it can do later: Raise Shields and System Invasion
