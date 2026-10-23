@@ -5,6 +5,9 @@ using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
+    /// <summary>Whose Table cards the pending choice asks the viewer to pick.</summary>
+    public enum CardChoiceSide { Neither, Own, Opponent }
+
     /// <summary>The decision panel the screen shows over the table, if any.</summary>
     public enum DecisionPanel
     {
@@ -35,6 +38,9 @@ namespace StarCartel.Interaction
     {
         /// <summary>The player at the screen, whose Player View is shown; while the Handoff Screen is shown, the player it waits for.</summary>
         public PlayerId Viewer { get; }
+
+        /// <summary>Whose cards the unfinished choice needs; Neither once every target is picked.</summary>
+        public CardChoiceSide ChoiceSide { get; }
 
         /// <summary>The <see cref="Viewer"/>'s Player View; null while the Handoff Screen hides the game.</summary>
         public PlayerView View { get; }
@@ -378,8 +384,10 @@ namespace StarCartel.Interaction
             int? openPaymentDemand = null,
             PlayerId? discardPileTopOwner = null,
             float? turnTimeLimit = null,
-            WinningHint winningHint = null)
+            WinningHint winningHint = null,
+            CardChoiceSide choiceSide = CardChoiceSide.Neither)
         {
+            ChoiceSide = choiceSide;
             WinningHint = winningHint ?? WinningHint.None;
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;

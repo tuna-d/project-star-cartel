@@ -114,7 +114,12 @@ namespace StarCartel.Tests
             _renderer.CloseCommPodDrawersOutside(RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
             Assert.IsTrue(_renderer.IsCommPodOpen(P2));
             // Outside the canvas is empty screen space, with no card, control or drawer under the pointer.
-            _renderer.CloseCommPodDrawersOutside(new Vector2(-100f, -100f));
+            Set(_mouse.position, new Vector2(-100f, -100f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
             Assert.IsFalse(_renderer.IsCommPodOpen(P1));
             Assert.IsFalse(_renderer.IsCommPodOpen(P2));
         }
@@ -137,6 +142,39 @@ namespace StarCartel.Tests
                 Assert.IsFalse(_renderer.IsCommPodOpen(P2));
                 Assert.AreEqual(i == 0, _renderer.IsCommPodOpen(P1));
             }
+        }
+
+        [UnityTest]
+        public IEnumerator PlanetSwapFoldsDrawersForOwnChoice_AndRestoresThemAfterward([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            _renderer.OneCommPodAtATime = portrait;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            _renderer.ToggleCommPod(P1);
+            if (!portrait) _renderer.ToggleCommPod(P2);
+            var swap = session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap");
+            session.SelectCard(swap.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f);
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1));
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+            session.ClickCard(session.Screen.View.Tables[P0].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.AreEqual(!portrait, _renderer.IsCommPodOpen(P2));
         }
 
         [UnityTest]
@@ -526,6 +564,7 @@ namespace StarCartel.Tests
             yield return null;
 
             var holder = session.Screen.Opponents.Single(o => o.Groups.SelectMany(g => g.Group.Cards).Any(c => session.Screen.HighlightedCards.Contains(c.InstanceId)));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
             Assert.IsTrue(_renderer.IsCommPodOpen(holder.Player));
             Assert.IsNotNull(_renderer.CommPodDrawerOf(holder.Player));
         }
