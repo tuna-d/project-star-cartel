@@ -347,8 +347,9 @@ namespace StarCartel.Presentation
                 parts.Add((star.rectTransform, size));
             }
             var name = data.IsUnassigned ? "Unassigned" : StarSystems.Get(data.System.Value).Name + (data.Number != null ? $" #{data.Number}" : "");
+            // Written in capitals rather than styled so, as its width is measured from the text itself, nothing overflows.
+            name = name.ToUpperInvariant();
             var nameText = Ui.Text("System", label, headingFont, size, colour, TextAlignmentOptions.Center, name);
-            nameText.fontStyle = FontStyles.UpperCase;
             parts.Add((nameText.rectTransform, nameText.GetPreferredValues(nameText.text).x));
             if (!data.IsUnassigned)
             {

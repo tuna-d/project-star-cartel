@@ -128,7 +128,7 @@ namespace StarCartel.Tests
             var columns = _renderer.FloorColumns;
 
             CollectionAssert.AreEqual(new[] { "Column Lyra", "Column Phoenix", "Column Draco" }, columns.Select(c => c.name));
-            CollectionAssert.AreEqual(new[] { "Lyra", "Phoenix", "Draco" }, columns.Select(c => TextNamed(c, "System").text));
+            CollectionAssert.AreEqual(new[] { "LYRA", "PHOENIX", "DRACO" }, columns.Select(c => TextNamed(c, "System").text));
             Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "System").color, "The name is in the Star System's colour.");
             CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
             CollectionAssert.AreEqual(new[] { Crystals.Format(2 + CoreInfo.SpaceStationTax), Crystals.Format(2), Crystals.Format(StarSystems.Get(StarSystemId.Draco).TaxTable[0]) },
@@ -150,7 +150,7 @@ namespace StarCartel.Tests
             var columns = _renderer.FloorColumns;
 
             CollectionAssert.AreEqual(new[] { "Column Orion", "Column Unassigned" }, columns.Select(c => c.name));
-            Assert.AreEqual("Unassigned", TextNamed(columns[1], "System").text);
+            Assert.AreEqual("UNASSIGNED", TextNamed(columns[1], "System").text);
             Assert.IsNull(columns[1].Find("Label/Tax"), "Unassigned Rogue Planets demand no Tax.");
             Assert.AreEqual(1, CardsIn(columns[1]));
             Assert.AreSame(columns[1], _renderer.DropAreaOf(DropZone.OfUnassignedRoguePlanet(0)));
