@@ -131,8 +131,6 @@ namespace StarCartel.Presentation
         private const float SummaryWinnerFill = 0.2f;
         private const float SummaryRowFill = 0.6f;
 
-        /// <summary>The size of the "SC" mark on a flying card back.</summary>
-        private const float CardBackMarkSize = 30f;
 
         /// <summary>How long a card let go on no Drop Zone takes to fly back to its place in the hand.</summary>
         private const float ReturnDuration = 0.22f;
@@ -166,6 +164,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform discardPileArea;
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
+        [SerializeField] private Sprite cardBackSprite;
         [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
@@ -455,6 +454,8 @@ namespace StarCartel.Presentation
             var button = _style.PrimaryButton(panel.transform, $"I'M {name.ToUpperInvariant()}", () => HandoffConfirmed?.Invoke(), size: Tokens.Type.Label);
             button.name = "Confirm";
             Ui.Place((RectTransform)button.transform, (width - HandoffButtonWidth) / 2f, top + HandoffButtonOffset, HandoffButtonWidth, BigButtonHeight);
+            var back = CreateCardBack(panel.transform);
+            Ui.Place(back, (width - 75f) / 2f, top + HandoffButtonOffset + BigButtonHeight + Tokens.Space.L, 75f, 105f);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -1299,12 +1300,7 @@ namespace StarCartel.Presentation
         /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
         public RectTransform CreateCardBack(Transform parent)
         {
-            var back = Ui.Panel("Card back", parent, Color.white);
-            back.sprite = Surfaces.CardBack;
-            back.preserveAspect = true;
-            Highlight(back.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
-            var mark = Ui.Text("Mark", back.transform, headingFont, CardBackMarkSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SC");
-            Ui.Stretch(mark.rectTransform);
+            var back = CardBackLayer("Card back", parent);
             return Centred(back.rectTransform);
         }
 

@@ -30,6 +30,7 @@ namespace StarCartel.EditorTools
         public const string Stars = Folder + "/stars.png";
         public const string PlanetRim = Folder + "/planet-rim.png";
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
+        public const string CardBack = Folder + "/card-back.png";
         public const string WarpRing = Folder + "/warp-ring.png";
         public const string VaultCrystal = Folder + "/vault-crystal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
@@ -74,6 +75,7 @@ namespace StarCartel.EditorTools
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
             Ensure(run, CardBackEmblem, 256, EmblemBody);
+            EnsureWide(run, CardBack, 750, 1050, CardBackBody, TextureWrapMode.Clamp);
             Ensure(run, WarpRing, 512, WarpBody);
             Ensure(run, VaultCrystal, 512, CrystalBody);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
@@ -318,6 +320,15 @@ namespace StarCartel.EditorTools
                 }
             }
             return pixels;
+        }
+
+        /// <summary>An opaque navy card back with a quiet margin; borders and glow belong to the screen.</summary>
+        private static Color CardBackBody(float u, float v)
+        {
+            var x = (u - 0.5f) * 3f;
+            var y = (v - 0.5f) * 4.2f;
+            var emblem = EmblemBody(x, y).a;
+            return Color.Lerp(new Color(0.04f, 0.055f, 0.10f, 1f), Tokens.Colors.Accent, emblem);
         }
 
         /// <summary>The card-back emblem: a planet with a tilted ring that passes in front of it below and behind it above.</summary>

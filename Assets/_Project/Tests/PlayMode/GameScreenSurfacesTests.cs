@@ -32,6 +32,35 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator FaceDownCards_UseTheSameReplaceableArt_OnDeckFlightsAndHandoff()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var deck = renderer.DrawPile.GetComponentsInChildren<Image>()
+                .Single(i => i.sprite != null && i.sprite.texture.name == "card-back");
+            var cardBack = deck.sprite;
+            Assert.AreEqual(Color.white, deck.color, "The image keeps its authored colours.");
+            Assert.IsNotNull(renderer.DrawPile.Find("Deck card").GetComponent<Outline>(), "The cyan glow stays in code.");
+            var flight = renderer.CreateCardBack(renderer.OverlayArea);
+            Assert.AreSame(cardBack, flight.GetComponentsInChildren<Image>()
+                .Single(i => i.sprite == cardBack).sprite);
+            Assert.IsEmpty(flight.GetComponentsInChildren<TMP_Text>(), "No SC mark covers replacement art.");
+
+            var hidden = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)));
+            Assert.IsTrue(hidden.Screen.ShowsHandoffScreen);
+            renderer.Render(hidden.Screen, false);
+            yield return null;
+            var confirm = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .Single(b => b.name == "Confirm" && b.transform.parent.name == "Handoff");
+            Assert.IsTrue(confirm.transform.parent.GetComponentsInChildren<Image>().Any(i => i.sprite == cardBack),
+                "The Handoff Screen shows only the shared card back, never a hidden face.");
+        }
+
+        [UnityTest]
         public IEnumerator Hud_IsUnframedAndTheHandRestsOnThePlanetRim()
         {
             yield return Open();
