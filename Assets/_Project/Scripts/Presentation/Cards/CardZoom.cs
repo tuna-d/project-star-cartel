@@ -122,10 +122,7 @@ namespace StarCartel.Presentation
                 Ui.Stretch(_shine.rectTransform);
             }
             _shine.gameObject.SetActive(!reduced);
-            _motion = Sequence.Create(useUnscaledTime: true)
-                .Group(Tween.LocalPosition(rect, _originPosition, Vector3.zero, LiftDuration, Ease.OutCubic, useUnscaledTime: true))
-                .Group(Tween.Scale(rect, _originScale, Vector3.one, LiftDuration, reduced ? Ease.OutCubic : Ease.OutBack, useUnscaledTime: true))
-                .Group(Tween.LocalRotation(rect, rect.localRotation, Quaternion.identity, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
+            _motion = MoveCard(rect, Vector3.zero, Vector3.one, Quaternion.identity, returning: false, reduced: reduced);
             if (!reduced) _motion.Group(Tween.Alpha(_shine, ShineStartAlpha, 0f, LiftDuration, Ease.OutCubic, useUnscaledTime: true));
         }
 
@@ -149,11 +146,20 @@ namespace StarCartel.Presentation
             if (!_hasOrigin) { CloseImmediately(); return; }
             if (_source != null && _source.gameObject.activeInHierarchy) CaptureOrigin(_source);
             var rect = (RectTransform)_zoomed.transform;
-            _motion = Sequence.Create(useUnscaledTime: true)
-                .Group(Tween.LocalPosition(rect, rect.localPosition, _originPosition, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
-                .Group(Tween.Scale(rect, rect.localScale, _originScale, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
-                .Group(Tween.LocalRotation(rect, rect.localRotation, _originRotation, ReturnDuration, Ease.InOutCubic, useUnscaledTime: true))
+            _motion = MoveCard(rect, _originPosition, _originScale, _originRotation, returning: true)
                 .ChainCallback(CloseImmediately);
+        }
+
+        /// <summary>The shared lift and return used by a preview and the selected card beside its play choices.</summary>
+        internal static Sequence MoveCard(RectTransform card, Vector3 position, Vector3 scale, Quaternion rotation,
+            bool returning, bool reduced = false)
+        {
+            var duration = returning ? ReturnDuration : LiftDuration;
+            var ease = returning ? Ease.InOutCubic : Ease.OutCubic;
+            return Sequence.Create(useUnscaledTime: true)
+                .Group(Tween.LocalPosition(card, card.localPosition, position, duration, ease, useUnscaledTime: true))
+                .Group(Tween.Scale(card, card.localScale, scale, duration, returning || reduced ? ease : Ease.OutBack, useUnscaledTime: true))
+                .Group(Tween.LocalRotation(card, card.localRotation, rotation, duration, ease, useUnscaledTime: true));
         }
 
         /// <summary>Privacy covers and scene teardown discard the picture and restore any source at once.</summary>

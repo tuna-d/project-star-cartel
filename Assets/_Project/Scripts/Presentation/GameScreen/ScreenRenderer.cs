@@ -289,6 +289,7 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            PreparePlayPicture(screen);
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
                 || screen.DiscardPile != null) CloseDiscardPreview();
             StopHandSlide();
@@ -302,6 +303,7 @@ namespace StarCartel.Presentation
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);
+            ReturnPlayPicture();
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
@@ -1130,6 +1132,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            StopPlayPicture();
             StopHandSlide();
             _returnFlight.Stop();
         }
@@ -1666,6 +1669,7 @@ namespace StarCartel.Presentation
                 Ui.Place(buttons[i], 8f, buttonTop, width - 16f, buttonHeights[i]);
                 buttonTop += buttonHeights[i] + 8f;
             }
+            LiftPlayPicture(enlarged, inHand, selected.InstanceId, menu.rectTransform);
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
