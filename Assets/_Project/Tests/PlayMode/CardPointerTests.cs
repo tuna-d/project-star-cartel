@@ -4,6 +4,7 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -71,6 +72,49 @@ namespace StarCartel.Tests
 
         private static bool ShowsPlayMenu() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
+
+        [UnityTest]
+        public IEnumerator LeftClick_ShowsTheSelectedCard_ThenItsPlayButtonsStillPlayIt()
+        {
+            yield return Ready();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            _pointer = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardPointer>()
+                .First(pointer => pointer.GetComponent<CardView>().Definition.CashValue > 0);
+            var definition = _pointer.GetComponent<CardView>().Definition;
+            _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
+            var picture = renderer.OverlayArea.GetComponentsInChildren<CardView>().Single();
+            Assert.AreEqual(definition, picture.Definition);
+            var source = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>()
+                .First(view => view.Definition == definition);
+            Assert.IsFalse(source.GetComponent<CardDrag>().enabled, "The lifted source cannot start an invisible drag.");
+            Assert.IsTrue(source.GetComponent<CardPointer>().enabled, "Right-click preview remains available.");
+            var menu = renderer.OverlayArea.Find("PlayMenu");
+            Assert.IsFalse(menu.GetComponent<CanvasGroup>().interactable,
+                "Play choices become available when the selected card has landed.");
+            yield return new WaitForSecondsRealtime(0.35f);
+            Assert.IsTrue(menu.GetComponent<CanvasGroup>().interactable);
+            var handCount = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length;
+            menu.GetComponentsInChildren<Button>().Single(button =>
+                button.GetComponentInChildren<TMP_Text>().text.StartsWith("Put in Vault")).onClick.Invoke();
+            Assert.Less(renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length, handCount,
+                "Putting the selected card in the Vault still works after the lift.");
+        }
+
+        [UnityTest]
+        public IEnumerator LeftClick_WithReduceMotion_ShowsPlayChoicesImmediately_AndCancelKeepsTheCard()
+        {
+            yield return Ready();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            var before = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length;
+            _pointer.OnPointerClick(PointerData(UIPointerType.Touch));
+            var menu = renderer.OverlayArea.Find("PlayMenu");
+            Assert.IsTrue(menu.GetComponent<CanvasGroup>().interactable);
+            menu.GetComponentsInChildren<Button>().Last().onClick.Invoke();
+            Assert.IsFalse(ShowsPlayMenu());
+            Assert.AreEqual(before, renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length);
+        }
 
         [UnityTest]
         public IEnumerator ClickingOutsideOnACommPod_OnlyCancelsWithoutOpeningIt()

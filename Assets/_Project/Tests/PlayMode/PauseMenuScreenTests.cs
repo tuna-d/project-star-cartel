@@ -45,6 +45,7 @@ namespace StarCartel.Tests
             var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
             yield return Click((RectTransform)card.transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             Assert.IsTrue(ShowsBountyPlay());
             yield return Click("HOW IT WORKS");
             Assert.IsTrue(Shows("14 / 22"));
@@ -63,6 +64,7 @@ namespace StarCartel.Tests
                 .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
             var hand = (RectTransform)card.transform.parent;
             yield return Click((RectTransform)card.transform);
+            yield return new WaitForSecondsRealtime(0.35f);
 
             var button = (RectTransform)HowItWorksButtons().Single().transform;
             var corners = new Vector3[4];
@@ -79,6 +81,7 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
             yield return Click((RectTransform)HandBounty().transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             yield return Click((RectTransform)HandBounty().transform, _mouse.rightButton);
             Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
 
@@ -272,6 +275,7 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
             yield return Click((RectTransform)HandBounty().transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             Assert.IsTrue(ShowsBountyPlay());
             var charge = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Single(button => button.isActiveAndEnabled
