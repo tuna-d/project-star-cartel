@@ -124,6 +124,9 @@ namespace StarCartel.Presentation
 
         private void ShowRail(ScreenModel screen)
         {
+            var floor = tableArea.GetComponent<CanvasGroup>();
+            if (floor == null) floor = tableArea.gameObject.AddComponent<CanvasGroup>();
+            floor.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
             // The cards of the popover about to go are no longer on screen.
             if (_railPopover != null)
                 foreach (var gone in _railPopover.GetComponentsInChildren<CardView>(true))
