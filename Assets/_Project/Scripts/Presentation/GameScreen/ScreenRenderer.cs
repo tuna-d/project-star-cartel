@@ -992,7 +992,6 @@ namespace StarCartel.Presentation
                     {
                         _held = drag;
                         _heldId = id;
-                        RestoreDraggedPlaySource(id);
                         Lights.LightUp(offers);
                     });
                     if (keeps) drag.Resume();

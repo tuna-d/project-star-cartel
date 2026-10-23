@@ -18,6 +18,10 @@ namespace StarCartel.Presentation
         private float _playSourceAlpha;
         private CanvasGroup _returnSourceGroup;
         private float _returnSourceAlpha;
+        private CardDrag _playSourceDrag;
+        private bool _playSourceDragEnabled;
+        private CardDrag _returnSourceDrag;
+        private bool _returnSourceDragEnabled;
 
         // Keep the departing picture outside the overlay while the next screen rebuilds its hand.
         private void PreparePlayPicture(ScreenModel screen)
@@ -64,6 +68,12 @@ namespace StarCartel.Presentation
             if (_playSourceGroup == null) _playSourceGroup = source.gameObject.AddComponent<CanvasGroup>();
             _playSourceAlpha = _playSourceGroup.alpha;
             _playSourceGroup.alpha = 0f;
+            _playSourceDrag = source.GetComponent<CardDrag>();
+            if (_playSourceDrag != null)
+            {
+                _playSourceDragEnabled = _playSourceDrag.enabled;
+                _playSourceDrag.enabled = false;
+            }
             if (_samePlayPicture) return;
             var targetPosition = picture.localPosition;
             var targetScale = picture.localScale;
@@ -119,10 +129,17 @@ namespace StarCartel.Presentation
             _returnSourceGroup = sourceGroup;
             _returnSourceAlpha = alpha;
             sourceGroup.alpha = 0f;
+            _returnSourceDrag = source.GetComponent<CardDrag>();
+            if (_returnSourceDrag != null)
+            {
+                _returnSourceDragEnabled = _returnSourceDrag.enabled;
+                _returnSourceDrag.enabled = false;
+            }
             _playReturn = CardZoom.MoveCard(picture, destination, destinationScale, destinationRotation, returning: true)
                 .ChainCallback(() =>
                 {
                     if (sourceGroup != null) sourceGroup.alpha = alpha;
+                    if (_returnSourceDrag != null) _returnSourceDrag.enabled = _returnSourceDragEnabled;
                     if (picture != null) Destroy(picture.gameObject);
                     _returningPlayPicture = null;
                 });
@@ -143,14 +160,10 @@ namespace StarCartel.Presentation
         {
             if (_playSourceGroup != null) _playSourceGroup.alpha = _playSourceAlpha;
             if (_returnSourceGroup != null) _returnSourceGroup.alpha = _returnSourceAlpha;
+            if (_playSourceDrag != null) _playSourceDrag.enabled = _playSourceDragEnabled;
+            if (_returnSourceDrag != null) _returnSourceDrag.enabled = _returnSourceDragEnabled;
             _playSourceGroup = _returnSourceGroup = null;
-        }
-
-        private void RestoreDraggedPlaySource(int id)
-        {
-            // The selected hand card can still be picked up beneath its contextual menu.
-            // Its held Canvas must display the original again rather than inherit the lift's hidden source.
-            if (_playPictureId == id && _playSourceGroup != null) _playSourceGroup.alpha = _playSourceAlpha;
+            _playSourceDrag = _returnSourceDrag = null;
         }
     }
 }
