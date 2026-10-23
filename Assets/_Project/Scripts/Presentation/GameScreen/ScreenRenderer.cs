@@ -820,9 +820,12 @@ namespace StarCartel.Presentation
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
                 screen.Panel == DecisionPanel.Payment, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
+            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), 34f,
                 TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
+            shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
