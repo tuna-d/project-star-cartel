@@ -17,7 +17,6 @@ namespace StarCartel.Presentation
         private const float PileCaptionGap = 6f;
         private const float PileTitleHeight = 26f;
         private const float PileCountHeight = 24f;
-        private const float PileInnerFrameInset = 10f;
         private const float EmblemShare = 0.62f;
         private const float OwnerTagWidthShare = 0.78f;
         private const float CaptionOverhang = 24f;
@@ -30,7 +29,7 @@ namespace StarCartel.Presentation
         public static int DrawPileEdgeLayers(int cards) => cards >= 40 ? 4 : cards >= 20 ? 3 : cards >= 8 ? 2 : cards > 0 ? 1 : 0;
 
         /// <summary>
-        /// The deck: a flat card back with a glowing frame, an inner frame and the planet-and-ring emblem, edge layers below
+        /// The deck: a replaceable card-back image with a glowing frame and edge layers below
         /// it for thickness, and "DECK" and "N cards" under it, the count amber while the draw pile is low. The discard pile:
         /// its top card face up over two edge layers with a tag in the seat colour of the player who put it there, or a
         /// dashed outline while empty, with "DISCARD" and "N cards" under it. Clicking the discard pile opens the whole pile.
@@ -49,16 +48,8 @@ namespace StarCartel.Presentation
             var layers = DrawPileEdgeLayers(cards);
             for (var i = layers; i >= 1; i--) PileEdge("Deck edge", drawPileArea, i);
 
-            var face = PileLayer("Deck card", drawPileArea, Tokens.Colors.Surface);
+            var face = CardBackLayer("Deck card", drawPileArea);
             Ui.Stretch(face.rectTransform);
-            Highlight(face.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
-            var inner = Ui.Panel("Inner frame", face.transform, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
-            inner.pixelsPerUnitMultiplier = Tokens.Radius.Control * 1.4f;
-            Ui.Stretch(inner.rectTransform, PileInnerFrameInset, PileInnerFrameInset, PileInnerFrameInset, PileInnerFrameInset);
-            Highlight(inner.gameObject, 1.5f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.7f));
-            var emblem = Art("Emblem", inner.transform, cardBackEmblemSprite, Tokens.Colors.Accent);
-            emblem.preserveAspect = true;
-            Ui.CentreShare(emblem.rectTransform, EmblemShare);
             if (cards == 0) Dim(face.gameObject);
 
             var count = PileCaptions(drawPileArea, "DECK", cards);
@@ -134,6 +125,20 @@ namespace StarCartel.Presentation
             var layer = Ui.Panel(name, parent, colour, roundedSprite);
             layer.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             return layer;
+        }
+
+        /// <summary>The same replaceable image on every face-down card, rounded and framed by code.</summary>
+        private Image CardBackLayer(string name, Transform parent)
+        {
+            var frame = PileLayer(name, (RectTransform)parent, Tokens.Colors.Accent);
+            Highlight(frame.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
+            var clip = Ui.Panel("Rounded back", frame.transform, Color.white, roundedSprite);
+            clip.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            Ui.Stretch(clip.rectTransform, 2f, 2f, 2f, 2f);
+            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var art = Art("Card back art", clip.transform, cardBackSprite, Color.white);
+            Ui.Stretch(art.rectTransform);
+            return frame;
         }
 
         /// <summary>The title and "N cards" below <paramref name="area"/>; returns the count label.</summary>
