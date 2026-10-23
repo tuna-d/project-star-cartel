@@ -315,12 +315,12 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
+                // Escape closes an enlarged card, then the newest Comm Pod drawer, before it cancels anything, and cancels before it pauses.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview())
+                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
-                    else if (!screenRenderer.CloseNewestCommPodDrawer()) pauseScreen.Back();
+                    else pauseScreen.Back();
                 }
                 return;
             }

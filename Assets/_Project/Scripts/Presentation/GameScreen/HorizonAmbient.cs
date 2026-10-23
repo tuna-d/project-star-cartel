@@ -113,8 +113,9 @@ namespace StarCartel.Presentation
 
         private void PositionSatellite()
         {
-            // The open sky at the right of the banner leaves the pods above, the map to the left,
-            // and Pause on the far side of the screen. The path is relative to the safe area.
+            // Landscape: the open sky right of the map, between the pods above and the Move Log pill below.
+            // Portrait: the strip between Pause and the Move Log pill, below the banner and above the map.
+            // Both keep a clear gap to every control; the path is relative to the safe area.
             var rect = (RectTransform)transform;
             var safe = _layout != null ? _layout.SafeArea : null;
             var topLeft = safe != null
@@ -122,8 +123,8 @@ namespace StarCartel.Presentation
                 : new Vector2(rect.rect.xMin, rect.rect.yMax);
             var width = safe != null ? safe.rect.width : rect.rect.width;
             _satellite.localScale = Vector3.one;
-            var centre = topLeft + new Vector2(width - (_portrait ? 42f : 200f), -264f);
-            var drift = _portrait ? 4f : 60f;
+            var centre = topLeft + (_portrait ? new Vector2(180f, -358f) : new Vector2(width - 230f, -293f));
+            var drift = _portrait ? 40f : 60f;
             centre += new Vector2((Mathf.PingPong(_elapsed / 8f, 1f) * 2f - 1f) * drift, Mathf.Sin(_elapsed * 0.08f) * 4f);
             _satellite.anchoredPosition = centre - rect.rect.min;
         }

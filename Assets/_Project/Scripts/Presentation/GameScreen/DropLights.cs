@@ -134,24 +134,38 @@ namespace StarCartel.Presentation
             }
         }
 
-        private static void PlaceLabel(Light light, RectTransform held)
+        /// <summary>
+        /// Places the label under the zone and the held card, kept inside the canvas sideways; where there is no room below
+        /// (a zone near the bottom edge), above them instead. Distances are measured down from the zone's top.
+        /// </summary>
+        private void PlaceLabel(Light light, RectTransform held)
         {
             var area = light.Highlight.rectTransform;
-            var top = area.rect.height + LabelTop;
-            var corners = new Vector3[4];
+            var below = area.rect.height + LabelTop;
+            var above = -LabelTop - LabelHeight;
             if (held != null)
             {
-                held.GetWorldCorners(corners);
-                foreach (var corner in corners)
-                    top = Mathf.Max(top, area.rect.yMax - area.InverseTransformPoint(corner).y + LabelTop);
+                held.GetWorldCorners(_corners);
+                foreach (var corner in _corners)
+                {
+                    var down = area.rect.yMax - area.InverseTransformPoint(corner).y;
+                    below = Mathf.Max(below, down + LabelTop);
+                    above = Mathf.Min(above, down - LabelTop - LabelHeight);
+                }
             }
-            var canvas = area.GetComponentInParent<Canvas>().rootCanvas;
-            ((RectTransform)canvas.transform).GetWorldCorners(corners);
-            var left = area.InverseTransformPoint(corners[0]).x - area.rect.xMin + LabelInset;
-            var right = area.InverseTransformPoint(corners[2]).x - area.rect.xMin - LabelInset;
+            var canvas = RootCanvas(area);
+            if (canvas == null) return;
+            ((RectTransform)canvas.transform).GetWorldCorners(_corners);
+            var left = area.InverseTransformPoint(_corners[0]).x - area.rect.xMin + LabelInset;
+            var right = area.InverseTransformPoint(_corners[2]).x - area.rect.xMin - LabelInset;
+            var canvasTop = area.rect.yMax - area.InverseTransformPoint(_corners[1]).y + LabelInset;
+            var canvasBottom = area.rect.yMax - area.InverseTransformPoint(_corners[0]).y - LabelInset;
             var x = Mathf.Clamp((area.rect.width - LabelWidth) / 2f, left, Mathf.Max(left, right - LabelWidth));
-            Ui.Place((RectTransform)light.Label.transform, x, top, LabelWidth, LabelHeight);
+            var y = below + LabelHeight <= canvasBottom ? below : Mathf.Max(above, canvasTop);
+            Ui.Place((RectTransform)light.Label.transform, x, y, LabelWidth, LabelHeight);
         }
+
+        private readonly Vector3[] _corners = new Vector3[4];
 
         public void Clear()
         {
@@ -165,12 +179,19 @@ namespace StarCartel.Presentation
         /// <summary>The camera the canvas draws with, null for an overlay canvas; the root canvas is looked up once.</summary>
         private Camera CanvasCamera(RectTransform area)
         {
+            var root = RootCanvas(area);
+            return root == null || root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+        }
+
+        /// <summary>The root canvas <paramref name="area"/> is drawn on, looked up once; null when it is on none.</summary>
+        private Canvas RootCanvas(RectTransform area)
+        {
             if (_rootCanvas == null)
             {
                 var canvas = area.GetComponentInParent<Canvas>();
                 _rootCanvas = canvas == null ? null : canvas.rootCanvas;
             }
-            return _rootCanvas == null || _rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _rootCanvas.worldCamera;
+            return _rootCanvas;
         }
     }
 }

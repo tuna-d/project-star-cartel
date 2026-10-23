@@ -43,7 +43,9 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(labelCorners.Max(c => c.y), cardCorners.Min(c => c.y), "The label lies below the held card.");
             yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)), ScreenCentre(Hand()));
             Assert.AreEqual(scale.x, card.localScale.x, 0.01f);
-            Assert.AreEqual(1f, card.GetComponent<CanvasGroup>().alpha);
+            yield return null;
+            var appearance = card.GetComponent<CanvasGroup>();
+            Assert.IsTrue(appearance == null || appearance.alpha == 1f, "The fade is undone and adds nothing that stays on the card.");
             Release();
         }
 

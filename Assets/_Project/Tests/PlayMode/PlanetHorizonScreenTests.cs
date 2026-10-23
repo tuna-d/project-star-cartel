@@ -87,10 +87,12 @@ namespace StarCartel.Tests
                     foreach (var area in protectedAreas)
                     {
                         var clear = Bounds(area);
-                        clear.xMin -= 8f;
-                        clear.xMax += 8f;
-                        clear.yMin -= 8f;
-                        clear.yMax += 8f;
+                        // Not over and not next to: a gap wide enough that the satellite never reads as part of a control.
+                        const float gap = 16f;
+                        clear.xMin -= gap;
+                        clear.xMax += gap;
+                        clear.yMin -= gap;
+                        clear.yMax += gap;
                         if (passing.Overlaps(clear))
                             Assert.Fail($"The passing satellite clears {area.name}, including its sprite size and drift. " +
                                 $"Satellite: {passing}. Protected: " +

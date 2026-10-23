@@ -138,6 +138,13 @@ namespace StarCartel.Presentation
             clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             var art = Art("Card back art", clip.transform, cardBackSprite, Color.white);
             Ui.Stretch(art.rectTransform);
+            if (cardBackSprite != null)
+            {
+                // Cover the card at the image's own shape; the rounded mask crops what overhangs.
+                var fit = art.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectRatio = cardBackSprite.rect.width / cardBackSprite.rect.height;
+                fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            }
             return frame;
         }
 

@@ -176,6 +176,100 @@ namespace StarCartel.Tests
             }
         }
 
+        private static HotSeatSession SceneSession() => (HotSeatSession)typeof(GameScreen)
+            .GetField("_session", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(Object.FindFirstObjectByType<GameScreen>());
+
+        private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
+
+        /// <summary>Spy Satellite in the scene's own session: Player 2 holds the Planets to steal, Player 3 holds none.</summary>
+        private IEnumerator ChooseSpySatelliteTarget(bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.PlanetsToTake));
+            _renderer.OneCommPodAtATime = portrait;
+            var session = SceneSession();
+            var spy = session.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite");
+            session.SelectCard(spy.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            Redraw();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SpySatelliteKeepsTheTargetDrawerOpen_WithTheViewersFloorDimmed([Values(false, true)] bool portrait)
+        {
+            yield return ChooseSpySatelliteTarget(portrait);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer holding the Planets to steal opens.");
+            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
+            if (!portrait)
+            {
+                _renderer.ToggleCommPod(P2);
+                Assert.IsTrue(_renderer.IsCommPodOpen(P2));
+            }
+            Set(_mouse.position, new Vector2(-100f, -100f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "A click on empty space keeps the drawer holding the targets.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Other drawers close.");
+            Redraw();
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The target drawer stays open on the next redraw.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeDuringATargetChoice_ClosesOtherDrawersFirst_ThenCancelsThePlay([Values(false, true)] bool portrait)
+        {
+            yield return ChooseSpySatelliteTarget(portrait);
+            if (!portrait) _renderer.ToggleCommPod(P2);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            if (!portrait)
+            {
+                Press(keyboard.escapeKey);
+                yield return null;
+                Release(keyboard.escapeKey);
+                yield return null;
+                Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Escape closes the drawer the viewer opened first.");
+                Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+                Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "The play is not cancelled yet.");
+            }
+            Press(keyboard.escapeKey);
+            yield return null;
+            Release(keyboard.escapeKey);
+            yield return null;
+            Assert.AreNotEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "With only the target drawer open, Escape cancels.");
+            Assert.IsFalse(pause.IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator AFoldedPodGlowsOnce_AndNotUnderReduceMotion([Values(false, true)] bool reduceMotion)
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            _renderer.ReduceMotion = reduceMotion;
+            _renderer.ToggleCommPod(P2);
+            var swap = session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap");
+            session.SelectCard(swap.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(!reduceMotion, _renderer.CommPodOf(P2).Find("Fold glow") != null, "The pod glows as its drawer folds, unless motion is reduced.");
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsNull(_renderer.CommPodOf(P2).Find("Fold glow"), "A redraw during the same choice does not glow again.");
+        }
+
         [UnityTest]
         public IEnumerator PlanetSwapFoldsDrawersForOwnChoice_AndRestoresThemAfterward([Values(false, true)] bool portrait)
         {
