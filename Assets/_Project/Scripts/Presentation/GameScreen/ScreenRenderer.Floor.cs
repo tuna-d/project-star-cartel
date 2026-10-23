@@ -104,6 +104,10 @@ namespace StarCartel.Presentation
 
         private void ShowFloor(ScreenModel screen)
         {
+            // While a choice asks for an opponent's card, the viewer's own floor dims.
+            var dim = tableArea.GetComponent<CanvasGroup>();
+            if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
+            dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
             if (_floor != null) ForgetCardsOf(_floor);
             if (_floorPopover != null) ForgetCardsOf(_floorPopover);
             Ui.Clear(tableArea);

@@ -73,7 +73,7 @@ namespace StarCartel.Presentation
                 var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
-                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(112f, 104f));
+                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(168f, 156f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
                 TopRight(moveLog, 16f, 350f, 360f, 42f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
@@ -85,7 +85,7 @@ namespace StarCartel.Presentation
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
-                Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
+                Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(210f, 156f));
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
                 TopRight(moveLog, 16f, 360f, 360f, 42f);
                 BottomStretch(hand, 24f, 6f, 220f, 316f);

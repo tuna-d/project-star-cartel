@@ -183,6 +183,7 @@ namespace StarCartel.Presentation
             if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
             // The Vault and the Move Log only show cards and entries, so a touch elsewhere closes them even while events play.
             screenRenderer.CloseBubblesOutside(position);
+            screenRenderer.CloseCommPodDrawersOutside(position);
             if (eventPlayer.IsPlaying) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
@@ -314,9 +315,9 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
+                // Escape closes an enlarged card, then the newest Comm Pod drawer, before it cancels anything, and cancels before it pauses.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview())
+                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();
