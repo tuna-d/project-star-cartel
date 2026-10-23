@@ -7,6 +7,7 @@ using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace StarCartel.Presentation
 {
@@ -50,6 +51,41 @@ namespace StarCartel.Presentation
         private readonly Dictionary<PlayerId, RectTransform> _commPodDrawers = new Dictionary<PlayerId, RectTransform>();
         private readonly Dictionary<PlayerId, Tween> _commPodPulses = new Dictionary<PlayerId, Tween>();
         private PlayerId? _commPodViewer;
+        private readonly List<PlayerId> _commPodOpenOrder = new List<PlayerId>();
+        private readonly HashSet<PlayerId> _dismissedCommPods = new HashSet<PlayerId>();
+        private int? _drawerChoiceCard;
+
+        /// <summary>Closes the newest open drawer before the back action opens Pause.</summary>
+        public bool CloseNewestCommPodDrawer()
+        {
+            var newest = _commPodOpenOrder.Where(_shownCommPods.Contains).Select(p => (PlayerId?)p).LastOrDefault();
+            if (newest == null) return false;
+            _openedCommPods.Remove(newest.Value);
+            _dismissedCommPods.Add(newest.Value);
+            CloseCommPod(newest.Value, true);
+            return true;
+        }
+
+        /// <summary>A click on empty space dismisses all drawers; cards, controls and drawers keep them open.</summary>
+        public void CloseCommPodDrawersOutside(Vector2 position)
+        {
+            if (_shownCommPods.Count == 0 || EventSystem.current == null || zoom.IsOpen) return;
+            _pointerHits.Clear();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
+            if (_pointerHits.Count > 0)
+            {
+                var hit = _pointerHits[0].gameObject.transform;
+                if (IsInCommPodDrawer(hit) || hit.GetComponentInParent<Selectable>() != null
+                    || hit.GetComponentInParent<CardPointer>() != null || hit.GetComponentInParent<CardDrag>() != null
+                    || _commPods.Values.Any(p => hit.IsChildOf(p))) return;
+            }
+            foreach (var player in _shownCommPods.ToArray())
+            {
+                _dismissedCommPods.Add(player);
+                CloseCommPod(player, true);
+            }
+            _openedCommPods.Clear();
+        }
 
         /// <summary>The letter avatar inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
         public RectTransform AvatarOf(PlayerId player) => CommPodOf(player)?.Find(AvatarName) as RectTransform;
@@ -78,10 +114,13 @@ namespace StarCartel.Presentation
         public void ToggleCommPod(PlayerId player)
         {
             if (_screen == null || !_commPods.ContainsKey(player)) return;
+            _dismissedCommPods.Remove(player);
             if (!_openedCommPods.Remove(player))
             {
                 if (OneCommPodAtATime) _openedCommPods.Clear();
                 _openedCommPods.Add(player);
+                _commPodOpenOrder.Remove(player);
+                _commPodOpenOrder.Add(player);
             }
             ShowCommPodDrawers(_screen, animate: true);
         }
@@ -112,6 +151,8 @@ namespace StarCartel.Presentation
             if (_commPodViewer != screen.Viewer)
             {
                 _openedCommPods.Clear();
+                _dismissedCommPods.Clear();
+                _commPodOpenOrder.Clear();
                 _commPodViewer = screen.Viewer;
             }
             var opponents = screen.Opponents;
@@ -372,11 +413,18 @@ namespace StarCartel.Presentation
         /// <summary>Opens the drawers that should be open and closes the others, animated unless this is a redraw of the whole screen.</summary>
         private void ShowCommPodDrawers(ScreenModel screen, bool animate)
         {
+            if (_drawerChoiceCard != screen.SelectedCard)
+            {
+                _dismissedCommPods.Clear();
+                _drawerChoiceCard = screen.SelectedCard;
+            }
             var wanted = CommPodsToShow(screen);
+            wanted.ExceptWith(_dismissedCommPods);
             foreach (var player in _shownCommPods.Where(p => !wanted.Contains(p)).ToList()) CloseCommPod(player, animate);
             foreach (var table in screen.Opponents.Where(t => wanted.Contains(t.Player) && !_shownCommPods.Contains(t.Player)))
             {
                 _shownCommPods.Add(table.Player);
+                if (!_commPodOpenOrder.Contains(table.Player)) _commPodOpenOrder.Add(table.Player);
                 OpenCommPod(screen, table, animate);
             }
         }
