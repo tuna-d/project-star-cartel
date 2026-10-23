@@ -18,8 +18,8 @@ namespace StarCartel.Presentation
         public const float MinHitSize = 88f;
 
         private const float HighlightOutline = 3f;
-        private const float LabelWidth = 320f;
-        private const float LabelHeight = 44f;
+        private const float LabelWidth = 400f;
+        private const float LabelHeight = 54f;
         private const float LabelTop = Tokens.Space.S;
         private const float LabelInset = Tokens.Space.S;
 
@@ -108,8 +108,12 @@ namespace StarCartel.Presentation
 
                 var chip = Ui.Panel("DropLabel", highlight.transform, Tokens.Colors.Accent, _rounded);
                 chip.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                Ui.Place(chip.rectTransform, (area.rect.width - LabelWidth) / 2f, LabelTop, LabelWidth, LabelHeight);
-                var text = Ui.Text("Label", chip.transform, _font, Tokens.Type.Caption, Tokens.Colors.Background,
+                Ui.Place(chip.rectTransform, (area.rect.width - LabelWidth) / 2f, area.rect.height + LabelTop, LabelWidth, LabelHeight);
+                // A held card has its own sorting canvas; the instruction must be above that too.
+                var canvas = chip.gameObject.AddComponent<Canvas>();
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 110;
+                var text = Ui.Text("Label", chip.transform, _font, 28f, Tokens.Colors.Background,
                     TextAlignmentOptions.Center, offer.Label);
                 Ui.Stretch(text.rectTransform, LabelInset, 0f, LabelInset, 0f);
                 chip.gameObject.SetActive(false);
@@ -118,7 +122,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Shows the label of <paramref name="offer"/>'s Drop Zone, and no other; null shows none.</summary>
-        public void ShowLabel(DropOffer offer)
+        public void ShowLabel(DropOffer offer, RectTransform held = null)
         {
             foreach (var light in _lights)
             {
@@ -126,8 +130,42 @@ namespace StarCartel.Presentation
                 var over = offer != null && light.Key.Equals(offer.Zone);
                 light.Value.Label.SetActive(over);
                 light.Value.Highlight.color = over ? Over : Rest;
+                if (over) PlaceLabel(light.Value, held);
             }
         }
+
+        /// <summary>
+        /// Places the label under the zone and the held card, kept inside the canvas sideways; where there is no room below
+        /// (a zone near the bottom edge), above them instead. Distances are measured down from the zone's top.
+        /// </summary>
+        private void PlaceLabel(Light light, RectTransform held)
+        {
+            var area = light.Highlight.rectTransform;
+            var below = area.rect.height + LabelTop;
+            var above = -LabelTop - LabelHeight;
+            if (held != null)
+            {
+                held.GetWorldCorners(_corners);
+                foreach (var corner in _corners)
+                {
+                    var down = area.rect.yMax - area.InverseTransformPoint(corner).y;
+                    below = Mathf.Max(below, down + LabelTop);
+                    above = Mathf.Min(above, down - LabelTop - LabelHeight);
+                }
+            }
+            var canvas = RootCanvas(area);
+            if (canvas == null) return;
+            ((RectTransform)canvas.transform).GetWorldCorners(_corners);
+            var left = area.InverseTransformPoint(_corners[0]).x - area.rect.xMin + LabelInset;
+            var right = area.InverseTransformPoint(_corners[2]).x - area.rect.xMin - LabelInset;
+            var canvasTop = area.rect.yMax - area.InverseTransformPoint(_corners[1]).y + LabelInset;
+            var canvasBottom = area.rect.yMax - area.InverseTransformPoint(_corners[0]).y - LabelInset;
+            var x = Mathf.Clamp((area.rect.width - LabelWidth) / 2f, left, Mathf.Max(left, right - LabelWidth));
+            var y = below + LabelHeight <= canvasBottom ? below : Mathf.Max(above, canvasTop);
+            Ui.Place((RectTransform)light.Label.transform, x, y, LabelWidth, LabelHeight);
+        }
+
+        private readonly Vector3[] _corners = new Vector3[4];
 
         public void Clear()
         {
@@ -141,12 +179,19 @@ namespace StarCartel.Presentation
         /// <summary>The camera the canvas draws with, null for an overlay canvas; the root canvas is looked up once.</summary>
         private Camera CanvasCamera(RectTransform area)
         {
+            var root = RootCanvas(area);
+            return root == null || root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+        }
+
+        /// <summary>The root canvas <paramref name="area"/> is drawn on, looked up once; null when it is on none.</summary>
+        private Canvas RootCanvas(RectTransform area)
+        {
             if (_rootCanvas == null)
             {
                 var canvas = area.GetComponentInParent<Canvas>();
                 _rootCanvas = canvas == null ? null : canvas.rootCanvas;
             }
-            return _rootCanvas == null || _rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _rootCanvas.worldCamera;
+            return _rootCanvas;
         }
     }
 }

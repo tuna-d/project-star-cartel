@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.AI;
@@ -7,6 +8,7 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
@@ -41,9 +43,10 @@ namespace StarCartel.Tests
             }
         }
 
-        private IEnumerator Open(int players = 3, string[] names = null)
+        private IEnumerator Open(int players = 3, string[] names = null, Scenario scenario = null)
         {
-            GameLaunch.Setup = new GameSetup(players, names, seed: 7UL);
+            GameLaunch.Setup = scenario == null ? new GameSetup(players, names, seed: 7UL)
+                : new GameSetup(scenario, openHands: true, seats: Enumerable.Repeat(SeatKind.HumanPlayer, scenario.PlayerCount).ToArray());
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;
@@ -96,6 +99,208 @@ namespace StarCartel.Tests
             var corners = new Vector3[4];
             rect.GetWorldCorners(corners);
             return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator EmptySpaceClosesEveryDrawer_ButCardsAndDrawerContentsDoNot([Values(false, true)] bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
+            _renderer.OneCommPodAtATime = portrait;
+            _renderer.ToggleCommPod(P1);
+            _renderer.ToggleCommPod(P2);
+            yield return new WaitForSecondsRealtime(0.35f);
+            Canvas.ForceUpdateCanvases();
+            var drawer = _renderer.CommPodDrawerOf(P2);
+            yield return Click(ReachablePoint(new[] { drawer }));
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2), "A real click inside the drawer keeps it open.");
+            yield return Click(ReachablePoint(_renderer.HandOf(P0).GetComponentsInChildren<CardPointer>()
+                .Select(card => (RectTransform)card.transform)));
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2), "A real click on a visible hand card keeps the drawer open.");
+            // Outside the canvas is empty screen space, with no card, control or drawer under the pointer.
+            Set(_mouse.position, new Vector2(-100f, -100f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1));
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+        }
+
+        private IEnumerator Click(Vector2 point)
+        {
+            Set(_mouse.position, point);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private static Vector2 ReachablePoint(IEnumerable<RectTransform> areas)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var area in areas)
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            foreach (var x in new[] { 0.5f, 0.25f, 0.75f })
+            {
+                var local = area.rect.min + Vector2.Scale(area.rect.size, new Vector2(x, y));
+                var point = RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(local));
+                if (point.x < 0f || point.y < 0f || point.x >= Screen.width || point.y >= Screen.height) continue;
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(area)) return point;
+            }
+            Assert.Fail("No visible part of the requested surface can be reached by the pointer.");
+            return default;
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeClosesNewestDrawerBeforeOpeningPause()
+        {
+            yield return Open();
+            _renderer.OneCommPodAtATime = false;
+            _renderer.ToggleCommPod(P1);
+            _renderer.ToggleCommPod(P2);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            for (var i = 0; i < 3; i++)
+            {
+                Press(keyboard.escapeKey);
+                yield return null;
+                Release(keyboard.escapeKey);
+                yield return null;
+                Assert.AreEqual(i == 2, Object.FindFirstObjectByType<PauseScreen>().IsPaused);
+                Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+                Assert.AreEqual(i == 0, _renderer.IsCommPodOpen(P1));
+            }
+        }
+
+        private static HotSeatSession SceneSession() => (HotSeatSession)typeof(GameScreen)
+            .GetField("_session", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(Object.FindFirstObjectByType<GameScreen>());
+
+        private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
+
+        /// <summary>Spy Satellite in the scene's own session: Player 2 holds the Planets to steal, Player 3 holds none.</summary>
+        private IEnumerator ChooseSpySatelliteTarget(bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.PlanetsToTake));
+            _renderer.OneCommPodAtATime = portrait;
+            var session = SceneSession();
+            var spy = session.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite");
+            session.SelectCard(spy.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            Redraw();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SpySatelliteKeepsTheTargetDrawerOpen_WithTheViewersFloorDimmed([Values(false, true)] bool portrait)
+        {
+            yield return ChooseSpySatelliteTarget(portrait);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer holding the Planets to steal opens.");
+            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
+            if (!portrait)
+            {
+                _renderer.ToggleCommPod(P2);
+                Assert.IsTrue(_renderer.IsCommPodOpen(P2));
+            }
+            Set(_mouse.position, new Vector2(-100f, -100f));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "A click on empty space keeps the drawer holding the targets.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Other drawers close.");
+            Redraw();
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The target drawer stays open on the next redraw.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeDuringATargetChoice_ClosesOtherDrawersFirst_ThenCancelsThePlay([Values(false, true)] bool portrait)
+        {
+            yield return ChooseSpySatelliteTarget(portrait);
+            if (!portrait) _renderer.ToggleCommPod(P2);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            if (!portrait)
+            {
+                Press(keyboard.escapeKey);
+                yield return null;
+                Release(keyboard.escapeKey);
+                yield return null;
+                Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Escape closes the drawer the viewer opened first.");
+                Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+                Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "The play is not cancelled yet.");
+            }
+            Press(keyboard.escapeKey);
+            yield return null;
+            Release(keyboard.escapeKey);
+            yield return null;
+            Assert.AreNotEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "With only the target drawer open, Escape cancels.");
+            Assert.IsFalse(pause.IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator AFoldedPodGlowsOnce_AndNotUnderReduceMotion([Values(false, true)] bool reduceMotion)
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            _renderer.ReduceMotion = reduceMotion;
+            _renderer.ToggleCommPod(P2);
+            var swap = session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap");
+            session.SelectCard(swap.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(!reduceMotion, _renderer.CommPodOf(P2).Find("Fold glow") != null, "The pod glows as its drawer folds, unless motion is reduced.");
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsNull(_renderer.CommPodOf(P2).Find("Fold glow"), "A redraw during the same choice does not glow again.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlanetSwapFoldsDrawersForOwnChoice_AndRestoresThemAfterward([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            _renderer.OneCommPodAtATime = portrait;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            _renderer.ToggleCommPod(P1);
+            if (!portrait) _renderer.ToggleCommPod(P2);
+            var swap = session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap");
+            session.SelectCard(swap.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f);
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1));
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+            session.ClickCard(session.Screen.View.Tables[P0].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.AreEqual(!portrait, _renderer.IsCommPodOpen(P2));
         }
 
         [UnityTest]
@@ -485,6 +690,7 @@ namespace StarCartel.Tests
             yield return null;
 
             var holder = session.Screen.Opponents.Single(o => o.Groups.SelectMany(g => g.Group.Cards).Any(c => session.Screen.HighlightedCards.Contains(c.InstanceId)));
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
             Assert.IsTrue(_renderer.IsCommPodOpen(holder.Player));
             Assert.IsNotNull(_renderer.CommPodDrawerOf(holder.Player));
         }

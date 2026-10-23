@@ -8,6 +8,7 @@ using StarCartel.Presentation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
@@ -60,19 +61,22 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HiddenDraw_FliesAsLightIntoTheCommPod_AndFlashesOnArrival()
+        public IEnumerator HiddenDraw_FliesAsCardBackIntoTheCommPod_AndFlashesOnArrival()
         {
             yield return Open();
             yield return Finish();
             Draw();
-            Assert.IsNull(_flights.Find("Card back"), "Hidden draws never create a card back.");
-            Assert.IsNotNull(_flights.Find("Hidden draw trail"));
+            Assert.IsNotNull(_flights.Find("Card back"));
+            Assert.IsEmpty(_flights.GetComponentsInChildren<CardView>(true), "A hidden draw never carries a card identity.");
+            Assert.IsTrue(_flights.GetComponentsInChildren<Image>(true)
+                .Any(i => i.sprite != null && i.sprite.texture.name == "card-back"));
             var sphere = (RectTransform)_renderer.CommPodOf(new PlayerId(1)).Find("Avatar");
             var target = sphere.TransformPoint(sphere.rect.center);
             Transform flash = null;
-            for (var time = 0f; flash == null && time < 1f; time += Time.unscaledDeltaTime)
+            for (var time = 0f; flash == null && time < 3f; time += Time.unscaledDeltaTime)
             {
                 flash = _flights.Find("CommPod arrival flash");
+                if (flash != null && !flash.gameObject.activeInHierarchy) flash = null;
                 if (flash == null) yield return null;
             }
             Assert.IsNotNull(flash);
@@ -110,8 +114,7 @@ namespace StarCartel.Tests
             yield return Open();
             yield return Finish();
             Draw(true);
-            Assert.IsNotNull(_flights.Find("Hidden draw trail"));
-            Assert.IsNull(_flights.Find("Card back"));
+            Assert.IsNotNull(_flights.Find("Card back"));
             for (var time = 0f; _playback.IsPlaying && time < 2f; time += Time.unscaledDeltaTime)
             {
                 Assert.IsNull(_flights.Find("CommPod arrival flash"));
@@ -119,6 +122,25 @@ namespace StarCartel.Tests
             }
             yield return null;
             Assert.AreEqual(0, _flights.childCount);
+        }
+
+        [UnityTest]
+        public IEnumerator PublicDraw_FliesFaceDown_ThenRevealsTheLandedHandCard()
+        {
+            yield return Open();
+            yield return Finish();
+            var screen = HotSeatSession.Start(Game.Create(4, 7UL),
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }).Screen;
+            var card = screen.Hand[0];
+            screen = WithEvents(screen, new[] { new CardsDrawn(screen.Viewer, new[] { card }) });
+            _renderer.Render(screen, false);
+            Canvas.ForceUpdateCanvases();
+            _playback.Play(screen, "Space", 0f, FeedbackContext.For(screen, false, AISpeed.Normal), () => { });
+            Assert.IsNotNull(_flights.Find("Card back"));
+            Assert.IsEmpty(_flights.GetComponentsInChildren<CardView>(true));
+            yield return Finish();
+            Assert.IsTrue(_renderer.FindCard(card.InstanceId).gameObject.activeInHierarchy);
+            Assert.AreEqual(1f, _renderer.FindCard(card.InstanceId).GetComponent<CanvasGroup>().alpha);
         }
         private static ScreenModel WithEvents(ScreenModel screen, IReadOnlyList<GameEvent> events) =>
             new ScreenModel(
