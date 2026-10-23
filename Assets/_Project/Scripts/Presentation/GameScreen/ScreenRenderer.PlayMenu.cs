@@ -145,5 +145,12 @@ namespace StarCartel.Presentation
             if (_returnSourceGroup != null) _returnSourceGroup.alpha = _returnSourceAlpha;
             _playSourceGroup = _returnSourceGroup = null;
         }
+
+        private void RestoreDraggedPlaySource(int id)
+        {
+            // The selected hand card can still be picked up beneath its contextual menu.
+            // Its held Canvas must display the original again rather than inherit the lift's hidden source.
+            if (_playPictureId == id && _playSourceGroup != null) _playSourceGroup.alpha = _playSourceAlpha;
+        }
     }
 }
