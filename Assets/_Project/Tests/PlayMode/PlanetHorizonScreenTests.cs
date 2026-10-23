@@ -54,6 +54,12 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             renderer.Render(HotSeatSession.Start(5, 7UL, playerNames: names, openHands: true).Screen, false);
             yield return null;
+            var vault = renderer.VaultOf(new PlayerId(0));
+            Assert.AreEqual(portrait ? 168f : 210f, vault.rect.width, 0.1f, "The crystal grows by half in both layouts.");
+            Assert.AreEqual(156f, vault.rect.height, 0.1f);
+            var value = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault total");
+            Assert.GreaterOrEqual(value.fontSize, 32f);
+            Assert.IsNotNull(value.GetComponent<Shadow>(), "A dark shadow keeps the value readable over the facets.");
             renderer.ReduceMotion = false;
             var satellite = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky/Satellite") as RectTransform;
             var protectedAreas = renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()

@@ -822,9 +822,12 @@ namespace StarCartel.Presentation
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
                 screen.Panel == DecisionPanel.Payment, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
+            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), 34f,
                 TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
+            shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
@@ -886,7 +889,12 @@ namespace StarCartel.Presentation
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
                     .OnComplete(Settle);
                 CardDropped?.Invoke(card.InstanceId, zone);
-            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
+            }, dragged =>
+            {
+                var offer = Lights.OfferAt(offers, dragged.ScreenPoint);
+                drag.SetOverDropZone(offer != null);
+                Lights.ShowLabel(offer, rect);
+            }, () =>
             {
                 Lights.LightUp(offers);
             });
@@ -987,7 +995,9 @@ namespace StarCartel.Presentation
                             previewIndex = index;
                             PreviewHandMove(cards, positions, from, index);
                         }
-                        Lights.ShowLabel(overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint));
+                        var over = overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint);
+                        drag.SetOverDropZone(over != null);
+                        Lights.ShowLabel(over, cards[from]);
                     }, () =>
                     {
                         _held = drag;

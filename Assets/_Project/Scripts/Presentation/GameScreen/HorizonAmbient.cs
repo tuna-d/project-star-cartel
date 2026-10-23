@@ -10,7 +10,6 @@ namespace StarCartel.Presentation
         private RectTransform _planet, _moon, _satellite, _horizon;
         private readonly RectTransform[] _asteroids = new RectTransform[3];
         private readonly RectTransform[] _comets = new RectTransform[2];
-        private readonly Vector3[] _titleCorners = new Vector3[4];
         private Image _light;
         private ScreenRenderer _renderer;
         private DeviceLayout _layout;
@@ -114,40 +113,17 @@ namespace StarCartel.Presentation
 
         private void PositionSatellite()
         {
-            // Keep the pass below the pods; fit its whole footprint and a small sweep beside the actual title.
+            // The open sky at the right of the banner leaves the pods above, the map to the left,
+            // and Pause on the far side of the screen. The path is relative to the safe area.
             var rect = (RectTransform)transform;
             var safe = _layout != null ? _layout.SafeArea : null;
             var topLeft = safe != null
                 ? (Vector2)rect.InverseTransformPoint(safe.TransformPoint(new Vector2(safe.rect.xMin, safe.rect.yMax)))
                 : new Vector2(rect.rect.xMin, rect.rect.yMax);
+            var width = safe != null ? safe.rect.width : rect.rect.width;
             _satellite.localScale = Vector3.one;
-            var size = _satellite.rect.size;
-            var centre = topLeft + new Vector2(_portrait ? 36f : 114f, -226f - 12f - size.y / 2f - 4f);
-            var drift = 8f;
-            var title = _renderer != null ? _renderer.TurnText : null;
-            if (title != null && title.gameObject.activeInHierarchy)
-            {
-                title.GetWorldCorners(_titleCorners);
-                var left = float.PositiveInfinity;
-                var right = float.NegativeInfinity;
-                foreach (var corner in _titleCorners)
-                {
-                    var point = rect.InverseTransformPoint(corner);
-                    left = Mathf.Min(left, point.x);
-                    right = Mathf.Max(right, point.x);
-                }
-                var reach = _satellite.rect.width / 2f + 8f + 12f;
-                if (centre.x + reach > left && centre.x - reach < right)
-                {
-                    var gutter = left - 12f - rect.rect.xMin;
-                    const float minimumDrift = 2f;
-                    var scale = Mathf.Min(1f, (gutter - minimumDrift * 2f) / size.x);
-                    _satellite.localScale = Vector3.one * scale;
-                    size *= scale;
-                    drift = Mathf.Clamp((gutter - size.x) / 2f, 0f, drift);
-                    centre.x = rect.rect.xMin + size.x / 2f + drift;
-                }
-            }
+            var centre = topLeft + new Vector2(width - (_portrait ? 42f : 200f), -264f);
+            var drift = _portrait ? 4f : 60f;
             centre += new Vector2((Mathf.PingPong(_elapsed / 8f, 1f) * 2f - 1f) * drift, Mathf.Sin(_elapsed * 0.08f) * 4f);
             _satellite.anchoredPosition = centre - rect.rect.min;
         }

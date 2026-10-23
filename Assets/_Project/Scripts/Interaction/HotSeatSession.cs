@@ -1371,7 +1371,7 @@ namespace StarCartel.Interaction
             if (table != null) plays.Add(table);
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
-            if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
+            if (vault != null) plays.Add(new DropPlay(DropZone.Vault, $"Put in Vault · +{Crystals.Format(card.Definition.CashValue)}", vault.Command, null));
             if (IsStandalonePlay(card.Definition))
             {
                 var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);

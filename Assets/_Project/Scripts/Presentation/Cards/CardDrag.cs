@@ -41,6 +41,34 @@ namespace StarCartel.Presentation
         private PointerEventData _event;
         private Canvas _heldCanvas;
         private bool _touch;
+        private Vector3 _restScale;
+        private CanvasGroup _appearance;
+        private float _restAlpha;
+        private bool _overDropZone;
+
+        /// <summary>Leaves the landing label readable while this card is over an offered play.</summary>
+        public void SetOverDropZone(bool over)
+        {
+            if (_overDropZone == over) return;
+            _overDropZone = over;
+            if (over)
+            {
+                _restScale = transform.localScale;
+                if (!TryGetComponent(out _appearance)) _appearance = gameObject.AddComponent<CanvasGroup>();
+                _restAlpha = _appearance.alpha;
+                var rect = (RectTransform)transform;
+                rect.anchoredPosition += Vector2.Scale(rect.rect.center, (Vector2)(_restScale * 0.45f));
+                transform.localScale = _restScale * 0.55f;
+                _appearance.alpha = _restAlpha * 0.5f;
+            }
+            else
+            {
+                var rect = (RectTransform)transform;
+                rect.anchoredPosition -= Vector2.Scale(rect.rect.center, (Vector2)(_restScale * 0.45f));
+                transform.localScale = _restScale;
+                if (_appearance != null) _appearance.alpha = _restAlpha;
+            }
+        }
 
         /// <summary>The offset in the parent's coordinates: a finger lift or the mouse's original grip.</summary>
         private Vector2 _grip;
@@ -58,6 +86,7 @@ namespace StarCartel.Presentation
         /// <summary>Draws the card as it lies again, after it was held. A no-op while it is not.</summary>
         public void PutDown()
         {
+            SetOverDropZone(false);
             if (_heldCanvas == null) return;
             Destroy(_heldCanvas);
             _heldCanvas = null;
@@ -124,6 +153,7 @@ namespace StarCartel.Presentation
         {
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
+            if (_overDropZone) rect.anchoredPosition += Vector2.Scale(rect.rect.center, (Vector2)(_restScale * 0.45f));
             _dragged?.Invoke(Point(eventData));
         }
 
@@ -131,6 +161,7 @@ namespace StarCartel.Presentation
         {
             if (_dragPointer != eventData.pointerId) return;
             if (_touch) Follow(eventData);
+            SetOverDropZone(false);
             _dragPointer = null;
             Holding.Remove(this);
             _dropped?.Invoke(Point(eventData));
@@ -147,6 +178,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            SetOverDropZone(false);
             _dragPointer = null;
             Holding.Remove(this);
         }
