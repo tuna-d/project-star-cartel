@@ -41,6 +41,47 @@ namespace StarCartel.Presentation
         private PointerEventData _event;
         private Canvas _heldCanvas;
         private bool _touch;
+        private Vector3 _restScale;
+        private CanvasGroup _appearance;
+        private bool _addedAppearance;
+        private float _restAlpha;
+        private bool _overDropZone;
+
+        /// <summary>How small and faint the held card gets over a Drop Zone, so the zone's label stays readable.</summary>
+        private const float OverZoneScale = 0.55f;
+        private const float OverZoneAlpha = 0.5f;
+
+        /// <summary>Leaves the landing label readable while this card is over an offered play.</summary>
+        public void SetOverDropZone(bool over)
+        {
+            if (_overDropZone == over) return;
+            _overDropZone = over;
+            var rect = (RectTransform)transform;
+            if (over)
+            {
+                _restScale = transform.localScale;
+                _addedAppearance = !TryGetComponent(out _appearance);
+                if (_addedAppearance) _appearance = gameObject.AddComponent<CanvasGroup>();
+                _restAlpha = _appearance.alpha;
+                rect.anchoredPosition += ShrinkShift(rect);
+                transform.localScale = _restScale * OverZoneScale;
+                _appearance.alpha = _restAlpha * OverZoneAlpha;
+            }
+            else
+            {
+                rect.anchoredPosition -= ShrinkShift(rect);
+                transform.localScale = _restScale;
+                if (_appearance == null) return;
+                // A group added only for the fade goes again, so it never stays on the card.
+                // Removed at once: a quick move back over a zone in the same frame must not find it still there.
+                if (_addedAppearance) DestroyImmediate(_appearance);
+                else _appearance.alpha = _restAlpha;
+                _appearance = null;
+            }
+        }
+
+        /// <summary>Keeps the shrunk card centred where the full-size card was.</summary>
+        private Vector2 ShrinkShift(RectTransform rect) => Vector2.Scale(rect.rect.center, (Vector2)(_restScale * (1f - OverZoneScale)));
 
         /// <summary>The offset in the parent's coordinates: a finger lift or the mouse's original grip.</summary>
         private Vector2 _grip;
@@ -58,6 +99,7 @@ namespace StarCartel.Presentation
         /// <summary>Draws the card as it lies again, after it was held. A no-op while it is not.</summary>
         public void PutDown()
         {
+            SetOverDropZone(false);
             if (_heldCanvas == null) return;
             Destroy(_heldCanvas);
             _heldCanvas = null;
@@ -124,6 +166,7 @@ namespace StarCartel.Presentation
         {
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
+            if (_overDropZone) rect.anchoredPosition += ShrinkShift(rect);
             _dragged?.Invoke(Point(eventData));
         }
 
@@ -131,6 +174,7 @@ namespace StarCartel.Presentation
         {
             if (_dragPointer != eventData.pointerId) return;
             if (_touch) Follow(eventData);
+            SetOverDropZone(false);
             _dragPointer = null;
             Holding.Remove(this);
             _dropped?.Invoke(Point(eventData));
@@ -147,6 +191,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            SetOverDropZone(false);
             _dragPointer = null;
             Holding.Remove(this);
         }

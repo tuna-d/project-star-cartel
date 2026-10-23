@@ -36,7 +36,7 @@ namespace StarCartel.Presentation
         private const float PortraitVaultCentreShift = 56f;
 
         /// <summary>The room at the right end of the hand's place the Vault crystal takes while the viewer pays in portrait.</summary>
-        private const float PortraitPaymentVaultWidth = 132f;
+        private const float PortraitPaymentVaultWidth = 184f;
 
         /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
@@ -102,7 +102,7 @@ namespace StarCartel.Presentation
                 if (viewerPays)
                 {
                     BottomStretch(table, 16f, 6f, 16f + PortraitPaymentVaultWidth, 316f);
-                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 110f), new Vector2(112f, 104f));
+                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 90f), new Vector2(168f, 156f));
                     BottomStretch(hand, 16f, -340f, 16f, 316f);
                     return;
                 }
@@ -113,12 +113,12 @@ namespace StarCartel.Presentation
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
                 table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
-                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(112f, 104f));
+                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(168f, 156f));
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
                 return;
             }
 
-            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(210f, 156f));
             if (!viewerPays)
             {
                 // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.

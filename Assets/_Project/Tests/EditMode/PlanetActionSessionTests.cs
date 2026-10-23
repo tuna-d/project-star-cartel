@@ -76,6 +76,40 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
         }
 
+        [Test]
+        public void ChoiceSide_FollowsPlanetSwapFromOpponentToOwnCards_AndEndsOnCancel()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra, Andromeda }, Nothing, PlanetSwap);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            Play(session, PlanetSwap, "Swap Planets");
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            session.ClickCard(IdOn(session, P1, Lyra));
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            session.ClickCard(IdOn(session, P0, Orion));
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            session.Cancel();
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+        }
+
+        [Test]
+        public void ChoiceSide_IdentifiesSpySatelliteAndSystemInvasionOpponentChoices()
+        {
+            var spy = Ready(Nothing, new[] { Orion, Phoenix }, Nothing, SpySatellite);
+            Play(spy, SpySatellite, "Steal a Planet");
+            Assert.AreEqual(CardChoiceSide.Opponent, spy.Screen.ChoiceSide);
+            var invasion = Ready(Nothing, new[] { Draco, Draco }, new[] { Lyra, Lyra }, SystemInvasion);
+            Play(invasion, SystemInvasion, "Invade a Complete System");
+            Assert.AreEqual(CardChoiceSide.Opponent, invasion.Screen.ChoiceSide);
+        }
+
+        [Test]
+        public void ChoiceSide_PaymentWithPlanetsAsksForOwnCards()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+        }
+
         // --- Spy Satellite ---
 
         [Test]

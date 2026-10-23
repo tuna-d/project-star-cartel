@@ -23,5 +23,8 @@ namespace StarCartel.GameCore
 
         /// <summary>Whether a player with <paramref name="completeSystems"/> counted Complete Systems is at Match Point: one short of winning.</summary>
         public static bool IsMatchPoint(int completeSystems) => completeSystems == CompleteSystemsToWin - 1;
+
+        /// <summary>The Tax an add-on adds to the Complete System it is placed on: Space Station or Orbital Colony.</summary>
+        public static int AddOnTaxOf(CardDefinition addOn) => addOn.ActionType == GameCore.ActionType.SpaceStation ? SpaceStationTax : OrbitalColonyTax;
     }
 }

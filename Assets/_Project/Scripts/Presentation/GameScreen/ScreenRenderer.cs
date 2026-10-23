@@ -131,8 +131,6 @@ namespace StarCartel.Presentation
         private const float SummaryWinnerFill = 0.2f;
         private const float SummaryRowFill = 0.6f;
 
-        /// <summary>The size of the "SC" mark on a flying card back.</summary>
-        private const float CardBackMarkSize = 30f;
 
         /// <summary>How long a card let go on no Drop Zone takes to fly back to its place in the hand.</summary>
         private const float ReturnDuration = 0.22f;
@@ -166,6 +164,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform discardPileArea;
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
+        [SerializeField] private Sprite cardBackSprite;
         [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
@@ -289,6 +288,7 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            PreparePlayPicture(screen);
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
                 || screen.DiscardPile != null) CloseDiscardPreview();
             StopHandSlide();
@@ -302,6 +302,7 @@ namespace StarCartel.Presentation
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
             else ShowGame(screen);
+            ReturnPlayPicture();
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
@@ -470,6 +471,8 @@ namespace StarCartel.Presentation
             var button = _style.PrimaryButton(panel.transform, $"I'M {name.ToUpperInvariant()}", () => HandoffConfirmed?.Invoke(), size: Tokens.Type.Label);
             button.name = "Confirm";
             Ui.Place((RectTransform)button.transform, (width - HandoffButtonWidth) / 2f, top + HandoffButtonOffset, HandoffButtonWidth, BigButtonHeight);
+            var back = CreateCardBack(panel.transform);
+            Ui.Place(back, (width - 75f) / 2f, top + HandoffButtonOffset + BigButtonHeight + Tokens.Space.L, 75f, 105f);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -838,9 +841,12 @@ namespace StarCartel.Presentation
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
                 screen.Panel == DecisionPanel.Payment && !portrait, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
+            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), 34f,
                 TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
+            shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
             var cards = screen.Vault;
             var cardWidth = CardWidth * TableCardScale;
@@ -902,7 +908,12 @@ namespace StarCartel.Presentation
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
                     .OnComplete(Settle);
                 CardDropped?.Invoke(card.InstanceId, zone);
-            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
+            }, dragged =>
+            {
+                var offer = Lights.OfferAt(offers, dragged.ScreenPoint);
+                drag.SetOverDropZone(offer != null);
+                Lights.ShowLabel(offer, rect);
+            }, () =>
             {
                 Lights.LightUp(offers);
             });
@@ -1003,7 +1014,9 @@ namespace StarCartel.Presentation
                             previewIndex = index;
                             PreviewHandMove(cards, positions, from, index);
                         }
-                        Lights.ShowLabel(overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint));
+                        var over = overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint);
+                        drag.SetOverDropZone(over != null);
+                        Lights.ShowLabel(over, cards[from]);
                     }, () =>
                     {
                         _held = drag;
@@ -1147,6 +1160,7 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
+            StopPlayPicture();
             StopHandSlide();
             _returnFlight.Stop();
         }
@@ -1316,12 +1330,7 @@ namespace StarCartel.Presentation
         /// <summary>A card back, for animating cards whose faces the viewer may not see, under <paramref name="parent"/>.</summary>
         public RectTransform CreateCardBack(Transform parent)
         {
-            var back = Ui.Panel("Card back", parent, Color.white);
-            back.sprite = Surfaces.CardBack;
-            back.preserveAspect = true;
-            Highlight(back.gameObject, Tokens.Glow.Distance, CardPalette.WithAlpha(Tokens.Colors.Accent, Tokens.Glow.Hover));
-            var mark = Ui.Text("Mark", back.transform, headingFont, CardBackMarkSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SC");
-            Ui.Stretch(mark.rectTransform);
+            var back = CardBackLayer("Card back", parent);
             return Centred(back.rectTransform);
         }
 
@@ -1679,6 +1688,7 @@ namespace StarCartel.Presentation
                 Ui.Place(buttons[i], 8f, buttonTop, width - 16f, buttonHeights[i]);
                 buttonTop += buttonHeights[i] + 8f;
             }
+            LiftPlayPicture(enlarged, inHand, selected.InstanceId, menu.rectTransform);
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>

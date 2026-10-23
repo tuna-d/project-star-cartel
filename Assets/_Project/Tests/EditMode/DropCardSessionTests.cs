@@ -9,7 +9,7 @@ namespace StarCartel.Tests
     /// <summary>Dragging a hand card onto a <see cref="DropZone"/> through the <see cref="HotSeatSession"/>: which zones a card lists and what dropping on one does.</summary>
     public class DropCardSessionTests
     {
-        private static readonly string Vault3 = "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)";
+        private static readonly string Vault3 = "Put in Vault · +3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>";
 
         private static HotSeatSession SessionWhereP0Holds(params CardDefinition[] cards) =>
             HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);
@@ -32,7 +32,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void AMoneyCard_ListsTheVault_WithThePlayMenusLabel()
+        public void AMoneyCard_ListsTheVault_WithTheCashValueItAdds()
         {
             var session = SessionWhereP0Holds(Money3);
 
@@ -43,7 +43,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheLabel_IsTheLabelOfTheVaultEntryOfThePlayMenu()
+        public void TheVaultDropLabel_ShowsTheGain_WhileTheMenuKeepsItsActionLabel()
         {
             var session = SessionWhereP0Holds(Bounty);
             var id = IdOf(session, Bounty);
@@ -52,7 +52,8 @@ namespace StarCartel.Tests
             var vaultEntry = session.Screen.PlayOptions.Single(o => o.Kind == PlayKind.Vault).Label;
             session.Cancel();
 
-            Assert.AreEqual(vaultEntry, OffersOf(session, id).Single(o => o.Zone.Equals(DropZone.Vault)).Label);
+            Assert.AreEqual("Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)", vaultEntry);
+            Assert.AreEqual(Vault3, OffersOf(session, id).Single(o => o.Zone.Equals(DropZone.Vault)).Label);
         }
 
         [Test]

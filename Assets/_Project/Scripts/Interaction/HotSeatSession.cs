@@ -1201,7 +1201,8 @@ namespace StarCartel.Interaction
                 hidden ? null : _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards),
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
                 turnTimeLimit: _timed?.Limit,
-                winningHint: winningHint);
+                winningHint: winningHint,
+                choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1371,7 +1372,7 @@ namespace StarCartel.Interaction
             if (table != null) plays.Add(table);
 
             var vault = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Vault && e.Command != null);
-            if (vault != null) plays.Add(new DropPlay(DropZone.Vault, vault.Option.Label, vault.Command, null));
+            if (vault != null) plays.Add(new DropPlay(DropZone.Vault, $"Put in Vault · +{Crystals.Format(card.Definition.CashValue)}", vault.Command, null));
             if (IsStandalonePlay(card.Definition))
             {
                 var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);
@@ -1485,6 +1486,22 @@ namespace StarCartel.Interaction
 
         /// <summary>The cards chosen in the open discard or payment panel.</summary>
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
+
+        /// <summary>The side of the first unfinished card choice, or a payment that can use Planets.</summary>
+        private CardChoiceSide ChoiceSideFor(PlayerView view)
+        {
+            if (view == null) return CardChoiceSide.Neither;
+            if (PaymentToMake != null)
+                return view.Tables[view.Viewer].SelectMany(g => g.Cards)
+                    .Any(c => Choosable.Any(p => p.InstanceId == c.InstanceId))
+                    ? CardChoiceSide.Own : CardChoiceSide.Neither;
+            if (_picks.Length > 0 && StepToPick == null) return CardChoiceSide.Neither;
+            if (_picks.Length == 0 && _step != Step.ChoosingTarget) return CardChoiceSide.Neither;
+            var choices = _picks.Length > 0 ? CardTargetsAt(StepToPick.Value) : _targets;
+            var cards = choices.SelectMany(t => t.Cards).ToArray();
+            if (cards.Length == 0) return CardChoiceSide.Neither;
+            return cards.All(id => Locate(view, id).Owner == view.Viewer) ? CardChoiceSide.Own : CardChoiceSide.Opponent;
+        }
 
         /// <summary>What clicking one of the highlighted cards chooses, for the play being made.</summary>
         private string TargetText(PlayerView view)
