@@ -9,7 +9,7 @@ namespace StarCartel.Tests
     /// <summary>Dragging a hand card onto a <see cref="DropZone"/> through the <see cref="HotSeatSession"/>: which zones a card lists and what dropping on one does.</summary>
     public class DropCardSessionTests
     {
-        private static readonly string Vault3 = "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)";
+        private static readonly string Vault3 = "Put in Vault · +3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>";
 
         private static HotSeatSession SessionWhereP0Holds(params CardDefinition[] cards) =>
             HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);

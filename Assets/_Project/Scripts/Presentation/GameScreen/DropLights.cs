@@ -18,8 +18,8 @@ namespace StarCartel.Presentation
         public const float MinHitSize = 88f;
 
         private const float HighlightOutline = 3f;
-        private const float LabelWidth = 320f;
-        private const float LabelHeight = 44f;
+        private const float LabelWidth = 400f;
+        private const float LabelHeight = 54f;
         private const float LabelTop = Tokens.Space.S;
         private const float LabelInset = Tokens.Space.S;
 
@@ -108,8 +108,12 @@ namespace StarCartel.Presentation
 
                 var chip = Ui.Panel("DropLabel", highlight.transform, Tokens.Colors.Accent, _rounded);
                 chip.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                Ui.Place(chip.rectTransform, (area.rect.width - LabelWidth) / 2f, LabelTop, LabelWidth, LabelHeight);
-                var text = Ui.Text("Label", chip.transform, _font, Tokens.Type.Caption, Tokens.Colors.Background,
+                Ui.Place(chip.rectTransform, (area.rect.width - LabelWidth) / 2f, area.rect.height + LabelTop, LabelWidth, LabelHeight);
+                // A held card has its own sorting canvas; the instruction must be above that too.
+                var canvas = chip.gameObject.AddComponent<Canvas>();
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 110;
+                var text = Ui.Text("Label", chip.transform, _font, 28f, Tokens.Colors.Background,
                     TextAlignmentOptions.Center, offer.Label);
                 Ui.Stretch(text.rectTransform, LabelInset, 0f, LabelInset, 0f);
                 chip.gameObject.SetActive(false);
@@ -118,7 +122,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Shows the label of <paramref name="offer"/>'s Drop Zone, and no other; null shows none.</summary>
-        public void ShowLabel(DropOffer offer)
+        public void ShowLabel(DropOffer offer, RectTransform held = null)
         {
             foreach (var light in _lights)
             {
@@ -126,7 +130,27 @@ namespace StarCartel.Presentation
                 var over = offer != null && light.Key.Equals(offer.Zone);
                 light.Value.Label.SetActive(over);
                 light.Value.Highlight.color = over ? Over : Rest;
+                if (over) PlaceLabel(light.Value, held);
             }
+        }
+
+        private static void PlaceLabel(Light light, RectTransform held)
+        {
+            var area = light.Highlight.rectTransform;
+            var top = area.rect.height + LabelTop;
+            var corners = new Vector3[4];
+            if (held != null)
+            {
+                held.GetWorldCorners(corners);
+                foreach (var corner in corners)
+                    top = Mathf.Max(top, area.rect.yMax - area.InverseTransformPoint(corner).y + LabelTop);
+            }
+            var canvas = area.GetComponentInParent<Canvas>().rootCanvas;
+            ((RectTransform)canvas.transform).GetWorldCorners(corners);
+            var left = area.InverseTransformPoint(corners[0]).x - area.rect.xMin + LabelInset;
+            var right = area.InverseTransformPoint(corners[2]).x - area.rect.xMin - LabelInset;
+            var x = Mathf.Clamp((area.rect.width - LabelWidth) / 2f, left, Mathf.Max(left, right - LabelWidth));
+            Ui.Place((RectTransform)light.Label.transform, x, top, LabelWidth, LabelHeight);
         }
 
         public void Clear()

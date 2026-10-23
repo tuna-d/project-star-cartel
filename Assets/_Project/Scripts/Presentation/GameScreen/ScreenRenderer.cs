@@ -884,7 +884,12 @@ namespace StarCartel.Presentation
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
                     .OnComplete(Settle);
                 CardDropped?.Invoke(card.InstanceId, zone);
-            }, dragged => Lights.ShowLabel(Lights.OfferAt(offers, dragged.ScreenPoint)), () =>
+            }, dragged =>
+            {
+                var offer = Lights.OfferAt(offers, dragged.ScreenPoint);
+                drag.SetOverDropZone(offer != null);
+                Lights.ShowLabel(offer, rect);
+            }, () =>
             {
                 Lights.LightUp(offers);
             });
@@ -985,7 +990,9 @@ namespace StarCartel.Presentation
                             previewIndex = index;
                             PreviewHandMove(cards, positions, from, index);
                         }
-                        Lights.ShowLabel(overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint));
+                        var over = overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint);
+                        drag.SetOverDropZone(over != null);
+                        Lights.ShowLabel(over, cards[from]);
                     }, () =>
                     {
                         _held = drag;

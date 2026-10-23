@@ -20,6 +20,33 @@ namespace StarCartel.Tests
     /// <summary>Dragging hand cards on the Game scene with simulated mouse and touch pointers.</summary>
     public class DragToPlayTests : PlayModeInputFixture
     {
+        [UnityTest]
+        public IEnumerator OverTheVault_TheHeldCardShrinksAndFades_AndItsGainLabelIsAboveIt()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var scale = card.localScale;
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
+            Assert.Less(card.localScale.x, scale.x * 0.8f);
+            Assert.Less(card.GetComponent<CanvasGroup>().alpha, 0.8f);
+            var label = Label();
+            StringAssert.Contains("+3", label.GetComponentInChildren<TMP_Text>().text);
+            Assert.Greater(label.GetComponent<Canvas>().sortingOrder, card.GetComponent<Canvas>().sortingOrder);
+            var text = label.GetComponentInChildren<TMP_Text>();
+            Assert.GreaterOrEqual(text.fontSize, 24f);
+            var labelCorners = new Vector3[4];
+            ((RectTransform)label.transform).GetWorldCorners(labelCorners);
+            var cardCorners = new Vector3[4];
+            card.GetWorldCorners(cardCorners);
+            Assert.LessOrEqual(labelCorners.Max(c => c.y), cardCorners.Min(c => c.y), "The label lies below the held card.");
+            yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)), ScreenCentre(Hand()));
+            Assert.AreEqual(scale.x, card.localScale.x, 0.01f);
+            Assert.AreEqual(1f, card.GetComponent<CanvasGroup>().alpha);
+            Release();
+        }
+
         private static readonly PlayerId Viewer = new PlayerId(0);
         private Mouse _mouse;
         private bool _reduceMotionBefore;
