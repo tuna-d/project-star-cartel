@@ -44,7 +44,7 @@ namespace StarCartel.Tests
             var hint = screen.WinningHint;
             var group = hint.Groups.Single();
             Assert.AreEqual(StarSystemId.Draco, group.System);
-            Assert.AreEqual(StarSystemId.Draco, screen.Rail[group.NodeIndex].System, "The node index points into the Orbit Rail.");
+            Assert.AreEqual(StarSystemId.Draco, screen.Floor[group.ColumnIndex].System, "The column index points into the Holo Floor.");
             CollectionAssert.AreEqual(new[] { InHand(game, P0, Draco).InstanceId }, group.CompletingCards.Select(c => c.InstanceId));
             CollectionAssert.AreEqual(new[] { InHand(game, P0, Draco).InstanceId }, hint.CompletingCardIds);
         }
@@ -128,7 +128,7 @@ namespace StarCartel.Tests
             var screen = ScreenOf(game);
 
             Assert.IsTrue(screen.ViewerAtMatchPoint);
-            Assert.AreEqual(1, screen.Rail.Count(n => n.System == StarSystemId.Lyra && !n.IsComplete));
+            Assert.AreEqual(1, screen.Floor.Count(n => n.System == StarSystemId.Lyra && !n.IsComplete));
             Assert.IsTrue(screen.Hand.Any(c => c.Definition == Lyra));
             Assert.IsFalse(screen.WinningHint.Exists);
         }

@@ -1,16 +1,16 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
     /// <summary>
-    /// One node of the viewer's Orbit Rail: a Planet Group, or all Unassigned Rogue Planets together. The screen draws
+    /// One column of the viewer's Holo Floor: a Planet Group, or all Unassigned Rogue Planets together. The screen draws
     /// what it states and decides nothing.
     /// </summary>
-    public sealed class RailNode
+    public sealed class FloorColumn
     {
-        /// <summary>The Planet Group this node shows; null for the node of the Unassigned Rogue Planets.</summary>
+        /// <summary>The Planet Group this column shows; null for the column of the Unassigned Rogue Planets.</summary>
         public PlanetGroup Group { get; }
 
         /// <summary>Its Star System; null for the Unassigned Rogue Planets.</summary>
@@ -30,6 +30,9 @@ namespace StarCartel.Interaction
         /// <summary>How many Planets the Star System needs; 0 for the Unassigned Rogue Planets.</summary>
         public int Size { get; }
 
+        /// <summary>How many more Planets the Planet Group needs to be complete, each drawn as a faint outline; 0 for the Unassigned Rogue Planets.</summary>
+        public int Missing => global::System.Math.Max(0, Size - Planets);
+
         public bool IsComplete { get; }
 
         /// <summary>Its Planets, or the Unassigned Rogue Planets, without add-ons.</summary>
@@ -37,6 +40,9 @@ namespace StarCartel.Interaction
 
         /// <summary>Its Space Station and Orbital Colony, when it has them.</summary>
         public IReadOnlyList<Card> AddOns { get; }
+
+        /// <summary>Every card of the column in the order it is stacked: its Planets, then its add-ons.</summary>
+        public IReadOnlyList<Card> Stack { get; }
 
         public bool HasAddOns => AddOns.Count > 0;
 
@@ -52,7 +58,7 @@ namespace StarCartel.Interaction
         /// <summary>The step of <see cref="TaxLadder"/> the owner is on, from 0, counting every Planet they hold in the Star System.</summary>
         public int LadderStep { get; }
 
-        private RailNode(PlanetGroup group, int? number, int zoneIndex, int planets, int size, IReadOnlyList<Card> cards,
+        private FloorColumn(PlanetGroup group, int? number, int zoneIndex, int planets, int size, IReadOnlyList<Card> cards,
             int tax, IReadOnlyList<int> ladder, int ladderStep)
         {
             Group = group;
@@ -63,6 +69,7 @@ namespace StarCartel.Interaction
             IsComplete = group != null && group.IsComplete;
             Cards = cards;
             AddOns = group == null ? new Card[0] : group.AddOns.ToArray();
+            Stack = cards.Concat(AddOns).ToArray();
             AddOnTax = group?.AddOnTax ?? 0;
             Tax = tax;
             TaxLadder = ladder;
@@ -70,26 +77,38 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The nodes of <paramref name="owner"/>'s Table in <paramref name="view"/>: a node per Planet Group in the order of
-        /// the Table, which keeps a group in place as it grows and adds new ones at the end, then one node for all their
-        /// Unassigned Rogue Planets when they have any.
+        /// The columns of <paramref name="owner"/>'s Table in <paramref name="view"/>: a column per Planet Group in the order
+        /// of the Table, which keeps a group in place as it grows and adds new ones at the end, then one column for all
+        /// their Unassigned Rogue Planets when they have any.
         /// </summary>
-        public static IReadOnlyList<RailNode> Of(PlayerView view, PlayerId owner)
+        public static IReadOnlyList<FloorColumn> Of(PlayerView view, PlayerId owner)
         {
             var groups = view.Tables[owner];
-            var nodes = new List<RailNode>();
+            var columns = new List<FloorColumn>();
             for (var i = 0; i < groups.Count; i++)
             {
                 var group = groups[i];
                 var system = StarSystems.Get(group.System);
                 var held = groups.Where(g => g.System == group.System).Sum(g => g.Cards.Count);
-                nodes.Add(new RailNode(group, TableGroup.NumberOf(groups, i), TableGroup.IndexInSystem(groups, i), group.Cards.Count,
+                columns.Add(new FloorColumn(group, TableGroup.NumberOf(groups, i), TableGroup.IndexInSystem(groups, i), group.Cards.Count,
                     system.Size, group.Cards, view.Tax(owner, group.System), system.TaxTable, global::System.Math.Min(held, system.Size) - 1));
             }
             var unassigned = view.UnassignedRoguePlanets[owner];
             if (unassigned.Count > 0)
-                nodes.Add(new RailNode(null, null, 0, unassigned.Count, 0, unassigned, 0, new int[0], -1));
-            return nodes;
+                columns.Add(new FloorColumn(null, null, 0, unassigned.Count, 0, unassigned, 0, new int[0], -1));
+            return columns;
+        }
+
+        /// <summary>
+        /// How <paramref name="columns"/> lie in rows in <paramref name="layout"/>, in order: one row in landscape; in
+        /// portrait two, the first taking the larger half. No row is empty.
+        /// </summary>
+        public static IReadOnlyList<IReadOnlyList<FloorColumn>> RowsOf(IReadOnlyList<FloorColumn> columns, ScreenLayout layout)
+        {
+            if (columns.Count == 0) return new IReadOnlyList<FloorColumn>[0];
+            if (layout != ScreenLayout.Portrait || columns.Count == 1) return new[] { columns };
+            var first = (columns.Count + 1) / 2;
+            return new IReadOnlyList<FloorColumn>[] { columns.Take(first).ToArray(), columns.Skip(first).ToArray() };
         }
     }
 }

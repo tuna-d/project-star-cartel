@@ -10,17 +10,17 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class WinningGroup
     {
-        /// <summary>The group's index among the viewer's Planet Groups in Table order, which is its node's index in <see cref="ScreenModel.Rail"/>.</summary>
-        public int NodeIndex { get; }
+        /// <summary>The group's index among the viewer's Planet Groups in Table order, which is its column's index in <see cref="ScreenModel.Floor"/>.</summary>
+        public int ColumnIndex { get; }
 
         public StarSystemId System { get; }
 
         /// <summary>The Planet, Dual Planet and Rogue Planet cards in hand the rules let complete this group now.</summary>
         public IReadOnlyList<Card> CompletingCards { get; }
 
-        public WinningGroup(int nodeIndex, StarSystemId system, IReadOnlyList<Card> completingCards)
+        public WinningGroup(int columnIndex, StarSystemId system, IReadOnlyList<Card> completingCards)
         {
-            NodeIndex = nodeIndex;
+            ColumnIndex = columnIndex;
             System = system;
             CompletingCards = completingCards;
         }

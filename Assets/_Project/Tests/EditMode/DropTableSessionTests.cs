@@ -77,7 +77,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ADualPlanet_WithNoPlanetGroupItFits_ListsTheTableAlone_SoTheWholeRailCanTakeIt()
+        public void ADualPlanet_WithNoPlanetGroupItFits_ListsTheTableAlone_SoTheWholeFloorCanTakeIt()
         {
             var session = Open(GameWhereP0Placed(new[] { Lyra, PhoenixOrion }, (Lyra, StarSystemId.Lyra)));
 
