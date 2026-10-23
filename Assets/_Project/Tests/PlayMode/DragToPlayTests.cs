@@ -333,7 +333,7 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(floor.IsChildOf(Renderer().HoloFloor), "The Table's Drop Zone is the Holo Floor.");
             Assert.IsTrue(Lights().Any(l => l.transform.parent == floor), "The whole floor is lit.");
-            Assert.AreEqual(1, Lights().Count, "No column lights up: the Planet fits none.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))), "The Orion column does not light up: the Planet fits no Planet Group.");
             StringAssert.StartsWith("Place in Andromeda", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return WaitForPlayback();

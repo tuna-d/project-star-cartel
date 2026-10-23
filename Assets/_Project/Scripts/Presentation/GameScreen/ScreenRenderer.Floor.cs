@@ -347,7 +347,7 @@ namespace StarCartel.Presentation
                 parts.Add((star.rectTransform, size));
             }
             var name = data.IsUnassigned ? "Unassigned" : StarSystems.Get(data.System.Value).Name + (data.Number != null ? $" #{data.Number}" : "");
-            var nameText = Ui.Text("Name", label, headingFont, size, colour, TextAlignmentOptions.Center, name);
+            var nameText = Ui.Text("System", label, headingFont, size, colour, TextAlignmentOptions.Center, name);
             nameText.fontStyle = FontStyles.UpperCase;
             parts.Add((nameText.rectTransform, nameText.GetPreferredValues(nameText.text).x));
             if (!data.IsUnassigned)
@@ -355,11 +355,11 @@ namespace StarCartel.Presentation
                 var held = Ui.Text("Held", label, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
                 parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
 
-                var pill = Ui.Panel("Tax pill", label, Tokens.Colors.SurfaceRaised, roundedSprite);
+                var pill = Ui.Panel("Tax", label, Tokens.Colors.SurfaceRaised, roundedSprite);
                 pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
                 pill.raycastTarget = false;
                 Highlight(pill.gameObject, 1f, CardPalette.WithAlpha(CardPalette.Crystal, 0.6f));
-                var tax = Ui.Text("Tax", pill.transform, boldFont, size, CardPalette.Crystal, TextAlignmentOptions.Center, Crystals.Format(data.Tax));
+                var tax = Ui.Text("Amount", pill.transform, boldFont, size, CardPalette.Crystal, TextAlignmentOptions.Center, Crystals.Format(data.Tax));
                 Ui.Stretch(tax.rectTransform);
                 parts.Add((pill.rectTransform, tax.GetPreferredValues(tax.text).x + 2f * FloorTaxPillPadding));
                 RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, tax, tax.text);

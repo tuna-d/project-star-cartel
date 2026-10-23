@@ -107,7 +107,13 @@ namespace StarCartel.Tests
 
         private static Vector2 Centre(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
 
-        private static TMP_Text TextNamed(Transform root, string name) => root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+        /// <summary>A text of a column's label (or of any other drawing), never one of the cards' own texts.</summary>
+        private static TMP_Text TextNamed(Transform root, string name) => (root.Find("Label") ?? root).GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+
+        /// <summary>A point on a column's label, which opens its popover: its cards may have clicks of their own.</summary>
+        private static Vector2 LabelPoint(RectTransform column) => RectTransformUtility.WorldToScreenPoint(null, column.TransformPoint(new Vector2(column.rect.center.x, column.rect.yMax - 8f)));
+
+        private static TMP_Text TaxOf(RectTransform column) => column.Find("Label/Tax/Amount").GetComponent<TMP_Text>();
 
         private static int Count(Transform root, string name) => root.GetComponentsInChildren<Image>().Count(i => i.name == name);
 
@@ -122,11 +128,11 @@ namespace StarCartel.Tests
             var columns = _renderer.FloorColumns;
 
             CollectionAssert.AreEqual(new[] { "Column Lyra", "Column Phoenix", "Column Draco" }, columns.Select(c => c.name));
-            CollectionAssert.AreEqual(new[] { "Lyra", "Phoenix", "Draco" }, columns.Select(c => TextNamed(c, "Name").text));
-            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "Name").color, "The name is in the Star System's colour.");
+            CollectionAssert.AreEqual(new[] { "Lyra", "Phoenix", "Draco" }, columns.Select(c => TextNamed(c, "System").text));
+            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "System").color, "The name is in the Star System's colour.");
             CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
-            CollectionAssert.AreEqual(new[] { Crystals.Format(2 + CoreInfo.SpaceStationTax), Crystals.Format(2), Crystals.Format(1) },
-                columns.Select(c => TextNamed(c, "Tax").text));
+            CollectionAssert.AreEqual(new[] { Crystals.Format(2 + CoreInfo.SpaceStationTax), Crystals.Format(2), Crystals.Format(StarSystems.Get(StarSystemId.Draco).TaxTable[0]) },
+                columns.Select(c => TaxOf(c).text));
             CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Label/Star") != null), "A Complete System carries a star.");
             CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete glow") != null), "A Complete System glows.");
             CollectionAssert.AreEqual(new[] { 3, 2, 1 }, columns.Select(CardsIn), "The Planets and the Space Station lie face up.");
@@ -144,8 +150,8 @@ namespace StarCartel.Tests
             var columns = _renderer.FloorColumns;
 
             CollectionAssert.AreEqual(new[] { "Column Orion", "Column Unassigned" }, columns.Select(c => c.name));
-            Assert.AreEqual("Unassigned", TextNamed(columns[1], "Name").text);
-            Assert.IsNull(columns[1].Find("Label/Tax pill"), "Unassigned Rogue Planets demand no Tax.");
+            Assert.AreEqual("Unassigned", TextNamed(columns[1], "System").text);
+            Assert.IsNull(columns[1].Find("Label/Tax"), "Unassigned Rogue Planets demand no Tax.");
             Assert.AreEqual(1, CardsIn(columns[1]));
             Assert.AreSame(columns[1], _renderer.DropAreaOf(DropZone.OfUnassignedRoguePlanet(0)));
         }
@@ -310,7 +316,7 @@ namespace StarCartel.Tests
             yield return OpenWithMouse(Scenarios.TablesInPlay, 3);
             Assert.IsNull(_renderer.FloorPopover);
 
-            yield return Click(Centre(_renderer.FloorColumns[0]));
+            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
 
             var popover = _renderer.FloorPopover;
             Assert.IsNotNull(popover);
@@ -321,10 +327,10 @@ namespace StarCartel.Tests
             for (var step = 0; step < 4; step++) StringAssert.EndsWith(Crystals.Format(step + 1), steps[step]);
             Assert.AreEqual($"Tax now  {Crystals.Format(3)}", TextNamed(popover, "Now").text);
 
-            yield return Click(Centre(_renderer.FloorColumns[0]));
+            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
             Assert.IsNull(_renderer.FloorPopover, "Touching the column again closes it.");
 
-            yield return Click(Centre(_renderer.FloorColumns[0]));
+            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
             Assert.IsNotNull(_renderer.FloorPopover);
             var background = (RectTransform)_renderer.GetComponent<Canvas>().transform;
             var elsewhere = RectTransformUtility.WorldToScreenPoint(null, background.TransformPoint(
@@ -340,7 +346,7 @@ namespace StarCartel.Tests
         {
             yield return OpenWithMouse(Scenarios.OneMoveFromWinning);
 
-            yield return Click(Centre(_renderer.FloorColumns[0]));
+            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
 
             var popover = _renderer.FloorPopover;
             Assert.AreEqual(3, popover.GetComponentsInChildren<CardView>().Count(), "Two Planets and the Space Station.");
@@ -356,7 +362,7 @@ namespace StarCartel.Tests
             var column = _renderer.FloorColumns.Single();
 
             Assert.AreEqual("3/4", TextNamed(column, "Held").text);
-            Assert.AreEqual(Crystals.Format(3), TextNamed(column, "Tax").text);
+            Assert.AreEqual(Crystals.Format(3), TaxOf(column).text);
             Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("Kr") || t.text.Contains(" Cr")),
                 "Money is an amount with the Cut Gem.");
         }

@@ -45,7 +45,7 @@ namespace StarCartel.Tests
 
         private static int SystemsCount(ScreenRenderer renderer) => int.Parse(renderer.SystemsCount.text.Split(' ')[1]);
 
-        private static string TaxOf(RectTransform column) => column.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Tax").text;
+        private static string TaxOf(RectTransform column) => column.Find("Label/Tax/Amount").GetComponent<TMP_Text>().text;
 
         /// <summary>The scenario's Complete Lyra carries a Space Station.</summary>
         private static readonly int LyraTaxNow = StarSystems.Get(StarSystemId.Lyra).TaxTable[1] + CoreInfo.SpaceStationTax;
