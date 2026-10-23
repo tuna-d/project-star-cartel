@@ -70,6 +70,11 @@ namespace StarCartel.Tests
             Assert.IsFalse(_zoom.IsOpen);
         }
 
+        /// <summary>Money and action cards can go to the Vault; Planets carry a value but never can.</summary>
+        private static bool IsVaultable(CardDefinition definition) =>
+            definition.Kind == CardKind.Money || definition.Kind == CardKind.Action
+            || definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy;
+
         private static bool ShowsPlayMenu() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .Any(image => image.name == "PlayMenu" && image.isActiveAndEnabled);
 
@@ -80,7 +85,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             renderer.ReduceMotion = false;
             _pointer = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardPointer>()
-                .First(pointer => pointer.GetComponent<CardView>().Definition.CashValue > 0);
+                .First(pointer => IsVaultable(pointer.GetComponent<CardView>().Definition));
             var definition = _pointer.GetComponent<CardView>().Definition;
             _pointer.OnPointerClick(PointerData(UIPointerType.MouseOrPen));
             var picture = renderer.OverlayArea.GetComponentsInChildren<CardView>().Single();
@@ -243,9 +248,9 @@ namespace StarCartel.Tests
             renderer.Render(session.Screen, false);
             yield return null;
             yield return ZoomAndReturn(renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardPointer>().First());
-            renderer.RailNodes.First().GetComponent<Button>().onClick.Invoke();
+            renderer.FloorColumns.First().GetComponent<Button>().onClick.Invoke();
             yield return null;
-            yield return ZoomAndReturn(renderer.RailPopover.GetComponentsInChildren<CardPointer>().First());
+            yield return ZoomAndReturn(renderer.FloorPopover.GetComponentsInChildren<CardPointer>().First());
             renderer.ToggleCommPod(new PlayerId(1));
             yield return new WaitForSecondsRealtime(0.2f);
             var miniature = renderer.CommPodDrawerOf(new PlayerId(1)).GetComponentsInChildren<CardPointer>()

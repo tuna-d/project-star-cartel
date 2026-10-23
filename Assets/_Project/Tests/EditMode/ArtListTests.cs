@@ -32,7 +32,7 @@ namespace StarCartel.Tests
             var list = File.ReadAllText(ArtList);
             var files = Directory.GetFiles(PlaceholderArt.Folder, "*.png");
 
-            Assert.GreaterOrEqual(files.Length, 4, "The Orbit Rail placeholders exist.");
+            Assert.GreaterOrEqual(files.Length, 4, "The game screen placeholders exist.");
             foreach (var file in files)
                 StringAssert.Contains($"`{Path.GetFileName(file)}`", list, $"{file} is missing from {ArtList}.");
         }

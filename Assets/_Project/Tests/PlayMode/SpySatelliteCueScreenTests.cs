@@ -66,7 +66,7 @@ namespace StarCartel.Tests
                 aiThinking: screen.AIThinking,
                 hands: screen.Hands,
                 dropZones: screen.DropZones,
-                rail: screen.Rail,
+                floor: screen.Floor,
                 payments: screen.Payments,
                 openPaymentDemand: screen.OpenPaymentDemand);
 
@@ -130,7 +130,8 @@ namespace StarCartel.Tests
         {
             var group = _renderer.PlanetGroupOf(owner, StarSystemId.Orion, 0);
             Assert.IsNotNull(group);
-            var labels = group.GetComponentsInChildren<TMP_Text>();
+            // A Holo Floor column's label, not its face-up cards, states what it holds and its Tax.
+            var labels = (owner == _renderer.Viewer ? group.Find("Label") : group).GetComponentsInChildren<TMP_Text>();
             if (owner == _renderer.Viewer)
                 Assert.AreEqual($"{count}/4", labels.Single(t => t.name == "Held").text);
             else

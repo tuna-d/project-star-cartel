@@ -107,30 +107,14 @@ namespace StarCartel.Interaction
         public IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> DropZones { get; }
 
         /// <summary>
-        /// The nodes of the <see cref="Viewer"/>'s Orbit Rail, one per Planet Group in a stable order (new groups join at
-        /// the end) and a last one for all Unassigned Rogue Planets when they have any; empty while the Handoff Screen
-        /// hides the game.
+        /// The columns of the <see cref="Viewer"/>'s Holo Floor, one per Planet Group in the order started (a group keeps
+        /// its place as it grows and completes, new groups join at the end) and a last one for all Unassigned Rogue
+        /// Planets when they have any; empty while the Handoff Screen hides the game.
         /// </summary>
-        public IReadOnlyList<RailNode> Rail { get; }
+        public IReadOnlyList<FloorColumn> Floor { get; }
 
-        /// <summary>The slot of each node of <see cref="Rail"/> on the orbit map in <paramref name="layout"/>, in node order.</summary>
-        public IReadOnlyList<OrbitSlot> RailSlots(ScreenLayout layout) => AllRailSlots(layout).Take(RailNodeSlotCount).ToArray();
-
-        /// <summary>The empty or new-system places follow the drawn Planet Group and Unassigned Rogue Planet nodes.</summary>
-        public IReadOnlyList<OrbitSlot> SystemPlaceSlots(ScreenLayout layout) => AllRailSlots(layout).Skip(RailNodeSlotCount).ToArray();
-
-        private int RailNodeSlotCount => Rail.Count + (HasEmptyUnassignedSlot ? 1 : 0);
-        private IReadOnlyList<OrbitSlot> AllRailSlots(ScreenLayout layout) =>
-            RailOrbits.Place(RailNodeSlotCount + EmptySystemPlaces + (ShowsNewSystemPlace ? 1 : 0), layout);
-
-        /// <summary>A Rogue Planet may be left unassigned and no Unassigned node exists yet, so an empty one is offered last on the rail.</summary>
-        public bool HasEmptyUnassignedSlot => CanSelectUnassigned && !Rail.Any(n => n.IsUnassigned);
-
-        /// <summary>The empty places toward three Planet Groups. Unassigned Rogue Planets do not use a system place.</summary>
-        public int EmptySystemPlaces => View == null ? 0 : System.Math.Max(0, 3 - Rail.Count(n => !n.IsUnassigned));
-
-        /// <summary>After the first three Planet Groups, one place starts the next group.</summary>
-        public bool ShowsNewSystemPlace => View != null && Rail.Count(n => !n.IsUnassigned) >= 3;
+        /// <summary>How the columns of <see cref="Floor"/> lie in rows in <paramref name="layout"/>: one row in landscape, two in portrait.</summary>
+        public IReadOnlyList<IReadOnlyList<FloorColumn>> FloorRows(ScreenLayout layout) => FloorColumn.RowsOf(Floor, layout);
 
         /// <summary>
         /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
@@ -379,7 +363,7 @@ namespace StarCartel.Interaction
             bool aiThinking,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
-            IReadOnlyList<RailNode> rail = null,
+            IReadOnlyList<FloorColumn> floor = null,
             IReadOnlyList<PaymentScene> payments = null,
             int? openPaymentDemand = null,
             PlayerId? discardPileTopOwner = null,
@@ -392,7 +376,7 @@ namespace StarCartel.Interaction
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             OpenPaymentDemand = openPaymentDemand;
-            Rail = rail ?? new RailNode[0];
+            Floor = floor ?? new FloorColumn[0];
             Payments = payments ?? new PaymentScene[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;

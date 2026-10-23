@@ -85,7 +85,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ScreenShowcase_StagesFourPlayersWithTheViewersRailHandAndVaultFilled()
+        public void ScreenShowcase_StagesFourPlayersWithTheViewersFloorHandAndVaultFilled()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase), openHands: true);
 

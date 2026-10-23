@@ -4,8 +4,8 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The Holo Arcade surfaces, generated in code so no image assets are needed and the web build stays light: the table
-    /// backdrop with a layer of stars, the Star Cartel card back and the glass panel. Each is built once, in a few
-    /// thousand pixels, and cached.
+    /// backdrop with a layer of stars, the Star Cartel card back, the glass panel and the plain white shapes (disc, rings
+    /// and star) the screen tints. Each is built once, in a few thousand pixels, and cached.
     /// </summary>
     public static class Surfaces
     {
@@ -23,6 +23,10 @@ namespace StarCartel.Presentation
         private static Sprite _cardBack;
         private static Sprite _glass;
         private static Sprite _dashedCardOutline;
+        private static Sprite _disc;
+        private static Sprite _ring;
+        private static Sprite _thickRing;
+        private static Sprite _star;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -35,6 +39,18 @@ namespace StarCartel.Presentation
 
         /// <summary>A white, dashed outline of a card's shape on a transparent ground, tinted by its colour: the place of an empty pile.</summary>
         public static Sprite DashedCardOutline => _dashedCardOutline != null ? _dashedCardOutline : _dashedCardOutline = BuildDashedCardOutline();
+
+        /// <summary>A white disc on a transparent ground, tinted by its colour: a Planet, an avatar badge, a spark.</summary>
+        public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(0.9f - Mathf.Sqrt(x * x + y * y)));
+
+        /// <summary>A thin white ring on a transparent ground, tinted by its colour: an orbit, the arcs around an avatar.</summary>
+        public static Sprite Ring => _ring != null ? _ring : _ring = BuildShape(256, (x, y, edge) => RingCover(x, y, 0.93f, 0.05f, edge));
+
+        /// <summary>A thick white ring with a transparent middle, tinted by its colour: a Planet a Star System still needs.</summary>
+        public static Sprite ThickRing => _thickRing != null ? _thickRing : _thickRing = BuildShape(64, (x, y, edge) => RingCover(x, y, 0.9f, 0.3f, edge));
+
+        /// <summary>A white five-pointed star on a transparent ground, tinted by its colour: the mark of a Complete System.</summary>
+        public static Sprite Star => _star != null ? _star : _star = BuildShape(128, StarCover);
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
         public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
@@ -69,6 +85,40 @@ namespace StarCartel.Presentation
         private static float Coverage(float distance) => Mathf.Clamp01(0.5f - distance);
 
         private static Color Over(Color under, Color over, float alpha) => Color.Lerp(under, over, Mathf.Clamp01(alpha));
+
+        /// <summary>
+        /// A square white shape of <paramref name="size"/> pixels whose opacity <paramref name="cover"/> gives for each
+        /// pixel centre in -1..1 (y up); its third argument turns a distance inside the shape's edge, in those units, into
+        /// an antialiased coverage.
+        /// </summary>
+        private static Sprite BuildShape(int size, System.Func<float, float, System.Func<float, float>, float> cover)
+        {
+            var half = size / 2f;
+            float Edge(float distance) => Mathf.Clamp01(distance * half + 0.5f);
+            var pixels = new Color32[size * size];
+            for (var py = 0; py < size; py++)
+            for (var px = 0; px < size; px++)
+            {
+                var x = (px + 0.5f) / size * 2f - 1f;
+                var y = (py + 0.5f) / size * 2f - 1f;
+                pixels[py * size + px] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(cover(x, y, Edge)) * 255f));
+            }
+            return WholeSprite(NewTexture(size, size, TextureWrapMode.Clamp, pixels));
+        }
+
+        private static float RingCover(float x, float y, float outer, float thickness, System.Func<float, float> edge)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            return Mathf.Min(edge(outer - radius), edge(radius - (outer - thickness)));
+        }
+
+        /// <summary>Inside when within the radius that alternates between the five points and the notches.</summary>
+        private static float StarCover(float x, float y, System.Func<float, float> edge)
+        {
+            var sector = Mathf.PI / 5f;
+            var t = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(x, y) + sector, 2f * sector) - sector) / sector;
+            return edge(Mathf.Lerp(0.95f, 0.4f, t) - Mathf.Sqrt(x * x + y * y));
+        }
 
         private static Sprite BuildTable()
         {

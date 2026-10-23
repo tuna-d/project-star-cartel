@@ -21,7 +21,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
-        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Orbit Rail, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
+        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
         private const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 210f;
 
@@ -35,7 +35,7 @@ namespace StarCartel.Presentation
         /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
 
-        /// <summary>The air between the Rail's band and the Comm Pods above it and the row below it.</summary>
+        /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
 
         /// <summary>The deck and the discard pile in landscape: on the left above the rim, their captions under them.</summary>
@@ -63,7 +63,7 @@ namespace StarCartel.Presentation
 
             if (portrait)
             {
-                // The band between the bottom of the Comm Pods and the top of the row; the rail centres itself in it.
+                // The band between the bottom of the Comm Pods and the top of the row; the Holo Floor fills it.
                 var rowTop = PortraitPileBottom + PortraitPileHeight;
                 table.anchorMin = Vector2.zero;
                 table.anchorMax = Vector2.one;
@@ -80,8 +80,8 @@ namespace StarCartel.Presentation
             }
             else
             {
-                // The orbit map: from under the Comm Pods to above the hand, between the piles on the left and the Vault on the right.
-                Top(table, 380f, 240f, 380f, 510f);
+                // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.
+                Top(table, 380f, 384f, 380f, 370f);
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);

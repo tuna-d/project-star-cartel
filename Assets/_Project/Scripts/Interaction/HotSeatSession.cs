@@ -1196,7 +1196,7 @@ namespace StarCartel.Interaction
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
-                hidden ? null : RailNode.Of(view, viewer),
+                hidden ? null : FloorColumn.Of(view, viewer),
                 hidden ? null : _payments.ScenesOf(_eventsToPlay),
                 hidden ? (int?)null : _payments.OpenDemand,
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),

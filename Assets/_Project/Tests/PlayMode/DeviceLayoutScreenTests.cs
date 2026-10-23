@@ -206,6 +206,73 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ThePaymentAmountAndPaidProgress_AreReadableOnScreen_InBothLayouts_AndFollowTheChosenCards()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var screen = (RectTransform)_layout.transform;
+                string Read(string name, string expected)
+                {
+                    var panel = _renderer.OverlayArea.Find(portrait ? "Payment bottom sheet" : "Payment decision");
+                    var text = panel.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+                    if (expected != null) Assert.AreEqual(expected, text.text);
+                    return OnScreenText.WhyUnreadable(text, screen);
+                }
+                Assert.IsNull(Read("Charger", null), "Control: the charger title is readable.");
+                Assert.IsNull(Read("Amount", Crystals.Format(5)), $"The amount owed is readable (portrait {portrait}).");
+                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"), $"Paid x / y is readable (portrait {portrait}).");
+
+                foreach (var id in session.Screen.SelectableCards.ToArray())
+                {
+                    session.ClickCard(id);
+                    if (session.Screen.CanConfirm) break;
+                }
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var chosen = session.Screen.Vault.Concat(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards))
+                    .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
+                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(chosen)} / {Crystals.Format(5)}"), $"Paid x / y is readable after choosing (portrait {portrait}).");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryCommPod_ShowsTheOpponentsVaultValueReadably_InBothLayouts()
+        {
+            yield return Open(3);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var screen = (RectTransform)_layout.transform;
+                var viewer = session.Screen.Viewer;
+                var seen = 0;
+                foreach (var player in session.Screen.View.Tables.Keys.Where(p => p != viewer))
+                {
+                    var pod = _renderer.CommPodOf(player);
+                    if (pod == null) continue;
+                    var text = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault");
+                    Assert.AreEqual($"Vault {Crystals.Format(session.Screen.View.VaultValue(player))}", text.text);
+                    Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{player}'s Vault value is readable (portrait {portrait}).");
+                    var name = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name");
+                    Assert.LessOrEqual(name.fontSize, 20f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
+                    Assert.LessOrEqual(name.rectTransform.rect.height, 30f, $"{player}'s name stays on its line (portrait {portrait}).");
+                    seen++;
+                }
+                Assert.Greater(seen, 0, "At least one Comm Pod is drawn.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PauseAndHandoff_KeepTheirControlsInsideBothLayouts_AndResumeTheGame()
         {
             yield return Open();
@@ -623,8 +690,8 @@ namespace StarCartel.Tests
             yield return null;
             var table = _renderer.TableOf(new PlayerId(0));
             var bounds = LocalBounds(table, _layout.SafeArea);
-            Assert.AreEqual(2, _renderer.RailNodes.Count);
-            foreach (var node in _renderer.RailNodes)
+            Assert.AreEqual(2, _renderer.FloorColumns.Count);
+            foreach (var node in _renderer.FloorColumns)
             {
                 var nodeBounds = LocalBounds(node, _layout.SafeArea);
                 Assert.GreaterOrEqual(nodeBounds.xMin, bounds.xMin - 1f, node.name);
@@ -647,7 +714,7 @@ namespace StarCartel.Tests
             var systems = new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Phoenix, StarSystemId.Cygnus };
             System.Func<Game, Command> Place(int i) => g => new PlacePlanet(viewer,
                 g.ViewFor(viewer).Hand.First(c => c.Definition.Id == ids[i]).InstanceId, systems[i]);
-            return new Scenario("Five Planet Groups", "Five Planet Groups on the Orbit Rail.", 2, deck, new System.Func<Game, Command>[]
+            return new Scenario("Five Planet Groups", "Five Planet Groups on the Holo Floor.", 2, deck, new System.Func<Game, Command>[]
             {
                 Place(0), Place(1), Place(2), g => new EndTurn(viewer), g => new EndTurn(new PlayerId(1)), Place(3), Place(4),
             });

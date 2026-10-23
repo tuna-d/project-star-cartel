@@ -159,7 +159,7 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 
 ## 10. Images that are not drawn
 
-- **Orbit map images** (`orbit-ring.png`, `planet-dot.png`, `planet-ring.png`, `node-star.png`, `addon-mark.png`): the orbit map leaves the game in v0.7.7, so do not draw them. The v0.7.7 tickets remove them or keep them only where the code still needs a simple shape.
+- **Orbit map images** (`orbit-ring.png`, `planet-dot.png`, `planet-ring.png`, `node-star.png`, `addon-mark.png`): the orbit map left the game in v0.7.7, so do not draw them. They are removed; the simple shapes the screen still needs are drawn in code.
 - **The glass of the Holo Floor**, its reflections and its fading edge: drawn by Unity.
 - **The Vault Shelf, the Payment Ledger, the Comm Pods and their drawers**: drawn by Unity from shared UI shapes and the card faces.
 - **Comets and the horizon glow**: drawn by Unity from the payment spark.

@@ -21,11 +21,6 @@ namespace StarCartel.EditorTools
 
         public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
 
-        public const string OrbitRing = Folder + "/orbit-ring.png";
-        public const string PlanetDot = Folder + "/planet-dot.png";
-        public const string PlanetRing = Folder + "/planet-ring.png";
-        public const string NodeStar = Folder + "/node-star.png";
-        public const string AddOnMark = Folder + "/addon-mark.png";
         public const string SpaceBackground = Folder + "/space-background.png";
         public const string Stars = Folder + "/stars.png";
         public const string PlanetRim = Folder + "/planet-rim.png";
@@ -64,13 +59,6 @@ namespace StarCartel.EditorTools
 
         private static void Generate(PlaceholderRun run)
         {
-            Ensure(run, OrbitRing, 256, (x, y) => White(Ring(x, y, 0.93f, 0.05f)));
-            Ensure(run, PlanetDot, 64, (x, y) => White(Disc(x, y, 0.9f)));
-            // A Planet the Star System still needs: a ring with a transparent middle.
-            Ensure(run, PlanetRing, 64, (x, y) => White(Ring(x, y, 0.9f, 0.3f)));
-            Ensure(run, NodeStar, 128, (x, y) => White(Star(x, y)));
-            // A Space Station: a small disc with a ring around it.
-            Ensure(run, AddOnMark, 128, (x, y) => White(Mathf.Max(Disc(x, y, 0.38f), Ring(x, y, 0.85f, 0.14f))));
             EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
@@ -415,17 +403,5 @@ namespace StarCartel.EditorTools
 
         private static float Ring(float x, float y, float outer, float thickness) =>
             Mathf.Min(Edge(outer - Mathf.Sqrt(x * x + y * y)), Edge(Mathf.Sqrt(x * x + y * y) - (outer - thickness)));
-
-        /// <summary>A five-pointed star: inside when it is within the radius that alternates between the points and the notches.</summary>
-        private static float Star(float x, float y)
-        {
-            var angle = Mathf.Atan2(x, y);
-            var sector = Mathf.PI / 5f;
-            var t = Mathf.Abs(Mathf.Repeat(angle + sector, 2f * sector) - sector) / sector;
-            const float outer = 0.95f;
-            const float inner = 0.4f;
-            var radius = Mathf.Lerp(outer, inner, t);
-            return Edge(radius - Mathf.Sqrt(x * x + y * y));
-        }
     }
 }
