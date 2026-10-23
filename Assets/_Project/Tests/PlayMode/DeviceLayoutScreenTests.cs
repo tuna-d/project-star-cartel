@@ -263,6 +263,9 @@ namespace StarCartel.Tests
                     var text = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault");
                     Assert.AreEqual($"Vault {Crystals.Format(session.Screen.View.VaultValue(player))}", text.text);
                     Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{player}'s Vault value is readable (portrait {portrait}).");
+                    var name = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name");
+                    Assert.LessOrEqual(name.fontSize, 20f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
+                    Assert.LessOrEqual(name.rectTransform.rect.height, 30f, $"{player}'s name stays on its line (portrait {portrait}).");
                     seen++;
                 }
                 Assert.Greater(seen, 0, "At least one Comm Pod is drawn.");

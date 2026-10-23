@@ -19,10 +19,11 @@ namespace StarCartel.Presentation
         /// Anchors <paramref name="rect"/> to its parent's top-left corner at (<paramref name="x"/>, <paramref name="y"/>) going right and down.
         /// A text is never made shorter than its line: <see cref="Text"/> ends a line that is cut off with an ellipsis, so a
         /// rect even slightly lower than the line (the Crystal sprite makes the line taller than the font alone) hides the whole text.
+        /// An auto-sized text is left alone: it already fits its rect, and its preferred line is measured at its largest size.
         /// </summary>
         public static RectTransform Place(RectTransform rect, float x, float y, float width, float height)
         {
-            if (rect.TryGetComponent<TMP_Text>(out var text) && text.textWrappingMode == TextWrappingModes.NoWrap)
+            if (rect.TryGetComponent<TMP_Text>(out var text) && text.textWrappingMode == TextWrappingModes.NoWrap && !text.enableAutoSizing)
                 height = Mathf.Max(height, Mathf.Ceil(text.GetPreferredValues(text.text, width, 0f).y));
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
