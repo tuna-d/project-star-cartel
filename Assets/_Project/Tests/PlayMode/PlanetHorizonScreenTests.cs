@@ -59,7 +59,7 @@ namespace StarCartel.Tests
             var protectedAreas = renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
                 .Where(t => t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text)).Select(t => t.rectTransform)
                 .Concat(Enumerable.Range(1, 4).Select(i => renderer.CommPodOf(new PlayerId(i))))
-                .Concat(new[] { renderer.RailMap, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.DiscardPile, renderer.VaultOf(new PlayerId(0)) })
+                .Concat(new[] { renderer.HoloFloor, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.DiscardPile, renderer.VaultOf(new PlayerId(0)) })
                 .Concat(renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled).Select(b => (RectTransform)b.transform)).ToArray();
             var before = Time.timeScale;
             try

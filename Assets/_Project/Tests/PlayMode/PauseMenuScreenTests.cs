@@ -106,8 +106,8 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
-            // The viewer's Planets lie behind the node of their Planet Group on the Orbit Rail.
-            var node = Object.FindFirstObjectByType<ScreenRenderer>().RailNodes[0];
+            // The viewer's Planets lie face up in the column of their Planet Group on the Holo Floor.
+            var node = Object.FindFirstObjectByType<ScreenRenderer>().FloorColumns[0];
             UnityEngine.EventSystems.ExecuteEvents.Execute(node.gameObject,
                 new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
             yield return null;

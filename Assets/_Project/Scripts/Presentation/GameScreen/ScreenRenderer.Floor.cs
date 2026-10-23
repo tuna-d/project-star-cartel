@@ -11,38 +11,34 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The viewer's Orbit Rail as an orbit map in the middle of the screen: a pulsing core, concentric orbits, a faint
-    /// radial grid and an asteroid belt, with one node per Planet Group on the middle orbit and the rest on an outer orbit,
-    /// and the popover of the node that is open. Draws what <see cref="ScreenModel.Rail"/> and
-    /// <see cref="ScreenModel.RailSlots"/> state.
+    /// The viewer's Holo Floor in the middle of the screen: a plain dark surface (the Drop Zone that starts a new Planet
+    /// Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label, and the popover
+    /// of the column that is open. Draws what <see cref="ScreenModel.Floor"/> and <see cref="ScreenModel.FloorRows"/> state.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        /// <summary>The scale an inner-orbit node is drawn at; a phone's smaller map needs smaller nodes.</summary>
-        private const float InnerNodeScaleLandscape = 0.85f;
-        private const float InnerNodeScalePortrait = 0.75f;
+        /// <summary>The largest scale a floor card is drawn at; columns shrink below it to fit the floor.</summary>
+        private const float FloorCardScaleLandscape = 0.55f;
+        private const float FloorCardScalePortrait = 0.5f;
 
-        // The orbits are ellipses, as shares of the map's width and height (the outer one in the room the small nodes leave).
-        private const float InnerRadiusXLandscape = 0.25f;
-        private const float InnerRadiusYLandscape = 0.28f;
-        private const float InnerRadiusXPortrait = 0.30f;
-        private const float InnerRadiusYPortrait = 0.26f;
-        private const float OuterRadiusXShare = 0.40f;
-        private const float OuterRadiusXSharePortrait = 0.44f;
-        private const float OuterEdgeMargin = 4f;
-        private const float OuterStartAngle = 15f;
-        private const float OuterStartAnglePortrait = 90f;
-        private const float CoreSize = 64f;
-        private const float CoreGlowShare = 2.2f;
-        private const float CorePulseGrow = 0.14f;
-        private const float CorePulsePeriod = 3f;
-        private const int GridSpokes = 12;
-        private const int BeltAsteroids = 36;
-        private const float BeltShare = 1.22f;
+        /// <summary>The smallest scale a floor card shrinks to, so a crowded floor stays readable rather than vanishing.</summary>
+        private const float FloorMinCardScale = 0.2f;
 
-        /// <summary>The angles the inner orbit's slots sit at, in degrees counter-clockwise from the right: the first three make a triangle, so a young Table looks balanced.</summary>
-        private static readonly float[] InnerAnglesLandscape = { 150f, 30f, 270f, 210f, 330f, 90f };
-        private static readonly float[] InnerAnglesPortrait = { 135f, 45f, 225f, 315f };
+        /// <summary>How far each card of a column lies below the one before, unscaled: at most this, at least its top strip.</summary>
+        private const float FloorCardStep = 80f;
+
+        private const float FloorPadding = Tokens.Space.S;
+        private const float FloorRowGap = Tokens.Space.S;
+        private const float FloorLabelGap = 4f;
+        private const float FloorLabelHeightLandscape = 28f;
+        private const float FloorLabelHeightPortrait = 22f;
+
+        /// <summary>The room a column wants beside its cards for its label, and the least air between two columns.</summary>
+        private const float FloorColumnRoom = 72f;
+        private const float FloorMinColumnGap = Tokens.Space.S;
+
+        private const float FloorLabelSpacing = 6f;
+        private const float FloorTaxPillPadding = 8f;
 
         private const float PopoverCardColumn = CardWidth * TableCardScale;
         private const float PopoverLadderWidth = 190f;
@@ -51,375 +47,273 @@ namespace StarCartel.Presentation
         private const float PopoverRow = 26f;
         private const float PopoverGap = Tokens.Space.S;
 
-        [Header("Orbit map and Comm Pod art (placeholders in Art/Placeholders, see docs/art-list.md)")]
-        [SerializeField] private Sprite orbitRingSprite;
-        [SerializeField] private Sprite planetDotSprite;
-        [SerializeField] private Sprite planetRingSprite;
-        [SerializeField] private Sprite nodeStarSprite;
-        [SerializeField] private Sprite addOnMarkSprite;
+        /// <summary>The column whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
+        private (int System, int Zone)? _openColumn;
 
-        /// <summary>The node whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
-        private (int System, int Zone)? _openNode;
+        private readonly List<RectTransform> _floorColumns = new List<RectTransform>();
+        private RectTransform _floorPopover;
+        private RectTransform _floor;
+        private RectTransform _floorSurface;
 
-        private readonly List<RectTransform> _railNodes = new List<RectTransform>();
-        private RectTransform _railPopover;
-        private RectTransform _railFree;
-        private RectTransform _railMap;
-        private RectTransform _railCore;
+        /// <summary>The Holo Floor (its surface and columns), or null before the first draw.</summary>
+        public RectTransform HoloFloor => _floor;
 
-        /// <summary>The style the orbit map nodes are drawn with; the small nodes under the Comm Pods use the same one.</summary>
-        public OrbitNodeStyle NodeStyle => new OrbitNodeStyle
+        /// <summary>The columns of the Holo Floor as last drawn, in the order of <see cref="ScreenModel.Floor"/>.</summary>
+        public IReadOnlyList<RectTransform> FloorColumns => _floorColumns;
+
+        /// <summary>The open column's popover, or null while none is open.</summary>
+        public RectTransform FloorPopover => _floorPopover;
+
+        private static (int, int) KeyOf(FloorColumn column) => (column.System.HasValue ? (int)column.System.Value : -1, column.ZoneIndex);
+
+        /// <summary>Opens the popover of <paramref name="column"/>, or closes it when it is the open one.</summary>
+        private void ToggleColumn(FloorColumn column)
         {
-            Ring = orbitRingSprite, Dot = planetDotSprite, EmptyDot = planetRingSprite, Star = nodeStarSprite, AddOn = addOnMarkSprite, Rounded = roundedSprite,
-            Heading = headingFont, Bold = boldFont, Body = bodyFont,
-        };
-
-        /// <summary>The orbit map (core, orbits, grid, belt and nodes), or null before the first draw.</summary>
-        public RectTransform RailMap => _railMap;
-
-        /// <summary>The map's pulsing core, or null before the first draw.</summary>
-        public RectTransform RailCore => _railCore;
-
-        /// <summary>The nodes of the orbit map as last drawn, in the order of <see cref="ScreenModel.Rail"/>.</summary>
-        public IReadOnlyList<RectTransform> RailNodes => _railNodes;
-
-        /// <summary>The open node's popover, or null while none is open.</summary>
-        public RectTransform RailPopover => _railPopover;
-
-        private static Sprite Or(Sprite sprite, Sprite fallback) => sprite != null ? sprite : fallback;
-
-        private static (int, int) KeyOf(RailNode node) => (node.System.HasValue ? (int)node.System.Value : -1, node.ZoneIndex);
-
-        /// <summary>Opens the popover of node <paramref name="node"/>, or closes it when it is the open one.</summary>
-        private void ToggleNode(RailNode node)
-        {
-            var key = KeyOf(node);
-            _openNode = _openNode.HasValue && _openNode.Value == key ? null : ((int, int)?)key;
-            if (_screen != null && _screen.View != null) ShowRail(_screen);
+            var key = KeyOf(column);
+            _openColumn = _openColumn.HasValue && _openColumn.Value == key ? null : ((int, int)?)key;
+            if (_screen != null && _screen.View != null) ShowFloor(_screen);
         }
 
         /// <summary>
-        /// Closes the open popover when a click lands anywhere but on it or on a node (a node's own touch opens or closes
-        /// its popover). Only the popover is taken down, so the click goes on to whatever lies under it.
+        /// Closes the open popover when a click lands anywhere but on it or on a column (a column's own touch opens or
+        /// closes its popover). Only the popover is taken down, so the click goes on to whatever lies under it.
         /// </summary>
-        public void CloseRailPopoverOutside(Vector2 position)
+        public void CloseFloorPopoverOutside(Vector2 position)
         {
-            if (_railPopover == null || zoom.IsOpen || EventSystem.current == null) return;
+            if (_floorPopover == null || zoom.IsOpen || EventSystem.current == null) return;
             _pointerHits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
             if (_pointerHits.Count > 0)
             {
                 var hit = _pointerHits[0].gameObject.transform;
-                if (hit.IsChildOf(_railPopover) || _railNodes.Any(node => node != null && hit.IsChildOf(node))) return;
+                if (hit.IsChildOf(_floorPopover) || _floorColumns.Any(column => column != null && hit.IsChildOf(column))) return;
             }
-            _openNode = null;
-            foreach (var card in _railPopover.GetComponentsInChildren<CardView>(true))
-                foreach (var id in _cards.Where(c => c.Value == card).Select(c => c.Key).ToList()) _cards.Remove(id);
-            _railPopover.gameObject.SetActive(false);
-            Destroy(_railPopover.gameObject);
-            _railPopover = null;
-            foreach (var node in _railNodes)
-                if (node != null && node.TryGetComponent<Image>(out var image)) image.color = Color.clear;
+            _openColumn = null;
+            ForgetCardsOf(_floorPopover);
+            _floorPopover.gameObject.SetActive(false);
+            Destroy(_floorPopover.gameObject);
+            _floorPopover = null;
         }
 
-        private void ShowRail(ScreenModel screen)
+        /// <summary>The cards drawn under <paramref name="root"/> are no longer on screen.</summary>
+        private void ForgetCardsOf(RectTransform root)
         {
-            // The cards of the popover about to go are no longer on screen.
-            if (_railPopover != null)
-                foreach (var gone in _railPopover.GetComponentsInChildren<CardView>(true))
-                    foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
+            foreach (var gone in root.GetComponentsInChildren<CardView>(true))
+                foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
+        }
+
+        private void ShowFloor(ScreenModel screen)
+        {
+            if (_floor != null) ForgetCardsOf(_floor);
+            if (_floorPopover != null) ForgetCardsOf(_floorPopover);
             Ui.Clear(tableArea);
-            _railNodes.Clear();
-            _railPopover = null;
-            _railFree = null;
-            _railMap = null;
-            _railCore = null;
+            _floorColumns.Clear();
+            _floorPopover = null;
+
+            var floor = Ui.Rect("Holo Floor", tableArea);
+            Ui.Stretch(floor);
+            _floor = floor;
+            // The plain dark surface lies under the columns: lighting it as a Drop Zone never covers them.
+            var surface = Ui.Panel("Surface", floor, CardPalette.WithAlpha(Tokens.Colors.Surface, 0.55f), roundedSprite);
+            surface.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            Ui.Stretch(surface.rectTransform);
+            _floorSurface = surface.rectTransform;
 
             var layout = GetComponent<DeviceLayout>().Layout;
-            var portrait = layout == ScreenLayout.Portrait;
-            var nodes = screen.Rail.ToList();
-            var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
-            var slots = screen.RailSlots(layout);
-            var width = tableArea.rect.width;
-            var height = tableArea.rect.height;
-
-            var map = Ui.Rect("Orbit map", tableArea);
-            Ui.Stretch(map);
-            _railMap = map;
-            var geometry = new MapGeometry(width, height, portrait);
-            DrawMapBackdrop(map, geometry);
-            var places = screen.SystemPlaceSlots(layout);
-            for (var i = 0; i < places.Count; i++)
-            {
-                var slot = places[i];
-                var number = 4 - screen.EmptySystemPlaces + i;
-                var place = ShowSystemPlace(map, geometry.CentreOf(slot), screen.ShowsNewSystemPlace ? (int?)null : number,
-                    slot.Orbit == Orbit.Inner ? geometry.InnerScale : 0.65f);
-                if (i == 0) _railFree = place;
-            }
-
-            var open = (RailNode)null;
+            var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
+            var rows = screen.FloorRows(layout);
+            var index = 0;
+            FloorColumn open = null;
             RectTransform openRect = null;
-            for (var i = 0; i < slots.Count; i++)
+            for (var r = 0; r < rows.Count; r++)
             {
-                var node = i < nodes.Count ? nodes[i] : null;
-                var slot = slots[i];
-                var centre = geometry.CentreOf(slot);
-                var scale = slot.Orbit == Orbit.Inner ? geometry.InnerScale : 1f;
-                var size = slot.Orbit == Orbit.Inner ? OrbitNodeSize.Full : OrbitNodeSize.Small;
-                var rect = ShowNode(screen, map, node, size, scale, centre, slot.Orbit == Orbit.Inner || !portrait, choosing);
-                if (node != null && !node.IsUnassigned && screen.WinningHint.Groups.Any(g => g.NodeIndex == i)) MarkWinningNode(rect, node, size);
-                _railNodes.Add(rect);
-                if (node != null && _openNode.HasValue && KeyOf(node) == _openNode.Value)
+                var row = rows[r];
+                for (var c = 0; c < row.Count; c++)
                 {
-                    open = node;
-                    openRect = rect;
+                    var column = row[c];
+                    var centreX = tableArea.rect.width / 2f + (c - (row.Count - 1) / 2f) * geometry.Pitch;
+                    var rect = ShowColumn(screen, floor, column, geometry, centreX, geometry.RowTop(r));
+                    if (!column.IsUnassigned && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
+                    _floorColumns.Add(rect);
+                    if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
+                    {
+                        open = column;
+                        openRect = rect;
+                    }
+                    index++;
                 }
             }
 
             if (open == null)
             {
-                _openNode = null;
+                _openColumn = null;
                 return;
             }
             ShowPopover(screen, open, openRect);
         }
 
-        /// <summary>What stands above the ring of the Planet that wins the game.</summary>
+        /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
+        private readonly struct FloorGeometry
+        {
+            public readonly float Scale, Step, Pitch, LabelHeight, RowHeight, Top;
+
+            private FloorGeometry(float scale, float step, float pitch, float labelHeight, float rowHeight, float top)
+            {
+                Scale = scale;
+                Step = step;
+                Pitch = pitch;
+                LabelHeight = labelHeight;
+                RowHeight = rowHeight;
+                Top = top;
+            }
+
+            public float CardWidthScaled => CardWidth * Scale;
+            public float CardHeightScaled => CardHeight * Scale;
+
+            /// <summary>Where the cards of a column start, below its label.</summary>
+            public float StackTop => LabelHeight + FloorLabelGap;
+
+            /// <summary>The height of a column of <paramref name="slots"/> cards and outlines, label included.</summary>
+            public float ColumnHeight(int slots) => StackTop + CardHeightScaled + Mathf.Max(0, slots - 1) * Step;
+
+            public float RowTop(int row) => Top + row * (RowHeight + FloorRowGap);
+
+            public static int SlotsOf(FloorColumn column) => Mathf.Max(1, column.Stack.Count + column.Missing);
+
+            public static FloorGeometry For(ScreenModel screen, ScreenLayout layout, float width, float height)
+            {
+                var portrait = layout == ScreenLayout.Portrait;
+                var rows = screen.FloorRows(layout);
+                var rowCount = Mathf.Max(1, rows.Count);
+                var mostColumns = rows.Count == 0 ? 1 : rows.Max(r => r.Count);
+                var mostSlots = screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf);
+                var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
+
+                var rowHeight = (height - 2f * FloorPadding - (rowCount - 1) * FloorRowGap) / rowCount;
+                var stackRoom = rowHeight - labelHeight - FloorLabelGap;
+                var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
+                var scale = Mathf.Clamp(Mathf.Min(portrait ? FloorCardScalePortrait : FloorCardScaleLandscape, byHeight, byWidth),
+                    FloorMinCardScale, portrait ? FloorCardScalePortrait : FloorCardScaleLandscape);
+
+                // The cards spread as far as the room allows, never so close that a top strip hides.
+                var step = mostSlots > 1
+                    ? Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale
+                    : 0f;
+                var pitch = Mathf.Min(CardWidth * scale + FloorColumnRoom, (width - 2f * FloorPadding) / mostColumns);
+
+                // The rows sit in the middle of the floor when they need less than all of it.
+                var content = labelHeight + FloorLabelGap + CardHeight * scale + (mostSlots - 1) * step;
+                var used = rowCount * content + (rowCount - 1) * FloorRowGap;
+                var top = Mathf.Max(FloorPadding, (height - used) / 2f);
+                return new FloorGeometry(scale, step, pitch, labelHeight, content, top);
+            }
+        }
+
+        /// <summary>What stands above the column of the Planet Group that wins the game.</summary>
         public const string WinHintText = "1 Planet to win";
 
-        /// <summary>The missing Planet's ring: its lowest opacity while pulsing, and how much it swells.</summary>
-        private const float WinRingLowAlpha = 0.3f, WinRingGrow = 0.35f;
+        /// <summary>The missing Planet's outline: its lowest opacity while pulsing, and how much it swells.</summary>
+        private const float WinOutlineLowAlpha = 0.3f, WinOutlineGrow = 0.12f;
 
-        /// <summary>The "1 Planet to win" label's lowest opacity while pulsing.</summary>
-        private const float WinLabelLowAlpha = 0.55f;
-
-        /// <summary>The label's width, height and font size on a full node and on a small one, and the gap between it and the node's top.</summary>
-        private const float WinLabelFullWidth = 120f, WinLabelFullHeight = 18f, WinLabelSmallWidth = 78f, WinLabelSmallHeight = 12f, WinLabelSmallFont = 10f, WinLabelGap = 2f;
+        /// <summary>The "1 Planet to win" label's lowest opacity while pulsing, its size and the gap between it and the column's label.</summary>
+        private const float WinLabelLowAlpha = 0.55f, WinLabelWidth = 160f, WinLabelHeight = 18f, WinLabelGap = 2f;
 
         /// <summary>
-        /// The winning hint on a node: its missing Planet's ring pulses and "1 Planet to win" stands above it. Both hold
-        /// still under Reduce Motion (<see cref="HintPulse"/>).
+        /// The Winning Hint on a column: its first missing Planet's outline pulses and "1 Planet to win" stands above its
+        /// label. Both hold still under Reduce Motion (<see cref="HintPulse"/>).
         /// </summary>
-        private void MarkWinningNode(RectTransform node, RailNode group, OrbitNodeSize size)
+        private void MarkWinningColumn(RectTransform column, FloorGeometry geometry)
         {
-            var ring = OrbitNode.FirstMissingRing(node);
-            if (ring != null)
+            var outline = column.Find("Missing") as RectTransform;
+            if (outline != null)
             {
-                ring.name = "Winning ring";
-                ring.gameObject.AddComponent<HintPulse>().Configure(WinRingLowAlpha, WinRingGrow);
+                outline.name = "Winning outline";
+                outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha, WinOutlineGrow);
             }
-            var full = size == OrbitNodeSize.Full;
-            var width = full ? WinLabelFullWidth : WinLabelSmallWidth;
-            var height = full ? WinLabelFullHeight : WinLabelSmallHeight;
-            var nodeSize = OrbitNode.SizeOf(size);
-            var at = OrbitNode.DotCentre(size, group.Size, group.Planets);
-            var text = Ui.Text("Win hint", node, boldFont, full ? Tokens.Type.Caption : WinLabelSmallFont, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
+            var text = Ui.Text("Win hint", column, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
             text.fontStyle = FontStyles.UpperCase;
             text.raycastTarget = false;
-            Ui.Place(text.rectTransform, Mathf.Clamp(at.x - width / 2f, 0f, nodeSize.x - width), -height - WinLabelGap, width, height);
+            Ui.Place(text.rectTransform, (column.rect.width - WinLabelWidth) / 2f, -WinLabelHeight - WinLabelGap, WinLabelWidth, WinLabelHeight);
             text.gameObject.AddComponent<HintPulse>().Configure(WinLabelLowAlpha);
         }
 
-        /// <summary>The ellipses and sizes of the orbit map for an area of this size.</summary>
-        private readonly struct MapGeometry
-        {
-            public readonly float Width, Height, InnerX, InnerY, OuterX, OuterY, InnerScale;
-            private readonly bool _portrait;
-
-            public MapGeometry(float width, float height, bool portrait)
-            {
-                Width = width;
-                Height = height;
-                _portrait = portrait;
-                var capacity = RailOrbits.InnerCapacity(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape);
-                if ((portrait ? InnerAnglesPortrait : InnerAnglesLandscape).Length < capacity)
-                    throw new InvalidOperationException($"The inner orbit holds {capacity} nodes but has fewer angles.");
-                InnerX = width * (portrait ? InnerRadiusXPortrait : InnerRadiusXLandscape);
-                InnerY = height * (portrait ? InnerRadiusYPortrait : InnerRadiusYLandscape);
-                OuterX = Mathf.Min(width * (portrait ? OuterRadiusXSharePortrait : OuterRadiusXShare),
-                    Mathf.Max(0f, width / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).x / 2f - OuterEdgeMargin));
-                OuterY = Mathf.Max(InnerY + 1f, height / 2f - OrbitNode.SizeOf(OrbitNodeSize.Small).y / 2f - OuterEdgeMargin);
-                InnerScale = portrait ? InnerNodeScalePortrait : InnerNodeScaleLandscape;
-            }
-
-            /// <summary>Where a slot's node is centred, relative to the middle of the map, in canvas units with y downwards.</summary>
-            public Vector2 CentreOf(OrbitSlot slot)
-            {
-                float degrees;
-                float rx, ry;
-                if (slot.Orbit == Orbit.Inner)
-                {
-                    var angles = _portrait ? InnerAnglesPortrait : InnerAnglesLandscape;
-                    degrees = angles[slot.Index];
-                    rx = InnerX;
-                    ry = InnerY;
-                }
-                else
-                {
-                    degrees = (_portrait ? OuterStartAnglePortrait : OuterStartAngle) + 360f * slot.Index / Mathf.Max(1, slot.OuterCount);
-                    rx = OuterX;
-                    ry = OuterY;
-                }
-                var radians = degrees * Mathf.Deg2Rad;
-                return new Vector2(rx * Mathf.Cos(radians), -ry * Mathf.Sin(radians));
-            }
-        }
-
-        /// <summary>The map's still life: a faint radial grid, the orbits, the asteroid belt and the pulsing core.</summary>
-        private void DrawMapBackdrop(RectTransform map, MapGeometry g)
-        {
-            var back = Ui.Rect("Backdrop", map);
-            Ui.Stretch(back);
-            var gridColour = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.07f);
-            for (var s = 0; s < GridSpokes; s++)
-            {
-                var radians = s * 360f / GridSpokes * Mathf.Deg2Rad;
-                var end = new Vector2(g.OuterX * Mathf.Cos(radians), g.OuterY * Mathf.Sin(radians));
-                var spoke = Ui.Panel("Grid", back, gridColour);
-                MapPlace(spoke.rectTransform, Vector2.zero, end.magnitude, 1.5f);
-                spoke.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(end.y, end.x) * Mathf.Rad2Deg);
-                spoke.rectTransform.pivot = new Vector2(0f, 0.5f);
-            }
-            MapRing(back, "Orbit core", g.InnerX * 0.45f, g.InnerY * 0.45f, 0.14f);
-            MapRing(back, "Orbit inner", g.InnerX, g.InnerY, 0.26f);
-            MapRing(back, "Orbit outer", g.OuterX, g.OuterY, 0.16f);
-
-            var rng = new System.Random(331);
-            for (var a = 0; a < BeltAsteroids; a++)
-            {
-                var radians = (a + (float)rng.NextDouble() * 0.6f) * 360f / BeltAsteroids * Mathf.Deg2Rad;
-                var share = BeltShare + ((float)rng.NextDouble() - 0.5f) * 0.08f;
-                var size = 2f + (float)rng.NextDouble() * 3f;
-                var rock = Ui.Panel("Asteroid", back, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.35f), roundedSprite);
-                MapPlace(rock.rectTransform, new Vector2(g.InnerX * share * Mathf.Cos(radians), -g.InnerY * share * Mathf.Sin(radians)), size, size);
-            }
-
-            var core = Ui.Rect("Core", map);
-            MapPlace(core, Vector2.zero, CoreSize, CoreSize);
-            var glow = Ui.Panel("Glow", core, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f), Or(planetDotSprite, roundedSprite));
-            MapPlace(glow.rectTransform, Vector2.zero, CoreSize * CoreGlowShare, CoreSize * CoreGlowShare);
-            var body = Ui.Panel("Body", core, Tokens.Colors.Accent, Or(planetDotSprite, roundedSprite));
-            MapPlace(body.rectTransform, Vector2.zero, CoreSize * 0.5f, CoreSize * 0.5f);
-            var pulse = core.gameObject.AddComponent<OrbitCorePulse>();
-            pulse.Configure(glow.rectTransform, CorePulseGrow, CorePulsePeriod);
-            _railCore = core;
-        }
-
-        private void MapRing(RectTransform parent, string name, float radiusX, float radiusY, float alpha)
-        {
-            var ring = Ui.Panel(name, parent, CardPalette.WithAlpha(Tokens.Colors.Accent, alpha));
-            ring.sprite = orbitRingSprite;
-            ring.type = Image.Type.Simple;
-            if (orbitRingSprite == null) ring.enabled = false;
-            MapPlace(ring.rectTransform, Vector2.zero, radiusX * 2f, radiusY * 2f);
-        }
-
-        /// <summary>Centres <paramref name="rect"/> on a point of the map, <paramref name="offset"/> from its middle (y downwards).</summary>
-        private static void MapPlace(RectTransform rect, Vector2 offset, float width, float height)
-        {
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(width, height);
-            rect.anchoredPosition = new Vector2(offset.x, -offset.y);
-        }
-
-        private RectTransform ShowSystemPlace(RectTransform map, Vector2 centre, int? number, float scale)
-        {
-            var root = Ui.Rect(number.HasValue ? $"System place {number}" : "New system place", map);
-            MapPlace(root, centre, 120f, 142f);
-            root.localScale = Vector3.one * scale;
-            var ring = Ui.Rect("Dashed circle", root);
-            MapPlace(ring, new Vector2(0f, -12f), 92f, 92f);
-            var colour = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f);
-            for (var dash = 0; dash < 24; dash++)
-            {
-                var angle = dash * Mathf.PI * 2f / 24f;
-                var part = Ui.Panel("Dash", ring, colour);
-                MapPlace(part.rectTransform, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 46f, 7f, 2f);
-                part.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f - angle * Mathf.Rad2Deg);
-            }
-            ring.gameObject.AddComponent<OrbitPlaceMotion>();
-            if (number.HasValue)
-            {
-                for (var edge = 0; edge < 10; edge++)
-                {
-                    Vector2 Point(int index)
-                    {
-                        var angle = (index * 36f - 90f) * Mathf.Deg2Rad;
-                        return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (index % 2 == 0 ? 20f : 9f);
-                    }
-                    var from = Point(edge);
-                    var to = Point(edge + 1);
-                    var line = Ui.Panel("Star outline", root, colour);
-                    MapPlace(line.rectTransform, (from + to) / 2f + new Vector2(0f, -12f), Vector2.Distance(from, to), 2f);
-                    line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg);
-                }
-                var label = Ui.Text("System place label", root, headingFont, Tokens.Type.Caption, Tokens.Colors.TextMuted,
-                    TextAlignmentOptions.Center, $"SYSTEM {number}");
-                Ui.Place(label.rectTransform, 0f, 112f, 120f, 30f);
-            }
-            else
-            {
-                var plus = Ui.Text("New system label", root, headingFont, Tokens.Type.Heading, Tokens.Colors.Accent, TextAlignmentOptions.Center, "+");
-                MapPlace(plus.rectTransform, new Vector2(0f, -12f), 64f, 64f);
-            }
-            return root;
-        }
-
         /// <summary>
-        /// One node: the orbit with a dot per Planet the Star System needs, filled for each held, the count in its middle, a
-        /// star when complete and a mark when it carries add-ons, the Star System's name in its colour and the Tax pill. A
-        /// node of <c>null</c> is an empty Unassigned Rogue Planet node, offered while a Rogue Planet may be left unassigned.
+        /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
+        /// star when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
+        /// outline for each missing Planet, and a glow when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
-        private RectTransform ShowNode(ScreenModel screen, RectTransform map, RailNode node, OrbitNodeSize size, float scale, Vector2 centre,
-            bool showName, bool choosing)
+        private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top)
         {
-            var unassigned = node == null || node.IsUnassigned;
-            var system = node?.System;
+            var unassigned = column.IsUnassigned;
+            var system = column.System;
             var colour = unassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(system.Value);
-            var complete = node != null && node.IsComplete;
-            var planets = node?.Planets ?? 0;
-            var isOpen = node != null && _openNode.HasValue && KeyOf(node) == _openNode.Value;
+            var slots = FloorGeometry.SlotsOf(column);
+            var width = geometry.CardWidthScaled;
+            var height = geometry.ColumnHeight(slots);
 
-            var label = unassigned ? null : system.ToString();
-            if (!unassigned && node.Number != null) label += $" #{node.Number}";
-            var data = unassigned
-                ? OrbitNodeData.ForUnassigned(colour, planets)
-                : OrbitNodeData.ForGroup(label, colour, node.Size, planets, complete, node.HasAddOns, Crystals.Format(node.Tax));
-            var rect = OrbitNode.Build(map, NodeStyle, data, size, 0f, 0f, showName);
-            var nodeSize = OrbitNode.SizeOf(size);
-            MapPlace(rect, centre, nodeSize.x, nodeSize.y);
-            rect.localScale = new Vector3(scale, scale, 1f);
-            rect.name = unassigned ? "Node Unassigned" : $"Node {system}";
-            var root = rect.GetComponent<Image>();
-            root.raycastTarget = true;
-            if (isOpen) root.color = CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, 0.55f);
-            if (!unassigned)
+            var back = Ui.Panel(unassigned ? "Column Unassigned" : $"Column {system}", floor, Color.clear, roundedSprite);
+            var rect = back.rectTransform;
+            Ui.Place(rect, centreX - width / 2f, top, width, height);
+            back.raycastTarget = true;
+
+            if (column.IsComplete)
             {
-                var tax = OrbitNode.TaxLabel(rect);
-                RememberTaxLabel(screen.Viewer, system.Value, node.ZoneIndex, tax, tax.text);
+                var glow = Ui.Panel("Complete glow", rect, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), roundedSprite);
+                glow.raycastTarget = false;
+                Ui.Place(glow.rectTransform, -6f, geometry.StackTop - 6f, width + 12f, height - geometry.StackTop + 12f);
+                Glow(glow.gameObject);
             }
+
+            ShowColumnLabel(screen, rect, column, colour, geometry);
 
             // What touching it does: choose its Star System while one is asked for, else open its popover.
             Action chosen = null;
             if (!unassigned && screen.SelectableSystems.Contains(system.Value)) chosen = () => SystemChosen?.Invoke(system.Value);
             else if (unassigned && screen.CanSelectUnassigned) chosen = () => UnassignedChosen?.Invoke();
-            var holdsChoices = node != null && node.Cards.Concat(node.AddOns)
-                .Any(c => screen.SelectableCards.Contains(c.InstanceId) || IsTarget(screen, c.InstanceId));
+            var holdsChoices = column.Stack.Any(c => screen.SelectableCards.Contains(c.InstanceId) || IsTarget(screen, c.InstanceId));
+            var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
+            Action touched;
             if (chosen != null)
             {
                 _playControls.Add(rect);
-                Highlight(root.gameObject, 3f, Tokens.Colors.Accent);
-                Clickable(root, chosen);
+                Highlight(back.gameObject, 3f, Tokens.Colors.Accent);
+                back.GetComponent<Outline>().useGraphicAlpha = false;
+                back.color = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.12f);
+                touched = chosen;
             }
             else
             {
-                if (choosing || (ChoosingCards(screen) && !holdsChoices)) Dim(root.gameObject);
-                if (holdsChoices) Highlight(root.gameObject, 3f, Tokens.Colors.Accent);
-                if (node != null) Clickable(root, () => ToggleNode(node));
+                if (choosing || (ChoosingCards(screen) && !holdsChoices)) Dim(back.gameObject);
+                if (holdsChoices)
+                {
+                    back.color = CardPalette.WithAlpha(Tokens.Colors.Accent, 0.08f);
+                    Highlight(back.gameObject, 3f, Tokens.Colors.Accent);
+                    back.GetComponent<Outline>().useGraphicAlpha = false;
+                }
+                touched = () => ToggleColumn(column);
+            }
+            Clickable(back, touched);
+            if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
+                back.color = CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, 0.55f);
+
+            var cards = column.Stack;
+            for (var c = 0; c < cards.Count; c++)
+            {
+                var card = cards[c];
+                var view = AddCard(rect, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale,
+                    ClickFor(screen, card) ?? touched, unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                view.PlateOnTop = true;
+                MarkTableCard(screen, view, card);
+            }
+            for (var m = 0; m < column.Missing; m++)
+            {
+                var outline = Ui.Panel("Missing", rect, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                outline.raycastTarget = false;
+                Ui.Place(outline.rectTransform, 0f, geometry.StackTop + (cards.Count + m) * geometry.Step, width, geometry.CardHeightScaled);
             }
 
-            // The Drop Zones of the node, for dragging a card onto it.
+            // The Drop Zones of the column, for dragging a card onto it.
             if (unassigned)
             {
                 _unassignedDropArea = rect;
@@ -427,68 +321,133 @@ namespace StarCartel.Presentation
             }
             else
             {
-                RememberGroupArea(screen.Viewer, node.Group, rect);
-                RememberPlanetGroup(screen.Viewer, system.Value, node.ZoneIndex, rect, node.Group.Cards);
-                _groupDropAreas[DropZone.OfPlanetGroup(system.Value, node.ZoneIndex)] = rect;
+                RememberGroupArea(screen.Viewer, column.Group, rect);
+                RememberPlanetGroup(screen.Viewer, system.Value, column.ZoneIndex, rect, column.Group.Cards);
+                _groupDropAreas[DropZone.OfPlanetGroup(system.Value, column.ZoneIndex)] = rect;
             }
             return rect;
         }
 
         /// <summary>
-        /// The open node's popover above it: its cards and its Tax ladder, the Tax for each number of Planets with the
+        /// The standing label over a column, centred on it and allowed the column's pitch: a star when complete, the
+        /// Star System's name in its colour, "held / size" and the Tax pill; the Unassigned Rogue Planets' column reads
+        /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
+        /// </summary>
+        private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry)
+        {
+            var height = geometry.LabelHeight;
+            var size = height * 0.62f;
+            var label = Ui.Rect("Label", column);
+            var parts = new List<(RectTransform Rect, float Width)>();
+
+            if (data.IsComplete)
+            {
+                var star = Ui.Panel("Star", label, Tokens.Colors.Accent, Surfaces.Star);
+                star.raycastTarget = false;
+                parts.Add((star.rectTransform, size));
+            }
+            var name = data.IsUnassigned ? "Unassigned" : StarSystems.Get(data.System.Value).Name + (data.Number != null ? $" #{data.Number}" : "");
+            var nameText = Ui.Text("Name", label, headingFont, size, colour, TextAlignmentOptions.Center, name);
+            nameText.fontStyle = FontStyles.UpperCase;
+            parts.Add((nameText.rectTransform, nameText.GetPreferredValues(nameText.text).x));
+            if (!data.IsUnassigned)
+            {
+                var held = Ui.Text("Held", label, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
+                parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
+
+                var pill = Ui.Panel("Tax pill", label, Tokens.Colors.SurfaceRaised, roundedSprite);
+                pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+                pill.raycastTarget = false;
+                Highlight(pill.gameObject, 1f, CardPalette.WithAlpha(CardPalette.Crystal, 0.6f));
+                var tax = Ui.Text("Tax", pill.transform, boldFont, size, CardPalette.Crystal, TextAlignmentOptions.Center, Crystals.Format(data.Tax));
+                Ui.Stretch(tax.rectTransform);
+                parts.Add((pill.rectTransform, tax.GetPreferredValues(tax.text).x + 2f * FloorTaxPillPadding));
+                RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, tax, tax.text);
+            }
+            // Each part is as wide as its text: none is cut short, even when the Cut Gem makes a line taller than its font.
+            foreach (var text in label.GetComponentsInChildren<TMP_Text>())
+            {
+                text.raycastTarget = false;
+                text.overflowMode = TextOverflowModes.Overflow;
+            }
+
+            var total = parts.Sum(p => p.Width) + (parts.Count - 1) * FloorLabelSpacing;
+            var x = 0f;
+            foreach (var part in parts)
+            {
+                var partHeight = part.Rect.name == "Star" ? size : height;
+                Ui.Place(part.Rect, x, (height - partHeight) / 2f, part.Width, partHeight);
+                x += part.Width + FloorLabelSpacing;
+            }
+            var room = Mathf.Max(column.rect.width, geometry.Pitch - FloorMinColumnGap);
+            var shrink = total > room ? room / total : 1f;
+            Ui.Place(label, (column.rect.width - total * shrink) / 2f, 0f, total, height);
+            label.localScale = new Vector3(shrink, shrink, 1f);
+        }
+
+        /// <summary>
+        /// How a card on the viewer's Table shows the play being made: picked to give, selected or a target to pick,
+        /// dimmed while other cards are chosen, or marked for payment; a Wildcard Planet that can move can be dragged.
+        /// </summary>
+        private void MarkTableCard(ScreenModel screen, CardView view, Card card)
+        {
+            var id = card.InstanceId;
+            if (screen.TargetedCards.Contains(id))
+            {
+                Highlight(view.gameObject, 8f, CardPalette.Action);
+                Tag(view.transform, "GIVE");
+            }
+            else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
+            else if (ChoosingCards(screen)) Dim(view.gameObject);
+            else MarkForPayment(screen, view, card);
+            if (screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id)) EnableAssetDrag(screen, view, card);
+        }
+
+        /// <summary>
+        /// The open column's popover above it: its cards and its Tax ladder, the Tax for each number of Planets with the
         /// current one highlighted, its add-ons and the Tax now. A touch anywhere else closes it.
         /// </summary>
-        private void ShowPopover(ScreenModel screen, RailNode node, RectTransform nodeRect)
+        private void ShowPopover(ScreenModel screen, FloorColumn column, RectTransform columnRect)
         {
-            var cards = node.Cards.Concat(node.AddOns).ToList();
-            var cardWidth = CardWidth * TableCardScale;
+            var cards = column.Stack;
             var cardHeight = CardHeight * TableCardScale;
             var step = OverlapStep(TableCardStep, PopoverMaxCardsHeight - cardHeight, cards.Count, TableCardScale);
             var cardsHeight = cardHeight + Mathf.Max(0, cards.Count - 1) * step;
 
-            var ladderRows = node.TaxLadder.Count + (node.HasAddOns ? node.AddOns.Count : 0) + 2;
+            var ladderRows = column.TaxLadder.Count + (column.HasAddOns ? column.AddOns.Count : 0) + 2;
             var ladderHeight = ladderRows * PopoverRow;
             var width = PopoverPadding * 2f + PopoverCardColumn + PopoverGap + PopoverLadderWidth;
             var height = PopoverPadding * 2f + Mathf.Max(cardsHeight, ladderHeight);
 
             var panel = _style.Panel("Popover", tableArea, raised: true, catchesClicks: true);
             Glow(panel.gameObject);
-            // Above the node, centred on it and kept inside the rail's area.
-            var local = tableArea.InverseTransformPoint(nodeRect.TransformPoint(new Vector3(nodeRect.rect.center.x, nodeRect.rect.yMax, 0f)));
+            // Above the column, centred on it and kept inside the floor's width.
+            var local = tableArea.InverseTransformPoint(columnRect.TransformPoint(new Vector3(columnRect.rect.center.x, columnRect.rect.yMax, 0f)));
             var areaWidth = tableArea.rect.width;
             var left = Mathf.Clamp(local.x - tableArea.rect.xMin - width / 2f, 0f, Mathf.Max(0f, areaWidth - width));
             var topY = tableArea.rect.yMax - local.y - Tokens.Space.S - height;
             Ui.Place(panel.rectTransform, left, topY, width, height);
-            _railPopover = panel.rectTransform;
+            _floorPopover = panel.rectTransform;
 
             for (var c = 0; c < cards.Count; c++)
             {
                 var card = cards[c];
-                var id = card.InstanceId;
                 var view = AddCard(panel.rectTransform, card, PopoverPadding, PopoverPadding + c * step, TableCardScale,
-                    ClickFor(screen, card), node.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(node.Group, card));
+                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
                 view.PlateOnTop = true;
-                if (screen.TargetedCards.Contains(id))
-                {
-                    Highlight(view.gameObject, 8f, CardPalette.Action);
-                    Tag(view.transform, "GIVE");
-                }
-                else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
-                else if (ChoosingCards(screen)) Dim(view.gameObject);
-                else MarkForPayment(screen, view, card);
-                if (screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id)) EnableAssetDrag(screen, view, card);
+                MarkTableCard(screen, view, card);
             }
 
-            ShowLadder(panel.rectTransform, node, PopoverPadding + PopoverCardColumn + PopoverGap, PopoverPadding);
+            ShowLadder(panel.rectTransform, column, PopoverPadding + PopoverCardColumn + PopoverGap, PopoverPadding);
         }
 
-        /// <summary>The Tax ladder of <paramref name="node"/> with the step it is on highlighted, then its add-ons and the Tax now.</summary>
-        private void ShowLadder(RectTransform panel, RailNode node, float x, float y)
+        /// <summary>The Tax ladder of <paramref name="column"/> with the step it is on highlighted, then its add-ons and the Tax now.</summary>
+        private void ShowLadder(RectTransform panel, FloorColumn column, float x, float y)
         {
-            var title = Ui.Text("Title", panel, boldFont, Tokens.Type.Caption, node.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(node.System.Value),
-                TextAlignmentOptions.Left, node.IsUnassigned ? "UNASSIGNED ROGUE PLANETS" : $"{node.System.ToString().ToUpperInvariant()} TAX");
+            var title = Ui.Text("Title", panel, boldFont, Tokens.Type.Caption, column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value),
+                TextAlignmentOptions.Left, column.IsUnassigned ? "UNASSIGNED ROGUE PLANETS" : $"{column.System.ToString().ToUpperInvariant()} TAX");
             Ui.Place(title.rectTransform, x, y, PopoverLadderWidth, PopoverRow);
-            if (node.IsUnassigned)
+            if (column.IsUnassigned)
             {
                 var none = Ui.Text("None", panel, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Left, "No Tax");
                 Ui.Place(none.rectTransform, x, y + PopoverRow, PopoverLadderWidth, PopoverRow);
@@ -496,17 +455,17 @@ namespace StarCartel.Presentation
             }
 
             var row = 1;
-            for (var step = 0; step < node.TaxLadder.Count; step++)
+            for (var step = 0; step < column.TaxLadder.Count; step++)
             {
-                var current = step == node.LadderStep;
+                var current = step == column.LadderStep;
                 var line = Ui.Panel(current ? "Current" : "Step", panel, current ? CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f) : Color.clear, roundedSprite);
                 Ui.Place(line.rectTransform, x, y + row * PopoverRow, PopoverLadderWidth, PopoverRow - 2f);
                 var text = Ui.Text("Amount", line.transform, bodyFont, Tokens.Type.Caption, current ? Tokens.Colors.Accent : Tokens.Colors.Text,
-                    TextAlignmentOptions.Left, $"{step + 1} {(step == 0 ? "Planet" : "Planets")}  {Crystals.Format(node.TaxLadder[step])}");
+                    TextAlignmentOptions.Left, $"{step + 1} {(step == 0 ? "Planet" : "Planets")}  {Crystals.Format(column.TaxLadder[step])}");
                 Ui.Stretch(text.rectTransform, 8f, 0f, 4f, 0f);
                 row++;
             }
-            foreach (var addOn in node.AddOns)
+            foreach (var addOn in column.AddOns)
             {
                 var amount = addOn.Definition.ActionType == ActionType.SpaceStation ? CoreInfo.SpaceStationTax : CoreInfo.OrbitalColonyTax;
                 var text = Ui.Text("Add-on", panel, bodyFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left,
@@ -515,7 +474,7 @@ namespace StarCartel.Presentation
                 row++;
             }
             var now = Ui.Text("Now", panel, boldFont, Tokens.Type.Caption + 2f, Tokens.Colors.Text, TextAlignmentOptions.Left,
-                $"Tax now  {Crystals.Format(node.Tax)}");
+                $"Tax now  {Crystals.Format(column.Tax)}");
             Ui.Place(now.rectTransform, x + 8f, y + row * PopoverRow + 4f, PopoverLadderWidth - 8f, PopoverRow);
         }
     }

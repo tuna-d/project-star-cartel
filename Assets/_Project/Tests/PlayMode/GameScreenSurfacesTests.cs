@@ -305,7 +305,7 @@ namespace StarCartel.Tests
                 aiThinking: screen.AIThinking,
                 hands: screen.Hands,
                 dropZones: screen.DropZones,
-                rail: screen.Rail,
+                floor: screen.Floor,
                 payments: screen.Payments,
                 openPaymentDemand: screen.OpenPaymentDemand);
 

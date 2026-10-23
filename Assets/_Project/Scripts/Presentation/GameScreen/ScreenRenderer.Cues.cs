@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// What the motion cues aimed at a Planet Group need from the screen: the node or orbit that shows the group, its Tax
+    /// What the motion cues aimed at a Planet Group need from the screen: the column or small group that shows it, its Tax
     /// pill, and the Complete Systems counter a star flies to. Decides nothing; <see cref="GameEffects"/> performs the cues.
     /// </summary>
     public sealed partial class ScreenRenderer
@@ -101,7 +101,7 @@ namespace StarCartel.Presentation
         public Vector3? PlanetGroupBefore(Card card) =>
             _groupCardsBefore.TryGetValue(card.InstanceId, out var at) ? at : (Vector3?)null;
 
-        /// <summary>A non-interactive copy of a taken orbit, reusing the rail's ring, Planet dots and star art.</summary>
+        /// <summary>A non-interactive picture of a taken Complete System: a ring with its Planet dots and a star.</summary>
         public RectTransform CreateInvasionOrbit(PlanetGroup group, Transform parent)
         {
             var root = Ui.Rect("System Invasion orbit", parent, typeof(CanvasGroup));
@@ -115,7 +115,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < group.Cards.Count; i++)
             {
                 var angle = i * Mathf.PI * 2f / group.Cards.Count;
-                var dot = Ui.Panel("Planet", root, colour, Or(planetDotSprite, roundedSprite));
+                var dot = Ui.Panel("Planet", root, colour, Surfaces.Disc);
                 Ui.Place(dot.rectTransform, 56f + 48f * Mathf.Cos(angle), 48f + 48f * Mathf.Sin(angle), 16f, 16f);
             }
             var star = Ui.Panel("Star", root, Tokens.Colors.Accent, StarSprite);
@@ -158,7 +158,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="player"/>'s <paramref name="zone"/>th Planet Group of <paramref name="system"/> is drawn: the
-        /// rail node for the viewer, the small orbit in the Comm Pod for an opponent. A null <paramref name="system"/> asks
+        /// Holo Floor column for the viewer, the small group in the Comm Pod for an opponent. A null <paramref name="system"/> asks
         /// for their Unassigned Rogue Planets. Their group area (or Table) when it is not on screen.
         /// </summary>
         /// <remarks>
@@ -178,10 +178,10 @@ namespace StarCartel.Presentation
         public Vector3? PlanetGroupBefore(PlayerId player, StarSystemId? system, int zone) =>
             _planetGroupsBefore.TryGetValue(new GroupKey(player, system, zone), out var position) ? position : (Vector3?)null;
 
-        /// <summary>The ring and star art the cues reuse from the Orbit Rail.</summary>
-        public Sprite RingSprite => Or(orbitRingSprite, roundedSprite);
+        /// <summary>The ring and star shapes the cues are drawn with.</summary>
+        public Sprite RingSprite => Surfaces.Ring;
 
-        public Sprite StarSprite => Or(nodeStarSprite, roundedSprite);
+        public Sprite StarSprite => Surfaces.Star;
 
         /// <summary>
         /// Where a star flies to for <paramref name="player"/>: the banner count for the viewer, the

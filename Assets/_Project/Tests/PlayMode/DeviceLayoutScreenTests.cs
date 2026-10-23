@@ -623,8 +623,8 @@ namespace StarCartel.Tests
             yield return null;
             var table = _renderer.TableOf(new PlayerId(0));
             var bounds = LocalBounds(table, _layout.SafeArea);
-            Assert.AreEqual(2, _renderer.RailNodes.Count);
-            foreach (var node in _renderer.RailNodes)
+            Assert.AreEqual(2, _renderer.FloorColumns.Count);
+            foreach (var node in _renderer.FloorColumns)
             {
                 var nodeBounds = LocalBounds(node, _layout.SafeArea);
                 Assert.GreaterOrEqual(nodeBounds.xMin, bounds.xMin - 1f, node.name);
@@ -647,7 +647,7 @@ namespace StarCartel.Tests
             var systems = new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Phoenix, StarSystemId.Cygnus };
             System.Func<Game, Command> Place(int i) => g => new PlacePlanet(viewer,
                 g.ViewFor(viewer).Hand.First(c => c.Definition.Id == ids[i]).InstanceId, systems[i]);
-            return new Scenario("Five Planet Groups", "Five Planet Groups on the Orbit Rail.", 2, deck, new System.Func<Game, Command>[]
+            return new Scenario("Five Planet Groups", "Five Planet Groups on the Holo Floor.", 2, deck, new System.Func<Game, Command>[]
             {
                 Place(0), Place(1), Place(2), g => new EndTurn(viewer), g => new EndTurn(new PlayerId(1)), Place(3), Place(4),
             });

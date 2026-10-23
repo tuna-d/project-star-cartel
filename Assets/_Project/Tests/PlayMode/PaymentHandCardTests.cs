@@ -97,9 +97,9 @@ namespace StarCartel.Tests
                 .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
             renderer.VaultOf(new PlayerId(0)).GetComponent<VaultBubble>()?.SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
-            // The creditor is at the screen now: the Planet joined their Orbit Rail as a node of its own.
+            // The creditor is at the screen now: the Planet joined their Holo Floor as a column of its own.
             Assert.AreEqual(0, renderer.Viewer.Index);
-            Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"), "The Draco Planet lies on the creditor's rail.");
+            Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"), "The Draco Planet lies on the creditor's Holo Floor.");
         }
 
         private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)

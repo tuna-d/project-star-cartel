@@ -1,11 +1,11 @@
 # Art list
 
-Every image of the game screen (Planet Horizon, Vault, Move Log, Orbit Rail, Comm Pods) ships as a placeholder PNG in
+Every image of the game screen (Planet Horizon, Vault, Move Log, Comm Pods) ships as a placeholder PNG in
 `Assets/_Project/Art/Placeholders/`. The scene builder (`PlaceholderArt`, run by `GameSceneBuilder`) writes a missing
 placeholder once and never overwrites an existing file, and wires each image into the screen (`ScreenRenderer`,
 `PlanetHorizon` or the scene itself) through a serialized sprite field. To use final art, overwrite the PNG at the same path with the same file name (keep the import settings:
 Sprite, Single, no mip maps). The Sprite reference stays valid because the file keeps its GUID, so no code or scene
-change is needed. Both the Orbit Rail nodes and the Comm Pods use these same images. Rebuild the game scene
+change is needed. Rebuild the game scene
 (Star Cartel → Build Game Scene) only after adding a new placeholder, never to pick up a replaced image.
 
 ## Regenerating placeholders
@@ -22,19 +22,16 @@ it alone. Commit the manifest after regenerating.
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
 
-## Orbit Rail (spec #287, ticket #290)
+## Holo Floor (spec #346, ticket #353)
 
-| File | Purpose | Size | Format | Where it appears | How to replace |
-| --- | --- | --- | --- | --- | --- |
-| `orbit-ring.png` | The orbit of a Planet Group: a thin ring the Planet dots sit on. Tinted in the Star System's colour, or the accent colour when the system is complete. Also used for the three arcs around Comm Pod avatars. | 256x256 | PNG, transparent background, white ring so it can be tinted | Behind the dots of every Orbit Rail node; around each Comm Pod avatar | Overwrite `Art/Placeholders/orbit-ring.png` |
-| `planet-dot.png` | One Planet on an orbit. Tinted filled (Star System colour) or empty (muted). Also used for the Comm Pod avatars and the Planet dots on their mini cards. | 64x64 | PNG, transparent background, white disc | On the ring of every Orbit Rail node and of every Comm Pod mini card | Overwrite `Art/Placeholders/planet-dot.png` |
-| `planet-ring.png` | A Planet the Star System still needs: an empty ring on the orbit, tinted in the Star System's colour. Its middle must be transparent. | 64x64 | PNG, transparent background, white ring (thick, about a third of the radius) so it can be tinted | On the ring of every Orbit Rail node, one per missing Planet | Overwrite `Art/Placeholders/planet-ring.png` |
-| `node-star.png` | The star that marks a Complete System. Tinted in the accent colour. | 128x128 | PNG, transparent background, white star | Top right of a complete Orbit Rail node | Overwrite `Art/Placeholders/node-star.png` |
-| `addon-mark.png` | The mark of a Planet Group that carries a Space Station or an Orbital Colony. | 128x128 | PNG, transparent background, white shape | Bottom right of an Orbit Rail node with add-ons | Overwrite `Art/Placeholders/addon-mark.png` |
+The Holo Floor replaced the orbit map in v0.7.7, and its placeholders (`orbit-ring.png`, `planet-dot.png`,
+`planet-ring.png`, `node-star.png`, `addon-mark.png`) left the game with it. The floor lies face-up cards on a plain
+surface and needs no image of its own. The simple shapes the rest of the screen still uses (a disc, a thin ring, a thick
+ring and a star) are drawn in code (`Surfaces`) and need no art.
 
 ## Comm Pods (spec #287, ticket #292)
 
-Comm Pod avatars reuse the orbit ring for their three arcs and the planet dot for their seat-coloured letter badge. Their mini cards and portrait chips are drawn with shared UI shapes.
+Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc for their seat-coloured letter badge. Their mini cards and portrait chips are drawn with shared UI shapes.
 
 ## Planet Horizon (spec #287, ticket #289)
 
@@ -64,9 +61,9 @@ The panel itself, its rows and the cards in it use the shared panel surface and 
 | --- | --- | --- | --- | --- | --- |
 | `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the payment panel to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
 
-System Invasion reuses the existing orbit ring, Planet dot and completion star sprites for its moving Complete System, and the payment spark sprite for its optional trail. It adds no image assets.
+System Invasion draws its moving Complete System with the code-drawn ring, disc and star, and the payment spark sprite for its optional trail. It adds no image assets.
 
-Planet Swap reuses the card ghosts, the payment spark sprite for its optional trails and the completion star sprite for a lost star. It adds no image assets.
+Planet Swap reuses the card ghosts, the payment spark sprite for its optional trails and the code-drawn star for a lost star. It adds no image assets.
 
 Spy Satellite draws its satellite and beam from the existing rounded sprite and the payment spark sprite for the trail. It adds no image assets.
 
@@ -78,5 +75,5 @@ Decorations stay behind all controls in both layouts. Reduce Motion freezes the 
 | --- | --- | --- | --- | --- | --- |
 | `ringed-planet.png` | Distant planet with a tilted ring, tinted violet. | 256x256 | PNG, transparent background | Right side of the sky behind the game screen | Overwrite `Art/Placeholders/ringed-planet.png` |
 | `ambient-moon.png` | Small, softly lit moon with a mottled surface. | 128x128 | PNG, transparent background | Left side of the sky | Overwrite `Art/Placeholders/ambient-moon.png` |
-| `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 128x128 | PNG, transparent background | Edges of the sky around the orbit map | Overwrite `Art/Placeholders/asteroid.png` |
+| `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 128x128 | PNG, transparent background | Edges of the sky around the Holo Floor | Overwrite `Art/Placeholders/asteroid.png` |
 | `satellite.png` | Small satellite with solar panels and an antenna; its light is a separate layer. | 128x128 | PNG, transparent background | Passing slowly between the Comm Pods and banner | Overwrite `Art/Placeholders/satellite.png` |

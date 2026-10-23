@@ -33,12 +33,6 @@ namespace StarCartel.Presentation
         private readonly Dictionary<DropZone, Light> _lights = new Dictionary<DropZone, Light>();
         private Canvas _rootCanvas;
 
-        /// <summary>
-        /// Whether the zones lit now include a Planet Group of the Orbit Rail. Then the Table is only the free part of the
-        /// rail, where a new Planet Group starts; otherwise it is the whole rail.
-        /// </summary>
-        public bool OffersPlanetGroup { get; private set; }
-
         /// <summary>Whether drop offers are being shown, including while a released card's drop is resolved.</summary>
         public bool IsActive { get; private set; }
 
@@ -97,8 +91,6 @@ namespace StarCartel.Presentation
             if (offers == null) return;
             IsActive = true;
             foreach (var offer in offers)
-                if (offer.Zone.Kind == DropZoneKind.PlanetGroup) OffersPlanetGroup = true;
-            foreach (var offer in offers)
             {
                 var area = _areaOf(offer.Zone);
                 if (area == null || _lights.ContainsKey(offer.Zone)) continue;
@@ -134,7 +126,6 @@ namespace StarCartel.Presentation
             foreach (var light in _lights.Values)
                 if (light.Highlight != null) UnityEngine.Object.Destroy(light.Highlight.gameObject);
             _lights.Clear();
-            OffersPlanetGroup = false;
             IsActive = false;
         }
 

@@ -191,9 +191,9 @@ namespace StarCartel.Tests
             renderer.Render(session.Screen, false);
             yield return null;
             yield return ZoomAndReturn(renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardPointer>().First());
-            renderer.RailNodes.First().GetComponent<Button>().onClick.Invoke();
+            renderer.FloorColumns.First().GetComponent<Button>().onClick.Invoke();
             yield return null;
-            yield return ZoomAndReturn(renderer.RailPopover.GetComponentsInChildren<CardPointer>().First());
+            yield return ZoomAndReturn(renderer.FloorPopover.GetComponentsInChildren<CardPointer>().First());
             renderer.ToggleCommPod(new PlayerId(1));
             yield return new WaitForSecondsRealtime(0.2f);
             var miniature = renderer.CommPodDrawerOf(new PlayerId(1)).GetComponentsInChildren<CardPointer>()

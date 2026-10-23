@@ -60,7 +60,7 @@ namespace StarCartel.Tests
         {
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromRail();
+            var planet = ChoosePlanetFromFloor();
             var chosen = new[] { money, planet };
 
             var watched = new Watched();
@@ -86,7 +86,7 @@ namespace StarCartel.Tests
             renderer.VaultOf(Creditor).GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(Creditor).GetComponentsInChildren<CardView>().Any(c => IdOf((RectTransform)c.transform) == money),
                 "The money card is in the receiver's Vault.");
-            Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"), "The Planet lies on the receiver's rail.");
+            Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"), "The Planet lies on the receiver's Holo Floor.");
         }
 
         [UnityTest]
@@ -94,7 +94,7 @@ namespace StarCartel.Tests
         {
             yield return Open(SeatKind.AIPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromRail();
+            var planet = ChoosePlanetFromFloor();
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
@@ -118,7 +118,7 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = true;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromRail();
+            var planet = ChoosePlanetFromFloor();
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
@@ -158,13 +158,13 @@ namespace StarCartel.Tests
             Assert.IsNotNull(view.Root.Find("Played card"), "The played Tax Levy is shown large.");
             StringAssert.Contains("TAX LEVY", view.Root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Title").text);
             StringAssert.Contains("DOUBLE TAX x1", view.Root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Title").text);
-            var node = renderer.RailNodes.Single(n => n.name == "Node Draco");
-            var mark = node.Find("Charged");
-            Assert.IsNotNull(mark, "The charged Planet Group's node is marked.");
+            var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
+            var mark = column.Find("Charged");
+            Assert.IsNotNull(mark, "The charged Planet Group's column is marked.");
             StringAssert.Contains("TAX", mark.GetComponentInChildren<TMP_Text>().text);
             view.Destroy();
             yield return null;
-            Assert.IsNull(node.Find("Charged"));
+            Assert.IsNull(column.Find("Charged"));
         }
 
         [UnityTest]
@@ -201,7 +201,7 @@ namespace StarCartel.Tests
             StringAssert.Contains("GALACTIC GALA", texts.Single(t => t.name == "Title").text);
             Assert.AreEqual(2, view.RowCount, "A row per payer.");
             Assert.AreEqual(2, texts.Count(t => t.name == "Owes"), "Each payer owed the Galactic Gala's amount.");
-            Assert.IsFalse(renderer.RailNodes.Any(n => n.Find("Charged") != null), "A Galactic Gala charges no Planet Group.");
+            Assert.IsFalse(renderer.FloorColumns.Any(n => n.Find("Charged") != null), "A Galactic Gala charges no Planet Group.");
 
             view.Land(0, 0);
             view.ShowNotes(0);
@@ -311,15 +311,8 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        /// <summary>Opens the Draco node on the payer's rail so its Planet can be dragged, and returns the Planet's instance id.</summary>
-        private int ChoosePlanetFromRail()
-        {
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            if (renderer.OverlayArea.Find("Payment decision") != null) return IdOf(Asset("planet.draco"));
-            var node = renderer.RailNodes.Single(n => n.name == "Node Draco");
-            ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
-            return IdOf(Asset("planet.draco"));
-        }
+        /// <summary>The Draco Planet lying face up on the payer's Holo Floor, where it can be dragged; returns its instance id.</summary>
+        private int ChoosePlanetFromFloor() => IdOf(Asset("planet.draco"));
 
         /// <summary>Drags the 3 Cr and the Draco Planet onto the payment area, presses PAY and watches the playback to its end.</summary>
         private IEnumerator PayAndWatch(Watched watched)

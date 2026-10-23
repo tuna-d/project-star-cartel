@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
 {
-    /// <summary>A Planet Group becoming a Complete System: its cue plays on the right rail node, a star lights the counter, the Tax pill updates.</summary>
+    /// <summary>A Planet Group becoming a Complete System: its cue plays on the right Holo Floor column, a star lights the counter, the Tax pill updates.</summary>
     public class CompleteSystemCueScreenTests : PlayModeInputFixture
     {
         private static readonly PlayerId Viewer = new PlayerId(0);
@@ -45,7 +45,7 @@ namespace StarCartel.Tests
 
         private static int SystemsCount(ScreenRenderer renderer) => int.Parse(renderer.SystemsCount.text.Split(' ')[1]);
 
-        private static string TaxOf(RectTransform node) => node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text;
+        private static string TaxOf(RectTransform column) => column.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Tax").text;
 
         /// <summary>The scenario's Complete Lyra carries a Space Station.</summary>
         private static readonly int LyraTaxNow = StarSystems.Get(StarSystemId.Lyra).TaxTable[1] + CoreInfo.SpaceStationTax;
@@ -58,19 +58,19 @@ namespace StarCartel.Tests
         };
 
         [UnityTest]
-        public IEnumerator ThePlanetGroupCue_FindsTheRailNodeOfThatGroup()
+        public IEnumerator ThePlanetGroupCue_FindsTheFloorColumnOfThatGroup()
         {
             yield return Open();
 
-            Assert.AreSame(_renderer.RailNodes[0], _renderer.PlanetGroupOf(Viewer, StarSystemId.Lyra, 0));
-            Assert.AreSame(_renderer.RailNodes[1], _renderer.PlanetGroupOf(Viewer, StarSystemId.Phoenix, 0));
+            Assert.AreSame(_renderer.FloorColumns[0], _renderer.PlanetGroupOf(Viewer, StarSystemId.Lyra, 0));
+            Assert.AreSame(_renderer.FloorColumns[1], _renderer.PlanetGroupOf(Viewer, StarSystemId.Phoenix, 0));
         }
 
         [UnityTest]
-        public IEnumerator TheCompletionCue_PlaysOnTheNode_LightsTheCounterWhenTheStarLands_AndUpdatesTheTaxPill()
+        public IEnumerator TheCompletionCue_PlaysOnTheColumn_LightsTheCounterWhenTheStarLands_AndUpdatesTheTaxPill()
         {
             yield return Open();
-            var node = _renderer.RailNodes[0];
+            var node = _renderer.FloorColumns[0];
             var drawn = TaxOf(node);
             var lit = SystemsCount(_renderer);
             Assert.Greater(lit, 0, "Test setup: the scenario already counts Complete Systems.");

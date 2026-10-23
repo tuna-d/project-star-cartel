@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// The winning hint on the Game scene: the missing ring of the winning Planet Group pulses with "1 Planet to win", the
+    /// The winning hint on the Game scene: the missing outline of the winning Planet Group pulses with "1 Planet to win", the
     /// completing hand card rises and glows, and both hold still under Reduce Motion, in both layouts.
     /// </summary>
     public class WinningHintScreenTests : PlayModeInputFixture
@@ -59,10 +59,10 @@ namespace StarCartel.Tests
             s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
             s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
             s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Rail, s.Payments, s.OpenPaymentDemand, s.DiscardPileTopOwner, s.TurnTimeLimit);
+            s.DropZones, s.Floor, s.Payments, s.OpenPaymentDemand, s.DiscardPileTopOwner, s.TurnTimeLimit);
 
         [UnityTest]
-        public IEnumerator TheMissingRing_PulsesWithOnePlanetToWin_AndStandsStillUnderReduceMotion(
+        public IEnumerator TheMissingOutline_PulsesWithOnePlanetToWin_AndStandsStillUnderReduceMotion(
             [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
         {
             yield return Open(portrait);
@@ -72,22 +72,22 @@ namespace StarCartel.Tests
             _renderer.Render(screen, false);
             yield return null;
 
-            var node = _renderer.RailNodes[group.NodeIndex];
-            var label = node.Find("Win hint");
+            var column = _renderer.FloorColumns[group.ColumnIndex];
+            var label = column.Find("Win hint");
             Assert.IsNotNull(label);
             Assert.AreEqual("1 Planet to win", label.GetComponent<TMP_Text>().text);
-            var ring = node.Find("Orbit area").Find("Winning ring");
-            Assert.IsNotNull(ring, "The ring of the missing Planet is the one that pulses.");
-            Assert.AreEqual(1, node.Find("Orbit area").Cast<Transform>().Count(c => c.name == "Winning ring"));
-            Assert.AreEqual(1, _renderer.RailNodes.Count(n => n != null && n.Find("Win hint") != null), "Only the winning group carries the hint.");
+            var ring = column.Find("Winning outline");
+            Assert.IsNotNull(ring, "The outline of the missing Planet is the one that pulses.");
+            Assert.AreEqual(1, column.Cast<Transform>().Count(c => c.name == "Winning outline"));
+            Assert.AreEqual(1, _renderer.FloorColumns.Count(n => n != null && n.Find("Win hint") != null), "Only the winning group carries the hint.");
             var alpha = ring.GetComponent<CanvasGroup>();
             yield return new WaitForSecondsRealtime(0.25f);
             if (reduceMotion)
             {
-                Assert.AreEqual(1f, alpha.alpha, "The ring stays steadily visible.");
+                Assert.AreEqual(1f, alpha.alpha, "The outline stays steadily visible.");
                 Assert.AreEqual(Vector3.one, ring.localScale);
             }
-            else Assert.Less(alpha.alpha, 1f, "The ring pulses while motion is enabled.");
+            else Assert.Less(alpha.alpha, 1f, "The outline pulses while motion is enabled.");
         }
 
         [UnityTest]
@@ -149,7 +149,7 @@ namespace StarCartel.Tests
             var screen = WithoutHint(WinningScreen());
             _renderer.Render(screen, false);
             yield return null;
-            Assert.IsFalse(_renderer.RailNodes.Any(n => n != null && n.Find("Win hint") != null));
+            Assert.IsFalse(_renderer.FloorColumns.Any(n => n != null && n.Find("Win hint") != null));
             Assert.IsFalse(_renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<Image>().Any(i => i.name == "Winning glow"));
         }
     }

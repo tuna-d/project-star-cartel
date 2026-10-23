@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Draws a <see cref="ScreenModel"/> on the space game screen: Comm Pods above the Orbit Rail, the hand on the
+    /// Draws a <see cref="ScreenModel"/> on the space game screen: Comm Pods above the Holo Floor, the hand on the
     /// planet rim, the Vault and Move Log bubbles, the deck and the discard pile. Above them sit the opened drawers,
     /// the discard pile's cards, the selected card enlarged beside its play menu and the
     /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
@@ -391,7 +391,7 @@ namespace StarCartel.Presentation
             ShowPiles(screen, view);
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
-            ShowRail(screen);
+            ShowFloor(screen);
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
@@ -429,8 +429,8 @@ namespace StarCartel.Presentation
             ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
-            _openNode = null;
-            _railNodes.Clear();
+            _openColumn = null;
+            _floorColumns.Clear();
             _paymentDropArea = null;
             moveLogView.Show(screen.MoveLog);
 
@@ -1034,7 +1034,7 @@ namespace StarCartel.Presentation
             toggle.gameObject.AddComponent<HandAutoSortAccessibility>().Init(on);
             // The round surface and horizontal arrows follow the row of hand cards.
             var surface = toggle.GetComponent<Image>();
-            surface.sprite = planetDotSprite;
+            surface.sprite = Surfaces.Disc;
             surface.type = Image.Type.Simple;
             surface.preserveAspect = true;
             var color = on ? Tokens.Colors.Background : Tokens.Colors.Text;
@@ -1078,9 +1078,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
-        /// the viewer's Vault area, the Table the first empty or new-system place (the whole map while a held Planet
-        /// fits no Planet Group), a Planet Group or the Unassigned Rogue Planets their
-        /// column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
+        /// the viewer's Vault area, the Table the surface of the whole Holo Floor (where a new Planet Group starts), a
+        /// Planet Group or the Unassigned Rogue Planets their column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>
         public RectTransform DropAreaOf(DropZone zone)
@@ -1088,7 +1087,7 @@ namespace StarCartel.Presentation
             switch (zone.Kind)
             {
                 case DropZoneKind.Vault: return vaultArea;
-                case DropZoneKind.Table: return Lights.IsActive && !Lights.OffersPlanetGroup ? _railMap : _railFree ?? _railMap;
+                case DropZoneKind.Table: return _floorSurface;
                 case DropZoneKind.DiscardPile: return discardPileArea;
                 case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
@@ -1211,7 +1210,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Where <paramref name="player"/>'s Planet Group of <paramref name="system"/> is drawn (the group's frame in a
-        /// Comm Pod, the group's node on the Orbit Rail), or their whole Table when it is not on screen.
+        /// Comm Pod, the group's column on the Holo Floor), or their whole Table when it is not on screen.
         /// </summary>
         public RectTransform GroupAreaOf(PlayerId player, StarSystemId system) =>
             _groupAreas.TryGetValue((player, system), out var area) && area != null ? area : TableOf(player);

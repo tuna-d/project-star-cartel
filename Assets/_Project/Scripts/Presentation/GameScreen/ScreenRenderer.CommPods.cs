@@ -160,7 +160,7 @@ namespace StarCartel.Presentation
                 if (!ReduceMotion)
                     _commPodPulses[player] = Tween.Scale(pulse.transform, 1f, 1.08f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
             }
-            var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), planetDotSprite);
+            var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
             Ui.Place(avatar.rectTransform, avatarX, 0f, AvatarSize, AvatarSize);
             var initial = Ui.Text("Initial", avatar.transform, headingFont, 28f, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
@@ -170,7 +170,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < arcs.Length; i++)
             {
                 var arc = Ui.Panel($"Complete System {i + 1}", avatar.transform,
-                    i < table.CompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, orbitRingSprite);
+                    i < table.CompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, Surfaces.Ring);
                 Ui.Stretch(arc.rectTransform);
                 arc.type = Image.Type.Filled;
                 arc.fillMethod = Image.FillMethod.Radial360;
@@ -290,7 +290,7 @@ namespace StarCartel.Presentation
                 var root = Ui.Panel(StarSystems.Get(group.System).Name, content, Color.Lerp(Tokens.Colors.Surface, colour, 0.15f), roundedSprite);
                 Ui.Place(root.rectTransform, start + i * (cardWidth + gap), 4f, cardWidth, cardHeight);
                 if (group.IsComplete) Glow(root.gameObject);
-                var art = Art("System colour", root.transform, planetDotSprite, colour);
+                var art = Art("System colour", root.transform, Surfaces.Disc, colour);
                 Ui.Place(art.rectTransform, portrait ? 7f : 17f, 5f, portrait ? 18f : 24f, portrait ? 18f : 24f);
                 var tax = Ui.Rect("Tax", root.transform);
                 Ui.Place(tax, 0f, portrait ? 30f : 0f, cardWidth, 18f);
@@ -307,13 +307,13 @@ namespace StarCartel.Presentation
                     for (var dot = 0; dot < entry.SystemSize; dot++)
                     {
                         var held = dot < entry.PlanetCount;
-                        var planet = Art(held ? "Planet" : "Empty", root.transform, held ? planetDotSprite : planetRingSprite, colour);
+                        var planet = Art(held ? "Planet" : "Empty", root.transform, held ? Surfaces.Disc : Surfaces.ThickRing, colour);
                         Ui.Place(planet.rectTransform, (cardWidth - entry.SystemSize * 8f) / 2f + dot * 8f, 62f, 6f, 6f);
                     }
                 }
                 if (group.IsComplete)
                 {
-                    var star = Art("Star", root.transform, nodeStarSprite, Tokens.Colors.Accent);
+                    var star = Art("Star", root.transform, Surfaces.Star, Tokens.Colors.Accent);
                     Ui.Place(star.rectTransform, cardWidth - 12f, -2f, 14f, 14f);
                 }
                 RememberGroupArea(table.Player, group, root.rectTransform);

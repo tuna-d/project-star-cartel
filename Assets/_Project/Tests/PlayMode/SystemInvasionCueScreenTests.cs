@@ -71,7 +71,7 @@ namespace StarCartel.Tests
                 aiThinking: screen.AIThinking,
                 hands: screen.Hands,
                 dropZones: screen.DropZones,
-                rail: screen.Rail,
+                floor: screen.Floor,
                 payments: screen.Payments,
                 openPaymentDemand: screen.OpenPaymentDemand);
 
@@ -127,7 +127,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(sawOrbit, "The taken Complete System travels as one visible orbit.");
             Assert.IsTrue(sawLargeAction);
             Assert.IsTrue(sawArrivalStar);
-            Assert.IsTrue(renderer.RailNodes.Any(n => n.name == "Node Draco"));
+            Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"));
             Assert.IsFalse(renderer.CommPodOf(victim).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Draco"));
             Assert.AreEqual("SYSTEMS 2 / 3", renderer.SystemsCount.text);
         }
@@ -159,7 +159,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InvasionMovesToAnOpponentsCommPod_FromTheViewersRailOrAnotherCommPod_WithOrWithoutReduceMotion()
+        public IEnumerator InvasionMovesToAnOpponentsCommPod_FromTheViewersFloorOrAnotherCommPod_WithOrWithoutReduceMotion()
         {
             foreach (var viewer in new[] { 2, 1 })
             foreach (var reduced in new[] { false, true })

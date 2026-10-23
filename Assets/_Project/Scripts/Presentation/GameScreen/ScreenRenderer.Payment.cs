@@ -34,7 +34,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite paymentSparkSprite;
 
         /// <summary>The soft dot the payment trails and bursts are made of; null before the scene is built.</summary>
-        public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : planetDotSprite;
+        public Sprite PaymentSpark => paymentSparkSprite != null ? paymentSparkSprite : Surfaces.Disc;
 
         /// <summary>The tint of a player's commPod, the same on the commPod itself and wherever the player is shown by it.</summary>
         internal static Color CommPodColour(PlayerId player) => Color.HSVToRGB((0.52f + 0.17f * player.Index) % 1f, 0.5f, 0.85f);
@@ -241,7 +241,7 @@ namespace StarCartel.Presentation
             Ui.Place(body.rectTransform, left, top, width, PaymentRowHeight);
 
             var swatch = Ui.Panel("Comm Pod", body.transform, CommPodColour(row.Payer));
-            swatch.sprite = Or(planetDotSprite, roundedSprite);
+            swatch.sprite = Surfaces.Disc;
             Ui.Place(swatch.rectTransform, Tokens.Space.S, (PaymentRowHeight - PaymentSwatch) / 2f, PaymentSwatch, PaymentSwatch);
             var initial = Ui.Text("Initial", swatch.transform, headingFont, 26f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 screen.NameOf(row.Payer).Substring(0, 1).ToUpperInvariant());
@@ -284,7 +284,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its node on the rail, or over
+        /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its column on the Holo Floor, or over
         /// its small orbit under the commPod of an opponent. Null when the group is not on screen.
         /// </summary>
         public GameObject MarkChargedGroup(PaymentScene scene)

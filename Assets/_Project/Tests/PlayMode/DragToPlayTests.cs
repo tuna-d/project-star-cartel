@@ -250,27 +250,25 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetThatOnlyJoinsAGroup_LightsItsRailNodeAndTheUnassignedRoguePlanet_ButNotTheFreePart_AndDroppingOnTheNodePlacesIt()
+        public IEnumerator DraggingAPlanetThatOnlyJoinsAGroup_LightsItsColumnAndTheUnassignedRoguePlanet_ButNotTheFloor_AndDroppingOnTheColumnPlacesIt()
         {
             yield return OpenGame();
             var card = HandCard("planet.orion");
             var cardName = card.name;
-            var rail = Renderer().DropAreaOf(DropZone.Table);
+            var floor = Renderer().DropAreaOf(DropZone.Table);
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var unassigned = Renderer().DropAreaOf(DropZone.OfUnassignedRoguePlanet(0));
-            Assert.IsTrue(Renderer().RailNodes.Contains(group), "The Orion Planet Group is a node of the Orbit Rail.");
-            Assert.IsTrue(Renderer().RailNodes.Contains(unassigned), "The Unassigned Rogue Planet is a node of the Orbit Rail.");
+            Assert.IsTrue(Renderer().FloorColumns.Contains(group), "The Orion Planet Group is a column of the Holo Floor.");
+            Assert.IsTrue(Renderer().FloorColumns.Contains(unassigned), "The Unassigned Rogue Planets are a column of the Holo Floor.");
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(group));
 
-            var free = Renderer().DropAreaOf(DropZone.Table);
-            Assert.AreEqual(2, Lights().Count, "Only the Orion node and the Unassigned Rogue Planet node light up.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == group), "The fitting node is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet node is lit.");
-            Assert.IsFalse(Lights().Any(l => l.transform.parent == free), "The free part is not lit: the Planet would only join the Orion group.");
-            Assert.IsFalse(Lights().Any(l => l.transform.parent == rail), "The whole rail is not lit.");
+            Assert.AreEqual(2, Lights().Count, "Only the Orion column and the Unassigned Rogue Planet column light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == group), "The fitting column is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet column is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == floor), "The floor is not lit: the Planet would only join the Orion group.");
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
 
             Release();
@@ -278,8 +276,8 @@ namespace StarCartel.Tests
 
             Assert.IsEmpty(Lights());
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            var held = Renderer().RailNodes.Single(n => n.name == "Node Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
-            Assert.AreEqual("2/4", held.text, "The Planet joined the Orion node of the Orbit Rail.");
+            var held = Renderer().FloorColumns.Single(n => n.name == "Column Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("2/4", held.text, "The Planet joined the Orion column of the Holo Floor.");
         }
 
         /// <summary>Player 1 has placed a Phoenix Planet and holds a Dual Planet of Phoenix and Orion, which joins that group or starts an Orion one.</summary>
@@ -296,7 +294,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheNodeAndTheEmptySystemPlace_AndDroppingThereStartsTheNewGroup()
+        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheColumnAndTheFloor_AndDroppingOnEmptyFloorStartsTheNewGroup()
         {
             yield return OpenGame(PhoenixGroupAndAPhoenixOrionDual());
             var card = HandCard("dual.phoenix-orion");
@@ -306,43 +304,41 @@ namespace StarCartel.Tests
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(phoenix));
-            var free = Renderer().DropAreaOf(DropZone.Table);
-            Assert.AreSame(Renderer().RailMap.Find("System place 2"), free);
-            Assert.AreEqual(2, Lights().Count, "The Phoenix node and the empty system place light up.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == phoenix), "The fitting node is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == free), "The empty system place is lit: it starts an Orion group.");
-            Assert.GreaterOrEqual(free.rect.width, DropLights.MinHitSize, "The empty system place is at least a fingertip wide.");
-            Assert.GreaterOrEqual(free.rect.height, DropLights.MinHitSize, "The empty system place is at least a fingertip tall.");
-            yield return MoveTo(ScreenCentre(phoenix), ScreenCentre(free));
+            var floor = Renderer().DropAreaOf(DropZone.Table);
+            Assert.IsTrue(floor.IsChildOf(Renderer().HoloFloor), "The Table's Drop Zone is the Holo Floor.");
+            Assert.AreEqual(2, Lights().Count, "The Phoenix column and the floor light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == phoenix), "The fitting column is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == floor), "The whole floor is lit: it starts an Orion group.");
+            yield return MoveTo(ScreenCentre(phoenix), EmptyFloorPoint());
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return WaitForPlayback();
 
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            Assert.IsTrue(Renderer().RailNodes.Any(n => n.name == "Node Orion"), "A new Orion Planet Group joined the rail.");
-            var held = Renderer().RailNodes.Single(n => n.name == "Node Phoenix").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.IsTrue(Renderer().FloorColumns.Any(n => n.name == "Column Orion"), "A new Orion Planet Group joined the floor.");
+            var held = Renderer().FloorColumns.Single(n => n.name == "Column Phoenix").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
             Assert.AreEqual("1/2", held.text, "The Phoenix group is unchanged.");
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetThatFitsNoNode_LightsTheWholeRail_AndDroppingStartsANewPlanetGroup()
+        public IEnumerator DraggingAPlanetThatFitsNoColumn_LightsTheWholeFloor_AndDroppingAnywhereOnItStartsANewPlanetGroup()
         {
             yield return OpenGame();
             var card = HandCard("planet.andromeda");
-            var rail = Renderer().RailMap;
+            var floor = Renderer().DropAreaOf(DropZone.Table);
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
 
-            Assert.AreSame(rail, Renderer().DropAreaOf(DropZone.Table), "Nothing to fit, so the Table is the whole rail.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == rail), "The whole rail is lit.");
-            Assert.IsFalse(Lights().Any(l => l.transform.parent == rail.Find("System place 2")), "The empty system place is part of the lit map.");
+            Assert.IsTrue(floor.IsChildOf(Renderer().HoloFloor), "The Table's Drop Zone is the Holo Floor.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == floor), "The whole floor is lit.");
+            Assert.AreEqual(1, Lights().Count, "No column lights up: the Planet fits none.");
             StringAssert.StartsWith("Place in Andromeda", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return WaitForPlayback();
 
-            Assert.IsTrue(Renderer().RailNodes.Any(n => n.name == "Node Andromeda"), "A new Planet Group joined the rail.");
+            Assert.IsTrue(Renderer().FloorColumns.Any(n => n.name == "Column Andromeda"), "A new Planet Group joined the floor.");
         }
 
         [UnityTest]
@@ -515,12 +511,8 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        /// <summary>Touches the Orbit Rail node with this name, which opens its popover with the cards.</summary>
-        private static void OpenNode(string name)
-        {
-            var node = Renderer().RailNodes.Single(n => n.name == name);
-            ExecuteEvents.Execute(node.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
-        }
+        /// <summary>The Holo Floor column with this name, whose cards lie face up in it.</summary>
+        private static RectTransform Column(string name) => Renderer().FloorColumns.Single(n => n.name == name);
 
         private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
 
@@ -545,14 +537,9 @@ namespace StarCartel.Tests
                     g => new EndTurn(Viewer), g => new EndTurn(new PlayerId(1)),
                 });
             yield return OpenGame(scenario);
-            var table = Renderer().TableOf(Viewer);
-            OpenNode("Node Phoenix");
-            yield return null;
-            Assert.IsNull(table.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
+            Assert.IsNull(Column("Column Phoenix").GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
                 .GetComponent<CardDrag>(), "An ordinary Planet cannot be dragged.");
-            OpenNode("Node Orion");
-            yield return null;
-            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
+            var dual = (RectTransform)Column("Column Orion").GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
             var name = dual.name;
             var target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
             var grab = ClickablePoint(dual);
@@ -563,12 +550,10 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
             Assert.IsFalse(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
                 .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
-            var node = Renderer().RailNodes.Single();
-            Assert.AreEqual("Node Phoenix", node.name, "The Orion node is gone and the Dual Planet joined Phoenix.");
-            Assert.AreEqual("2/2", node.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
-            OpenNode("Node Phoenix");
-            yield return null;
-            Assert.IsTrue(table.GetComponentsInChildren<CardView>().Any(c => c.name == name), "The Dual Planet lies in the Phoenix node.");
+            var column = Renderer().FloorColumns.Single();
+            Assert.AreEqual("Column Phoenix", column.name, "The Orion column is gone and the Dual Planet joined Phoenix.");
+            Assert.AreEqual("2/2", column.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+            Assert.IsTrue(column.GetComponentsInChildren<CardView>().Any(c => c.name == name), "The Dual Planet lies in the Phoenix column.");
         }
 
         [UnityTest]
@@ -667,6 +652,15 @@ namespace StarCartel.Tests
 
         private static GameObject Label() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy)?.gameObject;
+
+        /// <summary>A point of the Holo Floor that lies on no column: near its bottom right corner.</summary>
+        private static Vector2 EmptyFloorPoint()
+        {
+            var floor = Renderer().HoloFloor;
+            var point = RectTransformUtility.WorldToScreenPoint(null, floor.TransformPoint(new Vector2(floor.rect.xMax - 12f, floor.rect.yMin + 12f)));
+            Assert.IsFalse(Renderer().FloorColumns.Any(c => RectTransformUtility.RectangleContainsScreenPoint(c, point)), "The point is empty floor.");
+            return point;
+        }
 
         private static Vector2 ScreenCentre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
 
