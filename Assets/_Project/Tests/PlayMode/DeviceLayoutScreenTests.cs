@@ -206,6 +206,70 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ThePaymentAmountAndPaidProgress_AreReadableOnScreen_InBothLayouts_AndFollowTheChosenCards()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var screen = (RectTransform)_layout.transform;
+                string Read(string name, string expected)
+                {
+                    var panel = _renderer.OverlayArea.Find(portrait ? "Payment bottom sheet" : "Payment decision");
+                    var text = panel.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+                    if (expected != null) Assert.AreEqual(expected, text.text);
+                    return OnScreenText.WhyUnreadable(text, screen);
+                }
+                Assert.IsNull(Read("Charger", null), "Control: the charger title is readable.");
+                Assert.IsNull(Read("Amount", Crystals.Format(5)), $"The amount owed is readable (portrait {portrait}).");
+                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"), $"Paid x / y is readable (portrait {portrait}).");
+
+                foreach (var id in session.Screen.SelectableCards.ToArray())
+                {
+                    session.ClickCard(id);
+                    if (session.Screen.CanConfirm) break;
+                }
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var chosen = session.Screen.Vault.Concat(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards))
+                    .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
+                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(chosen)} / {Crystals.Format(5)}"), $"Paid x / y is readable after choosing (portrait {portrait}).");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryCommPod_ShowsTheOpponentsVaultValueReadably_InBothLayouts()
+        {
+            yield return Open(3);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var screen = (RectTransform)_layout.transform;
+                var viewer = session.Screen.Viewer;
+                var seen = 0;
+                foreach (var player in session.Screen.View.Tables.Keys.Where(p => p != viewer))
+                {
+                    var pod = _renderer.CommPodOf(player);
+                    if (pod == null) continue;
+                    var text = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault");
+                    Assert.AreEqual($"Vault {Crystals.Format(session.Screen.View.VaultValue(player))}", text.text);
+                    Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{player}'s Vault value is readable (portrait {portrait}).");
+                    seen++;
+                }
+                Assert.Greater(seen, 0, "At least one Comm Pod is drawn.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PauseAndHandoff_KeepTheirControlsInsideBothLayouts_AndResumeTheGame()
         {
             yield return Open();
