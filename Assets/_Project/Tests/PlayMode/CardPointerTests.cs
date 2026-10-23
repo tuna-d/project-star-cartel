@@ -104,16 +104,24 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator LeftClick_WithReduceMotion_ShowsPlayChoicesImmediately_AndCancelKeepsTheCard()
         {
-            yield return Ready();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            renderer.ReduceMotion = true;
-            var before = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length;
-            _pointer.OnPointerClick(PointerData(UIPointerType.Touch));
-            var menu = renderer.OverlayArea.Find("PlayMenu");
-            Assert.IsTrue(menu.GetComponent<CanvasGroup>().interactable);
-            menu.GetComponentsInChildren<Button>().Last().onClick.Invoke();
-            Assert.IsFalse(ShowsPlayMenu());
-            Assert.AreEqual(before, renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length);
+            var reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                yield return Ready();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var before = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length;
+                _pointer.OnPointerClick(PointerData(UIPointerType.Touch));
+                var menu = renderer.OverlayArea.Find("PlayMenu");
+                Assert.IsTrue(menu.GetComponent<CanvasGroup>().interactable);
+                menu.GetComponentsInChildren<Button>().Last().onClick.Invoke();
+                Assert.IsFalse(ShowsPlayMenu());
+                Assert.AreEqual(before, renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().Length);
+            }
+            finally
+            {
+                GameLaunch.Settings.ReduceMotion = reduceMotionBefore;
+            }
         }
 
         [UnityTest]

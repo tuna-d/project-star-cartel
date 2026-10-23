@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.AI;
@@ -7,6 +8,7 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
@@ -41,9 +43,10 @@ namespace StarCartel.Tests
             }
         }
 
-        private IEnumerator Open(int players = 3, string[] names = null)
+        private IEnumerator Open(int players = 3, string[] names = null, Scenario scenario = null)
         {
-            GameLaunch.Setup = new GameSetup(players, names, seed: 7UL);
+            GameLaunch.Setup = scenario == null ? new GameSetup(players, names, seed: 7UL)
+                : new GameSetup(scenario, openHands: true, seats: Enumerable.Repeat(SeatKind.HumanPlayer, scenario.PlayerCount).ToArray());
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;
@@ -101,18 +104,18 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator EmptySpaceClosesEveryDrawer_ButCardsAndDrawerContentsDoNot([Values(false, true)] bool portrait)
         {
-            yield return Open();
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
             _renderer.OneCommPodAtATime = portrait;
-            yield return Show(TablesInPlay());
             _renderer.ToggleCommPod(P1);
             _renderer.ToggleCommPod(P2);
+            yield return new WaitForSecondsRealtime(0.35f);
+            Canvas.ForceUpdateCanvases();
             var drawer = _renderer.CommPodDrawerOf(P2);
-            _renderer.CloseCommPodDrawersOutside(RectTransformUtility.WorldToScreenPoint(null, drawer.TransformPoint(drawer.rect.center)));
-            Assert.IsTrue(_renderer.IsCommPodOpen(P2));
-            var handCard = _renderer.GetComponentsInChildren<CardDrag>().First();
-            var rect = (RectTransform)handCard.transform;
-            _renderer.CloseCommPodDrawersOutside(RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
-            Assert.IsTrue(_renderer.IsCommPodOpen(P2));
+            yield return Click(ReachablePoint(new[] { drawer }));
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2), "A real click inside the drawer keeps it open.");
+            yield return Click(ReachablePoint(_renderer.HandOf(P0).GetComponentsInChildren<CardPointer>()
+                .Select(card => (RectTransform)card.transform)));
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2), "A real click on a visible hand card keeps the drawer open.");
             // Outside the canvas is empty screen space, with no card, control or drawer under the pointer.
             Set(_mouse.position, new Vector2(-100f, -100f));
             yield return null;
@@ -122,6 +125,35 @@ namespace StarCartel.Tests
             yield return null;
             Assert.IsFalse(_renderer.IsCommPodOpen(P1));
             Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+        }
+
+        private IEnumerator Click(Vector2 point)
+        {
+            Set(_mouse.position, point);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private static Vector2 ReachablePoint(IEnumerable<RectTransform> areas)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var area in areas)
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            foreach (var x in new[] { 0.5f, 0.25f, 0.75f })
+            {
+                var local = area.rect.min + Vector2.Scale(area.rect.size, new Vector2(x, y));
+                var point = RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(local));
+                if (point.x < 0f || point.y < 0f || point.x >= Screen.width || point.y >= Screen.height) continue;
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(area)) return point;
+            }
+            Assert.Fail("No visible part of the requested surface can be reached by the pointer.");
+            return default;
         }
 
         [UnityTest]
