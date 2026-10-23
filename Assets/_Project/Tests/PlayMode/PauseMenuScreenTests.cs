@@ -320,9 +320,13 @@ namespace StarCartel.Tests
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             Assert.IsTrue(playback.IsPlaying);
             yield return Tap(_keyboard.pKey);
-            var flights = playback.transform.Find("Flights").GetComponentsInChildren<CardView>()
-                .Where(card => card.isActiveAndEnabled).Select(card => card.transform).ToArray();
+            var flightLayer = playback.transform.Find("Flights");
+            var flights = flightLayer.Cast<Transform>()
+                .Where(card => card.name == "Card back" && card.gameObject.activeInHierarchy).ToArray();
             Assert.IsNotEmpty(flights, "Pause catches the initial deal in flight.");
+            Assert.IsTrue(flights.All(card => card.GetComponentsInChildren<Image>()
+                .Any(image => image.sprite != null && image.sprite.texture.name == "card-back")),
+                "Initial deal flights show the shared card back.");
             var positions = flights.Select(card => card.position).ToArray();
             var scales = flights.Select(card => card.localScale).ToArray();
             var alphas = flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray();
@@ -332,8 +336,12 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(scales, flights.Select(card => card.localScale).ToArray());
             CollectionAssert.AreEqual(alphas, flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray());
             yield return Tap(_keyboard.pKey);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Assert.IsTrue(flights.Where((card, index) => card == null || card.position != positions[index]
+                || card.localScale != scales[index] || card.GetComponent<CanvasGroup>().alpha != alphas[index]).Any(),
+                "Resuming lets the paused card backs move or complete their flights.");
             yield return FinishPlayback();
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>(), "Every flight is removed after landing.");
+            Assert.AreEqual(0, flightLayer.childCount, "Every flight is removed after landing.");
         }
 
         [UnityTest]
