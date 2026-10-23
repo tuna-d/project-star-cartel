@@ -167,6 +167,8 @@ namespace StarCartel.Presentation
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite vaultBubbleSprite;
+        [Tooltip("The colour under the Holo Floor's glass (Art/Placeholders/floor-nebula.png).")]
+        [SerializeField] private Sprite floorNebulaSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;

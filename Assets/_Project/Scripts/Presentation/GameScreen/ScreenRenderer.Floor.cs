@@ -11,8 +11,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The viewer's Holo Floor in the middle of the screen: a plain dark surface (the Drop Zone that starts a new Planet
-    /// Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label, and the popover
+    /// The viewer's Holo Floor in the middle of the screen: a nebula under dark glass that melts into space (its surface is
+    /// the Drop Zone that starts a new Planet Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label, and the popover
     /// of the column that is open. Draws what <see cref="ScreenModel.Floor"/> and <see cref="ScreenModel.FloorRows"/> state.
     /// </summary>
     public sealed partial class ScreenRenderer
@@ -36,6 +36,16 @@ namespace StarCartel.Presentation
         /// <summary>The room a column wants beside its cards for its label, and the least air between two columns.</summary>
         private const float FloorColumnRoom = 72f;
         private const float FloorMinColumnGap = Tokens.Space.S;
+
+        /// <summary>The dark glass over the nebula: dark enough that the floor stays darker than every card.</summary>
+        private static readonly Color FloorGlassColour = new Color(0.02f, 0.03f, 0.07f);
+        private const float FloorGlassOpacity = 0.5f;
+
+        /// <summary>A column's reflection: its height (every row keeps this room below its columns) and its opacity.</summary>
+        private const float FloorReflectionRoom = 26f, FloorReflectionOpacity = 0.16f;
+
+        /// <summary>The Holo Floor's tide clock in seconds (see <see cref="HoloFloorTide"/>); it stands still under Reduce Motion.</summary>
+        internal float FloorTide;
 
         private const float FloorLabelSpacing = 6f;
         private const float FloorTaxPillPadding = 8f;
@@ -113,11 +123,20 @@ namespace StarCartel.Presentation
             var floor = Ui.Rect("Holo Floor", tableArea);
             Ui.Stretch(floor);
             _floor = floor;
-            // The plain dark surface lies under the columns: lighting it as a Drop Zone never covers them.
-            var surface = Ui.Panel("Surface", floor, CardPalette.WithAlpha(Tokens.Colors.Surface, 0.55f), roundedSprite);
-            surface.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            // The surface lies under the columns: lighting it as a Drop Zone never covers them. It holds the nebula and the
+            // dark glass over it; both melt into space at their edges, so no border shows.
+            var surface = Ui.Panel("Surface", floor, Color.clear, roundedSprite);
             Ui.Stretch(surface.rectTransform);
             _floorSurface = surface.rectTransform;
+            var nebula = Ui.Panel("Nebula", surface.transform, Color.white, floorNebulaSprite != null ? floorNebulaSprite : Surfaces.FloorGlass);
+            nebula.type = Image.Type.Simple;
+            nebula.raycastTarget = false;
+            Ui.Stretch(nebula.rectTransform);
+            nebula.gameObject.AddComponent<HoloFloorTide>().Configure(nebula, this);
+            var glass = Ui.Panel("Glass", surface.transform, CardPalette.WithAlpha(FloorGlassColour, FloorGlassOpacity), Surfaces.FloorGlass);
+            glass.type = Image.Type.Simple;
+            glass.raycastTarget = false;
+            Ui.Stretch(glass.rectTransform);
 
             var layout = GetComponent<DeviceLayout>().Layout;
             var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
@@ -176,7 +195,7 @@ namespace StarCartel.Presentation
             /// <summary>The height of a column of <paramref name="slots"/> cards and outlines, label included.</summary>
             public float ColumnHeight(int slots) => StackTop + CardHeightScaled + Mathf.Max(0, slots - 1) * Step;
 
-            public float RowTop(int row) => Top + row * (RowHeight + FloorRowGap);
+            public float RowTop(int row) => Top + row * (RowHeight + FloorReflectionRoom + FloorRowGap);
 
             public static int SlotsOf(FloorColumn column) => Mathf.Max(1, column.Stack.Count + column.Missing);
 
@@ -189,7 +208,7 @@ namespace StarCartel.Presentation
                 var mostSlots = screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf);
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
-                var rowHeight = (height - 2f * FloorPadding - (rowCount - 1) * FloorRowGap) / rowCount;
+                var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var stackRoom = rowHeight - labelHeight - FloorLabelGap;
                 var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
@@ -204,7 +223,7 @@ namespace StarCartel.Presentation
 
                 // The rows sit in the middle of the floor when they need less than all of it.
                 var content = labelHeight + FloorLabelGap + CardHeight * scale + (mostSlots - 1) * step;
-                var used = rowCount * content + (rowCount - 1) * FloorRowGap;
+                var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
                 return new FloorGeometry(scale, step, pitch, labelHeight, content, top);
             }
@@ -266,6 +285,12 @@ namespace StarCartel.Presentation
             }
 
             ShowColumnLabel(screen, rect, column, colour, geometry);
+
+            // Its faint reflection in the glass, just under the last card or outline.
+            var reflection = Ui.Panel("Reflection", rect, CardPalette.WithAlpha(colour, FloorReflectionOpacity), Surfaces.Reflection);
+            reflection.type = Image.Type.Simple;
+            reflection.raycastTarget = false;
+            Ui.Place(reflection.rectTransform, 0f, height, width, FloorReflectionRoom);
 
             // What touching it does: choose its Star System while one is asked for, else open its popover.
             Action chosen = null;
@@ -380,7 +405,8 @@ namespace StarCartel.Presentation
                 Ui.Place(part.Rect, x, (height - partHeight) / 2f, part.Width, partHeight);
                 x += part.Width + FloorLabelSpacing;
             }
-            var room = Mathf.Max(column.rect.width, geometry.Pitch - FloorMinColumnGap);
+            // The Unassigned column's label stays inside its column; the others may use the pitch beside it.
+            var room = data.IsUnassigned ? column.rect.width - 2f * FloorLabelSpacing : Mathf.Max(column.rect.width, geometry.Pitch - FloorMinColumnGap);
             var shrink = total > room ? room / total : 1f;
             Ui.Place(label, (column.rect.width - total * shrink) / 2f, 0f, total, height);
             label.localScale = new Vector3(shrink, shrink, 1f);
