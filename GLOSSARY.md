@@ -197,7 +197,7 @@ A setting, Normal by default: how long AI Players pause before each step, so the
 _Avoid_: Game speed, animation speed
 
 **Reduce Motion**:
-A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, and cards stop swaying in the hand. Cards still move to where they go, so every move can be followed.
+A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, cards stop swaying in the hand, and the sky and the Holo Floor stand still. Cards still move to where they go, so every move can be followed.
 _Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
@@ -221,16 +221,24 @@ A toggle on the game screen, off at the start of every game: while it is on, the
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
-A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the viewer's row of an open Payment Ledger. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
-**Orbit Rail**:
-The orbit map in the middle of the game screen where a player's own Table is shown: one node per Planet Group (its Star System, how many Planets it holds of how many, its current Tax) in the order they were started, then one node for all their Unassigned Rogue Planets. When the inner orbit is full, further nodes go on an outer one. Its free place (empty system places while the Table has fewer than three Planet Groups, then a single new-system place) is the Drop Zone that starts a new Planet Group; while a Planet is held and no Planet Group has room for it, the whole map lights up.
-_Avoid_: Slots, system bar, dock, orbit map (as a separate thing)
+**Holo Floor**:
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System, how many Planets it holds of how many and its Tax, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+_Avoid_: Orbit Rail, orbit map, board, mat, slots
 
 **Comm Pod**:
-The badge at the top of the game screen that stands for one opponent: their name, a ring of their Complete Systems, their hand size, their Vault value and each of their Planet Groups with its Tax. Opening it shows that player's Table and Vault card by card.
+The badge at the top of the game screen that stands for one opponent: their name, a ring of their Complete Systems, their hand size, their Vault value and a small Holo Floor of their Planet Groups, each with its Tax. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
 _Avoid_: Player Orb, opponent panel, avatar, portrait
+
+**Payment Ledger**:
+The panel that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and their total. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields. It stays open until every payer has paid.
+_Avoid_: Payment panel, payment box, bill, invoice
+
+**Vault Shelf**:
+The row the viewer's Vault cards slide out onto along the planet rim, out of the Vault crystal, while they can pay with them; it folds back into the crystal when the payment ends.
+_Avoid_: Vault fan, Vault drawer, rack
 
 **Move Log**:
 The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small pill that shows the newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
