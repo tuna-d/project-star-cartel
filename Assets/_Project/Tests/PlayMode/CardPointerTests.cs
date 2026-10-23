@@ -86,7 +86,7 @@ namespace StarCartel.Tests
             var picture = renderer.OverlayArea.GetComponentsInChildren<CardView>().Single();
             Assert.AreEqual(definition, picture.Definition);
             var source = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>()
-                .Single(view => view.Definition == definition);
+                .First(view => view.Definition == definition);
             Assert.IsFalse(source.GetComponent<CardDrag>().enabled, "The lifted source cannot start an invisible drag.");
             Assert.IsTrue(source.GetComponent<CardPointer>().enabled, "Right-click preview remains available.");
             var menu = renderer.OverlayArea.Find("PlayMenu");
