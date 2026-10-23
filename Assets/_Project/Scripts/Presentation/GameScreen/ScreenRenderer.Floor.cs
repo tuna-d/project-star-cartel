@@ -114,6 +114,10 @@ namespace StarCartel.Presentation
 
         private void ShowFloor(ScreenModel screen)
         {
+            // While a choice asks for an opponent's card, the viewer's own floor dims.
+            var dim = tableArea.GetComponent<CanvasGroup>();
+            if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
+            dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
             if (_floor != null) ForgetCardsOf(_floor);
             if (_floorPopover != null) ForgetCardsOf(_floorPopover);
             Ui.Clear(tableArea);
@@ -494,7 +498,7 @@ namespace StarCartel.Presentation
             }
             foreach (var addOn in column.AddOns)
             {
-                var amount = addOn.Definition.ActionType == ActionType.SpaceStation ? CoreInfo.SpaceStationTax : CoreInfo.OrbitalColonyTax;
+                var amount = CoreInfo.AddOnTaxOf(addOn.Definition);
                 var text = Ui.Text("Add-on", panel, bodyFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left,
                     $"+ {(addOn.Definition.ActionType == ActionType.SpaceStation ? "Space Station" : "Orbital Colony")}  {Crystals.Format(amount)}");
                 Ui.Place(text.rectTransform, x + 8f, y + row * PopoverRow, PopoverLadderWidth - 8f, PopoverRow);
