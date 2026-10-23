@@ -53,13 +53,13 @@ Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc 
 
 The pill, list icon, newest entry, unread badge and full log use shared UI shapes and text, with no image assets.
 
-## Payment panel (spec #287, ticket #300)
+## Payment Ledger (spec #287, ticket #300; Payment Ledger since #357)
 
 The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. Each player badge reuses the seat-coloured letter avatar.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the payment panel to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
+| `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the Payment Ledger to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
 
 System Invasion draws its moving Complete System with the code-drawn ring, disc and star, and the payment spark sprite for its optional trail. It adds no image assets.
 

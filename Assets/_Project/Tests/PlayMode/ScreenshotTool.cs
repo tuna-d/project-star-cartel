@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
@@ -47,7 +48,41 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-portrait.png");
         }
 
-        private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName)
+        /// <summary>
+        /// Saves the Payment Ledger of a Regional Tax Levy as <c>Logs/screenshot-payment-landscape.png</c> and
+        /// <c>Logs/screenshot-payment-portrait.png</c>: Player 2 has paid, Player 3 pays with one card chosen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
+            session.DropCard(levy.InstanceId, DropZone.DiscardPile);
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(GameCore.StarSystemId.Draco);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.5").InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.2").InstanceId);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-portrait.png", Redraw);
+        }
+
+        private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
+            System.Action redraw = null)
         {
             // The canvas becomes a world-space canvas of the size the canvas scaler would give a window of this size.
             var canvas = layout.GetComponent<Canvas>();
@@ -67,6 +102,11 @@ namespace StarCartel.Tests
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             // Let the layout and the rail settle.
             for (var i = 0; i < 90; i++) yield return null;
+            if (redraw != null)
+            {
+                redraw();
+                for (var i = 0; i < 10; i++) yield return null;
+            }
             Canvas.ForceUpdateCanvases();
 
             var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

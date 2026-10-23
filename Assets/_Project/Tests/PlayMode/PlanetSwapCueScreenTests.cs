@@ -68,8 +68,8 @@ namespace StarCartel.Tests
                 hands: screen.Hands,
                 dropZones: screen.DropZones,
                 floor: screen.Floor,
-                payments: screen.Payments,
-                openPaymentDemand: screen.OpenPaymentDemand);
+                ledgersToPlay: screen.LedgersToPlay,
+                ledger: screen.Ledger);
 
         /// <summary>
         /// Three players at P0's second turn. P0 holds a Planet Swap and has placed <paramref name="given"/> Lyra Planets

@@ -48,10 +48,10 @@ namespace StarCartel.Presentation
         /// </summary>
         private const float HeldScale = 0.6f;
 
-        /// <summary>The delay between the cards a payer hands over, as they fly into their row of the payment panel.</summary>
+        /// <summary>The delay between the cards a payer hands over, as they fly into their row of the Payment Ledger.</summary>
         private const float PanelCardStagger = 0.22f;
 
-        /// <summary>How long the payment panel takes to open, before the first card flies in.</summary>
+        /// <summary>How long the Payment Ledger takes to open, before the first card flies in.</summary>
         private const float PanelOpenTime = 0.25f;
 
         /// <summary>How long the Vault bubble stays open after the last card has landed in it, before it closes again.</summary>
@@ -88,8 +88,8 @@ namespace StarCartel.Presentation
 
         public bool IsPlaying => _finished != null;
 
-        /// <summary>The payment panel while a Tax Levy, Bounty or Galactic Gala is being paid; null otherwise.</summary>
-        public PaymentPanelView PaymentPanel => _payment.Panel;
+        /// <summary>The Payment Ledger on screen while a Tax Levy, Bounty or Galactic Gala is being paid; null otherwise.</summary>
+        public LedgerView PaymentPanel => screenRenderer != null ? screenRenderer.Ledger : null;
 
         private void OnDisable()
         {
@@ -120,7 +120,7 @@ namespace StarCartel.Presentation
             _aiPlayHold = aiStepDelay * AIPlayHoldShare;
             _aiStepDelay = aiStepDelay;
             _feedback = feedback;
-            _payment.Begin(screen.Payments);
+            _payment.Begin(screen.LedgersToPlay);
             _events = screen.EventsToPlay;
             _cues = Feedback.Plan(_events, screen.View, feedback);
             _next = 0;
@@ -134,10 +134,10 @@ namespace StarCartel.Presentation
             if (!IsPlaying) return;
 
             moveLog.ShowHint(speedUpKey);
+            screenRenderer.LedgerInPlayback = true;
             foreach (var card in _events.SelectMany(Arriving)) Hide(card.InstanceId);
-            // An open panel still holds the cards its payers gave: they reach the receiver when it closes.
-            if (_payment.PanelScene != null)
-                foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Hide(card.InstanceId);
+            // An open ledger still holds the cards its payers gave: they reach the receiver when it closes.
+            HidePaidCards();
             _playing = StartCoroutine(PlayAll());
         }
 
@@ -152,8 +152,8 @@ namespace StarCartel.Presentation
 
         private IEnumerator PlayAll()
         {
-            // A panel left open for a demand that ended since, such as one whose last payer raised shields, closes first.
-            var over = _payment.SceneToCloseFor(_screen);
+            // A ledger left open for a demand that ended since, such as one whose last payer raised shields, closes first.
+            var over = PaymentPlayback.LedgerToCloseFor(screenRenderer.Ledger, _screen);
             if (over != null) yield return ReleasePayment(over);
             while (_next < _events.Count)
             {
@@ -167,7 +167,7 @@ namespace StarCartel.Presentation
                 if (motion.isAlive) _animation.Insert(0f, motion);
                 _animation.timeScale = _speed;
                 yield return _animation.ToYieldInstruction();
-                var release = _payment.TakeSceneToRelease();
+                var release = _payment.TakeLedgerToRelease();
                 if (release != null) yield return ReleasePayment(release);
             }
             _playing = null;
@@ -194,7 +194,7 @@ namespace StarCartel.Presentation
             _playing = null;
             _animation.Stop();
             EndInvasions();
-            // Skipped, the panel goes at once; a panel left open for a demand that goes on stays, faded down to its tag.
+            // Skipped, the ledger goes at once (it is drawn again as it stands); one left open for a demand that goes on stays.
             if (skipped) EndPayment();
             else _sparks?.Stop();
             // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
@@ -203,7 +203,8 @@ namespace StarCartel.Presentation
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
-            Ui.Clear(flightLayer, _payment.Panel != null ? _payment.Panel.Root : null);
+            Ui.Clear(flightLayer);
+            screenRenderer.LedgerInPlayback = false;
             screenRenderer.TurnText.localScale = Vector3.one;
 
             var finished = _finished;
@@ -229,8 +230,8 @@ namespace StarCartel.Presentation
                     return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
                 case ShieldsRaised shields:
                     return Played(shields.Player, shields.Card, screenRenderer.DiscardPile);
-                case PaymentMade payment when _payment.TryRowOf(payment, out var scene, out var row):
-                    return PayIntoPanel(payment, scene, row);
+                case PaymentMade payment when _payment.TryRowOf(payment, out var ledger, out var row):
+                    return PayIntoLedger(payment, ledger, row);
                 case PaymentMade payment:
                     return Staggered(payment.Cards,
                         card => Fly(card, PaidFrom(payment.Payer, card), PaidTo(payment.Creditor, card)));
@@ -285,26 +286,21 @@ namespace StarCartel.Presentation
             card.Definition.IsPlanet ? screenRenderer.GroupAreaHolding(creditor, card) : screenRenderer.VaultOf(creditor);
 
         /// <summary>
-        /// One payer's row of the payment panel: the panel opens with the first payer of its scene, then the cards they gave
-        /// fly in one by one from their Comm Pod (or from the viewer's Vault and Table), each counting up the row's total, and
-        /// the row's notes appear. After the last payer's row the panel holds (<see cref="PaymentPanelTiming"/>) and
-        /// <see cref="ReleasePayment"/> sends the cards on.
+        /// One payer's row of the Payment Ledger: the ledger opens with the first payment of a demand not on screen, then
+        /// the cards the payer gave fly in one by one from their Comm Pod (or from the viewer's Vault and Table), each
+        /// counting up the row's total, and the row's notes appear. Once every payer has answered, the ledger holds
+        /// (<see cref="LedgerTiming"/>) and <see cref="ReleasePayment"/> sends the cards on; while a payer is still to
+        /// answer it stays open as it is.
         /// </summary>
-        private Sequence PayIntoPanel(PaymentMade payment, PaymentScene scene, int row)
+        private Sequence PayIntoLedger(PaymentMade payment, PaymentLedger ledger, int row)
         {
             var sequence = Sequence.Create();
-            // The panel of an earlier batch of this demand is replaced by one with the rows paid since, the earlier rows filled.
-            var opens = _payment.NeedsPanelFor(scene);
-            if (opens)
-            {
-                var created = screenRenderer.CreatePaymentPanel(scene, flightLayer);
-                _payment.Open(created, scene);
-                created.MarkCharged();
-            }
-            var view = _payment.Panel;
+            var view = screenRenderer.LedgerFor(ledger);
             var start = 0f;
-            if (opens)
+            if (view.IsNew)
             {
+                view.IsNew = false;
+                view.MarkCharged();
                 var open = view.Open(animate: !_feedback.ReduceMotion);
                 if (open.isAlive) sequence.Insert(0f, open);
                 start = PanelOpenTime;
@@ -313,35 +309,34 @@ namespace StarCartel.Presentation
             {
                 var index = i;
                 var card = payment.Cards[i];
-                var landing = new Landing(Centre(view.Slot(row, i)), view.CardScale, false);
+                var landing = new Landing(Centre(view.Slot(row, i)), view.CardScaleOn(row, flightLayer), false);
                 sequence.Insert(start + i * PanelCardStagger,
                     FlyCard(card, PaidFrom(payment.Payer, card), landing, () => view.Land(row, index)));
             }
             sequence.ChainCallback(() => view.ShowNotes(row));
-            if (row == scene.Rows.Count - 1)
+            if (_payment.IsLastRowPlayed(ledger, row) && !ledger.IsOpen)
             {
-                sequence.ChainDelay(PaymentPanelTiming.HoldSeconds(scene, _feedback, _aiStepDelay));
-                if (scene.Continues) sequence.ChainCallback(view.ShowAsTag);
-                else _payment.ReleaseAfterHold(scene);
+                sequence.ChainDelay(LedgerTiming.HoldSeconds(ledger, _feedback, _aiStepDelay));
+                _payment.ReleaseAfterHold(ledger);
             }
             return sequence;
         }
 
         /// <summary>
-        /// The panel closes and the cards of every row fly on to the receiver: money into their Vault, which opens to show
+        /// The ledger closes and the cards of every row fly on to the receiver: money into their Vault, which opens to show
         /// them arrive when the receiver is the viewer and closes again, Planets into the Planet Group they joined. With
         /// Reduce Motion the cards still fly but leave no trail and land without a burst.
         /// </summary>
-        private IEnumerator ReleasePayment(PaymentScene scene)
+        private IEnumerator ReleasePayment(PaymentLedger ledger)
         {
-            var view = _payment.Panel;
+            var view = screenRenderer.Ledger;
             if (view == null) yield break;
-            view.ShowFull();
-            var creditor = scene.Creditor;
+            var shown = view.Ledger;
+            var creditor = shown.Creditor;
             var cards = new List<(Card Card, int Row, int Index)>();
-            for (var row = 0; row < scene.Rows.Count; row++)
-                for (var i = 0; i < scene.Rows[row].Given.Count; i++)
-                    cards.Add((scene.Rows[row].Given[i], row, i));
+            for (var row = 0; row < view.RowCount; row++)
+                for (var i = 0; i < view.LandedCards(row).Count; i++)
+                    cards.Add((shown.Rows[row].Given[i], row, i));
 
             if (creditor == _viewer && cards.Any(c => !c.Card.Definition.IsPlanet))
             {
@@ -351,7 +346,7 @@ namespace StarCartel.Presentation
                 Canvas.ForceUpdateCanvases();
             }
 
-            var trails = PaymentPanelTiming.ShowsTrailsAndBursts(_feedback);
+            var trails = LedgerTiming.ShowsTrailsAndBursts(_feedback);
             _sparks ??= new PaymentSparks(screenRenderer, flightLayer);
             var flights = Sequence.Create();
             for (var n = 0; n < cards.Count; n++)
@@ -362,15 +357,15 @@ namespace StarCartel.Presentation
                 {
                     Reveal(card.InstanceId);
                     if (trails) _sparks.Burst(landing.Position);
-                }, view.CardScale, trails));
+                }, view.CardScaleOn(row, flightLayer), trails));
             }
             var close = view.Close(animate: !_feedback.ReduceMotion);
             if (close.isAlive) flights.Insert(0f, close);
             flights.ChainCallback(() => view.Destroy());
             _animation = flights;
             _animation.timeScale = _speed;
-            _payment.TakePanel();
             yield return _animation.ToYieldInstruction();
+            view.Destroy();
 
             if (_payment.VaultHeldOpen)
             {
@@ -380,30 +375,34 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The screen was drawn again: the cards an open payment panel holds are drawn where they will end up, and stay hidden
-        /// there until they fly in when the panel closes.
+        /// The screen was drawn again: the cards the ledger on screen holds are drawn where they will end up, and stay
+        /// hidden there until they fly in when the ledger closes.
         /// </summary>
         public void HidePaidCards()
         {
-            if (_payment.PanelScene == null) return;
-            foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Hide(card.InstanceId);
+            var view = screenRenderer != null ? screenRenderer.Ledger : null;
+            if (view == null) return;
+            foreach (var id in view.HeldCards) Hide(id);
         }
 
-        /// <summary>Whether the open payment panel plays the demand <paramref name="demand"/> and so stays while it is open.</summary>
-        public bool KeepsPaymentFor(int? demand) => _payment.StaysFor(demand);
-
-        /// <summary>Takes an open payment panel away at once, as the screen is hidden or the game is over; nothing flies.</summary>
+        /// <summary>Takes the ledger away at once, as the screen is hidden, the game is over or no payer is awaited; nothing flies.</summary>
         public void DismissPayment()
         {
-            if (_payment.Panel != null) EndPayment();
+            if (screenRenderer != null && screenRenderer.Ledger != null) EndPayment();
         }
 
-        /// <summary>Takes the payment panel, its mark and its trails away, and puts the Vault bubble as it was: playback ended.</summary>
+        /// <summary>Takes the ledger, its mark and its trails away, and puts the Vault bubble as it was: playback ended.</summary>
         private void EndPayment()
         {
             _sparks?.Stop();
-            if (_payment.PanelScene != null)
-                foreach (var card in _payment.PanelScene.Rows.SelectMany(r => r.Given)) Reveal(card.InstanceId);
+            var view = screenRenderer != null ? screenRenderer.Ledger : null;
+            if (view != null)
+                foreach (var id in view.HeldCards.ToList()) Reveal(id);
+            if (screenRenderer != null)
+            {
+                screenRenderer.CloseLedger();
+                screenRenderer.LedgerInPlayback = false;
+            }
             _payment.End(screenRenderer);
         }
 

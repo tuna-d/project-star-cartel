@@ -72,8 +72,8 @@ namespace StarCartel.Tests
                 hands: screen.Hands,
                 dropZones: screen.DropZones,
                 floor: screen.Floor,
-                payments: screen.Payments,
-                openPaymentDemand: screen.OpenPaymentDemand);
+                ledgersToPlay: screen.LedgersToPlay,
+                ledger: screen.Ledger);
 
         [UnityTest]
         public IEnumerator InvasionMovesTheTakenOrbit_ThenLightsItsCounter_AndLeavesBothTablesCorrect()

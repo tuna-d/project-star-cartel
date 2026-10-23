@@ -35,6 +35,9 @@ namespace StarCartel.Presentation
         /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
 
+        /// <summary>The room at the right end of the hand's place the Vault crystal takes while the viewer pays in portrait.</summary>
+        private const float PortraitPaymentVaultWidth = 132f;
+
         /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
 
@@ -63,6 +66,46 @@ namespace StarCartel.Presentation
 
             if (portrait)
             {
+                var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
+                Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
+                Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
+                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
+                TopRight(moveLog, 16f, 350f, 360f, 42f);
+            }
+            else
+            {
+                var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
+                Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
+                Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
+                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
+                TopRight(moveLog, 16f, 360f, 360f, 42f);
+            }
+            PlaceForPayment(layout, false);
+        }
+
+        /// <summary>The share of the hand's place the Holo Floor takes, on the left, while the viewer pays in landscape.</summary>
+        private const float LandscapePaymentFloorShare = 0.46f;
+
+        /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
+        public const float PortraitLedgerTop = 404f;
+
+        /// <summary>
+        /// Places the Holo Floor, the hand and the Vault, as usual or while the viewer pays (<paramref name="viewerPays"/>),
+        /// when the Payment Ledger takes the middle. Landscape: the floor moves into the left of the hand's place and the
+        /// hand keeps the right. Portrait: the floor takes the hand's place, the hand lowers out of the way and the Vault
+        /// crystal sits at the right end of the floor, so the ledger's sheet has the middle.
+        /// </summary>
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays)
+        {
+            if (layout == ScreenLayout.Portrait)
+            {
+                if (viewerPays)
+                {
+                    BottomStretch(table, 16f, 6f, 16f + PortraitPaymentVaultWidth, 316f);
+                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 110f), new Vector2(112f, 104f));
+                    BottomStretch(hand, 16f, -340f, 16f, 316f);
+                    return;
+                }
                 // The band between the bottom of the Comm Pods and the top of the row; the Holo Floor fills it.
                 var rowTop = PortraitPileBottom + PortraitPileHeight;
                 table.anchorMin = Vector2.zero;
@@ -70,26 +113,25 @@ namespace StarCartel.Presentation
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
                 table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
-                var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
-                Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
-                Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(112f, 104f));
-                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 350f, 360f, 42f);
                 BottomStretch(hand, 16f, 6f, 16f, 316f);
+                return;
             }
-            else
+
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
+            if (!viewerPays)
             {
                 // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.
                 Top(table, 380f, 384f, 380f, 370f);
-                var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
-                Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
-                Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
-                Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(140f, 104f));
-                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                TopRight(moveLog, 16f, 360f, 360f, 42f);
                 BottomStretch(hand, 24f, 6f, 220f, 316f);
+                return;
             }
+            var width = ((RectTransform)hand.parent).rect.width - 24f - 220f;
+            var floor = width * LandscapePaymentFloorShare;
+            BottomStretch(table, 24f, 6f, 0f, 316f);
+            table.anchorMax = Vector2.zero;
+            table.offsetMax = new Vector2(24f + floor, 6f + 316f);
+            BottomStretch(hand, 24f + floor + 16f, 6f, 220f, 316f);
         }
 
         /// <summary>Two pieces of a banner line, centred together in their parent.</summary>

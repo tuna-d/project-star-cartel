@@ -387,6 +387,7 @@ namespace StarCartel.Presentation
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _paymentDropArea = null;
+            PlaceForPayment(screen);
             ShowMiddle(screen, view);
             ShowPiles(screen, view);
             moveLogView.Show(screen.MoveLog);
@@ -395,6 +396,19 @@ namespace StarCartel.Presentation
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
+            ShowLedger(screen);
+        }
+
+        /// <summary>
+        /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
+        /// and back once they have paid.
+        /// </summary>
+        private void PlaceForPayment(ScreenModel screen)
+        {
+            var device = GetComponent<DeviceLayout>();
+            if (device == null || device.Areas == null) return;
+            device.Areas.PlaceForPayment(device.Layout, ViewerPays(screen));
+            Canvas.ForceUpdateCanvases();
         }
 
         /// <summary>
@@ -432,6 +446,7 @@ namespace StarCartel.Presentation
             _openColumn = null;
             _floorColumns.Clear();
             _paymentDropArea = null;
+            if (!LedgerInPlayback) CloseLedger();
             moveLogView.Show(screen.MoveLog);
 
             // The cover hides the whole screen; the panel with the name and the button lies in the safe area.
@@ -817,8 +832,11 @@ namespace StarCartel.Presentation
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
+            // A payment opens the drawer to pick from in landscape. On a phone the drawer would cover the Payment Ledger's
+            // sheet, so it stays closed until the viewer taps the crystal (the Vault Shelf replaces it there).
+            var portrait = GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait;
             var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index,
-                screen.Panel == DecisionPanel.Payment, ReduceMotion);
+                screen.Panel == DecisionPanel.Payment && !portrait, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
             var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), Tokens.Type.Label,
                 TextAlignmentOptions.Center);
@@ -852,7 +870,7 @@ namespace StarCartel.Presentation
         private void MarkForPayment(ScreenModel screen, CardView view, Card card)
         {
             if (screen.Panel != DecisionPanel.Payment) return;
-            if (screen.ChosenCards.Contains(card.InstanceId)) Tag(view.transform, "PAY", inTopStrip: true);
+            if (screen.ChosenCards.Contains(card.InstanceId)) MarkChosen((RectTransform)view.transform);
             else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
             if (screen.SelectableCards.Contains(card.InstanceId)) EnableAssetDrag(screen, view, card);
         }
@@ -1349,10 +1367,6 @@ namespace StarCartel.Presentation
             else if (screen.Panel == DecisionPanel.Discard)
             {
                 ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
-            }
-            else if (screen.Panel == DecisionPanel.Payment)
-            {
-                ShowPaymentDecision(screen);
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {

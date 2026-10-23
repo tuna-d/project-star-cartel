@@ -303,7 +303,7 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
             Assert.AreEqual(PaymentKind.Bounty, scene.Kind);
             Assert.AreEqual(P0, scene.Creditor);
             Assert.AreEqual(Bounty, scene.PlayedCard.Definition, "The Bounty was played in an earlier batch of events.");
@@ -325,7 +325,7 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
             Assert.AreEqual(PaymentKind.Unknown, scene.Kind, "The Bounty was played before the session began.");
             Assert.IsNull(scene.PlayedCard);
             Assert.AreEqual(CoreInfo.BountyAmount, scene.Rows.Single().Owed);
@@ -337,7 +337,7 @@ namespace StarCartel.Tests
         {
             var session = SessionWhereP1MustPayABounty();
 
-            Assert.IsEmpty(session.Screen.Payments);
+            Assert.IsEmpty(session.Screen.LedgersToPlay);
         }
 
         [Test]
@@ -359,11 +359,12 @@ namespace StarCartel.Tests
             session.Confirm();
             session.ConfirmHandoff();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
 
-            Assert.AreEqual(P1, scene.Rows.Single().Payer);
-            Assert.IsTrue(scene.Continues, "P2 is still to be asked about shields.");
-            Assert.AreEqual(scene.DemandId, session.Screen.OpenPaymentDemand);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, scene.Rows.Select(r => r.Payer));
+            CollectionAssert.AreEqual(new[] { PayerState.Paid, PayerState.Paying }, scene.Rows.Select(r => r.State));
+            Assert.IsTrue(scene.IsOpen, "P2 is still to be asked about shields.");
+            Assert.AreEqual(scene.DemandId, session.Screen.Ledger.DemandId);
         }
 
         [Test]
@@ -387,7 +388,7 @@ namespace StarCartel.Tests
             session.AcceptAction();
             session.ConfirmHandoff();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
 
             Assert.AreEqual(PaymentKind.GalacticGala, scene.Kind);
             CollectionAssert.AreEqual(new[] { P1, P2 }, scene.Rows.Select(r => r.Payer));

@@ -236,8 +236,8 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _eventsToPlay = NoEvents;
-            // A game started at a payment (a scenario) did not show the demand being paid, but the debt is known.
-            if (game.PendingDecision is PaymentDecision owed) _payments.Expect(owed.Player, owed.Amount);
+            // A game started at a payment (a scenario) did not show the demand being played, but who owes what is known.
+            _payments.Resume(game.PendingDecision, game.ViewFor(new PlayerId(0)).ActionsToResolve);
             if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
         }
@@ -767,7 +767,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
-            _payments.Record(events, _game.PendingDecision);
+            _payments.Record(events, _game.PendingDecision, _game.ViewFor(new PlayerId(0)).ActionsToResolve);
             _discardOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
@@ -1197,8 +1197,8 @@ namespace StarCartel.Interaction
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
                 hidden ? null : FloorColumn.Of(view, viewer),
-                hidden ? null : _payments.ScenesOf(_eventsToPlay),
-                hidden ? (int?)null : _payments.OpenDemand,
+                hidden ? null : _payments.LedgersOf(_eventsToPlay),
+                hidden ? null : _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards),
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint);

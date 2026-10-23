@@ -20,6 +20,8 @@ namespace StarCartel.Presentation
             _motion.Stop();
             if (_viewer != viewer) { IsOpen = false; _payment = false; }
             if (payment && !_payment) IsOpen = true;
+            // The drawer a payment opened closes with it.
+            else if (!payment && _payment) IsOpen = false;
             _viewer = viewer;
             _payment = payment;
             _reduceMotion = reduceMotion;

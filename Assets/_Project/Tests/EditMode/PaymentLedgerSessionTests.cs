@@ -1,0 +1,305 @@
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using static StarCartel.Tests.TestGames;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// The Payment Ledger through the <see cref="HotSeatSession"/>: one ledger per Tax Levy, Bounty or Galactic Gala, a row
+    /// per payer in turn order with their state, the cards they gave, their total and notes, the viewer's chosen cards and
+    /// "paid / owed" while they pay, and a lifetime that ends only once every payer has paid.
+    /// </summary>
+    public class PaymentLedgerSessionTests
+    {
+        private static readonly CardDefinition[] Nothing = new CardDefinition[0];
+
+        /// <summary>
+        /// An open-hands session on P0's second turn: P0 placed <paramref name="p0Planets"/> and holds
+        /// <paramref name="p0Cards"/>; every other player put <paramref name="vaults"/>[i] in their Vault and holds
+        /// <paramref name="hands"/>[i] besides.
+        /// </summary>
+        private static HotSeatSession Session(CardDefinition[] p0Planets, CardDefinition[] p0Cards, CardDefinition[][] vaults,
+            CardDefinition[][] hands = null)
+        {
+            var others = vaults.Select((vault, i) => vault.Concat(hands?[i] ?? Nothing).ToArray());
+            var game = GameWhere(new[] { p0Planets.Concat(p0Cards).ToArray() }.Concat(others).ToArray());
+            foreach (var planet in p0Planets)
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            for (var p = 1; p <= vaults.Length; p++)
+            {
+                var player = new PlayerId(p);
+                foreach (var money in vaults[p - 1])
+                    GameAssert.Accepted(game, new PlayToVault(player, InHand(game, player, money).InstanceId));
+                GameAssert.Accepted(game, new EndTurn(player));
+            }
+            return HotSeatSession.Start(game, openHands: true);
+        }
+
+        private static int InHandId(HotSeatSession session, CardDefinition definition) =>
+            session.Screen.View.Hand.First(c => c.Definition == definition).InstanceId;
+
+        /// <summary>P0 plays <paramref name="card"/> with its first "Charge" play, picking <paramref name="target"/> if asked, and confirms.</summary>
+        private static void Charge(HotSeatSession session, CardDefinition card, PlayerId? target = null, bool doubleTax = false)
+        {
+            session.SelectCard(InHandId(session, card));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().FindIndex(l => l.StartsWith("Charge")));
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(session.Screen.SelectableSystems.First());
+            if (target != null && session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(target.Value);
+            if (doubleTax) session.ClickCard(InHandId(session, DoubleTax));
+            session.Confirm();
+            session.PlaybackFinished();
+        }
+
+        /// <summary>The viewer chooses the Vault cards of <paramref name="cards"/> and pays with them.</summary>
+        private static void Pay(HotSeatSession session, params CardDefinition[] cards)
+        {
+            foreach (var card in cards)
+                session.ClickCard(session.Screen.Vault.First(c => c.Definition == card && !session.Screen.ChosenCards.Contains(c.InstanceId)).InstanceId);
+            session.Confirm();
+        }
+
+        private static void Accept(HotSeatSession session)
+        {
+            session.AcceptAction();
+            session.PlaybackFinished();
+        }
+
+        // --- rows for each kind of payment ---
+
+        [Test]
+        public void ARegionalTaxLevy_OpensALedger_WithEveryOpponentInTurnOrder_TheFirstPayingAndTheRestWaiting()
+        {
+            var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 }, new[] { Money2 } });
+
+            Charge(session, Regional);
+
+            var ledger = session.Screen.Ledger;
+            Assert.IsNotNull(ledger, "The ledger opens as soon as the levy is played.");
+            Assert.AreEqual(PaymentKind.TaxLevy, ledger.Kind);
+            Assert.AreEqual(Regional, ledger.PlayedCard.Definition);
+            Assert.AreEqual(P0, ledger.Creditor);
+            Assert.AreEqual(StarSystemId.Draco, ledger.ChargedSystem);
+            Assert.AreEqual(3, ledger.Amount, "Draco's Tax with one Planet.");
+            CollectionAssert.AreEqual(new[] { P1, P2, new PlayerId(3) }, ledger.Rows.Select(r => r.Payer));
+            CollectionAssert.AreEqual(new[] { PayerState.Paying, PayerState.Waiting, PayerState.Waiting }, ledger.Rows.Select(r => r.State));
+            Assert.IsTrue(ledger.Rows.All(r => r.Owed == 3 && r.Given.Count == 0 && r.Total == 0));
+            Assert.IsTrue(ledger.IsOpen);
+        }
+
+        [Test]
+        public void AUniversalTaxLevyWithDoubleTax_HasOneRow_ForTheChosenPlayer_OwingTheDoubledTax()
+        {
+            var session = Session(new[] { Draco }, new[] { Universal, DoubleTax }, new[] { new[] { Money5 }, new[] { Money5, Money3 } });
+
+            Charge(session, Universal, P2, doubleTax: true);
+
+            var ledger = session.Screen.Ledger;
+            Assert.AreEqual(PaymentKind.TaxLevy, ledger.Kind);
+            Assert.AreEqual(1, ledger.DoubleTaxes.Count);
+            Assert.AreEqual(6, ledger.Amount, "Draco's Tax 3, doubled.");
+            Assert.AreEqual(P2, ledger.Rows.Single().Payer);
+            Assert.AreEqual(PayerState.Paying, ledger.Rows.Single().State);
+            Assert.AreEqual(6, ledger.Rows.Single().Owed);
+        }
+
+        [Test]
+        public void ABounty_HasOneRow_OwingTheBountyAmount()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3 } });
+
+            Charge(session, Bounty, P1);
+
+            var ledger = session.Screen.Ledger;
+            Assert.AreEqual(PaymentKind.Bounty, ledger.Kind);
+            Assert.AreEqual(Bounty, ledger.PlayedCard.Definition);
+            Assert.AreEqual(P1, ledger.Rows.Single().Payer);
+            Assert.AreEqual(CoreInfo.BountyAmount, ledger.Rows.Single().Owed);
+        }
+
+        [Test]
+        public void AGalacticGala_HasARowPerOpponent_AndAPayerWithNothingIsPaidWithANote()
+        {
+            var session = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money3 }, Nothing });
+            Charge(session, GalacticGala);
+            Assert.AreEqual(PaymentKind.GalacticGala, session.Screen.Ledger.Kind);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, session.Screen.Ledger.Rows.Select(r => r.Payer));
+
+            Pay(session, Money3);
+            session.PlaybackFinished();
+            session.AcceptAction();
+
+            var ledger = session.Screen.LedgersToPlay.Count > 0 ? session.Screen.LedgersToPlay.Single() : null;
+            Assert.IsNull(session.Screen.Ledger, "Every payer has paid.");
+            Assert.IsNotNull(ledger, "The last payment still plays in the ledger.");
+            var nothing = ledger.Rows[1];
+            Assert.AreEqual(PayerState.Paid, nothing.State);
+            Assert.IsTrue(nothing.GaveNothing);
+            Assert.AreEqual(CoreInfo.GalacticGalaAmount, nothing.Owed);
+            Assert.AreEqual("Nothing to pay with", Notifications.PaymentNotes(nothing));
+        }
+
+        // --- states, totals and notes ---
+
+        [Test]
+        public void APayerWhoPaid_ShowsTheCardsGiven_TheTotal_AndTheOverpaidNote_WhileTheNextPays()
+        {
+            var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(session, Regional);
+
+            Pay(session, Money5);
+
+            var playing = session.Screen.LedgersToPlay.Single();
+            Assert.AreEqual(0, playing.FirstNewRow, "P1's row fills as the payment plays.");
+            session.PlaybackFinished();
+            var ledger = session.Screen.Ledger;
+            var paid = ledger.Rows[0];
+            Assert.AreEqual(PayerState.Paid, paid.State);
+            CollectionAssert.AreEqual(new[] { Money5 }, paid.Given.Select(c => c.Definition));
+            Assert.AreEqual(5, paid.Total);
+            Assert.AreEqual(2, paid.Overpaid);
+            StringAssert.Contains("Overpaid by 2", Notifications.PaymentNotes(paid));
+            Assert.AreEqual(PayerState.Paying, ledger.Rows[1].State);
+            Assert.AreEqual(playing.DemandId, ledger.DemandId, "The same ledger stays open.");
+        }
+
+        [Test]
+        public void ARowPaidWithAPlanet_SaysSo()
+        {
+            var game = GameWhere(new[] { Bounty }, new[] { Draco });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+            Charge(session, Bounty, P1);
+            if (session.Screen.Panel == DecisionPanel.Shields) Accept(session);
+
+            session.ClickCard(session.Screen.View.Tables[P1].SelectMany(g => g.Cards).Single().InstanceId);
+            session.Confirm();
+
+            var row = session.Screen.LedgersToPlay.Single().Rows.Single();
+            Assert.IsTrue(row.PaidWithPlanets);
+            Assert.AreEqual("Paid with a Planet", Notifications.PaymentNotes(row));
+        }
+
+        [Test]
+        public void TheViewersRow_HoldsTheChosenCards_AndPaidOfOwed_WhileTheyPay()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
+            Charge(session, Bounty, P1);
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual("Paid 0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> / 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>",
+                Notifications.LedgerPaid(session.Screen.Ledger.Rows.Single()));
+
+            var money = session.Screen.Vault.First(c => c.Definition == Money3);
+            session.ClickCard(money.InstanceId);
+
+            var row = session.Screen.Ledger.Rows.Single();
+            CollectionAssert.AreEqual(new[] { money }, row.Chosen);
+            Assert.AreEqual(3, row.ChosenTotal);
+            Assert.AreEqual("Paid 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> / 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>",
+                Notifications.LedgerPaid(row));
+            Assert.IsEmpty(row.Given, "Choosing gives nothing yet.");
+
+            session.ClickCard(money.InstanceId);
+            Assert.IsEmpty(session.Screen.Ledger.Rows.Single().Chosen, "Tapping again unchooses.");
+        }
+
+        [Test]
+        public void OnlyTheViewersOwnPayingRow_HoldsChosenCards()
+        {
+            var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(session, Regional);
+            session.ClickCard(session.Screen.Vault.First().InstanceId);
+
+            var ledger = session.Screen.Ledger;
+            Assert.AreEqual(1, ledger.Rows[0].Chosen.Count);
+            Assert.IsEmpty(ledger.Rows[1].Chosen);
+        }
+
+        // --- lifetime ---
+
+        [Test]
+        public void TheLedger_StaysOpenBetweenPayers_AndClosesOnlyAfterTheLast()
+        {
+            var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(session, Regional);
+
+            Pay(session, Money5);
+            Assert.IsTrue(session.Screen.LedgersToPlay.Single().IsOpen, "P2 is still to pay.");
+            Assert.IsNotNull(session.Screen.Ledger);
+            session.PlaybackFinished();
+            Assert.IsNotNull(session.Screen.Ledger, "Open while P2 pays.");
+
+            Pay(session, Money3);
+
+            var last = session.Screen.LedgersToPlay.Single();
+            Assert.IsFalse(last.IsOpen);
+            Assert.AreEqual(1, last.FirstNewRow);
+            CollectionAssert.AreEqual(new[] { PayerState.Paid, PayerState.Paid }, last.Rows.Select(r => r.State));
+            Assert.IsNull(session.Screen.Ledger, "Closed once the last payer paid.");
+            session.PlaybackFinished();
+            Assert.IsNull(session.Screen.Ledger);
+            Assert.IsEmpty(session.Screen.LedgersToPlay);
+        }
+
+        [Test]
+        public void RaisingShields_LeavesARowWithNothingPaid()
+        {
+            var session = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money3 }, new[] { Money2 } },
+                new[] { new[] { RaiseShields }, Nothing });
+            Charge(session, GalacticGala);
+            Assert.IsTrue(session.Screen.CanRaiseShields);
+
+            session.RaiseShields();
+            session.PlaybackFinished();
+            if (session.Screen.Viewer == P0) Accept(session);
+
+            var ledger = session.Screen.Ledger;
+            Assert.IsNotNull(ledger, "P2 is still to pay.");
+            var shielded = ledger.Rows[0];
+            Assert.AreEqual(P1, shielded.Payer);
+            Assert.AreEqual(PayerState.Shielded, shielded.State);
+            Assert.IsEmpty(shielded.Given);
+            Assert.AreEqual(0, shielded.Total);
+            Assert.AreEqual(PayerState.Paying, ledger.Rows[1].State);
+        }
+
+        [Test]
+        public void TheLedger_IsNotShown_WhileTheHandoffScreenHidesTheGame()
+        {
+            var game = GameWhere(new[] { Bounty }, new[] { Money3 });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game);
+            session.ConfirmHandoff();
+            session.SelectCard(InHandId(session, Bounty));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().FindIndex(l => l.StartsWith("Charge")));
+            if (session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(P1);
+            session.Confirm();
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.IsNull(session.Screen.Ledger);
+            Assert.IsEmpty(session.Screen.LedgersToPlay);
+            session.ConfirmHandoff();
+            Assert.IsNotNull(session.Screen.Ledger, "P1 sees the ledger once at the screen.");
+        }
+
+        [Test]
+        public void AGameStartedAtAPayment_ShowsALedgerForIt_WithoutAPlayedCard()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+
+            var ledger = session.Screen.Ledger;
+            Assert.IsNotNull(ledger);
+            Assert.AreEqual(PaymentKind.Unknown, ledger.Kind);
+            Assert.IsNull(ledger.PlayedCard);
+            Assert.AreEqual(new PlayerId(1), ledger.Rows.Single().Payer);
+            Assert.AreEqual(PayerState.Paying, ledger.Rows.Single().State);
+            Assert.AreEqual(5, ledger.Rows.Single().Owed);
+        }
+    }
+}

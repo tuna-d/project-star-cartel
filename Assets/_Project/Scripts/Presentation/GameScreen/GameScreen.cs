@@ -433,8 +433,8 @@ namespace StarCartel.Presentation
             screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
-            // A payment panel left open between payers goes when no payer is awaited any more, or the game is hidden or over.
-            if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && !eventPlayer.KeepsPaymentFor(screen.OpenPaymentDemand))
+            // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
+            if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)
                 eventPlayer.DismissPayment();
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);

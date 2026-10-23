@@ -42,6 +42,19 @@ namespace StarCartel.Tests
         private Button OverlayButton(string label) => _renderer.OverlayArea.GetComponentsInChildren<Button>()
             .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
 
+        /// <summary>The button labelled <paramref name="label"/> in the viewer's row of the Payment Ledger.</summary>
+        private Button LedgerButton(string label) => _renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>()
+            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        /// <summary>The Payment Ledger's panel and the controls of the viewer's row lie inside the safe area.</summary>
+        private void AssertLedgerFits()
+        {
+            Assert.IsNotNull(_renderer.Ledger, "The Payment Ledger is open.");
+            AssertInsideTheSafeArea(_renderer.Ledger.Root);
+            foreach (var button in _renderer.Ledger.Root.GetComponentsInChildren<Button>())
+                if (button.isActiveAndEnabled) AssertInsideTheSafeArea((RectTransform)button.transform);
+        }
+
         [UnityTest]
         public IEnumerator TargetChoicesAndConfirmations_FitBothLayouts_AndReportTheChosenTargets()
         {
@@ -144,27 +157,33 @@ namespace StarCartel.Tests
                     _renderer.Render(session.Screen, false);
                     yield return null;
                     AssertOverlayFits();
-                    Assert.IsFalse(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    Button Confirm(string label) => payment ? LedgerButton(label) : OverlayButton(label);
+                    Assert.IsFalse(Confirm(payment ? "PAY" : "DISCARD").interactable);
                     if (payment)
                     {
-                        var panel = _renderer.OverlayArea.Find(portrait ? "Payment bottom sheet" : "Payment decision");
-                        Assert.IsNotNull(panel, "Payment uses the layout's panel over the map or bottom sheet.");
-                        var labels = panel.GetComponentsInChildren<TMP_Text>();
-                        Assert.IsTrue(labels.Any(t => t.text.EndsWith(" CHARGES YOU")));
-                        Assert.IsTrue(labels.Any(t => t.text == "OR YOUR PLANETS"));
+                        AssertLedgerFits();
+                        var row = _renderer.Ledger.ViewerRow;
+                        Assert.IsNotNull(row, "The viewer pays in their own row of the Payment Ledger.");
+                        Assert.AreEqual(_renderer.DropAreaOf(DropZone.PaymentArea), row, "The row is the Drop Zone for paying.");
+                        var labels = row.GetComponentsInChildren<TMP_Text>();
                         Assert.IsTrue(labels.Any(t => t.text == $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"));
-                        Assert.IsNotNull(panel.Find("Played card"));
-                        Assert.IsNotEmpty(panel.Find("Vault cards").GetComponentsInChildren<CardView>());
-                        Assert.IsNotEmpty(panel.Find("Planet cards").GetComponentsInChildren<CardView>());
-                        Assert.IsFalse(OverlayButton("UNDO").interactable);
-                        var selectable = panel.Find("Vault cards").GetComponentsInChildren<CardView>().First();
+                        Assert.IsTrue(labels.Any(t => t.text == $"owes {Crystals.Format(5)}"));
+                        Assert.IsFalse(LedgerButton("UNDO").interactable);
+                        // On a phone the Vault drawer stays closed under the ledger until the crystal is tapped.
+                        if (portrait) _renderer.SetVaultOpen(true);
+                        var vault = _renderer.VaultOf(choosingPlayer).GetComponentsInChildren<CardView>();
+                        Assert.IsNotEmpty(vault, "The Vault is open to pick from.");
+                        Assert.IsNotEmpty(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()),
+                            "The Holo Floor's Planets can be picked.");
                         _renderer.CardClicked += session.ClickCard;
-                        selectable.GetComponent<CardPointer>().OnPointerClick(
+                        vault.First().GetComponent<CardPointer>().OnPointerClick(
                             new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
-                        Assert.AreEqual(1, session.Screen.ChosenCards.Count, "The panel's Vault cards select the same payment choices.");
+                        Assert.AreEqual(1, session.Screen.ChosenCards.Count, "Tapping a Vault card chooses it.");
                         _renderer.Render(session.Screen, false);
                         yield return null;
-                        OverlayButton("UNDO").onClick.Invoke();
+                        Assert.AreEqual(1, _renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length,
+                            "The chosen card shows in the viewer's row.");
+                        LedgerButton("UNDO").onClick.Invoke();
                         _renderer.CardClicked -= session.ClickCard;
                         Assert.IsEmpty(session.Screen.ChosenCards, "UNDO removes the most recently selected card.");
                         _renderer.Render(session.Screen, false);
@@ -179,19 +198,20 @@ namespace StarCartel.Tests
                     _renderer.Render(session.Screen, false);
                     yield return null;
                     AssertOverlayFits();
-                    Assert.IsTrue(OverlayButton(payment ? "PAY" : "DISCARD").interactable);
+                    Assert.IsTrue(Confirm(payment ? "PAY" : "DISCARD").interactable);
                     if (payment)
                     {
+                        AssertLedgerFits();
                         var chosenValue = session.Screen.Vault.Concat(session.Screen.View.Tables[choosingPlayer].SelectMany(g => g.Cards))
                             .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
-                        Assert.IsTrue(_renderer.OverlayArea.GetComponentsInChildren<TMP_Text>()
+                        Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
                             .Any(t => t.text == $"Paid {Crystals.Format(chosenValue)} / {Crystals.Format(5)}"));
-                        Assert.IsTrue(OverlayButton("UNDO").interactable);
+                        Assert.IsTrue(LedgerButton("UNDO").interactable);
                     }
                     var confirmed = false;
                     System.Action confirm = () => { confirmed = true; session.Confirm(); };
                     _renderer.Confirmed += confirm;
-                    OverlayButton(payment ? "PAY" : "DISCARD").onClick.Invoke();
+                    Confirm(payment ? "PAY" : "DISCARD").onClick.Invoke();
                     _renderer.Confirmed -= confirm;
                     Assert.IsTrue(confirmed);
                     session.PlaybackFinished();
@@ -219,13 +239,13 @@ namespace StarCartel.Tests
                 var screen = (RectTransform)_layout.transform;
                 string Read(string name, string expected)
                 {
-                    var panel = _renderer.OverlayArea.Find(portrait ? "Payment bottom sheet" : "Payment decision");
-                    var text = panel.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+                    var row = _renderer.Ledger.ViewerRow;
+                    var text = row.GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
                     if (expected != null) Assert.AreEqual(expected, text.text);
                     return OnScreenText.WhyUnreadable(text, screen);
                 }
-                Assert.IsNull(Read("Charger", null), "Control: the charger title is readable.");
-                Assert.IsNull(Read("Amount", Crystals.Format(5)), $"The amount owed is readable (portrait {portrait}).");
+                Assert.IsNull(Read("Name", null), "Control: the payer's name is readable.");
+                Assert.IsNull(Read("Owes", $"owes {Crystals.Format(5)}"), $"The amount owed is readable (portrait {portrait}).");
                 Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"), $"Paid x / y is readable (portrait {portrait}).");
 
                 foreach (var id in session.Screen.SelectableCards.ToArray())

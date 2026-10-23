@@ -170,7 +170,7 @@ namespace StarCartel.Tests
 
         // Payment panel text
 
-        private static PaymentRow RowOf(int? owedBy, params Card[] given)
+        private static LedgerRow RowOf(int? owedBy, params Card[] given)
         {
             var events = new System.Collections.Generic.List<GameEvent>();
             if (owedBy != null)
