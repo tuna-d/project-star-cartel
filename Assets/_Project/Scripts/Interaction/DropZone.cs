@@ -21,7 +21,7 @@ namespace StarCartel.Interaction
         /// <summary>The discard pile.</summary>
         DiscardPile,
 
-        /// <summary>The payment area of the open payment panel.</summary>
+        /// <summary>The viewer's row of the open Payment Ledger, where cards are dropped to pay with them.</summary>
         PaymentArea,
     }
 

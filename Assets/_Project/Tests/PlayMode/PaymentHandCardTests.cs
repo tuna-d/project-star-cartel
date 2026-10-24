@@ -56,7 +56,7 @@ namespace StarCartel.Tests
             yield return Frames(30, "after a hand card is dropped");
 
             CollectionAssert.AreEquivalent(before, HandCardNames(), "The dragged card is still in the hand.");
-            Assert.IsTrue(PayButton().isActiveAndEnabled, "The payment panel is still open.");
+            Assert.IsTrue(PayButton().isActiveAndEnabled, "The Payment Ledger is still open.");
         }
 
         [UnityTest]
@@ -64,24 +64,24 @@ namespace StarCartel.Tests
         {
             yield return OpenUncoveredPayment();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            Assert.IsNotNull(renderer.OverlayArea.Find("Payment decision"));
+            Assert.IsNotNull(renderer.Ledger?.ViewerRow, "The viewer pays in their row of the Payment Ledger.");
             yield return null;
             var money = Asset("money.3");
             var moneyName = money.name;
-            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be chosen in the payment panel.");
+            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be chosen on the Holo Floor.");
             var area = renderer.DropAreaOf(DropZone.PaymentArea);
             Assert.IsNotNull(area);
 
             yield return DragPayment(money, Centre(area));
             AssertPayDisabled("after choosing only 3 Cr");
-            Assert.IsTrue(Asset("money.3").GetComponentsInChildren<TMP_Text>().Any(t => t.text == "PAY"));
+            Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The chosen card shows a check.");
             Assert.IsTrue(Asset("money.3").name == moneyName, "The chosen card stays in the payer's Vault.");
 
             yield return DragPayment(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Assert.IsTrue(PayButton().interactable, "The dropped cards now cover the Bounty.");
             yield return DragPayment(Asset("money.3"), new Vector2(10f, 10f), lights: false);
             AssertPayDisabled("after dropping a chosen card outside the payment area");
-            Assert.IsFalse(Asset("money.3").GetComponentsInChildren<TMP_Text>().Any(t => t.text == "PAY"));
+            Assert.IsNull(Asset("money.3").Find("Chosen check"), "The unchosen card loses its check.");
 
             yield return DragPayment(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Set(_mouse.position, Centre((RectTransform)PayButton().transform));
@@ -104,6 +104,7 @@ namespace StarCartel.Tests
 
         private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)
         {
+            yield return ShelfSettled();
             var from = ClickablePoint(card);
             Set(_mouse.position, from);
             yield return null;

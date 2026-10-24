@@ -117,17 +117,29 @@ namespace StarCartel.Interaction
         public IReadOnlyList<IReadOnlyList<FloorColumn>> FloorRows(ScreenLayout layout) => FloorColumn.RowsOf(Floor, layout);
 
         /// <summary>
-        /// The payments among <see cref="EventsToPlay"/>, one scene per Tax Levy, Bounty or Galactic Gala being paid: the
-        /// payment panel's rows, each stating the cards that payer handed over. They are public once paid, so the scenes
-        /// reveal nothing hidden. Empty when no payment plays.
+        /// The Payment Ledgers of the payments among <see cref="EventsToPlay"/>, one per Tax Levy, Bounty or Galactic Gala
+        /// being paid: every payer's row as it stands once the events have played, and which rows they pay
+        /// (<see cref="PaymentLedger.FirstNewRow"/>). Cards are public once paid, so the ledgers reveal nothing hidden.
+        /// Empty when no payment plays, and while the Handoff Screen hides the game.
         /// </summary>
-        public IReadOnlyList<PaymentScene> Payments { get; }
+        public IReadOnlyList<PaymentLedger> LedgersToPlay { get; }
 
         /// <summary>
-        /// The <see cref="PaymentScene.DemandId"/> of the demand a payer is still to be asked or to pay for once the events
-        /// have played: its payment panel stays open, faded down while a decision is up. Null when none is.
+        /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
+        /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
+        /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
+        /// already paid and the totals, but never anyone's chosen cards.
         /// </summary>
-        public int? OpenPaymentDemand { get; }
+        public PaymentLedger Ledger { get; }
+
+        /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
+        public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
+
+        /// <summary>
+        /// Whether the viewer's Vault cards lie out on the Vault Shelf: while they pay and have Vault cards to pay with. It
+        /// folds back into the Vault crystal when the payment ends.
+        /// </summary>
+        public bool VaultShelfOpen => ViewerPays && Vault != null && Vault.Count > 0;
 
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
@@ -364,8 +376,8 @@ namespace StarCartel.Interaction
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> hands,
             IReadOnlyDictionary<int, IReadOnlyList<DropOffer>> dropZones = null,
             IReadOnlyList<FloorColumn> floor = null,
-            IReadOnlyList<PaymentScene> payments = null,
-            int? openPaymentDemand = null,
+            IReadOnlyList<PaymentLedger> ledgersToPlay = null,
+            PaymentLedger ledger = null,
             PlayerId? discardPileTopOwner = null,
             float? turnTimeLimit = null,
             WinningHint winningHint = null,
@@ -375,9 +387,9 @@ namespace StarCartel.Interaction
             WinningHint = winningHint ?? WinningHint.None;
             DiscardPileTopOwner = discardPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
-            OpenPaymentDemand = openPaymentDemand;
+            Ledger = ledger;
             Floor = floor ?? new FloorColumn[0];
-            Payments = payments ?? new PaymentScene[0];
+            LedgersToPlay = ledgersToPlay ?? new PaymentLedger[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
             View = view;

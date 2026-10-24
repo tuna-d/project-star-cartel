@@ -297,7 +297,7 @@ namespace StarCartel.Tests
         // --- paying ---
 
         [Test]
-        public void TheOpponentCharged_PaysThroughThePaymentPanel()
+        public void TheOpponentCharged_PaysThroughTheLedger()
         {
             var session = TaxReadySession(2, new[] { Draco }, Regional, DoubleTax);
             Play(session, Regional, "Charge every opponent Tax");

@@ -143,7 +143,7 @@ namespace StarCartel.Interaction
         private readonly List<string>[] _moveLogs;
         private readonly DiscardPileOwners _discardOwners = new DiscardPileOwners();
 
-        /// <summary>The cards chosen in the discard or payment panel, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
+        /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
 
         // While a Tax Levy waits to be confirmed: the Double Taxes in hand, and how many of them the plays left allow.
@@ -236,8 +236,8 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _eventsToPlay = NoEvents;
-            // A game started at a payment (a scenario) did not show the demand being paid, but the debt is known.
-            if (game.PendingDecision is PaymentDecision owed) _payments.Expect(owed.Player, owed.Amount);
+            // A game started at a payment (a scenario) did not show the demand being played, but who owes what is known.
+            _payments.Resume(game.PendingDecision, ActionsToResolve);
             if (playOpeningEvents) Show(game.InitialEvents);
             Refresh();
         }
@@ -274,6 +274,12 @@ namespace StarCartel.Interaction
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
             new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, false, turnTimerSeconds);
+
+        /// <summary>
+        /// The actions still to be put to their targets. Every player sees the same list (who is charged, how much), so any
+        /// seat's view serves.
+        /// </summary>
+        private IReadOnlyList<TargetedAction> ActionsToResolve => _game.ViewFor(new PlayerId(0)).ActionsToResolve;
 
         /// <summary>The player a decision waits on.</summary>
         private PlayerId Decider => _game.PendingDecision?.Player ?? _game.ActivePlayer;
@@ -539,6 +545,17 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
+        /// The player takes back every card they have chosen so far to discard or pay with, or to double a Tax Levy. Ignored
+        /// unless one of those is open.
+        /// </summary>
+        public void UnchooseAll()
+        {
+            if (Choosable == null || _chosen.Count == 0) return;
+            _chosen.Clear();
+            Refresh();
+        }
+
+        /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
         /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
@@ -767,7 +784,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
-            _payments.Record(events, _game.PendingDecision);
+            _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _discardOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
@@ -970,7 +987,7 @@ namespace StarCartel.Interaction
             ? _doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
             : null;
 
-        /// <summary>The cards the open discard or payment panel chooses from, or the Double Taxes a Tax Levy can take; null without either.</summary>
+        /// <summary>The cards the open discard prompt or Payment Ledger chooses from, or the Double Taxes a Tax Levy can take; null without either.</summary>
         private IReadOnlyList<Card> Choosable => _moves?.Discard?.Cards ?? PaymentToMake?.Cards ?? DoubleTaxesToChoose;
 
         /// <summary>
@@ -1197,8 +1214,9 @@ namespace StarCartel.Interaction
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
                 hidden ? null : FloorColumn.Of(view, viewer),
-                hidden ? null : _payments.ScenesOf(_eventsToPlay),
-                hidden ? (int?)null : _payments.OpenDemand,
+                hidden ? null : _payments.LedgersOf(_eventsToPlay),
+                // Shown on the Handoff Screen too, in the form every viewer may see: no one's chosen cards, only what is paid.
+                _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards),
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint,
@@ -1484,7 +1502,7 @@ namespace StarCartel.Interaction
             : card.Definition.Kind == CardKind.RoguePlanet ? "Rogue Planet"
             : Notifications.CardName(card);
 
-        /// <summary>The cards chosen in the open discard or payment panel.</summary>
+        /// <summary>The cards chosen in the open discard prompt or Payment Ledger.</summary>
         private IReadOnlyList<Card> ChosenCards => _chosen.Select(id => Choosable.First(c => c.InstanceId == id)).ToArray();
 
         /// <summary>The side of the first unfinished card choice, or a payment that can use Planets.</summary>

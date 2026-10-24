@@ -8,7 +8,7 @@ using static StarCartel.Tests.TestGames;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// What the payment panel shows for a Tax Levy, Bounty or Galactic Gala being paid: per payer what they owed, the cards
+    /// What the Payment Ledger shows for a Tax Levy, Bounty or Galactic Gala being paid: per payer what they owed, the cards
     /// they handed over in order, the running total, whether they overpaid and the Planets they gave, stated by
     /// <see cref="PaymentBreakdown"/> from the payment events alone.
     /// </summary>
@@ -18,7 +18,7 @@ namespace StarCartel.Tests
 
         private static Card C(CardDefinition definition) => new Card(++_nextId, definition);
 
-        private static IReadOnlyList<PaymentScene> Scenes(params GameEvent[] events) => PaymentBreakdown.Of(events);
+        private static IReadOnlyList<PaymentLedger> Scenes(params GameEvent[] events) => PaymentBreakdown.Of(events);
 
         private static GameEvent Levy(PlayerId player, int amount, CardDefinition levy = null, params CardDefinition[] doubles) =>
             new TaxLevied(player, C(levy ?? Universal), doubles.Select(C).ToArray(), StarSystemId.Lyra, amount);
@@ -177,7 +177,7 @@ namespace StarCartel.Tests
         // Several payers
 
         [Test]
-        public void AGala_HasOneRowPerPayer_InTheOrderTheyPaid_AndLeavesOutAPayerWhoRaisedShields()
+        public void AGala_HasOneRowPerPayer_InTheOrderTheyAnswered_AndAPayerWhoRaisedShieldsPaysNothing()
         {
             var gala = C(GalacticGala);
             var scene = Scenes(
@@ -185,11 +185,15 @@ namespace StarCartel.Tests
                 new PaymentRequired(P1, P0, 2),
                 new PaymentMade(P1, P0, new[] { C(Money2) }),
                 new ShieldsRaised(P2, C(RaiseShields), TargetedAction.Demand(P0, P2, gala, 2)),
+                new ActionCancelled(TargetedAction.Demand(P0, P2, gala, 2), new Card[0]),
                 new PaymentRequired(new PlayerId(3), P0, 2),
                 new PaymentMade(new PlayerId(3), P0, new[] { C(Money3) })).Single();
 
-            CollectionAssert.AreEqual(new[] { P1, new PlayerId(3) }, scene.Rows.Select(r => r.Payer));
-            CollectionAssert.AreEqual(new[] { 0, 1 }, scene.Rows.Select(r => r.Overpaid));
+            CollectionAssert.AreEqual(new[] { P1, P2, new PlayerId(3) }, scene.Rows.Select(r => r.Payer));
+            CollectionAssert.AreEqual(new[] { PayerState.Paid, PayerState.Shielded, PayerState.Paid }, scene.Rows.Select(r => r.State));
+            CollectionAssert.AreEqual(new[] { 0, 0, 1 }, scene.Rows.Select(r => r.Overpaid));
+            Assert.IsEmpty(scene.Rows[1].Given);
+            Assert.IsFalse(scene.Rows[1].GaveNothing, "Raising shields is not having nothing to pay with.");
         }
 
         [Test]
@@ -225,7 +229,7 @@ namespace StarCartel.Tests
 
         // Timing and Reduce Motion
 
-        private static PaymentScene ScenePaidBy(int payers, PlayerId creditor)
+        private static PaymentLedger ScenePaidBy(int payers, PlayerId creditor)
         {
             var events = new List<GameEvent> { new ActionPlayed(creditor, C(GalacticGala)) };
             for (var i = 0; i < payers; i++) events.Add(new PaymentMade(new PlayerId(i + 1), creditor, new[] { C(Money2) }));
@@ -238,8 +242,8 @@ namespace StarCartel.Tests
         [Test]
         public void ThePanelHoldsLongerForMorePayers()
         {
-            var one = PaymentPanelTiming.HoldSeconds(ScenePaidBy(1, P0), Context(), 1.2f);
-            var three = PaymentPanelTiming.HoldSeconds(ScenePaidBy(3, P0), Context(), 1.2f);
+            var one = LedgerTiming.HoldSeconds(ScenePaidBy(1, P0), Context(), 1.2f);
+            var three = LedgerTiming.HoldSeconds(ScenePaidBy(3, P0), Context(), 1.2f);
 
             Assert.Greater(one, 0f);
             Assert.Greater(three, one);
@@ -251,13 +255,13 @@ namespace StarCartel.Tests
             var scene = ScenePaidBy(1, P1);
             var context = Context(false, P1);
 
-            var slow = PaymentPanelTiming.HoldSeconds(scene, context, 2f);
-            var normal = PaymentPanelTiming.HoldSeconds(scene, context, 1.2f);
-            var fast = PaymentPanelTiming.HoldSeconds(scene, context, 0.5f);
+            var slow = LedgerTiming.HoldSeconds(scene, context, 2f);
+            var normal = LedgerTiming.HoldSeconds(scene, context, 1.2f);
+            var fast = LedgerTiming.HoldSeconds(scene, context, 0.5f);
 
             Assert.Less(fast, normal);
             Assert.Less(normal, slow);
-            Assert.AreEqual(PaymentPanelTiming.BaseHold, normal, 1e-4f);
+            Assert.AreEqual(LedgerTiming.BaseHold, normal, 1e-4f);
         }
 
         [Test]
@@ -265,8 +269,8 @@ namespace StarCartel.Tests
         {
             var scene = ScenePaidBy(1, P0);
 
-            Assert.Less(PaymentPanelTiming.HoldSeconds(scene, Context(false, new PlayerId(1)), 0.5f),
-                PaymentPanelTiming.HoldSeconds(scene, Context(false, new PlayerId(1)), 1.2f));
+            Assert.Less(LedgerTiming.HoldSeconds(scene, Context(false, new PlayerId(1)), 0.5f),
+                LedgerTiming.HoldSeconds(scene, Context(false, new PlayerId(1)), 1.2f));
         }
 
         [Test]
@@ -274,14 +278,14 @@ namespace StarCartel.Tests
         {
             var scene = ScenePaidBy(2, P0);
 
-            Assert.AreEqual(PaymentPanelTiming.HoldSeconds(scene, Context(), 2f), PaymentPanelTiming.HoldSeconds(scene, Context(), 0.5f));
+            Assert.AreEqual(LedgerTiming.HoldSeconds(scene, Context(), 2f), LedgerTiming.HoldSeconds(scene, Context(), 0.5f));
         }
 
         [Test]
         public void ReduceMotion_DropsTheTrailsAndBursts()
         {
-            Assert.IsTrue(PaymentPanelTiming.ShowsTrailsAndBursts(Context(false)));
-            Assert.IsFalse(PaymentPanelTiming.ShowsTrailsAndBursts(Context(true)));
+            Assert.IsTrue(LedgerTiming.ShowsTrailsAndBursts(Context(false)));
+            Assert.IsFalse(LedgerTiming.ShowsTrailsAndBursts(Context(true)));
         }
 
         // Across batches
@@ -295,7 +299,7 @@ namespace StarCartel.Tests
             var paid = new PaymentMade(P1, P0, new[] { C(Money5) });
             breakdown.Record(new GameEvent[] { paid });
 
-            var scene = breakdown.ScenesOf(new GameEvent[] { paid }).Single();
+            var scene = breakdown.LedgersOf(new GameEvent[] { paid }).Single();
 
             Assert.AreSame(levy, scene.PlayedCard);
             Assert.AreEqual(3, scene.Rows.Single().Owed);
@@ -328,11 +332,11 @@ namespace StarCartel.Tests
             var gala = C(GalacticGala);
             var first = FirstPayerOfAGala(gala);
             breakdown.Record(first, ShieldsAsked(P0, P2, gala));
-            var firstScene = breakdown.ScenesOf(first).Single();
+            var firstScene = breakdown.LedgersOf(first).Single();
 
             var second = new GameEvent[] { new PaymentRequired(P2, P0, 2), new PaymentMade(P2, P0, new[] { C(Money2) }) };
             breakdown.Record(second);
-            var secondScene = breakdown.ScenesOf(second).Single();
+            var secondScene = breakdown.LedgersOf(second).Single();
 
             Assert.AreEqual(firstScene.DemandId, secondScene.DemandId);
             Assert.AreSame(gala, secondScene.PlayedCard);
@@ -348,8 +352,8 @@ namespace StarCartel.Tests
             var gala = C(GalacticGala);
             var first = FirstPayerOfAGala(gala);
             breakdown.Record(first, ShieldsAsked(P0, P2, gala));
-            var id = breakdown.ScenesOf(first).Single().DemandId;
-            Assert.IsTrue(breakdown.ScenesOf(first).Single().Continues, "The next payer is asked about shields.");
+            var id = breakdown.LedgersOf(first).Single().DemandId;
+            Assert.IsTrue(breakdown.LedgersOf(first).Single().IsOpen, "The next payer is asked about shields.");
             Assert.AreEqual(id, breakdown.OpenDemand);
 
             breakdown.Record(new GameEvent[] { new PaymentRequired(P2, P0, 2) }, new PaymentDecision(P2, P0, 2));
@@ -357,7 +361,7 @@ namespace StarCartel.Tests
 
             var third = new GameEvent[] { new PaymentMade(P2, P0, new[] { C(Money2) }) };
             breakdown.Record(third);
-            Assert.IsFalse(breakdown.ScenesOf(third).Single().Continues, "P2 was the last payer.");
+            Assert.IsFalse(breakdown.LedgersOf(third).Single().IsOpen, "P2 was the last payer.");
             Assert.IsNull(breakdown.OpenDemand);
         }
 
@@ -372,7 +376,7 @@ namespace StarCartel.Tests
             breakdown.Record(shielded);
 
             Assert.IsNull(breakdown.OpenDemand, "Nothing is left of the demand to pay.");
-            Assert.IsEmpty(breakdown.ScenesOf(shielded), "A payer who raised shields has no row.");
+            Assert.IsEmpty(breakdown.LedgersOf(shielded), "Nothing was paid in these events, so no ledger plays them.");
         }
 
         [Test]
@@ -386,7 +390,7 @@ namespace StarCartel.Tests
             };
             breakdown.Record(events);
 
-            var scenes = breakdown.ScenesOf(events);
+            var scenes = breakdown.LedgersOf(events);
 
             Assert.AreEqual(2, scenes.Count);
             Assert.AreNotEqual(scenes[0].DemandId, scenes[1].DemandId);

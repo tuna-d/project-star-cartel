@@ -22,12 +22,16 @@ it alone. Commit the manifest after regenerating.
 Each section belongs to the ticket that added it. Add new sections below, and keep the table columns.
 `ArtListTests` checks that every placeholder file is listed here with its real size.
 
-## Holo Floor (spec #346, ticket #353)
+## Holo Floor (spec #346, tickets #353 and #354)
 
 The Holo Floor replaced the orbit map in v0.7.7, and its placeholders (`orbit-ring.png`, `planet-dot.png`,
-`planet-ring.png`, `node-star.png`, `addon-mark.png`) left the game with it. The floor lies face-up cards on a plain
-surface and needs no image of its own. The simple shapes the rest of the screen still uses (a disc, a thin ring, a thick
-ring and a star) are drawn in code (`Surfaces`) and need no art.
+`planet-ring.png`, `node-star.png`, `addon-mark.png`) left the game with it. The simple shapes the rest of the screen
+still uses (a disc, a thin ring, a thick ring and a star) are drawn in code (`Surfaces`) and need no art. The dark glass
+over the nebula and the reflection of each column are drawn in code too.
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `floor-nebula.png` | The colour under the Holo Floor's dark glass: three large soft clouds, violet on the left, teal on the right and a smaller pink one at the bottom centre, blending into each other, medium-low brightness, no stars, no hard shapes, fading to fully transparent toward every edge in an oval so the floor has no visible border. Paint it in its middle hues: the game drifts it a few percent over about 40 seconds and shifts its hue between purple, teal and pink over about 24 seconds (Reduce Motion stops both). It must stay darker than any card. Final art is described in `docs/art/game-screen-art-book.md` (7.1). | 2048x1024 | PNG, transparent edges | Under the glass of the Holo Floor in the middle of the screen, both layouts (stretched to the floor, about 1400 x 520 in landscape) | Overwrite `Art/Placeholders/floor-nebula.png` |
 
 ## Comm Pods (spec #287, ticket #292)
 
@@ -53,13 +57,13 @@ Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc 
 
 The pill, list icon, newest entry, unread badge and full log use shared UI shapes and text, with no image assets.
 
-## Payment panel (spec #287, ticket #300)
+## Payment Ledger (spec #287, ticket #300; Payment Ledger since #357)
 
 The panel itself, its rows and the cards in it use the shared panel surface and the card faces and need no image. Each player badge reuses the seat-coloured letter avatar.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the payment panel to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
+| `payment-spark.png` | A soft glowing dot. Tinted in the accent colour, it is left along the path of the payment cards flying to their receiver (the trail) and thrown out where they land (the burst). Reduce Motion leaves both out. | 64x64 | PNG, transparent background, white soft-edged dot | Behind the cards flying from the Payment Ledger to the receiver's Vault or Planet Groups | Overwrite `Art/Placeholders/payment-spark.png` |
 
 System Invasion draws its moving Complete System with the code-drawn ring, disc and star, and the payment spark sprite for its optional trail. It adds no image assets.
 

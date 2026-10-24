@@ -4,135 +4,12 @@ using StarCartel.GameCore;
 
 namespace StarCartel.Interaction
 {
-    /// <summary>The demands a payment panel plays back.</summary>
-    public enum PaymentKind
-    {
-        /// <summary>A payment whose demand the screen did not see the start of.</summary>
-        Unknown,
-        TaxLevy,
-        Bounty,
-        GalacticGala,
-    }
-
     /// <summary>
-    /// What one payer handed over, as the payment panel's row shows it: what they owed, the cards in the order given with the
-    /// running total, and the notes. Built only from a <see cref="PaymentMade"/> event, so it shows exactly the cards that
-    /// became public by being paid and reveals nothing hidden.
-    /// </summary>
-    public sealed class PaymentRow
-    {
-        public PlayerId Payer { get; }
-
-        /// <summary>The event of this payment, which the screen plays when the row fills.</summary>
-        public PaymentMade Event { get; }
-
-        /// <summary>What the payer owed; null when that is not known (a payment whose demand the screen never saw), so no figure is shown.</summary>
-        public int? Owed { get; }
-
-        /// <summary>The cards given, money and Planets, in the order given.</summary>
-        public IReadOnlyList<Card> Given { get; }
-
-        /// <summary>The total after each card of <see cref="Given"/>: Planets count for their Cash Value.</summary>
-        public IReadOnlyList<int> RunningTotals { get; }
-
-        /// <summary>Everything given, in Crystals.</summary>
-        public int Total => RunningTotals.Count == 0 ? 0 : RunningTotals[RunningTotals.Count - 1];
-
-        /// <summary>
-        /// How much more than owed was given. No change is given, so the receiver keeps it. 0 when the payer gave exactly
-        /// or less than owed (everything they could pay with, when less).
-        /// </summary>
-        public int Overpaid => Owed != null && Total > Owed.Value ? Total - Owed.Value : 0;
-
-        /// <summary>The Planets among <see cref="Given"/>, in the order given.</summary>
-        public IReadOnlyList<Card> Planets { get; }
-
-        public bool PaidWithPlanets => Planets.Count > 0;
-
-        /// <summary>Whether the payer gave nothing, because they had nothing to pay with.</summary>
-        public bool GaveNothing => Given.Count == 0;
-
-        /// <summary>Whether they gave nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.</summary>
-        public bool HeldOnlyRoguePlanets { get; }
-
-        internal PaymentRow(PaymentMade payment, int? owed)
-        {
-            Payer = payment.Payer;
-            Event = payment;
-            Owed = owed;
-            Given = payment.Cards.ToArray();
-            var total = 0;
-            RunningTotals = Given.Select(c => total += c.Definition.CashValue).ToArray();
-            Planets = Given.Where(c => c.Definition.IsPlanet).ToArray();
-            HeldOnlyRoguePlanets = payment.HeldOnlyRoguePlanets;
-        }
-    }
-
-    /// <summary>
-    /// One demand being paid, as the payment panel plays it: the card played, what it charged, and a row per payer who paid
-    /// (a payer who raised shields has none). The payers of one demand can pay in different batches of events; the scene
-    /// of each batch states every row paid so far, and which of them that batch adds.
-    /// </summary>
-    public sealed class PaymentScene
-    {
-        /// <summary>
-        /// Names the demand, the same in the scene of every batch that pays it, so one panel serves them all; 0 for a
-        /// payment whose demand the screen did not see the start of, which has a panel of its own.
-        /// </summary>
-        public int DemandId { get; }
-
-        /// <summary>The first of <see cref="Rows"/> paid in this batch of events; the rows before it were paid, and played, in earlier ones.</summary>
-        public int FirstNewRow { get; }
-
-        /// <summary>
-        /// Whether a payer of the demand is still to be asked or to pay after this batch, so its panel stays open (the
-        /// screen may fade it down while a decision is up) instead of sending the cards on to the receiver.
-        /// </summary>
-        public bool Continues { get; }
-
-        public PaymentKind Kind { get; }
-
-        /// <summary>The player who played the demand and receives what is paid.</summary>
-        public PlayerId Creditor { get; }
-
-        /// <summary>The Tax Levy, Bounty or Galactic Gala played, shown large; null when the screen did not see it played.</summary>
-        public Card PlayedCard { get; }
-
-        /// <summary>The Double Taxes played with a Tax Levy, in the order played.</summary>
-        public IReadOnlyList<Card> DoubleTaxes { get; }
-
-        /// <summary>The Planet Group's Star System a Tax Levy charged, marked with its Tax; null for Bounty and Galactic Gala.</summary>
-        public StarSystemId? ChargedSystem { get; }
-
-        /// <summary>What each payer was charged, doubled for each Double Tax; 0 when unknown.</summary>
-        public int Amount { get; }
-
-        /// <summary>The Tax of the charged Planet Group before any Double Tax, which its node is marked with; 0 for Bounty and Galactic Gala.</summary>
-        public int ChargedTax => ChargedSystem == null ? 0 : Amount >> DoubleTaxes.Count;
-
-        /// <summary>One row per payer, in the order they paid.</summary>
-        public IReadOnlyList<PaymentRow> Rows { get; }
-
-        internal PaymentScene(PaymentBreakdown.Demand demand, PlayerId creditor, IReadOnlyList<PaymentRow> rows, int firstNewRow, bool continues)
-        {
-            DemandId = demand?.Id ?? 0;
-            FirstNewRow = firstNewRow;
-            Continues = continues;
-            Kind = demand?.Kind ?? PaymentKind.Unknown;
-            Creditor = creditor;
-            PlayedCard = demand?.Card;
-            DoubleTaxes = demand?.DoubleTaxes ?? new Card[0];
-            ChargedSystem = demand?.System;
-            Amount = demand?.Amount ?? 0;
-            Rows = rows;
-        }
-    }
-
-    /// <summary>
-    /// States, from the payment events, what the payment panel plays: per demand (Tax Levy with or without Double Tax,
-    /// Bounty, Galactic Gala) one <see cref="PaymentScene"/> with a <see cref="PaymentRow"/> per payer. A payment can be
-    /// made in a later batch of events than the demand that asked for it, so <see cref="Record"/> is fed every event as it
-    /// happens and remembers what each payment answered; <see cref="ScenesOf"/> then states the scenes of the events being played.
+    /// States, from the payment events and the decisions the game waits for, the Payment Ledger of each demand (Tax Levy
+    /// with or without Double Tax, Bounty, Galactic Gala). A payment can be made in a later batch of events than the demand
+    /// that asked for it, so <see cref="Record"/> is fed every event as it happens and remembers what each payment
+    /// answered; <see cref="LedgersOf"/> then states the ledgers of the events being played, and <see cref="Open"/> the
+    /// ledger still open once they have played.
     /// </summary>
     public sealed class PaymentBreakdown
     {
@@ -140,10 +17,17 @@ namespace StarCartel.Interaction
         {
             public int Id;
             public PlayerId Creditor;
-            public readonly List<PaymentRow> Rows = new List<PaymentRow>();
 
-            /// <summary>Whether a payer is still to be asked or to pay, as of the last <see cref="Record"/>.</summary>
-            public bool Open;
+            /// <summary>The payers who answered, in order: their payment, or null when they raised shields, and what they owed.</summary>
+            public readonly List<(PlayerId Payer, PaymentMade Payment, int? Owed)> Answered = new List<(PlayerId, PaymentMade, int?)>();
+
+            /// <summary>The payer being asked, as of the last <see cref="Record"/>; null when none is.</summary>
+            public PlayerId? Paying;
+
+            /// <summary>The payers still to be asked after <see cref="Paying"/>, in order, as of the last <see cref="Record"/>.</summary>
+            public IReadOnlyList<PlayerId> Waiting = new PlayerId[0];
+
+            public bool Open => Paying != null || Waiting.Count > 0;
             public PaymentKind Kind;
             public Card Card;
             public IReadOnlyList<Card> DoubleTaxes;
@@ -163,6 +47,8 @@ namespace StarCartel.Interaction
             }
         }
 
+        private static readonly TargetedAction[] NoActions = new TargetedAction[0];
+
         private readonly Dictionary<PaymentMade, Answer> _answers = new Dictionary<PaymentMade, Answer>();
         private readonly Dictionary<PlayerId, int> _owed = new Dictionary<PlayerId, int>();
         private Demand _current;
@@ -171,20 +57,21 @@ namespace StarCartel.Interaction
         /// <summary>The demand a payer is still to be asked or to pay for, as of the last <see cref="Record"/>; null when there is none.</summary>
         public int? OpenDemand => _current != null && _current.Open ? _current.Id : (int?)null;
 
-        /// <summary>The scenes of <paramref name="events"/> on their own, when nothing came before them.</summary>
-        public static IReadOnlyList<PaymentScene> Of(IReadOnlyList<GameEvent> events)
+        /// <summary>The ledgers of <paramref name="events"/> on their own, when nothing came before them.</summary>
+        public static IReadOnlyList<PaymentLedger> Of(IReadOnlyList<GameEvent> events)
         {
             var breakdown = new PaymentBreakdown();
             breakdown.Record(events);
-            return breakdown.ScenesOf(events);
+            return breakdown.LedgersOf(events);
         }
 
         /// <summary>
-        /// Takes note of events as they happen, in order: which demand each payment answers and what the payer owed.
-        /// <paramref name="pending"/> is the decision the game waits for after them, which says whether the last demand
-        /// has a payer still to be asked or to pay.
+        /// Takes note of events as they happen, in order: which demand each payment answers, what the payer owed and who
+        /// raised shields. <paramref name="pending"/> is the decision the game waits for after them and
+        /// <paramref name="actionsToResolve"/> the actions still to be put to their targets, which say who of the last
+        /// demand is being asked and who is still waiting.
         /// </summary>
-        public void Record(IEnumerable<GameEvent> events, PendingDecision pending = null)
+        public void Record(IEnumerable<GameEvent> events, PendingDecision pending = null, IReadOnlyList<TargetedAction> actionsToResolve = null)
         {
             foreach (var gameEvent in events)
             {
@@ -209,33 +96,59 @@ namespace StarCartel.Interaction
                         var known = _owed.TryGetValue(payment.Payer, out var owed) ? owed : (int?)null;
                         _answers[payment] = new Answer(_current, known);
                         _owed.Remove(payment.Payer);
-                        _current?.Rows.Add(new PaymentRow(payment, known ?? _current.Amount));
+                        _current?.Answered.Add((payment.Payer, payment, known ?? _current.Amount));
+                        break;
+                    case ActionCancelled cancelled when _current != null && Answers(_current, cancelled.Action):
+                        _current.Answered.Add((cancelled.Action.Target, null, _current.Amount));
                         break;
                 }
             }
-            if (_current != null) _current.Open = Awaits(_current, pending);
+            if (_current == null) return;
+            var asked = Asked(_current, pending);
+            _current.Paying = asked;
+            _current.Waiting = (actionsToResolve ?? NoActions).Where(a => Answers(_current, a)).Select(a => a.Target)
+                .Where(p => p != asked && _current.Answered.All(done => done.Payer != p)).ToArray();
         }
 
-        /// <summary>Whether <paramref name="pending"/> asks a payer of <paramref name="demand"/> to pay or to raise shields against it.</summary>
-        private static bool Awaits(Demand demand, PendingDecision pending)
+        /// <summary>Whether <paramref name="action"/> is one of the demands of <paramref name="demand"/>, put to one of its payers.</summary>
+        private static bool Answers(Demand demand, TargetedAction action) =>
+            action.Player == demand.Creditor && action.Amount > 0
+            && (demand.Card == null || action.Card.InstanceId == demand.Card.InstanceId);
+
+        /// <summary>The payer of <paramref name="demand"/> that <paramref name="pending"/> asks to pay or to raise shields; null when it asks none.</summary>
+        private static PlayerId? Asked(Demand demand, PendingDecision pending)
         {
             switch (pending)
             {
-                case PaymentDecision payment:
-                    return payment.Creditor == demand.Creditor;
-                case ShieldDecision shields:
-                    return shields.Action.Player == demand.Creditor
-                        && (demand.Card == null || shields.Action.Card.InstanceId == demand.Card.InstanceId);
+                case PaymentDecision payment when payment.Creditor == demand.Creditor:
+                    return payment.Player;
+                case ShieldDecision shields when Answers(demand, shields.Action):
+                    return shields.Action.Target;
                 default:
-                    return false;
+                    return null;
             }
         }
 
         /// <summary>
-        /// Takes note that <paramref name="payer"/> owes <paramref name="amount"/> for a demand the screen never saw played,
-        /// such as a game started at a payment. Its payment then states what was owed, with no card played.
+        /// Takes note of the demand <paramref name="pending"/> is part of, for a game started at it (a scenario): the
+        /// screen never saw it played, so its card is not known, but who is charged how much is.
         /// </summary>
-        public void Expect(PlayerId payer, int amount) => _owed[payer] = amount;
+        public void Resume(PendingDecision pending, IReadOnlyList<TargetedAction> actionsToResolve)
+        {
+            switch (pending)
+            {
+                case PaymentDecision payment:
+                    Begin(new Demand { Creditor = payment.Creditor, Amount = payment.Amount });
+                    _owed[payment.Player] = payment.Amount;
+                    break;
+                case ShieldDecision shields when shields.Action.Amount > 0:
+                    Begin(new Demand { Creditor = shields.Action.Player, Amount = shields.Action.Amount });
+                    break;
+                default:
+                    return;
+            }
+            Record(new GameEvent[0], pending, actionsToResolve);
+        }
 
         private void Begin(Demand demand)
         {
@@ -245,20 +158,20 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The scenes of the payments among <paramref name="events"/>, in order: payments of one demand are one scene,
-        /// whatever happens between them, and carry the rows paid in earlier batches too. Events not <see cref="Record"/>ed
-        /// state what they can alone.
+        /// The ledgers of the payments among <paramref name="events"/>, in order: payments of one demand are one ledger,
+        /// whatever happens between them, stating every payer as they stand now and which rows these events pay. Events
+        /// not <see cref="Record"/>ed state what they can alone.
         /// </summary>
-        public IReadOnlyList<PaymentScene> ScenesOf(IReadOnlyList<GameEvent> events)
+        public IReadOnlyList<PaymentLedger> LedgersOf(IReadOnlyList<GameEvent> events)
         {
-            var scenes = new List<PaymentScene>();
+            var ledgers = new List<PaymentLedger>();
             Demand demand = null;
             PlayerId? creditor = null;
-            var paid = new List<PaymentRow>();
+            var paid = new List<PaymentMade>();
 
             void Flush()
             {
-                if (paid.Count > 0) scenes.Add(Scene(demand, creditor.Value, paid));
+                if (paid.Count > 0) ledgers.Add(LedgerOf(demand, creditor.Value, paid));
                 paid.Clear();
             }
 
@@ -268,54 +181,46 @@ namespace StarCartel.Interaction
                 if (paid.Count > 0 && (answer.Demand != demand || payment.Creditor != creditor)) Flush();
                 demand = answer.Demand;
                 creditor = payment.Creditor;
-                var row = demand?.Rows.FirstOrDefault(r => r.Event == payment)
-                    ?? new PaymentRow(payment, answer.Owed ?? (demand != null ? demand.Amount : (int?)null));
-                paid.Add(row);
+                paid.Add(payment);
             }
             Flush();
-            return scenes;
+            return ledgers;
         }
-
-        private static PaymentScene Scene(Demand demand, PlayerId creditor, IReadOnlyList<PaymentRow> paid)
-        {
-            if (demand == null) return new PaymentScene(null, creditor, paid.ToArray(), 0, false);
-            var first = demand.Rows.IndexOf(paid[0]);
-            var last = demand.Rows.IndexOf(paid[paid.Count - 1]);
-            return new PaymentScene(demand, creditor, demand.Rows.Take(last + 1).ToArray(), first, demand.Open || last < demand.Rows.Count - 1);
-        }
-    }
-
-    /// <summary>
-    /// How long the payment panel holds and what Reduce Motion leaves out of it. The speed-up key shortens playback as a whole
-    /// and needs no rule here.
-    /// </summary>
-    public static class PaymentPanelTiming
-    {
-        /// <summary>Seconds the panel holds for one payer at Normal AI speed: long enough to read the cards given.</summary>
-        public const float BaseHold = 1.4f;
-
-        /// <summary>Seconds more it holds for each payer after the first.</summary>
-        public const float HoldPerExtraRow = 0.5f;
-
-        /// <summary>The AI step delay at Normal AI speed, which the hold is scaled against; <see cref="Settings"/> is its one source.</summary>
-        private static readonly float NormalAIStepDelay = Settings.StepDelayOf(AISpeed.Normal);
-
-        /// <summary>The least share of the hold left however quick the AI speed.</summary>
-        private const float LeastScale = 0.25f;
 
         /// <summary>
-        /// Seconds the panel holds once every row is filled. When an AI Player plays the demand or pays it, the hold follows
-        /// the AI speed (<paramref name="aiStepDelay"/> against Normal's): shorter when Fast, longer when Slow. A payment
-        /// between Human Players is held the same at every AI speed.
+        /// The ledger still open once the recorded events have played, with <paramref name="chosen"/> in the row of
+        /// <paramref name="viewer"/> while they are the one paying; null when no payer is awaited.
         /// </summary>
-        public static float HoldSeconds(PaymentScene scene, FeedbackContext context, float aiStepDelay)
+        public PaymentLedger Open(PlayerId viewer, IReadOnlyList<Card> chosen)
         {
-            var hold = BaseHold + HoldPerExtraRow * System.Math.Max(0, scene.Rows.Count - 1);
-            var involvesAI = context.IsAI(scene.Creditor) || scene.Rows.Any(r => context.IsAI(r.Payer));
-            return involvesAI ? hold * System.Math.Max(LeastScale, aiStepDelay / NormalAIStepDelay) : hold;
+            if (_current == null || !_current.Open) return null;
+            var rows = Rows(_current, viewer, chosen);
+            return new PaymentLedger(_current, _current.Creditor, rows, rows.Count, true);
         }
 
-        /// <summary>Whether the panel's trails and bursts play: Reduce Motion leaves them out, and every card still moves.</summary>
-        public static bool ShowsTrailsAndBursts(FeedbackContext context) => !context.ReduceMotion;
+        private PaymentLedger LedgerOf(Demand demand, PlayerId creditor, IReadOnlyList<PaymentMade> paid)
+        {
+            if (demand == null)
+            {
+                var alone = paid.Select(p => new LedgerRow(p, _answers.TryGetValue(p, out var a) ? a.Owed : null)).ToArray();
+                return new PaymentLedger(null, creditor, alone, 0, false);
+            }
+            var rows = Rows(demand, null, null);
+            var first = rows.ToList().FindIndex(r => r.Event != null && paid.Contains(r.Event));
+            return new PaymentLedger(demand, creditor, rows, first < 0 ? rows.Count : first, demand.Open);
+        }
+
+        private IReadOnlyList<LedgerRow> Rows(Demand demand, PlayerId? viewer, IReadOnlyList<Card> chosen)
+        {
+            var rows = demand.Answered.Select(a => new LedgerRow(a.Payer, a.Payment == null ? PayerState.Shielded : PayerState.Paid,
+                a.Owed, a.Payment)).ToList();
+            if (demand.Paying is PlayerId paying)
+            {
+                var owed = _owed.TryGetValue(paying, out var known) ? known : demand.Amount;
+                rows.Add(new LedgerRow(paying, PayerState.Paying, owed, chosen: paying == viewer ? chosen : null));
+            }
+            rows.AddRange(demand.Waiting.Select(p => new LedgerRow(p, PayerState.Waiting, demand.Amount)));
+            return rows;
+        }
     }
 }

@@ -94,7 +94,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_OpensWithNothingChosen_AndTheVaultAndTableSelectable()
+        public void TheLedger_OpensWithNothingChosen_AndTheVaultAndTableSelectable()
         {
             var session = SessionWhereP1MustPayABounty();
 
@@ -288,7 +288,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_StatesThePaymentOfTheBountyItAnswered_WithTheCardsGivenAndTheOverpayment()
+        public void TheLedger_StatesThePaymentOfTheBountyItAnswered_WithTheCardsGivenAndTheOverpayment()
         {
             var session = HotSeatSession.Start(GameWhereP1HasAVaultAndATable(new[] { Bounty }, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
@@ -303,7 +303,7 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
             Assert.AreEqual(PaymentKind.Bounty, scene.Kind);
             Assert.AreEqual(P0, scene.Creditor);
             Assert.AreEqual(Bounty, scene.PlayedCard.Definition, "The Bounty was played in an earlier batch of events.");
@@ -317,7 +317,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_KnowsWhatWasOwed_EvenWhenTheSessionStartedAtThePayment()
+        public void TheLedger_KnowsWhatWasOwed_EvenWhenTheSessionStartedAtThePayment()
         {
             var session = SessionWhereP1MustPayABounty();
             session.ClickCard(InVault(session, Money3));
@@ -325,7 +325,7 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
             Assert.AreEqual(PaymentKind.Unknown, scene.Kind, "The Bounty was played before the session began.");
             Assert.IsNull(scene.PlayedCard);
             Assert.AreEqual(CoreInfo.BountyAmount, scene.Rows.Single().Owed);
@@ -333,15 +333,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_HasNoScene_WhenNothingIsPaid()
+        public void TheLedger_HasNoScene_WhenNothingIsPaid()
         {
             var session = SessionWhereP1MustPayABounty();
 
-            Assert.IsEmpty(session.Screen.Payments);
+            Assert.IsEmpty(session.Screen.LedgersToPlay);
         }
 
         [Test]
-        public void ThePaymentPanel_StaysOpenForTheDemand_WhileTheNextPayerIsStillToBeAsked()
+        public void TheLedger_StaysOpenForTheDemand_WhileTheNextPayerIsStillToBeAsked()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new[] { Money2 });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -359,15 +359,16 @@ namespace StarCartel.Tests
             session.Confirm();
             session.ConfirmHandoff();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
 
-            Assert.AreEqual(P1, scene.Rows.Single().Payer);
-            Assert.IsTrue(scene.Continues, "P2 is still to be asked about shields.");
-            Assert.AreEqual(scene.DemandId, session.Screen.OpenPaymentDemand);
+            CollectionAssert.AreEqual(new[] { P1, P2 }, scene.Rows.Select(r => r.Payer));
+            CollectionAssert.AreEqual(new[] { PayerState.Paid, PayerState.Paying }, scene.Rows.Select(r => r.State));
+            Assert.IsTrue(scene.IsOpen, "P2 is still to be asked about shields.");
+            Assert.AreEqual(scene.DemandId, session.Screen.Ledger.DemandId);
         }
 
         [Test]
-        public void ThePaymentPanel_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
+        public void TheLedger_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new CardDefinition[0]);
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -387,7 +388,7 @@ namespace StarCartel.Tests
             session.AcceptAction();
             session.ConfirmHandoff();
 
-            var scene = session.Screen.Payments.Single();
+            var scene = session.Screen.LedgersToPlay.Single();
 
             Assert.AreEqual(PaymentKind.GalacticGala, scene.Kind);
             CollectionAssert.AreEqual(new[] { P1, P2 }, scene.Rows.Select(r => r.Payer));

@@ -7,11 +7,11 @@ namespace StarCartel.Interaction
     /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
-        /// <summary>What a payment panel row says its payer owed, such as "owes 5"; null when that is not known.</summary>
-        public static string PaymentOwes(PaymentRow row) => row.Owed == null ? null : $"owes {Crystals.Format(row.Owed.Value)}";
+        /// <summary>What a Payment Ledger row says its payer owed, such as "owes 5"; null when that is not known.</summary>
+        public static string PaymentOwes(LedgerRow row) => row.Owed == null ? null : $"owes {Crystals.Format(row.Owed.Value)}";
 
-        /// <summary>The notes under a payment panel row, one per line: nothing to pay with, overpaid (no change is given), paid with Planets.</summary>
-        public static string PaymentNotes(PaymentRow row)
+        /// <summary>The notes under a paid Payment Ledger row, one per line: nothing to pay with, overpaid (no change is given), paid with Planets.</summary>
+        public static string PaymentNotes(LedgerRow row)
         {
             var lines = new List<string>();
             if (row.GaveNothing)
@@ -21,16 +21,24 @@ namespace StarCartel.Interaction
             return string.Join("\n", lines);
         }
 
-        /// <summary>The small tag a payment panel fades down to while a decision is up, such as "TAX LEVY  1 paid".</summary>
-        public static string PaymentTag(PaymentScene scene)
+        /// <summary>Where a Payment Ledger row's payer stands, such as "waiting…" or "raised shields".</summary>
+        public static string LedgerState(PayerState state)
         {
-            var name = scene.Kind == PaymentKind.TaxLevy ? "TAX LEVY" : scene.Kind == PaymentKind.Bounty ? "BOUNTY"
-                : scene.Kind == PaymentKind.GalacticGala ? "GALACTIC GALA" : "PAYMENT";
-            return $"{name}  {scene.Rows.Count} paid";
+            switch (state)
+            {
+                case PayerState.Waiting: return "waiting…";
+                case PayerState.Paying: return "paying…";
+                case PayerState.Shielded: return "raised shields";
+                default: return "paid";
+            }
         }
 
-        /// <summary>The header of a payment panel, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
-        public static string PaymentTitle(PaymentScene scene)
+        /// <summary>The viewer's progress while they pay, such as "Paid 3 / 5": what the chosen cards are worth against what is owed.</summary>
+        public static string LedgerPaid(LedgerRow row) =>
+            $"Paid {Crystals.Format(row.ChosenTotal)} / {Crystals.Format(row.Owed ?? 0)}";
+
+        /// <summary>The header of a Payment Ledger, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
+        public static string PaymentTitle(PaymentLedger scene)
         {
             switch (scene.Kind)
             {

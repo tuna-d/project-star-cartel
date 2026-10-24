@@ -17,11 +17,11 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// The payment panel on the real game screen: a payer chooses 3 Cr and a Draco Planet for a 5 Cr Bounty, and the panel
-    /// plays back what they handed over (with the viewer receiving and with the viewer paying) before the cards reach the
-    /// receiver's Vault and Planet Groups.
+    /// The Payment Ledger on the real game screen: an opponent's Tax Levy opens it, the payers pay in their own row by drag
+    /// and by tap, "Paid x / y" is readable, and it stays open until the last payer has paid, then sends the cards on to the
+    /// receiver and closes. Also what a payer's row shows once their cards have landed.
     /// </summary>
-    public class PaymentPanelScreenTests : PlayModeInputFixture
+    public class PaymentLedgerScreenTests : PlayModeInputFixture
     {
         private static readonly PlayerId Creditor = new PlayerId(0);
         private static readonly PlayerId Payer = new PlayerId(1);
@@ -39,34 +39,89 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
         }
 
-        /// <summary>What the panel showed while it held, and what the screen did around it.</summary>
+        /// <summary>What the ledger showed once the payer's row had filled, and what the screen did around it.</summary>
         private sealed class Watched
         {
-            public PaymentPanelView Panel;
-            public PaymentScene Scene;
+            public LedgerView Panel;
+            public PaymentLedger Scene;
             public int[] Landed;
             public string Total;
             public string Note;
             public string Title;
-            public bool HadPlayedCard;
             public bool VaultOpenBefore;
             public bool SawVaultOpen;
             public bool SawSpark;
-            public int ChargedMarks;
         }
 
         [UnityTest]
-        public IEnumerator WhenTheViewerReceives_ThePanelShowsExactlyTheCardsGiven_AndTheMoneyArrivesInTheOpenedVault()
+        public IEnumerator AnOpponentsTaxLevy_OpensTheLedger_PayersPayByDragAndByTap_AndItClosesAfterTheLast()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            Assert.AreEqual(Creditor, renderer.Viewer);
+
+            // Player 1 charges every opponent Draco's Tax.
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return ClickButton("DRACO");
+            yield return ClickButtonIfShown("CONFIRM");
+            yield return WaitForPlayback(playback);
+
+            Assert.AreEqual(Payer, renderer.Viewer, "Player 2 is asked first.");
+            var ledger = renderer.Ledger;
+            Assert.IsNotNull(ledger, "The opponent's Tax Levy opened the Payment Ledger.");
+            Assert.AreEqual(PaymentKind.TaxLevy, ledger.Ledger.Kind);
+            Assert.IsNotNull(ledger.Root.Find("Played card"), "The Tax Levy is shown large.");
+            StringAssert.Contains("TAX LEVY", Text(ledger.Root, "Title").text);
+            Assert.AreEqual(2, ledger.RowCount, "A row per payer.");
+            Assert.IsNotNull(ledger.ViewerRow, "The payer's own row is where they pay.");
+            StringAssert.Contains("waiting", ledger.StateText(1), "Player 3 waits.");
+            var paid = Text(ledger.ViewerRow, "Paid");
+            Assert.AreEqual($"Paid {Crystals.Format(0)} / {Crystals.Format(3)}", paid.text);
+            Assert.IsNull(OnScreenText.WhyUnreadable(paid, (RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform),
+                "\"Paid x / y\" is readable.");
+
+            // By drag: the 5 Cr dropped on the row.
+            yield return Drag(Asset("money.5"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            Assert.AreEqual($"Paid {Crystals.Format(5)} / {Crystals.Format(3)}", Text(renderer.Ledger.ViewerRow, "Paid").text);
+            yield return ClickButton("PAY");
+            yield return WaitForPlayback(playback);
+
+            Assert.AreEqual(new PlayerId(2), renderer.Viewer, "Player 3 is asked next.");
+            ledger = renderer.Ledger;
+            Assert.IsNotNull(ledger, "The ledger stays open while a payer is still to pay.");
+            Assert.AreEqual(1, ledger.LandedCards(0).Count, "Player 2's row holds the card they gave.");
+            StringAssert.Contains("Overpaid", ledger.NoteText(0));
+            Assert.IsNotNull(ledger.ViewerRow);
+
+            // By tap: the 4 Cr in the Vault, then Pay.
+            yield return ShelfSettled();
+            yield return Click(ClickablePoint(Asset("money.4")));
+            Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The tapped card lies in the row.");
+            Assert.IsNotNull(Asset("money.4").Find("Chosen check"), "The tapped card shows a check.");
+            yield return ClickButton("PAY");
+            for (var waited = 0f; (playback.IsPlaying || renderer.Ledger != null) && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+
+            Assert.IsNull(renderer.Ledger, "The ledger closed after the last payer.");
+            Assert.AreEqual(Creditor, renderer.Viewer);
+            Assert.AreEqual(9, renderer.DrawnVaultTotal(Creditor), "Both payments reached the receiver's Vault.");
+        }
+
+        [UnityTest]
+        public IEnumerator WhenTheViewerReceives_TheLedgerShowsExactlyTheCardsGiven_AndTheMoneyArrivesInTheOpenedVault()
         {
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromFloor();
+            var planet = IdOf(Asset("planet.draco"));
             var chosen = new[] { money, planet };
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
 
-            Assert.IsNotNull(watched.Panel, "The payment panel opened.");
+            Assert.IsNotNull(watched.Panel, "The Payment Ledger played the payment.");
             Assert.AreEqual(PaymentKind.Unknown, watched.Scene.Kind, "The scenario began at the payment, so the card played is not known.");
             Assert.AreEqual(Payer, watched.Scene.Rows.Single().Payer);
             Assert.AreEqual(Creditor, watched.Scene.Creditor);
@@ -82,7 +137,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.AreEqual(Creditor, renderer.Viewer);
             Assert.IsFalse(renderer.IsVaultOpen, "The Vault bubble closed again.");
-            Assert.IsNull(Object.FindFirstObjectByType<EventPlayer>().PaymentPanel);
+            Assert.IsNull(Object.FindFirstObjectByType<EventPlayer>().Ledger, "The ledger closed after its only payer.");
             renderer.VaultOf(Creditor).GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(Creditor).GetComponentsInChildren<CardView>().Any(c => IdOf((RectTransform)c.transform) == money),
                 "The money card is in the receiver's Vault.");
@@ -90,11 +145,11 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenTheViewerPays_ThePanelShowsTheSameRow_AndTheCardsEndWithTheReceiver()
+        public IEnumerator WhenTheViewerPays_TheLedgerShowsTheSameRow_AndTheCardsEndWithTheReceiver()
         {
             yield return Open(SeatKind.AIPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromFloor();
+            var planet = IdOf(Asset("planet.draco"));
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
@@ -106,10 +161,10 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { money, planet }, watched.Landed);
             Assert.AreEqual(Crystals.Format(7), watched.Total);
             Assert.IsFalse(watched.SawVaultOpen, "The viewer's Vault only opens when the viewer receives.");
-            Assert.IsNotNull(renderer.CommPodOf(Creditor), "The receiver is an commPod.");
+            Assert.IsNotNull(renderer.CommPodOf(Creditor), "The receiver is a Comm Pod.");
             Assert.AreEqual(3, renderer.DrawnVaultTotal(Creditor), "The money reached the receiver's Vault.");
             Assert.AreNotEqual(renderer.TableOf(Creditor), renderer.GroupAreaOf(Creditor, StarSystemId.Draco),
-                "The Planet joined a Planet Group of the receiver's commPod.");
+                "The Planet joined a Planet Group of the receiver's Comm Pod.");
         }
 
         [UnityTest]
@@ -118,26 +173,20 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = true;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
-            var planet = ChoosePlanetFromFloor();
+            var planet = IdOf(Asset("planet.draco"));
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
 
-            CollectionAssert.AreEqual(new[] { money, planet }, watched.Landed, "Every card still flew into the panel.");
+            CollectionAssert.AreEqual(new[] { money, planet }, watched.Landed, "Every card still flew into the ledger.");
             Assert.IsTrue(watched.SawVaultOpen, "And on to the Vault.");
             Assert.IsFalse(watched.SawSpark, "No trails or bursts.");
         }
 
         [UnityTest]
-        public IEnumerator ATaxLevyPanel_ShowsTheLevyLarge_TheDoubleTax_AndMarksTheChargedPlanetGroup()
+        public IEnumerator ATaxLevyLedger_ShowsTheLevyLarge_TheDoubleTax_AndMarksTheChargedPlanetGroup()
         {
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            yield return null;
+            yield return OpenScenario(Scenarios.TaxesToLevy);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var viewer = renderer.Viewer;
             var deck = DeckFactory.CreateDeck();
@@ -151,32 +200,27 @@ namespace StarCartel.Tests
                 new PaymentMade(opponent, viewer, new Card[0]),
             }).Single();
 
-            var view = renderer.CreatePaymentPanel(scene, (RectTransform)renderer.OverlayArea.parent);
+            var view = renderer.LedgerFor(scene);
             view.MarkCharged();
             yield return null;
 
             Assert.IsNotNull(view.Root.Find("Played card"), "The played Tax Levy is shown large.");
-            StringAssert.Contains("TAX LEVY", view.Root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Title").text);
-            StringAssert.Contains("DOUBLE TAX x1", view.Root.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Title").text);
+            StringAssert.Contains("TAX LEVY", Text(view.Root, "Title").text);
+            StringAssert.Contains("DOUBLE TAX x1", Text(view.Root, "Title").text);
             var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
             var mark = column.Find("Charged");
             Assert.IsNotNull(mark, "The charged Planet Group's column is marked.");
             StringAssert.Contains("TAX", mark.GetComponentInChildren<TMP_Text>().text);
-            view.Destroy();
+            renderer.CloseLedger();
             yield return null;
             Assert.IsNull(column.Find("Charged"));
+            Assert.IsNull(renderer.Ledger);
         }
 
         [UnityTest]
-        public IEnumerator AGalacticGalaPanel_ShowsTheGalaLarge_ARowPerPayer_AndNoChargedMark_AndFillsEachRowWithWhatWasGiven()
+        public IEnumerator AGalacticGalaLedger_ShowsTheGalaLarge_ARowPerPayer_AndNoChargedMark_AndFillsEachRowWithWhatWasGiven()
         {
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            yield return null;
+            yield return OpenScenario(Scenarios.ActionsToPlay);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var viewer = renderer.Viewer;
             var deck = DeckFactory.CreateDeck();
@@ -192,7 +236,7 @@ namespace StarCartel.Tests
                 new PaymentMade(payer2, viewer, new Card[0]),
             }).Single();
 
-            var view = renderer.CreatePaymentPanel(scene, (RectTransform)renderer.OverlayArea.parent);
+            var view = renderer.LedgerFor(scene);
             view.MarkCharged();
             yield return null;
 
@@ -210,94 +254,83 @@ namespace StarCartel.Tests
             Assert.AreEqual(Crystals.Format(3), view.TotalText(0));
             StringAssert.Contains("Overpaid by " + Crystals.Format(1), view.NoteText(0));
             Assert.AreEqual("Nothing to pay with", view.NoteText(1));
-            view.Destroy();
+            renderer.CloseLedger();
         }
 
         [UnityTest]
-        public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOnePanel_ThatFadesToATagBetweenThem_AndClosesAfterTheLastPayer()
+        public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOneLedger_ThatStaysOpenBetweenThem_AndClosesAfterTheLastPayer()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            _mouse = InputSystem.AddDevice<Mouse>();
-            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
-            module.enabled = false;
-            module.enabled = true;
+            yield return LoadGame();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            yield return null;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            yield return DragPayment(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
-            yield return null;
-            var confirm = Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "CONFIRM");
+            yield return Drag(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
             // Dropping the Galactic Gala charges every opponent at once; a Confirm is only there when the drop asks for one.
-            if (confirm != null)
-            {
-                Set(_mouse.position, Centre((RectTransform)confirm.transform));
-                yield return null;
-                Press(_mouse.leftButton);
-                yield return null;
-                Release(_mouse.leftButton);
-            }
+            yield return ClickButtonIfShown("CONFIRM");
 
-            var panels = new List<PaymentPanelView>();
             var demands = new HashSet<int>();
-            var sawTagOfOneRow = false;
-            var priorRowFilledWhenGrown = false;
-            var grownHadPlayedCard = false;
-            var drawnWhileTag = 0;
-            var shownWhileTag = 0;
-            var sampledTag = false;
+            var sawSecondAwaitedWhileFirstPaid = false;
+            var everTwoRows = true;
+            var drawnWhileOpen = 0;
+            var shownWhileOpen = 0;
+            var sampled = false;
+            var sawLedger = false;
             for (var waited = 0f; waited < 90f; waited += Time.unscaledDeltaTime)
             {
-                var panel = playback.PaymentPanel;
-                if (panel != null)
+                var ledger = playback.Ledger;
+                if (ledger != null)
                 {
-                    if (!panels.Contains(panel))
+                    sawLedger = true;
+                    demands.Add(ledger.Ledger.DemandId);
+                    if (ledger.RowCount != 2) everTwoRows = false;
+                    var firstPaid = ledger.LandedCards(0).Count > 0;
+                    var secondAwaited = ledger.Ledger.Rows[1].State != PayerState.Paid;
+                    if (firstPaid && secondAwaited && !playback.IsPlaying)
                     {
-                        panels.Add(panel);
-                        demands.Add(panel.Scene.DemandId);
-                        if (panel.RowCount == 2)
+                        sawSecondAwaitedWhileFirstPaid = true;
+                        if (!sampled)
                         {
-                            priorRowFilledWhenGrown = panel.LandedCards(0).Count > 0;
-                            grownHadPlayedCard = panel.Root.Find("Played card") != null;
-                        }
-                    }
-                    if (panel.RowCount == 1 && panel.IsTag) sawTagOfOneRow = true;
-                    if (panel.RowCount == 1 && panel.IsTag && !playback.IsPlaying && !sampledTag)
-                    {
-                        sampledTag = true;
-                        foreach (var given in panel.Scene.Rows[0].Given)
-                        {
-                            var drawn = renderer.FindCard(given.InstanceId);
-                            if (drawn == null) continue;
-                            drawnWhileTag++;
-                            if (!drawn.TryGetComponent<CanvasGroup>(out var shown) || shown.alpha > 0f) shownWhileTag++;
+                            sampled = true;
+                            foreach (var given in ledger.Ledger.Rows[0].Given)
+                            {
+                                var drawn = renderer.FindCard(given.InstanceId);
+                                if (drawn == null) continue;
+                                drawnWhileOpen++;
+                                if (!drawn.TryGetComponent<CanvasGroup>(out var shown) || shown.alpha > 0f) shownWhileOpen++;
+                            }
                         }
                     }
                 }
-                else if (panels.Any(p => p.RowCount == 2) && !playback.IsPlaying) break;
+                else if (sawSecondAwaitedWhileFirstPaid && !playback.IsPlaying) break;
                 yield return null;
             }
 
-            Assert.AreEqual(1, demands.Count, "Both payers answer the one Galactic Gala.");
-            Assert.IsTrue(sawTagOfOneRow, "After the first payer the panel faded down to a tag while the next payer was asked.");
-            Assert.IsTrue(priorRowFilledWhenGrown, "The row of the first payer stays filled when the second joins.");
-            Assert.IsTrue(grownHadPlayedCard, "The Galactic Gala is shown large in the panel.");
-            Assert.Greater(drawnWhileTag, 0, "The cards the first payer gave are drawn at the receiver.");
-            Assert.AreEqual(0, shownWhileTag, "They stay hidden there while the panel is open, so nothing shows twice.");
-            Assert.AreEqual(2, panels.Max(p => p.RowCount));
-            Assert.IsNull(playback.PaymentPanel, "The panel closed after the last payer.");
+            Assert.IsTrue(sawLedger);
+            Assert.AreEqual(1, demands.Count, "Both payers answer the one Galactic Gala, in one ledger.");
+            Assert.IsTrue(everTwoRows, "Every payer has a row from the start, the second waiting.");
+            Assert.IsTrue(sawSecondAwaitedWhileFirstPaid, "After the first payer the ledger stayed open, full, while the next payer was asked.");
+            Assert.Greater(drawnWhileOpen, 0, "The cards the first payer gave are drawn at the receiver.");
+            Assert.AreEqual(0, shownWhileOpen, "They stay hidden there while the ledger is open, so nothing shows twice.");
+            Assert.IsNull(playback.Ledger, "The ledger closed after the last payer.");
             Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
         }
 
         private IEnumerator Open(params SeatKind[] seats)
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true, seats: seats);
+            yield return LoadGame();
+        }
+
+        private IEnumerator OpenScenario(string scenario)
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(scenario), openHands: true);
+            yield return LoadGame();
+        }
+
+        private IEnumerator LoadGame()
+        {
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
             yield return null;
@@ -305,37 +338,33 @@ namespace StarCartel.Tests
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return WaitForPlayback(Object.FindFirstObjectByType<EventPlayer>());
+        }
+
+        private static IEnumerator WaitForPlayback(EventPlayer playback)
+        {
+            yield return null;
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
+            Assert.IsFalse(playback.IsPlaying, "The playback ended.");
             yield return null;
         }
 
-        /// <summary>The Draco Planet lying face up on the payer's Holo Floor, where it can be dragged; returns its instance id.</summary>
-        private int ChoosePlanetFromFloor() => IdOf(Asset("planet.draco"));
-
-        /// <summary>Drags the 3 Cr and the Draco Planet onto the payment area, presses PAY and watches the playback to its end.</summary>
+        /// <summary>Drags the 3 Cr and the Draco Planet onto the viewer's ledger row, presses PAY and watches the playback to its end.</summary>
         private IEnumerator PayAndWatch(Watched watched)
         {
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             yield return null;
-            yield return DragPayment(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
-            yield return DragPayment(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
-            var pay = Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-                .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
-            Assert.IsTrue(pay.interactable, "The chosen cards cover the Bounty.");
-            Set(_mouse.position, Centre((RectTransform)pay.transform));
-            yield return null;
-            Press(_mouse.leftButton);
-            yield return null;
-            Release(_mouse.leftButton);
+            yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            yield return Drag(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            Assert.IsTrue(PayButton().interactable, "The chosen cards cover the Bounty.");
+            yield return ClickButton("PAY");
 
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             var sampled = false;
             for (var waited = 0f; waited < 40f; waited += Time.unscaledDeltaTime)
             {
-                var panel = playback.PaymentPanel;
-                if (panel != null && !sampled)
+                var panel = playback.Ledger;
+                if (panel != null && playback.IsPlaying && !sampled)
                 {
                     sampled = true;
                     watched.VaultOpenBefore = renderer.IsVaultOpen;
@@ -343,12 +372,11 @@ namespace StarCartel.Tests
                 if (panel != null && watched.Panel == null && panel.NoteText(0).Length > 0)
                 {
                     watched.Panel = panel;
-                    watched.Scene = panel.Scene;
+                    watched.Scene = panel.Ledger;
                     watched.Landed = panel.LandedCards(0).ToArray();
                     watched.Total = panel.TotalText(0);
                     watched.Note = panel.NoteText(0);
-                    watched.Title = panel.Root.GetComponentsInChildren<TMP_Text>().First(t => t.name == "Title").text;
-                    watched.HadPlayedCard = panel.Root.Find("Played card") != null;
+                    watched.Title = Text(panel.Root, "Title").text;
                 }
                 if (renderer.IsVaultOpen && watched.Panel != null) watched.SawVaultOpen = true;
                 if (Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Any(r => r.name == "Spark")) watched.SawSpark = true;
@@ -359,8 +387,40 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        private IEnumerator DragPayment(RectTransform card, Vector2 to)
+        private static TMP_Text Text(Transform root, string name) => root.GetComponentsInChildren<TMP_Text>().First(t => t.name == name);
+
+        private static HoloButton PayButton() => Button("PAY");
+
+        private static HoloButton Button(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        private IEnumerator ClickButton(string label)
         {
+            var button = Button(label);
+            Assert.IsNotNull(button, $"{label} is shown.");
+            Assert.IsTrue(button.interactable, $"{label} can be pressed.");
+            yield return Click(Centre((RectTransform)button.transform));
+        }
+
+        private IEnumerator ClickButtonIfShown(string label)
+        {
+            if (Button(label) != null) yield return ClickButton(label);
+        }
+
+        private IEnumerator Click(Vector2 at)
+        {
+            Set(_mouse.position, at);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator Drag(RectTransform card, Vector2 to)
+        {
+            yield return ShelfSettled();
             var from = ClickablePoint(card);
             Set(_mouse.position, from);
             yield return null;
@@ -376,12 +436,13 @@ namespace StarCartel.Tests
             yield return null;
         }
 
+        /// <summary>The draggable card of <paramref name="definition"/>: in the hand, the Vault or on the Holo Floor.</summary>
         private static RectTransform Asset(string definition)
         {
-            var overlay = Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea;
             var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
-            return (RectTransform)(cards.FirstOrDefault(c => c.transform.IsChildOf(overlay)) ?? cards.Single()).transform;
+            Assert.IsNotEmpty(cards, $"{definition} is on screen.");
+            return (RectTransform)cards.First().transform;
         }
 
         /// <summary>The instance id of a drawn card, which its name ends with after the '#'.</summary>

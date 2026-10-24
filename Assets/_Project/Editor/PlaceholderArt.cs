@@ -17,12 +17,13 @@ namespace StarCartel.EditorTools
         public const string Folder = "Assets/_Project/Art/Placeholders";
 
         /// <summary>The final-art sizes of the big images (docs/art-list.md); the placeholders are generated at them.</summary>
-        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 2048, RimHeight = 512, StarTile = 512;
+        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 2048, RimHeight = 512, FloorNebulaWidth = 2048, FloorNebulaHeight = 1024, StarTile = 512;
 
         public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
 
         public const string SpaceBackground = Folder + "/space-background.png";
         public const string Stars = Folder + "/stars.png";
+        public const string FloorNebula = Folder + "/floor-nebula.png";
         public const string PlanetRim = Folder + "/planet-rim.png";
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string CardBack = Folder + "/card-back.png";
@@ -60,6 +61,7 @@ namespace StarCartel.EditorTools
         private static void Generate(PlaceholderRun run)
         {
             EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
+            EnsureWide(run, FloorNebula, FloorNebulaWidth, FloorNebulaHeight, FloorNebulaBody, TextureWrapMode.Clamp);
             EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
             Ensure(run, CardBackEmblem, 256, EmblemBody);
@@ -240,6 +242,33 @@ namespace StarCartel.EditorTools
             var blend = Color.Lerp(dark, colour, lane);
             blend.a = 1f;
             return blend;
+        }
+
+        /// <summary>
+        /// The Holo Floor's nebula: a violet cloud on the left, a teal one on the right and a smaller pink one at the bottom
+        /// centre, soft and dim, the whole image fading to transparent toward every edge in an oval. Painted in middle hues
+        /// because the floor tints it and lays dark glass over it.
+        /// </summary>
+        private static Color FloorNebulaBody(float u, float v)
+        {
+            var violet = FloorCloud(u, v, 0.27f, 0.55f, 0.2f, 0.17f, 3f);
+            var teal = FloorCloud(u, v, 0.73f, 0.5f, 0.2f, 0.17f, 8f);
+            var pink = FloorCloud(u, v, 0.5f, 0.3f, 0.15f, 0.12f, 14f);
+            var total = violet + teal + pink;
+            var colour = (violet * new Color(0.55f, 0.48f, 1f) + teal * new Color(0.18f, 0.9f, 0.77f) + pink * new Color(0.89f, 0.34f, 0.78f)) / Mathf.Max(total, 0.001f);
+            var ex = (u - 0.5f) * 2f;
+            var ey = (v - 0.5f) * 2f;
+            var fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 0.98f, Mathf.Sqrt(ex * ex + ey * ey)));
+            colour.a = Mathf.Clamp01(total) * fade * 0.8f;
+            return colour;
+        }
+
+        private static float FloorCloud(float u, float v, float cx, float cy, float rx, float ry, float seed)
+        {
+            var dx = (u - cx) / rx;
+            var dy = (v - cy) / ry;
+            var falloff = Mathf.Exp(-(dx * dx + dy * dy));
+            return falloff * (0.75f + 0.5f * Fbm(u * 6f, v * 3f, 4, seed));
         }
 
         private static Color Cloud(float x, float v, float cx, float cy, float radius, Color tint, float noise, float strength)

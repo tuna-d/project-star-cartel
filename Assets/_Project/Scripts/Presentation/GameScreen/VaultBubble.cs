@@ -7,24 +7,30 @@ namespace StarCartel.Presentation
     /// <summary>The viewer's crystal, with a persistent open state and a scrollable drawer inside the safe area.</summary>
     public sealed class VaultBubble : MonoBehaviour
     {
+        /// <summary>The name of the crystal button, which the screen looks it up by to flare it.</summary>
+        public const string CrystalName = "Vault crystal";
+
         private RectTransform _drawer;
         private CanvasGroup _group;
         private Sequence _motion;
         private int _viewer = -1;
-        private bool _payment;
+        private bool _shelf;
         private bool _reduceMotion;
         public bool IsOpen { get; private set; }
 
-        public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool payment, bool reduceMotion)
+        /// <summary>
+        /// Draws the crystal and the drawer, and returns where the drawer's cards go. While the viewer pays
+        /// (<paramref name="shelf"/>) the Vault Shelf replaces the drawer: it stays closed and cannot be opened.
+        /// </summary>
+        public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool shelf, bool reduceMotion)
         {
             _motion.Stop();
-            if (_viewer != viewer) { IsOpen = false; _payment = false; }
-            if (payment && !_payment) IsOpen = true;
+            if (_viewer != viewer || shelf) IsOpen = false;
             _viewer = viewer;
-            _payment = payment;
+            _shelf = shelf;
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
-            var button = Ui.Button("Vault crystal", transform, style.BodyFont, Tokens.Type.Label, "",
+            var button = Ui.Button(CrystalName, transform, style.BodyFont, Tokens.Type.Label, "",
                 Color.white, Tokens.Colors.Text, crystal, Toggle);
             button.image.type = Image.Type.Simple;
             button.image.preserveAspect = true;
@@ -59,7 +65,7 @@ namespace StarCartel.Presentation
 
         public void SetOpen(bool open)
         {
-            if (_drawer == null || IsOpen == open) return;
+            if (_drawer == null || IsOpen == open || (_shelf && open)) return;
             IsOpen = open;
             _motion.Stop();
             _drawer.gameObject.SetActive(true);

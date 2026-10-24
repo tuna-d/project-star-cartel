@@ -59,7 +59,7 @@ namespace StarCartel.Tests
             s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
             s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
             s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Floor, s.Payments, s.OpenPaymentDemand, s.DiscardPileTopOwner, s.TurnTimeLimit);
+            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.DiscardPileTopOwner, s.TurnTimeLimit);
 
         [UnityTest]
         public IEnumerator TheMissingOutline_PulsesWithOnePlanetToWin_AndStandsStillUnderReduceMotion(
