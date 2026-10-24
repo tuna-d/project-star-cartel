@@ -11,19 +11,20 @@ namespace StarCartel.Presentation
         private CanvasGroup _group;
         private Sequence _motion;
         private int _viewer = -1;
-        private bool _payment;
+        private bool _shelf;
         private bool _reduceMotion;
         public bool IsOpen { get; private set; }
 
-        public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool payment, bool reduceMotion)
+        /// <summary>
+        /// Draws the crystal and the drawer, and returns where the drawer's cards go. While the viewer pays
+        /// (<paramref name="shelf"/>) the Vault Shelf replaces the drawer: it stays closed and cannot be opened.
+        /// </summary>
+        public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool shelf, bool reduceMotion)
         {
             _motion.Stop();
-            if (_viewer != viewer) { IsOpen = false; _payment = false; }
-            if (payment && !_payment) IsOpen = true;
-            // The drawer a payment opened closes with it.
-            else if (!payment && _payment) IsOpen = false;
+            if (_viewer != viewer || shelf) IsOpen = false;
             _viewer = viewer;
-            _payment = payment;
+            _shelf = shelf;
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
             var button = Ui.Button("Vault crystal", transform, style.BodyFont, Tokens.Type.Label, "",
@@ -61,7 +62,7 @@ namespace StarCartel.Presentation
 
         public void SetOpen(bool open)
         {
-            if (_drawer == null || IsOpen == open) return;
+            if (_drawer == null || IsOpen == open || (_shelf && open)) return;
             IsOpen = open;
             _motion.Stop();
             _drawer.gameObject.SetActive(true);

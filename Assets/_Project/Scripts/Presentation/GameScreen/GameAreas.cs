@@ -84,26 +84,49 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The share of the hand's place the Holo Floor takes, on the left, while the viewer pays in landscape.</summary>
-        private const float LandscapePaymentFloorShare = 0.46f;
+        private const float LandscapePaymentFloorShare = 0.42f;
+
+        /// <summary>
+        /// While the viewer pays in landscape the hand lowers until only this much of it shows at the foot of the screen, and
+        /// the Holo Floor rises above that edge.
+        /// </summary>
+        private const float LandscapeLoweredHandPeek = 44f;
+
+        private const float LandscapePaymentFloorBottom = 56f;
+        private const float LandscapePaymentFloorHeight = 270f;
+        private const float LandscapeHandLeft = 24f;
+        private const float LandscapeHandRight = 220f;
+        private const float HandHeight = 316f;
+        private const float PaymentShelfGap = 16f;
+
+        /// <summary>The Vault Shelf in portrait lies in the hand's place; its height, and the Holo Floor and the crystal above it.</summary>
+        private const float PortraitShelfHeight = 284f;
+        private const float PortraitPaymentFloorBottom = PortraitShelfHeight + 14f;
+        private const float PortraitPaymentFloorHeight = 262f;
 
         /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
         public const float PortraitLedgerTop = 404f;
 
         /// <summary>
-        /// Places the Holo Floor, the hand and the Vault, as usual or while the viewer pays (<paramref name="viewerPays"/>),
-        /// when the Payment Ledger takes the middle. Landscape: the floor moves into the left of the hand's place and the
-        /// hand keeps the right. Portrait: the floor takes the hand's place, the hand lowers out of the way and the Vault
-        /// crystal sits at the right end of the floor, so the ledger's sheet has the middle.
+        /// Places the Holo Floor, the hand, the Vault and the rest of the screen's lower half, as usual or while the viewer
+        /// pays (<paramref name="viewerPays"/>), when the Payment Ledger takes the middle and the Vault Shelf opens (see
+        /// <see cref="PlaceShelf"/>). Landscape: the hand dims and lowers, the Holo Floor moves to the left of the hand's
+        /// place and the shelf takes the right. Portrait: the Holo Floor shrinks into the middle, above the shelf in the hand's
+        /// place, with the Vault crystal beside it; the hand lowers out of the way and the row of deck, discard pile and End
+        /// Turn gives way to the floor.
         /// </summary>
         public void PlaceForPayment(ScreenLayout layout, bool viewerPays)
         {
+            var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
+            piles.gameObject.SetActive(!portraitPayment);
+            endTurn.gameObject.SetActive(!portraitPayment);
             if (layout == ScreenLayout.Portrait)
             {
                 if (viewerPays)
                 {
-                    BottomStretch(table, 16f, 6f, 16f + PortraitPaymentVaultWidth, 316f);
-                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 90f), new Vector2(168f, 156f));
-                    BottomStretch(hand, 16f, -340f, 16f, 316f);
+                    BottomStretch(table, 16f, PortraitPaymentFloorBottom, 16f + PortraitPaymentVaultWidth, PortraitPaymentFloorHeight);
+                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, PortraitPaymentFloorBottom + 40f), new Vector2(168f, 156f));
+                    BottomStretch(hand, 16f, -340f, 16f, HandHeight);
                     return;
                 }
                 // The band between the bottom of the Comm Pods and the top of the row; the Holo Floor fills it.
@@ -114,7 +137,7 @@ namespace StarCartel.Presentation
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
                 table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
                 Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(168f, 156f));
-                BottomStretch(hand, 16f, 6f, 16f, 316f);
+                BottomStretch(hand, 16f, 6f, 16f, HandHeight);
                 return;
             }
 
@@ -123,15 +146,31 @@ namespace StarCartel.Presentation
             {
                 // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.
                 Top(table, 380f, 384f, 380f, 370f);
-                BottomStretch(hand, 24f, 6f, 220f, 316f);
+                BottomStretch(hand, LandscapeHandLeft, 6f, LandscapeHandRight, HandHeight);
                 return;
             }
-            var width = ((RectTransform)hand.parent).rect.width - 24f - 220f;
-            var floor = width * LandscapePaymentFloorShare;
-            BottomStretch(table, 24f, 6f, 0f, 316f);
+            var floor = LandscapePaymentFloorWidth();
+            BottomStretch(table, LandscapeHandLeft, LandscapePaymentFloorBottom, 0f, LandscapePaymentFloorHeight);
             table.anchorMax = Vector2.zero;
-            table.offsetMax = new Vector2(24f + floor, 6f + 316f);
-            BottomStretch(hand, 24f + floor + 16f, 6f, 220f, 316f);
+            table.offsetMax = new Vector2(LandscapeHandLeft + floor, LandscapePaymentFloorBottom + LandscapePaymentFloorHeight);
+            BottomStretch(hand, LandscapeHandLeft, LandscapeLoweredHandPeek - HandHeight, LandscapeHandRight, HandHeight);
+        }
+
+        private float LandscapePaymentFloorWidth() =>
+            (((RectTransform)hand.parent).rect.width - LandscapeHandLeft - LandscapeHandRight) * LandscapePaymentFloorShare;
+
+        /// <summary>
+        /// Places the Vault Shelf of <paramref name="shelf"/> where the viewer's Vault cards lie while they pay. Landscape:
+        /// the right of the hand's place, beside the Holo Floor. Portrait: the whole hand's place, under the floor.
+        /// </summary>
+        public void PlaceShelf(RectTransform shelf, ScreenLayout layout)
+        {
+            if (layout == ScreenLayout.Portrait)
+            {
+                BottomStretch(shelf, 16f, 6f, 16f, PortraitShelfHeight);
+                return;
+            }
+            BottomStretch(shelf, LandscapeHandLeft + LandscapePaymentFloorWidth() + PaymentShelfGap, 6f, LandscapeHandRight, HandHeight);
         }
 
         /// <summary>Two pieces of a banner line, centred together in their parent.</summary>

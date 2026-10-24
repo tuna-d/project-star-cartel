@@ -79,10 +79,6 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Whether the viewer is choosing what to pay now: their row of the ledger is the one they work in.</summary>
-        private static bool ViewerPays(ScreenModel screen) =>
-            screen.Panel == DecisionPanel.Payment && screen.Ledger?.RowOf(screen.Viewer)?.State == PayerState.Paying;
-
         /// <summary>
         /// Draws the ledger of <paramref name="screen"/>: the first ledger its events play, else the ledger still open. A
         /// ledger that still holds cards for another demand stays until the event player sends them on.
@@ -104,6 +100,7 @@ namespace StarCartel.Presentation
             _ledger = BuildLedger(screen, shown, playing);
             _ledger.IsNew = fresh;
             if (!playing) _ledger.MarkCharged();
+            SetBannerUnderLedger(true);
         }
 
         private static bool SameDemand(PaymentLedger a, PaymentLedger b) => a.DemandId != 0 && a.DemandId == b.DemandId;
@@ -121,13 +118,16 @@ namespace StarCartel.Presentation
             current?.Destroy();
             _ledger = BuildLedger(_screen, ledger, true);
             _ledger.IsNew = fresh;
+            SetBannerUnderLedger(true);
             return _ledger;
         }
 
         /// <summary><paramref name="view"/> was taken away: it is no longer the ledger on screen.</summary>
         internal void Forget(LedgerView view)
         {
-            if (_ledger == view) _ledger = null;
+            if (_ledger != view) return;
+            _ledger = null;
+            SetBannerUnderLedger(false);
         }
 
         /// <summary>Takes the ledger away at once.</summary>
@@ -135,6 +135,21 @@ namespace StarCartel.Presentation
         {
             _ledger?.Destroy();
             _ledger = null;
+            SetBannerUnderLedger(false);
+        }
+
+        /// <summary>
+        /// In landscape the ledger lies over the banner's second line (the prompt and the Systems count) and over the turn line, which its own rows
+        /// say again; the glass would let the line shine through behind the ledger's title, so the line goes while the ledger
+        /// is up.
+        /// </summary>
+        private void SetBannerUnderLedger(bool ledgerUp)
+        {
+            var hidden = ledgerUp && GetComponent<DeviceLayout>()?.Layout != ScreenLayout.Portrait;
+            if (promptText != null) promptText.gameObject.SetActive(!hidden);
+            if (systemsText != null) systemsText.gameObject.SetActive(!hidden);
+            if (turnText != null) turnText.gameObject.SetActive(!hidden);
+            if (playsArea != null) playsArea.gameObject.SetActive(!hidden);
         }
 
         /// <summary>
@@ -147,7 +162,7 @@ namespace StarCartel.Presentation
             var layer = LedgerLayer;
             var area = layer.rect;
             var portrait = GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait;
-            var viewerRow = !playing && screen != null && ViewerPays(screen) && screen.Ledger.DemandId == ledger.DemandId
+            var viewerRow = !playing && screen != null && screen.ViewerPays && screen.Ledger.DemandId == ledger.DemandId
                 ? ledger.RowOf(screen.Viewer) : null;
             var shields = viewerRow != null && screen.ShieldPrompt != null;
 

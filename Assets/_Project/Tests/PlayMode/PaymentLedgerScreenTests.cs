@@ -97,6 +97,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(ledger.ViewerRow);
 
             // By tap: the 4 Cr in the Vault, then Pay.
+            yield return ShelfSettled();
             yield return Click(ClickablePoint(Asset("money.4")));
             Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The tapped card lies in the row.");
             Assert.IsNotNull(Asset("money.4").Find("Chosen check"), "The tapped card shows a check.");
@@ -419,6 +420,7 @@ namespace StarCartel.Tests
 
         private IEnumerator Drag(RectTransform card, Vector2 to)
         {
+            yield return ShelfSettled();
             var from = ClickablePoint(card);
             Set(_mouse.position, from);
             yield return null;

@@ -104,6 +104,7 @@ namespace StarCartel.Tests
 
         private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)
         {
+            yield return ShelfSettled();
             var from = ClickablePoint(card);
             Set(_mouse.position, from);
             yield return null;

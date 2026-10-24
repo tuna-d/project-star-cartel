@@ -131,6 +131,15 @@ namespace StarCartel.Interaction
         /// </summary>
         public PaymentLedger Ledger { get; }
 
+        /// <summary>Whether it is the viewer's turn to pay: the payment panel is open and their row of the ledger is the one paying.</summary>
+        public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
+
+        /// <summary>
+        /// Whether the viewer's Vault cards lie out on the Vault Shelf: while they pay and have Vault cards to pay with. It
+        /// folds back into the Vault crystal when the payment ends.
+        /// </summary>
+        public bool VaultShelfOpen => ViewerPays && Vault != null && Vault.Count > 0;
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
