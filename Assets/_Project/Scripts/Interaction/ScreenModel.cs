@@ -127,7 +127,8 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
-        /// ledger closes, and while the Handoff Screen hides the game.
+        /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
+        /// already paid and the totals, but never anyone's chosen cards.
         /// </summary>
         public PaymentLedger Ledger { get; }
 

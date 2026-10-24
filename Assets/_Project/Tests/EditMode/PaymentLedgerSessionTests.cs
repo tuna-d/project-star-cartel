@@ -305,24 +305,73 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheLedger_IsNotShown_WhileTheHandoffScreenHidesTheGame()
+        public void TheLedger_ShowsItsPublicFormToTheNextPayer_WhileTheHandoffScreenHidesTheGame()
         {
-            var game = GameWhere(new[] { Bounty }, new[] { Money3 });
+            var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new[] { Money1 });
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
             GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlayToVault(P2, InHand(game, P2, Money1).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P2));
             var session = HotSeatSession.Start(game);
             session.ConfirmHandoff();
-            session.SelectCard(InHandId(session, Bounty));
+            session.SelectCard(InHandId(session, GalacticGala));
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().FindIndex(l => l.StartsWith("Charge")));
-            if (session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(P1);
             session.Confirm();
+            session.PlaybackFinished();
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
-            Assert.IsNull(session.Screen.Ledger);
+            var ledger = session.Screen.Ledger;
+            Assert.IsNotNull(ledger, "The Handoff Screen shows the ledger.");
+            CollectionAssert.AreEqual(new[] { P1, P2 }, ledger.Rows.Select(r => r.Payer));
+            Assert.AreEqual(PayerState.Paying, ledger.Rows[0].State);
+            Assert.AreEqual(PayerState.Waiting, ledger.Rows[1].State);
             Assert.IsEmpty(session.Screen.LedgersToPlay);
+            Assert.IsEmpty(session.Screen.Hand, "No hand shows on the Handoff Screen.");
+
             session.ConfirmHandoff();
-            Assert.IsNotNull(session.Screen.Ledger, "P1 sees the ledger once at the screen.");
+            if (session.Screen.Panel == DecisionPanel.Shields) Accept(session);
+            session.ClickCard(session.Screen.Vault.First().InstanceId);
+            Assert.AreEqual(1, session.Screen.Ledger.Rows[0].Chosen.Count);
+            session.Confirm();
+            session.PlaybackFinished();
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            ledger = session.Screen.Ledger;
+            Assert.AreEqual(PayerState.Paid, ledger.Rows[0].State);
+            Assert.AreEqual(3, ledger.Rows[0].Total, "Cards already paid are public.");
+            Assert.AreEqual(PayerState.Paying, ledger.Rows[1].State);
+            Assert.IsEmpty(ledger.Rows[1].Chosen, "Nobody's chosen cards show on the Handoff Screen.");
+            session.ConfirmHandoff();
+            Assert.IsNotNull(session.Screen.Ledger, "P2 sees the ledger once at the screen.");
+        }
+
+        [Test]
+        public void TheSpectatorView_CarriesTheLedger_OfAPaymentDue()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.AIPlayer });
+
+            Assert.IsTrue(session.Screen.IsSpectatorView);
+            var ledger = session.Screen.Ledger;
+            Assert.IsNotNull(ledger, "The Spectator View shows the ledger.");
+            Assert.AreEqual(PayerState.Paying, ledger.Rows.Single().State);
+            Assert.IsEmpty(ledger.Rows.Single().Chosen, "A spectator never sees chosen cards.");
+        }
+
+        [Test]
+        public void Unchoosing_ReturnsEveryChosenCard_AtOnce()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
+            Charge(session, Bounty, P1);
+            foreach (var card in session.Screen.Vault) session.ClickCard(card.InstanceId);
+            Assert.AreEqual(2, session.Screen.Ledger.Rows.Single().Chosen.Count);
+
+            session.UnchooseAll();
+
+            Assert.IsEmpty(session.Screen.ChosenCards);
+            Assert.IsEmpty(session.Screen.Ledger.Rows.Single().Chosen);
+            Assert.IsFalse(session.Screen.CanConfirm, "Nothing is chosen to pay with.");
         }
 
         [Test]
