@@ -206,6 +206,9 @@ namespace StarCartel.Presentation
         public event Action Confirmed;
         public event Action Cancelled;
 
+        /// <summary>Undo was clicked in the Payment Ledger: every card chosen so far goes back.</summary>
+        public event Action Undone;
+
         /// <summary>The player continued from the Shields Window, raising no shields.</summary>
         public event Action ActionAccepted;
 
@@ -476,6 +479,7 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)button.transform, (width - HandoffButtonWidth) / 2f, top + HandoffButtonOffset, HandoffButtonWidth, BigButtonHeight);
             var back = CreateCardBack(panel.transform);
             Ui.Place(back, (width - 75f) / 2f, top + HandoffButtonOffset + BigButtonHeight + Tokens.Space.L, 75f, 105f);
+            ShowHandoffLedger(screen, top - Tokens.Space.M);
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -900,7 +904,7 @@ namespace StarCartel.Presentation
                 else MarkForPayment(screen, card, cards[c]);
             }
             if (!fresh) return;
-            var pulse = vaultArea.Find("Vault crystal") as RectTransform;
+            var pulse = vaultArea.Find(VaultBubble.CrystalName) as RectTransform;
             _vaultShelf.Open(vaultArea, pulse, ReduceMotion ? null : CrystalFlare(vaultArea), ReduceMotion);
         }
 

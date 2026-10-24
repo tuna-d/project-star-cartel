@@ -20,6 +20,9 @@ namespace StarCartel.Presentation
     {
         private const float LedgerMaxWidth = 1120f;
         private const float LedgerTop = 236f;
+
+        /// <summary>Where the ledger starts on the Handoff Screen, from the top of the safe area.</summary>
+        private const float HandoffLedgerTop = 24f;
         private const float LedgerGutter = 24f;
         private const float LedgerPadding = Tokens.Space.L;
         private const float LedgerHeaderHeight = 48f;
@@ -153,13 +156,24 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
+        /// Draws the open ledger on the Handoff Screen, above the name of the player to take the screen, as any viewer may
+        /// see it: its rows, their states, the cards already paid and the totals. The model holds no one's chosen cards then.
+        /// It lies in <see cref="handoffArea"/> down to <paramref name="bottom"/> and is not kept as the screen's ledger.
+        /// </summary>
+        private void ShowHandoffLedger(ScreenModel screen, float bottom)
+        {
+            if (screen.Ledger == null) return;
+            BuildLedger(screen, screen.Ledger, false, handoffArea, bottom);
+        }
+
+        /// <summary>
         /// Lays out a ledger for <paramref name="ledger"/>. <paramref name="playing"/>: its rows paid by the events being
         /// played start empty and fill as the cards land; otherwise every paid row shows its cards, and the viewer's row
         /// while they pay holds their chosen cards and controls.
         /// </summary>
-        private LedgerView BuildLedger(ScreenModel screen, PaymentLedger ledger, bool playing)
+        private LedgerView BuildLedger(ScreenModel screen, PaymentLedger ledger, bool playing, RectTransform into = null, float intoBottom = 0f)
         {
-            var layer = LedgerLayer;
+            var layer = into != null ? into : LedgerLayer;
             var area = layer.rect;
             var portrait = GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait;
             var viewerRow = !playing && screen != null && screen.ViewerPays && screen.Ledger.DemandId == ledger.DemandId
@@ -179,8 +193,8 @@ namespace StarCartel.Presentation
 
             // Portrait: a sheet under the Pause button and the Move Log pill. While the viewer pays the Holo Floor lies in
             // the hand's place, which the ledger leaves free; otherwise it may cover the floor down to the hand.
-            var top = portrait ? GameAreas.PortraitLedgerTop : LedgerTop;
-            var bottom = viewerRow != null ? TopLeft(tableArea).y : TopLeft(handArea).y;
+            var top = into != null ? HandoffLedgerTop : portrait ? GameAreas.PortraitLedgerTop : LedgerTop;
+            var bottom = into != null ? intoBottom : viewerRow != null ? TopLeft(tableArea).y : TopLeft(handArea).y;
             var room = Mathf.Max(200f, bottom - LedgerBottomGap - top);
             var fit = Mathf.Min(1f, room / height);
 
@@ -383,7 +397,7 @@ namespace StarCartel.Presentation
             var buttons = new List<HoloButton>
             {
                 Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm),
-                Plain("UNDO", () => CardClicked?.Invoke(screen.ChosenCards.Last()), 110f, screen.ChosenCards.Count > 0),
+                Plain("UNDO", () => Undone?.Invoke(), 110f, screen.ChosenCards.Count > 0),
             };
             if (screen.ShieldPrompt != null) buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
             foreach (var button in buttons) button.transform.SetParent(rect, false);
