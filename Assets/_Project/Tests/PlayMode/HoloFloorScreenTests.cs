@@ -434,6 +434,68 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheColourTide_RunsThroughPurpleTealAndPink_WhileStayingDarkerThanEveryCard()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.ApplyMotionSettings();
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
+            var image = Nebula.GetComponent<Image>();
+
+            // The tide's clock is read each frame, so setting it shows the colour of that second.
+            float HueAt(float seconds)
+            {
+                _renderer.FloorTide = seconds;
+                Nebula.GetComponent<HoloFloorTide>().SendMessage("Update");
+                Color.RGBToHSV(image.color, out var h, out var sat, out var value);
+                Assert.GreaterOrEqual(sat, 0.4f, $"The tint is a real colour at {seconds} s.");
+                Assert.LessOrEqual(value, 0.91f, $"The tint stays dim enough to sit darker than a card at {seconds} s.");
+                return h;
+            }
+            float Gap(float a, float b) { var d = Mathf.Abs(a - b); return Mathf.Min(d, 1f - d); }
+            var purple = HueAt(0f);
+            var teal = HueAt(HoloFloorTide.HueSeconds / 3f);
+            var pink = HueAt(2f * HoloFloorTide.HueSeconds / 3f);
+            Assert.Greater(Gap(purple, teal), 0.15f, "Purple and teal are far apart in hue.");
+            Assert.Greater(Gap(teal, pink), 0.15f, "Teal and pink are far apart in hue.");
+            Assert.Greater(Gap(pink, purple), 0.05f, "Pink and purple differ.");
+            Assert.Less(Gap(teal, 0.5f), 0.1f, "The middle colour is teal.");
+            Assert.AreEqual(purple, HueAt(HoloFloorTide.HueSeconds), 0.01f, "The tide comes round to purple after one cycle.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheNebula_NeverShowsItsOwnEdges_InsideTheFloorSurface_WhileItDrifts()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.ApplyMotionSettings();
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
+            var surface = Bounds((RectTransform)_renderer.HoloFloor.Find("Surface"));
+            for (var t = 0f; t < HoloFloorTide.DriftSeconds; t += HoloFloorTide.DriftSeconds / 16f)
+            {
+                _renderer.FloorTide = t;
+                Nebula.GetComponent<HoloFloorTide>().SendMessage("Update");
+                var nebula = Bounds(Nebula);
+                Assert.LessOrEqual(nebula.xMin, surface.xMin, $"The nebula covers the surface's left edge at {t} s.");
+                Assert.GreaterOrEqual(nebula.xMax, surface.xMax, $"The nebula covers the surface's right edge at {t} s.");
+                Assert.LessOrEqual(nebula.yMin, surface.yMin, $"The nebula covers the surface's bottom edge at {t} s.");
+                Assert.GreaterOrEqual(nebula.yMax, surface.yMax, $"The nebula covers the surface's top edge at {t} s.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheTide_RunsOnUnscaledTime()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.ApplyMotionSettings();
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
+            var before = _renderer.FloorTide;
+            var scale = Time.timeScale;
+            Time.timeScale = 0f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Time.timeScale = scale;
+            Assert.Greater(_renderer.FloorTide, before + 0.3f, "The tide keeps running when game time is stopped.");
+        }
+
+        [UnityTest]
         public IEnumerator TheUnassignedLabel_FitsInsideItsColumn([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.PlanetsToPlace, 2, portrait);
