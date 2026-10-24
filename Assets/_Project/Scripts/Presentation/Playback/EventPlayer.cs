@@ -89,7 +89,10 @@ namespace StarCartel.Presentation
         public bool IsPlaying => _finished != null;
 
         /// <summary>The Payment Ledger on screen while a Tax Levy, Bounty or Galactic Gala is being paid; null otherwise.</summary>
-        public LedgerView PaymentPanel => screenRenderer != null ? screenRenderer.Ledger : null;
+        public LedgerView Ledger => LedgerOnScreen;
+
+        /// <summary>The ledger on screen, or null when none is or there is no renderer.</summary>
+        private LedgerView LedgerOnScreen => screenRenderer != null ? screenRenderer.Ledger : null;
 
         private void OnDisable()
         {
@@ -380,7 +383,7 @@ namespace StarCartel.Presentation
         /// </summary>
         public void HidePaidCards()
         {
-            var view = screenRenderer != null ? screenRenderer.Ledger : null;
+            var view = LedgerOnScreen;
             if (view == null) return;
             foreach (var id in view.HeldCards) Hide(id);
         }
@@ -388,14 +391,14 @@ namespace StarCartel.Presentation
         /// <summary>Takes the ledger away at once, as the screen is hidden, the game is over or no payer is awaited; nothing flies.</summary>
         public void DismissPayment()
         {
-            if (screenRenderer != null && screenRenderer.Ledger != null) EndPayment();
+            if (LedgerOnScreen != null) EndPayment();
         }
 
         /// <summary>Takes the ledger, its mark and its trails away, and puts the Vault bubble as it was: playback ended.</summary>
         private void EndPayment()
         {
             _sparks?.Stop();
-            var view = screenRenderer != null ? screenRenderer.Ledger : null;
+            var view = LedgerOnScreen;
             if (view != null)
                 foreach (var id in view.HeldCards.ToList()) Reveal(id);
             if (screenRenderer != null)

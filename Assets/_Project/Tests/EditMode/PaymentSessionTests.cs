@@ -94,7 +94,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_OpensWithNothingChosen_AndTheVaultAndTableSelectable()
+        public void TheLedger_OpensWithNothingChosen_AndTheVaultAndTableSelectable()
         {
             var session = SessionWhereP1MustPayABounty();
 
@@ -288,7 +288,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_StatesThePaymentOfTheBountyItAnswered_WithTheCardsGivenAndTheOverpayment()
+        public void TheLedger_StatesThePaymentOfTheBountyItAnswered_WithTheCardsGivenAndTheOverpayment()
         {
             var session = HotSeatSession.Start(GameWhereP1HasAVaultAndATable(new[] { Bounty }, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
@@ -317,7 +317,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_KnowsWhatWasOwed_EvenWhenTheSessionStartedAtThePayment()
+        public void TheLedger_KnowsWhatWasOwed_EvenWhenTheSessionStartedAtThePayment()
         {
             var session = SessionWhereP1MustPayABounty();
             session.ClickCard(InVault(session, Money3));
@@ -333,7 +333,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_HasNoScene_WhenNothingIsPaid()
+        public void TheLedger_HasNoScene_WhenNothingIsPaid()
         {
             var session = SessionWhereP1MustPayABounty();
 
@@ -341,7 +341,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_StaysOpenForTheDemand_WhileTheNextPayerIsStillToBeAsked()
+        public void TheLedger_StaysOpenForTheDemand_WhileTheNextPayerIsStillToBeAsked()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new[] { Money2 });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -368,7 +368,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
+        public void TheLedger_ShowsEveryPayerOfAGalacticGala_IncludingOneWithNothing()
         {
             var game = GameWhere(new[] { GalacticGala }, new[] { Money3 }, new CardDefinition[0]);
             GameAssert.Accepted(game, new EndTurn(P0));

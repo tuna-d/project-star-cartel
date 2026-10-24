@@ -56,7 +56,7 @@ namespace StarCartel.Tests
             yield return Frames(30, "after a hand card is dropped");
 
             CollectionAssert.AreEquivalent(before, HandCardNames(), "The dragged card is still in the hand.");
-            Assert.IsTrue(PayButton().isActiveAndEnabled, "The payment panel is still open.");
+            Assert.IsTrue(PayButton().isActiveAndEnabled, "The Payment Ledger is still open.");
         }
 
         [UnityTest]

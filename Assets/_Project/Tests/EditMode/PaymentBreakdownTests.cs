@@ -8,7 +8,7 @@ using static StarCartel.Tests.TestGames;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// What the payment panel shows for a Tax Levy, Bounty or Galactic Gala being paid: per payer what they owed, the cards
+    /// What the Payment Ledger shows for a Tax Levy, Bounty or Galactic Gala being paid: per payer what they owed, the cards
     /// they handed over in order, the running total, whether they overpaid and the Planets they gave, stated by
     /// <see cref="PaymentBreakdown"/> from the payment events alone.
     /// </summary>

@@ -168,7 +168,7 @@ namespace StarCartel.Tests
                 Describe(new GameEnded(new GameOutcome(new[] { P0, P1, P2 }, GameEnding.DeckExhaustion))));
         }
 
-        // Payment panel text
+        // Payment Ledger text
 
         private static LedgerRow RowOf(int? owedBy, params Card[] given)
         {
@@ -183,14 +183,14 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ThePaymentPanel_SaysWhatWasOwed_OnlyWhenItIsKnown()
+        public void TheLedger_SaysWhatWasOwed_OnlyWhenItIsKnown()
         {
             Assert.AreEqual("owes " + Crystals.Format(5), Notifications.PaymentOwes(RowOf(5, C(Money5))));
             Assert.IsNull(Notifications.PaymentOwes(RowOf(null, C(Money5))));
         }
 
         [Test]
-        public void ThePaymentPanelNotes_NameOverpaymentPlanetsAndNothingToPayWith()
+        public void TheLedgerNotes_NameOverpaymentPlanetsAndNothingToPayWith()
         {
             StringAssert.Contains("Overpaid by " + Crystals.Format(2), Notifications.PaymentNotes(RowOf(3, C(Money5))));
             StringAssert.Contains("Paid with a Planet", Notifications.PaymentNotes(RowOf(3, C(Money5), C(Draco))));

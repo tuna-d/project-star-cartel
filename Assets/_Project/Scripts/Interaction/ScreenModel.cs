@@ -131,7 +131,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public PaymentLedger Ledger { get; }
 
-        /// <summary>Whether it is the viewer's turn to pay: the payment panel is open and their row of the ledger is the one paying.</summary>
+        /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
         /// <summary>

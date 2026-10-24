@@ -157,7 +157,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PaymentDue_OpensOnTheSecondPlayersPaymentPanel()
+        public void PaymentDue_OpensOnTheSecondPlayersPaymentLedger()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), openHands: true);
 

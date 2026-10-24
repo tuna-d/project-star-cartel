@@ -137,7 +137,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.AreEqual(Creditor, renderer.Viewer);
             Assert.IsFalse(renderer.IsVaultOpen, "The Vault bubble closed again.");
-            Assert.IsNull(Object.FindFirstObjectByType<EventPlayer>().PaymentPanel, "The ledger closed after its only payer.");
+            Assert.IsNull(Object.FindFirstObjectByType<EventPlayer>().Ledger, "The ledger closed after its only payer.");
             renderer.VaultOf(Creditor).GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(Creditor).GetComponentsInChildren<CardView>().Any(c => IdOf((RectTransform)c.transform) == money),
                 "The money card is in the receiver's Vault.");
@@ -279,7 +279,7 @@ namespace StarCartel.Tests
             var sawLedger = false;
             for (var waited = 0f; waited < 90f; waited += Time.unscaledDeltaTime)
             {
-                var ledger = playback.PaymentPanel;
+                var ledger = playback.Ledger;
                 if (ledger != null)
                 {
                     sawLedger = true;
@@ -313,7 +313,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(sawSecondAwaitedWhileFirstPaid, "After the first payer the ledger stayed open, full, while the next payer was asked.");
             Assert.Greater(drawnWhileOpen, 0, "The cards the first payer gave are drawn at the receiver.");
             Assert.AreEqual(0, shownWhileOpen, "They stay hidden there while the ledger is open, so nothing shows twice.");
-            Assert.IsNull(playback.PaymentPanel, "The ledger closed after the last payer.");
+            Assert.IsNull(playback.Ledger, "The ledger closed after the last payer.");
             Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
         }
 
@@ -363,7 +363,7 @@ namespace StarCartel.Tests
             var sampled = false;
             for (var waited = 0f; waited < 40f; waited += Time.unscaledDeltaTime)
             {
-                var panel = playback.PaymentPanel;
+                var panel = playback.Ledger;
                 if (panel != null && playback.IsPlaying && !sampled)
                 {
                     sampled = true;
