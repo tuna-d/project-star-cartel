@@ -141,7 +141,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(4 - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
                     "The Comm Pod outlines each missing Planet.");
             }
-            var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Tax")
+            var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
                 : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
             Assert.AreEqual(Crystals.Format(tax), amount.text);
         }
