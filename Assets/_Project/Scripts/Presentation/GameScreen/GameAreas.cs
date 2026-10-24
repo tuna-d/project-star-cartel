@@ -161,7 +161,8 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Places the Vault Shelf of <paramref name="shelf"/> where the viewer's Vault cards lie while they pay. Landscape:
-        /// the right of the hand's place, beside the Holo Floor. Portrait: the whole hand's place, under the floor.
+        /// the right of the hand's place, beside the Holo Floor and level with it, above the peek of the lowered hand so its
+        /// caption and rail never lie over the hand. Portrait: the whole hand's place, under the floor.
         /// </summary>
         public void PlaceShelf(RectTransform shelf, ScreenLayout layout)
         {
@@ -170,7 +171,7 @@ namespace StarCartel.Presentation
                 BottomStretch(shelf, 16f, 6f, 16f, PortraitShelfHeight);
                 return;
             }
-            BottomStretch(shelf, LandscapeHandLeft + LandscapePaymentFloorWidth() + PaymentShelfGap, 6f, LandscapeHandRight, HandHeight);
+            BottomStretch(shelf, LandscapeHandLeft + LandscapePaymentFloorWidth() + PaymentShelfGap, LandscapePaymentFloorBottom, LandscapeHandRight, LandscapePaymentFloorHeight);
         }
 
         /// <summary>Two pieces of a banner line, centred together in their parent.</summary>

@@ -41,7 +41,16 @@ namespace StarCartel.Presentation
         private const float FirstCardDelay = 0.2f;
         private const float CardTime = 0.4f;
         private const float OpenSpread = 0.55f;
+        private const float OpenMaxStagger = 0.07f;
         private const float StraightTime = 0.25f;
+
+        // Folding is quicker than opening: the cards leave in reverse order, then the rail shrinks into the crystal.
+        private const float FoldSpread = 0.35f;
+        private const float FoldMaxStagger = 0.05f;
+        private const float FoldCardTime = 0.3f;
+        private const float FoldRailTail = 0.2f;
+        private const float FoldCaptionFade = 0.2f;
+        private const float FoldRailStartShare = 0.5f;
 
         private readonly CanvasGroup _group;
         private readonly Image _rail;
@@ -152,25 +161,22 @@ namespace StarCartel.Presentation
         /// </summary>
         public void Open(RectTransform crystal, RectTransform pulse, Image flare, bool reduceMotion)
         {
-            var cards = CardRects();
-            var starts = new Vector2[cards.Count];
-            var ends = new Vector2[cards.Count];
-            var scales = new float[cards.Count];
-            var source = From(crystal);
+            var gathering = Gather(crystal, reduceMotion);
+            var cards = gathering.Cards;
+            var starts = gathering.Hidden;
+            var ends = gathering.Places;
+            var scales = gathering.Scales;
             for (var i = 0; i < cards.Count; i++)
             {
-                ends[i] = cards[i].anchoredPosition;
-                scales[i] = cards[i].localScale.x;
-                var s = reduceMotion ? scales[i] : HiddenScale;
-                starts[i] = new Vector2(source.x - CardWidth * s / 2f, source.y + CardHeight * s / 2f);
                 cards[i].anchoredPosition = starts[i];
+                var s = reduceMotion ? scales[i] : HiddenScale;
                 cards[i].localScale = new Vector3(s, s, 1f);
             }
-            var railFrom = Mathf.Clamp01(source.x / Mathf.Max(1f, Cards.rect.width));
+            var railFrom = gathering.RailOrigin;
             SetRail(railFrom, 0f);
             IsSettled = false;
             _group.blocksRaycasts = false;
-            var stagger = cards.Count > 1 ? Mathf.Min(0.07f, OpenSpread / (cards.Count - 1)) : 0f;
+            var stagger = Stagger(cards.Count, OpenMaxStagger, OpenSpread);
             var duration = reduceMotion ? StraightTime : FirstCardDelay + (cards.Count - 1) * stagger + CardTime;
             void Apply(float t)
             {
@@ -224,22 +230,14 @@ namespace StarCartel.Presentation
             IsSettled = false;
             _group.blocksRaycasts = false;
             _group.interactable = false;
-            var cards = CardRects();
-            var starts = new Vector2[cards.Count];
-            var scales = new float[cards.Count];
-            var targets = new Vector2[cards.Count];
-            var source = From(crystal);
-            for (var i = 0; i < cards.Count; i++)
-            {
-                starts[i] = cards[i].anchoredPosition;
-                scales[i] = cards[i].localScale.x;
-                var s = reduceMotion ? scales[i] : HiddenScale;
-                targets[i] = new Vector2(source.x - CardWidth * s / 2f, source.y + CardHeight * s / 2f);
-            }
-            var railTo = Mathf.Clamp01(source.x / Mathf.Max(1f, Cards.rect.width));
-            var stagger = cards.Count > 1 ? Mathf.Min(0.05f, 0.35f / (cards.Count - 1)) : 0f;
-            const float cardTime = 0.3f;
-            var duration = reduceMotion ? StraightTime : (cards.Count - 1) * stagger + cardTime + 0.2f;
+            var gathering = Gather(crystal, reduceMotion);
+            var cards = gathering.Cards;
+            var starts = gathering.Places;
+            var scales = gathering.Scales;
+            var targets = gathering.Hidden;
+            var railTo = gathering.RailOrigin;
+            var stagger = Stagger(cards.Count, FoldMaxStagger, FoldSpread);
+            var duration = reduceMotion ? StraightTime : (cards.Count - 1) * stagger + FoldCardTime + FoldRailTail;
             void Apply(float t)
             {
                 if (!IsAlive) return;
@@ -253,14 +251,14 @@ namespace StarCartel.Presentation
                 for (var i = 0; i < cards.Count; i++)
                 {
                     // The last card to leave the shelf is the first to have come out.
-                    var k = EaseIn(Mathf.Clamp01((t - (cards.Count - 1 - i) * stagger) / cardTime));
+                    var k = EaseIn(Mathf.Clamp01((t - (cards.Count - 1 - i) * stagger) / FoldCardTime));
                     cards[i].anchoredPosition = Vector2.Lerp(starts[i], targets[i], k);
                     var s = Mathf.Lerp(scales[i], HiddenScale, k);
                     cards[i].localScale = new Vector3(s, s, 1f);
                 }
-                var railStart = (cards.Count - 1) * stagger + cardTime * 0.5f;
+                var railStart = (cards.Count - 1) * stagger + FoldCardTime * FoldRailStartShare;
                 SetRail(railTo, 1f - EaseIn(Mathf.Clamp01((t - railStart) / (duration - railStart))));
-                _caption.alpha = 1f - Mathf.Clamp01(t / 0.2f);
+                _caption.alpha = 1f - Mathf.Clamp01(t / FoldCaptionFade);
             }
             _motion = Tween.Custom(0f, duration, duration, Apply, Ease.Linear, useUnscaledTime: true).OnComplete(Destroy);
         }
@@ -271,6 +269,48 @@ namespace StarCartel.Presentation
             _motion.Stop();
             if (Root != null) Object.Destroy(Root.gameObject);
         }
+
+        /// <summary>The cards of the shelf, where each lies and how large, and where it lies inside the crystal (hidden, tiny).</summary>
+        private readonly struct Gathering
+        {
+            public List<RectTransform> Cards { get; }
+            public Vector2[] Places { get; }
+            public float[] Scales { get; }
+            public Vector2[] Hidden { get; }
+
+            /// <summary>Where the rail grows from, or shrinks into: the crystal's place along it, 0 left to 1 right.</summary>
+            public float RailOrigin { get; }
+
+            public Gathering(List<RectTransform> cards, Vector2[] places, float[] scales, Vector2[] hidden, float railOrigin)
+            {
+                Cards = cards;
+                Places = places;
+                Scales = scales;
+                Hidden = hidden;
+                RailOrigin = railOrigin;
+            }
+        }
+
+        /// <summary>Takes note of the cards as they lie now, and of where the crystal hides them: what both opening and folding move between.</summary>
+        private Gathering Gather(RectTransform crystal, bool reduceMotion)
+        {
+            var cards = CardRects();
+            var places = new Vector2[cards.Count];
+            var scales = new float[cards.Count];
+            var hidden = new Vector2[cards.Count];
+            var source = From(crystal);
+            for (var i = 0; i < cards.Count; i++)
+            {
+                places[i] = cards[i].anchoredPosition;
+                scales[i] = cards[i].localScale.x;
+                var s = reduceMotion ? scales[i] : HiddenScale;
+                hidden[i] = new Vector2(source.x - CardWidth * s / 2f, source.y + CardHeight * s / 2f);
+            }
+            return new Gathering(cards, places, scales, hidden, Mathf.Clamp01(source.x / Mathf.Max(1f, Cards.rect.width)));
+        }
+
+        /// <summary>The delay between one card and the next: at most <paramref name="max"/>, and all of them within <paramref name="spread"/>.</summary>
+        private static float Stagger(int count, float max, float spread) => count > 1 ? Mathf.Min(max, spread / (count - 1)) : 0f;
 
         private List<RectTransform> CardRects()
         {

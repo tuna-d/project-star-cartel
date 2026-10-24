@@ -7,6 +7,9 @@ namespace StarCartel.Presentation
     /// <summary>The viewer's crystal, with a persistent open state and a scrollable drawer inside the safe area.</summary>
     public sealed class VaultBubble : MonoBehaviour
     {
+        /// <summary>The name of the crystal button, which the screen looks it up by to flare it.</summary>
+        public const string CrystalName = "Vault crystal";
+
         private RectTransform _drawer;
         private CanvasGroup _group;
         private Sequence _motion;
@@ -27,7 +30,7 @@ namespace StarCartel.Presentation
             _shelf = shelf;
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
-            var button = Ui.Button("Vault crystal", transform, style.BodyFont, Tokens.Type.Label, "",
+            var button = Ui.Button(CrystalName, transform, style.BodyFont, Tokens.Type.Label, "",
                 Color.white, Tokens.Colors.Text, crystal, Toggle);
             button.image.type = Image.Type.Simple;
             button.image.preserveAspect = true;
