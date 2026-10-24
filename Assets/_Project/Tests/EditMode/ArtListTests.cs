@@ -61,5 +61,19 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(rim.width, 2048);
             Assert.GreaterOrEqual(rim.height, 512);
         }
+
+        [Test]
+        public void FloorNebula_Is2048x1024_WithTransparentEdges_AndSoftColourInTheMiddle()
+        {
+            var texture = new Texture2D(2, 2);
+            Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(PlaceholderArt.FloorNebula)));
+            Assert.AreEqual(2048, texture.width);
+            Assert.AreEqual(1024, texture.height);
+            foreach (var (u, v) in new[] { (0.5f, 0f), (0.5f, 1f), (0f, 0.5f), (1f, 0.5f), (0f, 0f), (1f, 1f), (1f, 0f), (0f, 1f) })
+                Assert.Less(texture.GetPixelBilinear(u, v).a, 0.02f, $"The nebula has faded out at ({u}, {v}).");
+            Assert.Greater(texture.GetPixelBilinear(0.25f, 0.5f).a, 0.3f, "The violet cloud lies on the left.");
+            Assert.Greater(texture.GetPixelBilinear(0.75f, 0.5f).a, 0.3f, "The teal cloud lies on the right.");
+            Object.DestroyImmediate(texture);
+        }
     }
 }

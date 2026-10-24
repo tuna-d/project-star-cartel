@@ -22,6 +22,8 @@ namespace StarCartel.Presentation
         private static Texture2D _stars;
         private static Sprite _cardBack;
         private static Sprite _glass;
+        private static Sprite _floorGlass;
+        private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
         private static Sprite _disc;
         private static Sprite _ring;
@@ -51,6 +53,14 @@ namespace StarCartel.Presentation
 
         /// <summary>A white five-pointed star on a transparent ground, tinted by its colour: the mark of a Complete System.</summary>
         public static Sprite Star => _star != null ? _star : _star = BuildShape(128, StarCover);
+
+        /// <summary>White that is opaque in the middle and melts to nothing toward every edge in an oval: the Holo Floor's dark glass, with no edge to see.</summary>
+        public static Sprite FloorGlass => _floorGlass != null ? _floorGlass : _floorGlass = BuildShape(256, (x, y, edge) =>
+            1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 1f, Mathf.Sqrt(x * x + y * y))));
+
+        /// <summary>White that is strongest at the top and fades to nothing toward the bottom and the sides: a column's reflection in the glass.</summary>
+        public static Sprite Reflection => _reflection != null ? _reflection : _reflection = BuildShape(64, (x, y, edge) =>
+            Mathf.Pow(Mathf.Clamp01((y + 1f) / 2f), 1.6f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, Mathf.Abs(x)))));
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
         public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
