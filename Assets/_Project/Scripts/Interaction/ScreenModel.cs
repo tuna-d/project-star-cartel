@@ -455,6 +455,9 @@ namespace StarCartel.Interaction
         /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
         public IReadOnlyList<TableGroup> Groups { get; }
 
+        /// <summary>The public card columns of their miniature Holo Floor, including Unassigned Rogue Planets last.</summary>
+        public IReadOnlyList<FloorColumn> Floor { get; }
+
         public IReadOnlyList<Card> UnassignedRoguePlanets { get; }
 
         public int HandSize { get; }
@@ -478,8 +481,10 @@ namespace StarCartel.Interaction
         public bool IsActive => PlaysLeft != null;
 
         public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
+            int handSize, int vaultTotal, IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext,
+            IReadOnlyList<FloorColumn> floor)
         {
+            Floor = floor;
             VaultCards = vaultCards;
             Player = player;
             Groups = groups;

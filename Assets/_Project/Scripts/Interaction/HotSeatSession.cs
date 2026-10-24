@@ -1271,7 +1271,8 @@ namespace StarCartel.Interaction
                     view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
-                    player == view.NextPlayer))
+                    player == view.NextPlayer,
+                    FloorColumn.Of(view, player)))
                 .ToArray();
         }
 

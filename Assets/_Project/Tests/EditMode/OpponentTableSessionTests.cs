@@ -18,6 +18,32 @@ namespace StarCartel.Tests
 
         private static readonly PlayerId P3 = new PlayerId(3);
 
+        [Test]
+        public void CommPodFloor_CarriesPublicCardStacks_MissingPlanets_TaxAndCompleteness_InTableOrder()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, SpaceStation, Draco, Rogue);
+            Play(game, P0, Lyra, StarSystemId.Lyra);
+            Play(game, P0, Lyra, StarSystemId.Lyra);
+            GameAssert.Accepted(game, new PlaceAddOn(P0, InHand(game, P0, SpaceStation).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            Play(game, P0, Draco, StarSystemId.Draco);
+            Play(game, P0, Rogue);
+            var screen = HotSeatSession.Start(game, openHands: true, seats: new[] { AI, Human }).Screen;
+
+            var floor = screen.Opponents.Single().Floor;
+
+            CollectionAssert.AreEqual(new StarSystemId?[] { StarSystemId.Lyra, StarSystemId.Draco, null }, floor.Select(c => c.System));
+            CollectionAssert.AreEqual(new[] { 0, 1, 0 }, floor.Select(c => c.Missing));
+            CollectionAssert.AreEqual(new[] { 5, 3, 0 }, floor.Select(c => c.Tax));
+            CollectionAssert.AreEqual(new[] { true, false, false }, floor.Select(c => c.IsComplete));
+            CollectionAssert.AreEqual(new[] { "planet.lyra", "planet.lyra", "action.space-station" }, floor[0].Stack.Select(c => c.Definition.Id));
+            CollectionAssert.AreEqual(screen.View.Tables[P0][1].Cards, floor[1].Cards);
+            CollectionAssert.AreEqual(screen.View.UnassignedRoguePlanets[P0], floor[2].Stack);
+            Assert.IsTrue(floor[2].IsUnassigned);
+            Assert.IsEmpty(screen.Floor, "The viewer has no Planets; the miniature belongs to the opponent.");
+        }
+
         [TestCase(false, true)]
         [TestCase(true, false)]
         public void MatchPoint_RequiresCompleteSystemsOfTwoDifferentStarSystems_ForViewerAndOpponent(bool sameSystem, bool expected)
@@ -59,6 +85,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { true, false, false }, opponents.Select(o => o.IsNext));
             // The active player is the viewer, so no panel shows plays left.
             Assert.IsTrue(opponents.All(o => o.PlaysLeft == null));
+            Assert.IsTrue(opponents.All(o => o.Floor.Count == 0), "An empty opponent Table has no miniature columns.");
         }
 
         [TestCase(2, 0, new[] { 1 })]
@@ -133,6 +160,10 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
             CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
+            var floor = session.Screen.Opponents.Single().Floor;
+            CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, floor.Select(c => c.Number));
+            CollectionAssert.AreEqual(new[] { 0, 0, 1 }, floor.Select(c => c.ZoneIndex));
+            CollectionAssert.AreEqual(new[] { 0, 1, 1 }, floor.Select(c => c.Missing));
             CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, groups.Select(g => g.Label));
         }
 

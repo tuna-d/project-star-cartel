@@ -304,7 +304,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ARogueOnlyOpponent_KeepsTheEmptySystemsLabelSeparateFromTheRogueCount(
+        public IEnumerator ARogueOnlyOpponent_ShowsTheirCardsAndCount_WithinThePod(
             [Values(false, true)] bool portrait, [Values(1, 2)] int rogueCount)
         {
             yield return Open(5);
@@ -325,10 +325,10 @@ namespace StarCartel.Tests
             yield return Show(game);
 
             var pod = _renderer.CommPodOf(P1);
-            var empty = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "No systems");
+            Assert.IsFalse(pod.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "No systems"));
             var rogues = pod.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Unassigned");
-            StringAssert.Contains($"{rogueCount} Rogue", rogues.GetComponentInChildren<TMP_Text>().text);
-            Assert.IsFalse(Bounds(empty.rectTransform).Overlaps(Bounds(rogues)), "No systems yet and the Rogue panel have separate readable space.");
+            CollectionAssert.Contains(Texts(rogues), $"{rogueCount} Rogue");
+            Assert.AreEqual(rogueCount, rogues.GetComponentsInChildren<CardView>().Length);
             Assert.AreEqual(normalHeight, Bounds(pod).height, 0.1f, "A Rogue-only pod keeps the normal row height.");
             var within = Bounds(pod);
             var rogueBounds = Bounds(rogues);
@@ -339,16 +339,17 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator LandscapeHandBacks_CountCards_AndCollapseThoseBeyondSeven()
+        public IEnumerator HandSizeStaysNumeric_WithoutCardBacks_EvenAboveSeven([Values(false, true)] bool portrait)
         {
             yield return Open(2);
-            yield return UseLayout(false);
+            yield return UseLayout(portrait);
             var warp = DeckFactory.CreateDeck().First(c => c.Id == "action.warp-jump");
             var game = Game.Create(2, Enumerable.Repeat(warp, 40).ToArray(), new Pcg32(7UL), startingPlayer: 1);
             var seats = new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer };
             yield return Show(game, seats, new[] { Difficulty.Normal, Difficulty.Hard });
             var pod = _renderer.CommPodOf(P1);
-            Assert.AreEqual(7, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            Assert.AreEqual("7", pod.Find("Hand size").GetComponent<TMP_Text>().text);
             Assert.IsFalse(Texts(pod).Any(t => t.Contains("Hand ") || t.Contains("Hard")));
             Assert.IsFalse(Texts(pod).Any(t => t.StartsWith("+")));
 
@@ -356,12 +357,12 @@ namespace StarCartel.Tests
                 Assert.IsTrue(game.Execute(new PlayAction(P1, game.ViewFor(P1).Hand.First().InstanceId)).Accepted);
             yield return Show(game, seats);
             pod = _renderer.CommPodOf(P1);
-            Assert.AreEqual(7, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            CollectionAssert.Contains(Texts(pod), "+3", "Ten cards show seven backs and three more.");
+            Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
+            Assert.AreEqual("10", pod.Find("Hand size").GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]
-        public IEnumerator ArenaPods_ShowAvatarArcs_AndSystemCardsOrChipsWithTax([Values(false, true)] bool portrait)
+        public IEnumerator ArenaPods_ShowAvatarArcs_AndMiniatureCardStacksWithTax([Values(false, true)] bool portrait)
         {
             yield return Open();
             yield return UseLayout(portrait);
@@ -374,20 +375,77 @@ namespace StarCartel.Tests
             Assert.AreEqual("P", avatar.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Initial").text);
             Assert.AreEqual(3, avatar.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("Complete System ")));
             Assert.IsNull(pod.Find("Sphere"));
-            if (!portrait) CollectionAssert.Contains(Texts(pod), "SYSTEMS");
-            else
-            {
-                Assert.IsNotNull(pod.Find("Hand icon"));
-                CollectionAssert.Contains(Texts(pod), game.ViewFor(P0).OpponentHandSizes[P1].ToString());
-                Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            }
+            Assert.IsFalse(Texts(pod).Contains("SYSTEMS"));
+            Assert.IsNotNull(pod.Find("Hand icon"));
+            Assert.AreEqual(game.ViewFor(P0).OpponentHandSizes[P1].ToString(), pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNotNull(group);
             Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)),
                 group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
-            if (!portrait)
-                Assert.AreEqual(2, group.GetComponentsInChildren<Image>().Count(i => i.name == "Planet"));
+            Assert.IsNotNull(group.Find("Complete glow"));
+            CollectionAssert.AreEqual(game.ViewFor(P0).Tables[P1].Single().Cards.Concat(game.ViewFor(P0).Tables[P1].Single().AddOns).Select(c => c.ToString()),
+                group.GetComponentsInChildren<CardView>().Select(c => c.name));
+        }
+
+        [UnityTest]
+        public IEnumerator FourPopulatedPods_ShowOneMiniaturePerGroup_AndFitBothLayouts([Values(false, true)] bool portrait)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            for (var seat = 1; seat < 5; seat++)
+            {
+                deck[seat] = deck[5 + seat] = definitions.First(d => d.Id == "planet.lyra");
+                deck[10 + seat] = definitions.First(d => d.Id == "planet.draco");
+            }
+            var game = Game.Create(5, deck, new Pcg32(7UL));
+            Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
+            for (var seat = 1; seat < 5; seat++)
+            {
+                var player = new PlayerId(seat);
+                foreach (var card in game.ViewFor(player).Hand.Where(c => c.Definition.IsPlanet).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0])).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
+            }
+            yield return Show(game);
+            Rect? previous = null;
+            foreach (var opponent in HotSeatSession.Start(game, openHands: true).Screen.Opponents)
+            {
+                var pod = _renderer.CommPodOf(opponent.Player);
+                var within = Bounds(pod);
+                var floor = pod.Find("Miniature Holo Floor");
+                Assert.AreEqual(2, floor.childCount);
+                Assert.AreEqual(3, floor.GetComponentsInChildren<CardView>().Length);
+                Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"));
+                Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Star"));
+                Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
+                foreach (var card in floor.GetComponentsInChildren<CardView>())
+                {
+                    var bounds = Bounds((RectTransform)card.transform);
+                    Assert.GreaterOrEqual(bounds.xMin, within.xMin - 0.1f);
+                    Assert.LessOrEqual(bounds.xMax, within.xMax + 0.1f);
+                    Assert.GreaterOrEqual(bounds.yMin, within.yMin - 0.1f);
+                    Assert.LessOrEqual(bounds.yMax, within.yMax + 0.1f);
+                }
+                if (previous.HasValue) Assert.IsFalse(previous.Value.Overlaps(within));
+                previous = within;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TouchingAMiniatureCard_OpensTheCommPodDrawer()
+        {
+            yield return Open();
+            var game = TablesInPlay();
+            yield return Show(game);
+            var miniature = _renderer.CommPodOf(P1).GetComponentInChildren<CardView>();
+            Assert.IsNotNull(miniature);
+            yield return Click(Bounds((RectTransform)miniature.transform).center);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.IsNotNull(_renderer.CommPodDrawerOf(P1));
         }
 
         [UnityTest]
@@ -461,7 +519,7 @@ namespace StarCartel.Tests
             var pod = _renderer.CommPodOf(P0);
             var rogue = pod.GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
             StringAssert.StartsWith("1", rogue.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
-            Assert.Greater(pod.GetComponentsInChildren<Image>().Count(i => i.name == "Empty"), 0,
+            Assert.Greater(pod.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"), 0,
                 "Incomplete groups show the Planets they still need.");
         }
         private IEnumerator UseLayout(bool portrait)

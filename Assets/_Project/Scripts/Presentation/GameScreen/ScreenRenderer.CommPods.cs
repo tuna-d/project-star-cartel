@@ -13,7 +13,7 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The Comm Pods of <see cref="ScreenRenderer"/>: one Comm Pod per opponent in turn order, closed showing the opponent's
-    /// name, avatar arcs, hand size, Vault value and a mini card or chip per Planet Group, and opened into a drawer below the row
+    /// name, avatar arcs, hand size, Vault value and a miniature Holo Floor, and opened into a drawer below the row
     /// with their Table card by card and their Vault. Opening is the viewer's choice and lives here, not in the rules:
     /// Comm Pods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
     /// a Table, the Comm Pods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
@@ -262,18 +262,18 @@ namespace StarCartel.Presentation
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(stats.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 110f : 34f, portrait ? width : pillWidth - 84f, 20f);
+            Ui.Place(stats.rectTransform, portrait ? width / 2f - 12f : pillX + 76f, portrait ? 90f : 34f,
+                portrait ? width / 2f + 8f : pillWidth - 134f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            if (portrait)
-            {
-                var icon = Ui.Panel("Hand icon", body.transform, Tokens.Colors.Accent, roundedSprite);
-                Ui.Place(icon.rectTransform, width / 2f - 24f, 94f, 10f, 14f);
-                var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left, table.HandSize.ToString());
-                Ui.Place(hand.rectTransform, width / 2f - 10f, 90f, 40f, 20f);
-            }
-            else ShowHandBacks(table.HandSize, body.transform, width);
+            var handX = portrait ? width / 2f - 62f : pillX + pillWidth - 50f;
+            var handTop = portrait ? 94f : 38f;
+            var icon = Ui.Panel("Hand icon", body.transform, Tokens.Colors.Accent, roundedSprite);
+            Ui.Place(icon.rectTransform, handX, handTop, 10f, 14f);
+            icon.raycastTarget = false;
+            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left, table.HandSize.ToString());
+            Ui.Place(hand.rectTransform, handX + 14f, handTop - 4f, 36f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait);
-            ShowCommPodSystems(table, body.transform, width, portrait);
+            ShowCommPodFloor(table, body.transform, width, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (screen.SelectablePlayers.Contains(player))
             {
@@ -306,94 +306,89 @@ namespace StarCartel.Presentation
                 Tween.Alpha(opacity, 1f, 0.45f, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
-        private void ShowHandBacks(int count, Transform parent, float width)
+        /// <summary>The opponent's public Table drawn from the same columns as the viewer's Holo Floor.</summary>
+        private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, bool portrait)
         {
-            var shown = Mathf.Min(count, 7);
-            const float cardWidth = 28f, gap = 5f;
-            var total = shown * (cardWidth + gap) - gap + (count > shown ? 34f : 0f);
-            var left = (width - total) / 2f;
-            for (var i = 0; i < shown; i++)
-            {
-                var back = Ui.Panel("Card back", parent, Color.white);
-                back.sprite = Surfaces.CardBack;
-                back.raycastTarget = false;
-                Ui.Place(back.rectTransform, left + i * (cardWidth + gap), 72f, cardWidth, 38f);
-            }
-            if (count <= shown) return;
-            var more = Ui.Text("More cards", parent, boldFont, 16f, Tokens.Colors.Text, TextAlignmentOptions.Center, $"+{count - shown}");
-            Ui.Place(more.rectTransform, left + shown * (cardWidth + gap), 72f, 34f, 38f);
-        }
-
-        private void ShowCommPodSystems(OpponentTable table, Transform parent, float width, bool portrait)
-        {
-            var rogueOnly = table.Groups.Count == 0 && table.UnassignedRoguePlanets.Count > 0;
-            if (!portrait)
-            {
-                var label = Ui.Text("Systems label", parent, headingFont, 12f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "SYSTEMS");
-                Ui.Place(label.rectTransform, 0f, 112f, width, 18f);
-            }
-            if (table.Groups.Count == 0)
+            var columns = table.Floor;
+            var top = portrait ? 116f : 78f;
+            var height = portrait ? 76f : 124f;
+            if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, portrait ? 11f : 16f, Tokens.Colors.TextMuted,
                     TextAlignmentOptions.Center, "No systems yet");
-                Ui.Place(none.rectTransform, 0f, rogueOnly ? 132f : 136f, width, rogueOnly ? 20f : 24f);
+                Ui.Place(none.rectTransform, 0f, top, width, 24f);
+                return;
             }
-            var count = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
-            if (count == 0) return;
-            var cardWidth = portrait ? 32f : 58f;
-            var cardHeight = portrait ? (rogueOnly ? 32f : 52f) : (rogueOnly ? 48f : 76f);
-            const float gap = 8f;
-            var contentWidth = count * (cardWidth + gap) - gap + 8f;
-            var content = HorizontalScroll(parent, "Systems row", 0f, rogueOnly ? 154f : 132f, width, cardHeight + 8f, contentWidth);
-            var start = (content.rect.width - (contentWidth - 8f)) / 2f;
-            var groups = table.Groups.Select(t => t.Group).ToList();
-            for (var i = 0; i < table.Groups.Count; i++)
+            var floor = Ui.Rect("Miniature Holo Floor", parent);
+            Ui.Place(floor, 4f, top, width - 8f, height);
+            const float padding = 4f;
+            var share = (floor.rect.width - 2f * padding) / columns.Count;
+            var gap = Mathf.Min(6f, share * 0.15f);
+            var taxHeight = portrait ? 16f : 20f;
+            var slots = columns.Max(c => c.Stack.Count + c.Missing);
+            var columnWidth = Mathf.Min(portrait ? 48f : 74f,
+                share - gap);
+            var cardWidth = Mathf.Min(portrait ? 32f : 58f, columnWidth * 0.8f);
+            var scale = Mathf.Min(cardWidth / CardWidth,
+                (height - taxHeight - 2f * padding) / (CardHeight + (slots - 1) * CardView.PlateOnTopReveal));
+            cardWidth = CardWidth * scale;
+            var step = CardView.PlateOnTopReveal * scale;
+            var stackHeight = CardHeight * scale + (slots - 1) * step;
+            var cardLeft = (columnWidth - cardWidth) / 2f;
+            var left = (floor.rect.width - columns.Count * columnWidth - (columns.Count - 1) * gap) / 2f;
+            for (var i = 0; i < columns.Count; i++)
             {
-                var entry = table.Groups[i];
-                var group = entry.Group;
-                var colour = CardPalette.SystemColour(group.System);
-                var root = Ui.Panel(StarSystems.Get(group.System).Name, content, Color.Lerp(Tokens.Colors.Surface, colour, 0.15f), roundedSprite);
-                Ui.Place(root.rectTransform, start + i * (cardWidth + gap), 4f, cardWidth, cardHeight);
-                if (group.IsComplete) Glow(root.gameObject);
-                var art = Art("System colour", root.transform, Surfaces.Disc, colour);
-                Ui.Place(art.rectTransform, portrait ? 7f : 17f, 5f, portrait ? 18f : 24f, portrait ? 18f : 24f);
-                var tax = Ui.Rect("Tax", root.transform);
-                Ui.Place(tax, 0f, portrait ? 30f : 0f, cardWidth, 18f);
-                var amount = Ui.Text("Amount", tax, boldFont, portrait ? 11f : 10f, portrait ? Tokens.Colors.Text : Tokens.Colors.Accent,
-                    TextAlignmentOptions.Center, Crystals.Format(entry.Tax));
-                Ui.Stretch(amount.rectTransform);
-                if (!portrait)
+                var column = columns[i];
+                var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
+                var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
+                Ui.Place(root, left + i * (columnWidth + gap), padding, columnWidth, stackHeight + taxHeight);
+                if (column.IsComplete)
                 {
-                    var name = Ui.Text("System", root.transform, headingFont, 8f, colour, TextAlignmentOptions.Center, StarSystems.Get(group.System).Name.ToUpperInvariant());
-                    Ui.Place(name.rectTransform, 1f, 32f, cardWidth - 2f, 20f);
-                    name.enableAutoSizing = true;
-                    name.fontSizeMin = 5f;
-                    name.fontSizeMax = 8f;
-                    for (var dot = 0; dot < entry.SystemSize; dot++)
-                    {
-                        var held = dot < entry.PlanetCount;
-                        var planet = Art(held ? "Planet" : "Empty", root.transform, held ? Surfaces.Disc : Surfaces.ThickRing, colour);
-                        Ui.Place(planet.rectTransform, (cardWidth - entry.SystemSize * 8f) / 2f + dot * 8f, 62f, 6f, 6f);
-                    }
+                    var glow = Ui.Panel("Complete glow", root, CardPalette.WithAlpha(colour, 0.2f), roundedSprite);
+                    Ui.Place(glow.rectTransform, cardLeft - 2f, -2f, cardWidth + 4f, stackHeight + 4f);
+                    glow.raycastTarget = false;
+                    Glow(glow.gameObject);
                 }
-                if (group.IsComplete)
+                for (var c = 0; c < column.Stack.Count; c++)
                 {
-                    var star = Art("Star", root.transform, Surfaces.Star, Tokens.Colors.Accent);
-                    Ui.Place(star.rectTransform, cardWidth - 12f, -2f, 14f, 14f);
+                    var card = column.Stack[c];
+                    var view = Instantiate(cardPrefab, root, false);
+                    view.name = card.ToString();
+                    Ui.Place((RectTransform)view.transform, cardLeft, c * step, CardWidth, CardHeight);
+                    view.transform.localScale = new Vector3(scale, scale, 1f);
+                    view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null,
+                        column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                    view.PlateOnTop = true;
+                    // The miniature belongs to the pod's button; touching a card still opens the drawer.
+                    foreach (var graphic in view.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
                 }
-                RememberGroupArea(table.Player, group, root.rectTransform);
-                var zone = TableGroup.IndexInSystem(groups, i);
-                RememberPlanetGroup(table.Player, group.System, zone, root.rectTransform, group.Cards);
-                RememberTaxLabel(table.Player, group.System, zone, amount, amount.text);
-            }
-            if (table.UnassignedRoguePlanets.Count > 0)
-            {
-                var rogue = Ui.Panel("Unassigned", content, Tokens.Colors.Surface, roundedSprite);
-                Ui.Place(rogue.rectTransform, start + table.Groups.Count * (cardWidth + gap), 4f, cardWidth, cardHeight);
-                var countLabel = Ui.Text("Held", rogue.transform, bodyFont, 12f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
-                    $"{table.UnassignedRoguePlanets.Count} Rogue");
-                Ui.Stretch(countLabel.rectTransform);
-                RememberPlanetGroup(table.Player, null, 0, rogue.rectTransform);
+                for (var m = 0; m < column.Missing; m++)
+                {
+                    var outline = Ui.Panel("Missing", root, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                    Ui.Place(outline.rectTransform, cardLeft, (column.Stack.Count + m) * step, cardWidth, CardHeight * scale);
+                    outline.raycastTarget = false;
+                }
+                var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
+                var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, portrait ? 11f : 14f,
+                    Tokens.Colors.Text, TextAlignmentOptions.Center,
+                    column.IsUnassigned ? $"{column.Planets} Rogue" : Crystals.Format(column.Tax));
+                tax.enableAutoSizing = true;
+                tax.fontSizeMin = 6f;
+                tax.fontSizeMax = portrait ? 11f : 14f;
+                Ui.Place(tax.rectTransform, starWidth, stackHeight, columnWidth - starWidth, taxHeight);
+                if (column.IsComplete)
+                {
+                    var star = Art("Star", root, Surfaces.Star, Tokens.Colors.Accent);
+                    Ui.Place(star.rectTransform, 0f, stackHeight + 3f, starWidth * 0.8f, starWidth * 0.8f);
+                    star.raycastTarget = false;
+                }
+                if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);
+                else
+                {
+                    RememberGroupArea(table.Player, column.Group, root);
+                    RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
+                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text);
+                }
             }
         }
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
