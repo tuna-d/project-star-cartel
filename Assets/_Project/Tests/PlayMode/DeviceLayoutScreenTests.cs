@@ -171,6 +171,8 @@ namespace StarCartel.Tests
                         Assert.IsFalse(LedgerButton("UNDO").interactable);
                         var vault = _renderer.VaultShelf.Cards.GetComponentsInChildren<CardView>();
                         Assert.IsNotEmpty(vault, "The Vault Shelf lies open to pick from.");
+                        Assert.IsFalse(Overlap(_renderer.VaultShelf.Root, _renderer.HandOf(choosingPlayer)),
+                            "The Vault Shelf, its caption and rail included, does not lie over the lowered hand.");
                         Assert.IsNotEmpty(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()),
                             "The Holo Floor's Planets can be picked.");
                         _renderer.CardClicked += session.ClickCard;
@@ -181,9 +183,20 @@ namespace StarCartel.Tests
                         yield return null;
                         Assert.AreEqual(1, _renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length,
                             "The chosen card shows in the viewer's row.");
+                        // A second card, so Undo has more than one to return.
+                        _renderer.VaultShelf.Cards.GetComponentsInChildren<CardView>()
+                            .Concat(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
+                            .First(c => !c.name.EndsWith("#" + session.Screen.ChosenCards[0]) && c.GetComponent<CardPointer>() != null)
+                            .GetComponent<CardPointer>().OnPointerClick(
+                            new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                        Assert.AreEqual(2, session.Screen.ChosenCards.Count, "Tapping another Vault card chooses it too.");
+                        _renderer.Render(session.Screen, false);
+                        yield return null;
+                        _renderer.Undone += session.UnchooseAll;
                         LedgerButton("UNDO").onClick.Invoke();
+                        _renderer.Undone -= session.UnchooseAll;
                         _renderer.CardClicked -= session.ClickCard;
-                        Assert.IsEmpty(session.Screen.ChosenCards, "UNDO removes the most recently selected card.");
+                        Assert.IsEmpty(session.Screen.ChosenCards, "UNDO returns every chosen card.");
                         _renderer.Render(session.Screen, false);
                         yield return null;
                     }
@@ -221,6 +234,31 @@ namespace StarCartel.Tests
                     }
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator TheHandoffScreen_ShowsThePublicLedger_AboveTheNameOfThePlayerToTakeTheScreen([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return OverlayLayout(portrait);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.IsNotNull(session.Screen.Ledger);
+
+            _renderer.Render(session.Screen, false);
+            yield return null;
+
+            var panel = _renderer.GetComponentsInChildren<RectTransform>()
+                .Single(r => r.name == "Payment Ledger" && r.GetComponent<CanvasGroup>() != null);
+            AssertInsideTheSafeArea(panel);
+            var name = _renderer.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name" && t.transform.parent.name == "Handoff");
+            Assert.IsFalse(Overlap(panel, name.rectTransform), "The ledger does not cover the name of the player to take the screen.");
+            Assert.IsNull(_renderer.Ledger, "The ledger of the game screen stays away while the game is hidden.");
+            Assert.IsEmpty(panel.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled),
+                "Nobody pays from the Handoff Screen.");
+            Assert.IsNull(OnScreenText.WhyUnreadable(panel.GetComponentsInChildren<TMP_Text>().First(t => t.name == "Title"),
+                (RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform), "The ledger's title is readable.");
         }
 
         private static bool Overlap(RectTransform a, RectTransform b)
