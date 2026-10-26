@@ -411,28 +411,42 @@ namespace StarCartel.Tests
                 Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
             }
             yield return Show(game);
+            var opponents = HotSeatSession.Start(game, openHands: true).Screen.Opponents;
+            Assert.AreEqual(4, opponents.Count);
+            var screen = Bounds((RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform);
+            var area = Bounds((RectTransform)_renderer.CommPodOf(opponents[0].Player).parent);
+            AssertWithin(area, screen, "The Comm Pods area lies on the screen.");
             Rect? previous = null;
-            foreach (var opponent in HotSeatSession.Start(game, openHands: true).Screen.Opponents)
+            foreach (var opponent in opponents)
             {
                 var pod = _renderer.CommPodOf(opponent.Player);
                 var within = Bounds(pod);
+                AssertWithin(within, screen, $"{opponent.Player}'s Comm Pod lies on the screen.");
+                AssertWithin(within, area, $"{opponent.Player}'s Comm Pod lies in the Comm Pods area.");
                 var floor = pod.Find("Miniature Holo Floor");
                 Assert.AreEqual(2, floor.childCount);
                 Assert.AreEqual(3, floor.GetComponentsInChildren<CardView>().Length);
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"));
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Star"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
-                foreach (var card in floor.GetComponentsInChildren<CardView>())
+                // Every card, Missing outline, Tax and star of the miniature stays inside its own pod; the Complete glow may bleed past its stack.
+                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Complete glow"))
+                    AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
+                if (previous.HasValue)
                 {
-                    var bounds = Bounds((RectTransform)card.transform);
-                    Assert.GreaterOrEqual(bounds.xMin, within.xMin - 0.1f);
-                    Assert.LessOrEqual(bounds.xMax, within.xMax + 0.1f);
-                    Assert.GreaterOrEqual(bounds.yMin, within.yMin - 0.1f);
-                    Assert.LessOrEqual(bounds.yMax, within.yMax + 0.1f);
+                    Assert.IsFalse(previous.Value.Overlaps(within), "The Comm Pods do not overlap.");
+                    Assert.Greater(within.center.x, previous.Value.center.x, "The Comm Pods lie side by side across the screen.");
                 }
-                if (previous.HasValue) Assert.IsFalse(previous.Value.Overlaps(within));
                 previous = within;
             }
+        }
+
+        private static void AssertWithin(Rect inner, Rect outer, string message)
+        {
+            Assert.GreaterOrEqual(inner.xMin, outer.xMin - 0.1f, message);
+            Assert.LessOrEqual(inner.xMax, outer.xMax + 0.1f, message);
+            Assert.GreaterOrEqual(inner.yMin, outer.yMin - 0.1f, message);
+            Assert.LessOrEqual(inner.yMax, outer.yMax + 0.1f, message);
         }
 
         [UnityTest]
@@ -747,7 +761,7 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             yield return null;
 
-            var holder = session.Screen.Opponents.Single(o => o.Groups.SelectMany(g => g.Group.Cards).Any(c => session.Screen.HighlightedCards.Contains(c.InstanceId)));
+            var holder = session.Screen.Opponents.Single(o => o.Floor.Where(c => !c.IsUnassigned).SelectMany(c => c.Cards).Any(c => session.Screen.HighlightedCards.Contains(c.InstanceId)));
             Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
             Assert.IsTrue(_renderer.IsCommPodOpen(holder.Player));
             Assert.IsNotNull(_renderer.CommPodDrawerOf(holder.Player));

@@ -401,7 +401,7 @@ namespace StarCartel.Presentation
         }
 
         private static bool HoldsTargets(ScreenModel screen, OpponentTable table) =>
-            TableCards(table.Groups.Select(g => g.Group)).Any(c => IsTarget(screen, c.InstanceId));
+            TableCards(table.Floor.Where(c => !c.IsUnassigned).Select(c => c.Group)).Any(c => IsTarget(screen, c.InstanceId));
 
         /// <summary>The Comm Pods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
@@ -489,7 +489,7 @@ namespace StarCartel.Presentation
             close.transform.SetParent(drawer.transform, false);
             Ui.Place((RectTransform)close.transform, width - DrawerCloseWidth - 12f, spectating ? vaultTop - 4f : 4f, DrawerCloseWidth, 36f);
 
-            if (table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0) == 0)
+            if (table.Floor.Count == 0)
             {
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);

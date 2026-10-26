@@ -128,14 +128,18 @@ namespace StarCartel.Tests
             var table = session.Screen.Opponents.Single();
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(P1, table.Player);
-            CollectionAssert.AreEqual(view.Tables[P1], table.Groups.Select(g => g.Group));
-            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco }, table.Groups.Select(g => g.Group.System));
-            CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, table.Groups.Select(g => g.Tax));
-            CollectionAssert.AreEqual(new[] { 2, 1 }, table.Groups.Select(g => g.PlanetCount));
-            CollectionAssert.AreEqual(new[] { 2, 2 }, table.Groups.Select(g => g.SystemSize));
-            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, table.Groups.Select(g => g.Label));
-            CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], table.UnassignedRoguePlanets);
-            Assert.AreEqual(Rogue, table.UnassignedRoguePlanets.Single().Definition);
+            var groups = table.Floor.Where(c => !c.IsUnassigned).ToArray();
+            CollectionAssert.AreEqual(view.Tables[P1], groups.Select(c => c.Group));
+            CollectionAssert.AreEqual(new StarSystemId?[] { StarSystemId.Lyra, StarSystemId.Draco }, groups.Select(c => c.System));
+            CollectionAssert.AreEqual(new[] { view.Tax(P1, StarSystemId.Lyra), view.Tax(P1, StarSystemId.Draco) }, groups.Select(c => c.Tax));
+            CollectionAssert.AreEqual(new[] { 2, 1 }, groups.Select(c => c.Planets));
+            CollectionAssert.AreEqual(new[] { 2, 2 }, groups.Select(c => c.Size));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, groups.Select(c => c.Label));
+            var unassigned = table.Floor.Last();
+            Assert.IsTrue(unassigned.IsUnassigned, "The Unassigned Rogue Planets are the last column.");
+            CollectionAssert.AreEqual(view.UnassignedRoguePlanets[P1], unassigned.Cards);
+            Assert.AreEqual(Rogue, unassigned.Cards.Single().Definition);
+            Assert.IsNull(unassigned.Label, "Unassigned Rogue Planets have no group label.");
             Assert.AreEqual(view.OpponentHandSizes[P1], table.HandSize);
             Assert.AreEqual(3, table.VaultTotal);
             Assert.AreEqual(1, table.CompleteSystems);
@@ -156,15 +160,13 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             var session = HotSeatSession.Start(game, openHands: true);
 
-            var groups = session.Screen.Opponents.Single().Groups;
-
-            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, groups.Select(g => g.Group.System));
-            CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, groups.Select(g => g.Number));
             var floor = session.Screen.Opponents.Single().Floor;
+
+            CollectionAssert.AreEqual(new StarSystemId?[] { StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Lyra }, floor.Select(c => c.System));
             CollectionAssert.AreEqual(new int?[] { 1, null, 2 }, floor.Select(c => c.Number));
             CollectionAssert.AreEqual(new[] { 0, 0, 1 }, floor.Select(c => c.ZoneIndex));
             CollectionAssert.AreEqual(new[] { 0, 1, 1 }, floor.Select(c => c.Missing));
-            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, groups.Select(g => g.Label));
+            CollectionAssert.AreEqual(new[] { "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", "1/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>" }, floor.Select(c => c.Label));
         }
 
         [TestCase(0, "2/2 · 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>")]
@@ -189,9 +191,9 @@ namespace StarCartel.Tests
 
             var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
 
-            Assert.AreEqual(label, table.Groups.Single().Label);
-            Assert.AreEqual(1, table.UnassignedRoguePlanets.Count);
-            Assert.AreEqual(1, table.Groups.Count, "Unassigned Rogue Planets have no group label.");
+            Assert.AreEqual(label, table.Floor.First().Label);
+            Assert.AreEqual(1, table.Floor.Last().Cards.Count);
+            Assert.AreEqual(1, table.Floor.Count(c => c.Label != null), "Unassigned Rogue Planets have no group label.");
         }
 
         [Test]
