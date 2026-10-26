@@ -1264,8 +1264,7 @@ namespace StarCartel.Interaction
             return Enumerable.Range(1, count - 1)
                 .Select(i => new PlayerId((view.Viewer.Index + i) % count))
                 .Select(player => new OpponentTable(player,
-                    view.Tables[player].Select((g, i) => new TableGroup(g, view.Tax(player, g.System), TableGroup.NumberOf(view.Tables[player], i))).ToArray(),
-                    view.UnassignedRoguePlanets[player],
+                    FloorColumn.Of(view, player),
                     view.OpponentHandSizes[player],
                     view.VaultValue(player),
                     view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),

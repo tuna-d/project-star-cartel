@@ -142,9 +142,10 @@ namespace StarCartel.Tests
             }
             else
             {
-                var dots = group.GetComponentsInChildren<Image>();
-                Assert.AreEqual(count, dots.Count(i => i.name == "Planet"), "The Comm Pod shows each held Planet.");
-                Assert.AreEqual(StarSystems.Get(system).Size - count, dots.Count(i => i.name == "Empty"), "The Comm Pod shows each missing Planet.");
+                Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
+                    "The Comm Pod shows each held Planet as a card.");
+                Assert.AreEqual(StarSystems.Get(system).Size - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                    "The Comm Pod outlines each missing Planet.");
             }
         }
 

@@ -136,11 +136,14 @@ namespace StarCartel.Tests
                 Assert.AreEqual($"{count}/4", labels.Single(t => t.name == "Held").text);
             else
             {
-                var dots = group.GetComponentsInChildren<Image>();
-                Assert.AreEqual(count, dots.Count(i => i.name == "Planet"), "The Comm Pod shows each held Planet.");
-                Assert.AreEqual(4 - count, dots.Count(i => i.name == "Empty"), "The Comm Pod shows each missing Planet.");
+                Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
+                    "The Comm Pod shows each held Planet as a card.");
+                Assert.AreEqual(4 - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                    "The Comm Pod outlines each missing Planet.");
             }
-            Assert.AreEqual(Crystals.Format(tax), labels.Single(t => t.name == "Tax" || (t.name == "Amount" && t.transform.parent.name == "Tax")).text);
+            var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
+                : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
+            Assert.AreEqual(Crystals.Format(tax), amount.text);
         }
 
         [UnityTest]
@@ -208,7 +211,11 @@ namespace StarCartel.Tests
                 AssertGroup(actor, 2, 2);
                 AssertGroup(victim, 1, 1);
                 foreach (var opponent in screen.Opponents)
-                    Assert.IsEmpty(_renderer.CommPodOf(opponent.Player).GetComponentsInChildren<CardView>(), "A transfer does not reveal opponents' hands.");
+                    CollectionAssert.AreEquivalent(
+                        screen.View.Tables[opponent.Player].SelectMany(g => g.Cards.Concat(g.AddOns))
+                            .Concat(screen.View.UnassignedRoguePlanets[opponent.Player]).Select(c => c.ToString()),
+                        _renderer.CommPodOf(opponent.Player).GetComponentsInChildren<CardView>().Select(c => c.name),
+                        "A transfer shows only public Table cards, never opponents' hands.");
                 Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" || i.name == "Spy Satellite beam"));
             }
         }

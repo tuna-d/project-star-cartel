@@ -538,7 +538,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height)
         {
-            var columns = table.Groups.Count + (table.UnassignedRoguePlanets.Count > 0 ? 1 : 0);
+            var columns = table.Floor.Count;
             if (columns == 0) return;
             var columnWidth = MiniCardWidth;
             var contentWidth = 2f * MiniPadding + columns * columnWidth + (columns - 1) * MiniGap;
@@ -560,11 +560,18 @@ namespace StarCartel.Presentation
             var bottom = viewport.rect.height - MiniCaptionHeight - 8f;
             var cardHeight = Mathf.Min(MiniCardHeight, bottom - top);
 
-            for (var g = 0; g < table.Groups.Count; g++)
+            for (var g = 0; g < columns; g++)
             {
-                var group = table.Groups[g].Group;
-                var number = table.Groups[g].Number;
+                var column = table.Floor[g];
                 var x = MiniPadding + g * (columnWidth + MiniGap);
+                if (column.IsUnassigned)
+                {
+                    MiniCaption(panel, "Unassigned", Tokens.Colors.TextMuted, x, 0f, columnWidth);
+                    ShowFan(screen, panel, column.Cards, _ => CardPlacement.Unassigned, x, top, columnWidth, cardHeight, bottom);
+                    continue;
+                }
+                var group = column.Group;
+                var number = column.Number;
                 if (number != null) MiniCaption(panel, $"#{number}", Tokens.Colors.TextMuted, x, 0f, columnWidth);
                 var cards = TableCards(new[] { group }).ToList();
                 var frame = Ui.Panel(group.IsComplete ? "Complete" : "Group", panel, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted,
@@ -572,15 +579,9 @@ namespace StarCartel.Presentation
                 var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
                 Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
-                MiniCaption(panel, table.Groups[g].Label,
+                MiniCaption(panel, column.Label,
                     group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x, top + fan + 4f, columnWidth);
             }
-
-            var unassigned = table.UnassignedRoguePlanets;
-            if (unassigned.Count == 0) return;
-            var left = MiniPadding + table.Groups.Count * (columnWidth + MiniGap);
-            MiniCaption(panel, "Unassigned", Tokens.Colors.TextMuted, left, 0f, columnWidth);
-            ShowFan(screen, panel, unassigned, _ => CardPlacement.Unassigned, left, top, columnWidth, cardHeight, bottom);
         }
 
         /// <summary>How far each of <paramref name="count"/> small cards lies below the one before, closer together to fit <paramref name="room"/>.</summary>

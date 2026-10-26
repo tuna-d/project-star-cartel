@@ -452,10 +452,11 @@ namespace StarCartel.Interaction
         public bool IsMatchPoint => CoreInfo.IsMatchPoint(CompleteSystems);
         public PlayerId Player { get; }
 
-        /// <summary>Their Planet Groups in the order of their Table, each with its Star System's Tax.</summary>
-        public IReadOnlyList<TableGroup> Groups { get; }
-
-        public IReadOnlyList<Card> UnassignedRoguePlanets { get; }
+        /// <summary>
+        /// The columns of their Table, as on the Holo Floor: their Planet Groups in the order of their Table, each with its
+        /// Star System's Tax, then their Unassigned Rogue Planets. Their miniature Holo Floor and opened Comm Pod draw these.
+        /// </summary>
+        public IReadOnlyList<FloorColumn> Floor { get; }
 
         public int HandSize { get; }
 
@@ -477,45 +478,23 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is their turn, so their Comm Pod pulses.</summary>
         public bool IsActive => PlaysLeft != null;
 
-        public OpponentTable(PlayerId player, IReadOnlyList<TableGroup> groups, IReadOnlyList<Card> unassignedRoguePlanets,
-            int handSize, int vaultTotal, IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
+        public OpponentTable(PlayerId player, IReadOnlyList<FloorColumn> floor, int handSize, int vaultTotal,
+            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
         {
-            VaultCards = vaultCards;
             Player = player;
-            Groups = groups;
-            UnassignedRoguePlanets = unassignedRoguePlanets;
+            Floor = floor;
             HandSize = handSize;
             VaultTotal = vaultTotal;
+            VaultCards = vaultCards;
             CompleteSystems = completeSystems;
             PlaysLeft = playsLeft;
             IsNext = isNext;
         }
     }
 
-    /// <summary>A Planet Group on a Table, with the Tax its Star System demands.</summary>
-    public sealed class TableGroup
+    /// <summary>Where a Planet Group lies among the Planet Groups of its Star System on a Table.</summary>
+    public static class TableGroup
     {
-        /// <summary>Its Planets, Star System, completeness, add-ons and captured Rogue Planets.</summary>
-        public PlanetGroup Group { get; }
-
-        public int Tax { get; }
-
-        public int PlanetCount => Group.Cards.Count;
-        public int SystemSize => StarSystems.Get(Group.System).Size;
-
-        /// <summary>Planets against the Star System's size and the current Tax, for the opponent panel.</summary>
-        public string Label => $"{PlanetCount}/{SystemSize} · {Crystals.Format(Tax)}";
-
-        /// <summary>Its number among the Planet Groups of its Star System on the Table (see <see cref="NumberOf"/>), or null when it is the only one.</summary>
-        public int? Number { get; }
-
-        public TableGroup(PlanetGroup group, int tax, int? number = null)
-        {
-            Group = group;
-            Tax = tax;
-            Number = number;
-        }
-
         /// <summary>
         /// The number of <c>groups[index]</c> among the Planet Groups of its Star System in <paramref name="groups"/>,
         /// counting from 1 in Table order, or null when it is the only one; so two Planet Groups of one Star System read

@@ -5,8 +5,9 @@ using StarCartel.GameCore;
 namespace StarCartel.Interaction
 {
     /// <summary>
-    /// One column of the viewer's Holo Floor: a Planet Group, or all Unassigned Rogue Planets together. The screen draws
-    /// what it states and decides nothing.
+    /// One column of a Table as the screen shows it: on the viewer's Holo Floor, or on an opponent's miniature Holo Floor
+    /// and opened Comm Pod. A Planet Group, or all Unassigned Rogue Planets together. The screen draws what it states and
+    /// decides nothing.
     /// </summary>
     public sealed class FloorColumn
     {
@@ -51,6 +52,9 @@ namespace StarCartel.Interaction
 
         /// <summary>The Tax the owner charges for its Star System now, with the add-ons; 0 for the Unassigned Rogue Planets.</summary>
         public int Tax { get; }
+
+        /// <summary>Planets against the Star System's size and the current Tax, for an opened Comm Pod; null for the Unassigned Rogue Planets.</summary>
+        public string Label => IsUnassigned ? null : $"{Planets}/{Size} · {Crystals.Format(Tax)}";
 
         /// <summary>The Tax for each number of Planets, from one Planet, without add-ons; empty for the Unassigned Rogue Planets.</summary>
         public IReadOnlyList<int> TaxLadder { get; }
