@@ -166,6 +166,25 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ATaxLevyPaidByTheViewer_ThroughTheSessionsLedgers_ShakesAndBursts()
+        {
+            var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(session, Regional);
+            Pay(session, Money5);
+
+            var screen = session.Screen;
+            // The payment plays on the payer's own screen, whoever the session then shows.
+            var context = new FeedbackContext(P1, false, AISpeed.Normal, new PlayerId[0]);
+            var cues = Feedback.Plan(screen.EventsToPlay, screen.View, context, screen.LedgersToPlay).SelectMany(c => c).ToList();
+            var events = string.Join(",", screen.EventsToPlay.Select(e => e.GetType().Name));
+            var rows = string.Join(",", screen.LedgersToPlay.SelectMany(l => l.Rows).Select(r => r.Payer + "/" + (r.Event != null)));
+            var diag = $"viewer {screen.Viewer}, events {events}, rows {rows}";
+
+            Assert.AreEqual(1, cues.Count(c => c.IsMotion && c.Motion == MotionCueKind.Shake), "The payment event matches the ledger's row by reference. " + diag);
+            Assert.AreEqual(1, cues.Count(c => c.IsMotion && c.Motion == MotionCueKind.Burst));
+        }
+
+        [Test]
         public void ARowPaidWithAPlanet_SaysSo()
         {
             var game = GameWhere(new[] { Bounty }, new[] { Draco });

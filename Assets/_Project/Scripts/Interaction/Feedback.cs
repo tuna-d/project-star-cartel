@@ -420,9 +420,6 @@ namespace StarCartel.Interaction
             {
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Payer, amount: -cash));
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Creditor, amount: cash));
-            }
-            if (cash > 0)
-            {
                 var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
                     amount: payment.Payer == context.Viewer ? -cash : cash));
