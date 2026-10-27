@@ -10,7 +10,7 @@ It follows the style of the card illustrations in `visual-prompt-book.md` (Holo 
 2. Style notes for the game screen
 3. Checklist for accepting an image
 4. Order and reference images
-5. Asset list (13 images)
+5. Asset list (23 images)
 6. Prompts: card back
 7. Prompts: Holo Floor
 8. Prompts: sky
@@ -62,7 +62,7 @@ Reject and re-roll on any "no".
 7. Transparency: prefer a tool with real alpha. Otherwise generate on solid black for glowing images (then luminance to alpha) or on solid pure green `#00FF00` for solid objects (then remove the green and check the edge on a dark background).
 8. Save as PNG, sRGB, 8-bit. No JPEG.
 
-## 5. Asset list (13 images)
+## 5. Asset list (23 images)
 
 All files go to `Assets/_Project/Art/Placeholders/`.
 
@@ -78,6 +78,16 @@ All files go to `Assets/_Project/Art/Placeholders/`.
 | 8.5 | `ambient-moon.png` | 256 x 256 | transparent | about 24 to 40 | replaces (was 128 x 128) |
 | 8.6 | `asteroid.png` | 256 x 256 | transparent | about 20 to 50, three copies, turning | replaces (was 128 x 128) |
 | 8.7 | `satellite.png` | 256 x 256 | transparent | about 60 x 60 | replaces (was 128 x 128) |
+| 8.8 | `ship-fighter.png` | 256 x 128 | transparent | about 40 x 20, in flights of 2 or 3 | new in v0.7.7.1 |
+| 8.9 | `ship-raider.png` | 256 x 128 | transparent | about 40 x 20, in dogfights | new in v0.7.7.1 |
+| 8.10 | `ship-cruiser.png` | 512 x 256 | transparent | about 150 x 60, drifting slowly | new in v0.7.7.1 |
+| 8.11 | `ship-interceptor.png` | 256 x 128 | transparent | about 48 x 24, in pairs | new in v0.7.7.1 |
+| 8.12 | `ship-bomber.png` | 256 x 128 | transparent | about 56 x 28 | new in v0.7.7.1 |
+| 8.13 | `ship-corvette.png` | 512 x 256 | transparent | about 95 x 45 | new in v0.7.7.1 |
+| 8.14 | `ship-drone.png` | 128 x 64 | transparent | about 24 x 16, in pairs | new in v0.7.7.1 |
+| 8.15 | `ship-gunship.png` | 512 x 256 | transparent | about 80 x 45 | new in v0.7.7.1 |
+| 8.16 | `ship-scout.png` | 128 x 64 | transparent | about 30 x 16 | new in v0.7.7.1 |
+| 8.17 | `ship-carrier.png` | 1024 x 512 | transparent | about 290 x 90, very rare | new in v0.7.7.1 |
 | 9.1 | `vault-crystal.png` | 512 x 512 | transparent | about 120 x 120 | replaces |
 | 9.2 | `warp-ring.png` | 512 x 512 | transparent | about 130 x 130, turning | replaces |
 | 9.3 | `payment-spark.png` | 64 x 64 | transparent, white | tiny, tinted | replaces (optional) |
@@ -140,6 +150,65 @@ File `satellite.png`, 256 x 256, transparent. A small satellite that crosses the
 
 > A small sci-fi satellite seen from the side, a compact body with two flat solar panel wings and a short antenna, dark metal with teal-blue panel cells, lit from the upper left, a thin teal rim light, no lights, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp silhouette, transparent background, no text, no watermark, square.
 
+### Spaceships (8.8 to 8.17)
+New in v0.7.7.1: spaceships that fly across the upper half of the sky and down beside the Holo Floor, behind every card, panel and Comm Pod, at full strength (they are background because everything covers them, not because they are faded). There are 10 ships in three groups: the **Cartel** (teal and white: Fighter, Interceptor, Bomber, Corvette), the **Pirates** (dark gunmetal and magenta: Raider, Drone, Gunship) and **neutral traffic** that never fights (steel blue: Scout, Cruiser, Carrier). Cartel ships cross in flights, the neutral ships pass by, and every 40 to 90 seconds a Cartel ship and a Pirate ship (or two Drones) dogfight for about 4 seconds until one side falls. The rare Carrier launches a Fighter flight from its hangar. At most 3 ships are in the sky at once (a Drone swarm counts as one) and at most one big ship (Cruiser or Carrier). Reduce Motion leaves them out. Rules for all ten:
+
+- **Side view, nose pointing right**, centred, the whole ship inside the frame with a small margin. Unity mirrors them to fly left and tilts them slightly in turns, so keep them flat side-on with no perspective.
+- **Draw no engine flame, no lights, no laser, no explosion.** Unity draws the engine glow behind the ship, the laser bolts and the burst when a ship falls, from the payment spark.
+- They are small in the game: one clear silhouette, few details, a bright edge that reads at 40 px.
+- Draw the Fighter first, then use it as the reference for every other ship so all ten belong to one universe. Draw the Raider second and use it as the reference for the Drone and the Gunship, so the Pirates share their look.
+- Keep the faction colours: Cartel teal `#2FE6C4` on white/light grey, Pirates magenta-red `#E2456B` on dark gunmetal, neutral steel blue `#5FA8D3`.
+
+#### 8.8 Fighter
+File `ship-fighter.png`, 256 x 128 (2:1), transparent. The "good side": sleek, light, teal.
+
+> A small sleek sci-fi starfighter seen exactly from the side, nose pointing right, a slim arrow-shaped hull in light grey and white with teal #2FE6C4 stripes and a teal cockpit canopy, two short swept-back wings, an empty engine nozzle at the back with no flame, lit from the upper left, a thin teal rim light on the lower edge, flat side-on view with no perspective, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.9 Raider
+File `ship-raider.png`, 256 x 128 (2:1), transparent. The "other side" in a dogfight: angular, dark, magenta-red, as fast as the fighter but clearly an enemy.
+
+> A small aggressive sci-fi raider ship seen exactly from the side, nose pointing right, an angular jagged hull in dark gunmetal with magenta-red #E2456B panels and a red cockpit slit, forward-swept spiky wings, an empty engine nozzle at the back with no flame, lit from the upper left, a thin magenta rim light on the lower edge, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.10 Cruiser
+File `ship-cruiser.png`, 512 x 256 (2:1), transparent. A big, slow capital starship that drifts across the sky now and then; it never fights. It must read as a spaceship, not a sea ship: no flat deck, no waterline, no cargo boxes.
+
+> A large sci-fi capital starship seen exactly from the side, nose pointing right, a long sleek wedge-shaped hull tapering to a sharp nose, layered armour plates in steel grey and dark navy with thin teal #2FE6C4 panel lines, a raised command tower toward the back, angled fins above and below the rear hull, a wide empty engine block at the back with no flame, lit from the upper left, a thin teal rim light on the lower edge, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, soft gradients, transparent background, no flame, no lights, no water, no text, no watermark, 2:1 landscape.
+
+#### 8.11 Interceptor
+File `ship-interceptor.png`, 256 x 128 (2:1), transparent. Cartel. The fastest ship: a needle that crosses in pairs.
+
+> A tiny needle-thin sci-fi interceptor, a very long pointed nose, a narrow white hull with one teal #2FE6C4 stripe along its length, small swept-back fins at the rear, a thin teal rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.12 Bomber
+File `ship-bomber.png`, 256 x 128 (2:1), transparent. Cartel. Wide and heavy, slow, fires thick slow pulses.
+
+> A chunky sci-fi bomber, a wide rounded hull in pale grey-blue with teal #2FE6C4 stripes and a bulbous teal cockpit at the front, a heavy downward-angled wing under the body, a closed bomb bay under the belly, a thin teal rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.13 Corvette
+File `ship-corvette.png`, 512 x 256 (2:1), transparent. Cartel. An escort about twice a fighter's size, with twin forward cannons; it can fight the Gunship.
+
+> A mid-size sci-fi corvette warship, a long armoured hull in light grey with teal #2FE6C4 panel lines, two long parallel cannon barrels pointing forward from the nose, angled fins above and below the rear, a small bridge window strip, a thin teal rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.14 Drone
+File `ship-drone.png`, 128 x 64 (2:1), transparent. Pirate. A tiny unmanned attack drone that comes in pairs.
+
+> A tiny unmanned sci-fi attack drone, a compact diamond-shaped body in dark gunmetal with magenta-red #E2456B edges, one round glowing red sensor eye in the middle, no cockpit, two stubby fins, a thin magenta rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.15 Gunship
+File `ship-gunship.png`, 512 x 256 (2:1), transparent. Pirate. A mid-size heavy pirate ship with a top turret; it fights the Corvette and the small Cartel ships.
+
+> A mid-size menacing pirate gunship, a bulky angular hull in dark gunmetal with magenta-red #E2456B stripes, jagged armour spikes above and below, a heavy gun turret on the top of the hull, a short forward cannon, a narrow red cockpit slit, a thin magenta rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.16 Scout
+File `ship-scout.png`, 128 x 64 (2:1), transparent. Neutral, never fights. A tiny quick ship that crosses alone.
+
+> A tiny rounded sci-fi scout ship, a smooth teardrop hull in white and pale steel blue #5FA8D3, a small bubble cockpit, a thin antenna on the back, no weapons, a thin teal rim light on the lower edge, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
+#### 8.17 Carrier
+File `ship-carrier.png`, 1024 x 512 (2:1), transparent. Neutral, very rare: a huge mothership that drifts across every few minutes and launches a flight of Fighters from the open hangar under its hull. Keep the hangar opening a clear dark slot in the lower middle, so Unity can launch ships from it.
+
+> A huge sci-fi carrier mothership, a very long massive slab-shaped hull in dark steel blue and navy with rows of thin teal #2FE6C4 panel lines, a tall command tower toward the rear, a wide dark open hangar slot in the lower middle of the hull, no weapons visible, a thin teal rim light on the lower edge, it must read as a spaceship, not a sea ship, seen exactly from the side, nose pointing right, an empty engine nozzle at the back with no flame, lit from the upper left, flat side-on view with no perspective, same rendering as the reference image, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, subtle glow, transparent background, no flame, no lights, no lasers, no text, no watermark, 2:1 landscape.
+
 ## 9. Prompts: controls
 
 ### 9.1 Vault crystal
@@ -163,6 +232,7 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 - **The glass of the Holo Floor**, its reflections and its fading edge: drawn by Unity.
 - **The Vault Shelf, the Payment Ledger, the Comm Pods and their drawers**: drawn by Unity from shared UI shapes and the card faces.
 - **Comets and the horizon glow**: drawn by Unity from the payment spark.
+- **Ship engine glows, laser bolts and the burst of a falling ship**: drawn by Unity from the payment spark.
 
 ## 11. Import notes (for Claude and the repo owner)
 
@@ -180,4 +250,5 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 5. Saydam gorsellerin kenarini koyu ve acik bir zeminde kontrol et: hale ya da renk sacagi olmamali.
 6. Kart arkasinda cerceve cizme (Unity ciziyor), kenarlarda %6 bos birak. Vault kristalinin ve warp halkasinin ortasi sakin kalsin: uzerine sayi ve yazi geliyor.
 7. Holo Floor nebulasi (7.1) kartlardan daha koyu ve yumusak olmali; rengini Unity yavasca degistirecek.
-8. Hangi aracla, hangi tarihte uretildigini `docs/art/ai-art-sources.md` dosyasina not et (kredi ekrani icin).
+8. Uzay gemileri (8.8-8.17, 10 gemi): yandan gorunum, burun saga, alev/isik/lazer cizme (Unity ciziyor). Once Fighter'i (8.8) uret ve hepsinde referans olarak ekle; korsanlarda (Drone, Gunship) Raider'i (8.9) da ekle. Bu on dosya yeni; placeholder'lari yok, ayni klasore bu isimlerle kaydet.
+9. Hangi aracla, hangi tarihte uretildigini `docs/art/ai-art-sources.md` dosyasina not et (kredi ekrani icin).

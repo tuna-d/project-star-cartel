@@ -197,7 +197,7 @@ A setting, Normal by default: how long AI Players pause before each step, so the
 _Avoid_: Game speed, animation speed
 
 **Reduce Motion**:
-A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, cards stop swaying in the hand, and the sky and the Holo Floor stand still. Cards still move to where they go, so every move can be followed.
+A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, cards stop swaying in the hand, the sky and the Holo Floor stand still, and the spaceships that fly across the sky are left out. Cards still move to where they go, so every move can be followed.
 _Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
@@ -237,8 +237,12 @@ The panel that shows a Tax Levy, Bounty or Galactic Gala being paid: the played 
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Vault Shelf**:
-The row the viewer's Vault cards slide out onto along the planet rim, out of the Vault crystal, while they can pay with them; it folds back into the crystal when the payment ends.
+The row the viewer's Vault cards slide out onto along the planet rim, out of the Vault crystal, while they can pay with them; it folds back into the crystal when the payment ends. A card chosen to pay with, by click or by drag alike, flies into the viewer's Payment Ledger row and leaves a faint ticked trace in its place on the shelf; clicking the card in the row or its trace takes it back.
 _Avoid_: Vault fan, Vault drawer, rack
+
+**Sky Traffic**:
+The spaceships that fly across the sky of the game screen behind everything else, for atmosphere only: Cartel ships, Pirate ships that only appear to dogfight them, and neutral ships that pass by. At most three are in the sky at once. They have nothing to do with the game.
+_Avoid_: Ambient ships, background units, NPC ships
 
 **Move Log**:
 The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small pill that shows the newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
