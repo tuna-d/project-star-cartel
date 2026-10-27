@@ -24,6 +24,10 @@ namespace StarCartel.Presentation
         private const float CommPodMaxWidth = 360f;
         private const float CommPodGap = 16f;
         private const float AvatarSize = 64f;
+        private const float AvatarPadding = 8f;
+        private const float CommPodPillHeight = AvatarSize + 2f * AvatarPadding;
+        private const float CommPodPillMaxWidth = 268f;
+        private const float CommPodGlowMargin = 8f;
         private const float NextWidth = 52f;
         private const float MatchPointWidth = 104f;
         private const float TagNameGap = 6f;
@@ -192,28 +196,25 @@ namespace StarCartel.Presentation
             _commPods[player] = body.rectTransform;
             var colour = CommPodColour(player);
             var portrait = OneCommPodAtATime;
-            var pillWidth = Mathf.Min(width - 8f, 252f);
+            var pillWidth = portrait ? CommPodPillHeight : Mathf.Min(width - 8f, CommPodPillMaxWidth);
             var pillX = (width - pillWidth) / 2f;
-            var avatarX = portrait ? (width - AvatarSize) / 2f : pillX + 2f;
-            if (!portrait)
-            {
-                var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
-                Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, AvatarSize);
-                var outline = pill.gameObject.AddComponent<Outline>();
-                outline.effectColor = CardPalette.WithAlpha(colour, 0.7f);
-                outline.effectDistance = Vector2.one;
-                pill.raycastTarget = false;
-            }
+            var avatarX = pillX + AvatarPadding;
+            var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
+            Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, CommPodPillHeight);
+            var outline = pill.gameObject.AddComponent<Outline>();
+            outline.effectColor = CardPalette.WithAlpha(colour, 0.7f);
+            outline.effectDistance = Vector2.one;
+            pill.raycastTarget = false;
             var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
-            Ui.Place(lit.rectTransform, pillX - 8f, -8f, pillWidth + 16f, AvatarSize + 16f);
+            PlaceCommPodGlow(lit.rectTransform, pillX, pillWidth);
             lit.enabled = false;
             if (table.IsActive)
             {
                 _activeCommPods.Add(player);
                 var pulse = Art("Pulse", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, 0.55f));
-                Ui.Place(pulse.rectTransform, pillX - 8f, -8f, pillWidth + 16f, AvatarSize + 16f);
+                PlaceCommPodGlow(pulse.rectTransform, pillX, pillWidth);
                 pulse.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                pulse.rectTransform.anchoredPosition += new Vector2((pillWidth + 16f) / 2f, -(AvatarSize + 16f) / 2f);
+                pulse.rectTransform.anchoredPosition += new Vector2(pulse.rectTransform.sizeDelta.x / 2f, -pulse.rectTransform.sizeDelta.y / 2f);
                 if (!ReduceMotion)
                     _commPodPulses[player] = Tween.Scale(pulse.transform, 1f, 1.08f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
             }
@@ -221,12 +222,12 @@ namespace StarCartel.Presentation
             if (screen.ChoiceSide == CardChoiceSide.Own && _foldedCommPods.Contains(player) && _glowedFolds.Add(player) && !ReduceMotion)
             {
                 var fold = Art(FoldGlowName, body.transform, PaymentSpark, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.65f));
-                Ui.Place(fold.rectTransform, pillX - 8f, -8f, pillWidth + 16f, AvatarSize + 16f);
+                PlaceCommPodGlow(fold.rectTransform, pillX, pillWidth);
                 fold.raycastTarget = false;
                 Tween.Alpha(fold, 0f, 0.6f, useUnscaledTime: true);
             }
             var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
-            Ui.Place(avatar.rectTransform, avatarX, 0f, AvatarSize, AvatarSize);
+            Ui.Place(avatar.rectTransform, avatarX, AvatarPadding, AvatarSize, AvatarSize);
             var initial = Ui.Text("Initial", avatar.transform, headingFont, 28f, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
             Ui.Stretch(initial.rectTransform);
@@ -258,20 +259,21 @@ namespace StarCartel.Presentation
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             var tagWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
-            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 76f, portrait ? 66f : 7f, portrait ? width : pillWidth - 84f - tagWidth, 24f);
+            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 82f, portrait ? 82f : 15f, portrait ? width : pillWidth - 90f - tagWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(stats.rectTransform, portrait ? width / 2f - 12f : pillX + 76f, portrait ? 90f : 34f,
-                portrait ? width / 2f + 8f : pillWidth - 134f, 20f);
+            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? 106f : 42f,
+                portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            var handX = portrait ? width / 2f - 62f : pillX + pillWidth - 50f;
-            var handTop = portrait ? 94f : 38f;
-            var icon = Ui.Panel("Hand icon", body.transform, Tokens.Colors.Accent, roundedSprite);
-            Ui.Place(icon.rectTransform, handX, handTop, 10f, 14f);
-            icon.raycastTarget = false;
-            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left, table.HandSize.ToString());
-            Ui.Place(hand.rectTransform, handX + 14f, handTop - 4f, 36f, 20f);
+            var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
+            var handTop = portrait ? 110f : 46f;
+            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left,
+                table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
+            hand.enableAutoSizing = true;
+            hand.fontSizeMin = 10f;
+            hand.fontSizeMax = 14f;
+            Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait);
             ShowCommPodFloor(table, body.transform, width, portrait);
             var holdsTargets = HoldsTargets(screen, table);
@@ -288,15 +290,19 @@ namespace StarCartel.Presentation
             }
         }
 
+        /// <summary>Places a glow so it extends past the pill by the glow margin on every side.</summary>
+        private static void PlaceCommPodGlow(RectTransform glow, float pillX, float pillWidth) =>
+            Ui.Place(glow, pillX - CommPodGlowMargin, -CommPodGlowMargin, pillWidth + 2f * CommPodGlowMargin, CommPodPillHeight + 2f * CommPodGlowMargin);
+
         private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait)
         {
             if (!table.IsNext && !table.IsMatchPoint) return;
             var tagWidth = table.IsMatchPoint ? MatchPointWidth : NextWidth;
             var tag = Ui.Panel(table.IsMatchPoint ? "Match Point" : "Next", parent,
                 table.IsMatchPoint ? CardPalette.Attack : Tokens.Colors.Accent, roundedSprite);
-            var pillWidth = Mathf.Min(width - 8f, 252f);
+            var pillWidth = Mathf.Min(width - 8f, CommPodPillMaxWidth);
             Ui.Place(tag.rectTransform, portrait ? (width - tagWidth) / 2f : (width + pillWidth) / 2f - tagWidth - 6f,
-                portrait ? 194f : 10f, tagWidth, 16f);
+                portrait ? 210f : 18f, tagWidth, 16f);
             var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             Ui.Stretch(text.rectTransform);
@@ -310,7 +316,7 @@ namespace StarCartel.Presentation
         private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, bool portrait)
         {
             var columns = table.Floor;
-            var top = portrait ? 116f : 78f;
+            var top = portrait ? 132f : 94f;
             var height = portrait ? 76f : 124f;
             if (columns.Count == 0)
             {
@@ -369,9 +375,11 @@ namespace StarCartel.Presentation
                     outline.raycastTarget = false;
                 }
                 var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
+                var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
+                string Amount(int value) => $"<color=#{ColorUtility.ToHtmlStringRGB(heldColour)}>{column.Planets}/{column.Size}</color> · {Crystals.Format(value)}";
                 var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, portrait ? 11f : 14f,
                     Tokens.Colors.Text, TextAlignmentOptions.Center,
-                    column.IsUnassigned ? $"{column.Planets} Rogue" : Crystals.Format(column.Tax));
+                    column.IsUnassigned ? $"{column.Planets} Rogue" : Amount(column.Tax));
                 tax.enableAutoSizing = true;
                 tax.fontSizeMin = 6f;
                 tax.fontSizeMax = portrait ? 11f : 14f;
@@ -387,7 +395,7 @@ namespace StarCartel.Presentation
                 {
                     RememberGroupArea(table.Player, column.Group, root);
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
-                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text);
+                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text, Amount);
                 }
             }
         }

@@ -143,7 +143,9 @@ namespace StarCartel.Tests
             }
             var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
                 : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
-            Assert.AreEqual(Crystals.Format(tax), amount.text);
+            // A Comm Pod miniature leads with held/size; a viewer's Tax pill is the Tax alone.
+            if (owner == _renderer.Viewer) Assert.AreEqual(Crystals.Format(tax), amount.text);
+            else Assert.That(amount.text, Does.EndWith($"</color> · {Crystals.Format(tax)}"));
         }
 
         [UnityTest]

@@ -35,6 +35,8 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new StarSystemId?[] { StarSystemId.Lyra, StarSystemId.Draco, null }, floor.Select(c => c.System));
             CollectionAssert.AreEqual(new[] { 0, 1, 0 }, floor.Select(c => c.Missing));
+            CollectionAssert.AreEqual(new[] { 2, 1, 1 }, floor.Select(c => c.Planets));
+            CollectionAssert.AreEqual(new[] { 2, 2, 0 }, floor.Select(c => c.Size));
             CollectionAssert.AreEqual(new[] { 5, 3, 0 }, floor.Select(c => c.Tax));
             CollectionAssert.AreEqual(new[] { true, false, false }, floor.Select(c => c.IsComplete));
             CollectionAssert.AreEqual(new[] { "planet.lyra", "planet.lyra", "action.space-station" }, floor[0].Stack.Select(c => c.Definition.Id));

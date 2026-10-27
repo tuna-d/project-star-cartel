@@ -102,6 +102,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator AvatarHasEightPixelsOfSpaceInsideThePill_InBothLayouts([Values(false, true)] bool portrait)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            yield return Show(TablesInPlay());
+            var pod = _renderer.CommPodOf(P1);
+            var avatar = (RectTransform)pod.Find("Avatar");
+            var pill = pod.Find("Pill") as RectTransform;
+            Assert.IsNotNull(pill, "Both layouts give the avatar a pill frame.");
+            var corners = new Vector3[4];
+            avatar.GetWorldCorners(corners);
+            var local = corners.Select(c => pill.InverseTransformPoint(c)).ToArray();
+            Assert.That(local.Min(c => c.x) - pill.rect.xMin, Is.EqualTo(8f).Within(0.1f));
+            Assert.That(pill.rect.yMax - local.Max(c => c.y), Is.EqualTo(8f).Within(0.1f));
+            Assert.That(local.Min(c => c.y) - pill.rect.yMin, Is.EqualTo(8f).Within(0.1f));
+            var right = pill.rect.xMax - local.Max(c => c.x);
+            if (portrait) Assert.That(right, Is.EqualTo(8f).Within(0.1f));
+            else Assert.GreaterOrEqual(right, 7.9f, "Landscape leaves room for the text to the right of the avatar.");
+            AssertWithin(Bounds(pill), Bounds(pod), "The expanded pill fits its pod.");
+            AssertWithin(Bounds((RectTransform)pod.Find("Name")), Bounds(pod), "The name still fits its pod.");
+        }
+
+        [UnityTest]
         public IEnumerator EmptySpaceClosesEveryDrawer_ButCardsAndDrawerContentsDoNot([Values(false, true)] bool portrait)
         {
             yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
@@ -339,7 +362,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HandSizeStaysNumeric_WithoutCardBacks_EvenAboveSeven([Values(false, true)] bool portrait)
+        public IEnumerator HandSizeReadsAsCards_WithoutCardBacks_EvenAboveSeven([Values(false, true)] bool portrait)
         {
             yield return Open(2);
             yield return UseLayout(portrait);
@@ -349,7 +372,7 @@ namespace StarCartel.Tests
             yield return Show(game, seats, new[] { Difficulty.Normal, Difficulty.Hard });
             var pod = _renderer.CommPodOf(P1);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            Assert.AreEqual("7", pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("7 cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
             Assert.IsFalse(Texts(pod).Any(t => t.Contains("Hand ") || t.Contains("Hard")));
             Assert.IsFalse(Texts(pod).Any(t => t.StartsWith("+")));
 
@@ -358,7 +381,75 @@ namespace StarCartel.Tests
             yield return Show(game, seats);
             pod = _renderer.CommPodOf(P1);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            Assert.AreEqual("10", pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("10 cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator HandSizeUsesSingularOnlyForOne_AndFitsBothLayouts([Values(0, 1, 4)] int count, [Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var money = DeckFactory.CreateDeck().First(c => c.Id == "money.1");
+            var game = Game.Create(2, Enumerable.Repeat(money, 100).ToArray(), new Pcg32(7UL), startingPlayer: 1);
+            while (game.ViewFor(P1).Hand.Count > count)
+            {
+                foreach (var card in game.ViewFor(P1).Hand.Take(Mathf.Min(3, game.ViewFor(P1).Hand.Count - count)).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P1, card.InstanceId)).Accepted);
+                if (game.ViewFor(P1).Hand.Count == count) break;
+                Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+                var excess = game.ViewFor(P0).Hand.Skip(CoreInfo.MaxHandSizeAtTurnEnd).Select(c => c.InstanceId).ToArray();
+                Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
+                if (excess.Length > 0) Assert.IsTrue(game.Execute(new DiscardCards(P0, excess)).Accepted);
+            }
+            yield return Show(game, new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            var pod = _renderer.CommPodOf(P1);
+            var hand = pod.Find("Hand size").GetComponent<TMP_Text>();
+            Assert.AreEqual(count == 1 ? "1 card" : $"{count} cards", hand.text);
+            Assert.IsNull(pod.Find("Hand icon"));
+            hand.ForceMeshUpdate();
+            Assert.IsFalse(hand.isTextTruncated, "The hand size remains readable.");
+            AssertWithin(Bounds(hand.rectTransform), Bounds(pod), "The hand size fits inside its pod.");
+            Assert.IsFalse(Bounds(hand.rectTransform).Overlaps(Bounds(pod.Find("Vault").GetComponent<RectTransform>())),
+                "The hand size and Vault readout have separate space.");
+        }
+
+        [UnityTest]
+        public IEnumerator MiniatureLabels_ShowHeldAndSizeInSystemColour_AndKeepThemThroughTaxPlayback([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(c => c.Id == "money.1"), 40).ToArray();
+            deck[1] = deck[3] = definitions.First(c => c.Id == "planet.lyra");
+            deck[5] = definitions.First(c => c.Id == "planet.draco");
+            var game = Game.Create(2, deck, new Pcg32(7UL), startingPlayer: 1);
+            foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).ToArray())
+                Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+            yield return Show(game);
+
+            var complete = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Amount").GetComponent<TMP_Text>();
+            var incomplete = _renderer.GroupAreaOf(P1, StarSystemId.Draco).Find("Amount").GetComponent<TMP_Text>();
+            var accent = ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent);
+            var system = ColorUtility.ToHtmlStringRGB(CardPalette.SystemColour(StarSystemId.Draco));
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            Assert.AreEqual($"<color=#{system}>1/2</color> · {Crystals.Format(3)}", incomplete.text);
+            complete.ForceMeshUpdate();
+            incomplete.ForceMeshUpdate();
+            Assert.AreEqual((Color32)Tokens.Colors.Accent, complete.textInfo.characterInfo[0].color);
+            Assert.AreEqual((Color32)CardPalette.SystemColour(StarSystemId.Draco), incomplete.textInfo.characterInfo[0].color);
+            Assert.IsFalse(complete.isTextTruncated);
+            Assert.IsFalse(incomplete.isTextTruncated);
+            Assert.GreaterOrEqual(complete.fontSize, 8f, "The miniature label stays legible, not shrunk to the autosize floor.");
+            Assert.GreaterOrEqual(incomplete.fontSize, 8f, "The miniature label stays legible, not shrunk to the autosize floor.");
+
+            var cue = FeedbackCue.PlayTaxUpdate(P1, StarSystemId.Lyra, 0, 1, 2);
+            _renderer.HoldPlayback(new[] { cue });
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(1)}", complete.text);
+            _renderer.ShowTaxNow(cue);
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            _renderer.ReleasePlayback();
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
         }
 
         [UnityTest]
@@ -376,12 +467,12 @@ namespace StarCartel.Tests
             Assert.AreEqual(3, avatar.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("Complete System ")));
             Assert.IsNull(pod.Find("Sphere"));
             Assert.IsFalse(Texts(pod).Contains("SYSTEMS"));
-            Assert.IsNotNull(pod.Find("Hand icon"));
-            Assert.AreEqual(game.ViewFor(P0).OpponentHandSizes[P1].ToString(), pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.IsNull(pod.Find("Hand icon"));
+            Assert.AreEqual($"{game.ViewFor(P0).OpponentHandSizes[P1]} cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNotNull(group);
-            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)),
+            Assert.AreEqual($"<color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>2/2</color> · {Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra))}",
                 group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
             Assert.IsNotNull(group.Find("Complete glow"));
