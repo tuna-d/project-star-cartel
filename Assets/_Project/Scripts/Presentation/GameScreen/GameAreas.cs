@@ -48,8 +48,18 @@ namespace StarCartel.Presentation
         private const float LandscapePileMargin = 40f;
         private const float LandscapePileGap = 16f;
 
-        /// <summary>The Vault crystal in landscape: its foot above the screen bottom, leaving the Move Log pill above it a clear gap (the pill's foot is 678 up the 1080 high screen).</summary>
-        private const float LandscapeVaultBottom = 500f;
+        /// <summary>The Move Log pill in landscape: its top below the screen top, and its height (see <see cref="Apply"/>).</summary>
+        private const float LandscapeMoveLogTop = 360f;
+        private const float MoveLogHeight = 42f;
+
+        /// <summary>The air between the Move Log pill's foot and the top of the Vault crystal below it; the layout test asks for at least 12 px, which this keeps clear of rounding.</summary>
+        private const float VaultClearance = 16f;
+
+        private const float LandscapeVaultHeight = 156f;
+
+        /// <summary>The Vault crystal in landscape: its foot above the screen bottom, which leaves <see cref="VaultClearance"/> between its top and the Move Log pill above it.</summary>
+        private static readonly float LandscapeVaultBottom =
+            DeviceLayout.LandscapeReference.y - (LandscapeMoveLogTop + MoveLogHeight) - LandscapeVaultHeight - VaultClearance;
 
         public RectTransform[] All => new[]
         {
@@ -73,7 +83,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 350f, 360f, 42f);
+                TopRight(moveLog, 16f, 350f, 360f, MoveLogHeight);
             }
             else
             {
@@ -81,7 +91,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                TopRight(moveLog, 16f, 360f, 360f, 42f);
+                TopRight(moveLog, 16f, LandscapeMoveLogTop, 360f, MoveLogHeight);
             }
             PlaceForPayment(layout, false);
         }
@@ -144,7 +154,7 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, 156f));
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, LandscapeVaultHeight));
             if (!viewerPays)
             {
                 // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.
