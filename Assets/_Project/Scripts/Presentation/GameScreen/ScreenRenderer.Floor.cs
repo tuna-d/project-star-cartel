@@ -33,8 +33,8 @@ namespace StarCartel.Presentation
         private const float FloorLabelHeightLandscape = 28f;
         private const float FloorLabelHeightPortrait = 22f;
 
-        /// <summary>The room a column wants beside its cards for its label, and the least air between two columns.</summary>
-        private const float FloorColumnRoom = 72f;
+        /// <summary>The air between two columns at full size, as a share of a card's width, and the least it shrinks to.</summary>
+        private const float FloorColumnGapShare = 1f / 3f;
         private const float FloorMinColumnGap = Tokens.Space.S;
 
         /// <summary>The dark glass over the nebula: dark enough that the floor stays darker than every card.</summary>
@@ -223,7 +223,13 @@ namespace StarCartel.Presentation
                 var step = mostSlots > 1
                     ? Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale
                     : 0f;
-                var pitch = Mathf.Min(CardWidth * scale + FloorColumnRoom, (width - 2f * FloorPadding) / mostColumns);
+                // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
+                // before the cards do, which is why the scale above only reckons with the minimum gap.
+                var columnWidth = CardWidth * scale;
+                var gap = FloorColumnGapShare * columnWidth;
+                if (mostColumns > 1)
+                    gap = Mathf.Clamp((width - 2f * FloorPadding - mostColumns * columnWidth) / (mostColumns - 1), FloorMinColumnGap, gap);
+                var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
                 var content = labelHeight + FloorLabelGap + CardHeight * scale + (mostSlots - 1) * step;
