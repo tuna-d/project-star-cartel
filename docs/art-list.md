@@ -41,9 +41,9 @@ Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc 
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `space-background.png` | Deep space with layered nebulae, stretched over the whole screen behind everything: a soft dim blue glow toward the upper left, a soft dim purple glow toward the right, a near-black navy lane through the middle so the HUD text stays readable, no stars (the star tile adds those). Final art must look the same and be at least this size. | 2048x1152 | PNG, opaque | Full screen, both layouts, reaching past the safe area | Overwrite `Art/Placeholders/space-background.png` |
-| `stars.png` | A dense field of stars, drawn twice at two scales over the background; the near layer twinkles unless Reduce Motion is on. Mostly small, dim stars, with a few bright ones that have a soft glow and a few with cross spikes, in white, pale blue, teal and violet. | 512x512 | PNG, transparent background, tiles seamlessly (imported with Repeat wrap) | Full screen over the background | Overwrite `Art/Placeholders/stars.png` |
-| `planet-rim.png` | The giant planet curving along the bottom, its horizon glowing; the hand rests on it. Stretched to the screen width and 40 % of the screen height in landscape, 29 % in portrait. A large, thick curve: a bright, thin white-blue atmosphere band along the horizon with a soft blue halo above it, and a body that deepens from sky blue to navy with faint cloud bands. Final art must look the same and be at least this size. | 2048x512 | PNG, transparent above the halo | Bottom of the screen, behind the hand, both layouts | Overwrite `Art/Placeholders/planet-rim.png` |
+| `space-background.png` | Deep space with layered nebulae, stretched over the whole screen behind everything: a soft dim blue glow toward the upper left, a soft dim purple glow toward the right, a near-black navy lane through the middle so the HUD text stays readable, no stars (the star tile adds those). | 3840x2160 source; 2048x1152 imported | PNG, opaque | Full screen, both layouts, reaching past the safe area | Overwrite `Art/Placeholders/space-background.png` |
+| `stars.png` | A dense field of stars, drawn twice at two scales over the background; the near layer twinkles unless Reduce Motion is on. Mostly small, dim stars, with a few bright ones that have a soft glow and a few with cross spikes, in white, pale blue, teal and violet. | 1024x1024 | PNG, transparent background, tiles seamlessly (imported with Repeat wrap) | Full screen over the background | Overwrite `Art/Placeholders/stars.png` |
+| `planet-rim.png` | The giant planet curving along the bottom, its horizon glowing; the hand rests on it. Stretched to the screen width and 40 % of the screen height in landscape, 29 % in portrait. A large, thick curve with an atmospheric halo. | 4096x1024 source; 2048x512 imported | PNG, transparent above the halo | Bottom of the screen, behind the hand, both layouts | Overwrite `Art/Placeholders/planet-rim.png` |
 | `card-back-emblem.png` | The planet-and-ring emblem shown faint grey inside the dashed outline of an empty discard pile. | 256x256 | PNG, transparent background, white or light grey | Middle of the empty discard pile | Overwrite `Art/Placeholders/card-back-emblem.png` |
 | `warp-ring.png` | The End Turn control: a thin glowing teal inner ring, twin forward arrows, two partial outer arcs and a bright spark. END TURN is overlaid as text. | 512x512 | PNG, transparent background, already coloured | Bottom right in landscape; above the hand on the right in portrait | Overwrite `Art/Placeholders/warp-ring.png` |
 
@@ -77,10 +77,20 @@ Decorations stay behind all controls in both layouts. Reduce Motion freezes the 
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `ringed-planet.png` | Distant planet with a tilted ring, tinted violet. | 256x256 | PNG, transparent background | Right side of the sky behind the game screen | Overwrite `Art/Placeholders/ringed-planet.png` |
-| `ambient-moon.png` | Small, softly lit moon with a mottled surface. | 128x128 | PNG, transparent background | Left side of the sky | Overwrite `Art/Placeholders/ambient-moon.png` |
-| `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 128x128 | PNG, transparent background | Edges of the sky around the Holo Floor | Overwrite `Art/Placeholders/asteroid.png` |
-| `satellite.png` | Small satellite with solar panels and an antenna; its light is a separate layer. | 128x128 | PNG, transparent background | Passing slowly between the Comm Pods and banner | Overwrite `Art/Placeholders/satellite.png` |
+| `ringed-planet.png` | Distant planet with a tilted ring, tinted violet. | 512x512 | PNG, transparent background | Right side of the sky behind the game screen | Overwrite `Art/Placeholders/ringed-planet.png` |
+| `ambient-moon.png` | Small, softly lit moon with a mottled surface. | 256x256 | PNG, transparent background | Left side of the sky | Overwrite `Art/Placeholders/ambient-moon.png` |
+| `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 256x256 | PNG, transparent background | Edges of the sky around the Holo Floor | Overwrite `Art/Placeholders/asteroid.png` |
+| `satellite.png` | Small satellite with solar panels and an antenna; its light is a separate layer. | 256x256 | PNG, transparent background | Passing slowly between the Comm Pods and banner | Overwrite `Art/Placeholders/satellite.png` |
+| `ship-fighter.png` | Cartel fighter. | 256x128 | PNG, transparent background | Sky traffic | Final art |
+| `ship-raider.png` | Pirate raider. | 256x128 | PNG, transparent background | Sky traffic | Final art |
+| `ship-cruiser.png` | Neutral cruiser. | 512x256 | PNG, transparent background | Sky traffic | Final art |
+| `ship-interceptor.png` | Cartel interceptor. | 256x128 | PNG, transparent background | Sky traffic | Final art |
+| `ship-bomber.png` | Cartel bomber. | 256x128 | PNG, transparent background | Sky traffic | Final art |
+| `ship-corvette.png` | Cartel corvette. | 512x256 | PNG, transparent background | Sky traffic | Final art |
+| `ship-drone.png` | Pirate drone. | 128x64 | PNG, transparent background | Sky traffic | Final art |
+| `ship-gunship.png` | Pirate gunship. | 512x256 | PNG, transparent background | Sky traffic | Final art |
+| `ship-scout.png` | Neutral scout. | 128x64 | PNG, transparent background | Sky traffic | Final art |
+| `ship-carrier.png` | Neutral carrier. | 1024x512 | PNG, transparent background | Sky traffic | Final art |
 
 ## Card back (spec #346, ticket #348)
 
