@@ -400,14 +400,14 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>Whether an action landing on its target is a hit that shakes the screen: a Tax Levy or a System Invasion.</summary>
-        private static bool Hits(CardDefinition definition) =>
-            definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy
-            || definition.ActionType == ActionType.SystemInvasion;
+        /// <summary>
+        /// Whether an action landing on its target is a hit that shakes the screen the moment it lands: a System Invasion.
+        /// A Tax Levy hits when the viewer pays (see <see cref="AddPayment"/>), not when it lands.
+        /// </summary>
+        private static bool Hits(CardDefinition definition) => definition.ActionType == ActionType.SystemInvasion;
 
         private static void AddPayment(List<FeedbackCue> cues, PaymentMade payment, FeedbackContext context)
         {
-            var total = payment.Cards.Sum(c => c.Definition.CashValue);
             var cash = payment.Cards.Where(c => !c.Definition.IsPlanet).Sum(c => c.Definition.CashValue);
             cues.Add(FeedbackCue.PlaySound(payment.Creditor == context.Viewer ? SoundCue.CrystalsReceived : SoundCue.CrystalsPaid));
             if (cash > 0)
@@ -415,9 +415,18 @@ namespace StarCartel.Interaction
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Payer, amount: -cash));
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Creditor, amount: cash));
             }
-            var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
-            cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
-                amount: payment.Payer == context.Viewer ? -total : total));
+            if (cash > 0)
+            {
+                var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
+                    amount: payment.Payer == context.Viewer ? -cash : cash));
+            }
+            if (payment.Payer == context.Viewer)
+            {
+                // The viewer handing over at least one card is the hit; paying nothing passes quietly.
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Screen));
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, context.Viewer));
+            }
         }
 
         /// <summary>

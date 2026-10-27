@@ -180,33 +180,99 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ATaxLevy_OrASystemInvasion_LandingOnTheViewer_ShakesTheScreenAndBursts()
+        public void ASystemInvasion_LandingOnTheViewer_ShakesTheScreenAndBursts()
         {
-            foreach (var definition in new[] { Regional, Universal, SystemInvasion })
+            var cues = Cues(new ActionAccepted(Demand(SystemInvasion, P1, P0), new Card[0]));
+
+            Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target);
+            Assert.AreEqual(P0, Motions(cues, MotionCueKind.Burst).Single().Player);
+        }
+
+        [Test]
+        public void ATaxLevy_LandingOnTheViewer_DoesNotShakeOrBurstUntilTheViewerPays()
+        {
+            foreach (var definition in new[] { Regional, Universal })
             {
                 var cues = Cues(new ActionAccepted(Demand(definition, P1, P0), new Card[0]));
 
-                Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target, definition.Id);
-                var burst = Motions(cues, MotionCueKind.Burst).Single();
-                Assert.AreEqual(P0, burst.Player, definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Shake), definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Burst), definition.Id);
             }
         }
 
         [Test]
-        public void ARegionalTaxLevy_ChargingEveryOpponent_ShakesAndBurstsForTheViewerWhoIsOneOfThem()
+        public void ATaxLevy_AgainstAViewerWithNothingToPayWith_ProducesNoShakeAndNoBurst()
         {
-            // The Game resolves a Regional Tax Levy as one action per charged opponent, so the screen gets one ActionAccepted for each.
             var events = new GameEvent[]
             {
-                new ActionAccepted(Demand(Regional, P1, P2), new Card[0]),
                 new ActionAccepted(Demand(Regional, P1, P0), new Card[0]),
+                new PaymentMade(P0, P1, new Card[0]),
             };
 
-            var cues = Feedback.Plan(events, null, Context(P0));
+            var cues = Feedback.Plan(events, null, Context(P0)).SelectMany(c => c).ToList();
 
-            Assert.IsEmpty(cues[0], "The levy landing on another opponent is not the viewer's hit.");
-            Assert.AreEqual(1, Motions(cues[1], MotionCueKind.Shake).Count());
-            Assert.AreEqual(P0, Motions(cues[1], MotionCueKind.Burst).Single().Player);
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void ATaxLevy_AgainstAViewerHoldingOnlyRoguePlanets_ProducesNoShakeAndNoBurst()
+        {
+            var events = new GameEvent[]
+            {
+                new ActionAccepted(Demand(Universal, P1, P0), new Card[0]),
+                new PaymentMade(P0, P1, new Card[0], heldOnlyRoguePlanets: true),
+            };
+
+            var cues = Feedback.Plan(events, null, Context(P0)).SelectMany(c => c).ToList();
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void ATaxLevy_ThatTheViewerPaysWithAtLeastOneCard_ShakesAndBurstsAtThePayment()
+        {
+            foreach (var paid in new[] { C(Money3), C(Lyra) })
+            {
+                var cues = Cues(new PaymentMade(P0, P1, new[] { paid }), Context(P0));
+
+                Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target);
+                var burst = Motions(cues, MotionCueKind.Burst).Single();
+                Assert.AreEqual(CueTarget.Table, burst.Target);
+                Assert.AreEqual(P0, burst.Player);
+            }
+        }
+
+        [Test]
+        public void APaymentTheViewerReceivesOrWatches_DoesNotShakeOrBurst()
+        {
+            Assert.IsEmpty(Motions(Cues(new PaymentMade(P1, P0, new[] { C(Money3) }), Context(P0)), MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(Cues(new PaymentMade(P1, P2, new[] { C(Money3) }), Context(P0)), MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void TheVaultPopUp_ShowsOnlyTheCashPartOfAPayment_ForPayerAndCreditor()
+        {
+            var payment = new PaymentMade(P0, P1, new[] { C(Money3), C(Lyra) });
+
+            var paid = Motions(Cues(payment, Context(P0)), MotionCueKind.PopUp).Single();
+            var received = Motions(Cues(payment, Context(P1)), MotionCueKind.PopUp).Single();
+            var watched = Motions(Cues(payment, Context(P2)), MotionCueKind.PopUp).Single();
+
+            Assert.AreEqual(-3, paid.Amount);
+            Assert.AreEqual(P0, paid.Player);
+            Assert.AreEqual(3, received.Amount);
+            Assert.AreEqual(P1, received.Player);
+            Assert.AreEqual(3, watched.Amount);
+            Assert.AreEqual(P1, watched.Player);
+        }
+
+        [Test]
+        public void APaymentMadeOnlyOfPlanets_ShowsNoVaultPopUp()
+        {
+            foreach (var viewer in new[] { P0, P1, P2 })
+                Assert.IsEmpty(Motions(Cues(new PaymentMade(P0, P1, new[] { C(Lyra) }), Context(viewer)), MotionCueKind.PopUp));
         }
 
         [Test]
