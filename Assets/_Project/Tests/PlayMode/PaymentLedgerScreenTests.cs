@@ -151,6 +151,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ARedrawWhileACardFliesIntoTheRow_LeavesNoCardHiddenAndNoGhostBehindForIt()
+        {
+            yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
+            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return ShelfSettled();
+
+            yield return Click(ClickablePoint(Asset("money.3")));
+            yield return null;
+            // Choosing the next card draws the screen again while the first card is still in the air.
+            yield return Click(ClickablePoint(Asset("planet.draco")));
+
+            var row = renderer.Ledger.ViewerRow;
+            var first = row.GetComponentsInChildren<CardView>().Single(c => c.name.Contains("money.3") || c.name.Contains("Money 3"));
+            var hidden = first.GetComponentsInParent<CanvasGroup>(true).Where(g => g.alpha < 1f && g.transform.IsChildOf(row)).ToArray();
+            Assert.IsEmpty(hidden, "The card that was in flight when the screen was redrawn is visible in the row.");
+            Assert.LessOrEqual(Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Count(r => r.name.StartsWith("Row flight")), 1,
+                "Only the newly chosen card is in flight; the cut-short one left no ghost.");
+            yield return WaitSeconds(0.8f);
+            Assert.AreEqual(2, row.GetComponentsInChildren<CardView>().Length);
+            Assert.IsEmpty(row.GetComponentsInChildren<CanvasGroup>(true).Where(g => g.alpha < 1f), "Once every flight ends, every card in the row is visible.");
+        }
+
+        [UnityTest]
         public IEnumerator WhenTheViewerReceives_TheLedgerShowsExactlyTheCardsGiven_AndTheMoneyArrivesInTheOpenedVault()
         {
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);

@@ -157,6 +157,20 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ADroppedVaultCard_IsUnchosen_ByLettingItGoOutsideTheRowAgain()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var money = InVault(session, Money3);
+            session.DropCard(money, DropZone.PaymentArea);
+            CollectionAssert.AreEqual(new[] { money }, session.Screen.ChosenCards);
+
+            session.DropCard(money, null);
+
+            Assert.IsEmpty(session.Screen.ChosenCards, "A chosen card let go on no zone is taken back.");
+            Assert.AreEqual(DropZone.PaymentArea, session.Screen.DropZones[money].Single().Zone, "It is back on the shelf.");
+        }
+
+        [Test]
         public void AVaultCardLetGoOutsideTheRow_StaysUnchosen()
         {
             var session = SessionWhereP1MustPayABounty();

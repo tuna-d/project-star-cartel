@@ -251,6 +251,9 @@ namespace StarCartel.Presentation
         /// <summary>The flight of a card let go on no Drop Zone back to its place.</summary>
         private Tween _returnFlight;
 
+        /// <summary>The Vault card flights into the Payment Ledger row that are still in the air, with the ghost and the slot each one hides.</summary>
+        private readonly List<(Tween Tween, RectTransform Ghost, CanvasGroup Slot)> _rowFlights = new();
+
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
         private Sequence _handSlide;
 
@@ -297,6 +300,7 @@ namespace StarCartel.Presentation
                 || screen.DiscardPile != null) CloseDiscardPreview();
             StopHandSlide();
             _returnFlight.Stop();
+            StopRowFlights();
             Lights.Clear();
             _screen = screen;
             _playControls.Clear();
@@ -921,21 +925,36 @@ namespace StarCartel.Presentation
                 var to = slot.position;
                 var end = slot.lossyScale;
                 var start = ghost.localScale;
-                Tween.Custom(0f, 1f, RowFlightTime, k =>
+                var flight = Tween.Custom(0f, 1f, RowFlightTime, k =>
                 {
                     if (ghost == null) return;
                     ghost.position = Vector3.Lerp(from, to, k);
                     ghost.localScale = Vector3.Lerp(start, new Vector3(end.x / transform.lossyScale.x, end.y / transform.lossyScale.y, 1f), k);
-                }, Ease.OutCubic, useUnscaledTime: true).OnComplete(() =>
+                }, Ease.OutCubic, useUnscaledTime: true);
+                _rowFlights.Add((flight, ghost, group));
+                flight.OnComplete(() =>
                 {
                     if (ghost != null) Destroy(ghost.gameObject);
                     if (group != null) group.alpha = 1f;
+                    _rowFlights.RemoveAll(f => f.Ghost == ghost);
                 });
             }
             _pendingFlights.Clear();
             _releasedAt = null;
             _shelfChosen.Clear();
             if (screen.Panel == DecisionPanel.Payment) foreach (var id in screen.ChosenCards) _shelfChosen.Add(id);
+        }
+
+        /// <summary>Ends every Vault card flight at once, so a redraw never leaves a slot hidden or a ghost behind.</summary>
+        private void StopRowFlights()
+        {
+            foreach (var (tween, ghost, slot) in _rowFlights)
+            {
+                tween.Stop();
+                if (ghost != null) Destroy(ghost.gameObject);
+                if (slot != null) slot.alpha = 1f;
+            }
+            _rowFlights.Clear();
         }
 
         /// <summary>The Vault Shelf while the viewer pays, else null (it is folding into the crystal, or gone).</summary>
@@ -1085,7 +1104,7 @@ namespace StarCartel.Presentation
             var sin = Mathf.Sin(angle * Mathf.Deg2Rad);
             var cos = Mathf.Cos(angle * Mathf.Deg2Rad);
             var half = new Vector2(CardWidth / 2f, CardHeight / 2f);
-            return new Vector2(centreX - (half.x * cos + half.y * sin), centreY + CardHeight / 2f * 0f - (half.y * cos - half.x * sin) + CardHeight / 2f * 0f);
+            return new Vector2(centreX - (half.x * cos + half.y * sin), centreY - (half.y * cos - half.x * sin));
         }
 
         /// <summary>
