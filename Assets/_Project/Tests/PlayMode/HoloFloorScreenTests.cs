@@ -41,10 +41,11 @@ namespace StarCartel.Tests
             GameLaunch.ApplyMotionSettings();
         }
 
-        private IEnumerator Open(string scenario, int players, bool portrait) => Open(Scenarios.Find(scenario), players, portrait);
+        private IEnumerator Open(string scenario, int players, bool portrait, int landscapeWidth = 1920) =>
+            Open(Scenarios.Find(scenario), players, portrait, landscapeWidth);
 
         /// <summary>Opens the scenario on a simulated desktop (landscape) or phone (portrait) screen in world space.</summary>
-        private IEnumerator Open(Scenario scenario, int players, bool portrait)
+        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920)
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
@@ -55,7 +56,7 @@ namespace StarCartel.Tests
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            var width = portrait ? 720 : 1920;
+            var width = portrait ? 720 : landscapeWidth;
             var height = portrait ? 1280 : 1080;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
@@ -279,6 +280,36 @@ namespace StarCartel.Tests
             }
             else
                 Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The cards are full size, so only the gap gave way.");
+        }
+
+        [UnityTest]
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1400, 1450, 1500, 1600)] int width)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, false, width);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+            Assert.AreEqual(fullWidth, cardWidth, 0.5f, "The cards are still full size.");
+            Assert.Less(gaps.Largest, cardWidth / 3f - 0.5f, "The gap is strictly below a third of a card.");
+            Assert.Greater(gaps.Smallest, minimum + 0.5f, "The gap has not reached its minimum, so the cards have no reason to shrink.");
+        }
+
+        [UnityTest]
+        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1200, 1300)] int width)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, false, width);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+            Assert.Less(cardWidth, fullWidth - 0.5f, "The cards shrank.");
+            Assert.AreEqual(minimum, gaps.Smallest, 0.5f, "The cards shrink only once the gap is at its minimum.");
+            Assert.AreEqual(minimum, gaps.Largest, 0.5f);
         }
 
         /// <summary>A two-player game in which the viewer has a Draco Planet Group and holds a Phoenix Planet and a Draco/Andromeda Dual Planet.</summary>
