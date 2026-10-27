@@ -410,6 +410,43 @@ namespace StarCartel.Tests
                 "The hand size and Vault readout have separate space.");
         }
         [UnityTest]
+        public IEnumerator MiniatureLabels_ShowHeldAndSizeInSystemColour_AndKeepThemThroughTaxPlayback([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(c => c.Id == "money.1"), 40).ToArray();
+            deck[1] = deck[3] = definitions.First(c => c.Id == "planet.lyra");
+            deck[5] = definitions.First(c => c.Id == "planet.draco");
+            var game = Game.Create(2, deck, new Pcg32(7UL), startingPlayer: 1);
+            foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).ToArray())
+                Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+            yield return Show(game);
+
+            var complete = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Amount").GetComponent<TMP_Text>();
+            var incomplete = _renderer.GroupAreaOf(P1, StarSystemId.Draco).Find("Amount").GetComponent<TMP_Text>();
+            var accent = ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent);
+            var system = ColorUtility.ToHtmlStringRGB(CardPalette.SystemColour(StarSystemId.Draco));
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            Assert.AreEqual($"<color=#{system}>1/2</color> · {Crystals.Format(3)}", incomplete.text);
+            complete.ForceMeshUpdate();
+            incomplete.ForceMeshUpdate();
+            Assert.AreEqual((Color32)Tokens.Colors.Accent, complete.textInfo.characterInfo[0].color);
+            Assert.AreEqual((Color32)CardPalette.SystemColour(StarSystemId.Draco), incomplete.textInfo.characterInfo[0].color);
+            Assert.IsFalse(complete.isTextTruncated);
+            Assert.IsFalse(incomplete.isTextTruncated);
+
+            var cue = FeedbackCue.PlayTaxUpdate(P1, StarSystemId.Lyra, 0, 1, 2);
+            _renderer.HoldPlayback(new[] { cue });
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(1)}", complete.text);
+            _renderer.ShowTaxNow(cue);
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            _renderer.ReleasePlayback();
+            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+        }
+
+        [UnityTest]
         public IEnumerator ArenaPods_ShowAvatarArcs_AndMiniatureCardStacksWithTax([Values(false, true)] bool portrait)
         {
             yield return Open();
@@ -429,7 +466,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNotNull(group);
-            Assert.AreEqual(Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra)),
+            Assert.AreEqual($"<color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>2/2</color> · {Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra))}",
                 group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
             Assert.IsNotNull(group.Find("Complete glow"));

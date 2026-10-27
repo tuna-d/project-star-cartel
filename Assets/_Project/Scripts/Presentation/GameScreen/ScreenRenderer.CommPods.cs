@@ -371,9 +371,11 @@ namespace StarCartel.Presentation
                     outline.raycastTarget = false;
                 }
                 var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
+                var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
+                string Amount(int value) => $"<color=#{ColorUtility.ToHtmlStringRGB(heldColour)}>{column.Planets}/{column.Size}</color> · {Crystals.Format(value)}";
                 var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, portrait ? 11f : 14f,
                     Tokens.Colors.Text, TextAlignmentOptions.Center,
-                    column.IsUnassigned ? $"{column.Planets} Rogue" : Crystals.Format(column.Tax));
+                    column.IsUnassigned ? $"{column.Planets} Rogue" : Amount(column.Tax));
                 tax.enableAutoSizing = true;
                 tax.fontSizeMin = 6f;
                 tax.fontSizeMax = portrait ? 11f : 14f;
@@ -389,7 +391,7 @@ namespace StarCartel.Presentation
                 {
                     RememberGroupArea(table.Player, column.Group, root);
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
-                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text);
+                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text, Amount);
                 }
             }
         }
