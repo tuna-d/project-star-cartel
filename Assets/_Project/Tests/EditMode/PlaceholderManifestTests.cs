@@ -9,6 +9,7 @@ namespace StarCartel.Tests
     public class PlaceholderManifestTests
     {
         private const string SamplePath = "Assets/_Project/Art/Placeholders/node-star.png";
+        private const string FinalShipArtPrefix = "ship-";
         private static readonly byte[] Ours = Encoding.ASCII.GetBytes("placeholder bytes");
         private static readonly byte[] Final = Encoding.ASCII.GetBytes("final art bytes");
 
@@ -67,7 +68,15 @@ namespace StarCartel.Tests
         {
             var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
             foreach (var file in Directory.GetFiles(PlaceholderArt.Folder, "*.png"))
-                Assert.IsTrue(manifest.Contains(file.Replace('\\', '/')), file + " is in the manifest.");
+            {
+                var path = file.Replace('\\', '/');
+                if (Path.GetFileName(file).StartsWith(FinalShipArtPrefix))
+                {
+                    Assert.IsFalse(manifest.ShouldRegenerate(path, File.ReadAllBytes(file)), file + " is final art.");
+                    continue;
+                }
+                Assert.IsTrue(manifest.Contains(path), file + " is in the manifest.");
+            }
         }
     }
 }
