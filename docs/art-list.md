@@ -81,16 +81,16 @@ Decorations stay behind all controls in both layouts. Reduce Motion freezes the 
 | `ambient-moon.png` | Small, softly lit moon with a mottled surface. | 256x256 | PNG, transparent background | Left side of the sky | Overwrite `Art/Placeholders/ambient-moon.png` |
 | `asteroid.png` | Rough rock, reused for three slowly drifting and turning asteroids. | 256x256 | PNG, transparent background | Edges of the sky around the Holo Floor | Overwrite `Art/Placeholders/asteroid.png` |
 | `satellite.png` | Small satellite with solar panels and an antenna; its light is a separate layer. | 256x256 | PNG, transparent background | Passing slowly between the Comm Pods and banner | Overwrite `Art/Placeholders/satellite.png` |
-| `ship-fighter.png` | Cartel fighter. | 256x128 | PNG, transparent background | Sky traffic | Final art |
-| `ship-raider.png` | Pirate raider. | 256x128 | PNG, transparent background | Sky traffic | Final art |
-| `ship-cruiser.png` | Neutral cruiser. | 512x256 | PNG, transparent background | Sky traffic | Final art |
-| `ship-interceptor.png` | Cartel interceptor. | 256x128 | PNG, transparent background | Sky traffic | Final art |
-| `ship-bomber.png` | Cartel bomber. | 256x128 | PNG, transparent background | Sky traffic | Final art |
-| `ship-corvette.png` | Cartel corvette. | 512x256 | PNG, transparent background | Sky traffic | Final art |
-| `ship-drone.png` | Pirate drone. | 128x64 | PNG, transparent background | Sky traffic | Final art |
-| `ship-gunship.png` | Pirate gunship. | 512x256 | PNG, transparent background | Sky traffic | Final art |
-| `ship-scout.png` | Neutral scout. | 128x64 | PNG, transparent background | Sky traffic | Final art |
-| `ship-carrier.png` | Neutral carrier. | 1024x512 | PNG, transparent background | Sky traffic | Final art |
+| `ship-fighter.png` | Cartel fighter. | 256x128 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-fighter.png` |
+| `ship-raider.png` | Pirate raider. | 256x128 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-raider.png` |
+| `ship-cruiser.png` | Neutral cruiser. | 512x256 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-cruiser.png` |
+| `ship-interceptor.png` | Cartel interceptor. | 256x128 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-interceptor.png` |
+| `ship-bomber.png` | Cartel bomber. | 256x128 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-bomber.png` |
+| `ship-corvette.png` | Cartel corvette. | 512x256 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-corvette.png` |
+| `ship-drone.png` | Pirate drone. | 128x64 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-drone.png` |
+| `ship-gunship.png` | Pirate gunship. | 512x256 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-gunship.png` |
+| `ship-scout.png` | Neutral scout. | 128x64 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-scout.png` |
+| `ship-carrier.png` | Neutral carrier. | 1024x512 | PNG, transparent background | Sky traffic | Overwrite `Art/Placeholders/ship-carrier.png` |
 
 ## Card back (spec #346, ticket #348)
 

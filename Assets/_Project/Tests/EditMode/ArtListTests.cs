@@ -12,6 +12,25 @@ namespace StarCartel.Tests
     {
         private const string ArtList = "docs/art-list.md";
 
+        [TestCase("ship-fighter.png", 256, 128)]
+        [TestCase("ship-raider.png", 256, 128)]
+        [TestCase("ship-cruiser.png", 512, 256)]
+        [TestCase("ship-interceptor.png", 256, 128)]
+        [TestCase("ship-bomber.png", 256, 128)]
+        [TestCase("ship-corvette.png", 512, 256)]
+        [TestCase("ship-drone.png", 128, 64)]
+        [TestCase("ship-gunship.png", 512, 256)]
+        [TestCase("ship-scout.png", 128, 64)]
+        [TestCase("ship-carrier.png", 1024, 512)]
+        public void SkyTrafficShip_IsOneFullSizeSpriteWithCenteredPivot(string file, int width, int height)
+        {
+            var path = $"{PlaceholderArt.Folder}/{file}";
+            var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToArray();
+            Assert.AreEqual(1, sprites.Length, path);
+            Assert.AreEqual(new Rect(0, 0, width, height), sprites[0].rect, path);
+            Assert.AreEqual(new Vector2(width / 2f, height / 2f), sprites[0].pivot, path);
+        }
+
         [TestCase(PlaceholderArt.VaultCrystal, "1ddf2a7b82961b241bbd21e7065d75e2", -8965570570286941838L)]
         [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L)]
         public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSceneSpriteIdentity(string path, string expectedGuid, long expectedId)
