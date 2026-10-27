@@ -455,9 +455,9 @@ namespace StarCartel.Presentation
         /// A chosen payment card lifts a little and shows a check in its corner, on the Holo Floor or in the Vault, so it
         /// reads as picked; tapping it again unchooses it.
         /// </summary>
-        private static void MarkChosen(RectTransform card)
+        private static void MarkChosen(RectTransform card, bool lift = true)
         {
-            card.anchoredPosition += new Vector2(0f, ChosenLift);
+            if (lift) card.anchoredPosition += new Vector2(0f, ChosenLift);
             var badge = Ui.Panel("Chosen check", card, Tokens.Colors.Accent);
             badge.sprite = Surfaces.Disc;
             Ui.Place(badge.rectTransform, CardWidth - 64f, 8f, 56f, 56f);
