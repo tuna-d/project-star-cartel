@@ -263,16 +263,17 @@ namespace StarCartel.Presentation
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(stats.rectTransform, portrait ? width / 2f - 12f : pillX + 82f, portrait ? 106f : 42f,
-                portrait ? width / 2f + 8f : pillWidth - 140f, 20f);
+            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? 106f : 42f,
+                portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
-            var handX = portrait ? width / 2f - 62f : pillX + pillWidth - 50f;
+            var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
             var handTop = portrait ? 110f : 46f;
-            var icon = Ui.Panel("Hand icon", body.transform, Tokens.Colors.Accent, roundedSprite);
-            Ui.Place(icon.rectTransform, handX, handTop, 10f, 14f);
-            icon.raycastTarget = false;
-            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left, table.HandSize.ToString());
-            Ui.Place(hand.rectTransform, handX + 14f, handTop - 4f, 36f, 20f);
+            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left,
+                table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
+            hand.enableAutoSizing = true;
+            hand.fontSizeMin = 10f;
+            hand.fontSizeMax = 14f;
+            Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait);
             ShowCommPodFloor(table, body.transform, width, portrait);
             var holdsTargets = HoldsTargets(screen, table);

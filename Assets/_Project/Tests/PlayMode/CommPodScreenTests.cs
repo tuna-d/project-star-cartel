@@ -359,7 +359,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HandSizeStaysNumeric_WithoutCardBacks_EvenAboveSeven([Values(false, true)] bool portrait)
+        public IEnumerator HandSizeReadsAsCards_WithoutCardBacks_EvenAboveSeven([Values(false, true)] bool portrait)
         {
             yield return Open(2);
             yield return UseLayout(portrait);
@@ -369,7 +369,7 @@ namespace StarCartel.Tests
             yield return Show(game, seats, new[] { Difficulty.Normal, Difficulty.Hard });
             var pod = _renderer.CommPodOf(P1);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            Assert.AreEqual("7", pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("7 cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
             Assert.IsFalse(Texts(pod).Any(t => t.Contains("Hand ") || t.Contains("Hard")));
             Assert.IsFalse(Texts(pod).Any(t => t.StartsWith("+")));
 
@@ -378,9 +378,37 @@ namespace StarCartel.Tests
             yield return Show(game, seats);
             pod = _renderer.CommPodOf(P1);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
-            Assert.AreEqual("10", pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("10 cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
         }
 
+        [UnityTest]
+        public IEnumerator HandSizeUsesSingularOnlyForOne_AndFitsBothLayouts([Values(0, 1, 4)] int count, [Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var money = DeckFactory.CreateDeck().First(c => c.Id == "money.1");
+            var game = Game.Create(2, Enumerable.Repeat(money, 100).ToArray(), new Pcg32(7UL), startingPlayer: 1);
+            while (game.ViewFor(P1).Hand.Count > count)
+            {
+                foreach (var card in game.ViewFor(P1).Hand.Take(Mathf.Min(3, game.ViewFor(P1).Hand.Count - count)).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P1, card.InstanceId)).Accepted);
+                if (game.ViewFor(P1).Hand.Count == count) break;
+                Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+                var excess = game.ViewFor(P0).Hand.Skip(CoreInfo.MaxHandSizeAtTurnEnd).Select(c => c.InstanceId).ToArray();
+                Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
+                if (excess.Length > 0) Assert.IsTrue(game.Execute(new DiscardCards(P0, excess)).Accepted);
+            }
+            yield return Show(game, new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            var pod = _renderer.CommPodOf(P1);
+            var hand = pod.Find("Hand size").GetComponent<TMP_Text>();
+            Assert.AreEqual(count == 1 ? "1 card" : $"{count} cards", hand.text);
+            Assert.IsNull(pod.Find("Hand icon"));
+            hand.ForceMeshUpdate();
+            Assert.IsFalse(hand.isTextTruncated, "The hand size remains readable.");
+            AssertWithin(Bounds(hand.rectTransform), Bounds(pod), "The hand size fits inside its pod.");
+            Assert.IsFalse(Bounds(hand.rectTransform).Overlaps(Bounds(pod.Find("Vault").GetComponent<RectTransform>())),
+                "The hand size and Vault readout have separate space.");
+        }
         [UnityTest]
         public IEnumerator ArenaPods_ShowAvatarArcs_AndMiniatureCardStacksWithTax([Values(false, true)] bool portrait)
         {
@@ -396,8 +424,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(3, avatar.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("Complete System ")));
             Assert.IsNull(pod.Find("Sphere"));
             Assert.IsFalse(Texts(pod).Contains("SYSTEMS"));
-            Assert.IsNotNull(pod.Find("Hand icon"));
-            Assert.AreEqual(game.ViewFor(P0).OpponentHandSizes[P1].ToString(), pod.Find("Hand size").GetComponent<TMP_Text>().text);
+            Assert.IsNull(pod.Find("Hand icon"));
+            Assert.AreEqual($"{game.ViewFor(P0).OpponentHandSizes[P1]} cards", pod.Find("Hand size").GetComponent<TMP_Text>().text);
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNotNull(group);
