@@ -125,7 +125,7 @@ namespace StarCartel.Presentation
             _feedback = feedback;
             _payment.Begin(screen.LedgersToPlay);
             _events = screen.EventsToPlay;
-            _cues = Feedback.Plan(_events, screen.View, feedback);
+            _cues = Feedback.Plan(_events, screen.View, feedback, screen.LedgersToPlay);
             _next = 0;
             _finished = finished;
             _effects ??= new GameEffects(screenRenderer);

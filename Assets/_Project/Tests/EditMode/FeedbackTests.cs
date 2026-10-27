@@ -230,12 +230,17 @@ namespace StarCartel.Tests
             Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
         }
 
+        private static IReadOnlyList<FeedbackCue> CuesOfPaymentAnswering(GameEvent demand, PaymentMade payment, FeedbackContext context) =>
+            Feedback.Plan(new[] { demand, payment }, null, context)[1];
+
+        private static GameEvent TaxLevyBy(PlayerId creditor) => new TaxLevied(creditor, C(Regional), new Card[0], StarSystemId.Draco, 2);
+
         [Test]
         public void ATaxLevy_ThatTheViewerPaysWithAtLeastOneCard_ShakesAndBurstsAtThePayment()
         {
             foreach (var paid in new[] { C(Money3), C(Lyra) })
             {
-                var cues = Cues(new PaymentMade(P0, P1, new[] { paid }), Context(P0));
+                var cues = CuesOfPaymentAnswering(TaxLevyBy(P1), new PaymentMade(P0, P1, new[] { paid }), Context(P0));
 
                 Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target);
                 var burst = Motions(cues, MotionCueKind.Burst).Single();
@@ -245,10 +250,47 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ATaxLevyPaid_InALaterBatchThanTheLevy_StillShakesAndBursts()
+        {
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new[] { TaxLevyBy(P1) });
+            var payment = new PaymentMade(P0, P1, new[] { C(Money3) });
+            var later = new GameEvent[] { payment };
+            breakdown.Record(later);
+
+            var cues = Feedback.Plan(later, null, Context(P0), breakdown.LedgersOf(later))[0];
+
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.Shake).Count());
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.Burst).Count());
+        }
+
+        [Test]
+        public void ABountyOrGalacticGala_PaidByTheViewer_DoesNotShakeOrBurst()
+        {
+            foreach (var definition in new[] { Bounty, GalacticGala })
+            {
+                var cues = CuesOfPaymentAnswering(new ActionPlayed(P1, C(definition)), new PaymentMade(P0, P1, new[] { C(Money3) }), Context(P0));
+
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Shake), definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Burst), definition.Id);
+                Assert.AreEqual(-3, Motions(cues, MotionCueKind.PopUp).Single().Amount, definition.Id);
+            }
+        }
+
+        [Test]
+        public void AnEmptyPayment_ByTheViewer_NeverShakesOrBursts()
+        {
+            var cues = CuesOfPaymentAnswering(TaxLevyBy(P1), new PaymentMade(P0, P1, new Card[0]), Context(P0));
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        [Test]
         public void APaymentTheViewerReceivesOrWatches_DoesNotShakeOrBurst()
         {
-            Assert.IsEmpty(Motions(Cues(new PaymentMade(P1, P0, new[] { C(Money3) }), Context(P0)), MotionCueKind.Shake));
-            Assert.IsEmpty(Motions(Cues(new PaymentMade(P1, P2, new[] { C(Money3) }), Context(P0)), MotionCueKind.Burst));
+            Assert.IsEmpty(Motions(CuesOfPaymentAnswering(TaxLevyBy(P0), new PaymentMade(P1, P0, new[] { C(Money3) }), Context(P0)), MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(CuesOfPaymentAnswering(TaxLevyBy(P2), new PaymentMade(P1, P2, new[] { C(Money3) }), Context(P0)), MotionCueKind.Burst));
         }
 
         [Test]
@@ -514,7 +556,8 @@ namespace StarCartel.Tests
             var completing = GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events;
             var events = new List<GameEvent>(completing)
             {
-                new ActionAccepted(Demand(Regional, P1, P0), new Card[0]),
+                new ActionAccepted(Demand(SystemInvasion, P1, P0), new Card[0]),
+                TaxLevyBy(P1),
                 new PaymentMade(P0, P1, new[] { C(Money3) }),
                 new TurnStarted(P0),
             };
