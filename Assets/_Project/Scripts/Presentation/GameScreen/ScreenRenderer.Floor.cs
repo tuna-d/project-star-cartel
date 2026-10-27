@@ -300,7 +300,9 @@ namespace StarCartel.Presentation
             Action chosen = null;
             if (!unassigned && screen.SelectableSystems.Contains(system.Value)) chosen = () => SystemChosen?.Invoke(system.Value);
             else if (unassigned && screen.CanSelectUnassigned) chosen = () => UnassignedChosen?.Invoke();
-            var holdsChoices = column.Stack.Any(c => screen.SelectableCards.Contains(c.InstanceId) || IsTarget(screen, c.InstanceId));
+            // Cards that can merely be moved (the idle state) do not tint their column: with nothing held and nothing asked, no column is lit.
+            var asking = screen.Panel != DecisionPanel.None || ChoosingCards(screen);
+            var holdsChoices = asking && column.Stack.Any(c => screen.SelectableCards.Contains(c.InstanceId) || IsTarget(screen, c.InstanceId));
             var choosing = screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned;
             Action touched;
             if (chosen != null)
