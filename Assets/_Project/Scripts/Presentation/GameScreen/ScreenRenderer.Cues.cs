@@ -60,7 +60,8 @@ namespace StarCartel.Presentation
         /// <summary>Where the groups of the render before the last were, in world space: their rectangles are gone with that render.</summary>
         private readonly Dictionary<GroupKey, Vector3> _planetGroupsBefore = new Dictionary<GroupKey, Vector3>();
 
-        private readonly Dictionary<GroupKey, (TMP_Text Label, string Drawn)> _taxLabels = new Dictionary<GroupKey, (TMP_Text, string)>();
+        private readonly Dictionary<GroupKey, (TMP_Text Label, string Drawn, Func<int, string> Format)> _taxLabels =
+            new Dictionary<GroupKey, (TMP_Text, string, Func<int, string>)>();
 
         private readonly Dictionary<PlayerId, CommPodCounter> _commPodCounters = new Dictionary<PlayerId, CommPodCounter>();
 
@@ -150,8 +151,8 @@ namespace StarCartel.Presentation
             return beam;
         }
 
-        private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn) =>
-            _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn);
+        private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn, Func<int, string> format = null) =>
+            _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn, format ?? Crystals.Format);
 
         private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn, Image[] arcs) =>
             _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn, Arcs = arcs };
@@ -228,7 +229,7 @@ namespace StarCartel.Presentation
             foreach (var cue in cues.Where(c => c.Motion == MotionCueKind.TaxUpdate))
                 if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
                     && entry.Label != null)
-                    entry.Label.text = Crystals.Format(cue.TaxBefore);
+                    entry.Label.text = entry.Format(cue.TaxBefore);
         }
 
         private void HoldHudSystems(int count)
@@ -313,7 +314,7 @@ namespace StarCartel.Presentation
         {
             if (cue.Player.HasValue && _taxLabels.TryGetValue(new GroupKey(cue.Player.Value, cue.System, cue.GroupIndex), out var entry)
                 && entry.Label != null)
-                entry.Label.text = Crystals.Format(cue.TaxAfter);
+                entry.Label.text = entry.Format(cue.TaxAfter);
         }
 
         /// <summary>Playback ended or was skipped: every held star is lit, every Comm Pod shows what it is drawn with and every Tax pill too.</summary>
