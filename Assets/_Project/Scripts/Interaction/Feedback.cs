@@ -266,10 +266,16 @@ namespace StarCartel.Interaction
         /// The cues for each of <paramref name="events"/>, one list per event in the same order. <paramref name="view"/> is the
         /// viewer's view after all of them; it tells which placements completed a Star System. It may be null, which leaves
         /// completions out.
+        /// <paramref name="ledgers"/> are the Payment Ledgers of <paramref name="events"/> (<see cref="ScreenModel.LedgersToPlay"/>),
+        /// which know which demand each payment answered even when it was asked for in an earlier batch; only a payment of
+        /// a Tax Levy hits the viewer. When null, the ledgers are stated from <paramref name="events"/> alone.
         /// </summary>
-        public static IReadOnlyList<IReadOnlyList<FeedbackCue>> Plan(IReadOnlyList<GameEvent> events, PlayerView view, FeedbackContext context)
+        public static IReadOnlyList<IReadOnlyList<FeedbackCue>> Plan(IReadOnlyList<GameEvent> events, PlayerView view, FeedbackContext context,
+            IReadOnlyList<PaymentLedger> ledgers = null)
         {
-            var plan = events.Select(e => CuesOf(e, view, context)).ToList();
+            var taxPayments = new HashSet<PaymentMade>((ledgers ?? PaymentBreakdown.Of(events))
+                .Where(l => l.Kind == PaymentKind.TaxLevy).SelectMany(l => l.Rows).Where(r => r.Event != null).Select(r => r.Event));
+            var plan = events.Select(e => CuesOf(e, view, context, taxPayments)).ToList();
             if (view != null)
             {
                 AddCompletions(events, view, plan);
@@ -311,7 +317,7 @@ namespace StarCartel.Interaction
         /// <summary>Whether the cards in hand sway; they do not with Reduce Motion. The sway is not a cue: the hand asks here.</summary>
         public static bool HandSways(FeedbackContext context) => !context.ReduceMotion;
 
-        private static List<FeedbackCue> CuesOf(GameEvent gameEvent, PlayerView view, FeedbackContext context)
+        private static List<FeedbackCue> CuesOf(GameEvent gameEvent, PlayerView view, FeedbackContext context, ISet<PaymentMade> taxPayments)
         {
             var cues = new List<FeedbackCue>();
             switch (gameEvent)
@@ -369,7 +375,7 @@ namespace StarCartel.Interaction
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, context.Viewer));
                     break;
                 case PaymentMade payment when payment.Cards.Count > 0:
-                    AddPayment(cues, payment, context);
+                    AddPayment(cues, payment, context, taxPayments.Contains(payment));
                     break;
                 case TurnStarted turn:
                     var mine = turn.Player == context.Viewer;
@@ -400,14 +406,14 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>Whether an action landing on its target is a hit that shakes the screen: a Tax Levy or a System Invasion.</summary>
-        private static bool Hits(CardDefinition definition) =>
-            definition.Kind == CardKind.RegionalTaxLevy || definition.Kind == CardKind.UniversalTaxLevy
-            || definition.ActionType == ActionType.SystemInvasion;
+        /// <summary>
+        /// Whether an action landing on its target is a hit that shakes the screen the moment it lands: a System Invasion.
+        /// A Tax Levy hits when the viewer pays (see <see cref="AddPayment"/>), not when it lands.
+        /// </summary>
+        private static bool Hits(CardDefinition definition) => definition.ActionType == ActionType.SystemInvasion;
 
-        private static void AddPayment(List<FeedbackCue> cues, PaymentMade payment, FeedbackContext context)
+        private static void AddPayment(List<FeedbackCue> cues, PaymentMade payment, FeedbackContext context, bool taxLevy)
         {
-            var total = payment.Cards.Sum(c => c.Definition.CashValue);
             var cash = payment.Cards.Where(c => !c.Definition.IsPlanet).Sum(c => c.Definition.CashValue);
             cues.Add(FeedbackCue.PlaySound(payment.Creditor == context.Viewer ? SoundCue.CrystalsReceived : SoundCue.CrystalsPaid));
             if (cash > 0)
@@ -415,9 +421,18 @@ namespace StarCartel.Interaction
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Payer, amount: -cash));
                 cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, payment.Creditor, amount: cash));
             }
-            var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
-            cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
-                amount: payment.Payer == context.Viewer ? -total : total));
+            if (cash > 0)
+            {
+                var shownAt = payment.Payer == context.Viewer ? payment.Payer : payment.Creditor;
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, shownAt,
+                    amount: payment.Payer == context.Viewer ? -cash : cash));
+            }
+            if (payment.Payer == context.Viewer && payment.Cards.Count > 0 && taxLevy)
+            {
+                // The viewer handing over at least one card of a Tax Levy is the hit; paying nothing, or a Bounty or Galactic Gala, passes quietly.
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Shake, CueTarget.Screen));
+                cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, context.Viewer));
+            }
         }
 
         /// <summary>
