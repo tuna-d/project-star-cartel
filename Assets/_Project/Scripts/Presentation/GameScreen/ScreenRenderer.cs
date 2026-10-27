@@ -41,9 +41,8 @@ namespace StarCartel.Presentation
         // free across the screen for rotated corners and hover growth. The middle sits FanDip below the ends' curve.
         private const float FanStepShare = 0.8f;
         private const float FanEdgeReserve = 160f;
-        private const float FanTiltDegrees = 12f;
+        private const float FanTiltDegrees = 8f;
         private const float FanDip = 12f;
-        private const float FanCurve = 18f;
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
         private const float MenuWidth = 300f;
@@ -1000,6 +999,29 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
+        /// The hand is one circular arc: a card <paramref name="dx"/> from the middle of the fan has its centre on a circle
+        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) FanTiltDegrees, and is tilted to the
+        /// circle's tangent there. Returns the tilt in degrees and the centre's depth below the fan's top, downwards.
+        /// </summary>
+        internal static (float Angle, float Y) FanArc(float dx, float halfSpan)
+        {
+            if (halfSpan <= 0f) return (0f, -FanDip);
+            var radius = halfSpan / Mathf.Sin(FanTiltDegrees * Mathf.Deg2Rad);
+            var sine = Mathf.Clamp(dx / radius, -1f, 1f);
+            var drop = radius * (1f - Mathf.Sqrt(1f - sine * sine));
+            return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
+        }
+
+        /// <summary>Where the top-left pivot of a card goes so its centre lands on (<paramref name="centreX"/>, <paramref name="centreY"/>) once it is tilted by <paramref name="angle"/>.</summary>
+        private static Vector2 FanPivot(float centreX, float centreY, float angle)
+        {
+            var sin = Mathf.Sin(angle * Mathf.Deg2Rad);
+            var cos = Mathf.Cos(angle * Mathf.Deg2Rad);
+            var half = new Vector2(CardWidth / 2f, CardHeight / 2f);
+            return new Vector2(centreX - (half.x * cos + half.y * sin), centreY + CardHeight / 2f * 0f - (half.y * cos - half.x * sin) + CardHeight / 2f * 0f);
+        }
+
+        /// <summary>
         /// The viewer's hand in their order, centred and overlapping when it is wide. Cards that cannot be clicked now are
         /// dimmed, except while events play; the selected card is raised and outlined, the cards chosen to discard or the
         /// Double Taxes added to a Tax Levy are raised and tagged. Unless events play, a card dragged along the hand moves
@@ -1031,24 +1053,26 @@ namespace StarCartel.Presentation
                 var chosen = screen.ChosenCards.Contains(id);
                 // Reserve the rotated corners and hover growth at both ends, even for a full deck.
                 var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
-                var angle = -FanTiltDegrees * offset;
                 var winning = screen.WinningHint.CompletingCardIds.Contains(id);
-                var y = -FanDip + FanCurve * offset * offset - (selected || chosen || winning ? Raised : 0f);
+                var halfSpan = Mathf.Max(0f, (width - CardWidth) / 2f);
+                var (angle, y) = FanArc(offset * halfSpan, halfSpan);
+                y -= selected || chosen || winning ? Raised : 0f;
                 var keeps = held != null && id == _heldId;
+                var pivot = FanPivot(start + i * step + CardWidth / 2f, y + CardHeight / 2f, angle);
                 CardView card;
                 if (keeps)
                 {
                     card = held.GetComponent<CardView>();
                     _cards[id] = card;
                 }
-                else card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
+                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
                 if (keeps)
                 {
                     // Its place in the hand, while it stays under the pointer.
                     var where = cards[i].anchoredPosition;
-                    Ui.Place(cards[i], start + i * step, y, CardWidth, CardHeight);
+                    Ui.Place(cards[i], pivot.x, pivot.y, CardWidth, CardHeight);
                     positions[i] = cards[i].anchoredPosition;
                     cards[i].anchoredPosition = where;
                 }
