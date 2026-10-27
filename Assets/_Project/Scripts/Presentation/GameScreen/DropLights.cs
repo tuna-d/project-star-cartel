@@ -95,7 +95,8 @@ namespace StarCartel.Presentation
                 var area = _areaOf(offer.Zone);
                 if (area == null || _lights.ContainsKey(offer.Zone)) continue;
                 var highlight = Ui.Panel("DropHighlight", area, Rest, _rounded);
-                Ui.Stretch(highlight.rectTransform);
+                // Inset by the outline's width so the glow ends exactly at the area's edge and never spills over its neighbours.
+                Ui.Stretch(highlight.rectTransform, HighlightOutline, HighlightOutline, HighlightOutline, HighlightOutline);
                 _outline(highlight.gameObject, HighlightOutline, Tokens.Colors.Accent);
 
                 var chip = Ui.Panel("DropLabel", highlight.transform, Tokens.Colors.Accent, _rounded);

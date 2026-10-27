@@ -309,6 +309,93 @@ namespace StarCartel.Tests
             Assert.AreEqual("2/4", held.text, "The Planet joined the Orion column of the Holo Floor.");
         }
 
+        [UnityTest]
+        public IEnumerator AfterDroppingAPlanetOnAColumn_NoDropZoneIsLit_OnTheScreenOrInTheFloor()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left, active or not.");
+            Assert.IsEmpty(Renderer().HoloFloor.GetComponentsInChildren<Image>(true).Where(i => i.name == "DropHighlight" || i.name == "DropLabel"),
+                "The Holo Floor shows no light with nothing held.");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterDroppingAMoneyCardOnTheVault_NoDropZoneIsLit_AndNoFloorColumnIsTinted()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left after a drop on the Vault.");
+            Assert.IsEmpty(Renderer().FloorColumns.Where(c => c.GetComponent<Outline>() != null && c.GetComponent<Image>().color.a > 0f).Select(c => $"{c.name} {c.GetComponent<Image>().color} {c.GetComponent<Outline>().effectColor}").ToArray(),
+                "No Holo Floor column is lit or tinted with nothing held.");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterACancelledDrag_NoDropZoneIsLit()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            // Back over a lit zone, then let go on nothing: the drag is cancelled.
+            yield return MoveTo(ScreenCentre(group), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left after a cancelled drag.");
+            Assert.IsFalse(CardDrag.AnyHeld, "Nothing is held.");
+        }
+
+        [UnityTest]
+        public IEnumerator ALitPlanetGroup_GlowStaysInsideItsColumn_OutlineIncluded()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+
+            var light = Lights().Single(l => l.transform.parent == group);
+            var corners = new Vector3[4];
+            ((RectTransform)light.transform).GetWorldCorners(corners);
+            var outline = light.GetComponent<Outline>();
+            var spill = outline == null ? 0f : Mathf.Max(Mathf.Abs(outline.effectDistance.x), Mathf.Abs(outline.effectDistance.y));
+            var low = group.InverseTransformPoint(corners[0]);
+            var high = group.InverseTransformPoint(corners[2]);
+            var bounds = group.rect;
+            Assert.GreaterOrEqual(low.x - spill, bounds.xMin - 0.01f, "Glow stays right of the column's left edge.");
+            Assert.GreaterOrEqual(low.y - spill, bounds.yMin - 0.01f, "Glow stays above the column's bottom edge.");
+            Assert.LessOrEqual(high.x + spill, bounds.xMax + 0.01f, "Glow stays left of the column's right edge.");
+            Assert.LessOrEqual(high.y + spill, bounds.yMax + 0.01f, "Glow stays below the column's top edge.");
+            Release();
+            yield return WaitForPlayback();
+        }
+
         /// <summary>Player 1 has placed a Phoenix Planet and holds a Dual Planet of Phoenix and Orion, which joins that group or starts an Orion one.</summary>
         private static Scenario PhoenixGroupAndAPhoenixOrionDual()
         {
@@ -678,6 +765,10 @@ namespace StarCartel.Tests
 
         private static List<Image> Lights() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .Where(i => i.isActiveAndEnabled && i.name == "DropHighlight").ToList();
+
+        /// <summary>Every Drop Zone light that still exists, active or not.</summary>
+        private static List<Image> AllLights() => Resources.FindObjectsOfTypeAll<Image>()
+            .Where(i => i.gameObject.scene.IsValid() && (i.name == "DropHighlight" || i.name == "DropLabel")).ToList();
 
         private static GameObject Label() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy)?.gameObject;
