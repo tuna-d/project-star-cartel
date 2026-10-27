@@ -102,6 +102,26 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator AvatarHasEightPixelsOfSpaceInsideThePill_InBothLayouts([Values(false, true)] bool portrait)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            yield return Show(TablesInPlay());
+            var pod = _renderer.CommPodOf(P1);
+            var avatar = (RectTransform)pod.Find("Avatar");
+            var pill = pod.Find("Pill") as RectTransform;
+            Assert.IsNotNull(pill, "Both layouts give the avatar a pill frame.");
+            var corners = new Vector3[4];
+            avatar.GetWorldCorners(corners);
+            var local = corners.Select(c => pill.InverseTransformPoint(c)).ToArray();
+            Assert.That(local.Min(c => c.x) - pill.rect.xMin, Is.EqualTo(8f).Within(0.1f));
+            Assert.That(pill.rect.yMax - local.Max(c => c.y), Is.EqualTo(8f).Within(0.1f));
+            Assert.That(local.Min(c => c.y) - pill.rect.yMin, Is.EqualTo(8f).Within(0.1f));
+            Assert.GreaterOrEqual(pill.rect.xMax - local.Max(c => c.x), 7.9f);
+            AssertWithin(Bounds(pill), Bounds(pod), "The expanded pill fits its pod.");
+            AssertWithin(Bounds((RectTransform)pod.Find("Name")), Bounds(pod), "The name still fits its pod.");
+        }
+        [UnityTest]
         public IEnumerator EmptySpaceClosesEveryDrawer_ButCardsAndDrawerContentsDoNot([Values(false, true)] bool portrait)
         {
             yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));

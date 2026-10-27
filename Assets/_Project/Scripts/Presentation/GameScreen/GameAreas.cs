@@ -23,7 +23,7 @@ namespace StarCartel.Presentation
 
         /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
         private const float PortraitCommPodsTop = 16f;
-        private const float PortraitCommPodsHeight = 210f;
+        private const float PortraitCommPodsHeight = 226f;
 
         /// <summary>The row above the hand: where the cards of the deck and the discard pile start from the bottom, and their size.</summary>
         private const float PortraitPileBottom = 400f;
@@ -58,7 +58,7 @@ namespace StarCartel.Presentation
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
             Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
-            Top(middle, 16f, portrait ? 234f : 240f, 16f, 140f);
+            Top(middle, 16f, portrait ? 250f : 256f, 16f, 140f);
             Ui.Place(pause, 16f, portrait ? 350f : 252f, 48f, 48f);
             BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
             BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 160f, 56f, 30f);
