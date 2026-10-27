@@ -235,6 +235,52 @@ namespace StarCartel.Tests
                     Assert.IsFalse(columns[a].Overlaps(columns[b]), $"Columns {a} and {b} overlap.");
         }
 
+        /// <summary>The widest empty space between two neighbouring columns of one row, and the narrowest.</summary>
+        private (float Smallest, float Largest) ColumnGaps()
+        {
+            var gaps = new System.Collections.Generic.List<float>();
+            var columns = _renderer.FloorColumns.Select(Bounds).ToArray();
+            for (var i = 0; i + 1 < columns.Length; i++)
+                if (Mathf.Abs(columns[i].yMax - columns[i + 1].yMax) < 0.5f) gaps.Add(columns[i + 1].xMin - columns[i].xMax);
+            return (gaps.Min(), gaps.Max());
+        }
+
+        [UnityTest]
+        public IEnumerator AtFullSize_TheColumnsStandAThirdOfACardWidthApart([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+
+            Assert.AreEqual(cardWidth / 3f, gaps.Smallest, 0.5f);
+            Assert.AreEqual(cardWidth / 3f, gaps.Largest, 0.5f);
+        }
+
+        [UnityTest]
+        public IEnumerator WhenColumnsDoNotFit_TheGapShrinksBeforeTheCardsDo([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, portrait);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+
+            Assert.Greater(gaps.Smallest, 0f, "The columns never touch.");
+            if (cardWidth < fullWidth - 0.5f)
+            {
+                // Smaller cards mean either the width ran out (the gap is at its minimum) or the height did (the gap is still
+                // a third of the smaller card, since fitting the width never needed it to give way).
+                var atMinimum = Mathf.Abs(gaps.Smallest - minimum) < 0.5f;
+                var aThird = Mathf.Abs(gaps.Largest - cardWidth / 3f) < 0.5f;
+                Assert.IsTrue(atMinimum || aThird, $"The cards shrank, so the gap is at its minimum {minimum} or a third of a card; it is {gaps.Smallest}.");
+            }
+            else
+                Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The cards are full size, so only the gap gave way.");
+        }
+
         /// <summary>A two-player game in which the viewer has a Draco Planet Group and holds a Phoenix Planet and a Draco/Andromeda Dual Planet.</summary>
         private static Scenario DracoOnTheFloor()
         {

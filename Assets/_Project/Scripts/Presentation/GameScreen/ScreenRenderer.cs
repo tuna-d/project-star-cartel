@@ -41,9 +41,8 @@ namespace StarCartel.Presentation
         // free across the screen for rotated corners and hover growth. The middle sits FanDip below the ends' curve.
         private const float FanStepShare = 0.8f;
         private const float FanEdgeReserve = 160f;
-        private const float FanTiltDegrees = 12f;
+        private const float FanTiltDegrees = 8f;
         private const float FanDip = 12f;
-        private const float FanCurve = 18f;
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
         private const float MenuWidth = 300f;
@@ -403,6 +402,7 @@ namespace StarCartel.Presentation
             ShowHand(screen);
             ShowOverlay(screen);
             ShowLedger(screen);
+            PlayRowFlights(screen);
         }
 
         /// <summary>
@@ -876,6 +876,68 @@ namespace StarCartel.Presentation
         private VaultShelf _vaultShelf;
         private VaultShelf _foldingShelf;
 
+        /// <summary>The Vault cards that were chosen at the last draw of the shelf, to tell which were chosen since and fly into the row.</summary>
+        private readonly HashSet<int> _shelfChosen = new HashSet<int>();
+
+        /// <summary>A chosen card's flight from the shelf to the viewer's row, started once the row is drawn.</summary>
+        private readonly List<(Card Card, Vector3 From, float Scale)> _pendingFlights = new List<(Card, Vector3, float)>();
+
+        /// <summary>Where the Vault card last dropped on the row was let go (world), so its flight into the row starts there.</summary>
+        private (int Id, Vector3 Position)? _releasedAt;
+
+        private const float RowFlightTime = 0.3f;
+        private const float TraceAlpha = 0.3f;
+
+        /// <summary>
+        /// A chosen Vault card leaves a faint ticked trace in its place on the shelf (not lifted, not draggable); clicking
+        /// the trace takes the card back. A card chosen since the last draw also flies from the shelf into the viewer's row.
+        /// </summary>
+        private void MarkTrace(ScreenModel screen, CardView view, Card card, float scale, bool shelfFresh)
+        {
+            var rect = (RectTransform)view.transform;
+            view.gameObject.AddComponent<CanvasGroup>().alpha = TraceAlpha;
+            MarkChosen(rect, lift: false);
+            if (shelfFresh || ReduceMotion || _shelfChosen.Contains(card.InstanceId)) return;
+            var from = _releasedAt is { } released && released.Id == card.InstanceId ? released.Position : rect.position;
+            _pendingFlights.Add((card, from, scale));
+        }
+
+        /// <summary>After the whole screen is drawn: flies a ghost of each newly chosen Vault card to its place in the viewer's row.</summary>
+        private void PlayRowFlights(ScreenModel screen)
+        {
+            var row = Ledger?.ViewerRow;
+            foreach (var (card, from, scale) in _pendingFlights)
+            {
+                var slot = row == null ? null : row.Find("Chosen")?.Find($"Chosen {card}") as RectTransform;
+                if (slot == null) continue;
+                var group = slot.GetComponent<CanvasGroup>() ?? slot.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = 0f;
+                var ghost = CreateGhost(card, transform);
+                ghost.SetAsLastSibling();
+                ghost.name = $"Row flight {card}";
+                foreach (var graphic in ghost.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
+                ghost.position = from;
+                ghost.localScale = new Vector3(scale, scale, 1f);
+                var to = slot.position;
+                var end = slot.lossyScale;
+                var start = ghost.localScale;
+                Tween.Custom(0f, 1f, RowFlightTime, k =>
+                {
+                    if (ghost == null) return;
+                    ghost.position = Vector3.Lerp(from, to, k);
+                    ghost.localScale = Vector3.Lerp(start, new Vector3(end.x / transform.lossyScale.x, end.y / transform.lossyScale.y, 1f), k);
+                }, Ease.OutCubic, useUnscaledTime: true).OnComplete(() =>
+                {
+                    if (ghost != null) Destroy(ghost.gameObject);
+                    if (group != null) group.alpha = 1f;
+                });
+            }
+            _pendingFlights.Clear();
+            _releasedAt = null;
+            _shelfChosen.Clear();
+            if (screen.Panel == DecisionPanel.Payment) foreach (var id in screen.ChosenCards) _shelfChosen.Add(id);
+        }
+
         /// <summary>The Vault Shelf while the viewer pays, else null (it is folding into the crystal, or gone).</summary>
         public VaultShelf VaultShelf => _vaultShelf != null && _vaultShelf.IsAlive ? _vaultShelf : null;
 
@@ -902,8 +964,11 @@ namespace StarCartel.Presentation
                 var card = AddCard(_vaultShelf.Cards, cards[c], placement.X(c), placement.Top, placement.Scale,
                     ClickFor(screen, cards[c]));
                 if (ChoosingCards(screen)) Dim(card.gameObject);
+                else if (screen.Panel == DecisionPanel.Payment && screen.ChosenCards.Contains(cards[c].InstanceId))
+                    MarkTrace(screen, card, cards[c], placement.Scale, fresh);
                 else MarkForPayment(screen, card, cards[c]);
             }
+            if (screen.Panel != DecisionPanel.Payment) _shelfChosen.Clear();
             if (!fresh) return;
             var pulse = vaultArea.Find(VaultBubble.CrystalName) as RectTransform;
             _vaultShelf.Open(vaultArea, pulse, ReduceMotion ? null : CrystalFlare(vaultArea), ReduceMotion);
@@ -983,6 +1048,7 @@ namespace StarCartel.Presentation
                     rect.SetSiblingIndex(sibling);
                     drag.PutDown();
                 }
+                if (zone == DropZone.PaymentArea) _releasedAt = (card.InstanceId, rect.position);
                 if (zone.HasValue || screen.ChosenCards.Contains(card.InstanceId) || ReduceMotion)
                     Settle();
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
@@ -997,6 +1063,29 @@ namespace StarCartel.Presentation
             {
                 Lights.LightUp(offers);
             });
+        }
+
+        /// <summary>
+        /// The hand is one circular arc: a card <paramref name="dx"/> from the middle of the fan has its centre on a circle
+        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) FanTiltDegrees, and is tilted to the
+        /// circle's tangent there. Returns the tilt in degrees and the centre's depth below the fan's top, downwards.
+        /// </summary>
+        internal static (float Angle, float Y) FanArc(float dx, float halfSpan)
+        {
+            if (halfSpan <= 0f) return (0f, -FanDip);
+            var radius = halfSpan / Mathf.Sin(FanTiltDegrees * Mathf.Deg2Rad);
+            var sine = Mathf.Clamp(dx / radius, -1f, 1f);
+            var drop = radius * (1f - Mathf.Sqrt(1f - sine * sine));
+            return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
+        }
+
+        /// <summary>Where the top-left pivot of a card goes so its centre lands on (<paramref name="centreX"/>, <paramref name="centreY"/>) once it is tilted by <paramref name="angle"/>.</summary>
+        private static Vector2 FanPivot(float centreX, float centreY, float angle)
+        {
+            var sin = Mathf.Sin(angle * Mathf.Deg2Rad);
+            var cos = Mathf.Cos(angle * Mathf.Deg2Rad);
+            var half = new Vector2(CardWidth / 2f, CardHeight / 2f);
+            return new Vector2(centreX - (half.x * cos + half.y * sin), centreY + CardHeight / 2f * 0f - (half.y * cos - half.x * sin) + CardHeight / 2f * 0f);
         }
 
         /// <summary>
@@ -1031,24 +1120,26 @@ namespace StarCartel.Presentation
                 var chosen = screen.ChosenCards.Contains(id);
                 // Reserve the rotated corners and hover growth at both ends, even for a full deck.
                 var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
-                var angle = -FanTiltDegrees * offset;
                 var winning = screen.WinningHint.CompletingCardIds.Contains(id);
-                var y = -FanDip + FanCurve * offset * offset - (selected || chosen || winning ? Raised : 0f);
+                var halfSpan = Mathf.Max(0f, (width - CardWidth) / 2f);
+                var (angle, y) = FanArc(offset * halfSpan, halfSpan);
+                y -= selected || chosen || winning ? Raised : 0f;
                 var keeps = held != null && id == _heldId;
+                var pivot = FanPivot(start + i * step + CardWidth / 2f, y + CardHeight / 2f, angle);
                 CardView card;
                 if (keeps)
                 {
                     card = held.GetComponent<CardView>();
                     _cards[id] = card;
                 }
-                else card = AddCard(handArea, hand[i], start + i * step, y, 1f, ClickFor(screen, hand[i]));
+                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, 1f, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
                 if (keeps)
                 {
                     // Its place in the hand, while it stays under the pointer.
                     var where = cards[i].anchoredPosition;
-                    Ui.Place(cards[i], start + i * step, y, CardWidth, CardHeight);
+                    Ui.Place(cards[i], pivot.x, pivot.y, CardWidth, CardHeight);
                     positions[i] = cards[i].anchoredPosition;
                     cards[i].anchoredPosition = where;
                 }
