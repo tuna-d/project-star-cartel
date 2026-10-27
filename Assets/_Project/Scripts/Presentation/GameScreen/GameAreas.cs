@@ -48,6 +48,9 @@ namespace StarCartel.Presentation
         private const float LandscapePileMargin = 40f;
         private const float LandscapePileGap = 16f;
 
+        /// <summary>The Vault crystal in landscape: its foot above the screen bottom, leaving the Move Log pill above it a clear gap (the pill's foot is 678 up the 1080 high screen).</summary>
+        private const float LandscapeVaultBottom = 500f;
+
         public RectTransform[] All => new[]
         {
             opponents, middle, pause, turn, prompt, rejection, endTurn, piles, moveLog, table, vault, hand,
@@ -141,7 +144,7 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, 544f), new Vector2(210f, 156f));
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, 156f));
             if (!viewerPays)
             {
                 // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.

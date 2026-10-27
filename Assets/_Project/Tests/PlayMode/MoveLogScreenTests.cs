@@ -135,6 +135,53 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator LandscapePill_SitsAboveTheVaultCrystal_WithAtLeastTwelvePixelsBetween()
+        {
+            yield return PillClearsCrystal(portrait: false);
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitPill_SitsAboveTheVaultCrystal_WithAtLeastTwelvePixelsBetween()
+        {
+            yield return PillClearsCrystal(portrait: true);
+        }
+
+        private IEnumerator PillClearsCrystal(bool portrait)
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            ((RectTransform)canvas.transform).sizeDelta = new Vector2(width, height);
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var pill = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().GetComponentInChildren<Button>().transform;
+            var crystal = (RectTransform)Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(b => b.name == VaultBubble.CrystalName).transform;
+            var pillBox = BoxIn(canvas.transform, pill);
+            var crystalBox = BoxIn(canvas.transform, crystal);
+            Assert.GreaterOrEqual(pillBox.yMin - crystalBox.yMax, 12f,
+                "The Move Log pill sits above the Vault crystal with a clear gap.");
+        }
+
+        private static Rect BoxIn(Transform space, RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var low = space.InverseTransformPoint(corners[0]);
+            var high = space.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+        }
+
+        [UnityTest]
         public IEnumerator WhileEventsPlay_TheHeaderNamesTheSpeedUpKey_ThenClears()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
