@@ -117,10 +117,13 @@ namespace StarCartel.Tests
             Assert.That(local.Min(c => c.x) - pill.rect.xMin, Is.EqualTo(8f).Within(0.1f));
             Assert.That(pill.rect.yMax - local.Max(c => c.y), Is.EqualTo(8f).Within(0.1f));
             Assert.That(local.Min(c => c.y) - pill.rect.yMin, Is.EqualTo(8f).Within(0.1f));
-            Assert.GreaterOrEqual(pill.rect.xMax - local.Max(c => c.x), 7.9f);
+            var right = pill.rect.xMax - local.Max(c => c.x);
+            if (portrait) Assert.That(right, Is.EqualTo(8f).Within(0.1f));
+            else Assert.GreaterOrEqual(right, 7.9f, "Landscape leaves room for the text to the right of the avatar.");
             AssertWithin(Bounds(pill), Bounds(pod), "The expanded pill fits its pod.");
             AssertWithin(Bounds((RectTransform)pod.Find("Name")), Bounds(pod), "The name still fits its pod.");
         }
+
         [UnityTest]
         public IEnumerator EmptySpaceClosesEveryDrawer_ButCardsAndDrawerContentsDoNot([Values(false, true)] bool portrait)
         {
@@ -409,6 +412,7 @@ namespace StarCartel.Tests
             Assert.IsFalse(Bounds(hand.rectTransform).Overlaps(Bounds(pod.Find("Vault").GetComponent<RectTransform>())),
                 "The hand size and Vault readout have separate space.");
         }
+
         [UnityTest]
         public IEnumerator MiniatureLabels_ShowHeldAndSizeInSystemColour_AndKeepThemThroughTaxPlayback([Values(false, true)] bool portrait)
         {
@@ -436,6 +440,8 @@ namespace StarCartel.Tests
             Assert.AreEqual((Color32)CardPalette.SystemColour(StarSystemId.Draco), incomplete.textInfo.characterInfo[0].color);
             Assert.IsFalse(complete.isTextTruncated);
             Assert.IsFalse(incomplete.isTextTruncated);
+            Assert.GreaterOrEqual(complete.fontSize, 8f, "The miniature label stays legible, not shrunk to the autosize floor.");
+            Assert.GreaterOrEqual(incomplete.fontSize, 8f, "The miniature label stays legible, not shrunk to the autosize floor.");
 
             var cue = FeedbackCue.PlayTaxUpdate(P1, StarSystemId.Lyra, 0, 1, 2);
             _renderer.HoldPlayback(new[] { cue });
