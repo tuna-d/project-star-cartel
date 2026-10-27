@@ -310,9 +310,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AfterDroppingAPlanetOnAColumn_NoDropZoneIsLit_OnTheScreenOrInTheFloor()
+        public IEnumerator AfterDroppingAPlanetOnAColumn_NoDropZoneIsLit_OnTheScreenOrInTheFloor([Values(false, true)] bool portrait)
         {
-            yield return OpenGame();
+            yield return OpenGame(portrait: portrait);
             var card = HandCard("planet.orion");
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var grab = ClickablePoint(card);
@@ -330,9 +330,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AfterDroppingAMoneyCardOnTheVault_NoDropZoneIsLit_AndNoFloorColumnIsTinted()
+        public IEnumerator AfterDroppingAMoneyCardOnTheVault_NoDropZoneIsLit_AndNoFloorColumnIsTinted([Values(false, true)] bool portrait)
         {
-            yield return OpenGame();
+            yield return OpenGame(portrait: portrait);
             var card = HandCard("money.3");
             var grab = ClickablePoint(card);
 
@@ -349,9 +349,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AfterACancelledDrag_NoDropZoneIsLit()
+        public IEnumerator AfterACancelledDrag_NoDropZoneIsLit([Values(false, true)] bool portrait)
         {
-            yield return OpenGame();
+            yield return OpenGame(portrait: portrait);
             var card = HandCard("planet.orion");
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var grab = ClickablePoint(card);
@@ -370,9 +370,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ALitPlanetGroup_GlowStaysInsideItsColumn_OutlineIncluded()
+        public IEnumerator ALitPlanetGroup_GlowStaysInsideItsColumn_OutlineIncluded([Values(false, true)] bool portrait)
         {
-            yield return OpenGame();
+            yield return OpenGame(portrait: portrait);
             var card = HandCard("planet.orion");
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var grab = ClickablePoint(card);
@@ -709,7 +709,7 @@ namespace StarCartel.Tests
 
         private IEnumerator OpenGame(string scenario, int playerCount = 2) => OpenGame(Scenarios.Find(scenario), playerCount);
 
-        private IEnumerator OpenGame(Scenario scenario = null, int playerCount = 2)
+        private IEnumerator OpenGame(Scenario scenario = null, int playerCount = 2, bool portrait = false)
         {
             var seats = Enumerable.Repeat(SeatKind.HumanPlayer, playerCount).ToArray();
             GameLaunch.Setup = new GameSetup(scenario ?? Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
@@ -720,7 +720,38 @@ namespace StarCartel.Tests
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
+            if (portrait) yield return UsePhoneScreen();
             yield return WaitForPlayback();
+        }
+
+        /// <summary>Lays the screen out as on a phone held upright, in world space so that screen points follow the canvas.</summary>
+        private static IEnumerator UsePhoneScreen()
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            const int width = 720;
+            const int height = 1280;
+            layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            // The whole phone screen is shrunk to lie inside the game window, so every point of it is a point of the screen.
+            var fit = Mathf.Min(1f, Mathf.Min(Screen.width / (float)width, Screen.height / (float)height));
+            rect.localScale = new Vector3(fit, fit, 1f);
+            rect.position = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+            // A camera that maps one world unit to one screen pixel lets the pointer reach the world-space canvas.
+            var camera = new GameObject("Phone screen camera", typeof(Camera)).GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Screen.height / 2f;
+            camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            canvas.worldCamera = camera;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
         }
 
         private static IEnumerator WaitForPlayback()
@@ -788,9 +819,11 @@ namespace StarCartel.Tests
         private static Vector2 ClickablePoint(RectTransform card)
         {
             var hits = new List<RaycastResult>();
+            // A card overlapped by its neighbours is reached at its left edge, which the next card leaves bare.
+            foreach (var x in new[] { 0.5f, 0.2f, 0.1f, 0.8f })
             foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
             {
-                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
+                var local = new Vector2(card.rect.xMin + card.rect.width * x, card.rect.yMin + card.rect.height * y);
                 var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
                 hits.Clear();
                 EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
