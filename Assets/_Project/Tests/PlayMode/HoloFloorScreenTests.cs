@@ -41,10 +41,11 @@ namespace StarCartel.Tests
             GameLaunch.ApplyMotionSettings();
         }
 
-        private IEnumerator Open(string scenario, int players, bool portrait) => Open(Scenarios.Find(scenario), players, portrait);
+        private IEnumerator Open(string scenario, int players, bool portrait, int landscapeWidth = 1920) =>
+            Open(Scenarios.Find(scenario), players, portrait, landscapeWidth);
 
         /// <summary>Opens the scenario on a simulated desktop (landscape) or phone (portrait) screen in world space.</summary>
-        private IEnumerator Open(Scenario scenario, int players, bool portrait)
+        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920)
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
@@ -55,7 +56,7 @@ namespace StarCartel.Tests
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            var width = portrait ? 720 : 1920;
+            var width = portrait ? 720 : landscapeWidth;
             var height = portrait ? 1280 : 1080;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
@@ -233,6 +234,82 @@ namespace StarCartel.Tests
             for (var a = 0; a < columns.Length; a++)
                 for (var b = a + 1; b < columns.Length; b++)
                     Assert.IsFalse(columns[a].Overlaps(columns[b]), $"Columns {a} and {b} overlap.");
+        }
+
+        /// <summary>The widest empty space between two neighbouring columns of one row, and the narrowest.</summary>
+        private (float Smallest, float Largest) ColumnGaps()
+        {
+            var gaps = new System.Collections.Generic.List<float>();
+            var columns = _renderer.FloorColumns.Select(Bounds).ToArray();
+            for (var i = 0; i + 1 < columns.Length; i++)
+                if (Mathf.Abs(columns[i].yMax - columns[i + 1].yMax) < 0.5f) gaps.Add(columns[i + 1].xMin - columns[i].xMax);
+            return (gaps.Min(), gaps.Max());
+        }
+
+        [UnityTest]
+        public IEnumerator AtFullSize_TheColumnsStandAThirdOfACardWidthApart([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+
+            Assert.AreEqual(cardWidth / 3f, gaps.Smallest, 0.5f);
+            Assert.AreEqual(cardWidth / 3f, gaps.Largest, 0.5f);
+        }
+
+        [UnityTest]
+        public IEnumerator WhenColumnsDoNotFit_TheGapShrinksBeforeTheCardsDo([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, portrait);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+
+            Assert.Greater(gaps.Smallest, 0f, "The columns never touch.");
+            if (cardWidth < fullWidth - 0.5f)
+            {
+                // Smaller cards mean either the width ran out (the gap is at its minimum) or the height did (the gap is still
+                // a third of the smaller card, since fitting the width never needed it to give way).
+                var atMinimum = Mathf.Abs(gaps.Smallest - minimum) < 0.5f;
+                var aThird = Mathf.Abs(gaps.Largest - cardWidth / 3f) < 0.5f;
+                Assert.IsTrue(atMinimum || aThird, $"The cards shrank, so the gap is at its minimum {minimum} or a third of a card; it is {gaps.Smallest}.");
+            }
+            else
+                Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The cards are full size, so only the gap gave way.");
+        }
+
+        [UnityTest]
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1400, 1450, 1500, 1600)] int width)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, false, width);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+            Assert.AreEqual(fullWidth, cardWidth, 0.5f, "The cards are still full size.");
+            Assert.Less(gaps.Largest, cardWidth / 3f - 0.5f, "The gap is strictly below a third of a card.");
+            Assert.Greater(gaps.Smallest, minimum + 0.5f, "The gap has not reached its minimum, so the cards have no reason to shrink.");
+        }
+
+        [UnityTest]
+        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1200, 1300)] int width)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
+            yield return Open(SevenPlanetGroups(), 2, false, width);
+
+            var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
+            var gaps = ColumnGaps();
+            var minimum = 8f * _layout.transform.lossyScale.x;
+            Assert.Less(cardWidth, fullWidth - 0.5f, "The cards shrank.");
+            Assert.AreEqual(minimum, gaps.Smallest, 0.5f, "The cards shrink only once the gap is at its minimum.");
+            Assert.AreEqual(minimum, gaps.Largest, 0.5f);
         }
 
         /// <summary>A two-player game in which the viewer has a Draco Planet Group and holds a Phoenix Planet and a Draco/Andromeda Dual Planet.</summary>

@@ -74,13 +74,18 @@ namespace StarCartel.Tests
 
             yield return DragPayment(money, Centre(area));
             AssertPayDisabled("after choosing only 3 Cr");
-            Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The chosen card shows a check.");
-            Assert.IsTrue(Asset("money.3").name == moneyName, "The chosen card stays in the payer's Vault.");
+            Assert.IsNotNull(Trace("money.3").Find("Chosen check"), "The chosen card leaves a ticked trace on the shelf.");
+            Assert.IsTrue(Trace("money.3").name == moneyName, "The chosen card stays in the payer's Vault.");
 
             yield return DragPayment(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Assert.IsTrue(PayButton().interactable, "The dropped cards now cover the Bounty.");
-            yield return DragPayment(Asset("money.3"), new Vector2(10f, 10f), lights: false);
-            AssertPayDisabled("after dropping a chosen card outside the payment area");
+            Set(_mouse.position, Centre(Trace("money.3")));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            AssertPayDisabled("after taking the card back by its trace");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "The unchosen card loses its check.");
 
             yield return DragPayment(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
@@ -121,6 +126,11 @@ namespace StarCartel.Tests
             yield return null;
             yield return null;
         }
+
+        /// <summary>The ticked trace a chosen Vault card leaves on the shelf.</summary>
+        private static RectTransform Trace(string definition) => (RectTransform)Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+            .First(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() == null
+                && c.transform.Find("Chosen check") != null).transform;
 
         private static RectTransform Asset(string definition)
         {

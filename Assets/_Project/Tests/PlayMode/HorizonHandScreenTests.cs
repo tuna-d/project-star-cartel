@@ -33,6 +33,7 @@ namespace StarCartel.Tests
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             _renderer.ReduceMotion = true;
+            _renderer.HandSways = false;
             _layout = Object.FindFirstObjectByType<DeviceLayout>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -51,11 +52,11 @@ namespace StarCartel.Tests
         {
             yield return Open();
             var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>()
-                .Select(c => (RectTransform)c.transform).OrderBy(c => c.anchoredPosition.x).ToArray();
+                .Select(c => (RectTransform)c.transform).OrderBy(c => CentreOf(c).x).ToArray();
             Assert.AreEqual(7, cards.Length);
             for (var i = 1; i < cards.Length; i++)
             {
-                var reveal = cards[i].anchoredPosition.x - cards[i - 1].anchoredPosition.x;
+                var reveal = CentreOf(cards[i]).x - CentreOf(cards[i - 1]).x;
                 Assert.GreaterOrEqual(reveal, cards[i - 1].rect.width * 0.78f,
                     "The name band stays readable: only about a fifth of the card overlaps.");
                 Assert.LessOrEqual(reveal, cards[i - 1].rect.width * 0.82f);
@@ -114,6 +115,59 @@ namespace StarCartel.Tests
             s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
             s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
             s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.DiscardPileTopOwner, s.TurnTimeLimit);
+
+        private static Vector2 CentreOf(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            // In the hand's own units, whatever the canvas scale.
+            return (Vector2)rect.parent.InverseTransformPoint((corners[0] + corners[2]) / 2f);
+        }
+
+        private void AssertOnOneArc(int count)
+        {
+            var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>()
+                .Select(c => (RectTransform)c.transform).OrderBy(c => CentreOf(c).x).ToArray();
+            Assert.AreEqual(count, cards.Length);
+            var centres = cards.Select(CentreOf).ToArray();
+            // The circle through the first, the last and the card nearest the middle (in double precision, from the first card).
+            var origin = centres[0];
+            double bx = centres[count / 2].x - origin.x, by = centres[count / 2].y - origin.y;
+            double cx = centres[count - 1].x - origin.x, cy = centres[count - 1].y - origin.y;
+            var d = 2.0 * (bx * cy - by * cx);
+            Assert.AreNotEqual(0.0, d, "The cards are not in a straight line.");
+            var b2 = bx * bx + by * by;
+            var c2 = cx * cx + cy * cy;
+            var ux = (cy * b2 - by * c2) / d;
+            var uy = (bx * c2 - cx * b2) / d;
+            var radius = System.Math.Sqrt(ux * ux + uy * uy);
+            for (var i = 0; i < count; i++)
+            {
+                double px = centres[i].x - origin.x - ux, py = centres[i].y - origin.y - uy;
+                var distance = System.Math.Sqrt(px * px + py * py);
+                Assert.AreEqual(radius, distance, 0.5, $"Card {i} of {count} centres on the arc.");
+                // The card's up direction points away from the circle's middle.
+                var tangentAngle = (float)(System.Math.Atan2(-px, py) * 180.0 / System.Math.PI);
+                Assert.AreEqual(0f, Mathf.DeltaAngle(cards[i].eulerAngles.z, tangentAngle), 0.5f, $"Card {i} of {count} follows the arc's tangent.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HandCards_EndCardsIncluded_CentreOnOneArcAndFollowItsTangent([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            var definition = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
+            foreach (var count in new[] { 3, 5, 7, 9, 12 })
+            {
+                var hand = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
+                _renderer.Render(WithHand(session.Screen, hand), false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                AssertOnOneArc(count);
+            }
+        }
 
         [UnityTest]
         public IEnumerator PortraitHand_KeepsOneThroughTwelveCardsInsideTheSafeAreaWidth()

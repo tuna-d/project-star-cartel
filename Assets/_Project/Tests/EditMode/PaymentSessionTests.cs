@@ -138,6 +138,51 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ADroppedVaultCard_IsChosenExactlyAsAClickChoosesIt_AndTakingItBackReturnsItToTheShelf()
+        {
+            var clicked = SessionWhereP1MustPayABounty();
+            var dropped = SessionWhereP1MustPayABounty();
+            var money = InVault(dropped, Money3);
+
+            clicked.ClickCard(InVault(clicked, Money3));
+            dropped.DropCard(money, DropZone.PaymentArea);
+
+            CollectionAssert.AreEqual(clicked.Screen.ChosenCards, dropped.Screen.ChosenCards, "Drop and click choose the same card.");
+            Assert.AreEqual(clicked.Screen.PanelText, dropped.Screen.PanelText, "\"Paid x / y\" follows a drop as it follows a click.");
+            Assert.AreEqual(clicked.Screen.CanConfirm, dropped.Screen.CanConfirm);
+
+            dropped.ClickCard(money);
+            Assert.IsEmpty(dropped.Screen.ChosenCards, "Clicking the card in the row, or its trace, takes it back.");
+            Assert.AreEqual(DropZone.PaymentArea, dropped.Screen.DropZones[money].Single().Zone, "It is back on the shelf, free to be dragged again.");
+        }
+
+        [Test]
+        public void ADroppedVaultCard_IsUnchosen_ByLettingItGoOutsideTheRowAgain()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var money = InVault(session, Money3);
+            session.DropCard(money, DropZone.PaymentArea);
+            CollectionAssert.AreEqual(new[] { money }, session.Screen.ChosenCards);
+
+            session.DropCard(money, null);
+
+            Assert.IsEmpty(session.Screen.ChosenCards, "A chosen card let go on no zone is taken back.");
+            Assert.AreEqual(DropZone.PaymentArea, session.Screen.DropZones[money].Single().Zone, "It is back on the shelf.");
+        }
+
+        [Test]
+        public void AVaultCardLetGoOutsideTheRow_StaysUnchosen()
+        {
+            var session = SessionWhereP1MustPayABounty();
+            var money = InVault(session, Money3);
+
+            session.DropCard(money, null);
+            session.DropCard(money, DropZone.Table);
+
+            Assert.IsEmpty(session.Screen.ChosenCards);
+        }
+
+        [Test]
         public void Pay_IsEnabledOnlyOnceTheChosenCardsCoverTheAmount()
         {
             var session = SessionWhereP1MustPayABounty();

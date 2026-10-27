@@ -178,6 +178,7 @@ namespace StarCartel.Tests
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             renderer.ReduceMotion = true;
+            renderer.HandSways = false; // the sway moves each card by a fraction of a pixel, which the arc measurements must not see
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(1080, 2340) })
             {

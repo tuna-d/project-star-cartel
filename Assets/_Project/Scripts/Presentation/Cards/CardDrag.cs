@@ -52,7 +52,9 @@ namespace StarCartel.Presentation
         private const float OverZoneAlpha = 0.5f;
 
         /// <summary>Leaves the landing label readable while this card is over an offered play.</summary>
-        public void SetOverDropZone(bool over)
+        public void SetOverDropZone(bool over) => SetOverDropZone(over, true);
+
+        private void SetOverDropZone(bool over, bool immediate)
         {
             if (_overDropZone == over) return;
             _overDropZone = over;
@@ -74,7 +76,7 @@ namespace StarCartel.Presentation
                 if (_appearance == null) return;
                 // A group added only for the fade goes again, so it never stays on the card.
                 // Removed at once: a quick move back over a zone in the same frame must not find it still there.
-                if (_addedAppearance) DestroyImmediate(_appearance);
+                if (_addedAppearance) { if (immediate) DestroyImmediate(_appearance); else Destroy(_appearance); }
                 else _appearance.alpha = _restAlpha;
                 _appearance = null;
             }
@@ -191,7 +193,8 @@ namespace StarCartel.Presentation
 
         private void OnDisable()
         {
-            SetOverDropZone(false);
+            // Components cannot be destroyed immediately while the object is being deactivated.
+            SetOverDropZone(false, false);
             _dragPointer = null;
             Holding.Remove(this);
         }
