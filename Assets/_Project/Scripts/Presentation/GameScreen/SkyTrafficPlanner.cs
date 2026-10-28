@@ -12,10 +12,13 @@ namespace StarCartel.Presentation
         public bool ReduceMotion;
 
         /// <summary>
-        /// The Payment Ledger or a choice panel is open. Dogfights (not planned yet) never start while it is; ambient passes,
+        /// The Payment Ledger or a choice panel is open. Dogfights never start while it is; ambient passes,
         /// which are calm, carry on.
         /// </summary>
         public bool DecisionOpen;
+
+        /// <summary>A portrait screen has no side lanes, so no circling duel beside the Holo Floor.</summary>
+        public bool Portrait;
     }
 
     /// <summary>One ship of a pass: where it flies relative to the pass's leader.</summary>
@@ -29,12 +32,34 @@ namespace StarCartel.Presentation
         /// <summary>How far from the leader across the lane, as a share of the lane's height (down is positive).</summary>
         public readonly float Across;
 
-        public PlannedShip(ShipKind kind, float behind, float across)
+        /// <summary>Seconds after the pass starts that the ship appears (ships launched from a hangar come one by one).</summary>
+        public readonly float Delay;
+
+        public PlannedShip(ShipKind kind, float behind, float across, float delay = 0f)
         {
             Kind = kind;
             Behind = behind;
             Across = across;
+            Delay = delay;
         }
+    }
+
+    /// <summary>What a pass is: ambient traffic, the Carrier, or the Fighters the Carrier launches from its hangar.</summary>
+    public enum SkyPassRole { Ambient, Carrier, Launch }
+
+    /// <summary>What one <see cref="SkyTrafficPlanner.Step"/> starts.</summary>
+    public readonly struct SkyStep
+    {
+        public readonly IReadOnlyList<SkyPass> Passes;
+        public readonly IReadOnlyList<SkyDogfight> Dogfights;
+
+        public SkyStep(IReadOnlyList<SkyPass> passes, IReadOnlyList<SkyDogfight> dogfights)
+        {
+            Passes = passes;
+            Dogfights = dogfights;
+        }
+
+        public static readonly SkyStep Nothing = new SkyStep(Array.Empty<SkyPass>(), Array.Empty<SkyDogfight>());
     }
 
     /// <summary>
@@ -63,20 +88,35 @@ namespace StarCartel.Presentation
         /// <summary>Seconds until the last ship is off-screen.</summary>
         public float Duration { get; }
 
-        public SkyPass(int id, IReadOnlyList<PlannedShip> ships, int direction, SkyLane lane, float height, float speed)
+        public SkyPassRole Role { get; }
+
+        /// <summary>The Carrier: seconds into its flight when it launches its Fighters.</summary>
+        public float LaunchAt { get; }
+
+        /// <summary>A launch: where the ships appear along the screen (the hangar).</summary>
+        public float StartAlong { get; }
+
+        public SkyPass(int id, IReadOnlyList<PlannedShip> ships, int direction, SkyLane lane, float height, float speed,
+            SkyPassRole role = SkyPassRole.Ambient, float launchAt = -1f, float startAlong = 0f)
         {
+            Role = role;
+            LaunchAt = launchAt;
+            StartAlong = startAlong;
             Id = id;
             Ships = ships;
             Direction = direction;
             Lane = lane;
             Height = height;
             Speed = speed;
-            Duration = (1f + 2f * Margin + ships.Max(s => s.Behind)) / speed;
+            Duration = role == SkyPassRole.Launch
+                ? ships.Max(s => s.Delay) + (direction > 0 ? 1f + Margin - startAlong : startAlong + Margin) / speed
+                : (1f + 2f * Margin + ships.Max(s => s.Behind)) / speed;
         }
 
         /// <summary>The ship's place along the screen <paramref name="elapsed"/> seconds in: 0 at the left edge, 1 at the right.</summary>
         public float AlongAt(float elapsed, PlannedShip ship)
         {
+            if (Role == SkyPassRole.Launch) return StartAlong + Direction * Speed * (elapsed - ship.Delay);
             var leader = Direction > 0 ? -Margin : 1f + Margin;
             return leader + Direction * (Speed * elapsed - ship.Behind);
         }
@@ -86,8 +126,9 @@ namespace StarCartel.Presentation
     /// Decides what flies in the sky of the game screen. Pure: the random numbers and the passing time come from outside, and
     /// it knows nothing of the screen but its <see cref="SkyConditions"/>. It plans the ambient passes (a flight of Fighters,
     /// a pair of Interceptors, a lone Bomber, Corvette, Scout or Cruiser) and counts the places the sky has taken: at most
-    /// three ships at once (a pair of Drones is one), and never two big ships. Dogfights and the Carrier add their ships
-    /// with <see cref="Occupy"/> and <see cref="CanFit"/>, so these limits hold for them as well.
+    /// three ships at once (a pair of Drones is one), and never two big ships. Dogfights (every 40 to 90 s, never while a
+    /// decision is open) are planned from the
+    /// same count, so these limits hold for them as well.
     /// </summary>
     public sealed class SkyTrafficPlanner
     {
@@ -105,11 +146,13 @@ namespace StarCartel.Presentation
         private readonly List<Group> _groups = new List<Group>();
         private int _nextId = 1;
         private float _untilAmbient;
+        private float _untilDogfight;
 
         public SkyTrafficPlanner(IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
             _untilAmbient = Range(3f, 6f);
+            _untilDogfight = Range(40f, 90f);
         }
 
         /// <summary>The places taken in the sky right now (a pair of Drones is one).</summary>
@@ -131,36 +174,77 @@ namespace StarCartel.Presentation
         /// Takes places in the sky for <paramref name="duration"/> seconds; returns an id to give them back early with
         /// <see cref="Free"/>. The caller checks <see cref="CanFit"/> first.
         /// </summary>
-        public int Occupy(int places, bool big, float duration)
+        public int Occupy(int places, bool big, float duration) => Occupy(places, big, duration, _nextId++);
+
+        private int Occupy(int places, bool big, float duration, int id)
         {
-            var group = new Group { Id = _nextId++, Places = places, Big = big, Remaining = duration };
-            _groups.Add(group);
-            return group.Id;
+            _groups.Add(new Group { Id = id, Places = places, Big = big, Remaining = duration });
+            return id;
         }
 
         public void Free(int id) => _groups.RemoveAll(g => g.Id == id);
 
-        /// <summary>Lets <paramref name="dt"/> seconds pass and returns the passes that start now.</summary>
-        public IReadOnlyList<SkyPass> Step(float dt, SkyConditions conditions)
+        /// <summary>Lets <paramref name="dt"/> seconds pass and returns the passes and dogfights that start now.</summary>
+        public SkyStep Step(float dt, SkyConditions conditions)
         {
             if (conditions.ReduceMotion)
             {
                 _groups.Clear();
                 _untilAmbient = Range(4f, 8f);
-                return Array.Empty<SkyPass>();
+                _untilDogfight = Range(40f, 90f);
+                    return SkyStep.Nothing;
             }
             foreach (var group in _groups) group.Remaining -= dt;
             _groups.RemoveAll(g => g.Remaining <= 0f);
 
-            var started = new List<SkyPass>();
+            var passes = new List<SkyPass>();
+            var dogfights = new List<SkyDogfight>();
             _untilAmbient -= dt;
             if (_untilAmbient <= 0f)
             {
                 var pass = PlanAmbient();
                 _untilAmbient = pass != null ? Range(12f, 22f) : 3f;
-                if (pass != null) started.Add(pass);
+                if (pass != null) passes.Add(pass);
             }
-            return started;
+
+            _untilDogfight -= dt;
+            if (_untilDogfight <= 0f)
+            {
+                var fight = conditions.DecisionOpen ? null : PlanDogfight(conditions.Portrait);
+                _untilDogfight = fight != null ? fight.Duration + Range(40f, 90f) : 1f;
+                if (fight != null) dogfights.Add(fight);
+            }
+            return new SkyStep(passes, dogfights);
+        }
+
+        private static readonly ShipKind[] CartelFighters = { ShipKind.Fighter, ShipKind.Interceptor, ShipKind.Bomber, ShipKind.Corvette };
+        private static readonly ShipKind[] PirateSides = { ShipKind.Raider, ShipKind.Drone, ShipKind.Gunship };
+
+        /// <summary>
+        /// A random Cartel ship against a random Pirate side (two Drones, or a Raider or Gunship), in a random style and with
+        /// a random loser. Needs two free places; the caller has checked that no decision is open.
+        /// </summary>
+        private SkyDogfight PlanDogfight(bool portrait)
+        {
+            if (!CanFit(2, big: false)) return null;
+            var styles = portrait
+                ? new[] { DogfightStyle.Chase, DogfightStyle.Joust }
+                : new[] { DogfightStyle.Chase, DogfightStyle.Duel, DogfightStyle.Joust };
+            var style = styles[_random.NextInt(styles.Length)];
+            var cartel = CartelFighters[_random.NextInt(CartelFighters.Length)];
+            var pirate = PirateSides[_random.NextInt(PirateSides.Length)];
+            var pirates = pirate == ShipKind.Drone ? new[] { ShipKind.Drone, ShipKind.Drone } : new[] { pirate };
+            var loser = _random.NextInt(2) == 0 ? ShipGroup.Cartel : ShipGroup.Pirate;
+            var direction = _random.NextInt(2) == 0 ? 1 : -1;
+            var cartelLeads = _random.NextInt(2) == 0;
+            var baseY = Range(130f, 360f);
+            var rightSide = _random.NextInt(2) == 0;
+            var centerY = Range(520f, 620f);
+            var chaseHit = Range(2.6f, 3.4f);
+            var spins = Enumerable.Range(0, 3).Select(_ => (_random.NextInt(2) == 0 ? 1f : -1f) * Range(1.5f, 5f)).ToList();
+            var fight = new SkyDogfight(_nextId++, style, cartel, pirates, loser, direction, cartelLeads, baseY, rightSide, centerY, chaseHit, spins);
+            Occupy(2, false, fight.Duration, fight.Id);
+            return fight;
         }
 
         private enum Ambient { Flight, Interceptors, Bomber, Corvette, Scout, Cruiser }

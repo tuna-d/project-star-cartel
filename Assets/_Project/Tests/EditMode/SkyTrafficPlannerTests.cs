@@ -12,54 +12,41 @@ namespace StarCartel.Tests
 
         private static SkyTrafficPlanner Planner(ulong seed) => new SkyTrafficPlanner(new Pcg32(seed));
 
-        /// <summary>A pass with the time it started at.</summary>
-        private sealed class Started
-        {
-            public float At;
-            public SkyPass Pass;
-        }
+        /// <summary>The ambient passes only (not the Carrier, its launches or dogfights), with the time they started at.</summary>
+        private static List<Started> Run(SkyTrafficPlanner planner, float seconds, SkyConditions conditions = default) =>
+            RunAll(planner, seconds, conditions).Where(s => s.Pass != null && s.Pass.Role == SkyPassRole.Ambient).ToList();
 
-        private static List<Started> Run(SkyTrafficPlanner planner, float seconds, SkyConditions conditions = default)
-        {
-            var started = new List<Started>();
-            for (var time = 0f; time < seconds; time += Step)
-                foreach (var pass in planner.Step(Step, conditions))
-                    started.Add(new Started { At = time, Pass = pass });
-            return started;
-        }
-
-        /// <summary>Counted independently of the planner's own bookkeeping: a Drone pair is one place.</summary>
-        private static int PlacesOf(SkyPass pass) =>
-            pass.Ships.Count(s => s.Kind != ShipKind.Drone) + (pass.Ships.Any(s => s.Kind == ShipKind.Drone) ? 1 : 0);
+        private static List<Started> RunAll(SkyTrafficPlanner planner, float seconds, SkyConditions conditions = default) =>
+            SkyRun.All(planner, seconds, conditions);
 
         private static IEnumerable<Started> InSkyAt(List<Started> all, float time) =>
-            all.Where(s => s.At <= time && time < s.At + s.Pass.Duration);
+            all.Where(s => s.At <= time && time < s.At + s.Duration);
 
         private static readonly ulong[] Seeds = { 1, 2, 3, 7, 42, 99, 2026 };
 
         [Test]
         public void NeverMoreThanThreeShipsAreInTheSky([ValueSource(nameof(Seeds))] ulong seed)
         {
-            var started = Run(Planner(seed), 3600f);
+            var started = RunAll(Planner(seed), 3600f);
             Assert.Greater(started.Count, 20, "The run has traffic to check.");
             for (var time = 0f; time < 3600f; time += 1f)
-                Assert.LessOrEqual(InSkyAt(started, time).Sum(s => PlacesOf(s.Pass)), 3, $"seed {seed} at {time}s");
+                Assert.LessOrEqual(InSkyAt(started, time).Sum(s => s.Places), 3, $"seed {seed} at {time}s");
         }
 
         [Test]
         public void NeverTwoBigShipsAreInTheSkyAtOnce([ValueSource(nameof(Seeds))] ulong seed)
         {
-            var started = Run(Planner(seed), 7200f);
-            Assert.IsTrue(started.Any(s => s.Pass.Ships.Any(ship => ship.Kind == ShipKind.Cruiser)), "A Cruiser passes in two hours.");
+            var started = RunAll(Planner(seed), 7200f);
+            Assert.IsTrue(started.Any(s => s.Pass != null && s.Pass.Ships.Any(ship => ship.Kind == ShipKind.Cruiser)), "A Cruiser passes in two hours.");
             for (var time = 0f; time < 7200f; time += 1f)
-                Assert.LessOrEqual(InSkyAt(started, time).Count(s => s.Pass.Ships.Any(ship => ShipSpecs.IsBig(ship.Kind))), 1, $"seed {seed} at {time}s");
+                Assert.LessOrEqual(InSkyAt(started, time).Count(s => s.Big), 1, $"seed {seed} at {time}s");
         }
 
         [Test]
         public void ReduceMotionPlansNothing([ValueSource(nameof(Seeds))] ulong seed)
         {
             var planner = Planner(seed);
-            Assert.IsEmpty(Run(planner, 3600f, new SkyConditions { ReduceMotion = true }));
+            Assert.IsEmpty(RunAll(planner, 3600f, new SkyConditions { ReduceMotion = true }));
             Assert.AreEqual(0, planner.ShipsInSky);
         }
 
@@ -70,7 +57,7 @@ namespace StarCartel.Tests
             Run(planner, 120f);
             planner.Step(Step, new SkyConditions { ReduceMotion = true });
             Assert.AreEqual(0, planner.ShipsInSky);
-            Assert.IsEmpty(planner.Step(Step, default), "No ship appears the instant motion is back.");
+            Assert.IsEmpty(planner.Step(Step, default).Passes, "No ship appears the instant motion is back.");
             Assert.IsNotEmpty(Run(planner, 120f), "Traffic resumes.");
         }
 
@@ -79,6 +66,9 @@ namespace StarCartel.Tests
         {
             string Describe(ulong seed) => string.Join("|", Run(Planner(seed), 900f).Select(s =>
                 $"{s.At}:{string.Join(",", s.Pass.Ships.Select(x => x.Kind))}:{s.Pass.Direction}:{s.Pass.Lane}:{s.Pass.Height:F4}:{s.Pass.Speed:F5}"));
+            string DescribeAll(ulong seed) => string.Join("|", RunAll(Planner(seed), 900f).Select(s => $"{s.At}:{s.Places}:{s.Duration:F3}"));
+            Assert.AreEqual(DescribeAll(11), DescribeAll(11));
+            Assert.AreNotEqual(DescribeAll(11), DescribeAll(12));
             Assert.AreEqual(Describe(11), Describe(11));
             Assert.AreNotEqual(Describe(11), Describe(12));
         }
@@ -161,7 +151,7 @@ namespace StarCartel.Tests
             var planner = Planner(8);
             var id = planner.Occupy(3, big: false, duration: 10000f);
             Assert.AreEqual(3, planner.ShipsInSky);
-            Assert.IsEmpty(Run(planner, 1800f), "Three places are taken, so nothing is planned.");
+            Assert.IsEmpty(RunAll(planner, 1800f), "Three places are taken, so nothing is planned.");
             planner.Free(id);
             Assert.AreEqual(0, planner.ShipsInSky);
             Assert.IsNotEmpty(Run(planner, 1800f));
