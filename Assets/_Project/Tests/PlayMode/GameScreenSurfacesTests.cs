@@ -221,7 +221,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Hand_ShowsCardsWithoutPanelLabels_AfterDrawPlayAndDiscard()
+        public IEnumerator Hand_ShowsItsPipCountWithoutExtraPanelLabels_AfterDrawPlayAndDiscard()
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -236,7 +236,15 @@ namespace StarCartel.Tests
                 yield return null;
                 var hand = renderer.HandOf(viewer);
                 Assert.AreEqual(expected, hand.GetComponentsInChildren<CardView>().Length);
-                Assert.IsFalse(hand.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("HAND") || t.text.Contains("AUTO-SORT")));
+                var strip = hand.Find("Hand pip strip");
+                Assert.IsNotNull(strip, "The pip strip follows the hand through draws, plays and discards.");
+                var stripLabels = strip.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
+                CollectionAssert.Contains(stripLabels, "HAND");
+                CollectionAssert.Contains(stripLabels, $"{expected}/7");
+                Assert.IsFalse(hand.GetComponentsInChildren<TMP_Text>()
+                    .Where(t => !t.transform.IsChildOf(strip))
+                    .Any(t => t.text.Contains("HAND") || t.text.Contains("AUTO-SORT")),
+                    "No extra panel headings or AUTO-SORT label crowd the cards outside the pip strip.");
                 var toggle = (RectTransform)hand.Find("AutoSort");
                 Assert.GreaterOrEqual(toggle.rect.width, 48f);
                 Assert.GreaterOrEqual(toggle.rect.height, 48f);
