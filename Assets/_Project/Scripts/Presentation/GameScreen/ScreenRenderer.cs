@@ -238,6 +238,10 @@ namespace StarCartel.Presentation
         /// <summary>Whether Reduce Motion is on: a dragged card that is let go on no Drop Zone then snaps back instead of flying.</summary>
         public bool ReduceMotion { get; set; }
 
+        /// <summary>Whether a decision is open on the screen drawn last: the Payment Ledger or a decision panel. Sky Traffic starts no dogfight then.</summary>
+        public bool DecisionOpen => _screen != null
+            && (_screen.Ledger != null || _screen.LedgersToPlay.Count > 0 || _screen.Panel != DecisionPanel.None);
+
         /// <summary>The Drop Zones lit while a card is held; made on first use, once the scene's areas and fonts are set.</summary>
         private DropLights _dropLights;
 

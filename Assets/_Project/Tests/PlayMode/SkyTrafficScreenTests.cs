@@ -1,0 +1,156 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    public class SkyTrafficScreenTests : PlayModeInputFixture
+    {
+        [TearDown] public void Cleanup() => GameLaunch.Setup = null;
+
+        private static IEnumerator OpenGame()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+        }
+
+        private static SkyPass FighterFlight() => new SkyPass(1,
+            new[] { new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0.03f, 0.05f) },
+            direction: -1, SkyLane.Upper, height: 0.5f, speed: 0.12f);
+
+        [UnityTest]
+        public IEnumerator Ships_AreDrawnBehindEveryPartOfTheGameScreen_AtFullStrength_AndSilent([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            Assert.IsNotNull(traffic, "The backdrop carries the sky's ships.");
+            traffic.Seed(1);
+            traffic.Show(FighterFlight(), elapsed: 4f);
+            Assert.AreEqual(2, traffic.Flying);
+
+            // Behind everything: the whole sky lies in the first child of the canvas, under the safe area with all controls.
+            var canvas = layout.transform;
+            var skyRoot = traffic.transform;
+            while (skyRoot.parent != canvas) skyRoot = skyRoot.parent;
+            foreach (Transform other in canvas)
+                if (other != skyRoot) Assert.Less(skyRoot.GetSiblingIndex(), other.GetSiblingIndex(), other.name);
+            Assert.IsTrue(traffic.GetComponentsInParent<Canvas>().All(c => !c.overrideSorting), "No nested canvas lifts the sky above the screen.");
+            Assert.AreEqual(0, traffic.GetComponentsInChildren<AudioSource>(true).Length, "Sky Traffic is silent.");
+
+            foreach (var body in traffic.Bodies)
+            {
+                foreach (var image in body.GetComponentsInChildren<Image>())
+                    Assert.IsFalse(image.raycastTarget, "Ships never catch a click.");
+                var ship = body.Find("Ship").GetComponent<Image>();
+                Assert.IsNotNull(ship.sprite);
+                Assert.AreEqual(1f, ship.color.a, "Full strength, not faded.");
+                Assert.AreEqual(-1f, body.localScale.x, "A ship flying left is mirrored.");
+                Assert.IsNotNull(body.Find("Engine glow").GetComponent<Image>().sprite);
+            }
+
+            // In the lane: inside the canvas, the upper sky.
+            var canvasRect = (RectTransform)canvas;
+            var lane = SkyLanes.For(SkyLane.Upper, portrait);
+            foreach (var body in traffic.Bodies)
+            {
+                var local = (Vector2)canvasRect.InverseTransformPoint(body.position) - canvasRect.rect.min;
+                var yFromTop = 1f - local.y / canvasRect.rect.height;
+                Assert.That(yFromTop, Is.InRange(lane.YMin - 0.02f, lane.YMax + 0.02f), "The ship flies in the upper sky.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ReduceMotion_ShowsNoShips_AndMotionBringsThemBack()
+        {
+            yield return OpenGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(3);
+            var before = Time.timeScale;
+            try
+            {
+                renderer.ReduceMotion = true;
+                traffic.Show(FighterFlight(), elapsed: 4f);
+                Time.timeScale = 50f;
+                for (var i = 0; i < 120; i++)
+                {
+                    yield return null;
+                    Assert.AreEqual(0, traffic.Flying, "No ship appears or stays while Reduce Motion is on.");
+                }
+                Assert.AreEqual(2, traffic.ShipsFlown, "Only the one shown by hand ever took off.");
+
+                renderer.ReduceMotion = false;
+                for (var waited = 0f; traffic.Flying == 0 && waited < 20f; waited += Time.unscaledDeltaTime) yield return null;
+                Assert.Greater(traffic.Flying, 0, "With motion on the sky fills with traffic by itself.");
+            }
+            finally { Time.timeScale = before; }
+        }
+
+        private static SkyDogfight Joust() => new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
+            direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
+
+        [UnityTest]
+        public IEnumerator ADogfight_ShowsShipsBoltsAndBursts_BehindTheScreen_AndSilent()
+        {
+            yield return OpenGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(1);
+            traffic.Show(Joust(), elapsed: 2.1f);
+            Assert.AreEqual(2, traffic.Flying);
+            Assert.Greater(traffic.Effects, 0, "Bolts are in the air.");
+            traffic.Clear();
+            Assert.AreEqual(0, traffic.Effects);
+            traffic.Show(Joust(), elapsed: 2.6f);
+            Assert.Greater(traffic.Effects, 20, "The burst sprays sparks.");
+            Assert.AreEqual(0, traffic.GetComponentsInChildren<AudioSource>(true).Length, "Sky Traffic is silent.");
+            foreach (var image in traffic.GetComponentsInChildren<Image>(true))
+                Assert.IsFalse(image.raycastTarget, "Nothing in the sky catches a click.");
+            var canvas = Object.FindFirstObjectByType<DeviceLayout>().transform;
+            var skyRoot = traffic.transform;
+            while (skyRoot.parent != canvas) skyRoot = skyRoot.parent;
+            foreach (Transform other in canvas)
+                if (other != skyRoot) Assert.Less(skyRoot.GetSiblingIndex(), other.GetSiblingIndex(), other.name);
+        }
+
+        [UnityTest]
+        public IEnumerator ReduceMotion_RemovesADogfightWithItsBoltsAndBursts()
+        {
+            yield return OpenGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(2);
+            renderer.ReduceMotion = false;
+            traffic.Show(Joust(), elapsed: 2.1f);
+            Assert.Greater(traffic.Effects, 0);
+            renderer.ReduceMotion = true;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, traffic.Flying);
+            Assert.AreEqual(0, traffic.Effects);
+        }
+    }
+}

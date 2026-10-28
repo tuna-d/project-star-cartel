@@ -17,6 +17,8 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite asteroidSprite;
         [SerializeField] private Sprite satelliteSprite;
         [SerializeField] private Sprite ambientGlowSprite;
+        [Tooltip("One picture per ShipKind, in the order of the enum (Art/Placeholders/ship-*.png).")]
+        [SerializeField] private Sprite[] shipSprites;
 
         private CanvasGroup _stars;
         private Tween _twinkle;
@@ -30,6 +32,8 @@ namespace StarCartel.Presentation
             var ambient = Ui.Stretch(Ui.Rect("Ambient sky", transform));
             ambient.gameObject.AddComponent<HorizonAmbient>().Build(ringedPlanetSprite, ambientMoonSprite,
                 asteroidSprite, satelliteSprite, ambientGlowSprite);
+            if (shipSprites != null && shipSprites.Length == ShipSpecs.Count)
+                Ui.Stretch(Ui.Rect("Sky traffic", transform)).gameObject.AddComponent<SkyTraffic>().Build(shipSprites, ambientGlowSprite);
             var rim = Ui.Panel("Planet rim", transform, Color.white, rimSprite);
             rim.type = Image.Type.Simple;
             rim.rectTransform.anchorMin = Vector2.zero;
