@@ -15,10 +15,15 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed class SkyTraffic : MonoBehaviour
     {
+        private sealed class Flame
+        {
+            public Image Halo, Core;
+        }
+
         private sealed class Flyer
         {
             public RectTransform Body;
-            public Image Glow;
+            public Flame[] Flames;
             public Image Picture;
             public SkyPass Pass;
             public PlannedShip Ship;
@@ -26,6 +31,7 @@ namespace StarCartel.Presentation
             public int Index;
             public float Age;
             public float Phase;
+            public float EngineAlpha, Speed;
         }
 
         /// <summary>A dogfight in progress: the plan, its clock, and how many of its shots and bursts have happened.</summary>
@@ -85,6 +91,7 @@ namespace StarCartel.Presentation
         private RectTransform _effects;
         private Sprite[] _sprites;
         private Sprite _glow;
+        private Sprite _enginePlume;
         private ScreenRenderer _renderer;
         private SkyTrafficPlanner _planner;
         private IRandom _look = new Pcg32(1);
@@ -96,10 +103,44 @@ namespace StarCartel.Presentation
         {
             _sprites = ships;
             _glow = glow;
+            _enginePlume = CreateEnginePlume();
             _renderer = GetComponentInParent<ScreenRenderer>();
             _planner = new SkyTrafficPlanner(new Pcg32((ulong)Environment.TickCount));
             _ships = Ui.Stretch(Ui.Rect("Ships", transform));
             _effects = Ui.Stretch(Ui.Rect("Bolts and bursts", transform));
+        }
+
+        // The particle spark has transparent padding around a small dot. Engines need a continuous plume whose bright
+        // end reaches the aperture; a tapered alpha field also keeps the white core inside its faction-coloured halo.
+        private static Sprite CreateEnginePlume()
+        {
+            const int width = 96, height = 32;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Engine plume",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            var pixels = new Color[width * height];
+            for (var y = 0; y < height; y++)
+                for (var x = 0; x < width; x++)
+                {
+                    var along = (x + 0.5f) / width;
+                    var radius = 0.48f * Mathf.Sqrt(along);
+                    var across = Mathf.Abs((y + 0.5f) / height - 0.5f) / radius;
+                    var alpha = Mathf.Pow(Mathf.Clamp01(1f - across * across), 1.6f) * Mathf.SmoothStep(0f, 1f, along / 0.18f);
+                    pixels[y * width + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f));
+        }
+
+        private void OnDestroy()
+        {
+            if (_enginePlume == null) return;
+            Destroy(_enginePlume.texture);
+            Destroy(_enginePlume);
         }
 
         /// <summary>Starts over with another random source, so a test or a tool gets the same sky every time.</summary>
@@ -220,28 +261,40 @@ namespace StarCartel.Presentation
             var body = Ui.Rect(kind + " flying", _ships);
             body.anchorMin = body.anchorMax = Vector2.zero;
             body.pivot = new Vector2(0.5f, 0.5f);
-            var glow = Ui.Panel("Engine glow", body, GlowColour(ShipSpecs.GroupOf(kind)), _glow);
-            glow.type = Image.Type.Simple;
-            glow.raycastTarget = false;
-            glow.rectTransform.anchorMin = glow.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            glow.rectTransform.pivot = new Vector2(1f, 0.5f);
+            var nozzles = ShipSpecs.NozzlesOf(kind);
+            var flames = new Flame[nozzles.Count];
+            for (var i = 0; i < flames.Length; i++)
+            {
+                var halo = EngineLight("Engine halo " + i, body, GlowColour(ShipSpecs.GroupOf(kind)));
+                var core = EngineLight("Engine core " + i, body, Color.white);
+                flames[i] = new Flame { Halo = halo, Core = core };
+            }
             var picture = Ui.Panel("Ship", body, Color.white, sprite);
             picture.type = Image.Type.Simple;
             picture.raycastTarget = false;
             Ui.Stretch(picture.rectTransform);
-            var flyer = new Flyer { Body = body, Glow = glow, Picture = picture, Pass = pass, Ship = ship, Fight = fight, Index = index, Phase = phase };
+            var flyer = new Flyer { Body = body, Flames = flames, Picture = picture, Pass = pass, Ship = ship, Fight = fight, Index = index, Phase = phase };
             _flyers.Add(flyer);
             _flown++;
             return flyer;
+        }
+
+        private Image EngineLight(string name, RectTransform body, Color colour)
+        {
+            var light = Ui.Panel(name, body, colour, _enginePlume);
+            light.type = Image.Type.Simple;
+            light.rectTransform.anchorMin = light.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            light.rectTransform.pivot = new Vector2(1f, 0.5f);
+            return light;
         }
 
         private static Color GlowColour(ShipGroup group)
         {
             switch (group)
             {
-                case ShipGroup.Cartel: return new Color(0.18f, 0.9f, 0.77f, 0.9f);
-                case ShipGroup.Pirate: return new Color(0.89f, 0.27f, 0.42f, 0.9f);
-                default: return new Color(0.37f, 0.66f, 0.83f, 0.85f);
+                case ShipGroup.Cartel: return new Color(47f / 255f, 230f / 255f, 196f / 255f);
+                case ShipGroup.Pirate: return new Color(1f, 0.2f, 0.68f);
+                default: return new Color(0.64f, 0.84f, 1f);
             }
         }
 
@@ -419,17 +472,36 @@ namespace StarCartel.Presentation
                 var kind = flyer.Fight != null ? flyer.Fight.Plan.Ships[flyer.Index] : flyer.Ship.Kind;
                 var width = ShipSpecs.WidthOf(kind) * scale;
                 flyer.Body.sizeDelta = new Vector2(width, width * 0.5f);
-                var glow = ShipSpecs.GlowOf(kind) * scale;
-                flyer.Glow.rectTransform.sizeDelta = new Vector2(glow * 2.2f, glow * 0.9f);
-                flyer.Glow.rectTransform.anchoredPosition = new Vector2(width * 0.12f, 0f);
+                PlaceFlames(flyer, kind, scale);
             }
         }
 
-        private static void Pulse(Flyer flyer, float alpha)
+        private static void PlaceFlames(Flyer flyer, ShipKind kind, float scale)
         {
-            var colour = flyer.Glow.color;
-            colour.a = (0.7f + 0.3f * Mathf.Sin(flyer.Age * 18f + flyer.Phase)) * alpha;
-            flyer.Glow.color = colour;
+            var nozzles = ShipSpecs.NozzlesOf(kind);
+            var width = flyer.Body.rect.width;
+            var height = flyer.Body.rect.height;
+            // Speed is measured in stage pixels per second, so the thrust looks the same at every screen size.
+            var thrust = Mathf.Clamp(0.7f + flyer.Speed / 400f, 0.7f, 1.8f);
+            for (var i = 0; i < flyer.Flames.Length; i++)
+            {
+                var flame = flyer.Flames[i];
+                var nozzle = nozzles[i];
+                var main = nozzles.Count == 3 && i == 1;
+                var flicker = 1f + 0.07f * Mathf.Sin(flyer.Age * 23f + flyer.Phase + i * 1.7f);
+                var length = ShipSpecs.GlowOf(kind) * scale * thrust * flicker * (main ? 1.3f : 1f);
+                var aperture = nozzle.Diameter * width;
+                // A little of the flame extends into the opening; the hull above it hides the joint.
+                var position = new Vector2((nozzle.X - 0.5f) * width + aperture * 0.25f, (nozzle.Y - 0.5f) * height);
+                flame.Halo.rectTransform.anchoredPosition = flame.Core.rectTransform.anchoredPosition = position;
+                flame.Halo.rectTransform.sizeDelta = new Vector2(length, aperture * 1.6f);
+                flame.Core.rectTransform.sizeDelta = new Vector2(length * 0.72f, aperture * 0.7f);
+                var brightness = (0.94f + 0.04f * Mathf.Sin(flyer.Age * 19f + flyer.Phase + i * 1.3f)) * flyer.EngineAlpha;
+                var colour = GlowColour(ShipSpecs.GroupOf(kind));
+                colour.a = brightness * (main ? 1f : 0.78f);
+                flame.Halo.color = colour;
+                flame.Core.color = new Color(1f, 1f, 1f, brightness * (main ? 1f : 0.88f));
+            }
         }
 
         private void PlaceInFight(Flyer flyer, SkyView view)
@@ -444,7 +516,9 @@ namespace StarCartel.Presentation
             var colour = flyer.Picture.color;
             colour.a = pose.Alpha;
             flyer.Picture.color = colour;
-            Pulse(flyer, pose.Dying ? 0f : 1f);
+            flyer.EngineAlpha = pose.Dying ? 0f : pose.Alpha;
+            var before = run.Plan.Sample(flyer.Index, Mathf.Max(0f, run.Age - FightStep));
+            flyer.Speed = Vector2.Distance(new Vector2(pose.X, pose.Y), new Vector2(before.X, before.Y)) / FightStep;
         }
 
         private void PlaceInPass(Flyer flyer, SkyView view)
@@ -480,7 +554,8 @@ namespace StarCartel.Presentation
             var colour = flyer.Picture.color;
             colour.a = alpha;
             flyer.Picture.color = colour;
-            Pulse(flyer, alpha);
+            flyer.EngineAlpha = alpha;
+            flyer.Speed = pass.Speed * SkyDogfight.StageWidth;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace StarCartel.Presentation
 {
@@ -10,6 +11,19 @@ namespace StarCartel.Presentation
 
     /// <summary>The places of the sky ships may fly in: the upper sky, and either side of the Holo Floor.</summary>
     public enum SkyLane { Upper, LeftSide, RightSide }
+
+    /// <summary>An engine aperture in the full ship picture: x from the left, y from the bottom, diameter in picture widths.</summary>
+    public readonly struct ShipNozzle
+    {
+        public readonly float X, Y, Diameter;
+
+        public ShipNozzle(float x, float y, float diameter)
+        {
+            X = x;
+            Y = y;
+            Diameter = diameter;
+        }
+    }
 
     /// <summary>A lane as shares of the screen: x from the left edge, y from the top edge.</summary>
     public readonly struct SkyLaneRect
@@ -63,30 +77,37 @@ namespace StarCartel.Presentation
             public readonly ShipGroup Group;
             public readonly float Width, Glow;
             public readonly bool Big;
+            public readonly IReadOnlyList<ShipNozzle> Nozzles;
 
-            public ShipSpec(ShipGroup group, float width, float glow, bool big = false)
+            public ShipSpec(ShipGroup group, float width, float glow, bool big, params ShipNozzle[] nozzles)
             {
                 Group = group;
                 Width = width;
                 Glow = glow;
                 Big = big;
+                Nozzles = Array.AsReadOnly(nozzles);
             }
         }
 
         // One row per ShipKind, in the order of the enum (sizes and glows from the art book 8.8 to 8.17).
         private static readonly ShipSpec[] Table =
         {
-            new ShipSpec(ShipGroup.Cartel, 44f, 16f),               // Fighter
-            new ShipSpec(ShipGroup.Cartel, 52f, 16f),               // Interceptor
-            new ShipSpec(ShipGroup.Cartel, 58f, 18f),               // Bomber
-            new ShipSpec(ShipGroup.Cartel, 96f, 22f),               // Corvette
-            new ShipSpec(ShipGroup.Pirate, 44f, 16f),               // Raider
-            new ShipSpec(ShipGroup.Pirate, 26f, 10f),               // Drone
-            new ShipSpec(ShipGroup.Pirate, 84f, 20f),               // Gunship
-            new ShipSpec(ShipGroup.Neutral, 32f, 12f),              // Scout
-            new ShipSpec(ShipGroup.Neutral, 150f, 24f, big: true),  // Cruiser
-            new ShipSpec(ShipGroup.Neutral, 290f, 40f, big: true),  // Carrier
+            new ShipSpec(ShipGroup.Cartel, 44f, 16f, false, Nozzle(24, 64, 18, 256)), // Fighter
+            new ShipSpec(ShipGroup.Cartel, 52f, 16f, false, Nozzle(17, 47, 23, 256), Nozzle(17, 82, 23, 256)), // Interceptor
+            new ShipSpec(ShipGroup.Cartel, 58f, 18f, false, Nozzle(10, 65, 23, 256)), // Bomber
+            new ShipSpec(ShipGroup.Cartel, 96f, 22f, false, Nozzle(17, 132, 40, 512)), // Corvette
+            new ShipSpec(ShipGroup.Pirate, 44f, 16f, false, Nozzle(20, 65, 22, 256)), // Raider
+            new ShipSpec(ShipGroup.Pirate, 26f, 10f, false, Nozzle(28, 31, 12, 128)), // Drone
+            new ShipSpec(ShipGroup.Pirate, 84f, 20f, false, Nozzle(10, 135, 75, 512)), // Gunship
+            new ShipSpec(ShipGroup.Neutral, 32f, 12f, false, Nozzle(14, 37, 15, 128)), // Scout
+            new ShipSpec(ShipGroup.Neutral, 150f, 24f, true, Nozzle(8, 126, 29, 512), Nozzle(8, 161, 29, 512)), // Cruiser
+            new ShipSpec(ShipGroup.Neutral, 290f, 40f, true,
+                Nozzle(14, 244, 38, 1024), Nozzle(14, 295, 38, 1024), Nozzle(14, 345, 38, 1024)), // Carrier
         };
+
+        // Measured at the aft opening of each nozzle in Art/Placeholders/ship-*.png (original image pixels, y down).
+        private static ShipNozzle Nozzle(int x, int y, int diameter, int imageWidth) =>
+            new ShipNozzle((float)x / imageWidth, 1f - (float)y / (imageWidth * 0.5f), (float)diameter / imageWidth);
 
         /// <summary>How many ship kinds there are: the length a list of ship pictures must have.</summary>
         public static int Count => Table.Length;
@@ -101,6 +122,8 @@ namespace StarCartel.Presentation
 
         /// <summary>The length of the engine glow behind the ship at 1920 x 1080.</summary>
         public static float GlowOf(ShipKind kind) => Table[(int)kind].Glow;
+
+        public static IReadOnlyList<ShipNozzle> NozzlesOf(ShipKind kind) => Table[(int)kind].Nozzles;
 
         /// <summary>The file name stem of the ship's picture: <c>ship-fighter</c>.</summary>
         public static string ImageName(ShipKind kind) => "ship-" + kind.ToString().ToLowerInvariant();
