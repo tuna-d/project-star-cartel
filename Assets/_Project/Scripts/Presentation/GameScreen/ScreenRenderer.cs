@@ -1245,7 +1245,7 @@ namespace StarCartel.Presentation
             var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
             Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
             Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
-            var heading = Ui.Text("Heading", strip.transform, boldFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
+            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
             heading.characterSpacing = 2f;
             Ui.Place(heading.rectTransform, padding, 0f, headingWidth, height);
             var pips = Ui.Rect("Pips", strip.transform);
@@ -1264,7 +1264,7 @@ namespace StarCartel.Presentation
                     Ui.Stretch(empty.rectTransform, 1f, 1f, 1f, 1f);
                 }
             }
-            var total = Ui.Text("Count", strip.transform, boldFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 $"{count}/{screen.HandLimit}");
             Ui.Place(total.rectTransform, width - padding - countWidth, 0f, countWidth, height);
             strip.rectTransform.SetAsFirstSibling();
