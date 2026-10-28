@@ -52,9 +52,16 @@ namespace StarCartel.EditorTools
             horizon.FindProperty("ambientGlowSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
             var ships = horizon.FindProperty("shipSprites");
             var shipKinds = (ShipKind[])Enum.GetValues(typeof(ShipKind));
+            if (shipKinds.Length != ShipSpecs.Count) throw new InvalidOperationException("ShipSpecs has to have one row per ShipKind.");
             ships.arraySize = shipKinds.Length;
             for (var i = 0; i < shipKinds.Length; i++)
-                ships.GetArrayElementAtIndex(i).objectReferenceValue = PlaceholderArt.Load($"{PlaceholderArt.Folder}/{ShipSpecs.ImageName(shipKinds[i])}.png");
+            {
+                // The list is in the order of the enum; each picture is named after its kind, so a mix-up cannot go unseen.
+                var ship = PlaceholderArt.Load($"{PlaceholderArt.Folder}/{ShipSpecs.ImageName(shipKinds[i])}.png");
+                if (ship == null || ship.name != ShipSpecs.ImageName(shipKinds[i]))
+                    throw new InvalidOperationException($"The sprite for {shipKinds[i]} is missing or misnamed.");
+                ships.GetArrayElementAtIndex(i).objectReferenceValue = ship;
+            }
             horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.

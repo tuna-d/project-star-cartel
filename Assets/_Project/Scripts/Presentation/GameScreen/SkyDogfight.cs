@@ -107,7 +107,7 @@ namespace StarCartel.Presentation
         private readonly float[] _killAt;
 
         /// <param name="cartelLeads">Chase: the Cartel ship flies ahead and the Pirates chase it (else the other way round).</param>
-        /// <param name="baseY">Chase and joust: the height of the fight in the stage (the upper sky is 90 to 440).</param>
+        /// <param name="baseY">Chase and joust: the height of the fight in the stage (the upper sky is 246 to 440).</param>
         /// <param name="rightSide">Duel: beside the right edge of the Holo Floor, else the left.</param>
         /// <param name="centerY">Duel: the height of the circle in the stage.</param>
         /// <param name="chaseHit">Chase: the second the losers are hit.</param>

@@ -299,7 +299,7 @@ namespace StarCartel.Presentation
             var loser = _random.NextInt(2) == 0 ? ShipGroup.Cartel : ShipGroup.Pirate;
             var direction = _random.NextInt(2) == 0 ? 1 : -1;
             var cartelLeads = _random.NextInt(2) == 0;
-            var baseY = Range(130f, 360f);
+            var baseY = Range(275f, 375f);
             var rightSide = _random.NextInt(2) == 0;
             var centerY = Range(520f, 620f);
             var chaseHit = Range(2.6f, 3.4f);

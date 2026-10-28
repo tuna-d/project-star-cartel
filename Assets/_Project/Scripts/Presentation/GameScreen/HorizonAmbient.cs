@@ -123,7 +123,7 @@ namespace StarCartel.Presentation
                 : new Vector2(rect.rect.xMin, rect.rect.yMax);
             var width = safe != null ? safe.rect.width : rect.rect.width;
             _satellite.localScale = Vector3.one;
-            var centre = topLeft + (_portrait ? new Vector2(180f, -358f) : new Vector2(width - 230f, -293f));
+            var centre = topLeft + (_portrait ? new Vector2(180f, -368f) : new Vector2(width - 230f, -293f));
             var drift = _portrait ? 40f : 60f;
             centre += new Vector2((Mathf.PingPong(_elapsed / 8f, 1f) * 2f - 1f) * drift, Mathf.Sin(_elapsed * 0.08f) * 4f);
             _satellite.anchoredPosition = centre - rect.rect.min;

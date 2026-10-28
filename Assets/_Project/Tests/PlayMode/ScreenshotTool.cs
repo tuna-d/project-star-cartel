@@ -143,7 +143,7 @@ namespace StarCartel.Tests
             var spins = new[] { 3.5f, -2.5f, 4f };
 
             SkyDogfight Fight(DogfightStyle style, ShipKind cartel, ShipKind[] pirates, ShipGroup loser) =>
-                new SkyDogfight(1, style, cartel, pirates, loser, direction: 1, cartelLeads: false, baseY: 230f, rightSide: false, centerY: 560f,
+                new SkyDogfight(1, style, cartel, pirates, loser, direction: 1, cartelLeads: false, baseY: 330f, rightSide: false, centerY: 560f,
                     chaseHit: 3.0f, spins);
             System.Action Frame(SkyDogfight fight, float at) => () =>
             {

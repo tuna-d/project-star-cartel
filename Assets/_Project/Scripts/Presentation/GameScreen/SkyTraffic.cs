@@ -4,7 +4,6 @@ using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.UI;
-using Random = System.Random;
 
 namespace StarCartel.Presentation
 {
@@ -36,7 +35,7 @@ namespace StarCartel.Presentation
             public float Age;
             public int NextShot;
             public int NextBurst;
-            public Random Jitter;
+            public IRandom Jitter;
             public readonly List<Flyer> Flyers = new List<Flyer>();
         }
 
@@ -55,6 +54,24 @@ namespace StarCartel.Presentation
         /// <summary>A portrait screen is 720 wide at its reference size; ships are drawn at this share of their landscape size there.</summary>
         private const float PortraitShipScale = 0.7f;
 
+        /// <summary>The step a fight is fast-forwarded in when it is shown part way through: one frame at 60 fps.</summary>
+        private const float FightStep = 1f / 60f;
+
+        /// <summary>The screen the sky is drawn on: its rect, whether it is portrait, and the size one pixel of the 1920 x 1080 mockup has on it.</summary>
+        private readonly struct SkyView
+        {
+            public readonly Rect Rect;
+            public readonly bool Portrait;
+            public readonly float Scale;
+
+            public SkyView(Rect rect)
+            {
+                Rect = rect;
+                Portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+                Scale = Portrait ? PortraitShipScale * rect.width / DeviceLayout.PortraitReference.x : rect.height / DeviceLayout.LandscapeReference.y;
+            }
+        }
+
         private static readonly Color CartelBolt = new Color(0.37f, 1f, 0.88f);
         private static readonly Color PirateBolt = new Color(1f, 0.36f, 0.525f);
         private static readonly Color BurstGold = new Color(1f, 0.9f, 0.63f);
@@ -70,7 +87,7 @@ namespace StarCartel.Presentation
         private Sprite _glow;
         private ScreenRenderer _renderer;
         private SkyTrafficPlanner _planner;
-        private Random _look = new Random(1);
+        private IRandom _look = new Pcg32(1);
         private int _flown;
 
         /// <param name="ships">One picture per <see cref="ShipKind"/>, in the order of the enum.</param>
@@ -90,7 +107,7 @@ namespace StarCartel.Presentation
         {
             Clear();
             _planner = new SkyTrafficPlanner(new Pcg32(seed));
-            _look = new Random((int)(seed & 0x7fffffff));
+            _look = new Pcg32(seed, 54);
         }
 
         /// <summary>The ships in the sky now.</summary>
@@ -120,18 +137,18 @@ namespace StarCartel.Presentation
         /// <summary>Puts a dogfight in the sky <paramref name="elapsed"/> seconds into it, bolts and bursts included.</summary>
         public void Show(SkyDogfight fight, float elapsed = 0f)
         {
-            var run = new FightRun { Plan = fight, Jitter = new Random(fight.Id * 7919 + 13) };
+            var run = new FightRun { Plan = fight, Jitter = new Pcg32((ulong)(fight.Id * 7919 + 13)) };
             for (var i = 0; i < fight.Ships.Count; i++)
             {
                 var flyer = Create(fight.Ships[i], null, default, run, i, i + fight.Id);
                 if (flyer != null) run.Flyers.Add(flyer);
             }
             _fights.Add(run);
-            var rect = ((RectTransform)transform).rect;
-            for (var left = elapsed; left > 0f; left -= 1f / 60f)
+            var view = new SkyView(((RectTransform)transform).rect);
+            for (var left = elapsed; left > 0f; left -= FightStep)
             {
-                var dt = Math.Min(1f / 60f, left);
-                AdvanceEffects(run, dt, rect);
+                var dt = Math.Min(FightStep, left);
+                AdvanceEffects(run, dt, view);
                 MoveEffects(dt);
             }
             Place();
@@ -146,18 +163,20 @@ namespace StarCartel.Presentation
             _fx.Clear();
         }
 
+        // Driven from Update, not tweened (PrimeTween): where a ship or a bolt is follows from the plan and the time alone
+        // (ADR 0005), and the effects are pooled, spawned and ended by that same clock.
         private void Update()
         {
             if (_planner == null) return;
             var reduceMotion = _renderer != null && _renderer.ReduceMotion;
             if (reduceMotion && (_flyers.Count > 0 || _fx.Count > 0)) Clear();
             var dt = Time.deltaTime;
-            var rect = ((RectTransform)transform).rect;
+            var view = new SkyView(((RectTransform)transform).rect);
             var conditions = new SkyConditions
             {
                 ReduceMotion = reduceMotion,
                 DecisionOpen = _renderer != null && _renderer.DecisionOpen,
-                Portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait,
+                Portrait = view.Portrait,
             };
             var step = _planner.Step(dt, conditions);
             foreach (var pass in step.Passes) Show(pass);
@@ -166,7 +185,7 @@ namespace StarCartel.Presentation
             for (var i = _fights.Count - 1; i >= 0; i--)
             {
                 var run = _fights[i];
-                AdvanceEffects(run, dt, rect);
+                AdvanceEffects(run, dt, view);
                 if (run.Age < run.Plan.Duration) continue;
                 foreach (var flyer in run.Flyers)
                 {
@@ -226,53 +245,52 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>The size one pixel of the 1920 x 1080 mockup has on this screen.</summary>
-        private float ScaleFor(Rect rect, bool portrait) =>
-            portrait ? PortraitShipScale * rect.width / DeviceLayout.PortraitReference.x : rect.height / DeviceLayout.LandscapeReference.y;
-
         /// <summary>A place on the dogfight stage (1920 x 1080, y down) on this screen, in pixels from its bottom-left corner.</summary>
-        private static Vector2 ToScreen(SkyDogfight fight, float x, float y, Rect rect, bool portrait)
+        private static Vector2 ToScreen(SkyDogfight fight, float x, float y, SkyView view)
         {
             var share = y / SkyDogfight.StageHeight;
-            if (portrait && fight.Lane == SkyLane.Upper)
+            if (view.Portrait && fight.Lane == SkyLane.Upper)
             {
-                // The upper sky of the stage (90 to 440) is squeezed into the strip a portrait screen has.
+                // The upper sky of the stage is squeezed into the strip a portrait screen has.
                 var lane = SkyLanes.For(SkyLane.Upper, true);
-                share = lane.YMin + (y - 90f) / 350f * (lane.YMax - lane.YMin);
+                var stage = (y - SkyLanes.UpperSkyTop) / (SkyLanes.UpperSkyBottom - SkyLanes.UpperSkyTop);
+                share = lane.YMin + stage * (lane.YMax - lane.YMin);
             }
-            return new Vector2(x / SkyDogfight.StageWidth * rect.width, (1f - share) * rect.height);
+            return new Vector2(x / SkyDogfight.StageWidth * view.Rect.width, (1f - share) * view.Rect.height);
         }
 
         // ---- dogfights: bolts and bursts -----------------------------------------------------------------------------------
 
-        private void AdvanceEffects(FightRun run, float dt, Rect rect)
+        private void AdvanceEffects(FightRun run, float dt, SkyView view)
         {
             run.Age += dt;
-            var portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
-            var scale = ScaleFor(rect, portrait);
+            var scale = view.Scale;
             var plan = run.Plan;
             while (run.NextShot < plan.Shots.Count && plan.Shots[run.NextShot].Time <= run.Age)
             {
                 var shot = plan.Shots[run.NextShot++];
-                var from = Sample(plan, shot.Shooter, shot.Time, rect, portrait);
-                var to = Sample(plan, shot.Target, shot.Time, rect, portrait);
+                var from = Sample(plan, shot.Shooter, shot.Time, view);
+                var to = Sample(plan, shot.Target, shot.Time, view);
                 Shoot(plan.Ships[shot.Shooter], from, to, scale, run, run.Age - shot.Time);
             }
             while (run.NextBurst < plan.Bursts.Count && plan.Bursts[run.NextBurst].Time <= run.Age)
             {
                 var burst = plan.Bursts[run.NextBurst++];
-                var at = Sample(plan, burst.Ship, burst.Time, rect, portrait);
+                var at = Sample(plan, burst.Ship, burst.Time, view);
                 Burst(at, plan.Ships[burst.Ship], scale, run.Age - burst.Time);
             }
         }
 
-        private static Vector2 Sample(SkyDogfight plan, int ship, float time, Rect rect, bool portrait)
+        private static Vector2 Sample(SkyDogfight plan, int ship, float time, SkyView view)
         {
             var pose = plan.Sample(ship, time);
-            return ToScreen(plan, pose.X, pose.Y, rect, portrait);
+            return ToScreen(plan, pose.X, pose.Y, view);
         }
 
-        private float Between(float min, float max) => min + (max - min) * (float)_look.NextDouble();
+        /// <summary>A value in [0, 1) from the random source.</summary>
+        private static float Unit(IRandom random) => random.NextUInt() / 4294967296f;
+
+        private float Between(float min, float max) => min + (max - min) * Unit(_look);
 
         /// <summary>Heavy ships (Bomber, Gunship) fire thick, slow bolts; the Corvette fires twin bolts; the rest thin fast ones.</summary>
         private void Shoot(ShipKind shooter, Vector2 from, Vector2 to, float scale, FightRun run, float late)
@@ -283,7 +301,7 @@ namespace StarCartel.Presentation
             var width = (heavy ? 6f : 3f) * scale;
             var length = (heavy ? 18f : 26f) * scale;
             var colour = ShipSpecs.GroupOf(shooter) == ShipGroup.Cartel ? CartelBolt : PirateBolt;
-            var angle = Mathf.Atan2(to.y - from.y, to.x - from.x) + (float)(run.Jitter.NextDouble() * 0.16 - 0.08);
+            var angle = Mathf.Atan2(to.y - from.y, to.x - from.x) + (Unit(run.Jitter) * 0.16f - 0.08f);
             var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
             var side = new Vector2(-direction.y, direction.x);
             foreach (var offset in twin ? new[] { -6f, 6f } : new[] { 0f })
@@ -308,7 +326,7 @@ namespace StarCartel.Presentation
                 AddFx(new Fx
                 {
                     Kind = FxKind.Spark, Position = at, Velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * speed,
-                    Life = life - late, MaxLife = 0.9f, Radius = 2.4f * scale, Colour = _look.NextDouble() < 0.5 ? BurstGold : team,
+                    Life = life - late, MaxLife = 0.9f, Radius = 2.4f * scale, Colour = Unit(_look) < 0.5f ? BurstGold : team,
                 });
             }
             AddFx(new Fx { Kind = FxKind.Flash, Position = at, Life = 0.25f - late, MaxLife = 0.25f, Radius = (big ? 80f : 60f) * scale, Colour = BurstFlash });
@@ -392,13 +410,12 @@ namespace StarCartel.Presentation
 
         private void Place()
         {
-            var rect = ((RectTransform)transform).rect;
-            var portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
-            var scale = ScaleFor(rect, portrait);
+            var view = new SkyView(((RectTransform)transform).rect);
+            var scale = view.Scale;
             foreach (var flyer in _flyers)
             {
-                if (flyer.Fight != null) PlaceInFight(flyer, rect, portrait, scale);
-                else PlaceInPass(flyer, rect, portrait, scale);
+                if (flyer.Fight != null) PlaceInFight(flyer, view);
+                else PlaceInPass(flyer, view);
                 var kind = flyer.Fight != null ? flyer.Fight.Plan.Ships[flyer.Index] : flyer.Ship.Kind;
                 var width = ShipSpecs.WidthOf(kind) * scale;
                 flyer.Body.sizeDelta = new Vector2(width, width * 0.5f);
@@ -415,13 +432,13 @@ namespace StarCartel.Presentation
             flyer.Glow.color = colour;
         }
 
-        private void PlaceInFight(Flyer flyer, Rect rect, bool portrait, float scale)
+        private void PlaceInFight(Flyer flyer, SkyView view)
         {
             var run = flyer.Fight;
             flyer.Age = run.Age;
             var pose = run.Plan.Sample(flyer.Index, run.Age);
             flyer.Body.gameObject.SetActive(!pose.Gone);
-            flyer.Body.anchoredPosition = ToScreen(run.Plan, pose.X, pose.Y, rect, portrait);
+            flyer.Body.anchoredPosition = ToScreen(run.Plan, pose.X, pose.Y, view);
             flyer.Body.localScale = new Vector3(pose.Flip ? -1f : 1f, 1f, 1f);
             flyer.Body.localRotation = Quaternion.Euler(0f, 0f, -pose.Angle * Mathf.Rad2Deg);
             var colour = flyer.Picture.color;
@@ -430,13 +447,15 @@ namespace StarCartel.Presentation
             Pulse(flyer, pose.Dying ? 0f : 1f);
         }
 
-        private void PlaceInPass(Flyer flyer, Rect rect, bool portrait, float scale)
+        private void PlaceInPass(Flyer flyer, SkyView view)
         {
+            var rect = view.Rect;
+            var scale = view.Scale;
             var pass = flyer.Pass;
             var kind = flyer.Ship.Kind;
             var launching = pass.Role == SkyPassRole.Launch;
             flyer.Body.gameObject.SetActive(!launching || flyer.Age >= flyer.Ship.Delay);
-            var lane = SkyLanes.For(pass.Lane, portrait);
+            var lane = SkyLanes.For(pass.Lane, view.Portrait);
             var across = pass.Height + flyer.Ship.Across;
             var x = pass.AlongAt(flyer.Age, flyer.Ship);
             var y = lane.YMin + (lane.YMax - lane.YMin) * across;

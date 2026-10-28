@@ -109,7 +109,7 @@ namespace StarCartel.Tests
         }
 
         private static SkyDogfight Joust() => new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
-            direction: 1, cartelLeads: true, baseY: 230f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
+            direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
 
         [UnityTest]
         public IEnumerator ADogfight_ShowsShipsBoltsAndBursts_BehindTheScreen_AndSilent()

@@ -33,6 +33,9 @@ namespace StarCartel.Presentation
     /// </summary>
     public static class SkyLanes
     {
+        /// <summary>The landscape upper sky in pixels of 1920 x 1080: from just under the Comm Pods (they end at 242) to 440.</summary>
+        public const float UpperSkyTop = 246f, UpperSkyBottom = 440f;
+
         public static bool Exists(SkyLane lane, bool portrait) => lane == SkyLane.Upper || !portrait;
 
         public static SkyLaneRect For(SkyLane lane, bool portrait)
@@ -45,7 +48,7 @@ namespace StarCartel.Presentation
             }
             switch (lane)
             {
-                case SkyLane.Upper: return new SkyLaneRect(0f, 1f, 90f / 1080f, 440f / 1080f);
+                case SkyLane.Upper: return new SkyLaneRect(0f, 1f, UpperSkyTop / 1080f, UpperSkyBottom / 1080f);
                 case SkyLane.LeftSide: return new SkyLaneRect(0f, 390f / 1920f, 440f / 1080f, 700f / 1080f);
                 default: return new SkyLaneRect(1540f / 1920f, 1f, 440f / 1080f, 700f / 1080f);
             }
@@ -55,63 +58,49 @@ namespace StarCartel.Presentation
     /// <summary>What a ship kind looks like and how it is counted: group, size (px at 1920 x 1080), engine glow.</summary>
     public static class ShipSpecs
     {
-        public static ShipGroup GroupOf(ShipKind kind)
+        private readonly struct ShipSpec
         {
-            switch (kind)
+            public readonly ShipGroup Group;
+            public readonly float Width, Glow;
+            public readonly bool Big;
+
+            public ShipSpec(ShipGroup group, float width, float glow, bool big = false)
             {
-                case ShipKind.Fighter:
-                case ShipKind.Interceptor:
-                case ShipKind.Bomber:
-                case ShipKind.Corvette:
-                    return ShipGroup.Cartel;
-                case ShipKind.Raider:
-                case ShipKind.Drone:
-                case ShipKind.Gunship:
-                    return ShipGroup.Pirate;
-                default:
-                    return ShipGroup.Neutral;
+                Group = group;
+                Width = width;
+                Glow = glow;
+                Big = big;
             }
         }
+
+        // One row per ShipKind, in the order of the enum (sizes and glows from the art book 8.8 to 8.17).
+        private static readonly ShipSpec[] Table =
+        {
+            new ShipSpec(ShipGroup.Cartel, 44f, 16f),               // Fighter
+            new ShipSpec(ShipGroup.Cartel, 52f, 16f),               // Interceptor
+            new ShipSpec(ShipGroup.Cartel, 58f, 18f),               // Bomber
+            new ShipSpec(ShipGroup.Cartel, 96f, 22f),               // Corvette
+            new ShipSpec(ShipGroup.Pirate, 44f, 16f),               // Raider
+            new ShipSpec(ShipGroup.Pirate, 26f, 10f),               // Drone
+            new ShipSpec(ShipGroup.Pirate, 84f, 20f),               // Gunship
+            new ShipSpec(ShipGroup.Neutral, 32f, 12f),              // Scout
+            new ShipSpec(ShipGroup.Neutral, 150f, 24f, big: true),  // Cruiser
+            new ShipSpec(ShipGroup.Neutral, 290f, 40f, big: true),  // Carrier
+        };
+
+        /// <summary>How many ship kinds there are: the length a list of ship pictures must have.</summary>
+        public static int Count => Table.Length;
+
+        public static ShipGroup GroupOf(ShipKind kind) => Table[(int)kind].Group;
 
         /// <summary>Big ships: at most one of them is in the sky at a time.</summary>
-        public static bool IsBig(ShipKind kind) => kind == ShipKind.Cruiser || kind == ShipKind.Carrier;
+        public static bool IsBig(ShipKind kind) => Table[(int)kind].Big;
 
         /// <summary>The width of the ship's picture at 1920 x 1080 (its height is half, the art is 2:1), from the art book.</summary>
-        public static float WidthOf(ShipKind kind)
-        {
-            switch (kind)
-            {
-                case ShipKind.Fighter: return 44f;
-                case ShipKind.Raider: return 44f;
-                case ShipKind.Interceptor: return 52f;
-                case ShipKind.Bomber: return 58f;
-                case ShipKind.Corvette: return 96f;
-                case ShipKind.Drone: return 26f;
-                case ShipKind.Gunship: return 84f;
-                case ShipKind.Scout: return 32f;
-                case ShipKind.Cruiser: return 150f;
-                default: return 290f;
-            }
-        }
+        public static float WidthOf(ShipKind kind) => Table[(int)kind].Width;
 
         /// <summary>The length of the engine glow behind the ship at 1920 x 1080.</summary>
-        public static float GlowOf(ShipKind kind)
-        {
-            switch (kind)
-            {
-                case ShipKind.Drone: return 10f;
-                case ShipKind.Scout: return 12f;
-                case ShipKind.Fighter:
-                case ShipKind.Interceptor:
-                case ShipKind.Raider:
-                    return 16f;
-                case ShipKind.Bomber: return 18f;
-                case ShipKind.Gunship: return 20f;
-                case ShipKind.Corvette: return 22f;
-                case ShipKind.Cruiser: return 24f;
-                default: return 40f;
-            }
-        }
+        public static float GlowOf(ShipKind kind) => Table[(int)kind].Glow;
 
         /// <summary>The file name stem of the ship's picture: <c>ship-fighter</c>.</summary>
         public static string ImageName(ShipKind kind) => "ship-" + kind.ToString().ToLowerInvariant();

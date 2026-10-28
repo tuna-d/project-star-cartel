@@ -190,7 +190,7 @@ namespace StarCartel.Tests
             var upper = SkyLanes.For(SkyLane.Upper, portrait: false);
             Assert.AreEqual(0f, upper.XMin, 1e-4f);
             Assert.AreEqual(1f, upper.XMax, 1e-4f);
-            Assert.AreEqual(90f / 1080f, upper.YMin, 1e-4f);
+            Assert.AreEqual(246f / 1080f, upper.YMin, 1e-4f);
             Assert.AreEqual(440f / 1080f, upper.YMax, 1e-4f);
             var left = SkyLanes.For(SkyLane.LeftSide, portrait: false);
             var right = SkyLanes.For(SkyLane.RightSide, portrait: false);
@@ -207,6 +207,15 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(portraitUpper.YMin, 0f);
             Assert.Less(portraitUpper.YMax, 412f / 1280f + 1e-4f, "It ends where the Holo Floor begins.");
             Assert.Greater(portraitUpper.YMax - portraitUpper.YMin, 0.1f);
+        }
+
+        [Test]
+        public void TheShipTableHasOneRowPerShipKind_SoAPictureListInEnumOrderFits()
+        {
+            Assert.AreEqual(System.Enum.GetValues(typeof(ShipKind)).Length, ShipSpecs.Count);
+            Assert.AreEqual("ship-fighter", ShipSpecs.ImageName(ShipKind.Fighter));
+            Assert.AreEqual("ship-carrier", ShipSpecs.ImageName(ShipKind.Carrier));
+            Assert.AreEqual(290f, ShipSpecs.WidthOf((ShipKind)(ShipSpecs.Count - 1)), "The last row is the Carrier.");
         }
 
         [Test]
