@@ -523,6 +523,14 @@ namespace StarCartel.Tests
                 // Every card, Missing outline, Tax and star of the miniature stays inside its own pod; the Complete glow may bleed past its stack.
                 foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Complete glow"))
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
+                foreach (var frame in floor.GetComponentsInChildren<Image>().Where(g => g.name == "Missing"))
+                {
+                    var label = frame.transform.parent.Find("Amount").GetComponent<TMP_Text>();
+                    var gap = (Bounds(frame.rectTransform).yMin - Bounds(label.rectTransform).yMax)
+                        / frame.transform.parent.lossyScale.y;
+                    Assert.AreEqual(6f, gap, 0.1f,
+                        "The label sits outside the closed dashed frame with a six-pixel gap.");
+                }
                 if (previous.HasValue)
                 {
                     Assert.IsFalse(previous.Value.Overlaps(within), "The Comm Pods do not overlap.");

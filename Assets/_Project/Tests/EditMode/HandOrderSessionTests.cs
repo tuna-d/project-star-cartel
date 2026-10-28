@@ -25,6 +25,29 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void HandReadout_ReportsTheCountAndLimit()
+        {
+            var session = HotSeatSession.Start(GameWhereP0Holds(), openHands: true);
+            Assert.AreEqual(7, session.Screen.HandCount);
+            Assert.AreEqual(7, session.Screen.HandLimit);
+        }
+
+        [Test]
+        public void HandReadout_UpdatesAfterDiscard()
+        {
+            var game = Scenarios.Find(Scenarios.OverTheHandLimit).CreateGame();
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            Assert.AreEqual(9, session.Screen.HandCount);
+            foreach (var card in session.Screen.Hand.Take(2).ToArray()) session.ToggleCard(card.InstanceId);
+
+            session.Confirm();
+            session.PlaybackFinished();
+
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(7, session.Screen.HandCount);
+        }
+
+        [Test]
         public void TheHand_StartsInTheOrderTheCardsArrived()
         {
             var game = GameWhereP0Holds();
@@ -159,6 +182,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
 
             CollectionAssert.AreEqual(arranged.Where(id => id != arranged[2]), HandIds(session));
+            Assert.AreEqual(6, session.Screen.HandCount);
         }
 
         [Test]
@@ -179,6 +203,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, session.Screen.Viewer);
             var hand = HandIds(session);
             Assert.AreEqual(arranged.Length + CoreInfo.CardsDrawnPerTurn, hand.Length);
+            Assert.AreEqual(9, session.Screen.HandCount);
             CollectionAssert.AreEqual(arranged, hand.Take(arranged.Length));
             var drawn = game.ViewFor(P0).Hand.Select(c => c.InstanceId).Except(arranged);
             CollectionAssert.AreEqual(drawn, hand.Skip(arranged.Length));
@@ -230,6 +255,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(game);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.IsEmpty(session.Screen.Hand);
+            Assert.AreEqual(0, session.Screen.HandCount);
             var screen = session.Screen;
 
             session.MoveHandCard(game.ViewFor(P0).Hand[0].InstanceId, 3);
