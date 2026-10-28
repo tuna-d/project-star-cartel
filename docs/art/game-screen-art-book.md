@@ -226,6 +226,11 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 
 > A single soft round glowing dot, white, bright centre fading smoothly to transparent, isolated on a transparent background, no text.
 
+### 9.4 Game emblem (v0.7.7.2)
+File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (overwrite the placeholder there). Not part of the 23 game-screen images above. The game's mark, "Eclipse": shown large on the splash and small above the STAR CARTEL title on the main menu (mockups in `docs/art/v0772-polish/`). It must read at 48 x 48 as well as at 260 x 260, on dark and on light backgrounds.
+
+> A minimal emblem of a dark planet in total eclipse, a near-black navy #070B16 disc with a bright glowing teal #2FE6C4 rim of light around it, brightest on the upper left, one sharp white four-point star flare breaking out at the upper left edge of the rim, a thin white arc tracing the upper left of the rim, perfectly centred, bold simple shapes that read at a small size, isolated on a fully transparent background, the glow fading to transparent before the edge. Holo Arcade style: crisp clean shapes, soft glow, transparent background, no text, no letters, no numbers, no border, no watermark, square.
+
 ## 10. Images that are not drawn
 
 - **Orbit map images** (`orbit-ring.png`, `planet-dot.png`, `planet-ring.png`, `node-star.png`, `addon-mark.png`): the orbit map left the game in v0.7.7, so do not draw them. They are removed; the simple shapes the screen still needs are drawn in code.
@@ -233,6 +238,7 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 - **The Vault Shelf, the Payment Ledger, the Comm Pods and their drawers**: drawn by Unity from shared UI shapes and the card faces.
 - **Comets and the horizon glow**: drawn by Unity from the payment spark.
 - **Ship engine glows, laser bolts and the burst of a falling ship**: drawn by Unity from the payment spark.
+- **Holo Floor nebula** (7.1, `floor-nebula.png`): removed from the game screen in v0.7.7.2, so do not draw it. The Holo Floor colour tide stays.
 
 ## 11. Import notes (for Claude and the repo owner)
 
