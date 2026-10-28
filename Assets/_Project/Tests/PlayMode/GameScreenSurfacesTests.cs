@@ -105,12 +105,11 @@ namespace StarCartel.Tests
             var bubble = vault.GetComponent<VaultBubble>();
             Assert.IsNotNull(bubble);
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
-            Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value overlays the crystal, without a label frame.");
-            Assert.GreaterOrEqual(vault.Find("Vault crystal").GetComponent<Image>().sprite.texture.width, 256,
-                "The crystal remains sharp above the planet rim in both layouts.");
+            Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value sits inside the Vault door.");
+            Assert.IsNotNull(vault.Find("Vault crystal/Door"), "The door is drawn as vectors at every resolution.");
             label.ForceMeshUpdate();
             Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
-            Assert.That(label.text, Does.Contain(Crystals.Format(session.Screen.View.VaultValue(session.Screen.Viewer))));
+            Assert.AreEqual(session.Screen.View.VaultValue(session.Screen.Viewer).ToString(), label.text);
             bubble.GetComponentInChildren<Button>().onClick.Invoke();
             yield return null;
             var cards = vault.GetComponentsInChildren<CardView>();
@@ -277,7 +276,7 @@ namespace StarCartel.Tests
             playback.Play(session.Screen, "Space", 0f, FeedbackContext.For(session.Screen, false, AISpeed.Normal), session.PlaybackFinished);
             var heading = renderer.VaultOf(payer).Find("Vault total").GetComponent<TMP_Text>();
             var stats = renderer.CommPodOf(creditor).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault");
-            Assert.That(heading.text, Does.Contain(Crystals.Format(3)), "Payment starts from the payer's old total.");
+            Assert.AreEqual("3", heading.text, "Payment starts from the payer's old total.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(0)}"), "Receipt starts from the creditor's old total.");
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime)
             {
@@ -286,7 +285,7 @@ namespace StarCartel.Tests
                 yield return null;
             }
             Assert.IsFalse(playback.IsPlaying);
-            Assert.That(heading.text, Does.Contain(Crystals.Format(0)), "Payment counts down to VAULT 0.");
+            Assert.AreEqual("0", heading.text, "Payment counts down to VAULT 0.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(3)}"), "Receipt counts up to the paid Cash Value.");
         }
 

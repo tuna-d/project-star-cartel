@@ -3243,7 +3243,6 @@ MonoBehaviour:
   discardPileArea: {fileID: 1646273723}
   cardBackEmblemSprite: {fileID: -939821780452036664, guid: 03bff2af6320ff9408cff97233ef339a, type: 3}
   cardBackSprite: {fileID: 5478366606011442021, guid: 5c542bdca7ed7654e8eda238f52a287c, type: 3}
-  vaultBubbleSprite: {fileID: -8965570570286941838, guid: 1ddf2a7b82961b241bbd21e7065d75e2, type: 3}
   floorNebulaSprite: {fileID: -3285410972904414953, guid: a8590adf464d1ed418ebb8eae27b5584, type: 3}
   moveLogView: {fileID: 1697948136}
   promptText: {fileID: 846926679}

@@ -164,7 +164,6 @@ namespace StarCartel.Presentation
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite cardBackSprite;
-        [SerializeField] private Sprite vaultBubbleSprite;
         [Tooltip("The colour under the Holo Floor's glass (Art/Placeholders/floor-nebula.png).")]
         [SerializeField] private Sprite floorNebulaSprite;
         [SerializeField] private MoveLogView moveLogView;
@@ -852,15 +851,18 @@ namespace StarCartel.Presentation
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
             var shelfOpen = screen.VaultShelfOpen;
-            var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index, shelfOpen, ReduceMotion);
+            var content = _vaultBubble.Build(_style, screen.Viewer.Index, shelfOpen, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), 34f,
-                TextAlignmentOptions.Center);
-            Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), 34f,
+                TextAlignmentOptions.Center, Tokens.Colors.Text);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            label.rectTransform.sizeDelta = new Vector2(88f, 52f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             shadow.effectDistance = new Vector2(2f, -3f);
-            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = screen.Vault;
             if (shelfOpen)
             {
@@ -1518,6 +1520,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The Vault total the screen was drawn with for <paramref name="player"/> (0 when it shows none).</summary>
         public int DrawnVaultTotal(PlayerId player) => _vaultReadouts.TryGetValue(player, out var r) ? r.Drawn : 0;
+
+        /// <summary>Turns the viewer's Vault door dial when a receipt lands, unless Reduce Motion is on.</summary>
+        public void TurnVaultDial(PlayerId player)
+        {
+            if (player == _viewer && _vaultBubble != null) _vaultBubble.TurnDial(ReduceMotion);
+        }
 
         /// <summary>Shows <paramref name="total"/> as <paramref name="player"/>'s Vault total, while it counts up or down.</summary>
         public void ShowVaultTotal(PlayerId player, int total)
