@@ -1,3 +1,4 @@
+using System;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -49,6 +50,11 @@ namespace StarCartel.EditorTools
             horizon.FindProperty("asteroidSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Asteroid);
             horizon.FindProperty("satelliteSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Satellite);
             horizon.FindProperty("ambientGlowSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
+            var ships = horizon.FindProperty("shipSprites");
+            var shipKinds = (ShipKind[])Enum.GetValues(typeof(ShipKind));
+            ships.arraySize = shipKinds.Length;
+            for (var i = 0; i < shipKinds.Length; i++)
+                ships.GetArrayElementAtIndex(i).objectReferenceValue = PlaceholderArt.Load($"{PlaceholderArt.Folder}/{ShipSpecs.ImageName(shipKinds[i])}.png");
             horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
             // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.

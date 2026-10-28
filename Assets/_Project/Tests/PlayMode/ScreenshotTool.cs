@@ -81,6 +81,48 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-portrait.png", Redraw);
         }
 
+        /// <summary>
+        /// Saves the staged game screen with ships in the sky as <c>Logs/screenshot-sky-landscape.png</c>, <c>-sky-portrait.png</c>,
+        /// <c>-sky2-landscape.png</c> and <c>-sky2-portrait.png</c>. Ships come and go at random in the game, so the tool puts
+        /// them in by hand (a flight of two Fighters and a Cruiser; a Carrier and a Corvette) and freezes them for the picture.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheSkyTraffic_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+
+            SkyPass Pass(int id, SkyLane lane, int direction, float height, params PlannedShip[] ships) =>
+                new SkyPass(id, ships, direction, lane, height, 0.05f);
+            void Show(bool second)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                if (!second)
+                {
+                    traffic.Show(Pass(1, SkyLane.Upper, 1, 0.55f, new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0.03f, 0.05f)), 12f);
+                    traffic.Show(Pass(2, SkyLane.Upper, -1, 0.25f, new PlannedShip(ShipKind.Cruiser, 0f, 0f)), 12f);
+                }
+                else
+                {
+                    traffic.Show(Pass(3, SkyLane.Upper, 1, 0.3f, new PlannedShip(ShipKind.Carrier, 0f, 0f)), 12f);
+                    traffic.Show(Pass(4, SkyLane.Upper, -1, 0.8f, new PlannedShip(ShipKind.Corvette, 0f, 0f)), 12f);
+                }
+                traffic.enabled = false;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-sky-landscape.png", () => Show(false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-sky-portrait.png", () => Show(false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-sky2-landscape.png", () => Show(true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-sky2-portrait.png", () => Show(true));
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null)
         {
