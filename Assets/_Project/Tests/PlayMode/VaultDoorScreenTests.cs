@@ -47,12 +47,12 @@ namespace StarCartel.Tests
             Assert.IsNotNull(vault.Find("Vault crystal/Dial"), "The door has its own turning dial.");
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
             Assert.That(label.font.name, Does.Contain("Orbitron"));
-            foreach (var total in new[] { 0, 7, 23 })
+            foreach (var total in new[] { 0, 7, 23, 100, 250 })
             {
                 renderer.ShowVaultTotal(renderer.Viewer, total);
                 label.ForceMeshUpdate();
                 Assert.AreEqual(total.ToString(), label.text);
-                Assert.IsFalse(label.isTextTruncated, "Zero, one-digit and two-digit totals fit in the door.");
+                Assert.IsFalse(label.isTextTruncated, "Zero, one-, two- and three-digit totals fit in the door.");
                 Assert.AreEqual(vault.TransformPoint(vault.rect.center).x,
                     label.rectTransform.TransformPoint(label.rectTransform.rect.center).x, 0.1f);
             }

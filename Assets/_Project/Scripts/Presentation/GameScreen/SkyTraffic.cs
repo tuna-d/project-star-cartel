@@ -292,7 +292,7 @@ namespace StarCartel.Presentation
         {
             switch (group)
             {
-                case ShipGroup.Cartel: return new Color(47f / 255f, 230f / 255f, 196f / 255f);
+                case ShipGroup.Cartel: return Tokens.Colors.Accent;
                 case ShipGroup.Pirate: return new Color(1f, 0.2f, 0.68f);
                 default: return new Color(0.64f, 0.84f, 1f);
             }

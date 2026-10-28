@@ -8,7 +8,7 @@ namespace StarCartel.Presentation
     public sealed class VaultDoorGraphic : MaskableGraphic
     {
         private const int Segments = 96;
-        private static readonly Color Teal = new Color(47f / 255f, 230f / 255f, 196f / 255f);
+        private static readonly Color Teal = Tokens.Colors.Accent;
         private bool _dial;
 
         public void DrawDial()

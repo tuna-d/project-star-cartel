@@ -858,6 +858,9 @@ namespace StarCartel.Presentation
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             label.rectTransform.sizeDelta = new Vector2(88f, 52f);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 18f;
+            label.fontSizeMax = 34f;
             label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
