@@ -21,7 +21,7 @@ namespace StarCartel.Tests
     public class DragToPlayTests : PlayModeInputFixture
     {
         [UnityTest]
-        public IEnumerator OverTheVault_TheHeldCardShrinksAndFades_AndItsGainLabelIsAboveIt()
+        public IEnumerator OverTheVault_TheHeldCardKeepsItsSizeAndOpacity_AndTheZoneLightsUp()
         {
             yield return OpenGame();
             var card = HandCard("money.3");
@@ -29,8 +29,12 @@ namespace StarCartel.Tests
             var grab = ClickablePoint(card);
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
-            Assert.Less(card.localScale.x, scale.x * 0.8f);
-            Assert.Less(card.GetComponent<CanvasGroup>().alpha, 0.8f);
+            Assert.AreEqual(scale, card.localScale, "The held card keeps its hand size over a Drop Zone.");
+            var appearanceOverZone = card.GetComponent<CanvasGroup>();
+            Assert.IsTrue(appearanceOverZone == null || appearanceOverZone.alpha == 1f,
+                "The held card stays fully opaque over a Drop Zone.");
+            var vaultLight = Lights().Single(l => l.transform.IsChildOf(Renderer().DropAreaOf(DropZone.Vault)));
+            var overColour = vaultLight.color;
             var label = Label();
             StringAssert.Contains("+3", label.GetComponentInChildren<TMP_Text>().text);
             Assert.Greater(label.GetComponent<Canvas>().sortingOrder, card.GetComponent<Canvas>().sortingOrder);
@@ -42,6 +46,7 @@ namespace StarCartel.Tests
             card.GetWorldCorners(cardCorners);
             Assert.LessOrEqual(labelCorners.Max(c => c.y), cardCorners.Min(c => c.y), "The label lies below the held card.");
             yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)), ScreenCentre(Hand()));
+            Assert.Greater(overColour.a, vaultLight.color.a, "The zone brightens only while the card is over it.");
             Assert.AreEqual(scale.x, card.localScale.x, 0.01f);
             yield return null;
             var appearance = card.GetComponent<CanvasGroup>();
