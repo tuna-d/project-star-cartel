@@ -4,6 +4,7 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
@@ -45,6 +46,51 @@ namespace StarCartel.Tests
             yield return null;
             yield return null;
             Canvas.ForceUpdateCanvases();
+        }
+
+        [UnityTest]
+        public IEnumerator HandPipStrip_ShowsCardsEmptyPlacesAndAmberExcess_AboveTheArc([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            var definition = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
+            foreach (var count in new[] { 0, 3, 7, 9, 6 })
+            {
+                var cards = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
+                _renderer.Render(WithHand(session.Screen, cards), false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var hand = _renderer.HandOf(_renderer.Viewer);
+                var strip = (RectTransform)hand.Find("Hand pip strip");
+                Assert.IsNotNull(strip, "The viewer can read their hand size beside the hand.");
+                Assert.AreEqual("HAND", strip.Find("Heading").GetComponent<TMP_Text>().text);
+                Assert.AreEqual($"{count}/7", strip.Find("Count").GetComponent<TMP_Text>().text);
+                var pips = strip.Find("Pips").Cast<Transform>().Select(p => p.GetComponent<Image>()).ToArray();
+                Assert.AreEqual(Mathf.Max(7, count), pips.Length);
+                Assert.AreEqual(Mathf.Min(7, count), pips.Count(p => p.name == "Filled pip"));
+                Assert.AreEqual(Mathf.Max(0, 7 - count), pips.Count(p => p.name == "Empty pip"));
+                Assert.AreEqual(Mathf.Max(0, count - 7), pips.Count(p => p.name == "Excess pip"));
+                Assert.IsTrue(pips.Where(p => p.name == "Excess pip").All(p => p.color == Tokens.Colors.Warning));
+                Assert.AreEqual(Bounds(hand).center.x, Bounds(strip).center.x, 0.5f);
+                Assert.IsTrue(_layout.SafeArea.rect.width >= strip.rect.width);
+                if (count == 0) continue;
+                var middle = hand.GetComponentsInChildren<CardView>().OrderBy(c => Bounds((RectTransform)c.transform).center.x).ElementAt(count / 2);
+                Assert.Greater(Bounds(strip).yMin, Bounds((RectTransform)middle.transform).yMax,
+                    "The strip rests just above the middle of the hand's arc.");
+                Assert.Less(Bounds(strip).yMin - Bounds((RectTransform)middle.transform).yMax, 28f);
+                Assert.Greater(middle.transform.GetSiblingIndex(), strip.GetSiblingIndex(), "Cards draw over the strip when lifted.");
+                if (count == 7)
+                {
+                    var pointer = new PointerEventData(EventSystem.current);
+                    ExecuteEvents.Execute(middle.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    Assert.IsTrue(Bounds(strip).Overlaps(Bounds((RectTransform)middle.transform)),
+                        "A lifted middle card covers the strip rather than the strip covering the card.");
+                    Assert.Greater(middle.transform.GetSiblingIndex(), strip.GetSiblingIndex());
+                    ExecuteEvents.Execute(middle.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                }
+            }
         }
 
         [UnityTest]

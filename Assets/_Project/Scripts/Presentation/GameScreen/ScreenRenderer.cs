@@ -1128,6 +1128,7 @@ namespace StarCartel.Presentation
             Ui.Clear(handArea, held != null ? held.transform : null);
 
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
+            ShowHandPipStrip(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
@@ -1228,6 +1229,43 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
+        private void ShowHandPipStrip(ScreenModel screen)
+        {
+            const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
+            const float padding = 18f, headingWidth = 54f, countWidth = 48f, gap = 12f;
+            var count = screen.HandCount;
+            var places = Mathf.Max(count, screen.HandLimit);
+            var pipsWidth = places * pipStep - (pipStep - pipWidth);
+            var width = padding * 2f + headingWidth + countWidth + gap * 2f + pipsWidth;
+            var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
+            Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
+            Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
+            var heading = Ui.Text("Heading", strip.transform, boldFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
+            heading.characterSpacing = 2f;
+            Ui.Place(heading.rectTransform, padding, 0f, headingWidth, height);
+            var pips = Ui.Rect("Pips", strip.transform);
+            Ui.Place(pips, padding + headingWidth + gap, (height - pipHeight) / 2f, pipsWidth, pipHeight);
+            for (var i = 0; i < places; i++)
+            {
+                var filled = i < count;
+                var excess = i >= screen.HandLimit;
+                var colour = excess ? Tokens.Colors.Warning : filled ? Tokens.Colors.Accent : new Color32(58, 72, 112, 255);
+                var pip = Ui.Panel(excess ? "Excess pip" : filled ? "Filled pip" : "Empty pip", pips, colour, roundedSprite);
+                Ui.Place(pip.rectTransform, i * pipStep, 0f, pipWidth, pipHeight);
+                if (filled) Highlight(pip.gameObject, 2f, CardPalette.WithAlpha(colour, 0.2f));
+                else
+                {
+                    var empty = Ui.Panel("Empty centre", pip.transform, Tokens.Colors.Background, roundedSprite);
+                    Ui.Stretch(empty.rectTransform, 1f, 1f, 1f, 1f);
+                }
+            }
+            var total = Ui.Text("Count", strip.transform, boldFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+                $"{count}/{screen.HandLimit}");
+            Ui.Place(total.rectTransform, width - padding - countWidth, 0f, countWidth, height);
+            strip.rectTransform.SetAsFirstSibling();
         }
 
         private const string WinningGlowName = "Winning glow";
