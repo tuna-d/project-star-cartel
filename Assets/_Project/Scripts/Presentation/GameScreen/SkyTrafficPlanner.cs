@@ -12,7 +12,7 @@ namespace StarCartel.Presentation
         public bool ReduceMotion;
 
         /// <summary>
-        /// The Payment Ledger or a choice panel is open. Dogfights never start while it is; ambient passes,
+        /// The Payment Ledger or a choice panel is open. Dogfights never start while it is; ambient passes and the Carrier,
         /// which are calm, carry on.
         /// </summary>
         public bool DecisionOpen;
@@ -127,7 +127,7 @@ namespace StarCartel.Presentation
     /// it knows nothing of the screen but its <see cref="SkyConditions"/>. It plans the ambient passes (a flight of Fighters,
     /// a pair of Interceptors, a lone Bomber, Corvette, Scout or Cruiser) and counts the places the sky has taken: at most
     /// three ships at once (a pair of Drones is one), and never two big ships. Dogfights (every 40 to 90 s, never while a
-    /// decision is open) are planned from the
+    /// decision is open) and the Carrier (every few minutes, launching up to two Fighters on the way) are planned from the
     /// same count, so these limits hold for them as well.
     /// </summary>
     public sealed class SkyTrafficPlanner
@@ -147,12 +147,17 @@ namespace StarCartel.Presentation
         private int _nextId = 1;
         private float _untilAmbient;
         private float _untilDogfight;
+        private float _untilCarrier;
+        private SkyPass _carrier;
+        private float _carrierElapsed;
+        private bool _launched;
 
         public SkyTrafficPlanner(IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
             _untilAmbient = Range(3f, 6f);
             _untilDogfight = Range(40f, 90f);
+            _untilCarrier = Range(180f, 300f);
         }
 
         /// <summary>The places taken in the sky right now (a pair of Drones is one).</summary>
@@ -190,9 +195,11 @@ namespace StarCartel.Presentation
             if (conditions.ReduceMotion)
             {
                 _groups.Clear();
+                _carrier = null;
                 _untilAmbient = Range(4f, 8f);
                 _untilDogfight = Range(40f, 90f);
-                    return SkyStep.Nothing;
+                _untilCarrier = Range(180f, 300f);
+                return SkyStep.Nothing;
             }
             foreach (var group in _groups) group.Remaining -= dt;
             _groups.RemoveAll(g => g.Remaining <= 0f);
@@ -207,6 +214,28 @@ namespace StarCartel.Presentation
                 if (pass != null) passes.Add(pass);
             }
 
+            if (_carrier != null)
+            {
+                _carrierElapsed += dt;
+                if (_carrierElapsed >= _carrier.Duration) _carrier = null;
+                else if (!_launched && _carrierElapsed >= _carrier.LaunchAt)
+                {
+                    _launched = true;
+                    var launch = PlanLaunch(_carrier, _carrierElapsed);
+                    if (launch != null) passes.Add(launch);
+                }
+            }
+            else
+            {
+                _untilCarrier -= dt;
+                if (_untilCarrier <= 0f)
+                {
+                    var pass = PlanCarrier();
+                    _untilCarrier = pass != null ? Range(180f, 300f) : 3f;
+                    if (pass != null) passes.Add(pass);
+                }
+            }
+
             _untilDogfight -= dt;
             if (_untilDogfight <= 0f)
             {
@@ -215,6 +244,39 @@ namespace StarCartel.Presentation
                 if (fight != null) dogfights.Add(fight);
             }
             return new SkyStep(passes, dogfights);
+        }
+
+        /// <summary>The huge Carrier drifts across the upper sky and launches its Fighters on the way.</summary>
+        private SkyPass PlanCarrier()
+        {
+            if (!CanFit(1, big: true)) return null;
+            var direction = _random.NextInt(2) == 0 ? 1 : -1;
+            var height = Range(0.17f, 0.6f);
+            const float speed = 30f / 1920f;
+            var launchAt = Range(500f, 1400f) / 30f;
+            var pass = new SkyPass(_nextId++, Single(ShipKind.Carrier), direction, SkyLane.Upper, height, speed, SkyPassRole.Carrier, launchAt);
+            Occupy(1, true, pass.Duration, pass.Id);
+            _carrier = pass;
+            _carrierElapsed = 0f;
+            _launched = false;
+            return pass;
+        }
+
+        /// <summary>
+        /// The Fighters leaving the hangar: up to two, only as many as the places left allow (the Carrier itself holds one),
+        /// or null when the sky is full.
+        /// </summary>
+        private SkyPass PlanLaunch(SkyPass carrier, float elapsed)
+        {
+            var count = Math.Min(2, MaxShips - ShipsInSky);
+            if (count < 1) return null;
+            var ships = Enumerable.Range(0, count).Select(i => new PlannedShip(ShipKind.Fighter, 0f, 0f, i * 0.35f)).ToList();
+            var start = carrier.AlongAt(elapsed, carrier.Ships[0]);
+            var speed = Range(240f, 270f) / 1920f;
+            var pass = new SkyPass(_nextId++, ships, carrier.Direction, SkyLane.Upper, carrier.Height, speed, SkyPassRole.Launch,
+                startAlong: start);
+            Occupy(count, false, pass.Duration, pass.Id);
+            return pass;
         }
 
         private static readonly ShipKind[] CartelFighters = { ShipKind.Fighter, ShipKind.Interceptor, ShipKind.Bomber, ShipKind.Corvette };
