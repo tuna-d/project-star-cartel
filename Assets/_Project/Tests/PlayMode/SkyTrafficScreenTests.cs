@@ -107,5 +107,50 @@ namespace StarCartel.Tests
             }
             finally { Time.timeScale = before; }
         }
+
+        private static SkyDogfight Joust() => new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
+            direction: 1, cartelLeads: true, baseY: 230f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
+
+        [UnityTest]
+        public IEnumerator ADogfight_ShowsShipsBoltsAndBursts_BehindTheScreen_AndSilent()
+        {
+            yield return OpenGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(1);
+            traffic.Show(Joust(), elapsed: 2.1f);
+            Assert.AreEqual(2, traffic.Flying);
+            Assert.Greater(traffic.Effects, 0, "Bolts are in the air.");
+            traffic.Clear();
+            Assert.AreEqual(0, traffic.Effects);
+            traffic.Show(Joust(), elapsed: 2.6f);
+            Assert.Greater(traffic.Effects, 20, "The burst sprays sparks.");
+            Assert.AreEqual(0, traffic.GetComponentsInChildren<AudioSource>(true).Length, "Sky Traffic is silent.");
+            foreach (var image in traffic.GetComponentsInChildren<Image>(true))
+                Assert.IsFalse(image.raycastTarget, "Nothing in the sky catches a click.");
+            var canvas = Object.FindFirstObjectByType<DeviceLayout>().transform;
+            var skyRoot = traffic.transform;
+            while (skyRoot.parent != canvas) skyRoot = skyRoot.parent;
+            foreach (Transform other in canvas)
+                if (other != skyRoot) Assert.Less(skyRoot.GetSiblingIndex(), other.GetSiblingIndex(), other.name);
+        }
+
+        [UnityTest]
+        public IEnumerator ReduceMotion_RemovesADogfightWithItsBoltsAndBursts()
+        {
+            yield return OpenGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(2);
+            renderer.ReduceMotion = false;
+            traffic.Show(Joust(), elapsed: 2.1f);
+            Assert.Greater(traffic.Effects, 0);
+            renderer.ReduceMotion = true;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, traffic.Flying);
+            Assert.AreEqual(0, traffic.Effects);
+        }
     }
 }

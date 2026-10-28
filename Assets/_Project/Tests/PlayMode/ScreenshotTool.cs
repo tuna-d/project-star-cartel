@@ -123,6 +123,65 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-sky2-portrait.png", () => Show(true));
         }
 
+        /// <summary>
+        /// Saves a frame of each dogfight style with bolts flying and another after the burst, and a Carrier launching two
+        /// Fighters, as <c>Logs/screenshot-fight-*.png</c> (landscape) and <c>Logs/screenshot-fight-chase-portrait.png</c>. The tool
+        /// plans the fights by hand and freezes them at a chosen second.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheDogfightsAndTheCarrierLaunch()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var spins = new[] { 3.5f, -2.5f, 4f };
+
+            SkyDogfight Fight(DogfightStyle style, ShipKind cartel, ShipKind[] pirates, ShipGroup loser) =>
+                new SkyDogfight(1, style, cartel, pirates, loser, direction: 1, cartelLeads: false, baseY: 230f, rightSide: false, centerY: 560f,
+                    chaseHit: 3.0f, spins);
+            System.Action Frame(SkyDogfight fight, float at) => () =>
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(fight, at);
+                traffic.enabled = false;
+            };
+            var chase = Fight(DogfightStyle.Chase, ShipKind.Bomber, new[] { ShipKind.Drone, ShipKind.Drone }, ShipGroup.Pirate);
+            var duel = Fight(DogfightStyle.Duel, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Cartel);
+            var joust = Fight(DogfightStyle.Joust, ShipKind.Fighter, new[] { ShipKind.Raider }, ShipGroup.Pirate);
+            var carrier = new SkyPass(5, new[] { new PlannedShip(ShipKind.Carrier, 0f, 0f) }, 1, SkyLane.Upper, 0.4f, 30f / 1920f,
+                SkyPassRole.Carrier, 25f);
+            var launch = new SkyPass(6, new[] { new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0f, 0f, 0.35f) }, 1,
+                SkyLane.Upper, 0.4f, 255f / 1920f, SkyPassRole.Launch, startAlong: carrier.AlongAt(25f, carrier.Ships[0]));
+            void Launching(float at)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(carrier, 25f);
+                traffic.Show(launch, at);
+                traffic.enabled = false;
+            }
+
+            Debug.Log($"[Star Cartel] Dogfight lengths: chase {chase.Duration:F1}s, duel {duel.Duration:F1}s, joust {joust.Duration:F1}s");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-chase-bolts-landscape.png", Frame(chase, 1.9f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-chase-burst-landscape.png", Frame(chase, 3.35f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-duel-bolts-landscape.png", Frame(duel, 2.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-duel-burst-landscape.png", Frame(duel, 3.85f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-joust-bolts-landscape.png", Frame(joust, 2.1f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-joust-burst-landscape.png", Frame(joust, 2.55f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-fight-chase-portrait.png", Frame(chase, 1.9f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-fight-joust-portrait.png", Frame(joust, 2.55f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-carrier-launch-landscape.png", () => Launching(0.9f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-carrier-launch2-landscape.png", () => Launching(2.2f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-carrier-launch-portrait.png", () => Launching(0.9f));
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null)
         {
