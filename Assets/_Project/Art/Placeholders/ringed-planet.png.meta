@@ -129,10 +129,10 @@ TextureImporter:
       name: ringed-planet_0
       rect:
         serializedVersion: 2
-        x: 5
-        y: 57
-        width: 246
-        height: 142
+        x: 24
+        y: 89
+        width: 475
+        height: 330
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

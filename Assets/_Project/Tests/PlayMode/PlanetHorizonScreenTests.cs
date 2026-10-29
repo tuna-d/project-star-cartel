@@ -101,7 +101,8 @@ namespace StarCartel.Tests
                     yield return null;
                 }
                 Assert.Greater(rightmost - leftmost, 1f, "The clearance check follows a moving satellite.");
-                Assert.AreEqual(62f / 38f, Bounds(satellite).width / Bounds(satellite).height, 0.001f, "Gutter fitting preserves the sprite aspect ratio.");
+                var satelliteSprite = satellite.GetComponent<Image>().sprite;
+                Assert.AreEqual(satelliteSprite.rect.width / satelliteSprite.rect.height, Bounds(satellite).width / Bounds(satellite).height, 0.001f, "The satellite keeps its picture's shape.");
                 if (!portrait || !longName || safeInset > 0f)
                     Assert.AreEqual(portrait ? 37.2f : 62f, Bounds(satellite).width, 0.01f, "The normal sprite size is retained when it fits.");
                 renderer.ReduceMotion = true;
@@ -115,6 +116,59 @@ namespace StarCartel.Tests
                 Assert.AreEqual(frozenScale, satellite.localScale);
             }
             finally { Time.timeScale = before; }
+        }
+
+        [UnityTest]
+        public IEnumerator HorizonPlanet_IsCentredBleedsPastBothEdgesAndKeepsItsShape([Values(false, true)] bool portrait,
+            [Values(0f, 24f)] float safeInset)
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(safeInset, safeInset, width - safeInset * 2f, height - safeInset * 2f));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var horizon = Object.FindFirstObjectByType<PlanetHorizon>();
+            var rim = (RectTransform)horizon.transform.Find("Planet rim");
+            var backdrop = Bounds((RectTransform)horizon.transform);
+            var planet = Bounds(rim);
+            Assert.AreEqual(backdrop.center.x, planet.center.x, 0.5f, "The planet is centred, so its curve is symmetric.");
+            Assert.LessOrEqual(planet.xMin, backdrop.xMin + 0.01f, "The planet bleeds past the left edge.");
+            Assert.GreaterOrEqual(planet.xMax, backdrop.xMax - 0.01f, "The planet bleeds past the right edge.");
+            Assert.AreEqual(backdrop.yMin, planet.yMin, 0.5f, "The planet rests on the bottom edge.");
+            var sprite = rim.GetComponent<Image>().sprite;
+            Assert.AreEqual(sprite.rect.width / sprite.rect.height, planet.width / planet.height, 0.01f,
+                "The planet keeps its picture's shape: it is scaled evenly, never squeezed or slanted.");
+        }
+
+        [UnityTest]
+        public IEnumerator HoloFloor_HasNoCloudImage_AndTheColourTideStillPlays()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsFalse(renderer.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null && i.sprite.name.StartsWith("floor-nebula")),
+                "No cloud picture lies behind the Holo Floor.");
+            var nebula = renderer.HoloFloor.Find("Surface/Nebula").GetComponent<Image>();
+            Assert.IsNotNull(nebula.GetComponent<HoloFloorTide>(), "The colour tide stays.");
+            renderer.ReduceMotion = false;
+            var start = nebula.color;
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreNotEqual(start, nebula.color, "The Holo Floor colour still shifts.");
         }
 
         [UnityTest]

@@ -36,11 +36,9 @@ namespace StarCartel.Presentation
                 Ui.Stretch(Ui.Rect("Sky traffic", transform)).gameObject.AddComponent<SkyTraffic>().Build(shipSprites, ambientGlowSprite);
             var rim = Ui.Panel("Planet rim", transform, Color.white, rimSprite);
             rim.type = Image.Type.Simple;
-            rim.rectTransform.anchorMin = Vector2.zero;
-            rim.rectTransform.anchorMax = new Vector2(1f, 0f);
-            rim.rectTransform.pivot = Vector2.zero;
-            rim.rectTransform.offsetMin = Vector2.zero;
-            rim.rectTransform.offsetMax = Vector2.zero;
+            rim.rectTransform.anchorMin = rim.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            rim.rectTransform.pivot = new Vector2(0.5f, 0f);
+            rim.rectTransform.anchoredPosition = Vector2.zero;
             _rim = rim.rectTransform;
             FitRim();
             // TableSurface builds its layers in Awake; the rim stays above them.
@@ -57,9 +55,14 @@ namespace StarCartel.Presentation
 
         private void FitRim()
         {
-            if (_rim == null) return;
+            if (_rim == null || rimSprite == null) return;
             var rect = ((RectTransform)transform).rect;
-            _rim.anchorMax = new Vector2(1f, LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare);
+            // The planet keeps its picture's shape and sits centred on the bottom edge, so its curve is symmetric. It stands at
+            // the share of the height that the hand rests on, and grows evenly (never stretches) if that would leave a side edge in view.
+            var share = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare;
+            var aspect = rimSprite.rect.width / rimSprite.rect.height;
+            var width = Mathf.Max(rect.height * share * aspect, rect.width);
+            _rim.sizeDelta = new Vector2(width, width / aspect);
         }
 
         private void Update()

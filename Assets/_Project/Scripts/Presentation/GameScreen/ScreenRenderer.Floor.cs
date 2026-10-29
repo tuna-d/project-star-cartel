@@ -132,7 +132,7 @@ namespace StarCartel.Presentation
             var surface = Ui.Panel("Surface", floor, Color.clear, roundedSprite);
             Ui.Stretch(surface.rectTransform);
             _floorSurface = surface.rectTransform;
-            var nebula = Ui.Panel("Nebula", surface.transform, Color.white, floorNebulaSprite != null ? floorNebulaSprite : Surfaces.FloorGlass);
+            var nebula = Ui.Panel("Nebula", surface.transform, Color.white, Surfaces.FloorGlass);
             nebula.type = Image.Type.Simple;
             nebula.raycastTarget = false;
             Ui.Stretch(nebula.rectTransform);
