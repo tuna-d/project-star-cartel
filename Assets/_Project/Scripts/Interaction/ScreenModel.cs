@@ -225,6 +225,13 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool CanRaiseShields { get; }
 
+        /// <summary>
+        /// The hand cards whose special use is available right now: a Raise Shields while the viewer may answer an action
+        /// (<see cref="CanRaiseShields"/>), a Double Tax while a Tax Levy with it is playable this turn or a levy's
+        /// confirm step can take it. Derived from the legal moves; the screen glows and hops these.
+        /// </summary>
+        public IReadOnlyCollection<int> UsableSpecialCards { get; }
+
         /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
 
@@ -381,8 +388,10 @@ namespace StarCartel.Interaction
             PlayerId? discardPileTopOwner = null,
             float? turnTimeLimit = null,
             WinningHint winningHint = null,
-            CardChoiceSide choiceSide = CardChoiceSide.Neither)
+            CardChoiceSide choiceSide = CardChoiceSide.Neither,
+            IReadOnlyCollection<int> usableSpecialCards = null)
         {
+            UsableSpecialCards = usableSpecialCards ?? new int[0];
             ChoiceSide = choiceSide;
             WinningHint = winningHint ?? WinningHint.None;
             DiscardPileTopOwner = discardPileTopOwner;
