@@ -322,6 +322,47 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLedger_IsAHoloInvoice_ASheetWithScanlinesAndBrackets_APayableToHeader_AndAStampOnlyOnALineWithNothingToPay()
+        {
+            yield return OpenScenario(Scenarios.ActionsToPlay);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9101, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var money = new Card(9102, deck.First(d => d.Id == "money.3"));
+            var payer1 = new PlayerId((viewer.Index + 1) % 3);
+            var payer2 = new PlayerId((viewer.Index + 2) % 3);
+            var scene = PaymentBreakdown.Of(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new PaymentRequired(payer1, viewer, CoreInfo.GalacticGalaAmount),
+                new PaymentMade(payer1, viewer, new[] { money }),
+                new PaymentMade(payer2, viewer, new Card[0]),
+            }).Single();
+
+            var view = renderer.LedgerFor(scene);
+            yield return null;
+
+            Assert.IsNotNull(view.Root.Find("Holo sheet"), "The ledger lies on a hologram sheet.");
+            Assert.IsNotNull(view.Root.Find("Scanlines"), "The sheet has scanlines.");
+            Assert.AreEqual(4, view.Root.Cast<Transform>().Count(t => t.name == "Bracket"), "A bracket in each corner.");
+            Assert.AreEqual("PAYABLE TO", Text(view.Root, "Payable to").text);
+            Assert.AreEqual(renderer.Ledger.Ledger.Creditor, scene.Creditor);
+            Assert.AreEqual(2, view.Root.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Leader"), "A dotted leader per line.");
+            Assert.IsEmpty(StampsShown(view), "No line has a stamp before its payer has handed anything over.");
+
+            view.Fill(0);
+            view.Fill(1);
+            var stamped = StampsShown(view);
+            Assert.AreEqual(1, stamped.Count, "Only the line with nothing to pay is stamped.");
+            Assert.AreEqual("NOTHING TO PAY", stamped[0].text.ToUpperInvariant());
+            renderer.CloseLedger();
+        }
+
+        private static List<TMP_Text> StampsShown(LedgerView view) => view.Root.GetComponentsInChildren<TMP_Text>()
+            .Where(t => t.name == "Stamp" && t.gameObject.activeInHierarchy && t.text.Length > 0).ToList();
+
+        [UnityTest]
         public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOneLedger_ThatStaysOpenBetweenThem_AndClosesAfterTheLastPayer()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true,
