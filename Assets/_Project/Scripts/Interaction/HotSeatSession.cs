@@ -1220,7 +1220,8 @@ namespace StarCartel.Interaction
                 hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint,
-                choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view));
+                choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view),
+                usableSpecialCards: UsableSpecialCards(view, canRaiseShields));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1296,6 +1297,24 @@ namespace StarCartel.Interaction
             if (outcome.Ending == GameEnding.ThreeCompleteSystems) return $"with {count}";
             // Every winner of a Tie holds as many Complete Systems and as much in the Vault.
             return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
+        }
+
+        /// <summary>
+        /// The hand cards whose special use is available now, from the legal moves: Raise Shields while the viewer may
+        /// answer an action; Double Tax while a Tax Levy with it is playable this turn, or, at a levy's confirm step,
+        /// while it can still be added to or taken off that levy.
+        /// </summary>
+        private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
+        {
+            if (_moves == null) return NoCards;
+            var usable = new List<int>();
+            if (canRaiseShields)
+                usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId));
+            var doubleTaxes = DoubleTaxesToChoose;
+            if (doubleTaxes != null) usable.AddRange(doubleTaxes.Select(c => c.InstanceId));
+            else if (_moves.Commands.OfType<PlayTaxLevy>().Any(l => l.DoubleTaxCardIds.Count > 0))
+                usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).Select(c => c.InstanceId));
+            return usable;
         }
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
