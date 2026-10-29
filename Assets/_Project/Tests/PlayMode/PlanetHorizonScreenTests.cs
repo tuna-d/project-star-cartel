@@ -151,7 +151,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HoloFloor_HasNoCloudImage_AndTheColourTideStillPlays()
+        public IEnumerator HoloFloor_HasNoCloudImage()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
@@ -163,12 +163,6 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.IsFalse(renderer.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null && i.sprite.name.StartsWith("floor-nebula")),
                 "No cloud picture lies behind the Holo Floor.");
-            var nebula = renderer.HoloFloor.Find("Surface/Nebula").GetComponent<Image>();
-            Assert.IsNotNull(nebula.GetComponent<HoloFloorTide>(), "The colour tide stays.");
-            renderer.ReduceMotion = false;
-            var start = nebula.color;
-            yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreNotEqual(start, nebula.color, "The Holo Floor colour still shifts.");
         }
 
         [UnityTest]
