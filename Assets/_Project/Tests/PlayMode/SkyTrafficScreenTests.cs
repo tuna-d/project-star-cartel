@@ -33,6 +33,54 @@ namespace StarCartel.Tests
             direction: -1, SkyLane.Upper, height: 0.5f, speed: 0.12f);
 
         [UnityTest]
+        public IEnumerator EveryNozzle_HasAWhiteCoreInsideAFactionHalo_BehindTheMirroredHull()
+        {
+            yield return OpenGame();
+            Object.FindFirstObjectByType<ScreenRenderer>().ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(1);
+            traffic.enabled = false;
+            var counts = new[] { 1, 2, 1, 1, 1, 1, 1, 1, 2, 3 };
+            foreach (ShipKind kind in System.Enum.GetValues(typeof(ShipKind)))
+            {
+                traffic.Clear();
+                traffic.Show(new SkyPass(1, new[] { new PlannedShip(kind, 0f, 0f) },
+                    -1, SkyLane.Upper, 0.5f, 0.12f), 4f);
+                var body = traffic.Bodies.Single();
+                var halos = body.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Engine halo ")).ToArray();
+                var cores = body.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Engine core ")).ToArray();
+                Assert.AreEqual(counts[(int)kind], halos.Length, kind + " nozzle count, measured from its sprite.");
+                Assert.AreEqual(halos.Length, cores.Length, kind + " has one core per halo.");
+                Assert.AreEqual(-1f, body.localScale.x, "The hull and all its flames mirror together.");
+                var hull = body.Find("Ship");
+                for (var i = 0; i < halos.Length; i++)
+                {
+                    var halo = halos[i];
+                    var core = cores[i];
+                    Assert.Less(halo.transform.GetSiblingIndex(), hull.GetSiblingIndex());
+                    Assert.Less(core.transform.GetSiblingIndex(), hull.GetSiblingIndex());
+                    Assert.AreEqual(Color.white.r, core.color.r);
+                    Assert.AreEqual(Color.white.g, core.color.g);
+                    Assert.AreEqual(Color.white.b, core.color.b);
+                    Assert.Less(core.rectTransform.rect.height, halo.rectTransform.rect.height);
+                    Assert.Less(core.rectTransform.rect.width, halo.rectTransform.rect.width);
+                    Assert.AreEqual(halo.rectTransform.anchoredPosition, core.rectTransform.anchoredPosition);
+                    Assert.Less(halo.rectTransform.anchoredPosition.x, 0f, "Flames attach to the aft nozzles.");
+                    Assert.IsFalse(halo.raycastTarget);
+                    Assert.IsFalse(core.raycastTarget);
+                    if (ShipSpecs.GroupOf(kind) == ShipGroup.Cartel) Assert.Greater(halo.color.g, halo.color.r);
+                    else if (ShipSpecs.GroupOf(kind) == ShipGroup.Pirate) Assert.Greater(halo.color.r, halo.color.g);
+                    else Assert.Greater(halo.color.b, halo.color.r);
+                }
+                if (kind == ShipKind.Carrier)
+                {
+                    Assert.Greater(halos[1].rectTransform.rect.width, halos[0].rectTransform.rect.width);
+                    Assert.Greater(halos[1].color.a, halos[0].color.a, "The centre engine burns brighter.");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Ships_AreDrawnBehindEveryPartOfTheGameScreen_AtFullStrength_AndSilent([Values(false, true)] bool portrait)
         {
             yield return OpenGame();
@@ -67,7 +115,8 @@ namespace StarCartel.Tests
                 Assert.IsNotNull(ship.sprite);
                 Assert.AreEqual(1f, ship.color.a, "Full strength, not faded.");
                 Assert.AreEqual(-1f, body.localScale.x, "A ship flying left is mirrored.");
-                Assert.IsNotNull(body.Find("Engine glow").GetComponent<Image>().sprite);
+                Assert.IsNotNull(body.Find("Engine halo 0").GetComponent<Image>().sprite);
+                Assert.IsNotNull(body.Find("Engine core 0").GetComponent<Image>().sprite);
             }
 
             // In the lane: inside the canvas, the upper sky.
