@@ -24,17 +24,17 @@ It follows the style of the card illustrations in `visual-prompt-book.md` (Holo 
 ## 1. How the art is used
 
 - Every image here replaces a placeholder PNG in `Assets/_Project/Art/Placeholders/`. **Overwrite the file at the same path, with the same file name.** The file keeps its `.meta` (GUID and import settings), so the game picks the new image up with no code or scene change. `docs/art-list.md` describes where each placeholder appears.
-- Two images are new in v0.7.7 (`card-back.png` and `floor-nebula.png`). Their placeholders arrive with the v0.7.7 tickets; until then, save them in the same folder under these names and Claude wires them in.
+- One image is new in v0.7.7 (`card-back.png`). Its placeholder arrives with the v0.7.7 tickets; until then, save it in the same folder under this name and Claude wires it in.
 - Deliver each image at the **delivery size** in section 5. Where it is larger than today's placeholder, Claude updates `docs/art-list.md` to the new size when the file lands (a test checks that the list and the files agree).
 - Unity draws every frame, glow edge, text and number over these images: the card back's rounded border and cyan glow, the Vault value in the crystal, END TURN on the warp ring. **No image contains text, numbers or UI frames.**
 - The screen is dark and busy with cards. Background art must stay **darker and calmer than the cards** in front of it: if a background element is as bright as a card, it is wrong.
-- Reduce Motion stops all movement of the sky and the Holo Floor, but the images stay. So every image must look finished when it stands still.
+- Reduce Motion stops all movement of the sky, but the images stay. So every image must look finished when it stands still.
 
 ## 2. Style notes for the game screen
 
 Same Holo Arcade palette as the cards: background space `#0A0E1A`, surfaces `#121A30` / `#1A2440`, accent teal `#2FE6C4`, text white `#EEF1FB`, money gold `#F2C14E`. Sky glows stay in the **blue `#2B4C9A` to violet `#6B3FA0`** range with teal accents, like today's background.
 
-- **Background layers** (space background, Holo Floor nebula): soft, low contrast, no hard shapes, no stars baked in (the star tile adds those), edges that fade to transparent or to `#0A0E1A`.
+- **Background layers** (space background): soft, low contrast, no hard shapes, no stars baked in (the star tile adds those), edges that fade to transparent or to `#0A0E1A`.
 - **Objects** (ringed planet, moon, asteroid, satellite, crystal, warp ring): crisp silhouettes with a thin rim light, as on the card illustrations, isolated on a transparent background with no glow cut off by the edge.
 - **Tintable images** (none in this book except the emblem): white or light grey on transparent, so Unity can colour them.
 - Lighting direction for every object: light from the **upper left**, rim light on the lower right in teal.
@@ -54,8 +54,8 @@ Reject and re-roll on any "no".
 ## 4. Order and reference images
 
 1. **Anchor 1, the card back (6.1).** It is seen on every deck and is the most important image here. Attach an existing card illustration (`Cards/Illustrations/Systems/planet.orion.png`) as the style reference.
-2. **Anchor 2, the space background (8.1).** Every other sky image and the Holo Floor nebula use it as their reference, so their blues and violets match.
-3. Then the Holo Floor nebula (7.1), the planet rim (8.3), the objects (8.4 to 8.7), and the controls (9.1, 9.2).
+2. **Anchor 2, the space background (8.1).** Every other sky image uses it as its reference, so their blues and violets match.
+3. Then the planet rim (8.3), the objects (8.4 to 8.7), and the controls (9.1, 9.2).
 4. Use image reference for every later image: attach the anchor and say "same style, rendering and glow as the reference image, but a different subject". Keep the style tail at the end of each prompt unchanged.
 5. Generate 4 candidates, pick one, run the checklist. After two failed wording tweaks, change the reference instead.
 6. If the tool cannot reach the delivery size, generate at its largest size in the same aspect ratio and upscale with the tool's upscaler. Never stretch.
@@ -70,7 +70,6 @@ All files go to `Assets/_Project/Art/Placeholders/`.
 |---|---|---|---|---|---|
 | 6.1 | `card-back.png` | 750 x 1050 | opaque | about 100 x 140 (deck), larger in animations | new |
 | 6.2 | `card-back-emblem.png` | 256 x 256 | transparent, white/light grey | about 48 x 48 (empty discard pile) | replaces |
-| 7.1 | `floor-nebula.png` | 2048 x 1024 | transparent edges | about 1400 x 520, in perspective | new |
 | 8.1 | `space-background.png` | 3840 x 2160 | opaque | full screen | replaces (was 2048 x 1152) |
 | 8.2 | `stars.png` | 1024 x 1024 | transparent, seamless tile | tiled at two scales | replaces (was 512 x 512) |
 | 8.3 | `planet-rim.png` | 4096 x 1024 | transparent above the halo | full width, 40 % of the height | replaces (was 2048 x 512) |
@@ -106,12 +105,7 @@ File `card-back-emblem.png`, 256 x 256, transparent, **white or light grey only*
 
 ## 7. Prompts: Holo Floor
 
-### 7.1 Holo Floor nebula
-File `floor-nebula.png`, 2048 x 1024 (2:1), transparent edges. The colour that lies under the dark glass of the Holo Floor, where the viewer's own Planet Groups lie face up. Unity lays it in perspective, puts the dark glass over it, makes it drift a few percent and shifts its hue slowly between purple, teal and pink (the "colour tide"), so **paint it in its middle hues and keep it soft**. The cards lie on top, so it must be darker than any card and have no detail that could be mistaken for a card or a symbol.
-
-> Three large soft nebula clouds seen from above, a violet #8C7BFF cloud on the left, a teal #2FE6C4 cloud on the right and a smaller magenta-pink #E257C8 cloud at the bottom centre, gently blending into each other, very soft edges, no stars, no hard shapes, no bright points, the whole image fading smoothly to fully transparent toward every edge in an oval, medium-low brightness. Holo Arcade style: soft painterly gradients, a faint fine grain, transparent background, no text, no letters, no frame, no watermark, 2:1 landscape.
-
-The glass itself, its reflections and its edge that melts into space are drawn by Unity; do not draw them.
+No image. The Holo Floor nebula (`floor-nebula.png`) was removed from the game screen in v0.7.7.2, and so was the colour tide that shifted its hue. The glass itself, its reflections and its edge that melt into space are drawn by Unity; do not draw them.
 
 ## 8. Prompts: sky
 
@@ -238,7 +232,7 @@ File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (over
 - **The Vault Shelf, the Payment Ledger, the Comm Pods and their drawers**: drawn by Unity from shared UI shapes and the card faces.
 - **Comets and the horizon glow**: drawn by Unity from the payment spark.
 - **Ship engine glows, laser bolts and the burst of a falling ship**: drawn by Unity from the payment spark.
-- **Holo Floor nebula** (7.1, `floor-nebula.png`): removed from the game screen in v0.7.7.2, so do not draw it. The Holo Floor colour tide stays.
+- **Holo Floor nebula** (7.1, `floor-nebula.png`): removed from the game screen in v0.7.7.2, so do not draw it. The Holo Floor colour tide (the wash that shifted its hue) is removed too.
 
 ## 11. Import notes (for Claude and the repo owner)
 
@@ -255,6 +249,5 @@ File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (over
 4. Gorseli bolum 5'teki **tam dosya adiyla** PNG olarak kaydet ve `Assets/_Project/Art/Placeholders/` icindeki ayni isimli dosyanin **ustune yaz**. Kod ya da sahne degisikligi gerekmez.
 5. Saydam gorsellerin kenarini koyu ve acik bir zeminde kontrol et: hale ya da renk sacagi olmamali.
 6. Kart arkasinda cerceve cizme (Unity ciziyor), kenarlarda %6 bos birak. Vault kristalinin ve warp halkasinin ortasi sakin kalsin: uzerine sayi ve yazi geliyor.
-7. Holo Floor nebulasi (7.1) kartlardan daha koyu ve yumusak olmali; rengini Unity yavasca degistirecek.
-8. Uzay gemileri (8.8-8.17, 10 gemi): yandan gorunum, burun saga, alev/isik/lazer cizme (Unity ciziyor). Once Fighter'i (8.8) uret ve hepsinde referans olarak ekle; korsanlarda (Drone, Gunship) Raider'i (8.9) da ekle. Bu on dosya yeni; placeholder'lari yok, ayni klasore bu isimlerle kaydet.
-9. Hangi aracla, hangi tarihte uretildigini `docs/art/ai-art-sources.md` dosyasina not et (kredi ekrani icin).
+7. Uzay gemileri (8.8-8.17, 10 gemi): yandan gorunum, burun saga, alev/isik/lazer cizme (Unity ciziyor). Once Fighter'i (8.8) uret ve hepsinde referans olarak ekle; korsanlarda (Drone, Gunship) Raider'i (8.9) da ekle. Bu on dosya yeni; placeholder'lari yok, ayni klasore bu isimlerle kaydet.
+8. Hangi aracla, hangi tarihte uretildigini `docs/art/ai-art-sources.md` dosyasina not et (kredi ekrani icin).

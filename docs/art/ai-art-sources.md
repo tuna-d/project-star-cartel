@@ -4,7 +4,6 @@
 | --- | --- | --- |
 | `card-back.png` | Blender 4.5; OpenAI ImageGen (aurora background) | 2026-10-27 |
 | `card-back-emblem.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
-| `floor-nebula.png` | OpenAI ImageGen; Blender 4.5 (render and edge fade) | 2026-10-27 |
 | `space-background.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `stars.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `planet-rim.png` | OpenAI ImageGen; Blender 4.5 (render and halo fade) | 2026-10-27 |

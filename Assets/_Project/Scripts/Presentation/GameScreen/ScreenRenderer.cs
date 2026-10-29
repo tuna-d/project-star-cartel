@@ -165,8 +165,6 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite cardBackSprite;
         [SerializeField] private Sprite vaultBubbleSprite;
-        [Tooltip("The colour under the Holo Floor's glass (Art/Placeholders/floor-nebula.png).")]
-        [SerializeField] private Sprite floorNebulaSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -1135,6 +1133,8 @@ namespace StarCartel.Presentation
             var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
             var cards = new RectTransform[hand.Count];
             var positions = new Vector2[hand.Count];
+            // Usable special cards, in hand order: they glow, and hop in turn.
+            var usableInHand = hand.Where(c => screen.UsableSpecialCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToList();
             _handCards.Clear();
             for (var i = 0; i < hand.Count; i++)
             {
@@ -1170,7 +1170,13 @@ namespace StarCartel.Presentation
                 {
                     cards[i].localRotation = Quaternion.Euler(0f, 0f, angle);
                     positions[i] = cards[i].anchoredPosition;
-                    if (!screen.IsSpectatorView) card.gameObject.AddComponent<CardJuice>().Init(() => HandSways, i * 0.37f);
+                    if (!screen.IsSpectatorView)
+                    {
+                        var juice = card.gameObject.AddComponent<CardJuice>();
+                        juice.Init(() => HandSways, i * 0.37f);
+                        var slot = usableInHand.IndexOf(id);
+                        if (slot >= 0) juice.HopInTurn(slot, usableInHand.Count);
+                    }
                 }
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
                 {
@@ -1223,14 +1229,36 @@ namespace StarCartel.Presentation
                 var glow = card.transform.Find(WinningGlowName);
                 if (winning && glow == null) MarkWinningCard(card);
                 else if (!winning && glow != null) Destroy(glow.gameObject);
+                var usable = usableInHand.Contains(id);
+                var usableGlow = card.transform.Find(UsableGlowName);
+                if (usable && usableGlow == null) MarkUsableCard(card);
+                else if (!usable && usableGlow != null) Destroy(usableGlow.gameObject);
                 if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
-                else if (!opponentTurn && !screen.InputLocked && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
+                else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
         }
 
         private const string WinningGlowName = "Winning glow";
+
+        /// <summary>The name of the glow on a usable special card in hand (Raise Shields, Double Tax).</summary>
+        public const string UsableGlowName = "Usable glow";
+
+        /// <summary>
+        /// A usable special card in hand: a warm glow around it, pulsing unless Reduce Motion is on. Its hop is the card
+        /// juice's (<see cref="CardJuice.HopInTurn"/>), which Reduce Motion also drops.
+        /// </summary>
+        private void MarkUsableCard(CardView card)
+        {
+            var glow = Ui.Panel(UsableGlowName, card.transform, CardPalette.WithAlpha(Tokens.Colors.Warning, UsableGlowAlpha), roundedSprite);
+            Ui.Stretch(glow.rectTransform, -UsableGlowReach, -UsableGlowReach, -UsableGlowReach, -UsableGlowReach);
+            glow.rectTransform.SetAsFirstSibling();
+            glow.gameObject.AddComponent<HintPulse>().Configure(UsableGlowLowAlpha);
+        }
+
+        /// <summary>The usable-card glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
+        private const float UsableGlowAlpha = 0.45f, UsableGlowLowAlpha = 0.35f, UsableGlowReach = 8f;
 
         /// <summary>The glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
         private const float WinGlowAlpha = 0.45f, WinGlowLowAlpha = 0.35f, WinGlowReach = 8f;

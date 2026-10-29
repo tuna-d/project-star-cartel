@@ -129,10 +129,10 @@ TextureImporter:
       name: satellite_0
       rect:
         serializedVersion: 2
-        x: 7
-        y: 32
-        width: 114
-        height: 84
+        x: 3
+        y: 74
+        width: 250
+        height: 114
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

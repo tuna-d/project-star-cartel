@@ -454,22 +454,16 @@ namespace StarCartel.Tests
                 "Money is an amount with the Cut Gem.");
         }
 
-        private RectTransform Nebula => (RectTransform)_renderer.HoloFloor.Find("Surface/Nebula");
-
         [UnityTest]
-        public IEnumerator TheFloor_ShowsTheNebulaUnderDarkGlass_WithNoEdgeLine([Values(false, true)] bool portrait)
+        public IEnumerator TheFloor_HasNoWashOrOvalBehindItsCards([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
 
             var surface = _renderer.HoloFloor.Find("Surface");
-            var nebula = surface.Find("Nebula").GetComponent<Image>();
-            var glass = surface.Find("Glass").GetComponent<Image>();
-            Assert.IsNotNull(nebula.sprite, "The nebula image lies on the floor.");
-            Assert.Less(nebula.transform.GetSiblingIndex(), glass.transform.GetSiblingIndex(), "The glass lies over the nebula.");
-            Assert.GreaterOrEqual(glass.color.a, 0.4f, "The glass is dark enough to hold the nebula back.");
-            Assert.Less(Mathf.Max(glass.color.r, glass.color.g, glass.color.b), 0.15f, "The glass is dark.");
-            foreach (var layer in surface.GetComponentsInChildren<Graphic>())
-                Assert.IsNull(layer.GetComponent<Shadow>(), $"{layer.name} has no outline or shadow that would draw an edge line.");
+            Assert.IsNull(surface.Find("Nebula"), "No nebula layer lies behind the cards.");
+            Assert.IsNull(surface.Find("Glass"), "No glass layer lies behind the cards.");
+            Assert.AreEqual(0, surface.childCount, "Nothing is drawn on the floor surface itself.");
+            Assert.AreEqual(0f, surface.GetComponent<Image>().color.a, "The surface itself is clear.");
         }
 
         [UnityTest]
@@ -487,89 +481,6 @@ namespace StarCartel.Tests
                 Assert.LessOrEqual(Bounds((RectTransform)reflection.transform).yMax, cards.Min(c => c.yMin) + 1f, $"{column.name}'s reflection lies below its cards.");
                 Assert.GreaterOrEqual(Bounds((RectTransform)reflection.transform).yMin, floor.yMin - 1f, $"{column.name}'s reflection stays on the floor.");
             }
-        }
-
-        [UnityTest]
-        public IEnumerator TheNebula_DriftsAndShiftsHue_AndReduceMotionStopsBoth()
-        {
-            GameLaunch.Settings.ReduceMotion = false;
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
-            var start = (Nebula.anchoredPosition, Nebula.GetComponent<Image>().color);
-            yield return new WaitForSecondsRealtime(3f);
-            Assert.AreNotEqual(start.anchoredPosition, Nebula.anchoredPosition, "The nebula drifts.");
-            Assert.AreNotEqual(start.Item2, Nebula.GetComponent<Image>().color, "The nebula shifts hue.");
-
-            GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.ApplyMotionSettings();
-            yield return null;
-            yield return null;
-            var still = (Nebula.anchoredPosition, Nebula.GetComponent<Image>().color);
-            yield return new WaitForSecondsRealtime(2f);
-            Assert.AreEqual(still.anchoredPosition, Nebula.anchoredPosition, "Reduce Motion stops the drift.");
-            Assert.AreEqual(still.Item2, Nebula.GetComponent<Image>().color, "Reduce Motion stops the hue shift.");
-            Assert.IsNotNull(Nebula.GetComponent<Image>().sprite, "The image stays.");
-        }
-
-        [UnityTest]
-        public IEnumerator TheColourTide_RunsThroughPurpleTealAndPink_WhileStayingDarkerThanEveryCard()
-        {
-            GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.ApplyMotionSettings();
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
-            var image = Nebula.GetComponent<Image>();
-
-            // The tide's clock is read each frame, so setting it shows the colour of that second.
-            float HueAt(float seconds)
-            {
-                _renderer.FloorTide = seconds;
-                Nebula.GetComponent<HoloFloorTide>().SendMessage("Update");
-                Color.RGBToHSV(image.color, out var h, out var sat, out var value);
-                Assert.GreaterOrEqual(sat, 0.4f, $"The tint is a real colour at {seconds} s.");
-                Assert.LessOrEqual(value, 0.91f, $"The tint stays dim enough to sit darker than a card at {seconds} s.");
-                return h;
-            }
-            float Gap(float a, float b) { var d = Mathf.Abs(a - b); return Mathf.Min(d, 1f - d); }
-            var purple = HueAt(0f);
-            var teal = HueAt(HoloFloorTide.HueSeconds / 3f);
-            var pink = HueAt(2f * HoloFloorTide.HueSeconds / 3f);
-            Assert.Greater(Gap(purple, teal), 0.15f, "Purple and teal are far apart in hue.");
-            Assert.Greater(Gap(teal, pink), 0.15f, "Teal and pink are far apart in hue.");
-            Assert.Greater(Gap(pink, purple), 0.05f, "Pink and purple differ.");
-            Assert.Less(Gap(teal, 0.5f), 0.1f, "The middle colour is teal.");
-            Assert.AreEqual(purple, HueAt(HoloFloorTide.HueSeconds), 0.01f, "The tide comes round to purple after one cycle.");
-        }
-
-        [UnityTest]
-        public IEnumerator TheNebula_NeverShowsItsOwnEdges_InsideTheFloorSurface_WhileItDrifts()
-        {
-            GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.ApplyMotionSettings();
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
-            var surface = Bounds((RectTransform)_renderer.HoloFloor.Find("Surface"));
-            for (var t = 0f; t < HoloFloorTide.DriftSeconds; t += HoloFloorTide.DriftSeconds / 16f)
-            {
-                _renderer.FloorTide = t;
-                Nebula.GetComponent<HoloFloorTide>().SendMessage("Update");
-                var nebula = Bounds(Nebula);
-                Assert.LessOrEqual(nebula.xMin, surface.xMin, $"The nebula covers the surface's left edge at {t} s.");
-                Assert.GreaterOrEqual(nebula.xMax, surface.xMax, $"The nebula covers the surface's right edge at {t} s.");
-                Assert.LessOrEqual(nebula.yMin, surface.yMin, $"The nebula covers the surface's bottom edge at {t} s.");
-                Assert.GreaterOrEqual(nebula.yMax, surface.yMax, $"The nebula covers the surface's top edge at {t} s.");
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator TheTide_RunsOnUnscaledTime()
-        {
-            GameLaunch.Settings.ReduceMotion = false;
-            GameLaunch.ApplyMotionSettings();
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
-            var before = _renderer.FloorTide;
-            var scale = Time.timeScale;
-            Time.timeScale = 0f;
-            yield return new WaitForSecondsRealtime(0.5f);
-            Time.timeScale = scale;
-            Assert.Greater(_renderer.FloorTide, before + 0.3f, "The tide keeps running when game time is stopped.");
         }
 
         [UnityTest]

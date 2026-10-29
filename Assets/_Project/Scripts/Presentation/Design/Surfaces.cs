@@ -22,13 +22,17 @@ namespace StarCartel.Presentation
         private static Texture2D _stars;
         private static Sprite _cardBack;
         private static Sprite _glass;
-        private static Sprite _floorGlass;
         private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
         private static Sprite _disc;
         private static Sprite _ring;
         private static Sprite _thickRing;
         private static Sprite _star;
+        private static Sprite _holoSheet;
+        private static Sprite _holoRim;
+        private static Sprite _scanlines;
+        private static Sprite _dots;
+        private static Sprite _stampFrame;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -54,16 +58,80 @@ namespace StarCartel.Presentation
         /// <summary>A white five-pointed star on a transparent ground, tinted by its colour: the mark of a Complete System.</summary>
         public static Sprite Star => _star != null ? _star : _star = BuildShape(128, StarCover);
 
-        /// <summary>White that is opaque in the middle and melts to nothing toward every edge in an oval: the Holo Floor's dark glass, with no edge to see.</summary>
-        public static Sprite FloorGlass => _floorGlass != null ? _floorGlass : _floorGlass = BuildShape(256, (x, y, edge) =>
-            1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 1f, Mathf.Sqrt(x * x + y * y))));
-
         /// <summary>White that is strongest at the top and fades to nothing toward the bottom and the sides: a column's reflection in the glass.</summary>
         public static Sprite Reflection => _reflection != null ? _reflection : _reflection = BuildShape(64, (x, y, edge) =>
             Mathf.Pow(Mathf.Clamp01((y + 1f) / 2f), 1.6f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, Mathf.Abs(x)))));
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
         public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
+
+        /// <summary>Pixels on each side of <see cref="HoloSheet"/> that stay as drawn when it is stretched: its cut corner and rim.</summary>
+        public const float HoloSheetBorder = 24f;
+
+        /// <summary>
+        /// A sliced, white hologram sheet: a rectangle with its corners cut at 45 degrees. Tinted by its colour; the ledger
+        /// lies on it with <see cref="HoloRim"/> over it (see <c>docs/art/v0772-polish</c>).
+        /// </summary>
+        public static Sprite HoloSheet => _holoSheet != null ? _holoSheet : _holoSheet = BuildHoloSheet(false);
+
+        /// <summary>The thin rim of <see cref="HoloSheet"/> alone, with the same cut corners.</summary>
+        public static Sprite HoloRim => _holoRim != null ? _holoRim : _holoRim = BuildHoloSheet(true);
+
+        /// <summary>A 4 pixel tile with one bright line: tiled over a sheet it makes scanlines.</summary>
+        public static Sprite Scanlines => _scanlines != null ? _scanlines : _scanlines = BuildTile(1, 4, (x, y) => y == 0);
+
+        /// <summary>An 8 by 4 pixel tile of one round dot: tiled along a line it makes a dotted leader.</summary>
+        public static Sprite Dots => _dots != null ? _dots : _dots = BuildTile(8, 4, (x, y) => (x == 2 || x == 3) && (y == 1 || y == 2));
+
+        /// <summary>A sliced thin square frame, for a rubber stamp.</summary>
+        public static Sprite StampFrame => _stampFrame != null ? _stampFrame : _stampFrame = BuildStampFrame();
+
+        private static Sprite BuildHoloSheet(bool rimOnly)
+        {
+            const int s = 64;
+            const float cut = 20f;
+            var pixels = FillSquare(s, (x, y) =>
+            {
+                // Distance to the nearest cut corner's diagonal: the corner is cut where px + py < cut.
+                var px = Mathf.Min(x + 0.5f, s - x - 0.5f);
+                var py = Mathf.Min(y + 0.5f, s - y - 0.5f);
+                var d = Mathf.Min(Mathf.Min(px, py), (px + py - cut) / Mathf.Sqrt(2f));
+                var inside = Mathf.Clamp01(d + 0.5f);
+                if (inside <= 0f) return 0f;
+                var rim = Mathf.Clamp01(1.5f - Mathf.Abs(d - 1.5f));
+                return rimOnly ? rim : inside;
+            });
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, HoloSheetBorder);
+        }
+
+        /// <summary>White pixels of a square texture, each with the alpha (0 to 1) that <paramref name="alphaAt"/> gives for its x and y.</summary>
+        private static Color32[] FillSquare(int size, System.Func<int, int, float> alphaAt)
+        {
+            var pixels = new Color32[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var alpha = alphaAt(x, y);
+                if (alpha > 0f) pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alpha) * 255f));
+            }
+            return pixels;
+        }
+
+        private static Sprite BuildTile(int width, int height, System.Func<int, int, bool> lit)
+        {
+            var pixels = new Color32[width * height];
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                pixels[y * width + x] = new Color32(255, 255, 255, (byte)(lit(x, y) ? 255 : 0));
+            return WholeSprite(NewTexture(width, height, TextureWrapMode.Repeat, pixels));
+        }
+
+        private static Sprite BuildStampFrame()
+        {
+            const int s = 32;
+            var pixels = FillSquare(s, (x, y) => Mathf.Clamp01(1.5f - Mathf.Abs(RoundedBox(x, y, s, s, 3f) + 1.5f)));
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, 6f);
+        }
 
         private static Texture2D NewTexture(int width, int height, TextureWrapMode wrap, Color32[] pixels)
         {

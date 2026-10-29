@@ -31,7 +31,6 @@ over the nebula and the reflection of each column are drawn in code too.
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `floor-nebula.png` | The colour under the Holo Floor's dark glass: three large soft clouds, violet on the left, teal on the right and a smaller pink one at the bottom centre, blending into each other, medium-low brightness, no stars, no hard shapes, fading to fully transparent toward every edge in an oval so the floor has no visible border. Paint it in its middle hues: the game drifts it a few percent over about 40 seconds and shifts its hue between purple, teal and pink over about 24 seconds (Reduce Motion stops both). It must stay darker than any card. Final art is described in `docs/art/game-screen-art-book.md` (7.1). | 2048x1024 | PNG, transparent edges | Under the glass of the Holo Floor in the middle of the screen, both layouts (stretched to the floor, about 1400 x 520 in landscape) | Overwrite `Art/Placeholders/floor-nebula.png` |
 
 ## Comm Pods (spec #287, ticket #292)
 

@@ -81,17 +81,34 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(rim.height, 512);
         }
 
-        [Test]
-        public void FloorNebula_Is2048x1024_WithTransparentEdges_AndSoftColourInTheMiddle()
+        [TestCase("space-background")]
+        [TestCase("planet-rim")]
+        [TestCase("ringed-planet")]
+        [TestCase("ambient-moon")]
+        [TestCase("satellite")]
+        [TestCase("asteroid")]
+        public void BackgroundSprites_ShowEveryVisiblePixelOfTheirPicture(string name)
         {
+            var path = $"Assets/_Project/Art/Placeholders/{name}.png";
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             var texture = new Texture2D(2, 2);
-            Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(PlaceholderArt.FloorNebula)));
-            Assert.AreEqual(2048, texture.width);
-            Assert.AreEqual(1024, texture.height);
-            foreach (var (u, v) in new[] { (0.5f, 0f), (0.5f, 1f), (0f, 0.5f), (1f, 0.5f), (0f, 0f), (1f, 1f), (1f, 0f), (0f, 1f) })
-                Assert.Less(texture.GetPixelBilinear(u, v).a, 0.02f, $"The nebula has faded out at ({u}, {v}).");
-            Assert.Greater(texture.GetPixelBilinear(0.25f, 0.5f).a, 0.3f, "The violet cloud lies on the left.");
-            Assert.Greater(texture.GetPixelBilinear(0.75f, 0.5f).a, 0.3f, "The teal cloud lies on the right.");
+            Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(path)));
+            var pixels = texture.GetPixels32();
+            int left = texture.width, right = -1, bottom = texture.height, top = -1;
+            for (var y = 0; y < texture.height; y++)
+                for (var x = 0; x < texture.width; x++)
+                {
+                    if (pixels[y * texture.width + x].a <= 8) continue;
+                    left = Mathf.Min(left, x); right = Mathf.Max(right, x);
+                    bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y);
+                }
+            // The importer may shrink a large picture (the sprite then reports its rect in the shrunk size), so compare in source pixels.
+            var scale = (float)texture.width / sprite.texture.width;
+            var rect = new Rect(sprite.rect.x * scale, sprite.rect.y * scale, sprite.rect.width * scale, sprite.rect.height * scale);
+            Assert.LessOrEqual(rect.xMin, left, $"{name}: the sprite cuts off the left of the picture.");
+            Assert.GreaterOrEqual(rect.xMax, right + 1, $"{name}: the sprite cuts off the right of the picture.");
+            Assert.LessOrEqual(rect.yMin, bottom, $"{name}: the sprite cuts off the bottom of the picture.");
+            Assert.GreaterOrEqual(rect.yMax, top + 1, $"{name}: the sprite cuts off the top of the picture.");
             Object.DestroyImmediate(texture);
         }
     }

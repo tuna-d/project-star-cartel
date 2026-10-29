@@ -14,12 +14,16 @@ namespace StarCartel.Presentation
         private ScreenRenderer _renderer;
         private DeviceLayout _layout;
         private float _elapsed;
+        private float _planetShape = 1f, _moonShape = 1f, _satelliteShape = 1f;
         private bool _portrait;
 
         public void Build(Sprite planet, Sprite moon, Sprite asteroid, Sprite satellite, Sprite glow)
         {
             _renderer = GetComponentInParent<ScreenRenderer>();
             _layout = _renderer != null ? _renderer.GetComponent<DeviceLayout>() : null;
+            _planetShape = Shape(planet);
+            _moonShape = Shape(moon);
+            _satelliteShape = Shape(satellite);
             _planet = Picture("Ringed planet", planet, new Color(0.62f, 0.45f, 0.95f, 0.7f));
             _moon = Picture("Ambient moon", moon, new Color(0.7f, 0.8f, 1f, 0.8f));
             for (var i = 0; i < _asteroids.Length; i++)
@@ -46,6 +50,9 @@ namespace StarCartel.Presentation
             Fit();
         }
 
+        /// <summary>Height over width of a picture, so every ambient object is drawn at its own shape and never squeezed into a box.</summary>
+        private static float Shape(Sprite sprite) => sprite != null ? sprite.rect.height / sprite.rect.width : 1f;
+
         private RectTransform Picture(string name, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, transform, colour, sprite);
@@ -69,12 +76,12 @@ namespace StarCartel.Presentation
             var rect = ((RectTransform)transform).rect;
             _portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
             var scale = _portrait ? 0.6f : 1f;
-            Place(_planet, 0.88f, 0.66f, 210f * scale, 210f * scale);
-            Place(_moon, 0.21f, 0.62f, 32f * scale, 32f * scale);
+            Place(_planet, 0.88f, 0.66f, 210f * scale, 210f * scale * _planetShape);
+            Place(_moon, 0.21f, 0.62f, 32f * scale, 32f * scale * _moonShape);
             for (var i = 0; i < _asteroids.Length; i++)
                 Place(_asteroids[i], i == 1 ? 0.81f : 0.14f + i * 0.05f, 0.47f - i * 0.035f,
                     (18f + i * 4f) * scale, (16f + i * 4f) * scale);
-            Place(_satellite, 0f, 0f, 62f * scale, 38f * scale);
+            Place(_satellite, 0f, 0f, 62f * scale, 62f * scale * _satelliteShape);
             Place(_horizon, 0.5f, _portrait ? 0.24f : 0.33f, rect.width * 1.2f, rect.height * 0.14f);
             DrawMotion();
         }

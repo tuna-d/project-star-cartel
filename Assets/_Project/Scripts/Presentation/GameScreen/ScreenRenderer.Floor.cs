@@ -11,7 +11,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The viewer's Holo Floor in the middle of the screen: a nebula under dark glass that melts into space (its surface is
+    /// The viewer's Holo Floor in the middle of the screen: clear space with no wash behind the cards (its surface is
     /// the Drop Zone that starts a new Planet Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label, and the popover
     /// of the column that is open. Draws what <see cref="ScreenModel.Floor"/> and <see cref="ScreenModel.FloorRows"/> state.
     /// </summary>
@@ -37,15 +37,8 @@ namespace StarCartel.Presentation
         private const float FloorColumnGapShare = 1f / 3f;
         private const float FloorMinColumnGap = Tokens.Space.S;
 
-        /// <summary>The dark glass over the nebula: dark enough that the floor stays darker than every card.</summary>
-        private static readonly Color FloorGlassColour = new Color(0.02f, 0.03f, 0.07f);
-        private const float FloorGlassOpacity = 0.5f;
-
         /// <summary>A column's reflection: its height (every row keeps this room below its columns) and its opacity.</summary>
         private const float FloorReflectionRoom = 26f, FloorReflectionOpacity = 0.16f;
-
-        /// <summary>The Holo Floor's tide clock in seconds (see <see cref="HoloFloorTide"/>); it stands still under Reduce Motion.</summary>
-        internal float FloorTide;
 
         private const float FloorLabelSpacing = 6f;
         private const float FloorTaxPillPadding = 8f;
@@ -127,20 +120,11 @@ namespace StarCartel.Presentation
             var floor = Ui.Rect("Holo Floor", tableArea);
             Ui.Stretch(floor);
             _floor = floor;
-            // The surface lies under the columns: lighting it as a Drop Zone never covers them. It holds the nebula and the
-            // dark glass over it; both melt into space at their edges, so no border shows.
+            // The surface lies under the columns: lighting it as a Drop Zone never covers them. It is clear and carries no
+            // picture of its own: nothing paints a wash behind the cards.
             var surface = Ui.Panel("Surface", floor, Color.clear, roundedSprite);
             Ui.Stretch(surface.rectTransform);
             _floorSurface = surface.rectTransform;
-            var nebula = Ui.Panel("Nebula", surface.transform, Color.white, floorNebulaSprite != null ? floorNebulaSprite : Surfaces.FloorGlass);
-            nebula.type = Image.Type.Simple;
-            nebula.raycastTarget = false;
-            Ui.Stretch(nebula.rectTransform);
-            nebula.gameObject.AddComponent<HoloFloorTide>().Configure(nebula, this);
-            var glass = Ui.Panel("Glass", surface.transform, CardPalette.WithAlpha(FloorGlassColour, FloorGlassOpacity), Surfaces.FloorGlass);
-            glass.type = Image.Type.Simple;
-            glass.raycastTarget = false;
-            Ui.Stretch(glass.rectTransform);
 
             var layout = GetComponent<DeviceLayout>().Layout;
             var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
