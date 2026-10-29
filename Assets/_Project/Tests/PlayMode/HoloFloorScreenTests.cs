@@ -525,6 +525,7 @@ namespace StarCartel.Tests
                 Nebula.GetComponent<HoloFloorTide>().SendMessage("Update");
                 Color.RGBToHSV(image.color, out var h, out var sat, out var value);
                 Assert.GreaterOrEqual(sat, 0.4f, $"The tint is a real colour at {seconds} s.");
+                Assert.LessOrEqual(image.color.a, 0.25f, $"The tide is only gently felt at {seconds} s: the layer is faint.");
                 Assert.LessOrEqual(value, 0.91f, $"The tint stays dim enough to sit darker than a card at {seconds} s.");
                 return h;
             }

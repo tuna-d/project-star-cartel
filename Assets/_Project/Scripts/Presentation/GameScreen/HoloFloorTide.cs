@@ -27,7 +27,7 @@ namespace StarCartel.Presentation
 
         private const float Saturation = 0.7f;
         private const float Value = 0.9f;
-        private const float TintOpacity = 0.9f;
+        private const float TintOpacity = 0.2f;
 
         private Image _nebula;
         private RectTransform _rect;
