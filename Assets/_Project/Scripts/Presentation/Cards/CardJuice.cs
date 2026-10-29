@@ -24,6 +24,16 @@ namespace StarCartel.Presentation
         public const float HoverDuration = 0.28f;
         public const float HoverReleaseDuration = 0.18f;
 
+        /// <summary>A usable special card hops once every this many seconds; several usable cards take turns within it.</summary>
+        public const float HopPeriod = 5f;
+
+        /// <summary>Seconds one hop lasts, and how high, in canvas units, it reaches.</summary>
+        public const float HopDuration = 0.5f;
+        public const float HopHeight = 26f;
+
+        /// <summary>The clock the hop rhythm follows; tests replace it to step through the rhythm.</summary>
+        public static System.Func<float> Clock = () => Time.unscaledTime;
+
         private System.Func<bool> _handSways = () => true;
         private float _phase;
         private Quaternion _fanRotation;
@@ -40,6 +50,33 @@ namespace StarCartel.Presentation
 
         /// <summary>The tip the card has now from swaying, in degrees.</summary>
         public float Sway { get; private set; }
+
+        /// <summary>How far, in canvas units, the card is off its place from hopping now; 0 unless it is a usable special card mid-hop.</summary>
+        public float Hop { get; private set; }
+
+        private int _hopSlot = -1;
+        private int _hopCount;
+
+        /// <summary>
+        /// Makes this card a usable special card that hops: it is number <paramref name="slot"/> of <paramref name="count"/>
+        /// usable cards in the hand, which take turns <see cref="HopPeriod"/> / count seconds apart. Not called, it never hops.
+        /// </summary>
+        public void HopInTurn(int slot, int count)
+        {
+            _hopSlot = slot;
+            _hopCount = count;
+        }
+
+        /// <summary>
+        /// The height of the hop of usable card <paramref name="slot"/> of <paramref name="count"/> at <paramref name="seconds"/>:
+        /// an arc lasting <see cref="HopDuration"/> that starts every <see cref="HopPeriod"/> seconds, the cards' starts
+        /// spread evenly across the period (2.5 s apart for two).
+        /// </summary>
+        public static float HopAt(float seconds, int slot, int count)
+        {
+            var into = Mathf.Repeat(seconds - slot * HopPeriod / Mathf.Max(1, count), HopPeriod);
+            return into < HopDuration ? HopHeight * Mathf.Sin(Mathf.PI * into / HopDuration) : 0f;
+        }
 
         /// <param name="handSways">Whether the hand sways right now.</param>
         /// <param name="phase">Offsets this card's sway from its neighbours', in turns.</param>
@@ -106,13 +143,17 @@ namespace StarCartel.Presentation
             _hovering = false;
             _pointerInside = false;
             _hover = 0f;
+            Hop = 0f;
             Apply(0f, 0f);
         }
 
         private void LateUpdate()
         {
             if (_dragging) return;
-            Sway = _handSways() ? SwayAt(Time.unscaledTime, _phase) : 0f;
+            var motion = _handSways();
+            Sway = motion ? SwayAt(Time.unscaledTime, _phase) : 0f;
+            // A usable card glows always but hops only while the hand is allowed to move (not under Reduce Motion).
+            Hop = motion && _hopSlot >= 0 ? HopAt(Clock(), _hopSlot, _hopCount) : 0f;
             Apply(Sway, _hover);
         }
 
@@ -127,7 +168,7 @@ namespace StarCartel.Presentation
             rect.localRotation = _fanRotation * Quaternion.Euler(0f, 0f, sway + HoverTilt * hover);
             var scale = 1f + (HoverScale - 1f) * hover;
             rect.localScale = new Vector3(scale, scale, 1f);
-            var lift = HoverLift * hover;
+            var lift = HoverLift * hover + Hop;
             if (!Mathf.Approximately(lift, _appliedLift))
             {
                 var position = rect.anchoredPosition;
