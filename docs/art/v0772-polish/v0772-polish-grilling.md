@@ -43,3 +43,5 @@ Round-3 mockups: `docs/art/v0772-polish/index22.html` (tab 2 has the crew size a
 Round-2 mockups: `docs/art/v0772-polish/index21.html` (tabs: hand size A-D, Drop Zone A-D, splash emblem/wordmark/background, Vault icon A-D with the shelf opening under it, Payment Ledger A-D, main menu A-D). See README.md for how to open them; `#tab.option` in the URL opens a tab.
 
 Double Tax finding: the session builds the Double Tax choice at the levy's confirm step (`HotSeatSession` `_maxDoubleTaxes`, `DoubleTaxesToChoose`); the regression is somewhere between that and the hand click/render path in v0.7.7.1. To be diagnosed test-first in its ticket.
+
+Note (2026-10-29): the owner later decided to remove the Holo Floor colour tide (the wash that shifted the floor between purple, teal and pink) as well, together with the cloud image. The sentences above that say the tide stays record the decision of that day.

@@ -359,6 +359,74 @@ namespace StarCartel.Tests
             renderer.CloseLedger();
         }
 
+        [UnityTest]
+        public IEnumerator TheHoloInvoice_RendersForATaxLevy_AndForABounty_WithTheirOwnTitles()
+        {
+            yield return OpenScenario(Scenarios.TaxesToLevy);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var opponent = new PlayerId((viewer.Index + 1) % 2);
+            var deck = DeckFactory.CreateDeck();
+            var levy = new Card(9201, deck.First(d => d.Kind == CardKind.UniversalTaxLevy));
+            var bounty = new Card(9202, deck.First(d => d.ActionType == ActionType.Bounty));
+            var scenes = new[]
+            {
+                ("TAX LEVY", PaymentBreakdown.Of(new GameEvent[]
+                {
+                    new TaxLevied(viewer, levy, new Card[0], StarSystemId.Draco, 6),
+                    new PaymentRequired(opponent, viewer, 6),
+                    new PaymentMade(opponent, viewer, new Card[0]),
+                }).Single()),
+                ("BOUNTY", PaymentBreakdown.Of(new GameEvent[]
+                {
+                    new ActionPlayed(viewer, bounty),
+                    new PaymentRequired(opponent, viewer, CoreInfo.BountyAmount),
+                    new PaymentMade(opponent, viewer, new Card[0]),
+                }).Single()),
+            };
+
+            foreach (var (title, scene) in scenes)
+            {
+                var view = renderer.LedgerFor(scene);
+                yield return null;
+
+                Assert.IsNotNull(view.Root.Find("Holo sheet"), title + ": the ledger lies on a hologram sheet.");
+                Assert.IsNotNull(view.Root.Find("Scanlines"), title + ": the sheet has scanlines.");
+                Assert.AreEqual(4, view.Root.Cast<Transform>().Count(t => t.name == "Bracket"), title + ": a bracket in each corner.");
+                Assert.AreEqual("PAYABLE TO", Text(view.Root, "Payable to").text);
+                StringAssert.Contains(title, Text(view.Root, "Title").text);
+                renderer.CloseLedger();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ARowWhosePayerIsStillChoosing_ShowsDeciding_AndNoStamp()
+        {
+            yield return OpenScenario(Scenarios.ActionsToPlay);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var bounty = new Card(9301, deck.First(d => d.ActionType == ActionType.Bounty));
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var events = new GameEvent[]
+            {
+                new ActionPlayed(viewer, bounty),
+                new PaymentRequired(payer, viewer, CoreInfo.BountyAmount),
+            };
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(events, new PaymentDecision(payer, viewer, CoreInfo.BountyAmount));
+            var scene = breakdown.Open(viewer, null);
+
+            var view = renderer.LedgerFor(scene);
+            yield return null;
+
+            Assert.AreEqual(PayerState.Paying, scene.Rows.Single().State);
+            Assert.AreEqual(Notifications.Deciding, view.StateText(0));
+            Assert.IsEmpty(StampsShown(view));
+            renderer.CloseLedger();
+        }
+
         private static List<TMP_Text> StampsShown(LedgerView view) => view.Root.GetComponentsInChildren<TMP_Text>()
             .Where(t => t.name == "Stamp" && t.gameObject.activeInHierarchy && t.text.Length > 0).ToList();
 

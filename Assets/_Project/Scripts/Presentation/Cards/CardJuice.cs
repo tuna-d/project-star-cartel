@@ -32,7 +32,7 @@ namespace StarCartel.Presentation
         public const float HopHeight = 26f;
 
         /// <summary>The clock the hop rhythm follows; tests replace it to step through the rhythm.</summary>
-        public static System.Func<float> Clock = () => Time.unscaledTime;
+        internal static System.Func<float> Clock = () => Time.unscaledTime;
 
         private System.Func<bool> _handSways = () => true;
         private float _phase;

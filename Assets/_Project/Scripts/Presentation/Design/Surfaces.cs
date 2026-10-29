@@ -90,21 +90,31 @@ namespace StarCartel.Presentation
         {
             const int s = 64;
             const float cut = 20f;
-            var pixels = new Color32[s * s];
-            for (var y = 0; y < s; y++)
-            for (var x = 0; x < s; x++)
+            var pixels = FillSquare(s, (x, y) =>
             {
                 // Distance to the nearest cut corner's diagonal: the corner is cut where px + py < cut.
                 var px = Mathf.Min(x + 0.5f, s - x - 0.5f);
                 var py = Mathf.Min(y + 0.5f, s - y - 0.5f);
                 var d = Mathf.Min(Mathf.Min(px, py), (px + py - cut) / Mathf.Sqrt(2f));
                 var inside = Mathf.Clamp01(d + 0.5f);
-                if (inside <= 0f) continue;
+                if (inside <= 0f) return 0f;
                 var rim = Mathf.Clamp01(1.5f - Mathf.Abs(d - 1.5f));
-                var alpha = rimOnly ? rim : inside;
-                pixels[y * s + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alpha) * 255f));
-            }
+                return rimOnly ? rim : inside;
+            });
             return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, HoloSheetBorder);
+        }
+
+        /// <summary>White pixels of a square texture, each with the alpha (0 to 1) that <paramref name="alphaAt"/> gives for its x and y.</summary>
+        private static Color32[] FillSquare(int size, System.Func<int, int, float> alphaAt)
+        {
+            var pixels = new Color32[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var alpha = alphaAt(x, y);
+                if (alpha > 0f) pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alpha) * 255f));
+            }
+            return pixels;
         }
 
         private static Sprite BuildTile(int width, int height, System.Func<int, int, bool> lit)
@@ -119,14 +129,7 @@ namespace StarCartel.Presentation
         private static Sprite BuildStampFrame()
         {
             const int s = 32;
-            var pixels = new Color32[s * s];
-            for (var y = 0; y < s; y++)
-            for (var x = 0; x < s; x++)
-            {
-                var d = RoundedBox(x, y, s, s, 3f);
-                var stroke = Mathf.Clamp01(1.5f - Mathf.Abs(d + 1.5f));
-                if (stroke > 0f) pixels[y * s + x] = new Color32(255, 255, 255, (byte)(stroke * 255f));
-            }
+            var pixels = FillSquare(s, (x, y) => Mathf.Clamp01(1.5f - Mathf.Abs(RoundedBox(x, y, s, s, 3f) + 1.5f)));
             return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, 6f);
         }
 

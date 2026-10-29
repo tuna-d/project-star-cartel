@@ -1251,11 +1251,14 @@ namespace StarCartel.Presentation
         /// </summary>
         private void MarkUsableCard(CardView card)
         {
-            var glow = Ui.Panel(UsableGlowName, card.transform, CardPalette.WithAlpha(Tokens.Colors.Warning, WinGlowAlpha), roundedSprite);
-            Ui.Stretch(glow.rectTransform, -WinGlowReach, -WinGlowReach, -WinGlowReach, -WinGlowReach);
+            var glow = Ui.Panel(UsableGlowName, card.transform, CardPalette.WithAlpha(Tokens.Colors.Warning, UsableGlowAlpha), roundedSprite);
+            Ui.Stretch(glow.rectTransform, -UsableGlowReach, -UsableGlowReach, -UsableGlowReach, -UsableGlowReach);
             glow.rectTransform.SetAsFirstSibling();
-            glow.gameObject.AddComponent<HintPulse>().Configure(WinGlowLowAlpha);
+            glow.gameObject.AddComponent<HintPulse>().Configure(UsableGlowLowAlpha);
         }
+
+        /// <summary>The usable-card glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
+        private const float UsableGlowAlpha = 0.45f, UsableGlowLowAlpha = 0.35f, UsableGlowReach = 8f;
 
         /// <summary>The glow's opacity at rest, its lowest opacity while pulsing, and how far it reaches beyond the card.</summary>
         private const float WinGlowAlpha = 0.45f, WinGlowLowAlpha = 0.35f, WinGlowReach = 8f;

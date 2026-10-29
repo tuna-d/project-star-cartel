@@ -1301,7 +1301,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The hand cards whose special use is available now, from the legal moves: Raise Shields while the viewer may
-        /// answer an action; Double Tax while a Tax Levy with it is playable this turn, or, at a levy's confirm step,
+        /// answer an action; Double Tax while a Tax Levy offers it this turn, or, at a levy's confirm step,
         /// while it can still be added to or taken off that levy.
         /// </summary>
         private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
@@ -1312,8 +1312,11 @@ namespace StarCartel.Interaction
                 usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId));
             var doubleTaxes = DoubleTaxesToChoose;
             if (doubleTaxes != null) usable.AddRange(doubleTaxes.Select(c => c.InstanceId));
-            else if (_moves.Commands.OfType<PlayTaxLevy>().Any(l => l.DoubleTaxCardIds.Count > 0))
-                usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).Select(c => c.InstanceId));
+            else
+            {
+                var offered = _moves.Commands.OfType<PlayTaxLevy>().SelectMany(l => l.DoubleTaxCardIds).ToHashSet();
+                usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax && offered.Contains(c.InstanceId)).Select(c => c.InstanceId));
+            }
             return usable;
         }
 

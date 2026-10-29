@@ -111,6 +111,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void DoubleTax_BeforeTheLevy_IsUsableOnlyForAsManyAsThePlaysLeftAllow()
+        {
+            var session = TaxReadySession(Regional, DoubleTax, DoubleTax, Money1);
+            PlayMoney(session);
+
+            CollectionAssert.AreEqual(new[] { IdOf(session, DoubleTax) }, session.Screen.UsableSpecialCards);
+        }
+
+        [Test]
         public void DoubleTax_AtTheConfirmStep_IsUsableOnlyForAsManyAsThePlaysLeftAllow()
         {
             var session = TaxReadySession(Regional, DoubleTax, DoubleTax, Money1);
