@@ -1,0 +1,187 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// A Tax Levy at its confirm step on the real game screen (spec #386, ticket #387): the Double Taxes in hand can be
+    /// reached and clicked with the pointer, and each click changes the confirm text.
+    /// </summary>
+    public class TaxLevyDoubleTaxScreenTests : PlayModeInputFixture
+    {
+        private Mouse _mouse;
+
+        [TearDown]
+        public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator ARegionalTaxLevyAtTheConfirmStep_TakesDoubleTaxesFromTheHandByClicks()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return ClickButton("DRACO");
+            Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
+
+            var first = Asset("action.double-tax");
+            var firstId = IdOf(first);
+            yield return Click(ClickablePoint(first));
+            StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
+
+            var second = Asset("action.double-tax", except: firstId);
+            yield return Click(ClickablePoint(second));
+            StringAssert.Contains("doubled twice", BarText(), "A second Double Tax can be added.");
+
+            yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
+            Assert.IsFalse(BarText().Contains("doubled twice"), "Clicking a chosen Double Tax takes it off.");
+        }
+
+        [UnityTest]
+        public IEnumerator AUniversalTaxLevyChosenFromThePlayMenu_TakesDoubleTaxesFromTheHandByClicks()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return LoadGame();
+
+            yield return Click(ClickablePoint(Asset("tax.universal")));
+            for (var t = 0f; t < 1f; t += Time.unscaledDeltaTime) yield return null;
+            yield return ClickButton("Charge a player Tax");
+            yield return ClickButton("DRACO");
+            yield return ClickButton("PLAYER 2");
+            Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
+
+            var firstId = IdOf(Asset("action.double-tax"));
+            yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
+            StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
+            yield return Click(ClickablePoint(Asset("action.double-tax", except: firstId)));
+            StringAssert.Contains("doubled twice", BarText(), "A second Double Tax can be added.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARegionalTaxLevyWhoseStarSystemIsPickedOnTheHoloFloor_TakesDoubleTaxesFromTheHandByClicks()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return LoadGame();
+
+            yield return Click(ClickablePoint(Asset("tax.regional.draco-andromeda")));
+            for (var t = 0f; t < 1f; t += Time.unscaledDeltaTime) yield return null;
+            yield return ClickButton("Charge every opponent Tax");
+            var column = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).First(r => r.gameObject.activeInHierarchy && r.name == "Column Draco");
+            yield return Click(Centre(column));
+            Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
+
+            var firstId = IdOf(Asset("action.double-tax"));
+            yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
+            StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
+        }
+
+        private static string BarText() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
+            .Where(t => t.isActiveAndEnabled && t.name == "Label" && t.text.StartsWith("Charge")).Select(t => t.text).FirstOrDefault() ?? "";
+
+        private IEnumerator LoadGame()
+        {
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return null;
+            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+        }
+
+        private static HoloButton Button(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        private IEnumerator ClickButton(string label)
+        {
+            var button = Button(label);
+            Assert.IsNotNull(button, $"{label} is shown. Buttons: " + string.Join(" | ", Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled).Select(b => b.GetComponentInChildren<TMP_Text>()?.text)));
+            Assert.IsTrue(button.interactable, $"{label} can be pressed.");
+            var at = Centre((RectTransform)button.transform);
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = at }, hits);
+            Assert.IsTrue(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(button.transform),
+                $"{label} can be reached; the pointer hits {(hits.Count > 0 ? hits[0].gameObject.name + " under " + hits[0].gameObject.transform.parent?.name : "nothing")}.");
+            yield return Click(at);
+        }
+
+        private IEnumerator Click(Vector2 at)
+        {
+            Set(_mouse.position, at);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        private IEnumerator Drag(RectTransform card, Vector2 to)
+        {
+            var from = ClickablePoint(card);
+            Set(_mouse.position, from);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            for (var step = 1; step <= 10; step++)
+            {
+                Set(_mouse.position, Vector2.Lerp(from, to, step / 10f));
+                yield return null;
+            }
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>A card of <paramref name="definition"/> in the hand: not the one with id <paramref name="except"/>, or only the one with id <paramref name="only"/>.</summary>
+        private static RectTransform Asset(string definition, int except = -1, int only = -1)
+        {
+            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null)
+                .Select(c => (RectTransform)c.transform)
+                .Where(c => IdOf(c) != except && (only < 0 || IdOf(c) == only)).ToArray();
+            Assert.IsNotEmpty(cards, $"{definition} is on screen.");
+            return cards.First();
+        }
+
+        private static int IdOf(RectTransform card) => int.Parse(card.name.Substring(card.name.IndexOf('#') + 1).Split(' ')[0]);
+
+        private static Vector2 ClickablePoint(RectTransform card)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            {
+                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
+                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
+            }
+            Assert.Fail("No part of the card can be reached by the pointer.");
+            return default;
+        }
+
+        private static Vector2 Centre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
+    }
+}

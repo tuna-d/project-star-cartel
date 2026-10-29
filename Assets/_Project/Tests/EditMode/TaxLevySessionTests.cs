@@ -34,7 +34,7 @@ namespace StarCartel.Tests
         }
 
         private static int IdOf(HotSeatSession session, CardDefinition definition, int skip = 0) =>
-            session.Screen.View.Hand.Where(c => c.Definition == definition).Skip(skip).First().InstanceId;
+            session.Screen.View.Hand.Where(c => c.Definition.Id == definition.Id).Skip(skip).First().InstanceId;
 
         private static void Play(HotSeatSession session, CardDefinition card, string option)
         {
@@ -292,6 +292,68 @@ namespace StarCartel.Tests
             Assert.IsEmpty(screen.ChosenCards);
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
             Assert.AreEqual(2, screen.View.Hand.Count(c => c.Definition == Regional || c.Definition == DoubleTax));
+        }
+
+        // --- Double Tax at the confirm step, reached from the Taxes to levy scenario (spec #386, ticket #387) ---
+
+        /// <summary>Opens the Taxes to levy scenario and takes the levy to its confirm step, by clicking its menu entry or dragging it to the Drop Zone.</summary>
+        private static HotSeatSession ConfirmingScenarioLevy(CardDefinition levy, bool dragged)
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            session.PlaybackFinished();
+            if (dragged) session.DropCard(IdOf(session, levy), DropZone.DiscardPile);
+            else
+            {
+                session.SelectCard(IdOf(session, levy));
+                session.ChoosePlay(0);
+            }
+            session.SelectSystem(StarSystemId.Andromeda);
+            if (levy == Universal) session.SelectPlayer(P1);
+            return session;
+        }
+
+        [Test]
+        public void TheScenarioLevy_AtTheConfirmStep_OffersBothDoubleTaxes([Values] bool universal, [Values] bool dragged)
+        {
+            var session = ConfirmingScenarioLevy(universal ? Universal : Regional, dragged);
+
+            Assert.IsNotNull(session.Screen.Confirmation);
+            CollectionAssert.AreEquivalent(new[] { IdOf(session, DoubleTax), IdOf(session, DoubleTax, 1) }, session.Screen.SelectableCards);
+        }
+
+        [Test]
+        public void TheScenarioLevy_ChoosesAndUnchoosesDoubleTaxesByClicking_ShowingTheDoubledAmount([Values] bool universal, [Values] bool dragged)
+        {
+            var session = ConfirmingScenarioLevy(universal ? Universal : Regional, dragged);
+            var first = IdOf(session, DoubleTax);
+            var second = IdOf(session, DoubleTax, 1);
+            var who = universal ? "Player 2" : "every opponent";
+
+            session.ClickCard(first);
+            StringAssert.StartsWith($"Charge {who} 8", session.Screen.Confirmation);
+            session.ClickCard(second);
+            StringAssert.StartsWith($"Charge {who} 16", session.Screen.Confirmation);
+            CollectionAssert.AreEqual(new[] { first, second }, session.Screen.ChosenCards);
+            session.ClickCard(first);
+
+            CollectionAssert.AreEqual(new[] { second }, session.Screen.ChosenCards);
+            StringAssert.StartsWith($"Charge {who} 8", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void TheScenarioLevy_ConfirmedWithBothDoubleTaxes_ChargesTheQuadrupledTax([Values] bool universal, [Values] bool dragged)
+        {
+            var session = ConfirmingScenarioLevy(universal ? Universal : Regional, dragged);
+            session.ClickCard(IdOf(session, DoubleTax));
+            session.ClickCard(IdOf(session, DoubleTax, 1));
+
+            session.Confirm();
+
+            Assert.IsNull(session.Screen.Rejection);
+            var levied = session.Screen.EventsToPlay.OfType<TaxLevied>().Single();
+            Assert.AreEqual(16, levied.Amount);
+            Assert.AreEqual(2, levied.DoubleTaxes.Count);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
         }
 
         // --- paying ---
