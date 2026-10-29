@@ -31,7 +31,7 @@ namespace StarCartel.Tests
         public IEnumerator ARegionalTaxLevyAtTheConfirmStep_TakesDoubleTaxesFromTheHandByClicks()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
-                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
             yield return LoadGame();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
@@ -56,14 +56,14 @@ namespace StarCartel.Tests
         public IEnumerator AUniversalTaxLevyChosenFromThePlayMenu_TakesDoubleTaxesFromTheHandByClicks()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
-                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
             yield return LoadGame();
 
             yield return Click(ClickablePoint(Asset("tax.universal")));
             for (var t = 0f; t < 1f; t += Time.unscaledDeltaTime) yield return null;
             yield return ClickButton("Charge a player Tax");
             yield return ClickButton("DRACO");
-            yield return ClickButton("PLAYER 2");
+            yield return ClickButton("VEX");
             Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
 
             var firstId = IdOf(Asset("action.double-tax"));
@@ -77,7 +77,7 @@ namespace StarCartel.Tests
         public IEnumerator ARegionalTaxLevyWhoseStarSystemIsPickedOnTheHoloFloor_TakesDoubleTaxesFromTheHandByClicks()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
-                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
             yield return LoadGame();
 
             yield return Click(ClickablePoint(Asset("tax.regional.draco-andromeda")));
@@ -90,6 +90,55 @@ namespace StarCartel.Tests
             var firstId = IdOf(Asset("action.double-tax"));
             yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
             StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARegionalTaxLevyOnTheSecondTurnAgainstAI_TakesDoubleTaxesFromTheHandByClicks()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: false,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screenComponent = Object.FindFirstObjectByType<GameScreen>();
+            var endTurn = (UnityEngine.UI.Button)typeof(GameScreen).GetField("endTurnButton",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(screenComponent);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+
+            // Player 1 ends the turn; the AI Players take theirs; Player 1's second turn begins with two drawn cards.
+            endTurn.onClick.Invoke();
+            var session0 = (HotSeatSession)typeof(GameScreen).GetField("_session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(screenComponent);
+            var sawOpponentTurn = false;
+            for (var waited = 0f; waited < 120f; waited += Time.unscaledDeltaTime)
+            {
+                if (session0.Screen.InputLocked) sawOpponentTurn = true;
+                else if (sawOpponentTurn) break;
+                yield return null;
+            }
+            Assert.IsTrue(sawOpponentTurn && !playback.IsPlaying, "The AI Players took their turns.");
+            yield return WaitSeconds(1f);
+
+            yield return Click(ClickablePoint(Asset("tax.regional.draco-andromeda")));
+            yield return WaitSeconds(1f);
+            yield return ClickButton("Charge every opponent Tax");
+            yield return ClickAnyButton("DRACO", "ANDROMEDA");
+            Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
+
+            var firstId = IdOf(Asset("action.double-tax"));
+            yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
+            StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
+        }
+
+        private static readonly PlayerId Creditor = new PlayerId(0);
+
+        private static IEnumerator WaitSeconds(float seconds)
+        {
+            for (var t = 0f; t < seconds; t += Time.unscaledDeltaTime) yield return null;
+        }
+
+        private IEnumerator ClickAnyButton(params string[] labels)
+        {
+            var label = labels.First(l => Button(l) != null);
+            yield return ClickButton(label);
         }
 
         private static string BarText() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
