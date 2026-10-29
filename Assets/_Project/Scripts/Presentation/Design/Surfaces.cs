@@ -29,6 +29,11 @@ namespace StarCartel.Presentation
         private static Sprite _ring;
         private static Sprite _thickRing;
         private static Sprite _star;
+        private static Sprite _holoSheet;
+        private static Sprite _holoRim;
+        private static Sprite _scanlines;
+        private static Sprite _dots;
+        private static Sprite _stampFrame;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -64,6 +69,71 @@ namespace StarCartel.Presentation
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
         public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
+
+        /// <summary>Pixels on each side of <see cref="HoloSheet"/> that stay as drawn when it is stretched: its cut corner and rim.</summary>
+        public const float HoloSheetBorder = 24f;
+
+        /// <summary>
+        /// A sliced, white hologram sheet: a rectangle with its corners cut at 45 degrees. Tinted by its colour; the ledger
+        /// lies on it with <see cref="HoloRim"/> over it (see <c>docs/art/v0772-polish</c>).
+        /// </summary>
+        public static Sprite HoloSheet => _holoSheet != null ? _holoSheet : _holoSheet = BuildHoloSheet(false);
+
+        /// <summary>The thin rim of <see cref="HoloSheet"/> alone, with the same cut corners.</summary>
+        public static Sprite HoloRim => _holoRim != null ? _holoRim : _holoRim = BuildHoloSheet(true);
+
+        /// <summary>A 4 pixel tile with one bright line: tiled over a sheet it makes scanlines.</summary>
+        public static Sprite Scanlines => _scanlines != null ? _scanlines : _scanlines = BuildTile(1, 4, (x, y) => y == 0);
+
+        /// <summary>An 8 by 4 pixel tile of one round dot: tiled along a line it makes a dotted leader.</summary>
+        public static Sprite Dots => _dots != null ? _dots : _dots = BuildTile(8, 4, (x, y) => (x == 2 || x == 3) && (y == 1 || y == 2));
+
+        /// <summary>A sliced thin square frame, for a rubber stamp.</summary>
+        public static Sprite StampFrame => _stampFrame != null ? _stampFrame : _stampFrame = BuildStampFrame();
+
+        private static Sprite BuildHoloSheet(bool rimOnly)
+        {
+            const int s = 64;
+            const float cut = 20f;
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                // Distance to the nearest cut corner's diagonal: the corner is cut where px + py < cut.
+                var px = Mathf.Min(x + 0.5f, s - x - 0.5f);
+                var py = Mathf.Min(y + 0.5f, s - y - 0.5f);
+                var d = Mathf.Min(Mathf.Min(px, py), (px + py - cut) / Mathf.Sqrt(2f));
+                var inside = Mathf.Clamp01(d + 0.5f);
+                if (inside <= 0f) continue;
+                var rim = Mathf.Clamp01(1.5f - Mathf.Abs(d - 1.5f));
+                var alpha = rimOnly ? rim : inside;
+                pixels[y * s + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alpha) * 255f));
+            }
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, HoloSheetBorder);
+        }
+
+        private static Sprite BuildTile(int width, int height, System.Func<int, int, bool> lit)
+        {
+            var pixels = new Color32[width * height];
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                pixels[y * width + x] = new Color32(255, 255, 255, (byte)(lit(x, y) ? 255 : 0));
+            return WholeSprite(NewTexture(width, height, TextureWrapMode.Repeat, pixels));
+        }
+
+        private static Sprite BuildStampFrame()
+        {
+            const int s = 32;
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                var d = RoundedBox(x, y, s, s, 3f);
+                var stroke = Mathf.Clamp01(1.5f - Mathf.Abs(d + 1.5f));
+                if (stroke > 0f) pixels[y * s + x] = new Color32(255, 255, 255, (byte)(stroke * 255f));
+            }
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, 6f);
+        }
 
         private static Texture2D NewTexture(int width, int height, TextureWrapMode wrap, Color32[] pixels)
         {

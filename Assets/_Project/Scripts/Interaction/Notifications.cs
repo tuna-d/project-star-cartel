@@ -21,6 +21,9 @@ namespace StarCartel.Interaction
             return string.Join("\n", lines);
         }
 
+        /// <summary>What a Payment Ledger row says while its payer is still choosing what to pay with.</summary>
+        public const string Deciding = "deciding…";
+
         /// <summary>Where a Payment Ledger row's payer stands, such as "waiting…" or "raised shields".</summary>
         public static string LedgerState(PayerState state)
         {

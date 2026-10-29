@@ -25,7 +25,11 @@ namespace StarCartel.Presentation
         private const float HandoffLedgerTop = 24f;
         private const float LedgerGutter = 24f;
         private const float LedgerPadding = Tokens.Space.L;
-        private const float LedgerHeaderHeight = 48f;
+        private const float LedgerHeaderHeight = 64f;
+        private const float LedgerBracket = 30f;
+        private const float LedgerBracketWidth = 4f;
+        private static readonly Color LedgerStampColour = CardPalette.Hex("#E24BD8");
+        private static readonly Color LedgerSheetColour = CardPalette.WithAlpha(CardPalette.Hex("#080E1E"), 0.9f);
         private const float LedgerRowHeight = 92f;
         private const float LedgerViewerRowHeight = 172f;
         private const float LedgerRowGap = Tokens.Space.S;
@@ -198,15 +202,20 @@ namespace StarCartel.Presentation
             var room = Mathf.Max(200f, bottom - LedgerBottomGap - top);
             var fit = Mathf.Min(1f, room / height);
 
-            var panel = _style.Panel("Payment Ledger", layer, raised: true, catchesClicks: true);
-            Highlight(panel.gameObject, 2f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.5f));
+            var panel = Ui.Panel("Payment Ledger", layer, LedgerSheetColour, Surfaces.HoloSheet);
+            panel.raycastTarget = true;
             var root = panel.rectTransform;
             Ui.Place(root, (area.width - width * fit) / 2f, top, width, height);
             root.localScale = new Vector3(fit, fit, 1f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             var view = new LedgerView(this, ledger, root, group, playing);
+            ShowHoloSheet(root, width, height);
 
             ShowLedgerHeader(screen, ledger, root, width, portrait ? (hasPlayed ? CardWidth * playedScale + LedgerPadding : 0f) : playedColumn, header);
+            var rule = Ui.Panel("Header rule", root, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.5f), Surfaces.Dots);
+            rule.type = Image.Type.Tiled;
+            Ui.Place(rule.rectTransform, LedgerPadding + playedColumn, LedgerPadding + header + Tokens.Space.S / 2f - 2f,
+                width - 2f * LedgerPadding - playedColumn, 4f);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
 
             var left = LedgerPadding + playedColumn;
@@ -222,19 +231,60 @@ namespace StarCartel.Presentation
             return view;
         }
 
-        /// <summary>What is charged, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1", and who receives it.</summary>
+        /// <summary>
+        /// The hologram sheet the ledger lies on: a glow over the dark body, scanlines, the teal rim and a bracket in each
+        /// corner. They lie under everything the ledger shows.
+        /// </summary>
+        private static void ShowHoloSheet(RectTransform root, float width, float height)
+        {
+            var glow = Ui.Panel("Holo sheet", root, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.1f), Surfaces.HoloSheet);
+            Ui.Stretch(glow.rectTransform);
+            var lines = Ui.Panel("Scanlines", root, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.1f), Surfaces.Scanlines);
+            lines.type = Image.Type.Tiled;
+            Ui.Stretch(lines.rectTransform, LedgerBracket / 2f, 2f, LedgerBracket / 2f, 2f);
+            var rim = Ui.Panel("Holo rim", root, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.85f), Surfaces.HoloRim);
+            Ui.Stretch(rim.rectTransform);
+            foreach (var right in new[] { false, true })
+            foreach (var bottom in new[] { false, true })
+            {
+                var bracket = Ui.Rect("Bracket", root);
+                Ui.Place(bracket, right ? width - LedgerBracket : 0f, bottom ? height - LedgerBracket : 0f, LedgerBracket, LedgerBracket);
+                var across = Ui.Panel("Bar", bracket, Tokens.Colors.Accent);
+                Ui.Place(across.rectTransform, 0f, bottom ? LedgerBracket - LedgerBracketWidth : 0f, LedgerBracket, LedgerBracketWidth);
+                var along = Ui.Panel("Bar", bracket, Tokens.Colors.Accent);
+                Ui.Place(along.rectTransform, right ? LedgerBracket - LedgerBracketWidth : 0f, 0f, LedgerBracketWidth, LedgerBracket);
+            }
+        }
+
+        /// <summary>
+        /// The invoice's head: "INVOICE", what is charged, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1", and "PAYABLE TO" the
+        /// creditor.
+        /// </summary>
         private void ShowLedgerHeader(ScreenModel screen, PaymentLedger ledger, RectTransform root, float width, float left, float height)
         {
-            var heading = _style.Heading("Title", root, Notifications.PaymentTitle(ledger), Tokens.Type.Label, colour: Tokens.Colors.Accent);
+            const float kickerHeight = 20f;
+            var number = ledger.DemandId != 0 ? $"  \u00B7  \u2116{ledger.DemandId:0000}" : "";
+            var kicker = _style.Heading("Invoice", root, "INVOICE" + number, 12f, colour: Tokens.Colors.TextMuted);
+            kicker.characterSpacing = 6f;
+            Ui.Place(kicker.rectTransform, LedgerPadding + left, LedgerPadding, (width - left) * 0.5f, kickerHeight);
+            var heading = _style.Heading("Title", root, Notifications.PaymentTitle(ledger), Tokens.Type.Label, colour: Tokens.Colors.Text);
             heading.alignment = TextAlignmentOptions.Left;
             heading.enableAutoSizing = true;
             heading.fontSizeMin = Tokens.Type.Caption;
-            heading.fontSizeMax = Tokens.Type.Label;
+            heading.fontSizeMax = Tokens.Type.Lead;
             var titleWidth = (width - left - LedgerPadding) * 0.68f;
-            Ui.Place(heading.rectTransform, LedgerPadding + left, LedgerPadding, titleWidth, LedgerHeaderHeight);
+            Ui.Place(heading.rectTransform, LedgerPadding + left, LedgerPadding + kickerHeight, titleWidth, height - kickerHeight);
+            var payableWidth = width - left - 2f * LedgerPadding - titleWidth;
+            var payable = _style.Heading("Payable to", root, "PAYABLE TO", 12f, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
+            payable.characterSpacing = 6f;
+            Ui.Place(payable.rectTransform, LedgerPadding + left + titleWidth, LedgerPadding, payableWidth, kickerHeight);
             var name = screen != null ? screen.NameOf(ledger.Creditor) : ledger.Creditor.ToString();
-            var receiver = _style.Body("Receiver", root, $"to {name}", Tokens.Type.Label, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
-            Ui.Place(receiver.rectTransform, LedgerPadding + left + titleWidth, LedgerPadding, width - left - 2f * LedgerPadding - titleWidth, LedgerHeaderHeight);
+            var receiver = _style.Heading("Receiver", root, name, Tokens.Type.Lead, TextAlignmentOptions.Right, CommPodColour(ledger.Creditor));
+            receiver.fontStyle = FontStyles.UpperCase;
+            receiver.enableAutoSizing = true;
+            receiver.fontSizeMin = Tokens.Type.Caption;
+            receiver.fontSizeMax = Tokens.Type.Lead;
+            Ui.Place(receiver.rectTransform, LedgerPadding + left + titleWidth, LedgerPadding + kickerHeight, payableWidth, height - kickerHeight);
         }
 
         /// <summary>The Tax Levy, Bounty or Galactic Gala that is being paid, at the top left of the ledger.</summary>
@@ -276,7 +326,7 @@ namespace StarCartel.Presentation
         private void ShowLedgerRow(ScreenModel screen, PaymentLedger ledger, LedgerRow row, int index, LedgerView view, RectTransform root,
             float left, float top, float width, bool portrait, bool playing)
         {
-            var body = Ui.Panel($"Row {index}", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.45f), roundedSprite);
+            var body = Ui.Panel($"Row {index}", root, Color.clear, roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, LedgerRowHeight);
             var nameWidth = portrait ? LedgerPortraitNameWidth : LedgerNameWidth;
             ShowPayer(screen, row.Payer, body.transform, (LedgerRowHeight - LedgerSwatch) / 2f, nameWidth, Notifications.PaymentOwes(row));
@@ -286,6 +336,13 @@ namespace StarCartel.Presentation
             var cardWidth = CardWidth * LedgerCardScale;
             var count = row.Given.Count;
             var step = count > 1 ? Mathf.Min(cardWidth + LedgerCardGap, (slotsWidth - cardWidth) / (count - 1)) : 0f;
+            var totalLeft = width - totalWidth - Tokens.Space.M;
+
+            // The dotted leader runs from the name to the amount, under the cards.
+            var leader = Ui.Panel("Leader", body.transform, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.55f), Surfaces.Dots);
+            leader.type = Image.Type.Tiled;
+            Ui.Place(leader.rectTransform, nameWidth, LedgerRowHeight / 2f + 14f, totalLeft - nameWidth - Tokens.Space.S, 4f);
+
             var slots = new List<RectTransform>();
             for (var i = 0; i < count; i++)
             {
@@ -297,12 +354,13 @@ namespace StarCartel.Presentation
                 slots.Add(slot);
             }
 
-            var totalLeft = width - totalWidth - Tokens.Space.M;
-            var total = _style.Heading("Total", body.transform, "", Tokens.Type.Lead, colour: Tokens.Colors.Accent);
+            var total = _style.Heading("Total", body.transform, "", Tokens.Type.Lead, colour: Tokens.Colors.Text);
             total.alignment = TextAlignmentOptions.Right;
             Ui.Place(total.rectTransform, totalLeft, 8f, totalWidth, 36f);
+            // "waiting…" or "deciding…" sits on the leader, left of the amount.
             var state = _style.Body("State", body.transform, "", Tokens.Type.Caption, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
-            Ui.Place(state.rectTransform, totalLeft, 46f, totalWidth, 22f);
+            Ui.Place(state.rectTransform, totalLeft - 230f, LedgerRowHeight / 2f - 14f, 220f, 26f);
+            var stamp = ShowStamp(body.transform, totalLeft - 120f, LedgerRowHeight / 2f - 8f);
             var note = _style.Body("Note", body.transform, "", Tokens.Type.Caption, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
             note.textWrappingMode = TextWrappingModes.Normal;
             note.overflowMode = TextOverflowModes.Truncate;
@@ -310,17 +368,39 @@ namespace StarCartel.Presentation
             note.enableAutoSizing = true;
             note.fontSizeMax = Tokens.Type.Caption;
             Ui.Place(note.rectTransform, totalLeft - 80f, 46f, totalWidth + 80f, LedgerRowHeight - 50f);
-            view.AddRow(slots, LedgerCardScale, total, note, state);
+            view.AddRow(slots, LedgerCardScale, total, note, state, stamp);
 
             // A row its events pay fills as the cards land; one paid earlier shows its cards at once.
             var paidNow = playing && row.Event != null && index >= ledger.FirstNewRow;
+            if (row.Owed != null) total.text = Crystals.Format(row.Owed.Value);
             if (paidNow) state.text = Notifications.LedgerState(PayerState.Paying);
             else if (row.State == PayerState.Paid) view.Fill(index);
+            else if (row.State == PayerState.Paying)
+            {
+                // A payer still choosing what to pay with.
+                state.text = Notifications.Deciding;
+                state.color = Tokens.Colors.Warning;
+            }
             else
             {
                 state.text = Notifications.LedgerState(row.State);
                 if (row.State == PayerState.Shielded) total.text = Crystals.Format(0);
             }
+        }
+
+        /// <summary>A rotated "NOTHING TO PAY" stamp, hidden until a payer's row shows they had nothing to pay with.</summary>
+        private TMP_Text ShowStamp(Transform body, float centreX, float centreY)
+        {
+            const float stampWidth = 190f, stampHeight = 38f;
+            var stamp = Ui.Text("Stamp", body, boldFont, Tokens.Type.Caption, LedgerStampColour, TextAlignmentOptions.Center, "NOTHING TO PAY");
+            stamp.characterSpacing = 4f;
+            stamp.textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Place(stamp.rectTransform, centreX - stampWidth / 2f, centreY - stampHeight / 2f, stampWidth, stampHeight);
+            stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+            var frame = Ui.Panel("Stamp frame", stamp.transform, LedgerStampColour, Surfaces.StampFrame);
+            Ui.Stretch(frame.rectTransform, -4f, -2f, -4f, -2f);
+            stamp.gameObject.SetActive(false);
+            return stamp;
         }
 
         /// <summary>
@@ -332,7 +412,7 @@ namespace StarCartel.Presentation
         {
             var body = Ui.Panel("Your row", root, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.1f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, height);
-            Highlight(body.gameObject, 3f, Tokens.Colors.Accent);
+            Highlight(body.gameObject, 1.5f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.7f));
             body.raycastTarget = true;
             var rect = body.rectTransform;
             _paymentDropArea = rect;
@@ -423,7 +503,7 @@ namespace StarCartel.Presentation
                     y += LedgerButtonHeight + Tokens.Space.S;
                 }
             }
-            view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null);
+            view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
         }
 
         /// <summary>
@@ -510,6 +590,7 @@ namespace StarCartel.Presentation
         private readonly List<TMP_Text> _totals = new List<TMP_Text>();
         private readonly List<TMP_Text> _notes = new List<TMP_Text>();
         private readonly List<TMP_Text> _states = new List<TMP_Text>();
+        private readonly List<TMP_Text> _stamps = new List<TMP_Text>();
         private readonly Vector3 _fullScale;
         private GameObject _marker;
 
@@ -545,7 +626,7 @@ namespace StarCartel.Presentation
             _fullScale = root.localScale;
         }
 
-        internal void AddRow(List<RectTransform> slots, float scale, TMP_Text total, TMP_Text note, TMP_Text state)
+        internal void AddRow(List<RectTransform> slots, float scale, TMP_Text total, TMP_Text note, TMP_Text state, TMP_Text stamp)
         {
             _landed.Add(new List<int>());
             _slots.Add(slots);
@@ -553,6 +634,7 @@ namespace StarCartel.Presentation
             _totals.Add(total);
             _notes.Add(note);
             _states.Add(state);
+            _stamps.Add(stamp);
         }
 
         /// <summary>The instance ids of the cards that have landed in row <paramref name="row"/> so far, in the order they landed.</summary>
@@ -630,7 +712,12 @@ namespace StarCartel.Presentation
             var paid = Ledger.Rows[row];
             if (_totals[row] != null) _totals[row].text = Crystals.Format(paid.Total);
             if (_notes[row] != null) _notes[row].text = Notifications.PaymentNotes(paid);
-            if (_states[row] != null) _states[row].text = _notes[row] != null && _notes[row].text.Length > 0 ? "" : Notifications.LedgerState(paid.State);
+            // A payer with nothing to pay with gets the stamp instead of the note (the Rogue Planet note still explains why).
+            var stamped = paid.GaveNothing && _stamps[row] != null;
+            if (_stamps[row] != null) _stamps[row].gameObject.SetActive(stamped);
+            if (stamped && _notes[row] != null) _notes[row].gameObject.SetActive(paid.HeldOnlyRoguePlanets);
+            if (_states[row] != null)
+                _states[row].text = stamped || (_notes[row] != null && _notes[row].text.Length > 0) ? "" : Notifications.LedgerState(paid.State);
         }
 
         /// <summary>Takes the ledger and its mark away at once.</summary>
