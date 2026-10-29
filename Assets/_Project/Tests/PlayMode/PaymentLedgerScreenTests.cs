@@ -150,6 +150,101 @@ namespace StarCartel.Tests
             StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
         }
 
+        [Test]
+        public void ShelfUnder_LiesUnderTheIcon_SlidesUpNearTheBottom_AndNeverCoversTheIcon()
+        {
+            var bounds = new Rect(0f, 0f, 1000f, 800f);
+            // Room below: the shelf lies right under the icon, centred on it.
+            var icon = new Rect(700f, 500f, 100f, 100f);
+            var roomy = GameAreas.ShelfUnder(icon, new Vector2(300f, 300f), bounds, 12f, 16f);
+            Assert.AreEqual(488f, roomy.yMax, 0.01f, "Its top is a gap under the icon's foot.");
+            Assert.AreEqual(icon.center.x, roomy.center.x, 0.01f, "Centred under the icon.");
+            // Near the bottom edge with a wide shelf: it slides up and moves beside the icon rather than cover it.
+            var low = GameAreas.ShelfUnder(new Rect(700f, 150f, 100f, 100f), new Vector2(500f, 300f), bounds, 12f, 16f);
+            Assert.GreaterOrEqual(low.yMin, 16f, "It stays on screen.");
+            Assert.IsFalse(low.Overlaps(new Rect(700f, 150f, 100f, 100f)), "It does not cover the icon.");
+            Assert.AreEqual(300f, low.height, 0.01f, "It slid up instead of shrinking.");
+            // No room beside either: it shrinks to the room under the icon.
+            var tight = GameAreas.ShelfUnder(new Rect(400f, 150f, 200f, 100f), new Vector2(980f, 300f), new Rect(0f, 0f, 1000f, 800f), 12f, 16f);
+            Assert.IsFalse(tight.Overlaps(new Rect(400f, 150f, 200f, 100f)), "It never covers the icon.");
+            Assert.GreaterOrEqual(tight.yMin, 16f);
+        }
+
+        [UnityTest]
+        public IEnumerator ClickingTheVault_OpensTheDrawerUnderTheIcon_OnScreen_AndNeverOverTheIcon([Values(false, true)] bool portrait)
+        {
+            yield return OpenScenario(Scenarios.PlanetsToPlace);
+            if (portrait) yield return UsePhoneScreen();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var icon = renderer.VaultOf(renderer.Viewer);
+            icon.GetComponent<VaultBubble>().SetOpen(true);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            AssertUnderTheIcon((RectTransform)icon.Find("Vault cards"), icon, "The drawer");
+        }
+
+        [UnityTest]
+        public IEnumerator DuringAPayment_TheShelfOpensUnderTheVaultIcon_OnScreen_AndNeverOverTheIcon([Values(false, true)] bool portrait)
+        {
+            yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
+            if (portrait) yield return UsePhoneScreen();
+            yield return ShelfSettled();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Assert.IsNotNull(renderer.VaultShelf, "The shelf is open while the viewer pays.");
+            AssertUnderTheIcon(renderer.VaultShelf.Root, renderer.VaultOf(renderer.Viewer), "The shelf");
+        }
+
+        /// <summary>The panel lies inside the canvas, does not cover the Vault icon, and is under it unless it slid up beside it.</summary>
+        private static void AssertUnderTheIcon(RectTransform panel, RectTransform icon, string what)
+        {
+            var canvas = (RectTransform)panel.GetComponentInParent<Canvas>().rootCanvas.transform;
+            Rect In(RectTransform r)
+            {
+                var corners = new Vector3[4];
+                r.GetWorldCorners(corners);
+                var low = canvas.InverseTransformPoint(corners[0]);
+                var high = canvas.InverseTransformPoint(corners[2]);
+                return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+            }
+            var shelf = In(panel);
+            var door = In(icon);
+            var screen = canvas.rect;
+            Assert.GreaterOrEqual(shelf.xMin, screen.xMin - 0.5f, what + " is inside the screen (left).");
+            Assert.LessOrEqual(shelf.xMax, screen.xMax + 0.5f, what + " is inside the screen (right).");
+            Assert.GreaterOrEqual(shelf.yMin, screen.yMin - 0.5f, what + " is inside the screen (bottom).");
+            Assert.LessOrEqual(shelf.yMax, screen.yMax + 0.5f, what + " is inside the screen (top).");
+            Assert.IsFalse(shelf.Overlaps(door), what + " never covers the Vault icon.");
+            var under = shelf.yMax <= door.yMin + 0.5f && shelf.xMin < door.center.x && shelf.xMax > door.center.x;
+            var beside = shelf.xMax <= door.xMin + 0.5f || shelf.xMin >= door.xMax - 0.5f;
+            Assert.IsTrue(under || beside, what + " lies under the icon, or beside it when it had to slide up.");
+        }
+
+        private static IEnumerator UsePhoneScreen()
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            const int width = 720;
+            const int height = 1280;
+            layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = layout.GetComponent<UnityEngine.UI.CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            var fit = Mathf.Min(1f, Mathf.Min(Screen.width / (float)width, Screen.height / (float)height));
+            rect.localScale = new Vector3(fit, fit, 1f);
+            rect.position = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+            var camera = new GameObject("Phone screen camera", typeof(Camera)).GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Screen.height / 2f;
+            camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
+            canvas.worldCamera = camera;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
         [UnityTest]
         public IEnumerator ARedrawWhileACardFliesIntoTheRow_LeavesNoCardHiddenAndNoGhostBehindForIt()
         {

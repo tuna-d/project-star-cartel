@@ -113,8 +113,8 @@ namespace StarCartel.Presentation
         private const float PaymentShelfGap = 16f;
 
         /// <summary>The Vault Shelf in portrait lies in the hand's place; its height, and the Holo Floor and the crystal above it.</summary>
-        private const float PortraitShelfHeight = 284f;
-        private const float PortraitPaymentFloorBottom = PortraitShelfHeight + 14f;
+        private const float PortraitShelfHeight = 266f;
+        private const float PortraitPaymentFloorBottom = 298f;
         private const float PortraitPaymentFloorHeight = 262f;
 
         /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
@@ -173,18 +173,72 @@ namespace StarCartel.Presentation
             (((RectTransform)hand.parent).rect.width - LandscapeHandLeft - LandscapeHandRight) * LandscapePaymentFloorShare;
 
         /// <summary>
-        /// Places the Vault Shelf of <paramref name="shelf"/> where the viewer's Vault cards lie while they pay. Landscape:
-        /// the right of the hand's place, beside the Holo Floor and level with it, above the peek of the lowered hand so its
-        /// caption and rail never lie over the hand. Portrait: the whole hand's place, under the floor.
+        /// Places the Vault Shelf of <paramref name="shelf"/> under the Vault icon while the viewer pays, in landscape and
+        /// portrait alike (see <see cref="ShelfUnder"/>). It is as wide and as high as the room beside the Holo Floor in
+        /// landscape (the whole width of the hand's place in portrait) and lies in the Vault's parent.
         /// </summary>
         public void PlaceShelf(RectTransform shelf, ScreenLayout layout)
         {
-            if (layout == ScreenLayout.Portrait)
-            {
-                BottomStretch(shelf, 16f, 6f, 16f, PortraitShelfHeight);
-                return;
-            }
-            BottomStretch(shelf, LandscapeHandLeft + LandscapePaymentFloorWidth() + PaymentShelfGap, LandscapePaymentFloorBottom, LandscapeHandRight, LandscapePaymentFloorHeight);
+            var parent = (RectTransform)vault.parent;
+            // The shelf stays under the Payment Ledger and, in portrait, the Holo Floor above it, so its top never rises above their feet.
+            var portrait = layout == ScreenLayout.Portrait;
+            var size = portrait
+                ? new Vector2(parent.rect.width - 32f, PortraitShelfHeight)
+                : new Vector2(parent.rect.width - LandscapeHandLeft - LandscapePaymentFloorWidth() - PaymentShelfGap - LandscapeHandRight,
+                    LandscapePaymentFloorHeight);
+            PlaceUnderVault(shelf, size, parent.rect.yMin + (portrait ? PortraitPaymentFloorBottom - PaymentShelfGap
+                : LandscapePaymentFloorBottom + LandscapePaymentFloorHeight));
+        }
+
+        /// <summary>Lies <paramref name="target"/> (a child of the Vault's parent) of about <paramref name="size"/> under the Vault icon, its top no higher than <paramref name="ceiling"/> (in the parent's coordinates); see <see cref="ShelfUnder"/>.</summary>
+        public void PlaceUnderVault(RectTransform target, Vector2 size, float ceiling)
+        {
+            var parent = (RectTransform)vault.parent;
+            var icon = LocalRect(parent, vault);
+            var placed = ShelfUnder(icon, size, parent.rect, ShelfIconGap, ShelfEdgeMargin, ceiling);
+            target.anchorMin = target.anchorMax = new Vector2(0.5f, 0.5f);
+            target.pivot = new Vector2(0f, 0f);
+            target.anchoredPosition = placed.position - parent.rect.center;
+            target.sizeDelta = placed.size;
+        }
+
+        /// <summary>The air between the Vault icon's foot and the shelf under it, and the least air between a shelf and the screen edge.</summary>
+        public const float ShelfIconGap = 12f;
+        public const float ShelfEdgeMargin = 16f;
+
+        /// <summary>
+        /// Where a Vault Shelf of <paramref name="size"/> lies for a Vault icon at <paramref name="icon"/>, inside
+        /// <paramref name="bounds"/> (all in one coordinate system, y up), its top never above <paramref name="ceiling"/>. Under the icon, centred
+        /// on it and kept inside the bounds. Too near the bottom edge it slides up to stay on screen; if it would then cover the icon it moves to the
+        /// side of the icon instead, and only when neither side has room does it get shorter. It never covers the icon.
+        /// </summary>
+        public static Rect ShelfUnder(Rect icon, Vector2 size, Rect bounds, float gap, float margin, float ceiling = float.MaxValue)
+        {
+            var width = Mathf.Min(size.x, bounds.width - 2f * margin);
+            var left = Mathf.Clamp(icon.center.x - width / 2f, bounds.xMin + margin, bounds.xMax - margin - width);
+            var top = Mathf.Min(icon.yMin - gap, ceiling);
+            var floor = bounds.yMin + margin;
+            var height = Mathf.Min(size.y, bounds.height - 2f * margin, Mathf.Max(0f, ceiling - floor));
+            if (top - height >= floor) return new Rect(left, top - height, width, height);
+            var slidTop = floor + height;
+            var covered = new Rect(icon.xMin - gap, icon.yMin - gap, icon.width + 2f * gap, icon.height + 2f * gap);
+            if (slidTop <= covered.yMin || left + width <= covered.xMin || left >= covered.xMax)
+                return new Rect(left, floor, width, height);
+            var beside = new[] { covered.xMin - width, covered.xMax };
+            foreach (var x in beside)
+                if (x >= bounds.xMin + margin && x + width <= bounds.xMax - margin)
+                    return new Rect(x, floor, width, height);
+            return new Rect(left, floor, width, Mathf.Max(0f, top - floor));
+        }
+
+        /// <summary>Where <paramref name="rect"/> lies in <paramref name="space"/>'s coordinates.</summary>
+        public static Rect LocalRect(RectTransform space, RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var low = space.InverseTransformPoint(corners[0]);
+            var high = space.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(Mathf.Min(low.x, high.x), Mathf.Min(low.y, high.y), Mathf.Max(low.x, high.x), Mathf.Max(low.y, high.y));
         }
 
         /// <summary>Two pieces of a banner line, centred together in their parent.</summary>

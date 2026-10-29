@@ -220,6 +220,33 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ACardDroppedOnTheVault_FliesIntoTheVaultIcon_AsAClickDoes([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+            var card = HandCard("money.3");
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(vault));
+            Release();
+            var flights = GameObject.Find("Flights").transform;
+            var target = vault.TransformPoint(vault.rect.center);
+            var nearest = float.MaxValue;
+            var seen = false;
+            for (var elapsed = 0f; elapsed < 3f; elapsed += Time.unscaledDeltaTime)
+            {
+                foreach (var ghost in flights.GetComponentsInChildren<CardView>(false))
+                {
+                    seen = true;
+                    nearest = Mathf.Min(nearest, Vector3.Distance(ghost.transform.position, target));
+                }
+                yield return null;
+            }
+            Assert.IsTrue(seen, "The dropped card flies.");
+            Assert.Less(nearest, 12f, "The dropped card ends its flight on the middle of the Vault icon, as a click's does.");
+        }
+
+        [UnityTest]
         public IEnumerator DraggingAPlanet_DoesNotLightTheVault_AndLettingGoOutsideEveryLitZone_FliesTheCardBack()
         {
             yield return OpenGame();
