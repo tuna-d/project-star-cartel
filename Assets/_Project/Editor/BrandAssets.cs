@@ -16,18 +16,19 @@ namespace StarCartel.EditorTools
         public const string Folder = "Assets/_Project/Art/Brand";
         public const string WordmarkPath = Folder + "/Wordmark.png";
         public const string EmblemPath = Folder + "/Emblem.png";
+        public const string EclipsePath = Folder + "/Eclipse.png";
         public const string AppIconPath = Folder + "/Icons/AppIcon.png";
         public const string AdaptiveBackgroundPath = Folder + "/Icons/AppIconBackground.png";
         public const string AdaptiveForegroundPath = Folder + "/Icons/AppIconForeground.png";
 
-        /// <summary>The wordmark and emblem import as UI sprites, the icons as plain uncompressed textures; set once, so later tweaks in the Inspector stay.</summary>
+        /// <summary>The wordmark and emblems import as UI sprites, the icons as plain uncompressed textures; set once, so later tweaks in the Inspector stay.</summary>
         public sealed class Importer : AssetPostprocessor
         {
             private void OnPreprocessTexture()
             {
                 if (!assetPath.StartsWith(Folder + "/") || !assetImporter.importSettingsMissing) return;
                 var importer = (TextureImporter)assetImporter;
-                var isSprite = assetPath == WordmarkPath || assetPath == EmblemPath;
+                var isSprite = assetPath == WordmarkPath || assetPath == EmblemPath || assetPath == EclipsePath;
                 importer.textureType = isSprite ? TextureImporterType.Sprite : TextureImporterType.Default;
                 importer.spriteImportMode = isSprite ? SpriteImportMode.Single : SpriteImportMode.None;
                 importer.mipmapEnabled = false;

@@ -3,6 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools/render-brand.ps1
 # The SVG files are the source of truth; edit them and run this again, then let Unity reimport.
 
+param([switch]$EclipseOnly)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $svgDir = Join-Path $root "Assets/_Project/Art/Brand/Svg"
@@ -27,21 +29,28 @@ function Render($svgName, $pngName, $width, $height) {
         Set-Content -Encoding utf8 $html
     $png = Join-Path $outDir $pngName
     New-Item -ItemType Directory -Force (Split-Path $png) | Out-Null
-    & $browser --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files --default-background-color=00000000 `
+    & $browser --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files --default-background-color=00000000 --user-data-dir="$work/browser-profile" `
         --force-device-scale-factor=1 --window-size="$width,$height" --screenshot="$png" ([Uri]$html).AbsoluteUri | Out-Null
     if (-not (Test-Path $png)) { throw "Rendering $pngName failed." }
     Write-Host "Rendered $pngName ($width x $height)"
 }
 
-# The wordmark is 876 x 140 in its own units; it is rendered at twice that for sharp scaling in the menu.
-Render "wordmark.svg" "Wordmark.png" 1752 280
-Render "emblem.svg" "Emblem.png" 512 512
-Render "app-icon.svg" "Icons/AppIcon.png" 1024 1024
-Render "app-icon-background.svg" "Icons/AppIconBackground.png" 432 432
-Render "app-icon-foreground.svg" "Icons/AppIconForeground.png" 432 432
-Render "app-icon.svg" "Icons/Favicon.png" 64 64
+# Render only the replaceable splash placeholder with -EclipseOnly; other screens keep their current brand art.
+Render "eclipse.svg" "Eclipse.png" 512 512
+if (-not $EclipseOnly) {
+    # The wordmark is 876 x 140 in its own units; it is rendered at twice that for sharp scaling in the menu.
+    Render "wordmark.svg" "Wordmark.png" 1752 280
+    Render "emblem.svg" "Emblem.png" 512 512
+    Render "app-icon.svg" "Icons/AppIcon.png" 1024 1024
+    Render "app-icon-background.svg" "Icons/AppIconBackground.png" 432 432
+    Render "app-icon-foreground.svg" "Icons/AppIconForeground.png" 432 432
+    Render "app-icon.svg" "Icons/Favicon.png" 64 64
 
-# The web template ships its own copy of the favicon (templates are copied as they are).
-Copy-Item (Join-Path $outDir "Icons/Favicon.png") (Join-Path $root "Assets/WebGLTemplates/StarCartel/TemplateData/favicon.png") -Force
+    # The web template ships its own copy of the favicon (templates are copied as they are).
+    Copy-Item (Join-Path $outDir "Icons/Favicon.png") (Join-Path $root "Assets/WebGLTemplates/StarCartel/TemplateData/favicon.png") -Force
+}
 
+if (-not ([IO.Path]::GetFullPath($work)).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
+    throw "The render workspace is outside the temporary directory."
+}
 Remove-Item -Recurse -Force $work

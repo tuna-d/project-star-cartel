@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace StarCartel.Tests
 {
-    /// <summary>The layered key art behind the main menu and the splash, and its parallax.</summary>
+    /// <summary>The main menu's layered key art and parallax, with a separate game horizon on the splash.</summary>
     public class MenuKeyArtTests : PlayModeInputFixture
     {
         private bool _reduceMotion;
@@ -87,13 +87,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Splash_ShowsTheKeyArt()
+        public IEnumerator Splash_ShowsTheGameHorizon_WithoutMenuKeyArt()
         {
             SceneManager.LoadScene(GameLaunch.SplashScene);
             yield return null;
             yield return null;
 
-            Assert.IsNotNull(Object.FindFirstObjectByType<MenuKeyArt>(), "The splash reuses the key art.");
+            Assert.IsNull(Object.FindFirstObjectByType<MenuKeyArt>(), "The splash has its own horizon backdrop.");
+            var backdrop = Object.FindFirstObjectByType<SplashScreen>().GetComponentsInChildren<TableSurface>().Single();
+            var rim = backdrop.transform.Find("Planet rim").GetComponent<Image>();
+            Assert.AreEqual("planet-rim", rim.sprite.texture.name, "The game-screen planet is present behind the logo.");
         }
 
         [UnityTest]
