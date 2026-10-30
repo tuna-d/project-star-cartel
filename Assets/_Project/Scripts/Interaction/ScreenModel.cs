@@ -81,6 +81,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<Card> Hand { get; }
 
+        /// <summary>The viewer's hand count, hidden along with the hand during Handoff.</summary>
+        public int HandCount => Hand.Count;
+
+        /// <summary>The number of cards a player may keep at the end of their turn.</summary>
+        public int HandLimit => CoreInfo.MaxHandSizeAtTurnEnd;
+
         /// <summary>
         /// Whether the <see cref="Viewer"/> has Auto-sort on, which keeps their <see cref="Hand"/> in a fixed order with
         /// new cards in their place; off at the start of every game.

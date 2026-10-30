@@ -182,8 +182,76 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-carrier-launch-portrait.png", () => Launching(0.9f));
         }
 
+        /// <summary>All ten ship kinds enlarged to 300 px, using their actual engine rendering, in both flight directions.</summary>
+        [UnityTest]
+        public IEnumerator SavesEveryShipEngine_InBothDirections()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var canvas = layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            // Lift only the real sky renderer onto the canvas and hide the game UI for a labelled art contact sheet.
+            traffic.transform.SetParent(canvas, false);
+            foreach (Transform child in canvas)
+                if (child != traffic.transform) child.gameObject.SetActive(false);
+            Ui.Stretch((RectTransform)traffic.transform);
+            var labels = Ui.Stretch(Ui.Rect("Engine gallery labels", canvas));
+            foreach (ShipKind kind in System.Enum.GetValues(typeof(ShipKind)))
+            {
+                var index = (int)kind;
+                var label = Ui.Text(kind + " label", labels, font, 24f, Color.white, TMPro.TextAlignmentOptions.TopLeft,
+                    kind + " / " + ShipSpecs.GroupOf(kind));
+                Ui.Place(label.rectTransform, 60f + index / 5 * 960f, 40f + index % 5 * 200f, 840f, 34f);
+            }
+            void Show(int direction)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                foreach (ShipKind kind in System.Enum.GetValues(typeof(ShipKind)))
+                    traffic.Show(new SkyPass((int)kind + 1, new[] { new PlannedShip(kind, 0f, 0f) },
+                        direction, SkyLane.Upper, 0.5f, 0.12f), 4f);
+                var bodies = traffic.Bodies.ToArray();
+                for (var i = 0; i < bodies.Length; i++)
+                {
+                    var body = bodies[i];
+                    body.anchoredPosition = new Vector2(580f + i / 5 * 960f, 930f - i % 5 * 200f);
+                    var scale = 300f / body.rect.width;
+                    body.localScale = new Vector3(direction * scale, scale, 1f);
+                    body.localRotation = Quaternion.identity;
+                }
+                traffic.enabled = false;
+            }
+            void CheckAttachment(Texture2D image, Camera camera)
+            {
+                foreach (var body in traffic.Bodies)
+                {
+                    var kind = (ShipKind)System.Enum.Parse(typeof(ShipKind), body.name.Replace(" flying", ""));
+                    var nozzles = ShipSpecs.NozzlesOf(kind);
+                    for (var i = 0; i < nozzles.Count; i++)
+                    {
+                        var core = (RectTransform)body.Find("Engine core " + i);
+                        // Probe just aft of the physical aperture, beyond the hull: the plume must connect here.
+                        var world = core.TransformPoint(new Vector3(-nozzles[i].Diameter * body.rect.width * 0.65f, 0f));
+                        var pixel = camera.WorldToScreenPoint(world);
+                        var colour = image.GetPixel(Mathf.RoundToInt(pixel.x), Mathf.RoundToInt(pixel.y));
+                        Assert.Greater(Mathf.Max(colour.r, colour.g, colour.b), 0.18f, kind + " engine " + i + " plume attaches to its nozzle.");
+                    }
+                }
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-right.png", () => Show(1), CheckAttachment);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-left.png", () => Show(-1), CheckAttachment);
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
-            System.Action redraw = null)
+            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
         {
             // The canvas becomes a world-space canvas of the size the canvas scaler would give a window of this size.
             var canvas = layout.GetComponent<Canvas>();
@@ -200,7 +268,7 @@ namespace StarCartel.Tests
             yield return null;
             Canvas.ForceUpdateCanvases();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; playback != null && playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             // Let the layout and the rail settle.
             for (var i = 0; i < 90; i++) yield return null;
             if (redraw != null)
@@ -229,6 +297,7 @@ namespace StarCartel.Tests
                 RenderTexture.active = texture;
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 image.Apply();
+                verify?.Invoke(image, camera);
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, image.EncodeToPNG());

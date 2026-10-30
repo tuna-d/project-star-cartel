@@ -136,12 +136,12 @@ namespace StarCartel.Tests
             var cue = Motion(MotionCueKind.Count, CueTarget.Vault, Viewer, 4);
 
             _effects.Begin(new[] { cue });
-            Assert.That(label.text, Does.Contain(Crystals.Format(drawn - 4)), "The total starts from what it was before the move.");
+            Assert.AreEqual((drawn - 4).ToString(), label.text, "The total starts from what it was before the move.");
 
             _effects.Play(new[] { cue });
-            for (var waited = 0f; waited < 3f && !label.text.Contains(Crystals.Format(drawn)); waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 3f && label.text != drawn.ToString(); waited += Time.unscaledDeltaTime) yield return null;
 
-            Assert.That(label.text, Does.Contain(Crystals.Format(drawn)), "It counts up to the total.");
+            Assert.AreEqual(drawn.ToString(), label.text, "It counts up to the total.");
         }
 
         private static CardDefinition Money() => DeckFactory.CreateDeck().First(d => d.CashValue > 0 && !d.IsPlanet);

@@ -4,37 +4,50 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The viewer's crystal, with a persistent open state and a scrollable drawer inside the safe area.</summary>
+    /// <summary>The viewer's Vault door, with a persistent open state and a scrollable drawer inside the safe area.</summary>
     public sealed class VaultBubble : MonoBehaviour
     {
-        /// <summary>The name of the crystal button, which the screen looks it up by to flare it.</summary>
+        /// <summary>The established Vault button anchor, used by flights and shelf feedback.</summary>
         public const string CrystalName = "Vault crystal";
 
         private RectTransform _drawer;
         private CanvasGroup _group;
         private Sequence _motion;
+        private RectTransform _dial;
+        private Tween _dialMotion;
+        private float _dialAngle;
         private int _viewer = -1;
         private bool _shelf;
         private bool _reduceMotion;
         public bool IsOpen { get; private set; }
 
         /// <summary>
-        /// Draws the crystal and the drawer, and returns where the drawer's cards go. While the viewer pays
+        /// Draws the door and the drawer, and returns where the drawer's cards go. While the viewer pays
         /// (<paramref name="shelf"/>) the Vault Shelf replaces the drawer: it stays closed and cannot be opened.
         /// </summary>
-        public RectTransform Build(UiStyle style, Sprite crystal, int viewer, bool shelf, bool reduceMotion)
+        public RectTransform Build(UiStyle style, int viewer, bool shelf, bool reduceMotion)
         {
             _motion.Stop();
+            _dialMotion.Stop();
+            if (_viewer != viewer) _dialAngle = 0f;
             if (_viewer != viewer || shelf) IsOpen = false;
             _viewer = viewer;
             _shelf = shelf;
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
             var button = Ui.Button(CrystalName, transform, style.BodyFont, Tokens.Type.Label, "",
-                Color.white, Tokens.Colors.Text, crystal, Toggle);
-            button.image.type = Image.Type.Simple;
-            button.image.preserveAspect = true;
+                Color.clear, Tokens.Colors.Text, null, Toggle);
             Ui.Stretch((RectTransform)button.transform);
+            var door = Ui.Rect("Door", button.transform, typeof(VaultDoorGraphic)).GetComponent<VaultDoorGraphic>();
+            Ui.Stretch(door.rectTransform);
+            door.raycastTarget = false;
+            button.targetGraphic = door;
+            var dial = Ui.Rect("Dial", button.transform, typeof(VaultDoorGraphic)).GetComponent<VaultDoorGraphic>();
+            Ui.Stretch(dial.rectTransform);
+            dial.raycastTarget = false;
+            dial.DrawDial();
+            _dial = dial.rectTransform;
+            _dial.localEulerAngles = Vector3.forward * _dialAngle;
             var panel = style.Panel("Vault cards", transform, catchesClicks: true);
             _drawer = panel.rectTransform;
             var safe = (RectTransform)transform.parent;
@@ -62,6 +75,17 @@ namespace StarCartel.Presentation
         }
 
         private void Toggle() => SetOpen(!IsOpen);
+
+        /// <summary>A receipt turns the 24-tick dial one notch; totals counting up do not each turn it again.</summary>
+        public void TurnDial(bool reduceMotion)
+        {
+            if (reduceMotion || _dial == null) return;
+            _dialMotion.Stop();
+            var from = _dialAngle + Mathf.DeltaAngle(_dialAngle, _dial.localEulerAngles.z);
+            _dialAngle += 15f;
+            _dialMotion = Tween.Custom(from, _dialAngle, 0.32f,
+                angle => _dial.localEulerAngles = Vector3.forward * angle, Ease.OutCubic, useUnscaledTime: true);
+        }
 
         public void SetOpen(bool open)
         {
@@ -94,6 +118,10 @@ namespace StarCartel.Presentation
             SetOpen(false);
         }
 
-        private void OnDisable() => _motion.Stop();
+        private void OnDisable()
+        {
+            _motion.Stop();
+            _dialMotion.Stop();
+        }
     }
 }

@@ -47,11 +47,11 @@ namespace StarCartel.Presentation
         private float _restAlpha;
         private bool _overDropZone;
 
-        /// <summary>How small and faint the held card gets over a Drop Zone, so the zone's label stays readable.</summary>
-        private const float OverZoneScale = 0.55f;
-        private const float OverZoneAlpha = 0.5f;
+        /// <summary>A held card stays readable over a Drop Zone; only the zone itself lights up.</summary>
+        private const float OverZoneScale = 1f;
+        private const float OverZoneAlpha = 1f;
 
-        /// <summary>Leaves the landing label readable while this card is over an offered play.</summary>
+        /// <summary>Keeps the card's hand size and opacity while it is over an offered play.</summary>
         public void SetOverDropZone(bool over) => SetOverDropZone(over, true);
 
         private void SetOverDropZone(bool over, bool immediate)

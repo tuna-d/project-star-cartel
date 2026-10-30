@@ -390,6 +390,7 @@ namespace StarCartel.Presentation
         private void Count(PlayerId player, int amount, float scale)
         {
             if (amount == 0) return;
+            if (amount > 0) _renderer.TurnVaultDial(player);
             if (!_shown.TryGetValue(player, out var from)) from = _renderer.DrawnVaultTotal(player);
             var to = from + amount;
             _shown[player] = to;
