@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.Presentation;
+using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,6 +16,30 @@ namespace StarCartel.Tests
     /// <summary>The MainMenu scene as a player uses it, with a simulated mouse.</summary>
     public class MainMenuTests : PlayModeInputFixture
     {
+        private GameSetup _lastSetup;
+        private string _playerName;
+
+        public override void Setup()
+        {
+            base.Setup();
+            _lastSetup = GameLaunch.Setup;
+            _playerName = GameLaunch.Settings.PlayerName;
+            GameLaunch.Setup = null;
+        }
+
+        public override void TearDown()
+        {
+            GameLaunch.Setup = _lastSetup;
+            if (GameLaunch.Settings.PlayerName != _playerName)
+            {
+                GameLaunch.Settings.PlayerName = _playerName;
+                GameLaunch.SaveSettings();
+            }
+            var fade = Object.FindFirstObjectByType<ScreenFade>();
+            if (fade != null) Object.DestroyImmediate(fade.gameObject);
+            base.TearDown();
+        }
+
         [UnityTest]
         public IEnumerator EverySeatsNameField_CanBeClickedAndTypedInto()
         {
@@ -90,7 +115,7 @@ namespace StarCartel.Tests
             yield return null;
 
             var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.GetComponentInChildren<TMP_Text>()?.text == "START GAME");
+                .First(b => b.GetComponentInChildren<TMP_Text>()?.text == "LAUNCH");
             var corners = new Vector3[4];
             ((RectTransform)start.transform).GetWorldCorners(corners);
             var canvas = start.GetComponentInParent<Canvas>().rootCanvas;
@@ -99,6 +124,139 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(corners[0].y, 0f, "START GAME's bottom edge is on screen.");
             Assert.LessOrEqual(corners[1].y, bounds.height * scale + 0.5f, "START GAME's top edge is on screen.");
         }
+
+        [UnityTest]
+        public IEnumerator CommandDeck_CrewChoicesAndClockSurviveRebuilding()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            Assert.IsNotNull(GameObject.Find("NEW MISSION"), "The setup is the Command deck.");
+            foreach (var count in new[] { 5, 2, 4, 3, 5 })
+            {
+                yield return Click(mouse, (RectTransform)ButtonLabelled(count.ToString()).transform);
+                Assert.AreEqual(count, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Count(field => field.transform.parent.name == "Name"));
+                Assert.IsTrue(ButtonLabelled(count.ToString()).GetComponent<HoloButton>().Chosen);
+                Assert.AreEqual(Tokens.Colors.Accent, ButtonLabelled(count.ToString()).GetComponentInChildren<TMP_Text>().color,
+                    "The selected table keeps its numeral readable over the dark teal fill.");
+            }
+            var seat = GameObject.Find("Seat 1");
+            var kind = seat.GetComponentsInChildren<Button>().First(b => b.name == "Kind");
+            yield return Click(mouse, (RectTransform)kind.transform);
+            Assert.AreEqual("AI", kind.GetComponentInChildren<TMP_Text>().text);
+            var difficulty = seat.GetComponentsInChildren<Button>().First(b => b.name == "Difficulty");
+            var before = difficulty.GetComponentInChildren<TMP_Text>().text;
+            yield return Click(mouse, (RectTransform)difficulty.transform);
+            var after = difficulty.GetComponentInChildren<TMP_Text>().text;
+            Assert.AreNotEqual(before, after);
+            yield return Click(mouse, (RectTransform)ButtonLabelled("90s").transform);
+            Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
+            yield return null;
+            Assert.IsTrue(ButtonLabelled("90s").GetComponent<HoloButton>().Chosen);
+            Assert.AreEqual(after, GameObject.Find("Seat 1").GetComponentsInChildren<Button>()
+                .First(b => b.name == "Difficulty").GetComponentInChildren<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator Launch_UsesTheCrewNamesSeatKindsDifficultyAndClock()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            yield return Click(mouse, (RectTransform)ButtonLabelled("3").transform);
+            var firstName = GameObject.Find("Seat 1").GetComponentInChildren<TMP_InputField>();
+            firstName.text = "Ada";
+            var thirdKind = GameObject.Find("Seat 3").GetComponentsInChildren<Button>().First(b => b.name == "Kind");
+            yield return Click(mouse, (RectTransform)thirdKind.transform);
+            var difficulty = GameObject.Find("Seat 2").GetComponentsInChildren<Button>().First(b => b.name == "Difficulty");
+            yield return Click(mouse, (RectTransform)difficulty.transform);
+            var chosenDifficulty = difficulty.GetComponentInChildren<TMP_Text>().text;
+            yield return Click(mouse, (RectTransform)ButtonLabelled("90s").transform);
+            yield return Click(mouse, (RectTransform)ButtonLabelled("LAUNCH").transform);
+            var until = Time.realtimeSinceStartup + 5f;
+            while ((SceneManager.GetActiveScene().name != GameLaunch.GameScene || ScreenFade.IsFading)
+                && Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual(GameLaunch.GameScene, SceneManager.GetActiveScene().name);
+            Assert.IsNotNull(GameLaunch.Setup);
+            Assert.AreEqual(3, GameLaunch.Setup.PlayerCount);
+            Assert.AreEqual("Ada", GameLaunch.Setup.PlayerNames[0]);
+            Assert.AreEqual(SeatKind.HumanPlayer, GameLaunch.Setup.Seats[2]);
+            Assert.AreEqual(chosenDifficulty, GameLaunch.Setup.Difficulties[1].ToString().ToUpperInvariant());
+            Assert.AreEqual(90, GameLaunch.Setup.TurnTimer);
+        }
+
+        [UnityTest]
+        public IEnumerator CommandDeck_FiveCrewCardsAndControlsFitPortrait()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var canvas = Object.FindFirstObjectByType<MainMenuScreen>().GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var root = (RectTransform)canvas.transform;
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(720f, 1280f);
+            root.localScale = Vector3.one;
+            root.position = Vector3.zero;
+            Canvas.ForceUpdateCanvases();
+            Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
+            yield return null;
+            ButtonLabelled("5").onClick.Invoke();
+            Canvas.ForceUpdateCanvases();
+            var panel = (RectTransform)GameObject.Find("Players").transform;
+            foreach (var control in panel.GetComponentsInChildren<Selectable>())
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)control.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    Assert.IsTrue(root.rect.Contains(root.InverseTransformPoint(corner)), control.name + " stays on screen.");
+                    Assert.IsTrue(panel.rect.Contains(panel.InverseTransformPoint(corner)), control.name + " stays in the Command deck.");
+                }
+            }
+            var lastCard = (RectTransform)GameObject.Find("Seat 5").transform;
+            var clock = (RectTransform)GameObject.Find("Turn Clock").transform;
+            var launch = (RectTransform)ButtonLabelled("LAUNCH").transform;
+            Assert.Greater(-clock.anchoredPosition.y, -lastCard.anchoredPosition.y + lastCard.rect.height);
+            Assert.Greater(-launch.anchoredPosition.y, -clock.anchoredPosition.y + clock.rect.height);
+        }
+
+        [UnityTest]
+        public IEnumerator CrewNames_AreReadableForEveryCrewSize()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            foreach (var count in new[] { 2, 3, 4, 5 })
+            {
+                ButtonLabelled(count.ToString()).onClick.Invoke();
+                yield return null;
+                foreach (var field in Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Where(f => f.transform.parent.name == "Name"))
+                {
+                    var hint = (TMP_Text)field.placeholder;
+                    hint.ForceMeshUpdate();
+                    Assert.IsFalse(hint.isTextTruncated, $"{count} crew: {hint.text} is readable before typing.");
+                    field.text = "Ada";
+                    yield return null;
+                    field.textComponent.ForceMeshUpdate();
+                    Assert.IsFalse(field.textComponent.isTextTruncated, $"{count} crew: the typed name is readable.");
+                    field.text = "";
+                }
+            }
+        }
+
+        private static Button ButtonLabelled(string label) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
 
         private IEnumerator Click(Mouse mouse, RectTransform target)
         {

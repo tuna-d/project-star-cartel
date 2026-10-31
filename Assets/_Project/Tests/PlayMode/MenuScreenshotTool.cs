@@ -1,5 +1,7 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
+using TMPro;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
@@ -20,10 +22,13 @@ namespace StarCartel.Tests
         {
             yield return Capture(1920, 1080, "menu-landscape.png");
             yield return Capture(1080, 2340, "menu-portrait.png");
+            yield return Capture(1920, 1080, "menu-five-landscape.png", 5);
+            yield return Capture(1080, 2340, "menu-five-portrait.png", 5);
         }
 
-        private static IEnumerator Capture(int width, int height, string fileName)
+        private static IEnumerator Capture(int width, int height, string fileName, int players = 2)
         {
+            GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = false;
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
             yield return null;
@@ -40,6 +45,9 @@ namespace StarCartel.Tests
             rect.position = Vector3.zero;
             Canvas.ForceUpdateCanvases();
             Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
+            yield return null;
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .First(button => button.GetComponentInChildren<TMP_Text>()?.text == players.ToString()).onClick.Invoke();
             yield return null;
             var traffic = Object.FindFirstObjectByType<SkyTraffic>();
             traffic.enabled = false;

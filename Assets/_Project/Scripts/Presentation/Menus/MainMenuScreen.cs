@@ -81,8 +81,8 @@ namespace StarCartel.Presentation
         [Tooltip("Turns How to Play to its next page.")]
         [SerializeField] private InputAction nextPage = new InputAction("Next page", InputActionType.Button, "<Keyboard>/rightArrow");
 
-        private const float SeatKindWidth = 120f;
-        private const float DifficultyWidth = 130f;
+        private const float SeatKindWidth = 82f;
+        private const float DifficultyWidth = 112f;
 
         private int _playerCount = CoreInfo.MinPlayers;
         private int _turnTimer;
@@ -103,6 +103,11 @@ namespace StarCartel.Presentation
         private readonly List<HoloButton> _difficultyButtons = new List<HoloButton>();
         private readonly List<RectTransform> _nameAreas = new List<RectTransform>();
         private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
+        private readonly List<CommandDeckGraphic> _tables = new List<CommandDeckGraphic>();
+        private readonly List<TMP_Text> _avatars = new List<TMP_Text>();
+        private RectTransform _crewPanel;
+        private RectTransform _clock;
+        private RectTransform _launch;
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
@@ -237,6 +242,8 @@ namespace StarCartel.Presentation
             _difficultyButtons.Clear();
             _nameAreas.Clear();
             _namePlaceholders.Clear();
+            _tables.Clear();
+            _avatars.Clear();
             _rise.Stop();
             if (keyArt != null && keyArt.Complete) BuildScene();
             else Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
@@ -252,25 +259,25 @@ namespace StarCartel.Presentation
 
             const float panelTop = 290f;
             const float panelHeight = 760f;
-            const float playersWidth = 640f;
+            var playersWidth = Mathf.Min(720f, width - 2f * Gap);
             const float developerWidth = 820f;
             var portrait = LayoutRule.ForShape(width, root.rect.height) == ScreenLayout.Portrait;
             if (DeveloperTools.Available && portrait)
             {
                 // A portrait screen has no room side by side: the developer settings stand under the players.
                 var stacked = Mathf.Min(developerWidth, width - 2f * Gap);
-                BuildPlayers(Panel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
+                BuildPlayers(DeckPanel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
                 BuildDeveloperSettings(Panel("Developer settings", (width - stacked) / 2f, panelTop + panelHeight + Gap, stacked, panelHeight));
             }
             else if (DeveloperTools.Available)
             {
                 var left = (width - playersWidth - Gap * 3f - developerWidth) / 2f;
-                BuildPlayers(Panel("Players", left, panelTop, playersWidth, panelHeight));
+                BuildPlayers(DeckPanel("Players", left, panelTop, playersWidth, panelHeight));
                 BuildDeveloperSettings(Panel("Developer settings", left + playersWidth + Gap * 3f, panelTop, developerWidth, panelHeight));
             }
             else
             {
-                BuildPlayers(Panel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
+                BuildPlayers(DeckPanel("Players", (width - playersWidth) / 2f, panelTop, playersWidth, panelHeight));
             }
             ShowPlayerCount();
 
@@ -383,81 +390,156 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The player count buttons, a row per seat (only the seats in play shown) with a button switching it between
-        /// Human Player and AI Player, for an AI Player a button switching its Difficulty, and its name field, the Turn
-        /// Timer buttons, and Start game.
+        /// The Command deck: round tables for crew size, a crew card per seat with editable name, kind and Difficulty,
+        /// slanted Turn Timer keys, and the LAUNCH bar. The controls keep their existing GameSetup bindings.
         /// </summary>
         private void BuildPlayers(RectTransform panel)
         {
+            _crewPanel = panel;
             var width = panel.rect.width;
-            Label(panel, "PLAYERS", 32f, 32f);
-
-            const float countWidth = 120f;
+            var tab = DeckGraphic("Mission tab", panel, CommandDeckGraphic.Shape.Tab, Tokens.Colors.Accent);
+            Ui.Place(tab.rectTransform, 0f, 0f, 266f, 46f);
+            var mission = _style.Heading("NEW MISSION", panel, "NEW MISSION", 20f, colour: Tokens.Colors.Background);
+            mission.characterSpacing = 4f;
+            Ui.Place(mission.rectTransform, 26f, 7f, 224f, 32f);
+            Label(panel, "CREW SIZE", 36f, 76f);
+            var countWidth = (width - 72f - 3f * 12f) / 4f;
             for (var count = CoreInfo.MinPlayers; count <= CoreInfo.MaxPlayers; count++)
             {
                 var chosen = count;
-                var button = _style.SecondaryButton(panel, count.ToString(), () =>
+                var button = DeckButton(panel, count.ToString(), () =>
                 {
                     _playerCount = chosen;
                     ShowPlayerCount();
-                });
-                Ui.Place((RectTransform)button.transform, 32f + (count - CoreInfo.MinPlayers) * (countWidth + Gap), 72f, countWidth, ButtonHeight);
+                }, CommandDeckGraphic.Shape.Tile);
+                Ui.Place((RectTransform)button.transform, 36f + (count - CoreInfo.MinPlayers) * (countWidth + 12f), 110f, countWidth, 90f);
+                var label = button.GetComponentInChildren<TMP_Text>();
+                Ui.Stretch(label.rectTransform, countWidth - 48f, 0f, 8f, 0f);
+                var table = DeckGraphic("Round table", button.transform, CommandDeckGraphic.Shape.Table, Color.white);
+                table.Seats = count;
+                Ui.Place(table.rectTransform, 6f, 8f, countWidth - 54f, 74f);
+                _tables.Add(table);
                 _countButtons.Add(button);
             }
 
-            Label(panel, "SEATS", 32f, 156f);
+            Label(panel, "CREW", 36f, 214f);
+            var cardWidth = (width - 72f - 20f) / 2f;
             for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
             {
                 var index = seat;
-                var row = Ui.Rect($"Seat {seat + 1}", panel);
-                Ui.Place(row, 32f, 196f + seat * (FieldHeight + Gap), width - 64f, FieldHeight);
+                var tint = CrewColour(seat);
+                var card = DeckGraphic($"Seat {seat + 1}", panel, CommandDeckGraphic.Shape.Card, tint);
+                var row = card.rectTransform;
+                var avatar = DeckGraphic("Avatar", row, CommandDeckGraphic.Shape.Avatar, tint);
+                Ui.Place(avatar.rectTransform, 14f, 24f, 62f, 62f);
+                var initial = _style.Heading("Initial", avatar.transform, "", 28f, TextAlignmentOptions.Center, Tokens.Colors.Background);
+                Ui.Stretch(initial.rectTransform);
+                _avatars.Add(initial);
+
+                var nameArea = Ui.Rect("Name", row);
+                Ui.Place(nameArea, 86f, 14f, cardWidth - 100f, 40f);
+                _nameAreas.Add(nameArea);
+                var field = InputField(nameArea, "", _names[seat], TMP_InputField.ContentType.Standard);
+                field.characterLimit = 16;
+                field.pointSize = 24f;
+                Ui.Stretch(field.textViewport, 10f, 0f, 8f, 0f);
+                foreach (var text in new[] { field.textComponent, (TMP_Text)field.placeholder })
+                {
+                    text.enableAutoSizing = true;
+                    text.fontSizeMin = 16f;
+                    text.fontSizeMax = 24f;
+                }
+                field.onValueChanged.AddListener(value =>
+                {
+                    _names[index] = value;
+                    ShowAvatar(index);
+                });
+                Ui.Stretch((RectTransform)field.transform);
+                _namePlaceholders.Add((TMP_Text)field.placeholder);
 
                 var kind = _style.SecondaryButton(row, "Kind", () =>
                 {
                     _seats[index] = _seats[index] == SeatKind.HumanPlayer ? SeatKind.AIPlayer : SeatKind.HumanPlayer;
                     ShowSeats();
-                }, font: boldFont);
-                Ui.Place((RectTransform)kind.transform, 0f, 0f, SeatKindWidth, FieldHeight);
+                }, size: 18f, font: boldFont);
+                Ui.Place((RectTransform)kind.transform, 86f, 60f, SeatKindWidth, 32f);
                 _seatKindLabels.Add(kind.GetComponentInChildren<TMP_Text>());
-
                 var difficulty = _style.SecondaryButton(row, "Difficulty", () =>
                 {
                     var all = (Difficulty[])System.Enum.GetValues(typeof(Difficulty));
                     _difficulties[index] = all[(System.Array.IndexOf(all, _difficulties[index]) + 1) % all.Length];
                     ShowSeats();
-                }, font: boldFont);
-                Ui.Place((RectTransform)difficulty.transform, SeatKindWidth + Gap, 0f, DifficultyWidth, FieldHeight);
+                }, size: 18f, font: boldFont);
+                Ui.Place((RectTransform)difficulty.transform, 86f + SeatKindWidth + 6f, 60f, DifficultyWidth, 32f);
                 _difficultyButtons.Add(difficulty);
-
-                var nameArea = Ui.Rect("Name", row);
-                _nameAreas.Add(nameArea);
-                var field = InputField(nameArea, "", _names[seat], TMP_InputField.ContentType.Standard);
-                field.characterLimit = 16;
-                field.onValueChanged.AddListener(value => _names[index] = value);
-                Ui.Stretch((RectTransform)field.transform);
-                _namePlaceholders.Add((TMP_Text)field.placeholder);
                 _nameRows.Add(row.gameObject);
             }
             ShowSeats();
 
-            const float timerTop = 528f;
-            Label(panel, "TURN TIMER", 32f, timerTop);
-            var timerWidth = (width - 64f - (GameSetup.TurnTimers.Count - 1) * Gap) / GameSetup.TurnTimers.Count;
+            _clock = Ui.Rect("Turn Clock", panel);
+            Ui.Place(_clock, 36f, 390f, width - 72f, 90f);
+            Label(_clock, "TURN CLOCK", 0f, 0f);
+            var timerWidth = (_clock.rect.width - (GameSetup.TurnTimers.Count - 1) * 12f) / GameSetup.TurnTimers.Count;
             for (var i = 0; i < GameSetup.TurnTimers.Count; i++)
             {
                 var seconds = GameSetup.TurnTimers[i];
-                var button = _style.SecondaryButton(panel, seconds == 0 ? "OFF" : $"{seconds}s", () =>
+                var button = DeckButton(_clock, seconds == 0 ? "OFF" : $"{seconds}s", () =>
                 {
                     _turnTimer = seconds;
                     ShowTurnTimer();
-                });
-                Ui.Place((RectTransform)button.transform, 32f + i * (timerWidth + Gap), timerTop + 40f, timerWidth, ButtonHeight);
+                }, CommandDeckGraphic.Shape.Key);
+                Ui.Place((RectTransform)button.transform, i * (timerWidth + 12f), 36f, timerWidth, 56f);
                 _turnTimerButtons.Add(button);
             }
             ShowTurnTimer();
+            var launch = DeckButton(panel, "LAUNCH", StartGame, CommandDeckGraphic.Shape.Launch, primary: true);
+            _launch = (RectTransform)launch.transform;
+            var chevrons = _style.Heading("Launch chevrons", launch.transform, ">>>", 24f, TextAlignmentOptions.Center, Tokens.Colors.Background);
+            Ui.Place(chevrons.rectTransform, width - 256f, 25f, 64f, 36f);
+        }
 
-            var start = _style.PrimaryButton(panel, "START GAME", StartGame);
-            Ui.Place((RectTransform)start.transform, 32f, panel.rect.height - 32f - 72f, width - 64f, 72f);
+        private static Color CrewColour(int seat) => new[]
+        {
+            new Color32(113, 216, 227, 255), new Color32(164, 139, 250, 255),
+            new Color32(245, 190, 102, 255), new Color32(114, 168, 250, 255), new Color32(116, 221, 166, 255)
+        }[seat];
+
+        private void ShowAvatar(int seat)
+        {
+            var name = string.IsNullOrWhiteSpace(_names[seat]) ? GameSetup.DefaultNames(_seats)[seat] : _names[seat];
+            _avatars[seat].text = name.Trim().Substring(0, 1).ToUpperInvariant();
+        }
+
+        private static CommandDeckGraphic DeckGraphic(string name, Transform parent, CommandDeckGraphic.Shape shape, Color tint)
+        {
+            var graphic = Ui.Rect(name, parent, typeof(CommandDeckGraphic)).GetComponent<CommandDeckGraphic>();
+            graphic.Drawing = shape;
+            graphic.color = tint;
+            graphic.raycastTarget = false;
+            return graphic;
+        }
+
+        private HoloButton DeckButton(Transform parent, string label, UnityEngine.Events.UnityAction clicked,
+            CommandDeckGraphic.Shape shape, bool primary = false)
+        {
+            var fill = DeckGraphic(label, parent, shape, Color.white);
+            fill.raycastTarget = true;
+            var button = fill.gameObject.AddComponent<HoloButton>();
+            var text = _style.Heading("Label", fill.transform, label, primary ? 32f : 26f, TextAlignmentOptions.Center);
+            Ui.Stretch(text.rectTransform, 12f, 0f, primary ? 80f : 12f, 0f);
+            button.Setup(primary ? ButtonKind.Primary : ButtonKind.Secondary, fill, text,
+                chosenLabel: primary ? null : (Color?)Tokens.Colors.Accent);
+            button.onClick.AddListener(clicked);
+            return button;
+        }
+
+        private RectTransform DeckPanel(string name, float x, float y, float width, float height)
+        {
+            var panel = Ui.Rect(name, root);
+            Ui.Place(panel, x, y, width, height);
+            var frame = DeckGraphic("Command deck frame", panel, CommandDeckGraphic.Shape.Frame, Color.white);
+            Ui.Stretch(frame.rectTransform, 0f, 46f, 0f, 0f);
+            return panel;
         }
 
         /// <summary>
@@ -522,8 +604,33 @@ namespace StarCartel.Presentation
         /// <summary>Highlights the chosen player count and shows a name field per seat in play.</summary>
         private void ShowPlayerCount()
         {
-            for (var i = 0; i < _countButtons.Count; i++) Highlight(_countButtons[i], i + CoreInfo.MinPlayers == _playerCount);
-            for (var seat = 0; seat < _nameRows.Count; seat++) _nameRows[seat].SetActive(seat < _playerCount);
+            for (var i = 0; i < _countButtons.Count; i++)
+            {
+                var chosen = i + CoreInfo.MinPlayers == _playerCount;
+                Highlight(_countButtons[i], chosen);
+                _tables[i].Selected = chosen;
+            }
+            var width = _crewPanel.rect.width;
+            var height = _playerCount <= 2 ? 700f : 760f;
+            _crewPanel.sizeDelta = new Vector2(width, height);
+            var cardWidth = (width - 92f) / 2f;
+            var cardHeight = _playerCount > 4 ? 72f : _playerCount > 2 ? 98f : 110f;
+            for (var seat = 0; seat < _nameRows.Count; seat++)
+            {
+                var row = (RectTransform)_nameRows[seat].transform;
+                row.gameObject.SetActive(seat < _playerCount);
+                Ui.Place(row, 36f + seat % 2 * (cardWidth + 20f), 244f + seat / 2 * (cardHeight + 10f), cardWidth, cardHeight);
+                var compact = cardHeight < 90f;
+                Ui.Place((RectTransform)row.Find("Avatar"), 14f, compact ? 12f : 24f, compact ? 48f : 62f, compact ? 48f : 62f);
+                Ui.Place(_nameAreas[seat], 86f, compact ? 4f : 12f, cardWidth - 100f, compact ? 30f : 40f);
+                Ui.Place((RectTransform)row.Find("Kind"), 86f, compact ? 38f : 60f, SeatKindWidth, compact ? 28f : 32f);
+                Ui.Place((RectTransform)_difficultyButtons[seat].transform, 86f + SeatKindWidth + 6f, compact ? 38f : 60f,
+                    Mathf.Min(DifficultyWidth, cardWidth - 86f - SeatKindWidth - 16f), compact ? 28f : 32f);
+            }
+            var rows = (_playerCount + 1) / 2;
+            var clockTop = Mathf.Max(390f, 244f + rows * cardHeight + (rows - 1) * 10f + 28f);
+            Ui.Place(_clock, 36f, clockTop, width - 72f, 92f);
+            Ui.Place(_launch, 36f, height - 136f, width - 112f, 92f);
         }
 
         /// <summary>Highlights the chosen Turn Timer.</summary>
@@ -535,8 +642,7 @@ namespace StarCartel.Presentation
         private static void Highlight(HoloButton button, bool chosen) => button.Chosen = chosen;
 
         /// <summary>
-        /// Shows each seat's kind on its button, an AI Player's Difficulty on the button beside it (the name field taking
-        /// its place for a Human Player), and the default name its kind gives it in its empty name field.
+        /// Shows each seat's kind, an AI Player's Difficulty, and the default name and avatar initial of an empty name field.
         /// </summary>
         private void ShowSeats()
         {
@@ -547,7 +653,7 @@ namespace StarCartel.Presentation
                 _seatKindLabels[seat].text = ai ? "AI" : "HUMAN";
                 _difficultyButtons[seat].gameObject.SetActive(ai);
                 _difficultyButtons[seat].GetComponentInChildren<TMP_Text>().text = _difficulties[seat].ToString().ToUpperInvariant();
-                Ui.Stretch(_nameAreas[seat], SeatKindWidth + Gap + (ai ? DifficultyWidth + Gap : 0f), 0f, 0f, 0f);
+                ShowAvatar(seat);
                 _namePlaceholders[seat].text = defaults[seat];
             }
         }
