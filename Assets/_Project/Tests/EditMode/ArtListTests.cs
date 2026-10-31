@@ -31,7 +31,6 @@ namespace StarCartel.Tests
             Assert.AreEqual(new Vector2(width / 2f, height / 2f), sprites[0].pivot, path);
         }
 
-        [TestCase(PlaceholderArt.VaultCrystal, "1ddf2a7b82961b241bbd21e7065d75e2", -8965570570286941838L, false)]
         [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L, true)]
         public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSpriteIdentity(
             string path, string expectedGuid, long expectedId, bool expectedSceneDependency)

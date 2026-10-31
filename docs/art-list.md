@@ -50,7 +50,6 @@ Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc 
 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
-| `vault-crystal.png` | The viewer's Vault as a faceted teal cut crystal inside a glowing glass bubble, with only the Vault value over its middle; it is also the Vault Drop Zone. The image keeps its circular proportions in both layouts. The drawer of Vault cards uses the shared panel surface and needs no image. | 512x512 | PNG, transparent background, already coloured | Right side in landscape; in the row above the rim in portrait | Overwrite `Art/Placeholders/vault-crystal.png` |
 
 ## Move Log (spec #327, ticket #333)
 

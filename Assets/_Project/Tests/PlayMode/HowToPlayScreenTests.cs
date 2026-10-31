@@ -26,11 +26,11 @@ namespace StarCartel.Tests
         {
             yield return OpenMainMenu();
 
-            var start = ButtonLabelled("START GAME");
+            var start = ButtonLabelled("LAUNCH");
             var howToPlay = ButtonLabelled("HOW TO PLAY");
             var settings = ButtonLabelled("SETTINGS");
             Assert.IsNotNull(howToPlay, "The main menu has a HOW TO PLAY button.");
-            Assert.Less(X(start), X(howToPlay), "HOW TO PLAY comes after START GAME.");
+            Assert.Less(X(start), X(howToPlay), "HOW TO PLAY comes after LAUNCH.");
             Assert.Less(X(howToPlay), X(settings), "HOW TO PLAY comes before SETTINGS.");
 
             yield return Click("HOW TO PLAY");
@@ -73,14 +73,14 @@ namespace StarCartel.Tests
 
             yield return Tap(_keyboard.escapeKey);
             Assert.IsFalse(Shows("2 / 22"), "Escape closes How to Play.");
-            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
 
             yield return Click("HOW TO PLAY");
             Assert.IsTrue(Shows("1 / 22"), "How to Play opens at page 1 again.");
 
             yield return Click((RectTransform)ButtonNamed("Close").transform);
             Assert.IsFalse(Shows("1 / 22"), "The X closes How to Play.");
-            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
         }
 
         [UnityTest]

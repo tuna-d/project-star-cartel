@@ -27,7 +27,6 @@ namespace StarCartel.EditorTools
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string CardBack = Folder + "/card-back.png";
         public const string WarpRing = Folder + "/warp-ring.png";
-        public const string VaultCrystal = Folder + "/vault-crystal.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
         public const string RingedPlanet = Folder + "/ringed-planet.png";
         public const string AmbientMoon = Folder + "/ambient-moon.png";
@@ -65,7 +64,6 @@ namespace StarCartel.EditorTools
             Ensure(run, CardBackEmblem, 256, EmblemBody);
             EnsureWide(run, CardBack, 750, 1050, CardBackBody, TextureWrapMode.Clamp);
             Ensure(run, WarpRing, 512, WarpBody);
-            Ensure(run, VaultCrystal, 512, CrystalBody);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
             Ensure(run, RingedPlanet, 256, RingedPlanetBody);
@@ -135,7 +133,7 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
-            if (written && (path == VaultCrystal || path == WarpRing)) ResizeGeneratedControlSprite(path, size);
+            if (written && path == WarpRing) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
         }
 
@@ -366,34 +364,6 @@ namespace StarCartel.EditorTools
         {
             var line = to - from;
             return Vector2.Distance(point, from + line * Mathf.Clamp01(Vector2.Dot(point - from, line) / line.sqrMagnitude));
-        }
-
-        /// <summary>The mockup's teal cut crystal inside a thin glowing glass bubble; the value overlays its middle.</summary>
-        private static Color CrystalBody(float x, float y)
-        {
-            var radius = Mathf.Sqrt(x * x + y * y);
-            var teal = new Color(0.184f, 0.902f, 0.769f);
-            var rim = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 160f);
-            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.82f) * 20f);
-            var colour = Color.Lerp(new Color(0.035f, 0.065f, 0.14f), new Color(0.08f, 0.13f, 0.25f), (y + 1f) * 0.5f);
-            colour = Color.Lerp(colour, teal, rim * 0.9f);
-            colour.a = Mathf.Max(Mathf.Clamp01(Disc(x, y, 0.82f)) * 0.96f, glow * 0.4f);
-
-            // Four triangular facets meet at the shoulder of the side-view cut gem.
-            const float shoulder = 0.14f;
-            var halfWidth = y >= shoulder ? (0.55f - y) * 0.55f / 0.41f : (y + 0.55f) * 0.55f / 0.69f;
-            var gem = Mathf.Clamp01(Edge(Mathf.Min(halfWidth - Mathf.Abs(x), Mathf.Min(0.55f - y, y + 0.55f))));
-            if (gem > 0f)
-            {
-                var facet = y >= shoulder
-                    ? (x < 0f ? new Color(0.72f, 1f, 0.91f) : teal)
-                    : (x < 0f ? new Color(0.08f, 0.65f, 0.53f) : new Color(0.02f, 0.32f, 0.29f));
-                var ridge = Mathf.Max(Mathf.Exp(-Mathf.Abs(x) * 190f), Mathf.Exp(-Mathf.Abs(y - shoulder) * 190f));
-                facet = Color.Lerp(facet, new Color(0.7f, 1f, 0.92f), ridge * 0.55f);
-                colour = Color.Lerp(colour, facet, gem);
-                colour.a = Mathf.Max(colour.a, gem);
-            }
-            return colour;
         }
 
         /// <summary>Anti-aliased edge: 1 inside <paramref name="distance"/> below the edge, 0 beyond it, over about a pixel.</summary>

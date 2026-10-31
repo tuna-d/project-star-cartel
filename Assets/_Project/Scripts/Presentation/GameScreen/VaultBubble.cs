@@ -19,6 +19,7 @@ namespace StarCartel.Presentation
         private int _viewer = -1;
         private bool _shelf;
         private bool _reduceMotion;
+        private int _homeIndex = -1;
         public bool IsOpen { get; private set; }
 
         /// <summary>
@@ -51,14 +52,12 @@ namespace StarCartel.Presentation
             var panel = style.Panel("Vault cards", transform, catchesClicks: true);
             _drawer = panel.rectTransform;
             var safe = (RectTransform)transform.parent;
-            var width = Mathf.Min(360f, safe.rect.width - 32f);
-            var height = Mathf.Min(460f, safe.rect.height - 32f);
+            var icon = GameAreas.LocalRect(safe, (RectTransform)transform);
+            var placed = GameAreas.ShelfUnder(icon, new Vector2(360f, 460f), safe.rect);
+            var width = placed.width;
+            var height = placed.height;
             Ui.Place(_drawer, 0f, 0f, width, height);
-            var centre = safe.InverseTransformPoint(((RectTransform)transform).TransformPoint(((RectTransform)transform).rect.center));
-            var x = Mathf.Clamp(centre.x - width / 2f, safe.rect.xMin + 16f, safe.rect.xMax - width - 16f);
-            var y = Mathf.Clamp(centre.y + height + ((RectTransform)transform).rect.height / 2f + 12f,
-                safe.rect.yMin + height + 16f, safe.rect.yMax - 16f);
-            _drawer.position = safe.TransformPoint(new Vector3(x, y, 0f));
+            _drawer.position = safe.TransformPoint(new Vector3(placed.xMin, placed.yMax, 0f));
             _group = _drawer.gameObject.AddComponent<CanvasGroup>();
             var title = style.Heading("Vault title", _drawer, "VAULT", Tokens.Type.Label, colour: CardPalette.Crystal);
             Ui.Place(title.rectTransform, 16f, 8f, width - 32f, 28f);
@@ -71,7 +70,26 @@ namespace StarCartel.Presentation
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             _drawer.gameObject.SetActive(IsOpen);
+            Raise(IsOpen);
             return content;
+        }
+
+        /// <summary>
+        /// An open drawer lies over the hand and the rest of the screen (it now opens under the icon, which in portrait is
+        /// where the hand is); closed, the Vault goes back to its place in the drawing order.
+        /// </summary>
+        private void Raise(bool open)
+        {
+            if (open)
+            {
+                if (_homeIndex < 0) _homeIndex = transform.GetSiblingIndex();
+                transform.SetAsLastSibling();
+            }
+            else if (_homeIndex >= 0)
+            {
+                transform.SetSiblingIndex(_homeIndex);
+                _homeIndex = -1;
+            }
         }
 
         private void Toggle() => SetOpen(!IsOpen);
@@ -91,6 +109,7 @@ namespace StarCartel.Presentation
         {
             if (_drawer == null || IsOpen == open || (_shelf && open)) return;
             IsOpen = open;
+            Raise(open);
             _motion.Stop();
             _drawer.gameObject.SetActive(true);
             _group.blocksRaycasts = open;

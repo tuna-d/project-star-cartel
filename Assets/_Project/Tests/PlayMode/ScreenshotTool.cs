@@ -82,6 +82,27 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the staged game screen with the Vault drawer opened by a click as <c>Logs/screenshot-vault-open-landscape.png</c>
+        /// and <c>Logs/screenshot-vault-open-portrait.png</c>: it lies under the Vault icon and stays on screen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheOpenVault_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Open() => renderer.VaultOf(renderer.Viewer).GetComponent<VaultBubble>().SetOpen(true);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-vault-open-landscape.png", Open);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-vault-open-portrait.png", Open);
+        }
+
+        /// <summary>
         /// Saves the staged game screen with ships in the sky as <c>Logs/screenshot-sky-landscape.png</c>, <c>-sky-portrait.png</c>,
         /// <c>-sky2-landscape.png</c> and <c>-sky2-portrait.png</c>. Ships come and go at random in the game, so the tool puts
         /// them in by hand (a flight of two Fighters and a Cruiser; a Carrier and a Corvette) and freezes them for the picture.

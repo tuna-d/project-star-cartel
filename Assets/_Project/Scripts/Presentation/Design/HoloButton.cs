@@ -47,6 +47,7 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text _label;
         [SerializeField] private Outline _glow;
         private bool _chosen;
+        private Color? _chosenLabel;
         [SerializeField] private Color _tint = Tokens.Colors.Accent;
         private bool _sunk;
         private float _restY;
@@ -92,9 +93,11 @@ namespace StarCartel.Presentation
         /// <summary>
         /// Sets the button up. <paramref name="interactable"/> is applied before the first look is drawn, so a disabled
         /// button is born disabled instead of fading to it from the enabled look, which showed as an enabled flash.
+        /// <paramref name="chosenLabel"/> allows outlined choices with a dark fill to retain a readable accent label.
         /// </summary>
-        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label, Color? tint = null, bool interactable = true)
+        internal void Setup(ButtonKind kind, Graphic fill, TMP_Text label, Color? tint = null, bool interactable = true, Color? chosenLabel = null)
         {
+            _chosenLabel = chosenLabel;
             _kind = kind;
             if (tint != null) _tint = tint.Value;
             _fill = fill;
@@ -152,7 +155,7 @@ namespace StarCartel.Presentation
 
         private (Color fill, Color label, Color glow) Base()
         {
-            if (_chosen) return (Tokens.Colors.Accent, Tokens.Colors.Background, Tokens.Colors.Accent);
+            if (_chosen) return (Tokens.Colors.Accent, _chosenLabel ?? Tokens.Colors.Background, Tokens.Colors.Accent);
             switch (_kind)
             {
                 case ButtonKind.Primary: return (Tokens.Colors.Accent, Tokens.Colors.Background, Tokens.Colors.Accent);

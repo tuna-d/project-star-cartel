@@ -550,7 +550,8 @@ namespace StarCartel.Presentation
         private Landing Target(Card card, RectTransform area)
         {
             var drawn = screenRenderer.FindCard(card.InstanceId);
-            if (drawn == null || !drawn.transform.IsChildOf(area)) return Landing.Away(Centre(area));
+            // A card drawn inside a closed Vault drawer is out of sight: the flight ends in the Vault icon instead.
+            if (drawn == null || !drawn.transform.IsChildOf(area) || !drawn.gameObject.activeInHierarchy) return Landing.Away(Centre(area));
             var rect = (RectTransform)drawn.transform;
             return new Landing(Centre(rect), rect.lossyScale.x / flightLayer.lossyScale.x, false);
         }
