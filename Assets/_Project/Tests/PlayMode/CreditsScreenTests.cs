@@ -33,7 +33,7 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)ButtonNamed("Close").transform);
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsFalse(Shows("Orbitron"));
-            Assert.IsNotNull(ButtonLabelled("START GAME"));
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"));
         }
         [UnityTest]
         public IEnumerator TheMenuShowsTheSharedReleaseVersion()
