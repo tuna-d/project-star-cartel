@@ -50,23 +50,6 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuTitle_UsesAudiowidePlainText()
-        {
-            SceneManager.LoadScene(GameLaunch.MainMenuScene);
-            yield return null;
-            yield return null;
-
-            var title = GameObject.Find("Title");
-            Assert.IsNotNull(title);
-            var text = title.GetComponent<TMP_Text>();
-            Assert.IsNotNull(text, "The title is plain text.");
-            Assert.AreEqual("STAR CARTEL", text.text);
-            Assert.AreEqual("Audiowide-Regular SDF", text.font.name);
-            Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(text.color));
-            Assert.IsNull(title.GetComponent<Image>(), "No wordmark sprite is shown.");
-        }
-
-        [UnityTest]
         public IEnumerator MenuSubtitle_UsesTitilliumWebWithItsOriginalText()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);

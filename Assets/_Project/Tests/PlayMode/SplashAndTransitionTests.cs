@@ -36,7 +36,7 @@ namespace StarCartel.Tests
             yield return null;
             yield return WaitSeconds(1.2f);
             Canvas.ForceUpdateCanvases();
-            var sprites = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Select(image => image.sprite?.name).ToArray();
+            var sprites = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Select(image => image.sprite != null ? image.sprite.name : null).ToArray();
             CollectionAssert.Contains(sprites, "Eclipse", "The emblem is the single replaceable Eclipse sprite.");
             CollectionAssert.DoesNotContain(sprites, "Emblem");
             CollectionAssert.DoesNotContain(sprites, "Wordmark");
