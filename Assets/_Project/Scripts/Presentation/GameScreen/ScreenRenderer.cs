@@ -164,7 +164,6 @@ namespace StarCartel.Presentation
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite cardBackSprite;
-        [SerializeField] private Sprite vaultBubbleSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -850,15 +849,21 @@ namespace StarCartel.Presentation
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
             var shelfOpen = screen.VaultShelfOpen;
-            var content = _vaultBubble.Build(_style, vaultBubbleSprite, screen.Viewer.Index, shelfOpen, ReduceMotion);
+            var content = _vaultBubble.Build(_style, screen.Viewer.Index, shelfOpen, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Body("Vault total", vaultArea, Crystals.Format(vaultTotal), 34f,
-                TextAlignmentOptions.Center);
-            Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
+            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), 34f,
+                TextAlignmentOptions.Center, Tokens.Colors.Text);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            label.rectTransform.sizeDelta = new Vector2(88f, 52f);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 18f;
+            label.fontSizeMax = 34f;
+            label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             shadow.effectDistance = new Vector2(2f, -3f);
-            _vaultReadouts[screen.Viewer] = new VaultReadout(label, Crystals.Format, vaultTotal);
+            _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = screen.Vault;
             if (shelfOpen)
             {
@@ -1126,6 +1131,7 @@ namespace StarCartel.Presentation
             Ui.Clear(handArea, held != null ? held.transform : null);
 
             if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
+            ShowHandPipStrip(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
@@ -1238,6 +1244,43 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+        }
+
+        /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
+        private void ShowHandPipStrip(ScreenModel screen)
+        {
+            const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
+            const float padding = 18f, headingWidth = 54f, countWidth = 48f, gap = 12f;
+            var count = screen.HandCount;
+            var places = Mathf.Max(count, screen.HandLimit);
+            var pipsWidth = places * pipStep - (pipStep - pipWidth);
+            var width = padding * 2f + headingWidth + countWidth + gap * 2f + pipsWidth;
+            var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
+            Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
+            Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
+            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
+            heading.characterSpacing = 2f;
+            Ui.Place(heading.rectTransform, padding, 0f, headingWidth, height);
+            var pips = Ui.Rect("Pips", strip.transform);
+            Ui.Place(pips, padding + headingWidth + gap, (height - pipHeight) / 2f, pipsWidth, pipHeight);
+            for (var i = 0; i < places; i++)
+            {
+                var filled = i < count;
+                var excess = i >= screen.HandLimit;
+                var colour = excess ? Tokens.Colors.Warning : filled ? Tokens.Colors.Accent : new Color32(58, 72, 112, 255);
+                var pip = Ui.Panel(excess ? "Excess pip" : filled ? "Filled pip" : "Empty pip", pips, colour, roundedSprite);
+                Ui.Place(pip.rectTransform, i * pipStep, 0f, pipWidth, pipHeight);
+                if (filled) Highlight(pip.gameObject, 2f, CardPalette.WithAlpha(colour, 0.2f));
+                else
+                {
+                    var empty = Ui.Panel("Empty centre", pip.transform, Tokens.Colors.Background, roundedSprite);
+                    Ui.Stretch(empty.rectTransform, 1f, 1f, 1f, 1f);
+                }
+            }
+            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+                $"{count}/{screen.HandLimit}");
+            Ui.Place(total.rectTransform, width - padding - countWidth, 0f, countWidth, height);
+            strip.rectTransform.SetAsFirstSibling();
         }
 
         private const string WinningGlowName = "Winning glow";
@@ -1508,6 +1551,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The Vault total the screen was drawn with for <paramref name="player"/> (0 when it shows none).</summary>
         public int DrawnVaultTotal(PlayerId player) => _vaultReadouts.TryGetValue(player, out var r) ? r.Drawn : 0;
+
+        /// <summary>Turns the viewer's Vault door dial when a receipt lands, unless Reduce Motion is on.</summary>
+        public void TurnVaultDial(PlayerId player)
+        {
+            if (player == _viewer && _vaultBubble != null) _vaultBubble.TurnDial(ReduceMotion);
+        }
 
         /// <summary>Shows <paramref name="total"/> as <paramref name="player"/>'s Vault total, while it counts up or down.</summary>
         public void ShowVaultTotal(PlayerId player, int total)

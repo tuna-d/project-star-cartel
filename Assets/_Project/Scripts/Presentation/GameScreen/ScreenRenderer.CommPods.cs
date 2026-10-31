@@ -331,12 +331,13 @@ namespace StarCartel.Presentation
             var share = (floor.rect.width - 2f * padding) / columns.Count;
             var gap = Mathf.Min(6f, share * 0.15f);
             var taxHeight = portrait ? 16f : 20f;
+            const float labelGap = 6f;
             var slots = columns.Max(c => c.Stack.Count + c.Missing);
             var columnWidth = Mathf.Min(portrait ? 48f : 74f,
                 share - gap);
             var cardWidth = Mathf.Min(portrait ? 32f : 58f, columnWidth * 0.8f);
             var scale = Mathf.Min(cardWidth / CardWidth,
-                (height - taxHeight - 2f * padding) / (CardHeight + (slots - 1) * CardView.PlateOnTopReveal));
+                (height - taxHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * CardView.PlateOnTopReveal));
             cardWidth = CardWidth * scale;
             var step = CardView.PlateOnTopReveal * scale;
             var stackHeight = CardHeight * scale + (slots - 1) * step;
@@ -347,7 +348,7 @@ namespace StarCartel.Presentation
                 var column = columns[i];
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
-                Ui.Place(root, left + i * (columnWidth + gap), padding, columnWidth, stackHeight + taxHeight);
+                Ui.Place(root, left + i * (columnWidth + gap), padding, columnWidth, stackHeight + labelGap + taxHeight);
                 if (column.IsComplete)
                 {
                     var glow = Ui.Panel("Complete glow", root, CardPalette.WithAlpha(colour, 0.2f), roundedSprite);
@@ -383,11 +384,11 @@ namespace StarCartel.Presentation
                 tax.enableAutoSizing = true;
                 tax.fontSizeMin = 6f;
                 tax.fontSizeMax = portrait ? 11f : 14f;
-                Ui.Place(tax.rectTransform, starWidth, stackHeight, columnWidth - starWidth, taxHeight);
+                Ui.Place(tax.rectTransform, starWidth, stackHeight + labelGap, columnWidth - starWidth, taxHeight);
                 if (column.IsComplete)
                 {
                     var star = Art("Star", root, Surfaces.Star, Tokens.Colors.Accent);
-                    Ui.Place(star.rectTransform, 0f, stackHeight + 3f, starWidth * 0.8f, starWidth * 0.8f);
+                    Ui.Place(star.rectTransform, 0f, stackHeight + labelGap + 3f, starWidth * 0.8f, starWidth * 0.8f);
                     star.raycastTarget = false;
                 }
                 if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);

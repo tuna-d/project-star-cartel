@@ -105,12 +105,11 @@ namespace StarCartel.Tests
             var bubble = vault.GetComponent<VaultBubble>();
             Assert.IsNotNull(bubble);
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
-            Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value overlays the crystal, without a label frame.");
-            Assert.GreaterOrEqual(vault.Find("Vault crystal").GetComponent<Image>().sprite.texture.width, 256,
-                "The crystal remains sharp above the planet rim in both layouts.");
+            Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value sits inside the Vault door.");
+            Assert.IsNotNull(vault.Find("Vault crystal/Door"), "The door is drawn as vectors at every resolution.");
             label.ForceMeshUpdate();
             Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
-            Assert.That(label.text, Does.Contain(Crystals.Format(session.Screen.View.VaultValue(session.Screen.Viewer))));
+            Assert.AreEqual(session.Screen.View.VaultValue(session.Screen.Viewer).ToString(), label.text);
             bubble.GetComponentInChildren<Button>().onClick.Invoke();
             yield return null;
             var cards = vault.GetComponentsInChildren<CardView>();
@@ -222,7 +221,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Hand_ShowsCardsWithoutPanelLabels_AfterDrawPlayAndDiscard()
+        public IEnumerator Hand_ShowsItsPipCountWithoutExtraPanelLabels_AfterDrawPlayAndDiscard()
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -237,7 +236,15 @@ namespace StarCartel.Tests
                 yield return null;
                 var hand = renderer.HandOf(viewer);
                 Assert.AreEqual(expected, hand.GetComponentsInChildren<CardView>().Length);
-                Assert.IsFalse(hand.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("HAND") || t.text.Contains("AUTO-SORT")));
+                var strip = hand.Find("Hand pip strip");
+                Assert.IsNotNull(strip, "The pip strip follows the hand through draws, plays and discards.");
+                var stripLabels = strip.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
+                CollectionAssert.Contains(stripLabels, "HAND");
+                CollectionAssert.Contains(stripLabels, $"{expected}/7");
+                Assert.IsFalse(hand.GetComponentsInChildren<TMP_Text>()
+                    .Where(t => !t.transform.IsChildOf(strip))
+                    .Any(t => t.text.Contains("HAND") || t.text.Contains("AUTO-SORT")),
+                    "No extra panel headings or AUTO-SORT label crowd the cards outside the pip strip.");
                 var toggle = (RectTransform)hand.Find("AutoSort");
                 Assert.GreaterOrEqual(toggle.rect.width, 48f);
                 Assert.GreaterOrEqual(toggle.rect.height, 48f);
@@ -277,7 +284,7 @@ namespace StarCartel.Tests
             playback.Play(session.Screen, "Space", 0f, FeedbackContext.For(session.Screen, false, AISpeed.Normal), session.PlaybackFinished);
             var heading = renderer.VaultOf(payer).Find("Vault total").GetComponent<TMP_Text>();
             var stats = renderer.CommPodOf(creditor).GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault");
-            Assert.That(heading.text, Does.Contain(Crystals.Format(3)), "Payment starts from the payer's old total.");
+            Assert.AreEqual("3", heading.text, "Payment starts from the payer's old total.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(0)}"), "Receipt starts from the creditor's old total.");
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime)
             {
@@ -286,7 +293,7 @@ namespace StarCartel.Tests
                 yield return null;
             }
             Assert.IsFalse(playback.IsPlaying);
-            Assert.That(heading.text, Does.Contain(Crystals.Format(0)), "Payment counts down to VAULT 0.");
+            Assert.AreEqual("0", heading.text, "Payment counts down to VAULT 0.");
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(3)}"), "Receipt counts up to the paid Cash Value.");
         }
 

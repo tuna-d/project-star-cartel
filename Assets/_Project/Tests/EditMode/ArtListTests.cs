@@ -31,16 +31,19 @@ namespace StarCartel.Tests
             Assert.AreEqual(new Vector2(width / 2f, height / 2f), sprites[0].pivot, path);
         }
 
-        [TestCase(PlaceholderArt.VaultCrystal, "1ddf2a7b82961b241bbd21e7065d75e2", -8965570570286941838L)]
-        [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L)]
-        public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSceneSpriteIdentity(string path, string expectedGuid, long expectedId)
+        [TestCase(PlaceholderArt.VaultCrystal, "1ddf2a7b82961b241bbd21e7065d75e2", -8965570570286941838L, false)]
+        [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L, true)]
+        public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSpriteIdentity(
+            string path, string expectedGuid, long expectedId, bool expectedSceneDependency)
         {
             var sprite = PlaceholderArt.Load(path);
             Assert.IsNotNull(sprite);
             Assert.IsTrue(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(sprite, out string guid, out long localId));
             Assert.AreEqual(expectedGuid, guid, "Replacing the art keeps the existing texture GUID.");
-            Assert.AreEqual(expectedId, localId, "The scene's serialized sprite reference still resolves to the same sprite.");
-            CollectionAssert.Contains(AssetDatabase.GetDependencies("Assets/_Project/Scenes/Game.unity"), path);
+            Assert.AreEqual(expectedId, localId, "The sprite keeps its existing local identifier.");
+            Assert.AreEqual(expectedSceneDependency,
+                AssetDatabase.GetDependencies("Assets/_Project/Scenes/Game.unity").Contains(path),
+                "The Warp Ring remains in the scene; the Vault crystal is replaced by the procedural door.");
             Assert.AreEqual(new Rect(0f, 0f, sprite.texture.width, sprite.texture.height), sprite.rect,
                 "The visible sprite includes the whole regenerated control instead of its former lower-left slice.");
         }

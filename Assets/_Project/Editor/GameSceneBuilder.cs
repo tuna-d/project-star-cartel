@@ -146,7 +146,6 @@ namespace StarCartel.EditorTools
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
             r.FindProperty("cardBackEmblemSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBackEmblem);
             r.FindProperty("cardBackSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBack);
-            r.FindProperty("vaultBubbleSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultCrystal);
             r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
             r.FindProperty("commPodsArea").objectReferenceValue = opponents;
             r.FindProperty("commPodDrawersArea").objectReferenceValue = commPodDrawers;
