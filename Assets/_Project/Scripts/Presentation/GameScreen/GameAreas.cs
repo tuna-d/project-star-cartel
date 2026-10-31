@@ -114,7 +114,8 @@ namespace StarCartel.Presentation
 
         /// <summary>The Vault Shelf in portrait lies in the hand's place; its height, and the Holo Floor and the crystal above it.</summary>
         private const float PortraitShelfHeight = 266f;
-        private const float PortraitPaymentFloorBottom = 298f;
+        private const float PortraitShelfFloorGap = 32f;
+        private const float PortraitPaymentFloorBottom = PortraitShelfHeight + PortraitShelfFloorGap;
         private const float PortraitPaymentFloorHeight = 262f;
 
         /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
@@ -191,11 +192,11 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Lies <paramref name="target"/> (a child of the Vault's parent) of about <paramref name="size"/> under the Vault icon, its top no higher than <paramref name="ceiling"/> (in the parent's coordinates); see <see cref="ShelfUnder"/>.</summary>
-        public void PlaceUnderVault(RectTransform target, Vector2 size, float ceiling)
+        private void PlaceUnderVault(RectTransform target, Vector2 size, float ceiling)
         {
             var parent = (RectTransform)vault.parent;
             var icon = LocalRect(parent, vault);
-            var placed = ShelfUnder(icon, size, parent.rect, ShelfIconGap, ShelfEdgeMargin, ceiling);
+            var placed = ShelfUnder(icon, size, parent.rect, ceiling);
             target.anchorMin = target.anchorMax = new Vector2(0.5f, 0.5f);
             target.pivot = new Vector2(0f, 0f);
             target.anchoredPosition = placed.position - parent.rect.center;
@@ -203,8 +204,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The air between the Vault icon's foot and the shelf under it, and the least air between a shelf and the screen edge.</summary>
-        public const float ShelfIconGap = 12f;
-        public const float ShelfEdgeMargin = 16f;
+        private const float ShelfIconGap = 12f;
+        private const float ShelfEdgeMargin = 16f;
 
         /// <summary>
         /// Where a Vault Shelf of <paramref name="size"/> lies for a Vault icon at <paramref name="icon"/>, inside
@@ -212,8 +213,10 @@ namespace StarCartel.Presentation
         /// on it and kept inside the bounds. Too near the bottom edge it slides up to stay on screen; if it would then cover the icon it moves to the
         /// side of the icon instead, and only when neither side has room does it get shorter. It never covers the icon.
         /// </summary>
-        public static Rect ShelfUnder(Rect icon, Vector2 size, Rect bounds, float gap, float margin, float ceiling = float.MaxValue)
+        public static Rect ShelfUnder(Rect icon, Vector2 size, Rect bounds, float ceiling = float.MaxValue)
         {
+            const float gap = ShelfIconGap;
+            const float margin = ShelfEdgeMargin;
             var width = Mathf.Min(size.x, bounds.width - 2f * margin);
             var left = Mathf.Clamp(icon.center.x - width / 2f, bounds.xMin + margin, bounds.xMax - margin - width);
             var top = Mathf.Min(icon.yMin - gap, ceiling);
@@ -224,10 +227,10 @@ namespace StarCartel.Presentation
             var covered = new Rect(icon.xMin - gap, icon.yMin - gap, icon.width + 2f * gap, icon.height + 2f * gap);
             if (slidTop <= covered.yMin || left + width <= covered.xMin || left >= covered.xMax)
                 return new Rect(left, floor, width, height);
-            var beside = new[] { covered.xMin - width, covered.xMax };
-            foreach (var x in beside)
-                if (x >= bounds.xMin + margin && x + width <= bounds.xMax - margin)
-                    return new Rect(x, floor, width, height);
+            var leftX = covered.xMin - width;
+            if (leftX >= bounds.xMin + margin) return new Rect(leftX, floor, width, height);
+            var rightX = covered.xMax;
+            if (rightX + width <= bounds.xMax - margin) return new Rect(rightX, floor, width, height);
             return new Rect(left, floor, width, Mathf.Max(0f, top - floor));
         }
 

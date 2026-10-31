@@ -53,8 +53,7 @@ namespace StarCartel.Presentation
             _drawer = panel.rectTransform;
             var safe = (RectTransform)transform.parent;
             var icon = GameAreas.LocalRect(safe, (RectTransform)transform);
-            var placed = GameAreas.ShelfUnder(icon, new Vector2(Mathf.Min(360f, safe.rect.width - 32f), Mathf.Min(460f, safe.rect.height - 32f)),
-                safe.rect, GameAreas.ShelfIconGap, GameAreas.ShelfEdgeMargin);
+            var placed = GameAreas.ShelfUnder(icon, new Vector2(360f, 460f), safe.rect);
             var width = placed.width;
             var height = placed.height;
             Ui.Place(_drawer, 0f, 0f, width, height);

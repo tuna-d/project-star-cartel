@@ -135,18 +135,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator LandscapePill_SitsAboveTheVaultCrystal_WithAtLeastTwelvePixelsBetween()
+        public IEnumerator LandscapePill_SitsAboveTheVaultIcon_WithAtLeastTwelvePixelsBetween()
         {
-            yield return PillClearsCrystal(portrait: false);
+            yield return PillClearsVaultIcon(portrait: false);
         }
 
         [UnityTest]
-        public IEnumerator PortraitPill_SitsAboveTheVaultCrystal_WithAtLeastTwelvePixelsBetween()
+        public IEnumerator PortraitPill_SitsAboveTheVaultIcon_WithAtLeastTwelvePixelsBetween()
         {
-            yield return PillClearsCrystal(portrait: true);
+            yield return PillClearsVaultIcon(portrait: true);
         }
 
-        private IEnumerator PillClearsCrystal(bool portrait)
+        private IEnumerator PillClearsVaultIcon(bool portrait)
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
             yield return Open(GameLaunch.GameScene);
