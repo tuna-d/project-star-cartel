@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512">
+  <title>Star Cartel Eclipse placeholder</title>
+  <defs>
+    <radialGradient id="ecl" cx=".5" cy=".5">
+      <stop offset=".78" stop-color="#2FE6C4" stop-opacity="0"/>
+      <stop offset=".86" stop-color="#2FE6C4" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#2FE6C4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="88" fill="url(#ecl)"/>
+  <circle cx="100" cy="100" r="70" fill="#070b16"/>
+  <path d="M38 70 A70 70 0 0 1 132 38" stroke="#EEF1FB" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M42 40 Q45.84 60.16 66 64 Q45.84 67.84 42 88 Q38.16 67.84 18 64 Q38.16 60.16 42 40Z" fill="#EEF1FB"/>
+</svg>

@@ -7,7 +7,7 @@ namespace StarCartel.EditorTools
 {
     /// <summary>
     /// Builds the Splash scene, the first the game opens: Star Cartel → Build Splash Scene. The splash itself is built in code
-    /// by its <see cref="SplashScreen"/> from the emblem and wordmark of Art/Brand; re-running overwrites the scene. Also puts
+    /// by its <see cref="SplashScreen"/> from the Eclipse placeholder, Orbitron and the game-screen horizon; re-running overwrites the scene. Also puts
     /// Splash, MainMenu and Game in the build, in that order.
     /// </summary>
     public static class SplashSceneBuilder
@@ -25,9 +25,12 @@ namespace StarCartel.EditorTools
 
             var splash = canvas.AddComponent<SplashScreen>();
             var s = new SerializedObject(splash);
-            s.FindProperty("emblem").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.EmblemPath);
-            s.FindProperty("wordmark").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.WordmarkPath);
-            MenuArt.Assign(s.FindProperty("keyArt"));
+            s.FindProperty("emblem").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(BrandAssets.EclipsePath);
+            s.FindProperty("wordmarkFont").objectReferenceValue = CardPrefabBuilder.Font("Orbitron-ExtraBold");
+            s.FindProperty("wordmarkShader").objectReferenceValue = Shader.Find("TextMeshPro/Distance Field");
+            s.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
+            s.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
+            s.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
             s.FindProperty("root").objectReferenceValue = root;
             s.ApplyModifiedPropertiesWithoutUndo();
 
