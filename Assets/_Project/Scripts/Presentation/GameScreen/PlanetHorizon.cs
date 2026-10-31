@@ -57,12 +57,18 @@ namespace StarCartel.Presentation
         {
             if (_rim == null || rimSprite == null) return;
             var rect = ((RectTransform)transform).rect;
+            _rim.sizeDelta = RimSize(rect.size, rimSprite);
+        }
+
+        /// <summary>The same centred, evenly scaled planet rim on the game screen and the splash.</summary>
+        public static Vector2 RimSize(Vector2 screen, Sprite sprite)
+        {
             // The planet keeps its picture's shape and sits centred on the bottom edge, so its curve is symmetric. It stands at
             // the share of the height that the hand rests on, and grows evenly (never stretches) if that would leave a side edge in view.
-            var share = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare;
-            var aspect = rimSprite.rect.width / rimSprite.rect.height;
-            var width = Mathf.Max(rect.height * share * aspect, rect.width);
-            _rim.sizeDelta = new Vector2(width, width / aspect);
+            var share = LayoutRule.ForShape(screen.x, screen.y) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare;
+            var aspect = sprite.rect.width / sprite.rect.height;
+            var width = Mathf.Max(screen.y * share * aspect, screen.x);
+            return new Vector2(width, width / aspect);
         }
 
         private void Update()

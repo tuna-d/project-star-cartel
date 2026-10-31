@@ -39,46 +39,60 @@ three options, so they pick one instead of typing an answer:
 
 ## Implementing a spec
 
-When running `/implement-spec`, these rules apply on top of the skill:
+When running `/implement-spec`, Claude is the orchestrator and every ticket of the spec
+is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents for
+`ready-for-codex`. These rules apply on top of the skill:
 
-1. **Scope.** Implement only the spec's `ready-for-claude` tickets. Skip
-   `ready-for-codex` tickets; Codex builds those on their own branches and PRs when the
-   repo owner starts them.
+1. **Routing.** The ticket's label picks the builder:
+   - `ready-for-claude`: Claude subagent (Agent tool, rule 5).
+   - `ready-for-codex`: Codex subagent (`delegate_task`, rule 4).
+   - `needs-art`: the repo owner. Never delegate it. List these tickets in the final
+     summary.
 2. **Branches.** The integration branch is `spec/<spec-issue-number>-<short-slug>`, cut
-   from `development`. This replaces the per-ticket `ticket/...` branches and PRs;
-   implementer worktree branches are temporary and deleted at the end.
-3. **Codex blockers.** Keep working every Claude ticket that is not blocked. When the
-   only tickets left are blocked by an open Codex ticket, stop and list the waiting
-   Claude tickets with the Codex tickets blocking them, then wait for the repo owner's
-   go-ahead.
-
-   The same applies in reverse. Before stopping, check whether any open `ready-for-codex`
-   ticket of the spec is blocked by a Claude ticket that is already done. Codex branches
-   off `development`, so it cannot see work that only lives on the integration branch.
-   If so, open an interim PR from the integration branch into `development` with the
-   finished Claude tickets, run the code review on it, merge it without asking, and
-   close those tickets. Keep the integration branch and continue from `development`
-   afterwards. Tell the repo owner which Codex tickets are now unblocked.
-4. **Resuming.** On the go-ahead, check with `gh` that the Codex ticket's PR is merged
-   into `development`. If it is, merge `development` into the integration branch and
-   continue. If not, say so and keep waiting.
-5. **Getting stuck.** Don't guess. If an implementer hits a gap or contradiction in the
+   from `development`. It replaces per-ticket `ticket/...` branches and PRs. Subagents
+   work in worktrees on temporary branches, never open PRs, and the worktrees are
+   deleted at the end.
+3. **Art blockers.** Keep working every ticket that is not blocked. A ticket blocked by an
+   open `needs-art` ticket stays waiting; name it and its art blocker in the final
+   summary. `to-tickets` puts `needs-art` tickets last, so the owner can make the art in
+   the background.
+4. **Codex subagents.** Call `orchestrator_capabilities` once, before the first
+   `delegate_task`. Start each with `target: {providerInstanceId: "codex", model,
+   options: {reasoningEffort: "medium"}}` and `isolation: "worktree"`. The child gets no
+   history: the brief holds pointers only (ticket and spec issue numbers, the integration
+   branch, and "follow `AGENTS.md`, section 'As an implement-spec subagent'"). Choose the
+   model by ticket:
+   - `gpt-6.1-terra`: very easy, mechanical, fully specified tickets.
+   - `gpt-6.1-sol`: default.
+   - `gpt-6-astra`: only with the repo owner's approval. Before starting, list the tickets
+     that need it with a one-sentence reason each and wait. Ask again before moving a
+     ticket to `gpt-6-astra` after it fails twice on `gpt-6.1-sol`.
+5. **Claude subagents.** Give each the cheapest model that can do its job safely:
+   - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.5
+     (Agent tool `model: "haiku"`).
+   - Default for implementers and review fixes: Sonnet 5.5.
+   - Opus only with the repo owner's approval, asked the same way as `gpt-6-astra`.
+   - Subagents inherit the session's effort level; don't change it.
+6. **Tests.** A subagent runs only the tests for its own ticket in its worktree. After
+   every ticket has landed, the orchestrator runs the full EditMode suite once in the main
+   checkout (the Unity Editor must be closed; ask the repo owner to close it) and reports
+   the actual result.
+7. **Review.**
+   - A `ready-for-codex` ticket without `needs-claude-review`: its subagent runs
+     `/code-review medium` on its own diff and fixes what it raises.
+   - A `ready-for-codex` ticket with `needs-claude-review`: its subagent skips the review.
+   - After all tickets land, the orchestrator runs the skill's `code-review` once over the
+     integration branch (`medium` at most, never `ultra`). That review covers the
+     `needs-claude-review` tickets.
+8. **Getting stuck.** Don't guess. If a subagent hits a gap or contradiction in the
    spec, a conflict with an ADR or `docs/rules.md`, a test that stays red after two
    attempts, or a design choice with more than one reasonable answer, ask the repo
    owner, naming the ticket and the options briefly. Unrelated tickets keep going
    meanwhile.
-6. **Model choice is the orchestrator's.** Give each subagent the cheapest model that
-   can do its job safely:
-   - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.5
-     (Agent tool `model: "haiku"`).
-   - Default for implementers and review fixes: Sonnet 5.5.
-   - Opus only with the repo owner's approval: before starting, list the tickets that
-     need it with a one-sentence reason each and wait. Ask again before moving a ticket
-     to Opus after it fails twice on Sonnet.
-   - Subagents inherit the session's effort level; don't change it.
-7. **Finishing.** Open one PR from the integration branch into `development` that lists
-   the spec issue and every Claude ticket it implements. After the code review, merge it
-   without asking, then close the implemented Claude tickets with `gh issue close`, and
-   the spec issue too unless a Codex ticket of the spec is still open.
-8. **Summary.** End with one short Turkish summary as bullet points: what each ticket
-   did, decisions, open points, skipped Codex tickets. Keep it brief.
+9. **Finishing.** Open one PR from the integration branch into `development` that lists
+   the spec issue and every ticket it implements. After the code review, merge it without
+   asking, then close the implemented tickets with `gh issue close`, and the spec issue
+   too unless a `needs-art` ticket or a blocked ticket of the spec is still open.
+10. **Summary.** End with one short Turkish summary as bullet points: what each ticket
+    did, decisions, open points, the `needs-art` tickets left for the repo owner, and the
+    actual test results. Keep it brief.
