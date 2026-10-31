@@ -108,6 +108,7 @@ namespace StarCartel.Presentation
         private RectTransform _crewPanel;
         private RectTransform _clock;
         private RectTransform _launch;
+        private TMP_Text _launchLabel, _launchChevrons;
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
@@ -494,8 +495,8 @@ namespace StarCartel.Presentation
             ShowTurnTimer();
             var launch = DeckButton(panel, "LAUNCH", StartGame, CommandDeckGraphic.Shape.Launch, primary: true);
             _launch = (RectTransform)launch.transform;
-            var chevrons = _style.Heading("Launch chevrons", launch.transform, ">>>", 24f, TextAlignmentOptions.Center, Tokens.Colors.Background);
-            Ui.Place(chevrons.rectTransform, width - 256f, 25f, 64f, 36f);
+            _launchLabel = launch.transform.Find("Label").GetComponent<TMP_Text>();
+            _launchChevrons = _style.Heading("Launch chevrons", launch.transform, ">>>", 24f, TextAlignmentOptions.Center, Tokens.Colors.Background);
         }
 
         private static Color CrewColour(int seat) => new[]
@@ -631,6 +632,21 @@ namespace StarCartel.Presentation
             var clockTop = Mathf.Max(390f, 244f + rows * cardHeight + (rows - 1) * 10f + 28f);
             Ui.Place(_clock, 36f, clockTop, width - 72f, 92f);
             Ui.Place(_launch, 36f, height - 136f, width - 112f, 92f);
+            PlaceLaunchLabel(width - 112f, 92f);
+        }
+
+        /// <summary>The air between LAUNCH and its chevrons, and the depth of the bar's arrow tip.</summary>
+        private const float LaunchChevronGap = 20f;
+        private const float LaunchTip = 46f;
+
+        /// <summary>Centres LAUNCH and its chevrons together on the bar's body, as the mockup does.</summary>
+        private void PlaceLaunchLabel(float width, float height)
+        {
+            var label = _launchLabel.GetPreferredValues(_launchLabel.text).x;
+            var chevrons = _launchChevrons.GetPreferredValues(_launchChevrons.text).x;
+            var left = (width - LaunchTip - (label + LaunchChevronGap + chevrons)) / 2f;
+            Ui.Place(_launchLabel.rectTransform, left, 0f, label, height);
+            Ui.Place(_launchChevrons.rectTransform, left + label + LaunchChevronGap, 0f, chevrons, height);
         }
 
         /// <summary>Highlights the chosen Turn Timer.</summary>

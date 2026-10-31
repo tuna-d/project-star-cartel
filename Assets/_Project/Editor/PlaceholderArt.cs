@@ -133,7 +133,7 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
-            if (written && (path == WarpRing)) ResizeGeneratedControlSprite(path, size);
+            if (written && path == WarpRing) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
         }
 
