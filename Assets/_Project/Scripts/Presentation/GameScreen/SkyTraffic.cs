@@ -96,11 +96,17 @@ namespace StarCartel.Presentation
         private SkyTrafficPlanner _planner;
         private IRandom _look = new Pcg32(1);
         private int _flown;
+        private Func<bool> _reduceMotion;
+        private bool _passesOnly;
 
         /// <param name="ships">One picture per <see cref="ShipKind"/>, in the order of the enum.</param>
         /// <param name="glow">A soft round light, stretched into the engine glow, the bolts and the bursts.</param>
-        public void Build(Sprite[] ships, Sprite glow)
+        /// <param name="reduceMotion">Where the screen has no <see cref="ScreenRenderer"/> (the main menu), says whether Reduce Motion is on.</param>
+        /// <param name="passesOnly">Plans only ships crossing the sky, no dogfights (the main menu has no Holo Floor to circle).</param>
+        public void Build(Sprite[] ships, Sprite glow, Func<bool> reduceMotion = null, bool passesOnly = false)
         {
+            _reduceMotion = reduceMotion;
+            _passesOnly = passesOnly;
             _sprites = ships;
             _glow = glow;
             _enginePlume = CreateEnginePlume();
@@ -150,6 +156,8 @@ namespace StarCartel.Presentation
             _planner = new SkyTrafficPlanner(new Pcg32(seed));
             _look = new Pcg32(seed, 54);
         }
+
+        private bool ReduceMotion => _renderer != null ? _renderer.ReduceMotion : _reduceMotion != null && _reduceMotion();
 
         /// <summary>The ships in the sky now.</summary>
         public int Flying => _flyers.Count;
@@ -209,7 +217,7 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_planner == null) return;
-            var reduceMotion = _renderer != null && _renderer.ReduceMotion;
+            var reduceMotion = ReduceMotion;
             if (reduceMotion && (_flyers.Count > 0 || _fx.Count > 0)) Clear();
             var dt = Time.deltaTime;
             var view = new SkyView(((RectTransform)transform).rect);
@@ -221,7 +229,7 @@ namespace StarCartel.Presentation
             };
             var step = _planner.Step(dt, conditions);
             foreach (var pass in step.Passes) Show(pass);
-            foreach (var fight in step.Dogfights) Show(fight);
+            if (!_passesOnly) foreach (var fight in step.Dogfights) Show(fight);
             if (reduceMotion) return;
             for (var i = _fights.Count - 1; i >= 0; i--)
             {

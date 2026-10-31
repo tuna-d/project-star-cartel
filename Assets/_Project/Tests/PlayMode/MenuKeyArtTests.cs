@@ -78,8 +78,8 @@ namespace StarCartel.Tests
 
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
             Assert.IsNotNull(art, "The menu shows the key art.");
-            var sprites = art.GetComponentsInChildren<Image>().Where(image => image.sprite != null).Select(image => image.sprite.name).ToArray();
-            CollectionAssert.AreEqual(new[] { "menu.bg", "menu.mid", "menu.fg" }, sprites, "Background, mid and foreground, back to front.");
+            var sprites = art.GetComponentsInChildren<Image>().Where(image => image.name.StartsWith("Key art ") && image.sprite != null).Select(image => image.sprite.name).ToArray();
+            CollectionAssert.AreEqual(new[] { "menu.bg", "menu.core", "menu.fg" }, sprites, "Background, nebula core and foreground, back to front.");
             Assert.IsNotNull(art.transform.Find("Key art scrim"), "A scrim keeps the text readable over the art.");
             var title = GameObject.Find("Title").transform;
             Assert.Less(art.transform.GetSiblingIndex(), title.GetSiblingIndex(), "The wordmark is drawn over the art.");

@@ -69,6 +69,8 @@ namespace StarCartel.Presentation
         {
             if (_leaving) return;
             _leaving = true;
+            BrandHandoff.Leave(new BrandHandoff.Left(BrandHandoff.ShareOf(_emblemImage.rectTransform, root), _emblemImage.rectTransform.rect.width,
+                BrandHandoff.ShareOf(_wordmark.rectTransform, root), _wordmark.fontSize));
             ScreenFade.Load(GameLaunch.MainMenuScene);
         }
 
@@ -90,20 +92,8 @@ namespace StarCartel.Presentation
             _emblemImage.type = Image.Type.Simple;
             _emblemImage.preserveAspect = true;
             _wordmark = Ui.Text("Wordmark", _brand, wordmarkFont, WordmarkSize, Color.white,
-                TextAlignmentOptions.Center, "STAR CARTEL");
-            _wordmark.characterSpacing = 100f * 22f / WordmarkSize;
-            _wordmark.extraPadding = true;
-            _wordmarkMaterial = new Material(wordmarkFont.material) { name = "Splash outline glow", shader = wordmarkShader };
-            _wordmarkMaterial.SetColor("_FaceColor", Color.clear);
-            _wordmarkMaterial.SetColor("_OutlineColor", Tokens.Colors.Accent);
-            _wordmarkMaterial.SetFloat("_OutlineWidth", 0.08f);
-            _wordmarkMaterial.SetColor("_GlowColor", CardPalette.WithAlpha(Tokens.Colors.Accent, 0.45f));
-            _wordmarkMaterial.SetFloat("_GlowOffset", 0f);
-            _wordmarkMaterial.SetFloat("_GlowOuter", 0.6f);
-            _wordmarkMaterial.SetFloat("_GlowPower", 0.75f);
-            _wordmarkMaterial.EnableKeyword("GLOW_ON");
-            _wordmark.fontSharedMaterial = _wordmarkMaterial;
-            _wordmark.UpdateMeshPadding();
+                TextAlignmentOptions.Center, BrandHandoff.WordmarkText);
+            _wordmarkMaterial = BrandHandoff.StyleWordmark(_wordmark, wordmarkFont, wordmarkShader);
             Fit();
 
             var group = _brand.gameObject.AddComponent<CanvasGroup>();
@@ -123,7 +113,7 @@ namespace StarCartel.Presentation
             _rim.sizeDelta = PlanetHorizon.RimSize(size, rimSprite);
             var width = Mathf.Max(1f, Mathf.Min(1600f, size.x - 48f));
             _wordmark.fontSize = WordmarkSize;
-            var preferred = _wordmark.GetPreferredValues("STAR CARTEL", Mathf.Infinity, Mathf.Infinity);
+            var preferred = _wordmark.GetPreferredValues(BrandHandoff.WordmarkText, Mathf.Infinity, Mathf.Infinity);
             var scale = Mathf.Min(1f, (width - 32f) / Mathf.Max(1f, preferred.x));
             _wordmark.fontSize = WordmarkSize * scale;
             var wordmarkHeight = WordmarkSize * 1.3f * scale;
