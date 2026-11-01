@@ -23,6 +23,31 @@ namespace StarCartel.Tests
         private DeviceLayout _layout;
         private ScreenRenderer _renderer;
 
+        [UnityTest]
+        public IEnumerator LargerCardType_FitsEveryCard_InBothLayouts()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var card = _renderer.GetComponentsInChildren<CardView>().First();
+                foreach (var definition in DeckFactory.CreateDeck().GroupBy(d => d.Id).Select(g => g.First()))
+                {
+                    card.Show(definition, null);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var rule = card.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
+                    Assert.AreEqual(20.4f, rule.fontSizeMax, 0.001f, "Card rule type grows by 20%.");
+                    Assert.AreEqual(12f, rule.fontSizeMin, 0.001f, "The autosize floor grows too.");
+                    foreach (var text in card.GetComponentsInChildren<TMP_Text>())
+                    {
+                        text.ForceMeshUpdate();
+                        Assert.IsFalse(text.isTextOverflowing, $"{definition.Id}/{text.name}, portrait {portrait}: {text.text}");
+                    }
+                }
+            }
+        }
+
         private IEnumerator OverlayLayout(bool portrait)
         {
             if (portrait)

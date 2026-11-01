@@ -38,6 +38,19 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void InterfaceType_IsTenPercentLarger_AcrossTheDesignSystem()
+        {
+            var heading = _style.Heading("Heading", _canvas, "Title");
+            var body = _style.Body("Body", _canvas, "Body");
+            var caption = Ui.Text("Caption", _canvas, null, Tokens.Type.Caption, Color.white, TextAlignmentOptions.Left, "Caption");
+            var button = _style.PrimaryButton(_canvas, "PLAY", null);
+            Assert.AreEqual(44f, heading.fontSize, 0.001f);
+            Assert.AreEqual(26.4f, body.fontSize, 0.001f);
+            Assert.AreEqual(19.8f, caption.fontSize, 0.001f);
+            Assert.AreEqual(26.4f, button.GetComponentInChildren<TMP_Text>().fontSize, 0.001f);
+        }
+
+        [Test]
         public void EveryButtonKind_HasDistinctNormalHoverPressedAndDisabledLooks()
         {
             foreach (var kind in new[] { ButtonKind.Primary, ButtonKind.Secondary, ButtonKind.Danger, ButtonKind.Icon })
@@ -178,6 +191,48 @@ namespace StarCartel.Tests
             Click("HOW TO PLAY");
             yield return null;
             AssertEveryButtonIsHolo("How to Play");
+        }
+
+        [UnityTest]
+        public IEnumerator LargerMenuType_FitsLandscapeAndPortrait()
+        {
+            foreach (var size in new[] { new Vector2(1920f, 1080f), new Vector2(720f, 1280f) })
+            {
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return null;
+                yield return null;
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                var canvas = menu.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                ((RectTransform)canvas.transform).sizeDelta = size;
+                Canvas.ForceUpdateCanvases();
+                menu.Rebuild();
+                yield return null;
+                AssertTextFits(menu.transform);
+                foreach (var label in new[] { "SETTINGS", "HOW TO PLAY", "CREDITS" })
+                {
+                    Click(label);
+                    yield return null;
+                    yield return new WaitForSecondsRealtime(0.3f);
+                    AssertTextFits(menu.transform);
+                    if (label == "SETTINGS") Click("BACK");
+                    else Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                        .Last(b => b.isActiveAndEnabled && b.name == "Close").onClick.Invoke();
+                    yield return new WaitForSecondsRealtime(0.3f);
+                }
+            }
+        }
+
+        private static void AssertTextFits(Transform root)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>())
+            {
+                // Input fields intentionally scroll their editable text within their viewport.
+                if (text.GetComponentInParent<TMP_InputField>() != null) continue;
+                text.ForceMeshUpdate();
+                Assert.IsFalse(text.isTextOverflowing, $"{text.transform.parent.name}/{text.name}: {text.text}");
+            }
         }
 
         private HoloButton ButtonOfKind(ButtonKind kind)
