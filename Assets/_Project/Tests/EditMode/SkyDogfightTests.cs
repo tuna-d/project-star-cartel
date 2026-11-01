@@ -90,18 +90,21 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheLosersBurstAndTumbleAway_TheWinnersCarryOn()
+        public void TheLosersBurstInPlace_AndDisappearWithinPointThreeSeconds_TheWinnersCarryOn()
         {
             foreach (var fight in Enumerable.Range(1, 6).SelectMany(s => Fights((ulong)s, 3600f)))
                 foreach (var burst in fight.Bursts)
                 {
                     var before = fight.Sample(burst.Ship, burst.Time - 0.05f);
-                    var after = fight.Sample(burst.Ship, burst.Time + 0.5f);
+                    var at = fight.Sample(burst.Ship, burst.Time);
+                    var after = fight.Sample(burst.Ship, burst.Time + 0.15f);
                     Assert.IsFalse(before.Dying);
                     Assert.IsTrue(after.Dying);
-                    Assert.Less(after.Alpha, 1f, "The loser fades as it falls.");
-                    Assert.Greater(after.Y, before.Y, "It falls.");
-                    Assert.AreNotEqual(before.Angle, after.Angle, "It tumbles.");
+                    Assert.That(after.Alpha, Is.InRange(0.1f, 0.9f));
+                    Assert.AreEqual(at.X, after.X);
+                    Assert.AreEqual(at.Y, after.Y, "No gravity fall.");
+                    Assert.AreEqual(at.Angle, after.Angle, "No tumble.");
+                    Assert.IsTrue(fight.Sample(burst.Ship, burst.Time + 0.301f).Gone);
                     Assert.IsTrue(fight.Sample(burst.Ship, fight.Duration).Gone, "It is gone by the end.");
                     for (var i = 0; i < fight.Ships.Count; i++)
                     {

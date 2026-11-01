@@ -186,6 +186,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ABurst_HasAnExpandingHollowShockwave_AtTheImpactPoint()
+        {
+            yield return OpenGame();
+            Object.FindFirstObjectByType<ScreenRenderer>().ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(1);
+            traffic.enabled = false;
+            var fight = Joust();
+            var hit = fight.Bursts[0].Time;
+            traffic.Show(fight, hit + 0.05f);
+            var ring = traffic.GetComponentsInChildren<Image>().SingleOrDefault(i => i.name == "Shockwave");
+            Assert.IsNotNull(ring, "The burst includes a hollow shockwave.");
+            var position = ring.rectTransform.anchoredPosition;
+            var width = ring.rectTransform.rect.width;
+            traffic.Clear();
+            yield return null;
+            traffic.Show(fight, hit + 0.35f);
+            ring = traffic.GetComponentsInChildren<Image>().Single(i => i.name == "Shockwave");
+            Assert.Greater(ring.rectTransform.rect.width, width);
+            Assert.AreEqual(position, ring.rectTransform.anchoredPosition);
+            Assert.IsFalse(ring.raycastTarget);
+        }
+
+        [UnityTest]
         public IEnumerator ReduceMotion_RemovesADogfightWithItsBoltsAndBursts()
         {
             yield return OpenGame();
