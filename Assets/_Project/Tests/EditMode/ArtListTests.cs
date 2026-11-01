@@ -47,6 +47,39 @@ namespace StarCartel.Tests
                 "The visible sprite includes the whole regenerated control instead of its former lower-left slice.");
         }
 
+        private const string GameScreenArtBook = "docs/art/game-screen-art-book.md";
+        private const string VisualPromptBook = "docs/art/visual-prompt-book.md";
+
+        [Test]
+        public void VaultDoor_ReplacesTheVaultCrystalInTheArtBookAndTheArtList()
+        {
+            var book = File.ReadAllText(GameScreenArtBook);
+            var list = File.ReadAllText(ArtList);
+
+            StringAssert.Contains("`vault-door.png`", book, "The art book prompts the vault door.");
+            StringAssert.Contains("`vault-door.png`", list, "The art list names the vault door.");
+            StringAssert.DoesNotContain("`vault-crystal.png`", book, "The Vault crystal prompt is gone.");
+        }
+
+        [TestCase("menu.bg.png")]
+        [TestCase("menu.station.png")]
+        [TestCase("menu.gasgiant.png")]
+        [TestCase("menu.moon.png")]
+        [TestCase("menu.horizon.png")]
+        [TestCase("menu.fg.png")]
+        public void MainMenuLayer_HasItsOwnPromptAndArtListRow(string file)
+        {
+            StringAssert.Contains($"`{file}`", File.ReadAllText(VisualPromptBook), $"{file} has a prompt in the visual prompt book.");
+            StringAssert.Contains($"| `{file}`", File.ReadAllText(ArtList), $"{file} has a row in the art list.");
+        }
+
+        [Test]
+        public void RetiredMainMenuMidLayer_IsNoLongerPrompted()
+        {
+            StringAssert.DoesNotContain("`menu.mid.png`", File.ReadAllText(VisualPromptBook),
+                "The Horizon Arena has no single mid layer any more.");
+        }
+
         [Test]
         public void EveryPlaceholderImage_IsNamedInTheArtList()
         {
