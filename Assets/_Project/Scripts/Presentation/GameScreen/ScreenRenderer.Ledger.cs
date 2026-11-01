@@ -18,7 +18,7 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        private const float LedgerMaxWidth = 1460f;
+        private const float LedgerMaxWidth = 1120f;
         private const float LedgerTop = 244f;
         private const float HandoffLedgerTop = 24f;
         private const float LedgerGutter = 24f;
@@ -297,7 +297,7 @@ namespace StarCartel.Presentation
         private void ShowLedgerRow(ScreenModel screen, PaymentLedger ledger, LedgerRow row, int index, LedgerView view, RectTransform root,
             float left, float top, float width, bool portrait, bool playing)
         {
-            var body = Ui.Panel($"Row {index}", root, new Color(1f, 1f, 1f, 0.05f), roundedSprite);
+            var body = Ui.Panel($"Row {index}", root, new Color(1f, 1f, 1f, 0.008f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, LedgerRowHeight);
             var nameWidth = 150f;
             ShowPayer(screen, row.Payer, body.transform, 8f, nameWidth, Notifications.PaymentOwes(row));
@@ -380,9 +380,8 @@ namespace StarCartel.Presentation
         private void ShowViewerRow(ScreenModel screen, LedgerRow row, LedgerView view, RectTransform root, float left, float top,
             float width, float height, bool portrait)
         {
-            var body = Ui.Panel("Your row", root, new Color(1f, 1f, 1f, 0.06f), roundedSprite);
+            var body = Ui.Panel("Your row", root, new Color(1f, 1f, 1f, 0.012f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, height);
-            Highlight(body.gameObject, 1f, new Color(1f, 1f, 1f, 0.08f));
             body.raycastTarget = true;
             var rect = body.rectTransform;
             _paymentDropArea = rect;
@@ -394,7 +393,7 @@ namespace StarCartel.Presentation
             var lineTop = Tokens.Space.S;
             ShowPayer(screen, row.Payer, rect, lineTop + (lineHeight - LedgerSwatch) / 2f - 12f, nameWidth, Notifications.PaymentOwes(row));
 
-            var controlsWidth = portrait ? 0f : (screen.ShieldPrompt != null ? 440f : 260f);
+            var controlsWidth = portrait ? 0f : (screen.ShieldPrompt != null ? 460f : 260f);
             var paidWidth = portrait ? width - 24f : LedgerPaidWidth;
             var slotsLeft = nameWidth;
             var slotsWidth = portrait ? width - nameWidth - Tokens.Space.M : width - nameWidth - paidWidth - controlsWidth - 2f * Tokens.Space.M;
@@ -454,11 +453,17 @@ namespace StarCartel.Presentation
             if (screen.ShieldPrompt != null) buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
             foreach (var button in buttons) button.transform.SetParent(rect, false);
             var buttonsLeft = portrait ? 12f : width - controlsWidth;
-            var buttonsTop = portrait ? 136f : 22f;
+            var buttonsTop = portrait ? 136f : 4f;
             var buttonRoom = portrait ? width - 24f : controlsWidth - 12f;
-            var buttonWidth = (buttonRoom - (buttons.Count - 1) * 8f) / buttons.Count;
+            var weights = !portrait && buttons.Count == 3 ? new[] { 1f, 1f, 2f } : buttons.Select(_ => 1f).ToArray();
+            var unit = (buttonRoom - (buttons.Count - 1) * 8f) / weights.Sum();
+            var buttonX = buttonsLeft;
             for (var i = 0; i < buttons.Count; i++)
-                Ui.Place((RectTransform)buttons[i].transform, buttonsLeft + i * (buttonWidth + 8f), buttonsTop, buttonWidth, LedgerButtonHeight);
+            {
+                var buttonWidth = unit * weights[i];
+                Ui.Place((RectTransform)buttons[i].transform, buttonX, buttonsTop, buttonWidth, LedgerButtonHeight);
+                buttonX += buttonWidth + 8f;
+            }
             view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
         }
 
@@ -645,7 +650,12 @@ namespace StarCartel.Presentation
         /// <summary>Takes the ledger away at once.</summary>
         public void Destroy()
         {
-            if (Root != null) Object.Destroy(Root.gameObject);
+            if (Root != null)
+            {
+                // Destroy is deferred; a replaced pane must stop accepting input in this frame.
+                Root.gameObject.SetActive(false);
+                Object.Destroy(Root.gameObject);
+            }
             _renderer.Forget(this);
         }
     }

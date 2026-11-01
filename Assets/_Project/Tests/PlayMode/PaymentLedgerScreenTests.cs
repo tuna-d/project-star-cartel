@@ -84,8 +84,18 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(bounds.yMax, canvas.rect.yMax - (portrait ? 405f : 255f));
             foreach (var label in root.GetComponentsInChildren<TMP_Text>().Where(t => !string.IsNullOrWhiteSpace(t.text) && !t.transform.IsChildOf(root.Find("Played card"))))
                 Assert.IsNull(OnScreenText.WhyUnreadable(label, canvas), label.name + " stays readable.");
+            foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
+            {
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.IsFalse(label.isTextTruncated, button.name + " must show its whole action name.");
+            }
             if (!portrait)
             {
+                var log = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().transform;
+                foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
+                    Assert.IsFalse(GameAreas.LocalRect(canvas, (RectTransform)button.transform).Overlaps(GameAreas.LocalRect(canvas, log)),
+                        "The Move Log must not cover payment controls.");
                 var paid = GameAreas.LocalRect(root, Text(root, "Paid").rectTransform);
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
                     Assert.IsTrue(GameAreas.LocalRect(root, (RectTransform)button.transform).Overlaps(
