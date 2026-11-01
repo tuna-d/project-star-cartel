@@ -219,6 +219,19 @@ namespace StarCartel.Tests
                     AssertTextFits(menu.transform);
                     if (label == "HOW TO PLAY")
                     {
+                        // Every page keeps its full-size content reachable through the scroll viewport.
+                        var scroll = menu.GetComponentsInChildren<ScrollRect>().Single();
+                        Assert.IsFalse(scroll.horizontal);
+                        var points = scroll.content.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Points");
+                        Assert.IsFalse(points.enableAutoSizing);
+                        Assert.AreEqual(30.8f, points.fontSize, 0.001f);
+                        scroll.verticalNormalizedPosition = 0f;
+                        yield return null;
+                        var corners = new Vector3[4];
+                        points.rectTransform.GetWorldCorners(corners);
+                        var lastPoint = scroll.viewport.InverseTransformPoint(corners[0]);
+                        Assert.GreaterOrEqual(lastPoint.y, scroll.viewport.rect.yMin - 1f,
+                            "The last rule can be scrolled into view.");
                         // Every page uses different card samples, headings and rule text.
                         for (var page = 1; page < 22; page++)
                         {

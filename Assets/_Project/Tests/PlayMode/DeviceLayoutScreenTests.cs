@@ -41,14 +41,16 @@ namespace StarCartel.Tests
                     Canvas.ForceUpdateCanvases();
                     var rule = card.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
                     Assert.AreEqual(20.4f, rule.fontSizeMax, 0.001f, "Card rule type grows by 20%.");
-                    Assert.AreEqual(12f, rule.fontSizeMin, 0.001f, "The autosize floor grows too.");
+                    Assert.IsFalse(rule.enableAutoSizing, "Card rules keep the larger type instead of shrinking.");
+                    Assert.AreEqual(20.4f, rule.fontSize, 0.001f);
                     AssertTextFits(card.transform);
                     zoom.Open(definition, default);
                     yield return null;
                     var enlarged = zoom.GetComponentInChildren<CardView>();
                     var enlargedRule = enlarged.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
                     Assert.AreEqual(31.2f, enlargedRule.fontSizeMax, 0.001f, "Zoomed rules grow by 20% too.");
-                    Assert.AreEqual(24f, enlargedRule.fontSizeMin, 0.001f);
+                    Assert.IsFalse(enlargedRule.enableAutoSizing);
+                    Assert.AreEqual(31.2f, enlargedRule.fontSize, 0.001f);
                     AssertTextFits(enlarged.transform);
                     zoom.CloseImmediately();
                 }

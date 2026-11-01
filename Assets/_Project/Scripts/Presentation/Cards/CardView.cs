@@ -72,9 +72,8 @@ namespace StarCartel.Presentation
         /// <summary>How strong the glow behind a Crystal chip is.</summary>
         private const float ChipGlowAlpha = 0.35f;
 
-        /// <summary>The opacity of the chip card's thin frame line, and how small a corner value shrinks to (a share of its size) before it overflows.</summary>
+        /// <summary>The opacity of the chip card's thin frame line.</summary>
         private const float ChipFrameAlpha = 0.53f;
-        private const float CornerMinSizeShare = 0.6f;
 
         /// <summary>The Cash Value pill: its height, how far it lies from the card's top-left corner, and the room left of and right of its text (table-size pixels).</summary>
         public const float BadgeHeight = 26f;
@@ -84,7 +83,8 @@ namespace StarCartel.Presentation
         /// How much of a card's top has to show for its name plate and, under it, its Cash Value badge to read when
         /// <see cref="PlateOnTop"/> is set (card pixels at table size).
         /// </summary>
-        public const float PlateOnTopReveal = PlateHeight + BadgeInset + BadgeHeight;
+        // A split name can wrap to two lines at the larger card type size.
+        public const float PlateOnTopReveal = 48f + BadgeInset + BadgeHeight;
         private const float BadgePadLeft = 9f;
         private const float BadgePadRight = 11f;
         /// <summary>The pill's border is 1.5 px, its soft outer glow is two faint rims around it.</summary>
@@ -192,15 +192,32 @@ namespace StarCartel.Presentation
         /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
         private void StackArtAndPlate()
         {
-            var shift = _plateOnTop ? PlateHeight : 0f;
-            var plateTop = _plateOnTop ? 0f : ArtHeight;
-            SetTop(artFirst.rectTransform, shift, ArtHeight);
-            SetTop(artSecond.rectTransform, shift, ArtHeight);
-            SetTop(plate, plateTop, PlateHeight);
-            SetTop(displayName.rectTransform, plateTop, PlateHeight);
-            SetTop(displayNameSecond.rectTransform, plateTop, PlateHeight);
-            icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
-            taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
+            // Reserve the text's full preferred height before assigning the remaining space to art.
+            // This keeps long rules and split names at the shared card type size.
+            var plateHeight = Mathf.Max(PlateHeight,
+                displayName.GetPreferredValues(displayName.text, displayName.rectTransform.rect.width, Mathf.Infinity).y / scale);
+            if (displayNameSecond.gameObject.activeSelf)
+                plateHeight = Mathf.Max(plateHeight, displayNameSecond.GetPreferredValues(displayNameSecond.text,
+                    displayNameSecond.rectTransform.rect.width, Mathf.Infinity).y / scale);
+            var ruleHeight = ruleText.gameObject.activeSelf
+                ? ruleText.GetPreferredValues(ruleText.text, body.rect.width, Mathf.Infinity).y + 1f : 0f;
+            var ruleLayout = ruleText.GetComponent<LayoutElement>();
+            ruleLayout.minHeight = ruleLayout.preferredHeight = ruleHeight;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(body);
+            var textHeight = LayoutUtility.GetPreferredHeight(body);
+            var faceHeight = ((RectTransform)face.transform).rect.height;
+            var availableArt = (faceHeight - body.offsetMin.y - textHeight) / scale - plateHeight - BodyGap;
+            var artHeight = Mathf.Max(0f, Mathf.Min(zoomed ? 96f : ArtHeight, availableArt));
+            var shift = _plateOnTop ? plateHeight : 0f;
+            var plateTop = _plateOnTop ? 0f : artHeight;
+            body.offsetMax = new Vector2(body.offsetMax.x, -(artHeight + plateHeight + BodyGap) * scale);
+            SetTop(artFirst.rectTransform, shift, artHeight);
+            SetTop(artSecond.rectTransform, shift, artHeight);
+            SetTop(plate, plateTop, plateHeight);
+            SetTop(displayName.rectTransform, plateTop, plateHeight);
+            SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
+            taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
         }
 
@@ -294,12 +311,6 @@ namespace StarCartel.Presentation
             {
                 corner.text = Crystals.Format(definition.CashValue);
                 corner.color = colour;
-                if (!corner.enableAutoSizing)
-                {
-                    corner.fontSizeMin = corner.fontSize * CornerMinSizeShare;
-                    corner.fontSizeMax = corner.fontSize;
-                    corner.enableAutoSizing = true;
-                }
             }
         }
 
@@ -399,6 +410,7 @@ namespace StarCartel.Presentation
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.raycastTarget = false;
             tmp.text = text;
+            tmp.gameObject.AddComponent<LayoutElement>().minHeight = size * 1.5f;
             return tmp;
         }
 

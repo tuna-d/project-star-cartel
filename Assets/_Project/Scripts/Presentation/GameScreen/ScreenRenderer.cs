@@ -1250,7 +1250,7 @@ namespace StarCartel.Presentation
         private void ShowHandPipStrip(ScreenModel screen)
         {
             const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
-            const float padding = 18f, headingWidth = 54f, countWidth = 48f, gap = 12f;
+            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = 12f;
             var count = screen.HandCount;
             var places = Mathf.Max(count, screen.HandLimit);
             var pipsWidth = places * pipStep - (pipStep - pipWidth);
