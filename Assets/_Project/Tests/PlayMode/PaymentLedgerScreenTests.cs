@@ -54,6 +54,34 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChargingATaxLevy_DoesNotCoverTheCreditorsHoloFloorGroup()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return ClickButton("DRACO");
+            yield return ClickButtonIfShown("CONFIRM");
+
+            var sawLedger = false;
+            for (var waited = 0f; waited < 30f; waited += Time.unscaledDeltaTime)
+            {
+                if (renderer.Viewer == Creditor && renderer.Ledger != null && renderer.Ledger.Ledger.Kind == PaymentKind.TaxLevy)
+                {
+                    sawLedger = true;
+                    var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
+                    Assert.IsNull(column.Find("Charged"), "The charged Planet Group remains readable on the Holo Floor.");
+                }
+                if (sawLedger && !playback.IsPlaying && renderer.Ledger == null) break;
+                yield return null;
+            }
+            Assert.IsTrue(sawLedger, "The creditor saw the Tax Levy Ledger during the real payment flow.");
+        }
+
+        [UnityTest]
         public IEnumerator AnOpponentsTaxLevy_OpensTheLedger_PayersPayByDragAndByTap_AndItClosesAfterTheLast()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
@@ -73,6 +101,9 @@ namespace StarCartel.Tests
             var ledger = renderer.Ledger;
             Assert.IsNotNull(ledger, "The opponent's Tax Levy opened the Payment Ledger.");
             Assert.AreEqual(PaymentKind.TaxLevy, ledger.Ledger.Kind);
+            var chargedGroup = renderer.PlanetGroupOf(Creditor, StarSystemId.Draco, 0);
+            Assert.IsNotNull(chargedGroup);
+            Assert.IsNull(chargedGroup.Find("Charged"), "The charged Planet Group remains readable in the Comm Pod.");
             Assert.IsNotNull(ledger.Root.Find("Played card"), "The Tax Levy is shown large.");
             StringAssert.Contains("TAX LEVY", Text(ledger.Root, "Title").text);
             Assert.AreEqual(2, ledger.RowCount, "A row per payer.");
@@ -335,7 +366,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ATaxLevyLedger_ShowsTheLevyLarge_TheDoubleTax_AndMarksTheChargedPlanetGroup()
+        public IEnumerator ATaxLevyLedger_ShowsTheLevyLarge_TheDoubleTax_WithoutCoveringTheChargedPlanetGroup()
         {
             yield return OpenScenario(Scenarios.TaxesToLevy);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -352,16 +383,13 @@ namespace StarCartel.Tests
             }).Single();
 
             var view = renderer.LedgerFor(scene);
-            view.MarkCharged();
             yield return null;
 
             Assert.IsNotNull(view.Root.Find("Played card"), "The played Tax Levy is shown large.");
             StringAssert.Contains("TAX LEVY", Text(view.Root, "Title").text);
             StringAssert.Contains("DOUBLE TAX x1", Text(view.Root, "Title").text);
             var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
-            var mark = column.Find("Charged");
-            Assert.IsNotNull(mark, "The charged Planet Group's column is marked.");
-            StringAssert.Contains("TAX", mark.GetComponentInChildren<TMP_Text>().text);
+            Assert.IsNull(column.Find("Charged"), "The charged Planet Group remains readable on the Holo Floor.");
             renderer.CloseLedger();
             yield return null;
             Assert.IsNull(column.Find("Charged"));
@@ -388,7 +416,6 @@ namespace StarCartel.Tests
             }).Single();
 
             var view = renderer.LedgerFor(scene);
-            view.MarkCharged();
             yield return null;
 
             var texts = view.Root.GetComponentsInChildren<TMP_Text>();

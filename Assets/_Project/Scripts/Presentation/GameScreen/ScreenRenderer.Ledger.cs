@@ -106,7 +106,6 @@ namespace StarCartel.Presentation
             current?.Destroy();
             _ledger = BuildLedger(screen, shown, playing);
             _ledger.IsNew = fresh;
-            if (!playing) _ledger.MarkCharged();
             SetBannerUnderLedger(true);
         }
 
@@ -507,31 +506,6 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Marks the Planet Group a Tax Levy charged with its Tax: a frame and the amount over its column on the Holo Floor, or
-        /// over its group under the Comm Pod of an opponent. Null when the group is not on screen.
-        /// </summary>
-        public GameObject MarkChargedGroup(PaymentLedger ledger)
-        {
-            if (ledger.ChargedSystem == null) return null;
-            // The Tax Levy names the Star System, not which of the creditor's groups of it; the first is the one marked.
-            var area = PlanetGroupOf(ledger.Creditor, ledger.ChargedSystem.Value, 0);
-            if (area == null || area == TableOf(ledger.Creditor)) return null;
-            var marker = Ui.Panel("Charged", area, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), roundedSprite);
-            Ui.Stretch(marker.rectTransform, -4f, -4f, -4f, -4f);
-            var outline = marker.gameObject.AddComponent<Outline>();
-            outline.effectColor = Tokens.Colors.Accent;
-            outline.effectDistance = new Vector2(3f, -3f);
-            outline.useGraphicAlpha = false;
-            var tag = Ui.Text("Tax", marker.transform, boldFont, Tokens.Type.Label, Tokens.Colors.Accent, TextAlignmentOptions.Center,
-                $"TAX {Crystals.Format(ledger.ChargedTax)}");
-            tag.enableAutoSizing = true;
-            tag.fontSizeMin = Tokens.Type.Interface(10f);
-            tag.fontSizeMax = Tokens.Type.Label;
-            Ui.Place(tag.rectTransform, 0f, area.rect.height - 28f, area.rect.width, 24f);
-            return marker.gameObject;
-        }
-
-        /// <summary>
         /// A chosen payment card lifts a little and shows a check in its corner, on the Holo Floor or in the Vault, so it
         /// reads as picked; tapping it again unchooses it.
         /// </summary>
@@ -592,7 +566,6 @@ namespace StarCartel.Presentation
         private readonly List<TMP_Text> _states = new List<TMP_Text>();
         private readonly List<TMP_Text> _stamps = new List<TMP_Text>();
         private readonly Vector3 _fullScale;
-        private GameObject _marker;
 
         public RectTransform Root { get; }
 
@@ -656,12 +629,6 @@ namespace StarCartel.Presentation
         public float CardScaleOn(int row, RectTransform layer) =>
             _scales[row] * Root.lossyScale.x / Mathf.Max(layer.lossyScale.x, 0.0001f);
 
-        /// <summary>Marks the Planet Group the Tax Levy charged; removed with the ledger.</summary>
-        public void MarkCharged()
-        {
-            if (_marker == null) _marker = _renderer.MarkChargedGroup(Ledger);
-        }
-
         /// <summary>The ledger appearing: it grows and fades in, or only appears with Reduce Motion.</summary>
         public Sequence Open(bool animate)
         {
@@ -675,8 +642,6 @@ namespace StarCartel.Presentation
         /// <summary>The ledger disappearing: it fades out, or goes at once with Reduce Motion.</summary>
         public Sequence Close(bool animate)
         {
-            if (_marker != null) Object.Destroy(_marker);
-            _marker = null;
             if (!animate)
             {
                 _group.alpha = 0f;
@@ -720,11 +685,9 @@ namespace StarCartel.Presentation
                 _states[row].text = stamped || (_notes[row] != null && _notes[row].text.Length > 0) ? "" : Notifications.LedgerState(paid.State);
         }
 
-        /// <summary>Takes the ledger and its mark away at once.</summary>
+        /// <summary>Takes the ledger away at once.</summary>
         public void Destroy()
         {
-            if (_marker != null) Object.Destroy(_marker);
-            _marker = null;
             if (Root != null) Object.Destroy(Root.gameObject);
             _renderer.Forget(this);
         }

@@ -70,6 +70,35 @@ namespace StarCartel.Tests
         // --- rows for each kind of payment ---
 
         [Test]
+        public void PaymentTitle_SaysEachOnlyForSeveralPayers()
+        {
+            var regionalMany = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(regionalMany, Regional);
+            StringAssert.EndsWith(" each", Notifications.PaymentTitle(regionalMany.Screen.Ledger));
+
+            var regionalOne = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 } });
+            Charge(regionalOne, Regional);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(regionalOne.Screen.Ledger));
+
+            var universal = Session(new[] { Draco }, new[] { Universal, DoubleTax }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(universal, Universal, P2, doubleTax: true);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(universal.Screen.Ledger));
+            StringAssert.EndsWith("  DOUBLE TAX x1", Notifications.PaymentTitle(universal.Screen.Ledger));
+
+            var bounty = Session(Nothing, new[] { Bounty }, new[] { new[] { Money5 } });
+            Charge(bounty, Bounty, P1);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(bounty.Screen.Ledger));
+
+            var galaOne = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money5 } });
+            Charge(galaOne, GalacticGala);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(galaOne.Screen.Ledger));
+
+            var galaMany = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(galaMany, GalacticGala);
+            StringAssert.EndsWith(" each", Notifications.PaymentTitle(galaMany.Screen.Ledger));
+        }
+
+        [Test]
         public void ARegionalTaxLevy_OpensALedger_WithEveryOpponentInTurnOrder_TheFirstPayingAndTheRestWaiting()
         {
             var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 }, new[] { Money2 } });
