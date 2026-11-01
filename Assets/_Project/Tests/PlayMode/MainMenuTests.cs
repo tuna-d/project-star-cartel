@@ -41,6 +41,80 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CrewStepper_LargerNumeralIsVisibleAtEverySize()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            foreach (var count in new[] { 2, 3, 4, 5 })
+            {
+                GameObject.Find("Crew seat " + count).GetComponent<Button>().onClick.Invoke();
+                var number = GameObject.Find("Player count").GetComponent<TMP_Text>();
+                number.ForceMeshUpdate();
+                Assert.AreEqual(63.8f, number.fontSize, 0.01f, "The numeral follows the larger interface type scale.");
+                Assert.IsFalse(number.isTextTruncated, "The crew size numeral fits its text area.");
+                Assert.IsTrue(number.textInfo.characterInfo[0].isVisible, "The selected crew size is drawn.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CrewStepper_CardsSlideAndRapidChangesSettleAtTheChosenSize()
+        {
+            var reduceMotion = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            try
+            {
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return null;
+                yield return null;
+                GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+                var card = (RectTransform)GameObject.Find("Seat 5").transform;
+                var enteringX = card.anchoredPosition.x;
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.Less(card.anchoredPosition.x, enteringX, "The new crew card slides into place.");
+                GameObject.Find("Crew seat 2").GetComponent<Button>().onClick.Invoke();
+                Assert.IsTrue(card.gameObject.activeSelf, "A removed card remains visible while sliding out.");
+                Assert.IsFalse(card.GetComponent<CanvasGroup>().blocksRaycasts);
+                GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+                GameObject.Find("Crew seat 3").GetComponent<Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.AreEqual("3", GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+                Assert.IsFalse(card.gameObject.activeSelf);
+                Assert.AreEqual(3, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Count(field => field.transform.parent.name == "Name"));
+            }
+            finally
+            {
+                GameLaunch.Settings.ReduceMotion = reduceMotion;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CrewStepper_SeatsClampAtTwoAndKeepInitialsInSync()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            Assert.AreEqual("+", GameObject.Find("Crew seat 5").GetComponentInChildren<TMP_Text>().text);
+            foreach (var seat in new[] { 5, 3, 1 })
+            {
+                yield return Click(mouse, (RectTransform)GameObject.Find("Crew seat " + seat).transform);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.AreEqual(Mathf.Max(2, seat).ToString(), GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+            }
+            Assert.AreEqual(2, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                .Count(field => field.transform.parent.name == "Name"));
+            GameObject.Find("Seat 1").GetComponentInChildren<TMP_InputField>().text = "Ada";
+            Assert.AreEqual("A", GameObject.Find("Crew seat 1").GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual("YOU", GameObject.Find("You label").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("+", GameObject.Find("Crew seat 3").GetComponentInChildren<TMP_Text>().text);
+        }
+
+        [UnityTest]
         public IEnumerator CrewStepper_ArrowsRespectLimitsAndUpdateTheCrew()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
@@ -247,6 +321,10 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.3f);
             Canvas.ForceUpdateCanvases();
             var panel = (RectTransform)GameObject.Find("Players").transform;
+            var developer = GameObject.Find("Developer settings");
+            if (developer != null)
+                Assert.GreaterOrEqual(-((RectTransform)developer.transform).anchoredPosition.y,
+                    -panel.anchoredPosition.y + panel.rect.height, "Developer settings stay below the taller portrait Command deck.");
             Assert.AreEqual(60f, ((RectTransform)GameObject.Find("More players").transform).rect.width);
             var number = (RectTransform)GameObject.Find("Player count").transform;
             var seats = (RectTransform)GameObject.Find("Crew seats").transform;

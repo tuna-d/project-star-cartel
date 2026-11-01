@@ -110,6 +110,7 @@ namespace StarCartel.Presentation
         private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
         private readonly List<TMP_Text> _avatars = new List<TMP_Text>();
         private RectTransform _crewPanel;
+        private RectTransform _developerPanel;
         private RectTransform _clock;
         private RectTransform _launch;
         private TMP_Text _launchLabel, _launchChevrons;
@@ -243,6 +244,7 @@ namespace StarCartel.Presentation
             Ui.Clear(root, keep);
             StopCrewMotions();
             _crewShown = false;
+            _developerPanel = null;
             _crewSeats.Clear();
             _crewInitials.Clear();
             _turnTimerButtons.Clear();
@@ -398,7 +400,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Command deck: round tables for crew size, a crew card per seat with editable name, kind and Difficulty,
+        /// The Command deck: a crew size stepper, a crew card per seat with editable name, kind and Difficulty,
         /// slanted Turn Timer keys, and the LAUNCH bar. The controls keep their existing GameSetup bindings.
         /// </summary>
         private void BuildPlayers(RectTransform panel)
@@ -416,9 +418,9 @@ namespace StarCartel.Presentation
             var stepperLeft = portrait ? (width - 270f) / 2f : 36f;
             _fewerPlayers = StepperArrow(panel, "Fewer players", CommandDeckGraphic.Shape.Previous, -1);
             Ui.Place((RectTransform)_fewerPlayers.transform, stepperLeft, 122f, arrowSize, arrowSize);
-            _playerCountLabel = _style.Heading("Player count", panel, "", 58f, TextAlignmentOptions.Center, Tokens.Colors.Accent);
-            Ui.Place(_playerCountLabel.rectTransform, stepperLeft + arrowSize + 20f, 105f, 110f, 64f);
-            var players = _style.Heading("Players label", panel, "PLAYERS", 12f, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            _playerCountLabel = _style.Heading("Player count", panel, "", Tokens.Type.Interface(58f), TextAlignmentOptions.Center, Tokens.Colors.Accent);
+            Ui.Place(_playerCountLabel.rectTransform, stepperLeft + arrowSize + 20f, 88f, 110f, 90f);
+            var players = _style.Heading("Players label", panel, "PLAYERS", Tokens.Type.Interface(12f), TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             players.characterSpacing = 4f;
             Ui.Place(players.rectTransform, stepperLeft + arrowSize + 20f, 172f, 110f, 22f);
             _morePlayers = StepperArrow(panel, "More players", CommandDeckGraphic.Shape.Next, 1);
@@ -436,11 +438,11 @@ namespace StarCartel.Presentation
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() => SetPlayerCount(index + 1));
                 _crewSeats.Add(disc);
-                var initial = _style.Heading("Seat initial", disc.transform, "", 16f, TextAlignmentOptions.Center);
+                var initial = _style.Heading("Seat initial", disc.transform, "", Tokens.Type.Interface(16f), TextAlignmentOptions.Center);
                 Ui.Stretch(initial.rectTransform);
                 _crewInitials.Add(initial);
                 if (seat != 0) continue;
-                var you = _style.Heading("You label", seats, "YOU", 9f, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+                var you = _style.Heading("You label", seats, "YOU", Tokens.Type.Interface(9f), TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
                 you.characterSpacing = 2f;
                 Ui.Place(you.rectTransform, -4f, 46f, 48f, 16f);
             }
@@ -603,6 +605,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void BuildDeveloperSettings(RectTransform panel)
         {
+            _developerPanel = panel;
             var width = panel.rect.width;
             Label(panel, "DEVELOPER SETTINGS", 32f, 32f);
 
@@ -677,6 +680,9 @@ namespace StarCartel.Presentation
             var crewTop = portrait ? 316f : 244f;
             var height = (_playerCount <= 2 ? 700f : 760f) + (portrait ? 72f : 0f);
             _crewPanel.sizeDelta = new Vector2(width, height);
+            if (portrait && _developerPanel != null)
+                _developerPanel.anchoredPosition = new Vector2(_developerPanel.anchoredPosition.x,
+                    _crewPanel.anchoredPosition.y - height - Gap);
             var cardWidth = (width - 92f) / 2f;
             var cardHeight = _playerCount > 4 ? 72f : _playerCount > 2 ? 98f : 110f;
             for (var seat = 0; seat < _nameRows.Count; seat++)
@@ -687,7 +693,8 @@ namespace StarCartel.Presentation
                 var from = row.anchoredPosition;
                 Ui.Place(row, 36f + seat % 2 * (cardWidth + 20f), crewTop + seat / 2 * (cardHeight + 10f), cardWidth, cardHeight);
                 var target = row.anchoredPosition;
-                var group = row.GetComponent<CanvasGroup>() ?? row.gameObject.AddComponent<CanvasGroup>();
+                var group = row.GetComponent<CanvasGroup>();
+                if (group == null) group = row.gameObject.AddComponent<CanvasGroup>();
                 group.interactable = group.blocksRaycasts = visible;
                 if (!_crewShown || GameLaunch.Settings.ReduceMotion || (!wasVisible && !visible))
                 {
