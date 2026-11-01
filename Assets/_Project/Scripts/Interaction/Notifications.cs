@@ -43,15 +43,16 @@ namespace StarCartel.Interaction
         /// <summary>The header of a Payment Ledger, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
         public static string PaymentTitle(PaymentLedger scene)
         {
+            var each = scene.Rows.Count > 1 ? " each" : "";
             switch (scene.Kind)
             {
                 case PaymentKind.TaxLevy:
-                    var title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)} each";
+                    var title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)}{each}";
                     return scene.DoubleTaxes.Count > 0 ? title + $"  DOUBLE TAX x{scene.DoubleTaxes.Count}" : title;
                 case PaymentKind.Bounty:
-                    return $"BOUNTY  {Crystals.Format(scene.Amount)}";
+                    return $"BOUNTY  {Crystals.Format(scene.Amount)}{each}";
                 case PaymentKind.GalacticGala:
-                    return $"GALACTIC GALA  {Crystals.Format(scene.Amount)} each";
+                    return $"GALACTIC GALA  {Crystals.Format(scene.Amount)}{each}";
                 default:
                     return "PAYMENT";
             }
