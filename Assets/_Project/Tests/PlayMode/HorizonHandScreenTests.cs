@@ -114,7 +114,7 @@ namespace StarCartel.Tests
             foreach (var card in cards)
             {
                 Assert.IsTrue(card.GetComponents<CanvasGroup>().All(g => g.alpha == 1f));
-                card.OnPointerClick(new PointerEventData(EventSystem.current));
+                ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
             }
             Assert.IsFalse(clicked, "Off-turn cards cannot be played.");
         }
