@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -22,6 +23,105 @@ namespace StarCartel.Tests
     {
         private DeviceLayout _layout;
         private ScreenRenderer _renderer;
+
+        [UnityTest]
+        public IEnumerator LargerCardType_FitsEveryCard_InBothLayouts()
+        {
+            _typeOverflows.Clear();
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var card = _renderer.GetComponentsInChildren<CardView>().First();
+                var zoom = Object.FindFirstObjectByType<CardZoom>();
+                foreach (var definition in DeckFactory.CreateDeck().GroupBy(d => d.Id).Select(g => g.First()))
+                {
+                    card.Show(definition, null);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var rule = card.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
+                    Assert.AreEqual(20.4f, rule.fontSizeMax, 0.001f, "Card rule type grows by 20%.");
+                    Assert.IsFalse(rule.enableAutoSizing, "Card rules keep the larger type instead of shrinking.");
+                    Assert.AreEqual(20.4f, rule.fontSize, 0.001f);
+                    AssertTextFits(card.transform);
+                    zoom.Open(definition, default);
+                    yield return null;
+                    var enlarged = zoom.GetComponentInChildren<CardView>();
+                    var enlargedRule = enlarged.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
+                    Assert.AreEqual(31.2f, enlargedRule.fontSizeMax, 0.001f, "Zoomed rules grow by 20% too.");
+                    Assert.IsFalse(enlargedRule.enableAutoSizing);
+                    Assert.AreEqual(31.2f, enlargedRule.fontSize, 0.001f);
+                    AssertTextFits(enlarged.transform);
+                    zoom.CloseImmediately();
+                }
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        [UnityTest]
+        public IEnumerator LargerInterfaceType_FitsTheGameAndPause_InBothLayouts()
+        {
+            _typeOverflows.Clear();
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                AssertTextFits(_renderer.transform);
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                pause.Open();
+                yield return new WaitForSecondsRealtime(0.3f);
+                AssertTextFits(pause.transform);
+                pause.Back();
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        private readonly List<string> _typeOverflows = new List<string>();
+
+        [UnityTest]
+        public IEnumerator SystemsCount_ShowsItsWholeText_InBothLayouts()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var text = _renderer.SystemsCount;
+                text.ForceMeshUpdate();
+                Assert.IsFalse(text.isTextTruncated, $"Systems count is complete (portrait {portrait}).");
+                Assert.LessOrEqual(text.GetPreferredValues().x, text.rectTransform.rect.width,
+                    "The full Systems count has room at the larger font size.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitPileCaptions_StayAboveTheHand()
+        {
+            yield return Open();
+            yield return OverlayLayout(true);
+            var hand = _renderer.HandOf(_renderer.Viewer);
+            var handTop = hand.GetComponentsInChildren<CardView>()
+                .Max(card => LocalBounds((RectTransform)card.transform, _layout.SafeArea).yMax);
+            handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
+            var captions = _renderer.GetComponentsInChildren<TMP_Text>()
+                .Where(t => t.transform.parent.name == "Draw pile" || t.transform.parent.name == "Discard pile").ToArray();
+            Assert.IsNotEmpty(captions);
+            foreach (var caption in captions)
+                Assert.Greater(LocalBounds(caption.rectTransform, _layout.SafeArea).yMin, handTop,
+                    $"{caption.transform.parent.name}/{caption.name} stays above the hand.");
+        }
+
+        private void AssertTextFits(Transform root)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>())
+            {
+                if (!text.isActiveAndEnabled || text.GetComponentInParent<TMP_InputField>() != null) continue;
+                text.ForceMeshUpdate();
+                if (text.isTextOverflowing)
+                    _typeOverflows.Add($"{text.transform.parent.name}/{text.name}: {text.text} (font {text.fontSize}, rect {text.rectTransform.rect.size}, preferred {text.GetPreferredValues()})");
+            }
+        }
 
         private IEnumerator OverlayLayout(bool portrait)
         {
@@ -118,7 +218,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OpponentTurn_DimsTheHandAndDisablesEndTurn_EvenWhileWaitingForAI()
+        public IEnumerator OpponentTurn_KeepsTheHandBrightAndDisablesEndTurn_EvenWhileWaitingForAI()
         {
             yield return Open();
             var session = HotSeatSession.Start(2, 7UL, openHands: true,
@@ -131,14 +231,14 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             yield return null;
             var hand = _renderer.HandOf(session.Screen.Viewer);
-            Assert.Less(hand.TryGetComponent<CanvasGroup>(out var dimmed) ? dimmed.alpha : 1f, 1f,
-                "The whole hand dims on an opponent's turn.");
+            Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var waiting) ? waiting.alpha : 1f,
+                "The whole hand stays bright on an opponent's turn.");
             Assert.IsFalse(_renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn").interactable);
             var ownTurn = HotSeatSession.Start(2, 7UL, openHands: true);
             _renderer.Render(ownTurn.Screen, false);
             yield return null;
             Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var bright) ? bright.alpha : 1f,
-                "The hand regains its brightness on the viewer's turn.");
+                "The hand stays bright on the viewer's turn too.");
         }
 
         [UnityTest]
@@ -403,7 +503,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual($"Vault {Crystals.Format(session.Screen.View.VaultValue(player))}", text.text);
                     Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{player}'s Vault value is readable (portrait {portrait}).");
                     var name = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name");
-                    Assert.LessOrEqual(name.fontSize, 20f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
+                    Assert.LessOrEqual(name.fontSize, 22f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
                     Assert.LessOrEqual(name.rectTransform.rect.height, 30f, $"{player}'s name stays on its line (portrait {portrait}).");
                     seen++;
                 }

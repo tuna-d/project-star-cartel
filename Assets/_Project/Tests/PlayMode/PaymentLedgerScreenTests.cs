@@ -54,6 +54,84 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLedger_IsACompactTopStrip_WithTheViewerAboveOtherPayers([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return LoadGame();
+            if (portrait) yield return UsePhoneScreen();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.DiscardPile);
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(StarSystemId.Draco);
+            session.Confirm();
+            session.PlaybackFinished();
+            // The second payer still gets the prominent pane, above the first payer's pill.
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.5").InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var ledger = renderer.Ledger;
+            var root = ledger.Root;
+            Assert.LessOrEqual(root.rect.height, portrait ? 380f : 260f, "The Ledger leaves the Table visible below it.");
+            Assert.Less(ledger.ViewerRow.anchoredPosition.y * -1f,
+                ((RectTransform)root.Find("Row 0")).anchoredPosition.y * -1f, "Your pane comes before the other payers.");
+            var canvas = (RectTransform)root.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var bounds = GameAreas.LocalRect(canvas, root);
+            Assert.GreaterOrEqual(bounds.yMax, canvas.rect.yMax - (portrait ? 405f : 255f));
+            foreach (var label in root.GetComponentsInChildren<TMP_Text>().Where(t => !string.IsNullOrWhiteSpace(t.text) && !t.transform.IsChildOf(root.Find("Played card"))))
+                Assert.IsNull(OnScreenText.WhyUnreadable(label, canvas), label.name + " stays readable.");
+            foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
+            {
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.IsFalse(label.isTextTruncated, button.name + " must show its whole action name.");
+            }
+            if (!portrait)
+            {
+                var log = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().transform;
+                foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
+                    Assert.IsFalse(GameAreas.LocalRect(canvas, (RectTransform)button.transform).Overlaps(GameAreas.LocalRect(canvas, log)),
+                        "The Move Log must not cover payment controls.");
+                var paid = GameAreas.LocalRect(root, Text(root, "Paid").rectTransform);
+                foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
+                    Assert.IsTrue(GameAreas.LocalRect(root, (RectTransform)button.transform).Overlaps(
+                        new Rect(0f, paid.yMin, root.rect.width, paid.height)), "Controls share the Paid line.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ChargingATaxLevy_DoesNotCoverTheCreditorsHoloFloorGroup()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return ClickButton("DRACO");
+            yield return ClickButtonIfShown("CONFIRM");
+
+            var sawLedger = false;
+            for (var waited = 0f; waited < 30f; waited += Time.unscaledDeltaTime)
+            {
+                if (renderer.Viewer == Creditor && renderer.Ledger != null && renderer.Ledger.Ledger.Kind == PaymentKind.TaxLevy)
+                {
+                    sawLedger = true;
+                    var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
+                    Assert.IsNull(column.Find("Charged"), "The charged Planet Group remains readable on the Holo Floor.");
+                }
+                if (sawLedger && !playback.IsPlaying && renderer.Ledger == null) break;
+                yield return null;
+            }
+            Assert.IsTrue(sawLedger, "The creditor saw the Tax Levy Ledger during the real payment flow.");
+        }
+
+        [UnityTest]
         public IEnumerator AnOpponentsTaxLevy_OpensTheLedger_PayersPayByDragAndByTap_AndItClosesAfterTheLast()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
@@ -73,6 +151,9 @@ namespace StarCartel.Tests
             var ledger = renderer.Ledger;
             Assert.IsNotNull(ledger, "The opponent's Tax Levy opened the Payment Ledger.");
             Assert.AreEqual(PaymentKind.TaxLevy, ledger.Ledger.Kind);
+            var chargedGroup = renderer.PlanetGroupOf(Creditor, StarSystemId.Draco, 0);
+            Assert.IsNotNull(chargedGroup);
+            Assert.IsNull(chargedGroup.Find("Charged"), "The charged Planet Group remains readable in the Comm Pod.");
             Assert.IsNotNull(ledger.Root.Find("Played card"), "The Tax Levy is shown large.");
             StringAssert.Contains("TAX LEVY", Text(ledger.Root, "Title").text);
             Assert.AreEqual(2, ledger.RowCount, "A row per payer.");
@@ -335,7 +416,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ATaxLevyLedger_ShowsTheLevyLarge_TheDoubleTax_AndMarksTheChargedPlanetGroup()
+        public IEnumerator ATaxLevyLedger_ShowsTheLevyLarge_TheDoubleTax_WithoutCoveringTheChargedPlanetGroup()
         {
             yield return OpenScenario(Scenarios.TaxesToLevy);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -352,16 +433,13 @@ namespace StarCartel.Tests
             }).Single();
 
             var view = renderer.LedgerFor(scene);
-            view.MarkCharged();
             yield return null;
 
             Assert.IsNotNull(view.Root.Find("Played card"), "The played Tax Levy is shown large.");
             StringAssert.Contains("TAX LEVY", Text(view.Root, "Title").text);
             StringAssert.Contains("DOUBLE TAX x1", Text(view.Root, "Title").text);
             var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
-            var mark = column.Find("Charged");
-            Assert.IsNotNull(mark, "The charged Planet Group's column is marked.");
-            StringAssert.Contains("TAX", mark.GetComponentInChildren<TMP_Text>().text);
+            Assert.IsNull(column.Find("Charged"), "The charged Planet Group remains readable on the Holo Floor.");
             renderer.CloseLedger();
             yield return null;
             Assert.IsNull(column.Find("Charged"));
@@ -388,7 +466,6 @@ namespace StarCartel.Tests
             }).Single();
 
             var view = renderer.LedgerFor(scene);
-            view.MarkCharged();
             yield return null;
 
             var texts = view.Root.GetComponentsInChildren<TMP_Text>();
@@ -409,7 +486,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheLedger_IsAHoloInvoice_ASheetWithScanlinesAndBrackets_APayableToHeader_AndAStampOnlyOnALineWithNothingToPay()
+        public IEnumerator TheLedger_IsAGlassSlate_WithoutBrackets_APayableToHeader_AndAStampOnlyOnALineWithNothingToPay()
         {
             yield return OpenScenario(Scenarios.ActionsToPlay);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -430,12 +507,12 @@ namespace StarCartel.Tests
             var view = renderer.LedgerFor(scene);
             yield return null;
 
-            Assert.IsNotNull(view.Root.Find("Holo sheet"), "The ledger lies on a hologram sheet.");
-            Assert.IsNotNull(view.Root.Find("Scanlines"), "The sheet has scanlines.");
-            Assert.AreEqual(4, view.Root.Cast<Transform>().Count(t => t.name == "Bracket"), "A bracket in each corner.");
+            Assert.IsNotNull(view.Root.Find("Glass rim"), "The ledger has a hairline glass rim.");
+            Assert.IsNull(view.Root.Find("Scanlines"), "Glass has no hologram scanlines.");
+            Assert.IsFalse(view.Root.Cast<Transform>().Any(t => t.name == "Bracket"), "Glass has no corner brackets.");
             Assert.AreEqual("PAYABLE TO", Text(view.Root, "Payable to").text);
             Assert.AreEqual(renderer.Ledger.Ledger.Creditor, scene.Creditor);
-            Assert.AreEqual(2, view.Root.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Leader"), "A dotted leader per line.");
+            Assert.IsFalse(view.Root.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Leader"), "Compact pills have no invoice leaders.");
             Assert.IsEmpty(StampsShown(view), "No line has a stamp before its payer has handed anything over.");
 
             view.Fill(0);
@@ -447,7 +524,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheHoloInvoice_RendersForATaxLevy_AndForABounty_WithTheirOwnTitles()
+        public IEnumerator TheGlassSlate_RendersForATaxLevy_AndForABounty_WithTheirOwnTitles()
         {
             yield return OpenScenario(Scenarios.TaxesToLevy);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -477,9 +554,9 @@ namespace StarCartel.Tests
                 var view = renderer.LedgerFor(scene);
                 yield return null;
 
-                Assert.IsNotNull(view.Root.Find("Holo sheet"), title + ": the ledger lies on a hologram sheet.");
-                Assert.IsNotNull(view.Root.Find("Scanlines"), title + ": the sheet has scanlines.");
-                Assert.AreEqual(4, view.Root.Cast<Transform>().Count(t => t.name == "Bracket"), title + ": a bracket in each corner.");
+                Assert.IsNotNull(view.Root.Find("Glass rim"), title + ": the ledger has a glass rim.");
+                Assert.IsNull(view.Root.Find("Scanlines"), title + ": glass has no scanlines.");
+                Assert.IsFalse(view.Root.Cast<Transform>().Any(t => t.name == "Bracket"), title + ": no corner brackets.");
                 Assert.AreEqual("PAYABLE TO", Text(view.Root, "Payable to").text);
                 StringAssert.Contains(title, Text(view.Root, "Title").text);
                 renderer.CloseLedger();
