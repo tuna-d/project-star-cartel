@@ -41,6 +41,39 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CrewStepper_ArrowsRespectLimitsAndUpdateTheCrew()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            Assert.IsFalse(GameObject.Find("Fewer players").GetComponent<Button>().interactable);
+            for (var count = 3; count <= 5; count++)
+            {
+                yield return Click(mouse, (RectTransform)GameObject.Find("More players").transform);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.AreEqual(count.ToString(), GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+                Assert.AreEqual(count, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Count(field => field.transform.parent.name == "Name"));
+            }
+            Assert.IsFalse(GameObject.Find("More players").GetComponent<Button>().interactable);
+            yield return Click(mouse, (RectTransform)GameObject.Find("More players").transform);
+            Assert.AreEqual("5", GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+            for (var count = 4; count >= 2; count--)
+            {
+                yield return Click(mouse, (RectTransform)GameObject.Find("Fewer players").transform);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Assert.AreEqual(count.ToString(), GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+                Assert.AreEqual(count, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Count(field => field.transform.parent.name == "Name"));
+            }
+            Assert.IsFalse(GameObject.Find("Fewer players").GetComponent<Button>().interactable);
+        }
+
+        [UnityTest]
         public IEnumerator EverySeatsNameField_CanBeClickedAndTypedInto()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
