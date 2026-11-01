@@ -85,9 +85,9 @@ namespace StarCartel.Tests
             module.enabled = false;
             module.enabled = true;
 
-            var fivePlayers = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(button => button.GetComponentInChildren<TMP_Text>().text == "5");
+            var fivePlayers = GameObject.Find("Crew seat 5").GetComponent<Button>();
             yield return Click(mouse, (RectTransform)fivePlayers.transform);
+            yield return new WaitForSecondsRealtime(0.3f);
 
             var nameFields = Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
                 .Where(field => field.transform.parent.name == "Name").ToArray();
@@ -171,12 +171,11 @@ namespace StarCartel.Tests
             Assert.IsNotNull(GameObject.Find("NEW MISSION"), "The setup is the Command deck.");
             foreach (var count in new[] { 5, 2, 4, 3, 5 })
             {
-                yield return Click(mouse, (RectTransform)ButtonLabelled(count.ToString()).transform);
+                yield return Click(mouse, (RectTransform)GameObject.Find("Crew seat " + count).transform);
+                yield return new WaitForSecondsRealtime(0.3f);
                 Assert.AreEqual(count, Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
                     .Count(field => field.transform.parent.name == "Name"));
-                Assert.IsTrue(ButtonLabelled(count.ToString()).GetComponent<HoloButton>().Chosen);
-                Assert.AreEqual(Tokens.Colors.Accent, ButtonLabelled(count.ToString()).GetComponentInChildren<TMP_Text>().color,
-                    "The selected table keeps its numeral readable over the dark teal fill.");
+                Assert.AreEqual(count.ToString(), GameObject.Find("Player count").GetComponent<TMP_Text>().text);
             }
             var seat = GameObject.Find("Seat 1");
             var kind = seat.GetComponentsInChildren<Button>().First(b => b.name == "Kind");
@@ -205,7 +204,8 @@ namespace StarCartel.Tests
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            yield return Click(mouse, (RectTransform)ButtonLabelled("3").transform);
+            yield return Click(mouse, (RectTransform)GameObject.Find("Crew seat 3").transform);
+            yield return new WaitForSecondsRealtime(0.3f);
             var firstName = GameObject.Find("Seat 1").GetComponentInChildren<TMP_InputField>();
             firstName.text = "Ada";
             var thirdKind = GameObject.Find("Seat 3").GetComponentsInChildren<Button>().First(b => b.name == "Kind");
@@ -243,9 +243,14 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
             yield return null;
-            ButtonLabelled("5").onClick.Invoke();
+            GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.3f);
             Canvas.ForceUpdateCanvases();
             var panel = (RectTransform)GameObject.Find("Players").transform;
+            Assert.AreEqual(60f, ((RectTransform)GameObject.Find("More players").transform).rect.width);
+            var number = (RectTransform)GameObject.Find("Player count").transform;
+            var seats = (RectTransform)GameObject.Find("Crew seats").transform;
+            Assert.Less(seats.position.y, number.position.y, "Phone seats sit under the numeral.");
             foreach (var control in panel.GetComponentsInChildren<Selectable>())
             {
                 var corners = new Vector3[4];
@@ -271,8 +276,8 @@ namespace StarCartel.Tests
             yield return null;
             foreach (var count in new[] { 2, 3, 4, 5 })
             {
-                ButtonLabelled(count.ToString()).onClick.Invoke();
-                yield return null;
+                GameObject.Find("Crew seat " + count).GetComponent<Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(0.3f);
                 foreach (var field in Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
                     .Where(f => f.transform.parent.name == "Name"))
                 {
