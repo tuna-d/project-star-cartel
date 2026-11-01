@@ -1124,7 +1124,7 @@ namespace StarCartel.Presentation
         {
             var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
             if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
-            handGroup.alpha = screen.ViewerPays ? 0.3f : opponentTurn ? 0.45f : 1f;
+            handGroup.alpha = screen.ViewerPays ? 0.3f : 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
