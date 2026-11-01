@@ -216,7 +216,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DeckDiscardPileAndWarpRing_ReplaceThePilesAndEndTurn()
+        public IEnumerator DeckDiscardPileAndThrusterKey_ReplaceThePilesAndEndTurn()
         {
             GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Grace" }, seed: 7UL, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
@@ -229,7 +229,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(renderer.DrawPile.Find("Deck card"), "The draw pile is a deck.");
             Assert.IsNotNull(renderer.DiscardPile.Find("Empty discard"), "The empty discard pile is a dashed outline.");
             var warp = renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn");
-            Assert.IsNotNull(warp.transform.Find("Warp ring"));
+            Assert.IsNotNull(warp.transform.Find("Thruster"));
             Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DECK"));
             Assert.IsFalse(renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<Image>().Any(i => i.name == "Background"));
             warp.onClick.Invoke();
