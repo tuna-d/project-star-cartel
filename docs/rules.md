@@ -82,7 +82,7 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 **Tur:**
 1. 2 kart çek. Turuna elinde 0 kartla başlıyorsan 5 kart çek.
 2. En fazla 3 hamle yap (zorunlu değil). Elden oynanan her kart ve masadaki bir gezegen wildcard'ının taşınması bu hakka sayılır.
-3. Tur sonunda elinde 7'den fazla kart varsa fazlasını at.
+3. Hamle hakkın kalmışken elinde 7'den fazla kart varsa turu bitiremezsin: elin 7'ye inene ya da hakların bitene kadar oynamaya devam edersin (her kart her zaman oynanabilir). Tur sonunda elinde hâlâ 7'den fazla kart varsa fazlasını at. Turn Timer dolarsa tur yine biter ve fazlası atılır. (ADR 0007)
 
 **Bir kartı oynamanın üç yolu:**
 - Nakit: hazine alanına koy, rozetteki Kr değeri kadar sayılır. Para ve aksiyon kartları nakit olarak oynanabilir.

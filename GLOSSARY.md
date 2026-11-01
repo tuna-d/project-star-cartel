@@ -212,6 +212,10 @@ _Avoid_: Accept prompt, shield question, reaction window
 The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
 _Avoid_: Options menu, escape menu
 
+**Hand limit**:
+The seven cards a player may keep at the end of their turn. While they still have plays left they cannot end their turn with more than that in hand; once their plays are spent they discard the excess. A Turn Timer that runs out still ends the turn.
+_Avoid_: Max hand, card cap
+
 **Hand order**:
 The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
 _Avoid_: Sorting, hand layout
@@ -233,11 +237,11 @@ The badge at the top of the game screen that stands for one opponent: their name
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The panel that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and their total. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and their total. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Vault Shelf**:
-The row the viewer's Vault cards slide out onto along the planet rim, out of the Vault crystal, while they can pay with them; it folds back into the crystal when the payment ends. A card chosen to pay with, by click or by drag alike, flies into the viewer's Payment Ledger row and leaves a faint ticked trace in its place on the shelf; clicking the card in the row or its trace takes it back.
+The row the viewer's Vault cards slide out onto, under the Vault icon, when the viewer opens their Vault to look at it; it folds back when closed. Not used for paying: during a payment the Vault cards are laid out with the Table under the Payment Ledger.
 _Avoid_: Vault fan, Vault drawer, rack
 
 **Sky Traffic**:
