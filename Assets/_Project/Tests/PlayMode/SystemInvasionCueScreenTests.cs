@@ -245,7 +245,7 @@ namespace StarCartel.Tests
 
         private static void End(Game game, PlayerId player)
         {
-            Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(player, forced: true)).Accepted);
             if (game.PendingDecision is DiscardDecision discard)
                 Assert.IsTrue(game.Execute(new DiscardCards(player,
                     game.ViewFor(player).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(discard.Count).Select(c => c.InstanceId).ToArray())).Accepted);

@@ -114,6 +114,9 @@ namespace StarCartel.Interaction
         private PlaybackSpeed _playback;
         private string _rejection;
 
+        /// <summary>The Hand limit hint the viewer last earned by pressing End Turn while it was blocked; null after their next move.</summary>
+        private string _notice;
+
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
         private LegalMoves _moves;
 
@@ -592,10 +595,19 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>The player at the screen ends their turn, abandoning any play in progress. Ignored unless <see cref="ScreenModel.CanEndTurn"/>.</summary>
+        /// <summary>
+        /// The player at the screen ends their turn, abandoning any play in progress. Ignored unless
+        /// <see cref="ScreenModel.CanEndTurn"/>; while <see cref="ScreenModel.EndTurnBlocked"/> it only raises the
+        /// <see cref="ScreenModel.Notice"/>.
+        /// </summary>
         public void EndTurn()
         {
             if (Screen.CanEndTurn) Submit(new EndTurn(Screen.Viewer));
+            else if (Screen.EndTurnBlocked)
+            {
+                _notice = $"Play {Screen.CardsToPlayFirst} more {(Screen.CardsToPlayFirst == 1 ? "card" : "cards")} first: {Screen.HandCount} of {Screen.HandLimit} in hand";
+                Refresh();
+            }
         }
 
         /// <summary>
@@ -706,7 +718,7 @@ namespace StarCartel.Interaction
                 Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
-            else Submit(new EndTurn(player));
+            else Submit(new EndTurn(player, forced: true));
         }
 
         private static int[] Ids(IEnumerable<Card> cards) => cards.Select(c => c.InstanceId).ToArray();
@@ -1137,6 +1149,7 @@ namespace StarCartel.Interaction
             _targets = NoTargets;
             _toConfirm = null;
             _picks = NoPicks;
+            _notice = null;
         }
 
         private void Refresh()
@@ -1159,6 +1172,9 @@ namespace StarCartel.Interaction
             var discard = _moves?.Discard;
             var payment = PaymentToMake;
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
+            // The Hand limit (ADR 0007) leaves End Turn out of the legal moves: the button stays pressable, to warn.
+            var playsLeft = _moves != null && view.ActivePlayer == viewer && _game.PendingDecision == null ? view.PlaysLeft : (int?)null;
+            var endTurnBlocked = playsLeft > 0 && !canEndTurn && view.Hand.Count > CoreInfo.MaxHandSizeAtTurnEnd;
             var shieldsWindow = ShieldsWindowOpen;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
@@ -1221,7 +1237,11 @@ namespace StarCartel.Interaction
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint,
                 choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view),
-                usableSpecialCards: UsableSpecialCards(view, canRaiseShields));
+                usableSpecialCards: UsableSpecialCards(view, canRaiseShields),
+                playsLeft: playsLeft,
+                endTurnBlocked: endTurnBlocked,
+                cardsToPlayFirst: endTurnBlocked ? Math.Min(view.Hand.Count - CoreInfo.MaxHandSizeAtTurnEnd, playsLeft.Value) : 0,
+                notice: endTurnBlocked ? _notice : null);
 
             EndTurnIfNothingElseLeft();
         }

@@ -227,7 +227,7 @@ namespace StarCartel.Tests
             // After the Warp Jump P0 holds eight cards; the two drawn are Money worth 1, the least useful of them.
             var game = GameWhereP0Holds(WarpJump, RaiseShields, SystemInvasion, Bounty, Money5, Lyra, Andromeda);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
             var hand = game.ViewFor(P0).Hand;
 
