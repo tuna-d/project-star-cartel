@@ -392,7 +392,7 @@ namespace StarCartel.Presentation
             bool withTax = true)
         {
             var height = geometry.LabelHeight;
-            var size = height * 0.62f;
+            var size = Tokens.Type.Interface(height * 0.62f);
             var label = Ui.Rect("Label", column);
             var parts = new List<(RectTransform Rect, float Width)>();
 

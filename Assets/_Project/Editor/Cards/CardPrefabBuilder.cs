@@ -39,7 +39,7 @@ namespace StarCartel.EditorTools
         {
             var root = new GameObject(zoomed ? "CardZoomed" : "Card", typeof(RectTransform), typeof(Image), typeof(CardView));
             var rootRect = (RectTransform)root.transform;
-            rootRect.sizeDelta = CardSize * scale;
+            rootRect.sizeDelta = zoomed ? new Vector2(480f, 760f) : CardSize * scale;
             var frame = root.GetComponent<Image>();
             Rounded(frame, scale);
 
@@ -100,9 +100,10 @@ namespace StarCartel.EditorTools
             bodyLayout.childForceExpandHeight = false;
 
             var rule = Text("Rule", body, "Rajdhani-Medium", 17f * scale, CardPalette.Text, TextAlignmentOptions.Center);
-            rule.enableAutoSizing = true;
-            rule.fontSizeMin = 10f * scale;
-            rule.fontSizeMax = (zoomed ? 13f : 17f) * scale;
+            rule.enableAutoSizing = false;
+            rule.fontSize = (zoomed ? 13f : 17f) * scale * Tokens.Type.CardScale;
+            rule.fontSizeMin = 10f * scale * Tokens.Type.CardScale;
+            rule.fontSizeMax = (zoomed ? 13f : 17f) * scale * Tokens.Type.CardScale;
             var ruleLayout = rule.gameObject.AddComponent<LayoutElement>();
             ruleLayout.minHeight = ruleLayout.preferredHeight = 20f * scale;
             ruleLayout.flexibleHeight = 1f;
@@ -127,8 +128,8 @@ namespace StarCartel.EditorTools
             categoryRect.anchorMin = new Vector2(0f, 0f);
             categoryRect.anchorMax = new Vector2(1f, 0f);
             categoryRect.pivot = new Vector2(0.5f, 0f);
-            categoryRect.offsetMin = new Vector2(10f * scale, 7f * scale);
-            categoryRect.offsetMax = new Vector2(-10f * scale, 25f * scale);
+            categoryRect.offsetMax = new Vector2(-6f * scale, 27f * scale);
+            categoryRect.offsetMin = new Vector2(6f * scale, 5f * scale);
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
@@ -169,11 +170,11 @@ namespace StarCartel.EditorTools
             var crystalValue = Text("Value", chipContainer, "Orbitron-Black", 38f * scale, Color.white, TextAlignmentOptions.Center);
             var crystalValueRect = (RectTransform)crystalValue.transform;
             crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
-            crystalValueRect.sizeDelta = new Vector2(84f, 44f) * scale;
-            crystalValueRect.anchoredPosition = new Vector2(0f, 12f) * scale;
-            crystalValue.enableAutoSizing = true;
-            crystalValue.fontSizeMin = 28f * scale;
-            crystalValue.fontSizeMax = 38f * scale;
+            crystalValueRect.sizeDelta = new Vector2(96f, 60f) * scale;
+            crystalValueRect.anchoredPosition = new Vector2(0f, 20f) * scale;
+            crystalValue.enableAutoSizing = false;
+            crystalValue.fontSizeMin = 28f * scale * Tokens.Type.CardScale;
+            crystalValue.fontSizeMax = 38f * scale * Tokens.Type.CardScale;
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
             chipContainer.gameObject.SetActive(false);
 
@@ -185,8 +186,8 @@ namespace StarCartel.EditorTools
                 var cornerRect = (RectTransform)corner.transform;
                 var bottomRight = i == 1;
                 cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
-                cornerRect.sizeDelta = new Vector2(50f, 22f) * scale;
-                cornerRect.anchoredPosition = new Vector2(bottomRight ? -39f : 39f, bottomRight ? 25f : -25f) * scale;
+                cornerRect.sizeDelta = new Vector2(60f, 30f) * scale;
+                cornerRect.anchoredPosition = new Vector2(bottomRight ? -46f : 46f, bottomRight ? 34f : -34f) * scale;
                 corner.textWrappingMode = TextWrappingModes.NoWrap;
                 corners[i] = corner;
             }
@@ -243,7 +244,7 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("zoomed").boolValue = zoomed;
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
             serialized.FindProperty("scale").floatValue = scale;
-            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale;
+            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale * Tokens.Type.CardScale;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Show a sample so the prefab looks like a card when opened in the editor.
@@ -292,10 +293,10 @@ namespace StarCartel.EditorTools
         {
             TopStrip(name.rectTransform, CardView.ArtHeight * scale, CardView.PlateHeight * scale, 6f * scale);
             name.fontStyle = FontStyles.UpperCase;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 7f * scale;
-            name.fontSizeMax = 15f * scale;
-            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.enableAutoSizing = false;
+            name.fontSizeMin = 7f * scale * Tokens.Type.CardScale;
+            name.fontSizeMax = 15f * scale * Tokens.Type.CardScale;
+            name.textWrappingMode = TextWrappingModes.Normal;
         }
 
         /// <summary>A card's illustration layer: from the card's top edge, <see cref="CardView.ArtHeight"/> tall, the shader's material on it.</summary>
@@ -377,7 +378,7 @@ namespace StarCartel.EditorTools
         {
             var text = Child(name, parent, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             text.font = Font(font);
-            text.fontSize = size;
+            text.fontSize = size * Tokens.Type.CardScale;
             text.color = colour;
             text.alignment = alignment;
             text.raycastTarget = false;

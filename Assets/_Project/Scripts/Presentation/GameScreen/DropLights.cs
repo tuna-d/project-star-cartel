@@ -106,7 +106,7 @@ namespace StarCartel.Presentation
                 var canvas = chip.gameObject.AddComponent<Canvas>();
                 canvas.overrideSorting = true;
                 canvas.sortingOrder = 110;
-                var text = Ui.Text("Label", chip.transform, _font, 28f, Tokens.Colors.Background,
+                var text = Ui.Text("Label", chip.transform, _font, Tokens.Type.Interface(28f), Tokens.Colors.Background,
                     TextAlignmentOptions.Center, offer.Label);
                 Ui.Stretch(text.rectTransform, LabelInset, 0f, LabelInset, 0f);
                 chip.gameObject.SetActive(false);

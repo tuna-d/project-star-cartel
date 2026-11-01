@@ -181,7 +181,7 @@ namespace StarCartel.Tests
             Assert.IsNull(view.PendingDecision, "The AI Player should have answered the Bounty and paid it.");
             Assert.AreEqual(P0, view.ActivePlayer);
             Assert.Greater(view.Vaults[P0].Count, vault, "P0 should have been paid.");
-            Assert.IsTrue(session.Screen.CanEndTurn);
+            Assert.IsTrue(session.Screen.CanEndTurn || session.Screen.EndTurnBlocked, "The turn goes on.");
         }
 
         [TestCase(Difficulty.Easy, true)]

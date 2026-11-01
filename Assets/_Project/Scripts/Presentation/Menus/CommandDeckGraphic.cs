@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
-        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Avatar }
+        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Avatar, Previous, Next, EmptySeat }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
         private bool _selected;
@@ -41,6 +41,33 @@ namespace StarCartel.Presentation
             if (Drawing == Shape.Avatar)
             {
                 Disc(mesh, new Vector2(w / 2f, h / 2f), Mathf.Min(w, h) / 2f, color);
+                return;
+            }
+            if (Drawing == Shape.Previous || Drawing == Shape.Next || Drawing == Shape.EmptySeat)
+            {
+                var centre = new Vector2(w / 2f, h / 2f);
+                var radius = Mathf.Min(w, h) / 2f - 1f;
+                const int segments = 64;
+                for (var i = 0; i < segments; i++)
+                {
+                    if (Drawing == Shape.EmptySeat && i % 4 >= 2) continue;
+                    var a = i * Mathf.PI * 2f / segments;
+                    var b = (i + 1) * Mathf.PI * 2f / segments;
+                    Polygon(mesh, new[] { centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius,
+                        centre + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * radius,
+                        centre + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * (radius - 2f),
+                        centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius - 2f) }, color);
+                }
+                if (Drawing == Shape.EmptySeat) return;
+                Disc(mesh, centre, radius - 2f, CardPalette.WithAlpha(color, 0.08f));
+                var direction = Drawing == Shape.Next ? 1f : -1f;
+                var tip = centre + new Vector2(direction * 4f, 0f);
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var end = centre + new Vector2(-direction * 4f, side * 9f);
+                    var normal = new Vector2(-(end - tip).y, (end - tip).x).normalized * 1.3f;
+                    Polygon(mesh, new[] { tip + normal, end + normal, end - normal, tip - normal }, color);
+                }
                 return;
             }
             Vector2[] points;

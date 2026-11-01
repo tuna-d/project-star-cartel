@@ -186,7 +186,7 @@ namespace StarCartel.Tests
             ordered[6] = deck.First(d => d.Id == "money.5");
             ordered[8] = ordered[10] = deck.First(d => d.Id == "action.warp-jump");
             var player = new PlayerId(0);
-            Func<Game, Command> end = _ => new EndTurn(player);
+            Func<Game, Command> end = _ => new EndTurn(player, forced: true);
             Func<Game, Command> playWarp = game => new PlayAction(player,
                 game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.warp-jump").InstanceId);
             GameLaunch.Setup = new GameSetup(new Scenario("Four discards", "Four Money cards discarded.", 2,

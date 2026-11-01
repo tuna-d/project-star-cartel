@@ -396,9 +396,9 @@ namespace StarCartel.Tests
                 foreach (var card in game.ViewFor(P1).Hand.Take(Mathf.Min(3, game.ViewFor(P1).Hand.Count - count)).ToArray())
                     Assert.IsTrue(game.Execute(new PlayToVault(P1, card.InstanceId)).Accepted);
                 if (game.ViewFor(P1).Hand.Count == count) break;
-                Assert.IsTrue(game.Execute(new EndTurn(P1)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
                 var excess = game.ViewFor(P0).Hand.Skip(CoreInfo.MaxHandSizeAtTurnEnd).Select(c => c.InstanceId).ToArray();
-                Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
                 if (excess.Length > 0) Assert.IsTrue(game.Execute(new DiscardCards(P0, excess)).Accepted);
             }
             yield return Show(game, new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });

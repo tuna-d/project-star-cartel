@@ -49,12 +49,14 @@ namespace StarCartel.Tests
         [Test]
         public void ATurnEndDiscard_NamesTheDiscardingPlayer()
         {
-            var session = HotSeatSession.Start(2, 7UL, openHands: true);
-            for (var i = 0; i < 3; i++)
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
+            for (var i = 0; i < 2; i++)
             {
                 session.PlaybackFinished();
                 session.EndTurn();
             }
+            session.PlaybackFinished();
+            session.TimePassed(60);
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
             Assert.AreEqual(P0, session.Screen.Viewer);

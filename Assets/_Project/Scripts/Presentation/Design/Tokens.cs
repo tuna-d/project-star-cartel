@@ -75,13 +75,19 @@ namespace StarCartel.Presentation
         /// <summary>The type scale, in canvas pixels.</summary>
         public static class Type
         {
-            public const float Caption = 18f;
-            public const float Label = 22f;
-            public const float Body = 24f;
-            public const float Lead = 28f;
-            public const float Subheading = 32f;
-            public const float Heading = 40f;
-            public const float Display = 88f;
+            public const float InterfaceScale = 1.1f;
+            public const float CardScale = 1.2f;
+
+            /// <summary>Scales a specialised interface size with the shared type scale.</summary>
+            public static float Interface(float size) => size * InterfaceScale;
+
+            public const float Caption = 18f * InterfaceScale;
+            public const float Label = 22f * InterfaceScale;
+            public const float Body = 24f * InterfaceScale;
+            public const float Lead = 28f * InterfaceScale;
+            public const float Subheading = 32f * InterfaceScale;
+            public const float Heading = 40f * InterfaceScale;
+            public const float Display = 88f * InterfaceScale;
         }
 
         /// <summary>The sizes of controls and rows, in canvas pixels.</summary>
