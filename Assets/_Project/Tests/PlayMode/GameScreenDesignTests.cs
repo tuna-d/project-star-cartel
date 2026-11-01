@@ -21,7 +21,7 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
-        public IEnumerator PauseKeepsItsDesignSystemButton_AndEndTurnUsesTheWarpRing()
+        public IEnumerator PauseKeepsItsDesignSystemButton_AndEndTurnUsesTheThrusterKey()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
@@ -31,7 +31,7 @@ namespace StarCartel.Tests
             var endTurn = buttons.Single(b => b.name == "EndTurn");
             Assert.IsInstanceOf<HoloButton>(pause);
             Assert.AreEqual(ButtonKind.Icon, ((HoloButton)pause).Kind);
-            Assert.IsNotNull(endTurn.transform.Find("Warp ring"));
+            Assert.IsNotNull(endTurn.transform.Find("Thruster"));
         }
 
         [UnityTest]

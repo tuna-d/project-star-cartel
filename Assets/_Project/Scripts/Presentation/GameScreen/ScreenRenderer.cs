@@ -497,6 +497,7 @@ namespace StarCartel.Presentation
                 promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f);
             GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, 30f);
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
+            endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }
 
         /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>
@@ -762,7 +763,6 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
-            if (endTurnButton.targetGraphic is Image warpRing) warpRing.preserveAspect = true;
             RememberTurnRow();
         }
 
