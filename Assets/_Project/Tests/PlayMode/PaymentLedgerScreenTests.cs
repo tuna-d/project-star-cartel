@@ -54,6 +54,34 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChargingATaxLevy_DoesNotCoverTheCreditorsHoloFloorGroup()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return ClickButton("DRACO");
+            yield return ClickButtonIfShown("CONFIRM");
+
+            var sawLedger = false;
+            for (var waited = 0f; waited < 30f; waited += Time.unscaledDeltaTime)
+            {
+                if (renderer.Viewer == Creditor && renderer.Ledger != null && renderer.Ledger.Ledger.Kind == PaymentKind.TaxLevy)
+                {
+                    sawLedger = true;
+                    var column = renderer.FloorColumns.Single(n => n.name == "Column Draco");
+                    Assert.IsNull(column.Find("Charged"), "The charged Planet Group remains readable on the Holo Floor.");
+                }
+                if (sawLedger && !playback.IsPlaying && renderer.Ledger == null) break;
+                yield return null;
+            }
+            Assert.IsTrue(sawLedger, "The creditor saw the Tax Levy Ledger during the real payment flow.");
+        }
+
+        [UnityTest]
         public IEnumerator AnOpponentsTaxLevy_OpensTheLedger_PayersPayByDragAndByTap_AndItClosesAfterTheLast()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
