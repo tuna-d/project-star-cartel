@@ -848,8 +848,10 @@ namespace StarCartel.Presentation
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
-            var shelfOpen = screen.VaultShelfOpen;
-            var content = _vaultBubble.Build(_style, screen.Viewer.Index, shelfOpen, ReduceMotion);
+            // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault Shelf opens
+            // and the Vault door stays shut, so the same cards never show in two places.
+            var paying = screen.ViewerPays;
+            var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
             var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), 34f,
                 TextAlignmentOptions.Center, Tokens.Colors.Text);
@@ -865,12 +867,8 @@ namespace StarCartel.Presentation
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = screen.Vault;
-            if (shelfOpen)
-            {
-                ShowVaultShelf(screen, cards, vaultTotal);
-                return;
-            }
             FoldVaultShelf();
+            if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,
                 Mathf.Max(content.rect.height, CardHeight * TableCardScale + Mathf.Max(0, cards.Count - 1) * VaultCardStep));
@@ -1124,7 +1122,8 @@ namespace StarCartel.Presentation
         {
             var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
             if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
-            handGroup.alpha = screen.ViewerPays ? 0.3f : 1f;
+            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment), so it needs no dimming.
+            handGroup.alpha = 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;

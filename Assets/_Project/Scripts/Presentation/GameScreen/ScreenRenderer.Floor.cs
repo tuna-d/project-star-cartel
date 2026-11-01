@@ -116,6 +116,7 @@ namespace StarCartel.Presentation
             Ui.Clear(tableArea);
             _floorColumns.Clear();
             _floorPopover = null;
+            _paymentVaultColumn = null;
 
             var floor = Ui.Rect("Holo Floor", tableArea);
             Ui.Stretch(floor);
@@ -127,6 +128,11 @@ namespace StarCartel.Presentation
             _floorSurface = surface.rectTransform;
 
             var layout = GetComponent<DeviceLayout>().Layout;
+            if (screen.ViewerPays)
+            {
+                ShowPaymentTable(screen, floor, layout);
+                return;
+            }
             var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
             var rows = screen.FloorRows(layout);
             var index = 0;
@@ -191,17 +197,29 @@ namespace StarCartel.Presentation
             {
                 var portrait = layout == ScreenLayout.Portrait;
                 var rows = screen.FloorRows(layout);
-                var rowCount = Mathf.Max(1, rows.Count);
-                var mostColumns = rows.Count == 0 ? 1 : rows.Max(r => r.Count);
-                var mostSlots = screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf);
+                return Build(portrait, Mathf.Max(1, rows.Count), rows.Count == 0 ? 1 : rows.Max(r => r.Count),
+                    screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf), width, height,
+                    portrait ? FloorCardScalePortrait : FloorCardScaleLandscape);
+            }
+
+            /// <summary>The sizes for the Table laid out under the Payment Ledger: <paramref name="columns"/> columns in the rows <see cref="PaymentTableGrid"/> makes.</summary>
+            public static FloorGeometry ForPayment(ScreenLayout layout, int columns, int mostSlots, float width, float height)
+            {
+                var portrait = layout == ScreenLayout.Portrait;
+                var cell = PaymentTableGrid.CellOf(0, columns, layout);
+                return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
+                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape);
+            }
+
+            private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale)
+            {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var stackRoom = rowHeight - labelHeight - FloorLabelGap;
                 var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
-                var scale = Mathf.Clamp(Mathf.Min(portrait ? FloorCardScalePortrait : FloorCardScaleLandscape, byHeight, byWidth),
-                    FloorMinCardScale, portrait ? FloorCardScalePortrait : FloorCardScaleLandscape);
+                var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
                 var step = mostSlots > 1
@@ -256,12 +274,14 @@ namespace StarCartel.Presentation
         /// star when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
         /// outline for each missing Planet, and a glow when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
-        private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top)
+        private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
+            bool paying = false)
         {
             var unassigned = column.IsUnassigned;
             var system = column.System;
             var colour = unassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(system.Value);
-            var slots = FloorGeometry.SlotsOf(column);
+            // Laid out under the Payment Ledger a column shows the cards it holds and nothing missing.
+            var slots = paying ? Mathf.Max(1, column.Stack.Count) : FloorGeometry.SlotsOf(column);
             var width = geometry.CardWidthScaled;
             var height = geometry.ColumnHeight(slots);
 
@@ -278,13 +298,23 @@ namespace StarCartel.Presentation
                 Glow(glow.gameObject);
             }
 
-            ShowColumnLabel(screen, rect, column, colour, geometry);
+            ShowColumnLabel(screen, rect, column, colour, geometry, withTax: !paying);
 
             // Its faint reflection in the glass, just under the last card or outline.
             var reflection = Ui.Panel("Reflection", rect, CardPalette.WithAlpha(colour, FloorReflectionOpacity), Surfaces.Reflection);
             reflection.type = Image.Type.Simple;
             reflection.raycastTarget = false;
             Ui.Place(reflection.rectTransform, 0f, height, width, FloorReflectionRoom);
+
+            if (paying)
+            {
+                // Paying, touching the column does nothing: its cards are picked one by one.
+                back.raycastTarget = false;
+                ShowPaymentCards(screen, rect, column.Stack, geometry,
+                    card => unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                RegisterColumn(screen, column, rect);
+                return rect;
+            }
 
             // What touching it does: choose its Star System while one is asked for, else open its popover.
             Action chosen = null;
@@ -334,19 +364,23 @@ namespace StarCartel.Presentation
                 Ui.Place(outline.rectTransform, 0f, geometry.StackTop + (cards.Count + m) * geometry.Step, width, geometry.CardHeightScaled);
             }
 
-            // The Drop Zones of the column, for dragging a card onto it.
-            if (unassigned)
+            RegisterColumn(screen, column, rect);
+            return rect;
+        }
+
+        /// <summary>The Drop Zones of the column, for dragging a card onto it, and where its Planet Group is drawn.</summary>
+        private void RegisterColumn(ScreenModel screen, FloorColumn column, RectTransform rect)
+        {
+            if (column.IsUnassigned)
             {
                 _unassignedDropArea = rect;
                 RememberPlanetGroup(screen.Viewer, null, 0, rect);
+                return;
             }
-            else
-            {
-                RememberGroupArea(screen.Viewer, column.Group, rect);
-                RememberPlanetGroup(screen.Viewer, system.Value, column.ZoneIndex, rect, column.Group.Cards);
-                _groupDropAreas[DropZone.OfPlanetGroup(system.Value, column.ZoneIndex)] = rect;
-            }
-            return rect;
+            var system = column.System.Value;
+            RememberGroupArea(screen.Viewer, column.Group, rect);
+            RememberPlanetGroup(screen.Viewer, system, column.ZoneIndex, rect, column.Group.Cards);
+            _groupDropAreas[DropZone.OfPlanetGroup(system, column.ZoneIndex)] = rect;
         }
 
         /// <summary>
@@ -354,7 +388,8 @@ namespace StarCartel.Presentation
         /// Star System's name in its colour, "held / size" and the Tax pill; the Unassigned Rogue Planets' column reads
         /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
         /// </summary>
-        private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry)
+        private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry,
+            bool withTax = true)
         {
             var height = geometry.LabelHeight;
             var size = height * 0.62f;
@@ -376,7 +411,9 @@ namespace StarCartel.Presentation
             {
                 var held = Ui.Text("Held", label, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
                 parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
-
+            }
+            if (!data.IsUnassigned && withTax)
+            {
                 var pill = Ui.Panel("Tax", label, Tokens.Colors.SurfaceRaised, roundedSprite);
                 pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
                 pill.raycastTarget = false;

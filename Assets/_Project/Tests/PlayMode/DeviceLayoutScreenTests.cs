@@ -169,10 +169,8 @@ namespace StarCartel.Tests
                         Assert.IsTrue(labels.Any(t => t.text == $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"));
                         Assert.IsTrue(labels.Any(t => t.text == $"owes {Crystals.Format(5)}"));
                         Assert.IsFalse(LedgerButton("UNDO").interactable);
-                        var vault = _renderer.VaultShelf.Cards.GetComponentsInChildren<CardView>();
-                        Assert.IsNotEmpty(vault, "The Vault Shelf lies open to pick from.");
-                        Assert.IsFalse(Overlap(_renderer.VaultShelf.Root, _renderer.HandOf(choosingPlayer)),
-                            "The Vault Shelf, its caption and rail included, does not lie over the lowered hand.");
+                        var vault = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>();
+                        Assert.IsNotEmpty(vault, "The Vault cards lie in the Table to pick from.");
                         Assert.IsNotEmpty(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()),
                             "The Holo Floor's Planets can be picked.");
                         _renderer.CardClicked += session.ClickCard;
@@ -184,7 +182,7 @@ namespace StarCartel.Tests
                         Assert.AreEqual(1, _renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length,
                             "The chosen card shows in the viewer's row.");
                         // A second card, so Undo has more than one to return.
-                        _renderer.VaultShelf.Cards.GetComponentsInChildren<CardView>()
+                        _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>()
                             .Concat(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
                             .First(c => !c.name.EndsWith("#" + session.Screen.ChosenCards[0]) && c.GetComponent<CardPointer>() != null)
                             .GetComponent<CardPointer>().OnPointerClick(
@@ -269,79 +267,6 @@ namespace StarCartel.Tests
             b.GetWorldCorners(corners);
             var second = Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
             return first.Overlaps(second);
-        }
-
-        private static int ShelvesOnScreen() => Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Count(r => r.name == "Vault Shelf");
-
-        [UnityTest]
-        public IEnumerator TheVaultShelf_HoldsEveryVaultCardWhileThePlayerPays_InBothLayouts_InsideTheSafeArea_AndIsGoneAfterIt()
-        {
-            yield return Open();
-            GameLaunch.Settings.ReduceMotion = false;
-            foreach (var portrait in new[] { false, true })
-            {
-                yield return OverlayLayout(portrait);
-                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
-                Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
-                _renderer.Render(session.Screen, false);
-                yield return null;
-
-                var shelf = _renderer.VaultShelf;
-                Assert.IsNotNull(shelf, $"The shelf opens for the viewer's payment (portrait {portrait}).");
-                for (var waited = 0f; !shelf.IsSettled && waited < 5f; waited += Time.unscaledDeltaTime) yield return null;
-                Assert.IsTrue(shelf.IsSettled, "The shelf has opened.");
-                var onShelf = shelf.Cards.GetComponentsInChildren<CardView>();
-                Assert.AreEqual(session.Screen.Vault.Count, onShelf.Length, "Every Vault card lies on the shelf.");
-                Assert.GreaterOrEqual(onShelf.Length, 1);
-                AssertInsideTheSafeArea(shelf.Root);
-                foreach (var card in onShelf) AssertInsideTheSafeArea((RectTransform)card.transform);
-                Assert.IsFalse(_renderer.VaultOf(session.Screen.Viewer).GetComponentsInChildren<CardView>(true).Any(),
-                    "The Vault drawer holds no cards while the shelf has them.");
-
-                AssertLedgerFits();
-                Assert.IsFalse(Overlap(_renderer.Ledger.Root, shelf.Root), "The ledger does not cover the shelf.");
-                Assert.IsFalse(Overlap(_renderer.Ledger.Root, _renderer.HoloFloor), "The ledger does not cover the Holo Floor.");
-                Assert.IsFalse(Overlap(_renderer.HoloFloor, shelf.Root), "The Holo Floor lies beside or above the shelf.");
-                Assert.IsNotEmpty(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()), "The floor's Planets can be picked.");
-
-                // The payment ends: the shelf folds back into the crystal and is gone.
-                foreach (var id in session.Screen.SelectableCards.ToArray())
-                {
-                    session.ClickCard(id);
-                    if (session.Screen.CanConfirm) break;
-                }
-                session.Confirm();
-                session.PlaybackFinished();
-                Assert.AreNotEqual(DecisionPanel.Payment, session.Screen.Panel);
-                _renderer.Render(session.Screen, false);
-                yield return null;
-                Assert.IsNull(_renderer.VaultShelf, "The shelf is gone once the payment is paid.");
-                for (var waited = 0f; ShelvesOnScreen() > 0 && waited < 5f; waited += Time.unscaledDeltaTime) yield return null;
-                Assert.AreEqual(0, ShelvesOnScreen(), "It finished folding into the crystal.");
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator TheVaultShelf_UnderReduceMotion_OpensWithoutAFlare_AndMovesTheCardsStraight()
-        {
-            yield return Open();
-            GameLaunch.Settings.ReduceMotion = true;
-            yield return OverlayLayout(false);
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
-            _renderer.Render(session.Screen, false);
-            yield return null;
-
-            var shelf = _renderer.VaultShelf;
-            Assert.IsNotNull(shelf);
-            Assert.IsFalse(_renderer.VaultOf(session.Screen.Viewer).GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "Flare"),
-                "No flare is made.");
-            var card = (RectTransform)shelf.Cards.GetComponentsInChildren<CardView>().First().transform;
-            var scale = card.localScale.x;
-            yield return null;
-            Assert.AreEqual(scale, card.localScale.x, 0.0001f, "The cards keep their size on the way: they only move.");
-            for (var waited = 0f; !shelf.IsSettled && waited < 2f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsTrue(shelf.IsSettled, "The shelf is open at once, in a quarter of a second.");
-            GameLaunch.Settings.ReduceMotion = false;
         }
 
         [UnityTest]
