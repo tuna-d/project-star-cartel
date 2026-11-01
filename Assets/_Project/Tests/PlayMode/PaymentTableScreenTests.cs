@@ -155,6 +155,8 @@ namespace StarCartel.Tests
             var picked = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().Single(c => c.name == vaultName);
             Assert.Greater(((RectTransform)picked.transform).anchoredPosition.y, restY, "A picked card lifts.");
             Assert.IsNotNull(picked.transform.Find("Chosen check"), "A picked card turns teal and shows its check.");
+            Assert.LessOrEqual(Bounds((RectTransform)picked.transform).yMax, Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label")).yMin + 1f,
+                "The lifted card leaves its column header readable.");
             Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
                 .Any(t => t.text == $"Paid {Crystals.Format(value)} / {Crystals.Format(5)}"), "Its value counts into Paid.");
 

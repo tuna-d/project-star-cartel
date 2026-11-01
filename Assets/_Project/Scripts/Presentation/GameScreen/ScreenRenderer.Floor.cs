@@ -168,9 +168,9 @@ namespace StarCartel.Presentation
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
         private readonly struct FloorGeometry
         {
-            public readonly float Scale, Step, Pitch, LabelHeight, RowHeight, Top;
+            public readonly float Scale, Step, Pitch, LabelHeight, RowHeight, Top, LabelGap;
 
-            private FloorGeometry(float scale, float step, float pitch, float labelHeight, float rowHeight, float top)
+            private FloorGeometry(float scale, float step, float pitch, float labelHeight, float rowHeight, float top, float labelGap)
             {
                 Scale = scale;
                 Step = step;
@@ -178,13 +178,14 @@ namespace StarCartel.Presentation
                 LabelHeight = labelHeight;
                 RowHeight = rowHeight;
                 Top = top;
+                LabelGap = labelGap;
             }
 
             public float CardWidthScaled => CardWidth * Scale;
             public float CardHeightScaled => CardHeight * Scale;
 
             /// <summary>Where the cards of a column start, below its label.</summary>
-            public float StackTop => LabelHeight + FloorLabelGap;
+            public float StackTop => LabelHeight + LabelGap;
 
             /// <summary>The height of a column of <paramref name="slots"/> cards and outlines, label included.</summary>
             public float ColumnHeight(int slots) => StackTop + CardHeightScaled + Mathf.Max(0, slots - 1) * Step;
@@ -208,15 +209,17 @@ namespace StarCartel.Presentation
                 var portrait = layout == ScreenLayout.Portrait;
                 var cell = PaymentTableGrid.CellOf(0, columns, layout);
                 return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
-                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape);
+                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift);
             }
 
-            private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale)
+            private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale,
+                float extraGap = 0f)
             {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
-                var stackRoom = rowHeight - labelHeight - FloorLabelGap;
+                var labelGap = FloorLabelGap + extraGap;
+                var stackRoom = rowHeight - labelHeight - labelGap;
                 var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
@@ -234,10 +237,10 @@ namespace StarCartel.Presentation
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
-                var content = labelHeight + FloorLabelGap + CardHeight * scale + (mostSlots - 1) * step;
+                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step;
                 var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
-                return new FloorGeometry(scale, step, pitch, labelHeight, content, top);
+                return new FloorGeometry(scale, step, pitch, labelHeight, content, top, labelGap);
             }
         }
 

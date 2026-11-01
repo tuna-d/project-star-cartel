@@ -47,12 +47,12 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        private const float PaymentCardScaleLandscape = 0.7f;
-        private const float PaymentCardScalePortrait = 0.6f;
+        private const float PaymentCardScaleLandscape = 0.85f;
+        private const float PaymentCardScalePortrait = 0.65f;
 
         /// <summary>The caption's band above the columns, and the width and height of a value badge (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
-        private const float BadgeWidth = 104f, BadgeHeight = 60f, BadgeOverhang = 34f, BadgeRise = 24f;
+        private const float BadgeWidth = 104f, BadgeHeight = 60f, BadgeOverhang = 34f, BadgeRise = 0f;
         private const float CantPayHeight = 44f, CantPayWidth = 150f;
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
@@ -73,7 +73,6 @@ namespace StarCartel.Presentation
             tray.pixelsPerUnitMultiplier = Tokens.Radius.Panel;
             tray.raycastTarget = false;
             Ui.Stretch(tray.rectTransform);
-            Highlight(tray.gameObject, 1f, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.25f));
             var caption = Ui.Text("Caption", floor, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, "YOUR TABLE · TAP TO PAY");
             caption.characterSpacing = 3f;
             caption.raycastTarget = false;

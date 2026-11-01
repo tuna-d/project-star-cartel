@@ -1130,7 +1130,7 @@ namespace StarCartel.Presentation
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             Ui.Clear(handArea, held != null ? held.transform : null);
 
-            if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
+            if (!screen.IsSpectatorView && !screen.ViewerPays) ShowAutoSortToggle(screen);
             ShowHandPipStrip(screen);
 
             var hand = screen.Hand;
