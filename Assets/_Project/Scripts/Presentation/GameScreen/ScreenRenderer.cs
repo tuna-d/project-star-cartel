@@ -68,8 +68,8 @@ namespace StarCartel.Presentation
 
         /// <summary>A small card's face lies this far inside its frame; its name's size range, and how far it lies in from the plate's edge (less on a split plate).</summary>
         private const float MiniFaceInset = 2f;
-        private const float MiniNameSize = 13f;
-        private const float MiniNameMinSize = 8f;
+        private const float MiniNameSize = 13f * Tokens.Type.InterfaceScale;
+        private const float MiniNameMinSize = 8f * Tokens.Type.InterfaceScale;
         private const float MiniNameInset = 7f;
         private const float MiniSplitNameInset = 2f;
 
@@ -689,10 +689,10 @@ namespace StarCartel.Presentation
         /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
         private void MiniCaption(Transform panel, string text, Color colour, float x, float top, float width)
         {
-            var caption = Ui.Text("Caption", panel, boldFont, 15f, colour, TextAlignmentOptions.Left, text);
+            var caption = Ui.Text("Caption", panel, boldFont, Tokens.Type.Interface(15f), colour, TextAlignmentOptions.Left, text);
             caption.enableAutoSizing = true;
-            caption.fontSizeMin = 10f;
-            caption.fontSizeMax = 15f;
+            caption.fontSizeMin = Tokens.Type.Interface(10f);
+            caption.fontSizeMax = Tokens.Type.Interface(15f);
             Ui.Place(caption.rectTransform, x, top, width, MiniCaptionHeight);
         }
 
@@ -851,14 +851,14 @@ namespace StarCartel.Presentation
             var shelfOpen = screen.VaultShelfOpen;
             var content = _vaultBubble.Build(_style, screen.Viewer.Index, shelfOpen, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), 34f,
+            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), Tokens.Type.Interface(34f),
                 TextAlignmentOptions.Center, Tokens.Colors.Text);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             label.rectTransform.sizeDelta = new Vector2(88f, 52f);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 18f;
-            label.fontSizeMax = 34f;
+            label.fontSizeMin = Tokens.Type.Interface(18f);
+            label.fontSizeMax = Tokens.Type.Interface(34f);
             label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
@@ -1258,7 +1258,7 @@ namespace StarCartel.Presentation
             var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
             Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
             Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
-            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
+            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, Tokens.Type.Interface(15f), Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
             heading.characterSpacing = 2f;
             Ui.Place(heading.rectTransform, padding, 0f, headingWidth, height);
             var pips = Ui.Rect("Pips", strip.transform);
@@ -1277,7 +1277,7 @@ namespace StarCartel.Presentation
                     Ui.Stretch(empty.rectTransform, 1f, 1f, 1f, 1f);
                 }
             }
-            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, Tokens.Type.Interface(15f), Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 $"{count}/{screen.HandLimit}");
             Ui.Place(total.rectTransform, width - padding - countWidth, 0f, countWidth, height);
             strip.rectTransform.SetAsFirstSibling();

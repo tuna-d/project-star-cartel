@@ -264,7 +264,7 @@ namespace StarCartel.Presentation
         {
             const float kickerHeight = 20f;
             var number = ledger.DemandId != 0 ? $"  \u00B7  \u2116{ledger.DemandId:0000}" : "";
-            var kicker = _style.Heading("Invoice", root, "INVOICE" + number, 12f, colour: Tokens.Colors.TextMuted);
+            var kicker = _style.Heading("Invoice", root, "INVOICE" + number, Tokens.Type.Interface(12f), colour: Tokens.Colors.TextMuted);
             kicker.characterSpacing = 6f;
             Ui.Place(kicker.rectTransform, LedgerPadding + left, LedgerPadding, (width - left) * 0.5f, kickerHeight);
             var heading = _style.Heading("Title", root, Notifications.PaymentTitle(ledger), Tokens.Type.Label, colour: Tokens.Colors.Text);
@@ -275,7 +275,7 @@ namespace StarCartel.Presentation
             var titleWidth = (width - left - LedgerPadding) * 0.68f;
             Ui.Place(heading.rectTransform, LedgerPadding + left, LedgerPadding + kickerHeight, titleWidth, height - kickerHeight);
             var payableWidth = width - left - 2f * LedgerPadding - titleWidth;
-            var payable = _style.Heading("Payable to", root, "PAYABLE TO", 12f, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
+            var payable = _style.Heading("Payable to", root, "PAYABLE TO", Tokens.Type.Interface(12f), TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
             payable.characterSpacing = 6f;
             Ui.Place(payable.rectTransform, LedgerPadding + left + titleWidth, LedgerPadding, payableWidth, kickerHeight);
             var name = screen != null ? screen.NameOf(ledger.Creditor) : ledger.Creditor.ToString();
@@ -305,7 +305,7 @@ namespace StarCartel.Presentation
             swatch.sprite = Surfaces.Disc;
             Ui.Place(swatch.rectTransform, Tokens.Space.S, top, LedgerSwatch, LedgerSwatch);
             var name = screen != null ? screen.NameOf(payer) : payer.ToString();
-            var initial = Ui.Text("Initial", swatch.transform, headingFont, 22f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+            var initial = Ui.Text("Initial", swatch.transform, headingFont, Tokens.Type.Interface(22f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 name.Substring(0, 1).ToUpperInvariant());
             Ui.Stretch(initial.rectTransform);
 
@@ -314,7 +314,7 @@ namespace StarCartel.Presentation
             label.fontStyle = FontStyles.UpperCase;
             label.alignment = TextAlignmentOptions.Left;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 12f;
+            label.fontSizeMin = Tokens.Type.Interface(12f);
             label.fontSizeMax = Tokens.Type.Caption;
             Ui.Place(label.rectTransform, textLeft, top, nameWidth - textLeft, 24f);
             if (owes == null) return;
@@ -364,7 +364,7 @@ namespace StarCartel.Presentation
             var note = _style.Body("Note", body.transform, "", Tokens.Type.Caption, TextAlignmentOptions.Right, Tokens.Colors.TextMuted);
             note.textWrappingMode = TextWrappingModes.Normal;
             note.overflowMode = TextOverflowModes.Truncate;
-            note.fontSizeMin = 12f;
+            note.fontSizeMin = Tokens.Type.Interface(12f);
             note.enableAutoSizing = true;
             note.fontSizeMax = Tokens.Type.Caption;
             Ui.Place(note.rectTransform, totalLeft - 80f, 46f, totalWidth + 80f, LedgerRowHeight - 50f);
@@ -525,7 +525,7 @@ namespace StarCartel.Presentation
             var tag = Ui.Text("Tax", marker.transform, boldFont, Tokens.Type.Label, Tokens.Colors.Accent, TextAlignmentOptions.Center,
                 $"TAX {Crystals.Format(ledger.ChargedTax)}");
             tag.enableAutoSizing = true;
-            tag.fontSizeMin = 10f;
+            tag.fontSizeMin = Tokens.Type.Interface(10f);
             tag.fontSizeMax = Tokens.Type.Label;
             Ui.Place(tag.rectTransform, 0f, area.rect.height - 28f, area.rect.width, 24f);
             return marker.gameObject;

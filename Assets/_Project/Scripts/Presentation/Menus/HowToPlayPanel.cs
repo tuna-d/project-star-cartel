@@ -190,7 +190,7 @@ namespace StarCartel.Presentation
         {
             var cell = Ui.Text(text, area, font, size, colour, alignment, text);
             cell.enableAutoSizing = true;
-            cell.fontSizeMin = 12f;
+            cell.fontSizeMin = Tokens.Type.Interface(12f);
             cell.fontSizeMax = size;
             Ui.Place(cell.rectTransform, x, y, width, height);
         }
