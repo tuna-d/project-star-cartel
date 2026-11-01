@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.Interaction;
@@ -196,6 +197,7 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator LargerMenuType_FitsLandscapeAndPortrait()
         {
+            _typeOverflows.Clear();
             foreach (var size in new[] { new Vector2(1920f, 1080f), new Vector2(720f, 1280f) })
             {
                 SceneManager.LoadScene(GameLaunch.MainMenuScene);
@@ -215,23 +217,39 @@ namespace StarCartel.Tests
                     yield return null;
                     yield return new WaitForSecondsRealtime(0.3f);
                     AssertTextFits(menu.transform);
+                    if (label == "HOW TO PLAY")
+                    {
+                        // Every page uses different card samples, headings and rule text.
+                        for (var page = 1; page < 22; page++)
+                        {
+                            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                                .Single(b => b.isActiveAndEnabled && b.name == "Next").onClick.Invoke();
+                            yield return null;
+                            AssertTextFits(menu.transform);
+                        }
+                    }
                     if (label == "SETTINGS") Click("BACK");
                     else Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                         .Last(b => b.isActiveAndEnabled && b.name == "Close").onClick.Invoke();
                     yield return new WaitForSecondsRealtime(0.3f);
                 }
             }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
         }
 
-        private static void AssertTextFits(Transform root)
+        private readonly List<string> _typeOverflows = new List<string>();
+
+        private void AssertTextFits(Transform root)
         {
             Canvas.ForceUpdateCanvases();
             foreach (var text in root.GetComponentsInChildren<TMP_Text>())
             {
+                if (!text.isActiveAndEnabled) continue;
                 // Input fields intentionally scroll their editable text within their viewport.
                 if (text.GetComponentInParent<TMP_InputField>() != null) continue;
                 text.ForceMeshUpdate();
-                Assert.IsFalse(text.isTextOverflowing, $"{text.transform.parent.name}/{text.name}: {text.text}");
+                if (text.isTextOverflowing)
+                    _typeOverflows.Add($"{text.transform.parent.name}/{text.name}: {text.text} (font {text.fontSize}, rect {text.rectTransform.rect.size}, preferred {text.GetPreferredValues()})");
             }
         }
 

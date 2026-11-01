@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -26,11 +27,13 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator LargerCardType_FitsEveryCard_InBothLayouts()
         {
+            _typeOverflows.Clear();
             yield return Open();
             foreach (var portrait in new[] { false, true })
             {
                 yield return OverlayLayout(portrait);
                 var card = _renderer.GetComponentsInChildren<CardView>().First();
+                var zoom = Object.FindFirstObjectByType<CardZoom>();
                 foreach (var definition in DeckFactory.CreateDeck().GroupBy(d => d.Id).Select(g => g.First()))
                 {
                     card.Show(definition, null);
@@ -39,12 +42,50 @@ namespace StarCartel.Tests
                     var rule = card.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
                     Assert.AreEqual(20.4f, rule.fontSizeMax, 0.001f, "Card rule type grows by 20%.");
                     Assert.AreEqual(12f, rule.fontSizeMin, 0.001f, "The autosize floor grows too.");
-                    foreach (var text in card.GetComponentsInChildren<TMP_Text>())
-                    {
-                        text.ForceMeshUpdate();
-                        Assert.IsFalse(text.isTextOverflowing, $"{definition.Id}/{text.name}, portrait {portrait}: {text.text}");
-                    }
+                    AssertTextFits(card.transform);
+                    zoom.Open(definition, default);
+                    yield return null;
+                    var enlarged = zoom.GetComponentInChildren<CardView>();
+                    var enlargedRule = enlarged.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Rule");
+                    Assert.AreEqual(31.2f, enlargedRule.fontSizeMax, 0.001f, "Zoomed rules grow by 20% too.");
+                    Assert.AreEqual(24f, enlargedRule.fontSizeMin, 0.001f);
+                    AssertTextFits(enlarged.transform);
+                    zoom.CloseImmediately();
                 }
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        [UnityTest]
+        public IEnumerator LargerInterfaceType_FitsTheGameAndPause_InBothLayouts()
+        {
+            _typeOverflows.Clear();
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                AssertTextFits(_renderer.transform);
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                pause.Open();
+                yield return new WaitForSecondsRealtime(0.3f);
+                AssertTextFits(pause.transform);
+                pause.Back();
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        private readonly List<string> _typeOverflows = new List<string>();
+
+        private void AssertTextFits(Transform root)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>())
+            {
+                if (!text.isActiveAndEnabled || text.GetComponentInParent<TMP_InputField>() != null) continue;
+                text.ForceMeshUpdate();
+                if (text.isTextOverflowing)
+                    _typeOverflows.Add($"{text.transform.parent.name}/{text.name}: {text.text} (font {text.fontSize}, rect {text.rectTransform.rect.size}, preferred {text.GetPreferredValues()})");
             }
         }
 
@@ -428,7 +469,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual($"Vault {Crystals.Format(session.Screen.View.VaultValue(player))}", text.text);
                     Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{player}'s Vault value is readable (portrait {portrait}).");
                     var name = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name");
-                    Assert.LessOrEqual(name.fontSize, 20f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
+                    Assert.LessOrEqual(name.fontSize, 22f, $"{player}'s name keeps the pod's heading size (portrait {portrait}).");
                     Assert.LessOrEqual(name.rectTransform.rect.height, 30f, $"{player}'s name stays on its line (portrait {portrait}).");
                     seen++;
                 }

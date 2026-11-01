@@ -255,6 +255,7 @@ namespace StarCartel.Presentation
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
             name.fontSizeMin = Tokens.Type.Interface(10f);
+            name.fontSizeMax = Tokens.Type.Interface(portrait ? 16f : 20f);
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;

@@ -727,7 +727,7 @@ namespace StarCartel.Presentation
             var stripe = Ui.Panel("Stripe", chip.transform, colour);
             Ui.Place(stripe.rectTransform, 0f, 0f, StripeWidth, ChipHeight);
 
-            var size = own ? Tokens.Type.Caption + 2f : Tokens.Type.Caption;
+            var size = own ? Tokens.Type.Caption + Tokens.Type.Interface(2f) : Tokens.Type.Caption;
             var name = Ui.Text("System", chip.transform, boldFont, size, colour, TextAlignmentOptions.Left,
                 number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
