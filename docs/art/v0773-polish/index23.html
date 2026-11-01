@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.7.3 polish · round 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--amb:#F2C14E;--warn:#FF8C5A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:14px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+p.note{margin:0 20px 8px;color:var(--mu);font-size:16px;max-width:1400px}
+header p.note{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1px solid var(--s2)}
+button{font-family:Orbitron;font-size:12px;background:var(--s1);color:var(--tx);border:1px solid var(--s2);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.on{border-color:var(--ac);color:var(--ac)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px}
+.bar span{color:var(--mu);font-size:15px;margin-right:4px}
+section{display:none;padding-bottom:30px}section.on{display:block}
+.stage{position:relative;margin:0 20px 14px;max-width:1600px;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000}
+.stage.pt{aspect-ratio:9/16;max-width:560px}
+.inner{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+.pt .inner{width:1080px;height:1920px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 20px 14px;max-width:1600px}
+.cell{background:var(--s1);border:1px solid var(--s2);border-radius:10px;overflow:hidden}
+.cell .stage{margin:0;border-radius:0;max-width:none}
+.cell .lb{padding:8px 12px 2px;font-family:Orbitron;font-size:13px;color:var(--ac)}
+.cell .ds{padding:0 12px 10px;font-size:15px;color:var(--mu)}
+.O{font-family:Orbitron}
+.abs{position:absolute}
+.wm{font-family:Orbitron;font-weight:700;color:transparent;-webkit-text-stroke:2.5px var(--ac);text-shadow:0 0 24px rgba(47,230,196,.45);letter-spacing:20px;white-space:nowrap;line-height:1}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}15%{transform:translateX(-10px)}30%{transform:translateX(9px)}45%{transform:translateX(-7px)}60%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes sweep{0%{transform:translateX(-160%) skewX(-20deg)}55%,100%{transform:translateX(560%) skewX(-20deg)}}
+@keyframes scan{to{background-position:0 6px}}
+@keyframes drift{50%{transform:translate(14px,-8px)}}
+@keyframes flyR{0%{transform:translateX(-300px)}100%{transform:translateX(2300px)}}
+@keyframes flyL{0%{transform:translateX(2300px) scaleX(-1)}100%{transform:translateX(-300px) scaleX(-1)}}
+@keyframes bolt{0%{opacity:0;width:0}10%{opacity:1}60%{opacity:1}100%{opacity:0;width:420px}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@keyframes rise{50%{transform:translateY(-10px)}}
+@keyframes warnIn{0%{opacity:0;transform:translate(-50%,8px)}12%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.shk{animation:shake .5s ease-in-out}
+/* planet mini card */
+.pc{position:absolute;border-radius:7px;background:#0d1328;border:2px solid;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.pc .band{position:absolute;left:0;right:0;font-family:Orbitron;font-weight:700;color:#0A0E1A;text-align:center;letter-spacing:1px}
+.pc .chip{position:absolute;left:6px;top:6px;border-radius:9px;font-family:Orbitron;font-weight:900;color:#0A0E1A;display:flex;align-items:center;justify-content:center}
+.pc .orb{position:absolute;border-radius:50%}
+.pc .ty{position:absolute;left:0;right:0;text-align:center;font-family:Orbitron;color:#56628a;letter-spacing:2px}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.7.3 POLISH · ROUNDS 2-3</h1>
+<p class="note">Concepts for the open items of the v0.7.7.3 polish grilling: END TURN button (4), Payment Ledger look (4), where the Ledger goes so your Planets stay readable (4, landscape and portrait), and the main menu (6, with the cleaner crew size stepper). Drawn parts are mockup vectors, not final art. Pick one per tab, or mix.</p>
+</header>
+<nav id="tabs">
+<button data-t="et" class="on">1 · END TURN</button>
+<button data-t="lk">2 · LEDGER LOOK</button>
+<button data-t="lp">3 · LEDGER PLACEMENT</button>
+<button data-t="mm">4 · MAIN MENU</button>
+<button data-t="lc" style="border-color:#F2C14E">5 · LEDGER C · CLEAN</button>
+<button data-t="ma" style="border-color:#F2C14E">6 · MENU A · RICH</button>
+<button data-t="st" style="border-color:#F2C14E">7 · CREW STEPPER</button>
+<button data-t="an" style="border-color:#2FE6C4">8 · PAY ANIMATION</button>
+</nav>
+
+<!-- ============ 1 END TURN ============ -->
+<section id="et" class="on">
+<div class="bar" id="etBar"><span>State</span>
+<button data-s="busy">Plays left</button><button data-s="ready" class="on">Plays used (ready)</button><button data-s="hover">Hover</button><button data-s="refused">Refused: 9 of 7 with plays left ▶</button><button data-s="wait">Other player's turn</button></div>
+<p class="note">Each cell is the bottom-right corner of the game screen at 1:1. "Refused" replays the shake and the warning in the turn status line (Q1: END TURN never looks disabled; pressing it over the limit with plays left warns instead).</p>
+<div class="grid2" id="etGrid"></div>
+</section>
+
+<!-- ============ 2 LEDGER LOOK ============ -->
+<section id="lk">
+<div class="bar" id="lkBar"><span>Look</span><button data-v="0">Today · holo invoice</button><button data-v="1" class="on">A · Glass slate</button><button data-v="2">B · Bridge console</button><button data-v="3">C · Holo receipt</button><button data-v="4">D · Floating rows</button></div>
+<div class="bar" id="lkBar2"><span>Levy</span><button data-l="reg" class="on">Regional (3 payers, "each")</button><button data-l="uni">Universal (1 payer, no "each")</button></div>
+<p class="note" id="lkDesc"></p>
+<div class="stage"><div class="inner" id="lkInner"></div></div>
+</section>
+
+<!-- ============ 3 LEDGER PLACEMENT ============ -->
+<section id="lp">
+<div class="bar" id="lpBar"><span>Placement</span><button data-v="0">Today</button><button data-v="1" class="on">A · Top strip</button><button data-v="2">B · Side panel</button><button data-v="3">C · Floor under the Ledger</button><button data-v="4">D · Asset tray</button></div>
+<p class="note" id="lpDesc"></p>
+<div style="display:flex;gap:14px;align-items:flex-start;margin:0 20px;max-width:1600px">
+<div class="stage" style="flex:2.6;margin:0"><div class="inner" id="lpL"></div></div>
+<div class="stage pt" style="flex:1;margin:0"><div class="inner" id="lpP"></div></div>
+</div>
+</section>
+
+<!-- ============ 4 MAIN MENU ============ -->
+<section id="mm">
+<div class="bar" id="mmBar"><span>Scene</span><button data-v="0" class="on">A · Horizon Arena</button><button data-v="1">B · Hangar Launch</button><button data-v="2">C · Star Chart</button><button data-v="3">D · Eclipse</button><button data-v="4">E · Bridge Window</button><button data-v="5">F · Card Orbit</button></div>
+<p class="note" id="mmDesc"></p>
+<p class="note">Crew size is the cleaner A · Stepper in every scene: try the ‹ › arrows (or click a seat); the crew list follows.</p>
+<div class="stage"><div class="inner" id="mmInner"></div></div>
+</section>
+
+
+<!-- ============ 5 LEDGER C CLEAN ============ -->
+<section id="lc">
+<div class="bar" id="lcBar"><span>Moment</span><button data-v="0" class="on">Picking (Draco picked)</button><button data-v="1">Nothing picked yet</button><button data-v="2">Universal, 1 payer</button></div>
+<p class="note">Round 3 · C cleaned up, with the Glass slate look (Q17). The Ledger is a compact glass strip at the top; under it your whole Table is laid out again in one row: your Vault first, then every Planet Group as a neat cascade, each card with a big value badge. Tap a card to pay with it: it lifts, turns teal and its value counts into "Paid". A Rogue Planet (it cannot be paid with) stays visible but greyed, with no badge. Your hand sinks below the screen edge while you pay.</p>
+<div style="display:flex;gap:14px;align-items:flex-start;margin:0 20px;max-width:1600px">
+<div class="stage" style="flex:2.6;margin:0"><div class="inner" id="lcL"></div></div>
+<div class="stage pt" style="flex:1;margin:0"><div class="inner" id="lcP"></div></div>
+</div>
+</section>
+
+<!-- ============ 6 MENU A RICH ============ -->
+<section id="ma">
+<div class="bar" id="maBar"><span>Layers</span><button data-v="all" class="on">Full scene</button><button data-v="bg">Background only (no panel)</button></div>
+<p class="note">Round 3 · A Horizon Arena, filled out. Layers back to front: deep nebula in teal and magenta; a far space station with blinking lights; a banded gas giant with a tilted ring at the right; a cratered moon at the left; the Cartel fleet (teal flames) and the Pirate fleet (magenta) trading fire across the middle, one Pirate ship bursting in place (the Q10 blast); the glowing horizon planet with city lights on its night side and an aurora along the rim; blurred asteroids in the foreground corners. Everything drifts slowly. Final art would be painted (art book prompts); this is the layout and mood.</p>
+<div class="stage"><div class="inner" id="maInner"></div></div>
+</section>
+
+<!-- ============ 7 STEPPER ============ -->
+<section id="st">
+<p class="note">Round 3 · The crew size stepper close up. Top: the four states (2, 3, 4, 5 players). Bottom: the live one in the panel (try the arrows and seats) and how it sits on a phone in portrait, where the arrows grow to finger size.</p>
+<div class="stage" style="aspect-ratio:16/10"><div class="inner" id="stInner" style="height:1200px"></div></div>
+</section>
+
+<!-- ============ 8 PAY ANIMATION ============ -->
+<section id="an">
+<div class="bar"><button id="anOpenBtn" style="border-color:#2FE6C4;color:#2FE6C4">▶ Payment starts</button><button id="anCloseBtn">◀ Payment ends</button>
+<span style="margin-left:18px">Speed</span><span id="anSpeed" style="display:contents"><button data-s="1" class="on">1×</button><button data-s="0.25">¼× slow motion</button></span>
+<span style="margin-left:18px">Reduce Motion</span><span id="anRM" style="display:contents"><button data-r="0" class="on">Off</button><button data-r="1">On</button></span></div>
+<p class="note">Round 4 · The Table laid out for paying, animated (Q25: never pops). Opening, in order: the Glass slate Ledger glides down from the top while your hand sinks below the edge and the Holo Floor labels fade; the glass tray fades in; the Vault icon pulses and its Crystals fly out first, then every Planet flies from its Holo Floor spot to its place in the row, left to right, a short stagger apart, settling with a slight overshoot; each value badge pops in as its card lands; the column headers fade in last. About 1.6 s. Closing plays it back faster, cards first, the Ledger last. Reduce Motion: a quick crossfade.</p>
+<div class="stage"><div class="inner" id="anInner"></div></div>
+</section>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const A='assets/v0773/';
+function fit(){$$('.stage').forEach(st=>{const i=st.querySelector(':scope>.inner');if(i)i.style.transform=`scale(${st.clientWidth/(st.classList.contains('pt')?1080:1920)})`;});}
+addEventListener('resize',fit);
+$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x==b));$$('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.t));location.hash=b.dataset.t;fit();});
+function seg(sel,cb){$$(sel+' button').forEach(b=>b.addEventListener('click',()=>{$$(sel+' button').forEach(x=>x.classList.toggle('on',x==b));cb(b);}));}
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+function stars(n,w,h,max=1.8){let s='';for(let i=0;i<n;i++){const r=rnd()*max+.4;s+=`<div class="abs" style="left:${rnd()*w}px;top:${rnd()*h}px;width:${r}px;height:${r}px;border-radius:50%;background:#fff;opacity:${.3+rnd()*.7};${rnd()<.25?`animation:twinkle ${2+rnd()*4}s ${rnd()*3}s infinite`:''}"></div>`;}return s;}
+const CR='◆';
+const SYS={Cygnus:'#4CC9F0',Draco:'#4361EE',Cassiopeia:'#D63AF9',Aquila:'#FF7EB6',Phoenix:'#B5E61D',Orion:'#F1F4FA',Andromeda:'#2ECC71',Centaurus:'#FFD43B',Pegasus:'#FF8C2B',Lyra:'#A0683A'};
+const VAL={1:'#9FE8FF',2:'#2FE6C4',3:'#5FD36A',4:'#8C7BFF',5:'#E257C8',10:'#F2C14E'};
+// planet card: x,y,w; s=system; v=cash value; o=extra
+function pc(x,y,w,s,v,o={}){const h=w*1.4,c=SYS[s],k=w/110;
+ return `<div class="pc" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-color:${o.sel?'#2FE6C4':c};${o.sel?'box-shadow:0 0 0 3px #2FE6C4,0 0 26px rgba(47,230,196,.7);':''}${o.rot?`transform:rotate(${o.rot}deg);`:''}${o.dim?'opacity:.35;':''}">
+ <div class="band" style="top:${54*k}px;height:${18*k}px;line-height:${18*k}px;font-size:${10*k}px;background:${c}">${s.toUpperCase()}</div>
+ <div class="orb" style="left:${w/2-16*k}px;top:${16*k}px;width:${32*k}px;height:${32*k}px;background:radial-gradient(circle at 35% 35%,#fff8,${c} 45%,#0008)"></div>
+ <div class="chip" style="width:${30*k}px;height:${20*k}px;font-size:${12*k}px;background:${VAL[v]||'#9FE8FF'}">${v}</div>
+ <div class="ty" style="bottom:${6*k}px;font-size:${7*k}px">PLANET</div></div>`;}
+function cash(x,y,w,v,o={}){const h=w*1.4,c=VAL[v];return `<div class="pc" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-color:${o.sel?'#2FE6C4':c};background:radial-gradient(circle at 50% 50%,${c}33,#0d1328 70%);${o.sel?'box-shadow:0 0 0 3px #2FE6C4,0 0 26px rgba(47,230,196,.7);':''}${o.rot?`transform:rotate(${o.rot}deg);`:''}">
+ <div class="abs" style="left:${w*.18}px;top:${h/2-w*.32}px;width:${w*.64}px;height:${w*.64}px;border-radius:50%;border:${w*.07}px dashed ${c};display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:${w*.24}px;color:#EEF1FB">${v}</div></div>`;}
+function av(l,c,sz=46){return `<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c};display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:700;font-size:${sz*.42}px;color:#0A0E1A;flex:none">${l}</div>`;}
+const PL={T:['TUNA-D','#7FD8E6'],V:['VEX','#A88CF5'],N:['NYRA','#F2B655'],K:['KORR','#6EA2F5']};
+
+/* ======================= 1 END TURN ======================= */
+const ET=[
+{n:'A · Thruster key',d:'A slanted key with a chevron drive. Three small pips above it count the plays left; once they are spent the key fills teal and a light sweeps across it. Refused: it flashes amber and shakes.'},
+{n:'B · Warp gate',d:'Keeps the round spot but cleaner: one thin ring split into three arcs (the plays), END big and TURN small inside. Ready: the arcs close into one turning ring with a soft teal core.'},
+{n:'C · Command bar',d:'A wide glass bar docked to the screen corner, "END TURN" with a ›› tail and a slim progress line of the three plays. Ready: the bar fills from left to right and glows.'},
+{n:'D · Seal',d:'A hexagonal seal (like a stamp ready to press) with a check mark; the label sits under it. Plays left show as three notches on the rim. Ready: the seal lights up and breathes.'}];
+let etState='ready';
+function etCell(i,st){
+ const plays=st=='ready'||st=='hover'?0:2,ready=plays==0,hov=st=='hover',ref=st=='refused',wait=st=='wait';
+ const ac='#2FE6C4',am='#F2C14E';
+ let b='';
+ const sc=`<img src="${A}space-background.png" class="abs" style="left:-1100px;top:-560px;width:2048px">
+ <img src="${A}planet-rim.png" class="abs" style="left:-1300px;top:300px;width:2300px;opacity:.95">${stars(40,960,540)}
+ ${[0,1,2].map(k=>`<div class="abs" style="left:${40+k*150}px;top:${330+k*8}px;width:150px;height:210px;border-radius:10px;background:#141c36;border:2px solid ${['#FF7EB6','#B5E61D','#FF8C2B'][k]};transform:rotate(${k*4-2}deg);opacity:${wait?1:1}"></div>`).join('')}
+ <div class="abs" style="left:620px;top:200px;width:70px;height:70px;border-radius:50%;border:2px solid #2FE6C455;display:flex;align-items:center;justify-content:center;color:#2FE6C4;font-size:30px;background:#0A0E1A99">⇆</div>`;
+ const warn=ref?`<div class="abs O" style="left:480px;top:40px;transform:translateX(-50%);white-space:nowrap;padding:12px 26px;border-radius:8px;background:rgba(10,14,26,.85);border:1px solid #F2C14E;color:#F2C14E;font-size:22px;font-weight:700;letter-spacing:1px;animation:warnIn 3s forwards">PLAY 2 MORE CARDS FIRST <span style="font-family:Rajdhani;color:#EEF1FB;font-weight:600;letter-spacing:0"> · 9 of 7 in hand</span></div>`:'';
+ const pip=(n,on,c=ac)=>`<div style="display:flex;gap:7px">${[0,1,2].map(k=>`<div style="width:22px;height:6px;border-radius:3px;background:${k<n?c:'#2a3456'};${k<n?`box-shadow:0 0 8px ${c}`:''}"></div>`).join('')}</div>`;
+ const col=ref?am:ac;
+ if(i==0){ // thruster key
+  b=`<div class="abs ${ref?'shk':''}" style="left:640px;top:400px;width:290px">
+   <div style="display:flex;justify-content:flex-end;margin-bottom:10px;opacity:${wait?.3:1}">${pip(ready?0:plays,1,col)}</div>
+   <div style="position:relative;height:84px;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);background:${wait?'#151d36':ready?`linear-gradient(90deg,${ac},#1fb79c)`:'rgba(18,26,48,.9)'};${ready?'':`box-shadow:inset 0 0 0 2px ${col}`};overflow:hidden">
+    <div class="abs" style="inset:2px;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);${ready||wait?'display:none':`background:${ref?'#3a2a10':'rgba(18,26,48,.95)'}`}"></div>
+    ${ready?`<div class="abs" style="top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:sweep 2.6s infinite"></div>`:''}
+    <div class="abs O" style="inset:0;display:flex;align-items:center;justify-content:center;gap:12px;font-size:28px;font-weight:900;letter-spacing:3px;color:${wait?'#56628a':ready?'#0A0E1A':col}">END TURN<span style="font-size:24px;letter-spacing:-4px">›››</span></div>
+   </div>${hov?`<div class="abs" style="left:-6px;right:-6px;top:22px;height:96px;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);box-shadow:0 0 30px ${ac};background:#2FE6C422;pointer-events:none"></div>`:''}</div>`;
+ }
+ if(i==1){ // warp gate
+  const R=78,cx=820,cy=430;
+  const arcs=[0,1,2].map(k=>{const a0=(k*120-90+8)*Math.PI/180,a1=(k*120+30-8)*Math.PI/180;const on=ready||k<plays;
+   return `<path d="M${R*Math.cos(a0)} ${R*Math.sin(a0)} A${R} ${R} 0 0 1 ${R*Math.cos(a1)} ${R*Math.sin(a1)}" stroke="${wait?'#2a3456':on?col:'#2a3456'}" stroke-width="5" fill="none" stroke-linecap="round" ${on&&!wait?`style="filter:drop-shadow(0 0 6px ${col})"`:''}/>`;}).join('');
+  b=`<div class="abs ${ref?'shk':''}" style="left:${cx-110}px;top:${cy-110}px;width:220px;height:220px">
+   <div class="abs" style="inset:0;${ready?'animation:spin 14s linear infinite':''}"><svg width="220" height="220" viewBox="-110 -110 220 220">${ready?`<circle r="${R}" stroke="${ac}" stroke-width="3" fill="none" stroke-dasharray="40 10" style="filter:drop-shadow(0 0 8px ${ac})"/>`:arcs}<circle r="96" stroke="${wait?'#1a2240':'#2FE6C433'}" stroke-width="1" fill="none"/></svg></div>
+   <div class="abs" style="left:46px;top:46px;width:128px;height:128px;border-radius:50%;background:${ready?`radial-gradient(circle,${ac}55,#0A0E1Acc 70%)`:'radial-gradient(circle,#1A2440,#0A0E1Add 70%)'};${hov?`box-shadow:0 0 40px ${ac}`:''}"></div>
+   <div class="abs O" style="left:0;right:0;top:80px;text-align:center;font-size:34px;font-weight:900;letter-spacing:3px;color:${wait?'#56628a':ready?'#EEF1FB':col}">END</div>
+   <div class="abs O" style="left:0;right:0;top:122px;text-align:center;font-size:14px;font-weight:700;letter-spacing:6px;color:${wait?'#3a4870':'#8C97B8'}">TURN</div></div>`;
+ }
+ if(i==2){ // command bar
+  b=`<div class="abs ${ref?'shk':''}" style="left:600px;top:430px;width:360px;height:90px;border-radius:14px 0 0 14px;background:rgba(14,20,40,.82);backdrop-filter:blur(6px);border:1px solid ${wait?'#1f2a4d':ready?ac:col+'88'};border-right:none;overflow:hidden;${hov?`box-shadow:0 0 30px ${ac}88`:''}">
+   ${ready?`<div class="abs" style="inset:0;background:linear-gradient(90deg,${ac}55,${ac}22)"></div>`:''}
+   <div class="abs O" style="left:28px;top:18px;font-size:26px;font-weight:900;letter-spacing:3px;color:${wait?'#56628a':ready?'#EEF1FB':col}">END TURN <span style="color:${wait?'#3a4870':col};letter-spacing:-3px">››</span></div>
+   <div class="abs" style="left:28px;right:40px;bottom:16px;height:4px;border-radius:2px;background:#22305a"><div style="width:${ready?100:(3-plays)/3*100}%;height:100%;border-radius:2px;background:${wait?'#3a4870':col};box-shadow:0 0 8px ${col}"></div></div>
+   <div class="abs" style="right:40px;top:20px;font-size:17px;color:#8C97B8">${wait?'':ready?'0 plays left':plays+' plays left'}</div></div>`;
+ }
+ if(i==3){ // seal
+  const hex=(r)=>[0,1,2,3,4,5].map(k=>{const a=(k*60-90)*Math.PI/180;return `${r*Math.cos(a)},${r*Math.sin(a)}`;}).join(' ');
+  b=`<div class="abs ${ref?'shk':''}" style="left:735px;top:330px;width:180px;height:200px">
+   <svg width="180" height="170" viewBox="-90 -85 180 170" style="${ready&&!hov?'animation:pulse 2.4s infinite':''}">
+    <polygon points="${hex(74)}" fill="${ready?'#0e3d3a':'#0d1328'}" stroke="${wait?'#22305a':ready?ac:col}" stroke-width="3" style="${ready||hov?`filter:drop-shadow(0 0 ${hov?18:10}px ${ac})`:''}"/>
+    <polygon points="${hex(60)}" fill="none" stroke="${wait?'#1a2240':'#2FE6C444'}" stroke-width="1"/>
+    ${[0,1,2].map(k=>{const a=(k*60-150)*Math.PI/180;const on=ready||k<plays;return `<circle cx="${80*Math.cos(a+Math.PI/6)}" cy="${80*Math.sin(a+Math.PI/6)}" r="5" fill="${wait?'#22305a':on?col:'#2a3456'}"/>`;}).join('')}
+    <path d="M-24 2 L-6 20 L28 -18" stroke="${wait?'#3a4870':ready?'#EEF1FB':col}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <div class="O" style="text-align:center;font-size:20px;font-weight:900;letter-spacing:4px;color:${wait?'#56628a':ready?ac:col}">END TURN</div></div>`;
+ }
+ return `<div class="cell"><div class="stage" style="aspect-ratio:16/9"><div class="inner" style="width:960px;height:540px">${sc}${b}${warn}</div></div><div class="lb">${ET[i].n}</div><div class="ds">${ET[i].d}</div></div>`;
+}
+function drawET(){$('#etGrid').innerHTML=ET.map((_,i)=>etCell(i,etState)).join('');
+ $$('#etGrid .stage').forEach(st=>{const i=st.querySelector('.inner');i.style.transform=`scale(${st.clientWidth/960})`;});}
+seg('#etBar',b=>{etState=b.dataset.s;drawET();});
+addEventListener('resize',()=>$$('#etGrid .stage').forEach(st=>{const i=st.querySelector('.inner');i.style.transform=`scale(${st.clientWidth/960})`;}));
+
+/* ======================= 2 LEDGER LOOK ======================= */
+let lkV=1,lkL='reg';
+const LKD=['Today: the v0.7.7.2 holo invoice with corner brackets, for comparison.',
+'A · Glass slate: frosted dark glass with a hairline border that fades from teal to the levy colour, one soft shadow, no brackets. Calm and premium; the active row is a lighter glass pane.',
+'B · Bridge console: a solid console with a thin top bar in the Star System colour and one cut corner. The levy card sits in a recessed bay; payer rows are tiles with status lights.',
+'C · Holo receipt: a narrower hologram receipt with a torn, perforated bottom edge and faint scanlines; amounts on dotted leaders, a rotated PAID stamp per settled payer.',
+'D · Floating rows: no window at all. A title plate floats over the table and each payer is its own glass pill below it; settled payers shrink into small chips.'];
+function lkData(){return lkL=='reg'?{card:'REGIONAL TAX LEVY',sys:'Aquila',amt:2,each:true,to:'KORR',toC:'#6EA2F5',rows:[{p:'T',st:'active'},{p:'V',st:'paid',paid:3},{p:'N',st:'waiting'}]}
+ :{card:'UNIVERSAL TAX LEVY',sys:'Aquila',amt:7,each:false,to:'KORR',toC:'#6EA2F5',rows:[{p:'T',st:'active'}]};}
+function levyCard(x,y,w,uni){const h=w*1.4;return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:9px;border:2px solid #F2C14E;background:#0d1328;overflow:hidden;box-shadow:0 8px 20px #0008">
+ <div class="abs" style="left:8px;top:8px;width:34px;height:22px;border-radius:10px;background:${uni?'#5FD36A':'#9FE8FF'};font-family:Orbitron;font-weight:900;font-size:13px;color:#0A0E1A;display:flex;align-items:center;justify-content:center">${uni?3:1}</div>
+ <div class="abs" style="left:${w/2-24}px;top:${h*.14}px;width:48px;height:48px;border-radius:50%;border:5px solid #FF7EB6;border-color:#FF7EB6 #FF7EB6 transparent transparent;transform:rotate(30deg)"></div>
+ <div class="abs O" style="left:0;right:0;top:${h*.47}px;height:22px;background:#F2C14E;color:#0A0E1A;font-size:${w*.075}px;font-weight:700;text-align:center;line-height:22px">${uni?'UNIVERSAL':'REGIONAL'} TAX LEVY</div>
+ <div class="abs" style="left:10px;right:10px;top:${h*.47+30}px;font-size:${w*.1}px;text-align:center;color:#c9d0e6;line-height:1.15">${uni?'One opponent pays the Tax of any Star System you own.':'Every opponent pays you the Tax of your Aquila or Pegasus.'}</div></div>`;}
+function slots(n,filled){return `<div style="display:flex;gap:10px">${Array.from({length:n},(_,k)=>k<filled.length?`<div style="position:relative;width:74px;height:104px">${filled[k]}</div>`:`<div style="width:74px;height:104px;border-radius:8px;border:2px dashed #3a4a78"></div>`).join('')}</div>`;}
+const crys=(v)=>`<div style="position:absolute;inset:0;border-radius:8px;border:2px solid ${VAL[v]};background:radial-gradient(circle,${VAL[v]}44,#0d1328 70%);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:30px">${v}</div>`;
+function btns(st,style){const b=(t,bg,fg,bd)=>`<div class="O" style="height:50px;border-radius:${style.r}px;background:${bg};color:${fg};${bd?`border:1px solid ${bd};`:''}display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;letter-spacing:2px">${t}</div>`;
+ return `<div style="display:grid;gap:10px;width:250px">${b('PAY',style.pay,'#0A0E1A')}${b('UNDO','transparent','#8C97B8','#3a4a78')}${b('RAISE SHIELDS','transparent','#2FE6C4','#2FE6C4')}</div>`;}
+function lkDraw(){
+ const d=lkData(),title=`<span style="color:#EEF1FB">TAX LEVY</span> <span style="color:${SYS[d.sys]}">${d.sys}</span> <span style="color:#F2C14E">${d.amt}${CR}</span>${d.each?' <span style="color:#8C97B8">each</span>':''}`;
+ let h=`<img src="assets/v077-game-screen.jpg" class="abs" style="inset:0;width:1920px;height:1080px;filter:brightness(.5) blur(3px)">`;
+ const W=1120,X=400,Y=230;
+ const nm=p=>`<div style="display:flex;align-items:center;gap:14px">${av(p,PL[p][1])}<div><div class="O" style="font-size:22px;font-weight:700">${PL[p][0]}</div><div style="font-size:18px;color:#8C97B8">owes ${d.amt}${CR}</div></div></div>`;
+ const rowsH=(st)=>d.rows.map(r=>{
+  if(r.st=='active')return `<div style="display:flex;align-items:center;gap:26px;padding:${st.ap}px 24px;${st.act}">
+   <div style="width:190px">${nm(r.p)}</div>${slots(3,[])}<div style="flex:1;text-align:center"><div class="O" style="font-size:28px;font-weight:900;color:#F2C14E">Paid 0${CR} / ${d.amt}${CR}</div><div style="margin:10px auto 0;width:220px;height:5px;border-radius:3px;background:#22305a"></div></div>${btns('a',st)}</div>`;
+  if(r.st=='paid')return `<div style="display:flex;align-items:center;gap:26px;padding:12px 24px;${st.row}">
+   <div style="width:190px">${nm(r.p)}</div>${slots(1,[crys(3)])}<div style="flex:1"></div><div style="text-align:right;position:relative"><div class="O" style="font-size:28px;font-weight:900">3${CR}</div><div style="font-size:17px;color:#8C97B8">Overpaid by 1${CR}, no change</div>${st.stamp?`<div class="abs O" style="right:150px;top:-6px;transform:rotate(-12deg);border:3px solid #5FD36A;color:#5FD36A;padding:2px 14px;font-size:22px;font-weight:900;letter-spacing:3px;border-radius:6px;opacity:.85">PAID</div>`:''}</div></div>`;
+  return `<div style="display:flex;align-items:center;gap:26px;padding:12px 24px;${st.row}"><div style="width:190px">${nm(r.p)}</div><div style="flex:1;border-bottom:2px dotted #3a4a78;margin:0 10px"></div><div style="color:#8C97B8;font-size:20px;width:120px">waiting…</div><div class="O" style="font-size:28px;font-weight:900;width:60px;text-align:right">${d.amt}${CR}</div></div>`;}).join('');
+ const head=(st)=>`<div style="display:flex;gap:26px;align-items:flex-start;padding:22px 24px 14px">
+  <div style="position:relative;width:130px;height:182px;flex:none">${levyCard(0,0,130,!d.each&&lkL=='uni')}</div>
+  <div style="flex:1;padding-top:6px"><div style="font-size:17px;letter-spacing:3px;color:#8C97B8" class="O">${st.kicker}</div><div class="O" style="font-size:40px;font-weight:900;margin-top:6px">${title}</div>
+  <div style="font-size:19px;color:#8C97B8;margin-top:8px">${d.each?'Every opponent pays':'Vex was chosen to pay'} · Raise Shields to refuse</div></div>
+  <div style="text-align:right"><div class="O" style="font-size:15px;letter-spacing:3px;color:#8C97B8">PAYABLE TO</div><div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:8px"><div class="O" style="font-size:32px;font-weight:900;color:${d.toC}">${d.to}</div>${av('K',d.toC,40)}</div></div></div>`;
+ if(lkV==0){
+  h+=`<img src="${A}shot-154109.jpg" class="abs" style="inset:0;width:1920px;height:1080px">`;
+ } else if(lkV==1){ // glass slate
+  const st={r:12,pay:'#F2C14E',ap:16,act:'margin:4px 16px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);',row:'margin:0 16px;border-top:1px solid rgba(255,255,255,.06);',kicker:'INVOICE · Nº0006'};
+  h+=`<div class="abs" style="left:${X}px;top:${Y-40}px;width:${W}px;border-radius:24px;padding:1.5px;background:linear-gradient(135deg,#2FE6C4aa,#ffffff22 40%,#ffffff10 60%,${SYS[d.sys]}aa);box-shadow:0 30px 80px #000c">
+   <div style="border-radius:23px;background:rgba(16,22,44,.78);backdrop-filter:blur(18px);padding-bottom:16px">${head(st)}${rowsH(st)}</div></div>`;
+ } else if(lkV==2){ // bridge console
+  const st={r:4,pay:'#F2C14E',ap:18,act:'margin:6px 18px;background:#1A2440;border-left:4px solid #2FE6C4;',row:'margin:6px 18px;background:#121A30;border-left:4px solid #3a4a78;',kicker:'TAX LEVY · Nº0006'};
+  h+=`<div class="abs" style="left:${X}px;top:${Y-40}px;width:${W}px;background:#0E1428;clip-path:polygon(0 0,calc(100% - 46px) 0,100% 46px,100% 100%,0 100%);box-shadow:0 30px 80px #000c;padding-bottom:18px">
+   <div style="height:6px;background:linear-gradient(90deg,${SYS[d.sys]},${SYS[d.sys]}55 60%,transparent)"></div>
+   <div class="abs" style="right:0;top:0;width:66px;height:66px;background:linear-gradient(225deg,transparent 46px,${SYS[d.sys]} 46px,${SYS[d.sys]} 48px,transparent 48px)"></div>
+   ${head(st).replace('position:relative;width:130px','position:relative;width:130px;padding:0;outline:10px solid #0A0E1A;border-radius:10px')}${rowsH(st).replace(/(margin:6px 18px;background:#121A30;border-left:4px solid #3a4a78;)/g,'$1')}</div>`;
+  h=h.replace(/(<div style="display:flex;align-items:center;gap:26px;padding:12px 24px;margin:6px 18px;background:#121A30;border-left:4px solid #3a4a78;">)/,'$1');
+ } else if(lkV==3){ // holo receipt
+  const st={r:2,pay:'#F2C14E',ap:16,act:'margin:4px 0;background:rgba(47,230,196,.10);border-top:1px dashed #2FE6C466;border-bottom:1px dashed #2FE6C466;',row:'',stamp:true,kicker:'RECEIPT · Nº0006 · CARTEL TREASURY'};
+  h+=`<div class="abs" style="left:${X+40}px;top:${Y-60}px;width:${W-80}px;filter:drop-shadow(0 0 22px #2FE6C455)">
+   <div style="background:linear-gradient(180deg,rgba(20,60,64,.92),rgba(12,34,44,.92));background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px),linear-gradient(180deg,rgba(20,60,64,.92),rgba(12,34,44,.92));animation:scan 1s linear infinite;padding-bottom:30px;
+   -webkit-mask:radial-gradient(circle 9px at 50% 100%,transparent 8px,#000 9px) 0 0/28px 100% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/26px 100%">
+   <div style="height:4px;background:#2FE6C4"></div>${head(st)}<div style="margin:0 24px 8px;border-top:2px dotted #2FE6C455"></div>${rowsH(st)}
+   <div style="margin:16px 24px 0;border-top:2px dotted #2FE6C455;padding-top:12px;display:flex;justify-content:space-between" class="O"><span style="color:#8C97B8;font-size:16px;letter-spacing:3px">TOTAL DUE</span><span style="font-size:22px;font-weight:900">${d.amt*d.rows.length}${CR}</span></div></div></div>`;
+ } else { // floating rows
+  const st={r:25,pay:'#F2C14E',ap:16,act:'',row:'',kicker:'INVOICE · Nº0006'};
+  const pill=(inner,on)=>`<div style="margin:0 0 14px;border-radius:${on?26:60}px;background:${on?'rgba(18,26,48,.9)':'rgba(18,26,48,.72)'};backdrop-filter:blur(10px);border:1px solid ${on?'#2FE6C4':'#ffffff18'};${on?'box-shadow:0 0 40px #2FE6C433':''}">${inner}</div>`;
+  h+=`<div class="abs" style="left:${X}px;top:${Y-70}px;width:${W}px">
+   <div style="display:flex;align-items:center;gap:22px;margin-bottom:22px">
+    <div style="position:relative;width:96px;height:134px;flex:none;transform:rotate(-6deg)">${levyCard(0,0,96,lkL=='uni').replace(/font-size:([\d.]+)px/g,(m,a)=>`font-size:${a*.74}px`)}</div>
+    <div style="flex:1"><div class="O" style="font-size:44px;font-weight:900;text-shadow:0 4px 20px #000">${title}</div><div style="font-size:20px;color:#c3cbe4;margin-top:4px">${d.each?'Every opponent pays':'One opponent pays'} · INVOICE Nº0006</div></div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 20px 10px 14px;border-radius:40px;background:rgba(18,26,48,.8);border:1px solid ${d.toC}88"><span style="font-size:17px;color:#8C97B8" class="O">TO</span>${av('K',d.toC,36)}<span class="O" style="font-size:24px;font-weight:900;color:${d.toC}">${d.to}</span></div></div>
+   ${d.rows.map(r=>{const one={...d,rows:[r]};const saved=d.rows;d.rows=[r];const x=rowsH(st);d.rows=saved;
+     if(r.st=='paid')return `<div style="display:inline-flex;align-items:center;gap:12px;padding:8px 20px 8px 8px;border-radius:40px;background:rgba(18,26,48,.75);border:1px solid #5FD36A88;margin:0 10px 14px 0">${av(r.p,PL[r.p][1],36)}<span class="O" style="font-weight:700;font-size:18px">${PL[r.p][0]}</span><span style="color:#5FD36A;font-size:18px">✓ paid 3${CR}</span></div>`;
+     if(r.st=='waiting')return `<div style="display:inline-flex;align-items:center;gap:12px;padding:8px 20px 8px 8px;border-radius:40px;background:rgba(18,26,48,.6);border:1px solid #ffffff18;margin:0 10px 14px 0">${av(r.p,PL[r.p][1],36)}<span class="O" style="font-weight:700;font-size:18px">${PL[r.p][0]}</span><span style="color:#8C97B8;font-size:18px">waiting · owes ${d.amt}${CR}</span></div>`;
+     return pill(x,true);}).join('')}</div>`;
+ }
+ $('#lkInner').innerHTML=h;$('#lkDesc').textContent=LKD[lkV];
+}
+seg('#lkBar',b=>{lkV=+b.dataset.v;lkDraw();});
+seg('#lkBar2',b=>{lkL=b.dataset.l;lkDraw();});
+
+/* ======================= 3 LEDGER PLACEMENT ======================= */
+let lpV=1;
+const LPD=['Today: the Ledger sits over the middle of the screen, on top of your Holo Floor; the Planets you would pay with are behind it.',
+'A · Top strip: the Ledger shrinks to a strip right under the Comm Pods (one compact line per payer). Your Holo Floor stays where it is, fully visible, and you tap the cards to pay straight from it; picked cards lift with a teal outline and fly into the strip. Hand slides down out of the way.',
+'B · Side panel: the Ledger docks as a tall panel on the right; the Holo Floor slides left so nothing overlaps. Payer rows stack vertically, your row on top with the slots and the buttons.',
+'C · Floor under the Ledger: the Ledger stays centred but compact at the top; your Planet Groups are laid out again below it in one row, a little bigger, each card with a large value badge, so the whole Table reads at a glance.',
+'D · Asset tray: everything you can pay with comes into the Ledger itself as large cards grouped by kind (Vault Crystals, then each Planet Group) with their values on top; the Holo Floor behind dims. Nothing to hunt for on the table.'];
+const GR=[['Cygnus',[4]],['Draco',[4]],['Cassiopeia',[3]],['Aquila',[2]],['Phoenix',[2,2]]];
+function pods(W,pt){const xs=pt?[30,375,720]:[200,830,1460],w=pt?330:265;return ['V','N','K'].map((p,k)=>`<div class="abs" style="left:${xs[k]}px;top:16px;width:${w}px;height:80px;border-radius:6px;background:rgba(18,26,48,.85);border:1px solid #2a3456;display:flex;align-items:center;gap:14px;padding:0 14px">${av(p,PL[p][1],52)}<div><div class="O" style="font-size:22px;font-weight:700">${PL[p][0]}</div><div style="color:#8C97B8;font-size:16px">Vault ${[5,1,5][k]}${CR} · ${[4,6,2][k]} cards</div></div></div>`).join('');}
+function backdrop(pt){return pt?`<img src="${A}space-background.png" class="abs" style="left:-500px;top:0;height:1920px"><img src="${A}planet-rim.png" class="abs" style="left:-600px;top:1420px;width:2300px">${stars(60,1080,1920)}`
+ :`<img src="${A}space-background.png" class="abs" style="left:0;top:0;width:1920px"><img src="${A}planet-rim.png" class="abs" style="left:-190px;top:700px;width:2300px">${stars(80,1920,1080)}`;}
+function floor(x,y,w,o={}){ // planet groups in columns
+ const gap=o.gap||36,cw=w;let h='',cx=x;
+ GR.forEach(([s,vals],gi)=>{const n=s=='Cygnus'||s=='Cassiopeia'||s=='Aquila'?3:2;
+  h+=`<div class="abs O" style="left:${cx}px;top:${y-30}px;font-size:${cw*.12}px;font-weight:700;color:${SYS[s]};white-space:nowrap">${s.toUpperCase()} <span style="color:#EEF1FB">${vals.length}/${n}</span></div>`;
+  vals.forEach((v,k)=>{h+=pc(cx,y+k*cw*.45,cw,s,v,{sel:o.sel&&gi==1});
+   if(o.badge)h+=`<div class="abs O" style="left:${cx+cw-30}px;top:${y+k*cw*.45-14}px;padding:3px 10px;border-radius:12px;background:${VAL[v]};color:#0A0E1A;font-weight:900;font-size:${cw*.2}px;box-shadow:0 2px 8px #000">${v}${CR}</div>`;});
+  if(!o.noGhost)h+=`<div class="abs" style="left:${cx}px;top:${y+vals.length*cw*.45}px;width:${cw}px;height:${cw*1.4}px;border-radius:7px;border:2px dashed ${SYS[s]}55"></div>`;
+  cx+=cw+gap;});return h;}
+function hand(pt,down){const n=6,w=pt?150:170;let h='';const cx=pt?540:960,base=pt?1700:880;
+ for(let k=0;k<n;k++){const off=k-(n-1)/2;h+=`<div class="abs" style="left:${cx+off*(w*.86)-w/2}px;top:${base+(down?(pt?140:150):0)+Math.abs(off)*8}px;width:${w}px;height:${w*1.4}px;border-radius:10px;background:#141c36;border:2px solid ${['#2FE6C4','#FFD43B','#B5E61D','#FF7EB6','#FF8C2B','#C9D0E6'][k]};transform:rotate(${off*3}deg)"></div>`;}return h;}
+function vault(x,y,v=5){return `<div class="abs" style="left:${x}px;top:${y}px;width:130px;height:130px;border-radius:50%;border:4px solid #2FE6C4;background:radial-gradient(circle,#123a40,#0A0E1A 70%);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:46px;box-shadow:0 0 20px #2FE6C455">${v}</div>`;}
+function miniRow(p,txt,c){return `<div style="display:flex;align-items:center;gap:12px">${av(p,PL[p][1],34)}<span class="O" style="font-size:17px;font-weight:700">${PL[p][0]}</span><span style="font-size:17px;color:${c||'#8C97B8'}">${txt}</span></div>`;}
+const ledHead=(fs=30)=>`<span class="O" style="font-size:${fs}px;font-weight:900">TAX LEVY <span style="color:#FF7EB6">Aquila</span> <span style="color:#F2C14E">2${CR}</span> <span style="color:#8C97B8">each</span></span>`;
+const payBtns=(dir='row',w=170)=>`<div style="display:flex;flex-direction:${dir};gap:10px">${['PAY','UNDO','RAISE SHIELDS'].map((t,k)=>`<div class="O" style="width:${w}px;height:48px;border-radius:8px;font-size:16px;font-weight:700;letter-spacing:1px;display:flex;align-items:center;justify-content:center;${k==0?'background:#F2C14E;color:#0A0E1A':k==1?'border:1px solid #3a4a78;color:#8C97B8':'border:1px solid #2FE6C4;color:#2FE6C4'}">${t}</div>`).join('')}</div>`;
+const glass='background:rgba(14,22,44,.9);border:1px solid #2FE6C466;border-radius:16px;box-shadow:0 20px 60px #000b;backdrop-filter:blur(10px)';
+function lpLand(v){
+ let h=backdrop(false)+pods();
+ if(v==0)return `<img src="${A}shot-154109.jpg" class="abs" style="inset:0;width:1920px;height:1080px">`;
+ if(v==1){
+  h+=`<div class="abs" style="left:300px;top:112px;width:1320px;height:210px;${glass};padding:16px 26px">
+   <div style="display:flex;justify-content:space-between;align-items:center">${ledHead(28)}<span class="O" style="font-size:15px;color:#8C97B8;letter-spacing:2px">PAYABLE TO <b style="color:#6EA2F5;font-size:22px">KORR</b></span></div>
+   <div style="display:flex;align-items:center;gap:22px;margin-top:14px;padding:10px 14px;border-radius:12px;background:rgba(47,230,196,.08)">${miniRow('T','owes 2'+CR)}
+    <div style="display:flex;gap:8px">${`<div style="position:relative;width:52px;height:72px">${crys(4).replace('font-size:30px','font-size:20px')}</div>`}<div style="width:52px;height:72px;border-radius:8px;border:2px dashed #3a4a78"></div></div>
+    <div class="O" style="font-size:24px;font-weight:900;color:#5FD36A">Paid 4${CR} / 2${CR}</div><div style="flex:1"></div>${payBtns('row',150)}</div>
+   <div style="display:flex;gap:40px;margin-top:10px;padding-left:14px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div></div>`;
+  h+=floor(470,430,130,{sel:true,gap:42})+`<div class="abs" style="left:560px;top:380px;font-size:20px;color:#2FE6C4" class="O"></div>`;
+  h+=`<div class="abs O" style="left:560px;top:345px;font-size:16px;color:#2FE6C4;letter-spacing:2px">TAP CARDS ON YOUR TABLE OR VAULT TO PAY</div>`;
+  h+=hand(false,true)+vault(1700,560,5);
+ }
+ if(v==2){
+  h+=floor(140,300,118)+hand(false,true);
+  h+=`<div class="abs" style="left:1240px;top:112px;width:640px;height:900px;${glass};padding:24px">
+   ${ledHead(28)}<div class="O" style="font-size:15px;color:#8C97B8;letter-spacing:2px;margin-top:6px">PAYABLE TO <b style="color:#6EA2F5;font-size:20px">KORR</b> · INVOICE Nº0006</div>
+   <div style="margin-top:22px;padding:18px;border-radius:12px;background:rgba(47,230,196,.08);border:1px solid #2FE6C455">${miniRow('T','owes 2'+CR)}
+    <div style="display:flex;gap:10px;margin:16px 0">${slots(3,[pc(0,0,74,'Draco',4).replace('left:0px;top:0px','left:0;top:0')])}</div>
+    <div class="O" style="font-size:24px;font-weight:900;color:#5FD36A;margin-bottom:14px">Paid 4${CR} / 2${CR}</div>${payBtns('row',172)}</div>
+   <div style="margin-top:18px;display:grid;gap:16px;padding:0 6px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting… owes 2'+CR)}</div></div>`;
+  h+=vault(1060,150,5);
+ }
+ if(v==3){
+  h+=`<div class="abs" style="left:360px;top:112px;width:1200px;height:240px;${glass};padding:18px 26px">
+   <div style="display:flex;justify-content:space-between">${ledHead(28)}<span class="O" style="font-size:15px;color:#8C97B8;letter-spacing:2px">PAYABLE TO <b style="color:#6EA2F5;font-size:22px">KORR</b></span></div>
+   <div style="display:flex;align-items:center;gap:22px;margin-top:16px">${miniRow('T','owes 2'+CR)}${slots(3,[]).replace(/74px;height:104px/g,'52px;height:72px')}<div class="O" style="font-size:24px;font-weight:900;color:#F2C14E">Paid 0${CR} / 2${CR}</div><div style="flex:1"></div>${payBtns('row',140)}</div>
+   <div style="display:flex;gap:40px;margin-top:14px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div></div>`;
+  h+=`<div class="abs" style="left:240px;top:390px;width:1440px;height:400px;border-radius:24px;background:linear-gradient(180deg,rgba(47,230,196,.06),rgba(47,230,196,.02));border:1px solid #2FE6C433"></div>`;
+  h+=floor(300,450,140,{badge:true,noGhost:true,gap:56});
+  h+=`<div class="abs" style="left:1470px;top:420px"><div class="O" style="font-size:16px;color:#8C97B8;letter-spacing:2px;margin-bottom:10px">VAULT 5${CR}</div><div style="position:relative;width:100px;height:140px">${crys(3)}</div><div style="position:relative;width:100px;height:140px;margin:-110px 0 0 50px">${crys(2)}</div></div>`;
+  h+=hand(false,true);
+ }
+ if(v==4){
+  h+=`<div style="position:absolute;inset:0;filter:brightness(.35)">${floor(560,420,112)}${hand(false)}</div>`;
+  h+=`<div class="abs" style="left:240px;top:120px;width:1440px;height:640px;${glass};padding:26px 34px">
+   <div style="display:flex;justify-content:space-between">${ledHead(32)}<span class="O" style="font-size:15px;color:#8C97B8;letter-spacing:2px">PAYABLE TO <b style="color:#6EA2F5;font-size:22px">KORR</b></span></div>
+   <div style="display:flex;gap:40px;margin-top:12px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div>
+   <div style="margin-top:22px;padding:20px 22px;border-radius:14px;background:rgba(47,230,196,.07)">
+    <div style="display:flex;align-items:center;gap:22px">${miniRow('T','you owe 2'+CR)}<div class="O" style="font-size:26px;font-weight:900;color:#5FD36A">Paid 4${CR} / 2${CR}</div><div style="flex:1"></div>${payBtns('row',170)}</div>
+    <div class="O" style="margin:26px 0 12px;font-size:15px;letter-spacing:3px;color:#8C97B8">PAY WITH · tap to pick</div>
+    <div style="position:relative;height:330px">
+     <div class="abs O" style="left:0;top:0;font-size:15px;color:#2FE6C4;letter-spacing:2px">VAULT</div>
+     ${cash(0,30,140,3)}${cash(156,30,140,2)}
+     <div class="abs" style="left:320px;top:10px;width:2px;height:270px;background:#2a3456"></div>
+     ${GR.map(([s,vals],gi)=>`<div class="abs O" style="left:${350+gi*180}px;top:0;font-size:15px;color:${SYS[s]};letter-spacing:1px">${s.toUpperCase()}</div>`+vals.map((v,k)=>pc(350+gi*180+k*26,30+k*16,140,s,v,{sel:gi==1})+`<div class="abs O" style="left:${350+gi*180+k*26+92}px;top:${18+k*16}px;padding:3px 10px;border-radius:12px;background:${VAL[v]};color:#0A0E1A;font-weight:900;font-size:22px">${v}${CR}</div>`).join('')).join('')}
+    </div></div></div>`;
+ }
+ return h;}
+function lpPort(v){
+ let h=backdrop(true)+pods(0,true);
+ if(v==0)return h+`<div style="position:absolute;inset:0;filter:brightness(.6)">${floor(40,560,170,{gap:40}).replace(/left:(\d+)px;top:(\d+)px/g,(m,a,b)=>m)}</div>`+`<div class="abs" style="left:40px;top:470px;width:1000px;height:640px;${glass};border-radius:6px;background:rgba(20,110,100,.85);padding:24px">${ledHead(36)}<div style="margin-top:30px;display:grid;gap:30px">${miniRow('T','owes 2'+CR)}${miniRow('V','paid','#5FD36A')}${miniRow('N','waiting…')}</div><div style="margin-top:40px">${payBtns('row',300)}</div></div>`+hand(true);
+ const fl=(y,o)=>{const groups=GR;let s='';groups.forEach(([sys,vals],gi)=>{const col=gi%3,row=Math.floor(gi/3),x=40+col*345,yy=y+row*(o.rowH||330);s+=`<div class="abs O" style="left:${x}px;top:${yy-30}px;font-size:22px;font-weight:700;color:${SYS[sys]}">${sys.toUpperCase()}</div>`;vals.forEach((v,k)=>{s+=pc(x+k*60,yy+k*20,o.w||160,sys,v,{sel:o.sel&&gi==1});if(o.badge)s+=`<div class="abs O" style="left:${x+k*60+(o.w||160)-40}px;top:${yy+k*20-14}px;padding:3px 10px;border-radius:12px;background:${VAL[v]};color:#0A0E1A;font-weight:900;font-size:26px">${v}${CR}</div>`;});});return s;};
+ if(v==1){
+  h+=`<div class="abs" style="left:24px;top:112px;width:1032px;${glass};padding:20px 24px">${ledHead(30)}
+   <div style="margin-top:16px;padding:14px;border-radius:12px;background:rgba(47,230,196,.08)"><div style="display:flex;align-items:center;gap:18px">${miniRow('T','owes 2'+CR)}<div class="O" style="font-size:24px;font-weight:900;color:#5FD36A">Paid 4${CR} / 2${CR}</div></div><div style="margin-top:14px">${payBtns('row',310)}</div></div>
+   <div style="display:flex;gap:40px;margin-top:12px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div></div>`;
+  h+=`<div class="abs O" style="left:40px;top:560px;font-size:20px;color:#2FE6C4;letter-spacing:2px">TAP CARDS ON YOUR TABLE OR VAULT TO PAY</div>`+fl(650,{sel:true})+vault(890,1300)+hand(true,true);
+ }
+ if(v==2){ // side panel → bottom sheet in portrait
+  h+=fl(200,{w:150,rowH:300})+hand(true,true);
+  h+=`<div class="abs" style="left:0;top:880px;width:1080px;height:1040px;${glass};border-radius:28px 28px 0 0;padding:30px">
+   <div style="width:80px;height:6px;border-radius:3px;background:#3a4a78;margin:-10px auto 20px"></div>${ledHead(34)}
+   <div style="margin-top:24px;padding:20px;border-radius:12px;background:rgba(47,230,196,.08)">${miniRow('T','owes 2'+CR)}<div style="margin:16px 0">${slots(3,[])}</div><div class="O" style="font-size:26px;font-weight:900;color:#F2C14E;margin-bottom:16px">Paid 0${CR} / 2${CR}</div>${payBtns('row',300)}</div>
+   <div style="margin-top:22px;display:grid;gap:18px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting… owes 2'+CR)}</div></div>`;
+  h+=`<div class="abs" style="left:24px;top:860px;font-size:18px;color:#8C97B8">Portrait: the side panel becomes a bottom sheet</div>`;
+ }
+ if(v==3){
+  h+=`<div class="abs" style="left:24px;top:112px;width:1032px;${glass};padding:20px 24px">${ledHead(30)}<div style="display:flex;align-items:center;gap:18px;margin-top:14px">${miniRow('T','owes 2'+CR)}<div class="O" style="font-size:24px;font-weight:900;color:#F2C14E">Paid 0${CR} / 2${CR}</div></div><div style="margin-top:14px">${payBtns('row',310)}</div><div style="display:flex;gap:40px;margin-top:12px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div></div>`;
+  h+=`<div class="abs" style="left:20px;top:560px;width:1040px;height:820px;border-radius:24px;background:rgba(47,230,196,.04);border:1px solid #2FE6C433"></div>`+fl(640,{w:180,badge:true,rowH:360})+hand(true,true);
+ }
+ if(v==4){
+  h+=`<div class="abs" style="left:24px;top:112px;width:1032px;height:1220px;${glass};padding:26px">${ledHead(32)}
+   <div style="display:flex;gap:30px;margin-top:12px">${miniRow('V','✓ paid 3'+CR,'#5FD36A')}${miniRow('N','waiting…')}</div>
+   <div style="margin-top:18px;padding:18px;border-radius:14px;background:rgba(47,230,196,.07)"><div style="display:flex;align-items:center;gap:18px">${miniRow('T','you owe 2'+CR)}<div class="O" style="font-size:24px;font-weight:900;color:#5FD36A">Paid 4${CR} / 2${CR}</div></div><div style="margin-top:14px">${payBtns('row',300)}</div></div>
+   <div class="O" style="margin:24px 0 10px;font-size:15px;letter-spacing:3px;color:#8C97B8">PAY WITH · tap to pick</div>
+   <div style="position:relative;height:900px">
+    <div class="abs O" style="left:0;top:0;font-size:15px;color:#2FE6C4">VAULT</div>${cash(0,26,170,3)}${cash(190,26,170,2)}
+    ${GR.map(([s,vals],gi)=>{const col=(gi+2)%3,row=Math.floor((gi+2)/3);const x=col*330,y=row*300;return `<div class="abs O" style="left:${x}px;top:${y}px;font-size:15px;color:${SYS[s]}">${s.toUpperCase()}</div>`+vals.map((v,k)=>pc(x+k*40,y+26+k*14,170,s,v,{sel:gi==1})+`<div class="abs O" style="left:${x+k*40+120}px;top:${y+14+k*14}px;padding:3px 10px;border-radius:12px;background:${VAL[v]};color:#0A0E1A;font-weight:900;font-size:24px">${v}${CR}</div>`).join('');}).join('')}
+   </div></div>`;
+ }
+ return h;}
+function lpDraw(){$('#lpL').innerHTML=lpLand(lpV);$('#lpP').innerHTML=lpPort(lpV);$('#lpDesc').textContent=LPD[lpV];}
+seg('#lpBar',b=>{lpV=+b.dataset.v;lpDraw();});
+
+/* ======================= 4 MAIN MENU ======================= */
+let mmV=0,crewN=4;
+const CREW=[['tuna-d','T','#7FD8E6','HUMAN'],['Vex','V','#A88CF5','AI · NORMAL'],['Nyra','N','#F2B655','AI · NORMAL'],['Korr','K','#6EA2F5','AI · NORMAL'],['Sable','S','#E27BB0','AI · NORMAL']];
+const MMD=['A · Horizon Arena: the game screen\'s own world. The glowing horizon planet fills the bottom, Cartel and Pirate ships trade fire across the sky, a ringed planet hangs at the right. The panel floats in the middle like the Payment Ledger.',
+'B · Hangar Launch: you look out of a docking bay into space; the bay\'s ribs frame the screen in perspective, guide lights run towards a Cartel ship waiting at the mouth. The panel sits at the left on a gantry.',
+'C · Star Chart: a holographic star chart of the ten Star Systems (their constellations drawn in their colours) slowly turning over a projector table; the title floats above it, the panel at the right.',
+'D · Eclipse: a huge planet eclipsing its star, a bright corona ring behind the title (the emblem\'s own idea at full size). Very calm and minimal; the panel sits low in the centre, glass over the dark side.',
+'E · Bridge Window: the Cartel flagship\'s bridge; a big angled window looks out on a ringed giant with traffic passing. The panel is the captain\'s console at the bottom, the window frame carries the menu buttons.',
+'F · Card Orbit: the cards themselves orbit the emblem in a slow spiral galaxy of Planets, Crystals and actions; the closest ones pass in front, blurred. The panel at the right; very "card game".'];
+function stepper(){const minus=crewN>2,plus=crewN<5;
+ const arrow=(d,on)=>`<div data-step="${d}" style="width:52px;height:52px;border-radius:50%;border:2px solid ${on?'#2FE6C4':'#2a3456'};color:${on?'#2FE6C4':'#3a4870'};display:flex;align-items:center;justify-content:center;font-size:28px;cursor:${on?'pointer':'default'};${on?'box-shadow:0 0 12px #2FE6C433':''}">${d<0?'‹':'›'}</div>`;
+ return `<div style="display:flex;align-items:center;gap:20px">
+  ${arrow(-1,minus)}<div style="width:110px;text-align:center"><div class="O" style="font-size:58px;font-weight:900;color:#2FE6C4;line-height:1;text-shadow:0 0 22px #2FE6C488">${crewN}</div><div class="O" style="font-size:12px;letter-spacing:4px;color:#8C97B8;margin-top:4px">PLAYERS</div></div>${arrow(1,plus)}
+  <div style="flex:1;display:flex;justify-content:flex-end;gap:12px">${[0,1,2,3,4].map(k=>`<div data-seat="${k}" style="width:40px;height:40px;border-radius:50%;cursor:pointer;${k<crewN?`background:${CREW[k][2]};box-shadow:0 0 10px ${CREW[k][2]}88;color:#0A0E1A`:'border:2px dashed #2a3456;color:#2a3456'};display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:700;font-size:16px">${k<crewN?CREW[k][1]:''}</div>`).join('')}</div></div>`;}
+function panel(w,o={}){const tab=o.tab||'NEW MISSION';
+ const crew=CREW.slice(0,crewN).map(c=>`<div style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:rgba(26,36,64,.6);border:1px solid ${c[2]}66">${av(c[1],c[2],40)}<div style="flex:1"><div style="font-size:21px;font-weight:600">${c[0]}</div></div><div class="O" style="font-size:12px;letter-spacing:2px;color:#8C97B8">${c[3]}</div></div>`).join('');
+ return `<div style="width:${w}px;${o.bg||'background:rgba(12,18,36,.86);border:1px solid #2a3456;border-radius:16px;backdrop-filter:blur(10px)'};padding:26px 30px;box-shadow:0 30px 80px #000a">
+  <div class="O" style="display:inline-block;padding:6px 16px;background:#2FE6C4;color:#0A0E1A;font-weight:700;font-size:16px;letter-spacing:3px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%);padding-right:30px;margin-bottom:20px">${tab}</div>
+  <div class="O" style="font-size:13px;letter-spacing:4px;color:#8C97B8;margin-bottom:12px">CREW SIZE</div>${stepper()}
+  <div class="O" style="font-size:13px;letter-spacing:4px;color:#8C97B8;margin:22px 0 10px">CREW</div><div style="display:grid;grid-template-columns:${o.cols||'1fr 1fr'};gap:10px">${crew}</div>
+  <div class="O" style="font-size:13px;letter-spacing:4px;color:#8C97B8;margin:22px 0 10px">TURN CLOCK</div>
+  <div style="display:flex;gap:10px">${['OFF','60s','90s','120s'].map((t,k)=>`<div class="O" style="flex:1;height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;border-radius:8px;${k==0?'background:#2FE6C422;border:1px solid #2FE6C4;color:#2FE6C4':'background:#1A2440;color:#c3cbe4'}">${t}</div>`).join('')}</div>
+  <div class="O" style="margin-top:24px;height:66px;display:flex;align-items:center;justify-content:center;gap:16px;background:#2FE6C4;color:#0A0E1A;font-weight:900;font-size:28px;letter-spacing:4px;clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%);position:relative;overflow:hidden">LAUNCH <span style="letter-spacing:-4px">›››</span><div class="abs" style="top:0;bottom:0;left:0;width:60px;background:linear-gradient(90deg,transparent,#fff8,transparent);animation:sweep 3s infinite"></div></div></div>`;}
+function title(x,y,sz=96,center=true){return `<div class="abs" style="left:${center?0:x}px;${center?'right:0;':''}top:${y}px;text-align:${center?'center':'left'}">
+ <img src="${A}Emblem.png" style="width:${sz*.62}px;display:block;margin:${center?'0 auto':'0'} 12px;filter:drop-shadow(0 0 12px #2FE6C488)">
+ <div class="wm" style="font-size:${sz}px;${center?'':'letter-spacing:14px'}">STAR CARTEL</div>
+ <div style="font-size:${sz*.27}px;color:#c3cbe4;margin-top:14px">Collect three Complete Systems to rule the galaxy.</div></div>`;}
+const topBtns=(st='')=>`<div class="abs" style="right:28px;top:24px;display:flex;gap:10px;${st}">${['CREDITS','HOW TO PLAY','SETTINGS','QUIT'].map(t=>`<div class="O" style="padding:7px 16px;background:rgba(26,36,64,.85);border-radius:4px;font-size:15px;font-weight:700;letter-spacing:1px">${t}</div>`).join('')}</div>`;
+const ver=`<div class="abs" style="right:30px;bottom:22px;color:#56628a;font-size:20px">v0.7.7.4</div>`;
+function ship(x,y,sc,c,flip,speed,delay){return `<div class="abs" style="left:0;top:${y}px;animation:${flip?'flyL':'flyR'} ${speed}s ${delay}s linear infinite"><svg width="${120*sc}" height="${40*sc}" viewBox="0 0 120 40"><path d="M10 20 L60 8 L112 18 L112 22 L60 32Z" fill="#c9d0e6"/><path d="M40 12 L70 2 L78 12Z M40 28 L70 38 L78 28Z" fill="#8C97B8"/><ellipse cx="6" cy="20" rx="12" ry="4" fill="${c}" style="filter:blur(2px)"/><rect x="70" y="17" width="20" height="6" rx="3" fill="${c}"/></svg></div>`;}
+function mmScene(v){
+ let h='';
+ if(v==0){ // horizon arena
+  h=`<img src="${A}space-background.png" class="abs" style="left:-64px;top:-36px;width:2048px">${stars(120,1920,1080)}
+  <img src="${A}planet-rim.png" class="abs" style="left:-190px;top:740px;width:2300px">
+  <img src="${A}ringed-planet.png" class="abs" style="left:1560px;top:250px;width:300px;filter:sepia(1) saturate(5) hue-rotate(220deg) brightness(.8);animation:rise 9s ease-in-out infinite">
+  <img src="${A}ambient-moon.png" class="abs" style="left:260px;top:430px;width:70px">
+  <img src="${A}satellite.png" class="abs" style="left:1640px;top:200px;width:90px;animation:drift 12s ease-in-out infinite">
+  ${ship(0,330,1.1,'#2FE6C4',0,22,0)}${ship(0,380,.8,'#2FE6C4',0,22,.6)}${ship(0,520,1.2,'#E24BD8',1,26,3)}${ship(0,560,.8,'#E24BD8',1,26,3.8)}
+  <div class="abs" style="left:420px;top:450px;height:2px;background:linear-gradient(90deg,#2FE6C4,transparent);animation:bolt 4s 1s infinite"></div>
+  ${title(0,40,104)}<div class="abs" style="left:620px;top:370px">${panel(680)}</div>`;
+ }
+ if(v==1){ // hangar
+  const ribs=[0,1,2,3,4,5].map(k=>{const t=k/6,i=60+t*380;return `<polygon points="${i},${i*.56} ${1920-i},${i*.56} ${1920-i},${1080-i*.56} ${i},${1080-i*.56}" fill="none" stroke="#2a3a66" stroke-width="${14-k*2}" opacity="${.9-k*.1}"/>`;}).join('');
+  h=`<div class="abs" style="inset:0;background:#05070f"></div>
+  <div class="abs" style="left:500px;top:282px;width:920px;height:516px;overflow:hidden"><img src="${A}space-background.png" style="width:1200px;margin:-80px 0 0 -140px">${stars(60,920,516)}<img src="${A}ringed-planet.png" class="abs" style="left:620px;top:60px;width:240px;filter:sepia(1) saturate(5) hue-rotate(220deg) brightness(.8)"></div>
+  <svg class="abs" style="inset:0" width="1920" height="1080">${ribs}
+   <polygon points="0,0 500,282 500,798 0,1080" fill="#0b1020"/><polygon points="1920,0 1420,282 1420,798 1920,1080" fill="#0b1020"/>
+   <polygon points="0,0 1920,0 1420,282 500,282" fill="#0d1328"/><polygon points="0,1080 1920,1080 1420,798 500,798" fill="#111a33"/>
+   ${[0,1,2,3,4,5,6,7].map(k=>{const t=k/8;return `<circle cx="${960-(460*(1-t)+0)*(1)}" cy="${1080-282*t}" r="3" fill="#2FE6C4"/>`;}).join('')}
+   ${[0,1,2,3,4,5,6,7,8,9].map(k=>{const t=k/10;const x1=200+t*300,y=1080-t*282;return `<rect x="${x1}" y="${y-3}" width="${1520-2*t*300}" height="2" fill="#2FE6C4" opacity="${.15+t*.25}"/>`;}).join('')}
+  </svg>
+  <svg class="abs" style="left:860px;top:560px;animation:rise 5s ease-in-out infinite" width="300" height="120" viewBox="0 0 120 40"><path d="M10 20 L60 8 L112 18 L112 22 L60 32Z" fill="#c9d0e6"/><path d="M40 12 L70 2 L78 12Z M40 28 L70 38 L78 28Z" fill="#8C97B8"/><ellipse cx="6" cy="20" rx="12" ry="4" fill="#2FE6C4" style="filter:blur(2px)"/></svg>
+  ${title(0,70,90)}<div class="abs" style="left:70px;top:300px">${panel(600,{cols:'1fr'})}</div>`;
+  h=h.replace(title(0,70,90),`<div class="abs" style="left:700px;right:0;top:60px;text-align:center"><img src="${A}Emblem.png" style="width:56px;display:block;margin:0 auto 10px"><div class="wm" style="font-size:86px">STAR CARTEL</div><div style="font-size:24px;color:#c3cbe4;margin-top:12px">Collect three Complete Systems to rule the galaxy.</div></div>`);
+ }
+ if(v==2){ // star chart
+  const cons=[['Cygnus',[[0,0],[40,-30],[80,0],[40,40]]],['Draco',[[0,0],[30,20],[70,10],[100,40]]],['Cassiopeia',[[0,0],[25,30],[50,0],[75,30],[100,0]]],['Aquila',[[0,0],[40,10],[80,0]]],['Phoenix',[[0,0],[30,-30],[60,0]]],['Orion',[[0,0],[30,0],[60,0],[30,50]]],['Andromeda',[[0,0],[40,20],[80,10],[120,30]]],['Centaurus',[[0,0],[20,40],[60,40]]],['Pegasus',[[0,0],[60,0],[60,60],[0,60]]],['Lyra',[[0,0],[20,30]]]];
+  const g=cons.map(([s,pts],k)=>{const a=k/10*Math.PI*2,r=230+(k%3)*60;const cx=Math.cos(a)*r,cy=Math.sin(a)*r*.42;
+   return `<g transform="translate(${cx} ${cy})"><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${SYS[s]}" stroke-width="2" opacity=".8"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#fff"/><circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${SYS[s]}" opacity=".35"/>`).join('')}<text x="0" y="-16" fill="${SYS[s]}" font-family="Orbitron" font-size="14" letter-spacing="2">${s.toUpperCase()}</text></g>`;}).join('');
+  h=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 40% 70%,#10224a,#05070f 65%)"></div>${stars(160,1920,1080,1.4)}
+  <div class="abs" style="left:640px;top:820px;width:0;height:0">
+   <div class="abs" style="left:-500px;top:-140px;width:1000px;height:280px;border-radius:50%;border:2px solid #2FE6C455;background:radial-gradient(ellipse,#2FE6C422,transparent 70%)"></div>
+   <div class="abs" style="left:-380px;top:-100px;width:760px;height:200px;border-radius:50%;border:1px solid #2FE6C433"></div>
+   <div class="abs" style="left:-60px;top:-640px;width:120px;height:640px;background:linear-gradient(0deg,#2FE6C433,transparent);clip-path:polygon(40% 100%,60% 100%,100% 0,0 0)"></div>
+   <svg class="abs" style="left:-560px;top:-560px;overflow:visible" width="1120" height="560"><g transform="translate(560 300)"><g style="transform-box:fill-box;animation:none">${g}</g></g></svg>
+   <div class="abs" style="left:-130px;top:-220px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#ffffff,#9fe8ff 15%,#2FE6C455 35%,transparent 70%)"></div></div>
+  <div class="abs" style="left:110px;top:70px"><img src="${A}Emblem.png" style="width:60px;display:block;margin-bottom:12px"><div class="wm" style="font-size:84px;letter-spacing:14px">STAR CARTEL</div><div style="font-size:24px;color:#c3cbe4;margin-top:12px">Collect three Complete Systems to rule the galaxy.</div></div>
+  <div class="abs" style="left:1240px;top:110px">${panel(620)}</div>`;
+ }
+ if(v==3){ // eclipse
+  h=`<div class="abs" style="inset:0;background:#03050b"></div>${stars(200,1920,1080,1.3)}
+  <div class="abs" style="left:560px;top:-160px;width:800px;height:800px;border-radius:50%;box-shadow:0 0 30px 8px #e8fffbcc,0 0 120px 50px #2FE6C488,0 0 320px 140px #4361EE55;background:#03050b;animation:pulse 6s ease-in-out infinite"></div>
+  <div class="abs" style="left:560px;top:-160px;width:800px;height:800px;border-radius:50%;background:radial-gradient(circle at 60% 30%,#0c1226,#020308 60%);border:2px solid #d8fff6"></div>
+  <div class="abs" style="left:900px;top:-180px;width:6px;height:200px;background:linear-gradient(#fff,transparent);filter:blur(3px);opacity:.6"></div>
+  <img src="${A}planet-rim.png" class="abs" style="left:-190px;top:860px;width:2300px;opacity:.5">
+  <div class="abs" style="left:0;right:0;top:250px;text-align:center"><div class="wm" style="font-size:110px">STAR CARTEL</div><div style="font-size:28px;color:#c3cbe4;margin-top:16px">Collect three Complete Systems to rule the galaxy.</div></div>
+  <div class="abs" style="left:430px;top:470px">${panel(1060,{cols:'1fr 1fr 1fr'})}</div>`;
+ }
+ if(v==4){ // bridge window
+  h=`<div class="abs" style="inset:0;overflow:hidden"><img src="${A}space-background.png" class="abs" style="left:-64px;top:-36px;width:2048px">${stars(80,1920,1080)}
+   <div class="abs" style="left:980px;top:120px;width:1100px;height:1100px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffd9a8,#e07a3a 30%,#6a2a4a 60%,#1a0a20 75%);box-shadow:inset -120px -60px 160px #000c"></div>
+   <div class="abs" style="left:700px;top:520px;width:1700px;height:260px;border-radius:50%;border:26px solid #f2c14e55;transform:rotate(-14deg);border-top-color:transparent"></div>
+   ${ship(0,300,.7,'#2FE6C4',0,30,0)}${ship(0,240,.5,'#2FE6C4',0,36,4)}</div>
+  <svg class="abs" style="inset:0" width="1920" height="1080"><path d="M0 0 H1920 V1080 H0Z M120 90 L1800 90 L1720 560 L200 560Z" fill="#0b1020" fill-rule="evenodd"/>
+   <path d="M120 90 L1800 90 L1720 560 L200 560Z" fill="none" stroke="#2a3a66" stroke-width="10"/>
+   <line x1="960" y1="90" x2="960" y2="560" stroke="#0b1020" stroke-width="18"/><line x1="960" y1="90" x2="960" y2="560" stroke="#2a3a66" stroke-width="4"/>
+   <rect x="0" y="600" width="1920" height="480" fill="#0e1530"/><rect x="0" y="596" width="1920" height="4" fill="#2FE6C4" opacity=".5"/></svg>
+  <div class="abs" style="left:170px;top:120px"><img src="${A}Emblem.png" style="width:52px;display:block;margin-bottom:10px"><div class="wm" style="font-size:76px;letter-spacing:12px">STAR CARTEL</div><div style="font-size:22px;color:#c3cbe4;margin-top:10px">Collect three Complete Systems to rule the galaxy.</div></div>
+  <div class="abs" style="left:250px;top:590px">${panel(1420,{cols:'1fr 1fr 1fr 1fr 1fr',bg:'background:rgba(14,21,48,.94);border:1px solid #2FE6C455;border-radius:18px 18px 0 0'}).replace('margin-top:24px;height:66px','margin-top:18px;height:60px')}</div>`;
+ }
+ if(v==5){ // card orbit
+  let cards='';for(let k=0;k<26;k++){const a=k/26*Math.PI*4,r=100+k*17,x=620+Math.cos(a)*r,y=540+Math.sin(a)*r*.55;const ss=Object.keys(SYS);const w=36+k*2.6;
+   cards+=k%4==3?cash(x-w/2,y-w*.7,w,[1,2,3,4,5,10][k%6],{rot:k*23}).replace('class="pc"',`class="pc" style2=""`):pc(x-w/2,y-w*.7,w,ss[k%10],[1,2,3,4][k%4],{rot:k*23,dim:k<6});}
+  h=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 32% 50%,#1a1640,#05070f 60%)"></div>${stars(140,1920,1080)}
+  <div class="abs" style="left:0;top:0;width:1240px;height:1080px;animation:none">${cards}</div>
+  <div class="abs" style="left:520px;top:440px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#2FE6C466,transparent 70%)"></div>
+  <img src="${A}Emblem.png" class="abs" style="left:560px;top:480px;width:120px;filter:drop-shadow(0 0 20px #2FE6C4)">
+  <div class="abs" style="left:110px;top:60px"><div class="wm" style="font-size:80px;letter-spacing:14px">STAR CARTEL</div><div style="font-size:24px;color:#c3cbe4;margin-top:12px">Collect three Complete Systems to rule the galaxy.</div></div>
+  <div class="abs" style="left:1230px;top:110px">${panel(630)}</div>`;
+ }
+ return h+topBtns(v==4?'top:30px':'')+ver;}
+function mmDraw(){$('#mmInner').innerHTML=mmScene(mmV);$('#mmDesc').textContent=MMD[mmV];
+ $$('#mmInner [data-step]').forEach(e=>e.onclick=()=>{crewN=Math.max(2,Math.min(5,crewN+ +e.dataset.step));mmDraw();});
+ $$('#mmInner [data-seat]').forEach(e=>e.onclick=()=>{crewN=Math.max(2,+e.dataset.seat+1);mmDraw();});}
+seg('#mmBar',b=>{mmV=+b.dataset.v;mmDraw();});
+
+
+/* ======================= 5 LEDGER C CLEAN ======================= */
+let lcV=0;
+function card2(x,y,w,s,v,o={}){ // cleaner planet card
+ const h=Math.round(w*1.4),c=o.rogue?'#9aa6c8':SYS[s],k=w/150;
+ const band=o.rogue?'linear-gradient(90deg,#4CC9F0,#FF7EB6,#FFD43B,#2ECC71,#D63AF9)':c;
+ return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:translateY(${o.sel?-26:0}px)">
+ <div class="abs" style="inset:0;border-radius:${12*k}px;background:linear-gradient(180deg,#141c38,#0b1022);border:${2.5*k}px solid ${o.sel?'#2FE6C4':c};${o.sel?'box-shadow:0 0 0 3px #2FE6C455,0 0 34px #2FE6C4aa;':'box-shadow:0 8px 22px #0009;'}overflow:hidden;${o.rogue?'filter:grayscale(.7) brightness(.6);':''}">
+  <div class="abs" style="left:${10*k}px;top:${10*k}px;padding:${2*k}px ${9*k}px;border-radius:${10*k}px;background:${VAL[v]||'#9FE8FF'};font-family:Orbitron;font-weight:900;font-size:${15*k}px;color:#0A0E1A">${v}</div>
+  <div class="abs" style="left:${w/2-24*k}px;top:${36*k}px;width:${48*k}px;height:${48*k}px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffffffcc,${c} 40%,#000 95%);box-shadow:0 0 ${18*k}px ${c}66"></div>
+  <div class="abs O" style="left:0;right:0;top:${96*k}px;height:${24*k}px;line-height:${24*k}px;background:${band};color:#0A0E1A;text-align:center;font-weight:900;font-size:${12*k}px;letter-spacing:${1.5*k}px">${o.rogue?'ROGUE':s.toUpperCase()}</div>
+  <div class="abs" style="left:${12*k}px;right:${12*k}px;top:${128*k}px;font-size:${12*k}px;color:#9aa6c8;line-height:1.35">${o.rogue?'Wildcard · any system':'1 Planet · 2 Planets · 3 Planets'}</div>
+  <div class="abs O" style="left:0;right:0;bottom:${8*k}px;text-align:center;font-size:${8*k}px;letter-spacing:${3*k}px;color:#56628a">${o.rogue?'ROGUE PLANET':'PLANET'}</div>
+ </div>
+ ${o.rogue?`<div class="abs O" style="left:50%;top:${h*.7}px;transform:translateX(-50%);white-space:nowrap;padding:${4*k}px ${12*k}px;border-radius:${12*k}px;background:#0A0E1Add;border:1px solid #56628a;color:#9aa6c8;font-size:${11*k}px;letter-spacing:1px">CAN'T PAY</div>`
+ :`<div class="abs O" style="right:${-12*k}px;top:${-14*k}px;display:flex;align-items:center;gap:${3*k}px;padding:${4*k}px ${12*k}px;border-radius:${16*k}px;background:${o.sel?'#2FE6C4':VAL[v]};color:#0A0E1A;font-weight:900;font-size:${22*k}px;box-shadow:0 ${3*k}px ${10*k}px #000a,0 0 0 ${2*k}px #0A0E1A">${v}<span style="font-size:${15*k}px">${CR}</span></div>`}
+ </div>`;}
+function crys2(x,y,w,v,o={}){const h=Math.round(w*1.4),c=VAL[v],k=w/150;
+ return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:translateY(${o.sel?-26:0}px)">
+ <div class="abs" style="inset:0;border-radius:${12*k}px;border:${2.5*k}px solid ${o.sel?'#2FE6C4':c};background:radial-gradient(circle at 50% 45%,${c}40,#0b1022 70%);box-shadow:${o.sel?'0 0 34px #2FE6C4aa':'0 8px 22px #0009'}"></div>
+ <div class="abs" style="left:${w*.17}px;top:${h/2-w*.33}px;width:${w*.66}px;height:${w*.66}px;border-radius:50%;border:${w*.075}px dashed ${c};display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:${w*.26}px">${v}</div>
+ <div class="abs O" style="right:${-12*k}px;top:${-14*k}px;padding:${4*k}px ${12*k}px;border-radius:${16*k}px;background:${o.sel?'#2FE6C4':c};color:#0A0E1A;font-weight:900;font-size:${22*k}px;box-shadow:0 ${3*k}px ${10*k}px #000a,0 0 0 ${2*k}px #0A0E1A">${v}<span style="font-size:${15*k}px">${CR}</span></div></div>`;}
+const TBL=[['Cygnus',3,[1,1]],['Draco',2,[4]],['Cassiopeia',3,[3,2]],['Aquila',3,[2]],['Phoenix',2,[2,2]],['Unassigned',0,[0]]];
+function lcLedger(x,y,w,pt){const uni=lcV==2,picked=lcV==0,amt=uni?7:2,paid=picked?4:0;
+ const title=`<span class="O" style="font-size:${pt?30:34}px;font-weight:900">TAX LEVY <span style="color:#FF7EB6">Aquila</span> <span style="color:#F2C14E">${amt}${CR}</span>${uni?'':' <span style="color:#8C97B8">each</span>'}</span>`;
+ const slot=(f)=>f?`<div style="width:46px;height:64px;border-radius:7px;border:2px solid #4361EE;background:#141c38;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:18px;color:#EEF1FB">4</div>`:`<div style="width:46px;height:64px;border-radius:7px;border:2px dashed #3a4a78"></div>`;
+ const ok=paid>=amt,pc_=ok?'#5FD36A':'#F2C14E';
+ const bar=`<div style="width:${pt?300:220}px;height:6px;border-radius:3px;background:#22305a;margin-top:8px"><div style="width:${Math.min(100,paid/amt*100)}%;height:100%;border-radius:3px;background:${pc_};box-shadow:0 0 10px ${pc_}"></div></div>`;
+ const paidTxt=`<div><div class="O" style="font-size:${pt?26:28}px;font-weight:900;color:${pc_}">Paid ${paid}${CR} / ${amt}${CR}</div>${bar}${paid>amt?`<div style="font-size:16px;color:#8C97B8;margin-top:6px">Overpays by ${paid-amt}${CR}, no change</div>`:''}</div>`;
+ const btn=(t,k)=>`<div class="O" style="height:50px;padding:0 ${pt?0:26}px;${pt?'flex:1;':''}border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;letter-spacing:2px;${k==0?`background:#F2C14E;color:#0A0E1A;${ok?'':'opacity:.45'}`:k==1?'border:1px solid #3a4a78;color:#8C97B8':'border:1px solid #2FE6C4;color:#2FE6C4'}">${t}</div>`;
+ const others=uni?'':`<div style="display:flex;gap:14px;margin-top:14px">${[['V','✓ paid 3'+CR,'#5FD36A'],['N','waiting…','#8C97B8']].map(([p,t,c])=>`<div style="display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:30px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)">${av(p,PL[p][1],30)}<span class="O" style="font-size:15px;font-weight:700">${PL[p][0]}</span><span style="font-size:16px;color:${c}">${t}</span></div>`).join('')}</div>`;
+ const to=`<div style="display:flex;align-items:center;gap:10px"><span class="O" style="font-size:13px;letter-spacing:3px;color:#8C97B8">PAYABLE TO</span><span class="O" style="font-size:24px;font-weight:900;color:#6EA2F5">KORR</span>${av('K','#6EA2F5',34)}</div>`;
+ const who=`<div style="display:flex;align-items:center;gap:12px">${av('T','#7FD8E6',42)}<div><div class="O" style="font-size:20px;font-weight:700">TUNA-D</div><div style="font-size:16px;color:#8C97B8">you owe ${amt}${CR}</div></div></div>`;
+ const row='padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)';
+ const inner=pt?`${title}<div style="margin-top:8px">${to}</div>
+   <div style="margin-top:16px;${row}"><div style="display:flex;align-items:center;gap:16px">${who}<div style="display:flex;gap:8px;margin-left:auto">${slot(picked)}${slot()}${slot()}</div></div><div style="margin-top:14px">${paidTxt}</div><div style="display:flex;gap:10px;margin-top:16px">${btn('PAY',0)}${btn('UNDO',1)}${btn('RAISE SHIELDS',2)}</div></div>${others}`
+ :`<div style="display:flex;justify-content:space-between;align-items:center">${title}${to}</div>
+   <div style="display:flex;align-items:center;gap:26px;margin-top:16px;${row}">${who}<div style="display:flex;gap:8px">${slot(picked)}${slot()}${slot()}</div>${paidTxt}<div style="flex:1"></div><div style="display:flex;gap:10px">${btn('PAY',0)}${btn('UNDO',1)}${btn('RAISE SHIELDS',2)}</div></div>${others}`;
+ return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;border-radius:22px;padding:1.5px;background:linear-gradient(120deg,#2FE6C4aa,#ffffff1a 35%,#ffffff10 65%,#FF7EB6aa);box-shadow:0 26px 70px #000c">
+  <div style="border-radius:21px;background:rgba(16,22,44,.82);backdrop-filter:blur(18px);padding:${pt?22:20}px ${pt?24:26}px">${inner}</div></div>`;}
+function lcTable(x,y,W,cw,pt){
+ const picked=lcV==0;let h='';const step=Math.round(cw*.36);
+ const head=(hx,hy,t,c,sub)=>`<div class="abs" style="left:${hx}px;top:${hy}px;width:${cw+10}px"><div class="O" style="font-size:${pt?17:15}px;font-weight:900;letter-spacing:1px;color:${c};white-space:nowrap">${t}</div><div style="display:flex;align-items:center;gap:8px;margin-top:4px"><div style="flex:1;height:2px;background:${c};opacity:.6"></div><span style="font-size:${pt?16:15}px;color:#c3cbe4;font-weight:600">${sub}</span></div></div>`;
+ const cols=[['VAULT','#2FE6C4','5'+CR,null]].concat(TBL.map(t=>[t[0]=='Unassigned'?'UNASSIGNED':t[0].toUpperCase(),t[0]=='Unassigned'?'#9aa6c8':SYS[t[0]],t[0]=='Unassigned'?'':`${t[2].length}/${t[1]}`,t]));
+ const gap=pt?Math.round((W-4*cw)/3):Math.round((W-cols.length*cw)/(cols.length-1));
+ cols.forEach((c,i)=>{let cx,cy;if(pt){cx=x+(i%4)*(cw+gap);cy=y+Math.floor(i/4)*(cw*1.4+step+110);}else{cx=x+i*(cw+gap);cy=y;}
+  h+=head(cx,cy,c[0],c[1],c[2]);const top=cy+52;
+  if(i==0){h+=crys2(cx,top,cw,3)+crys2(cx,top+step,cw,2);}
+  else{const t=c[3];t[2].forEach((v,k)=>{h+=t[0]=='Unassigned'?card2(cx,top+k*step,cw,'Cygnus',0,{rogue:true}):card2(cx,top+k*step,cw,t[0],v,{sel:picked&&t[0]=='Draco'});});}
+  if(!pt&&i==0)h+=`<div class="abs" style="left:${cx+cw+gap/2}px;top:${cy}px;width:1px;height:${cw*1.4+step+60}px;background:linear-gradient(#2FE6C400,#2FE6C466,#2FE6C400)"></div>`;
+ });return h;}
+const sink=(s)=>s.replace(/top:(\d+)px/g,(m,a)=>`top:${+a+60}px`);
+function lcLand(){let h=backdrop(false)+pods();
+ h+=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 62%,#0A0E1A00,#0A0E1Aaa 75%)"></div>`;
+ h+=lcLedger(230,110,1460,false);
+ const ty=lcV==2?330:385;
+ h+=`<div class="abs" style="left:150px;top:${ty}px;width:1620px;height:${lcV==2?560:510}px;border-radius:26px;background:linear-gradient(180deg,rgba(47,230,196,.07),rgba(47,230,196,.015));border:1px solid #2FE6C433"></div>`;
+ h+=`<div class="abs O" style="left:190px;top:${ty+15}px;font-size:14px;letter-spacing:4px;color:#2FE6C4">YOUR TABLE · TAP TO PAY</div>`;
+ h+=lcTable(190,ty+55,1540,150,false)+sink(hand(false,true));
+ return h;}
+function lcPort(){let h=backdrop(true)+pods(0,true);
+ h+=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 60%,#0A0E1A00,#0A0E1Aaa 75%)"></div>`;
+ h+=lcLedger(24,112,1032,true);
+ const ty=lcV==2?560:640;
+ h+=`<div class="abs" style="left:20px;top:${ty}px;width:1040px;height:900px;border-radius:26px;background:linear-gradient(180deg,rgba(47,230,196,.07),rgba(47,230,196,.015));border:1px solid #2FE6C433"></div><div class="abs O" style="left:56px;top:${ty+18}px;font-size:16px;letter-spacing:4px;color:#2FE6C4">YOUR TABLE · TAP TO PAY</div>`;
+ h+=lcTable(60,ty+80,960,210,true)+sink(hand(true,true));
+ return h;}
+function lcDraw(){$('#lcL').innerHTML=lcLand();$('#lcP').innerHTML=lcPort();}
+seg('#lcBar',b=>{lcV=+b.dataset.v;lcDraw();});
+
+/* ======================= 6 MENU A RICH ======================= */
+let maV='all';
+function shipC(sc,flame){return `<svg width="${150*sc}" height="${56*sc}" viewBox="0 0 150 56"><defs><linearGradient id="hc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#7d89ab"/></linearGradient></defs>
+ <ellipse cx="10" cy="28" rx="22" ry="5" fill="${flame}" opacity=".55" style="filter:blur(3px)"/><ellipse cx="14" cy="28" rx="10" ry="2.5" fill="#fff"/>
+ <path d="M20 28 L60 18 L118 22 L146 28 L118 34 L60 38Z" fill="url(#hc)"/><path d="M50 19 L84 4 L96 20Z M50 37 L84 52 L96 36Z" fill="#5d6a90"/>
+ <path d="M96 24 L124 26 L124 30 L96 32Z" fill="${flame}" opacity=".9"/><rect x="60" y="26" width="40" height="4" rx="2" fill="#2a3456"/></svg>`;}
+function shipP(sc){return `<svg width="${140*sc}" height="${60*sc}" viewBox="0 0 140 60"><ellipse cx="130" cy="30" rx="20" ry="6" fill="#E24BD8" opacity=".6" style="filter:blur(3px)"/><ellipse cx="126" cy="30" rx="9" ry="3" fill="#fff"/>
+ <path d="M120 30 L96 14 L40 18 L4 30 L40 42 L96 46Z" fill="#3a2a48"/><path d="M96 14 L70 0 L56 18Z M96 46 L70 60 L56 42Z" fill="#6a2d6a"/><path d="M30 26 L60 24 L60 36 L30 34Z" fill="#E24BD8" opacity=".8"/><circle cx="76" cy="30" r="5" fill="#ff9ef0"/></svg>`;}
+function gasGiant(x,y,r){return `<div class="abs" style="left:${x}px;top:${y}px;width:${r*2}px;height:${r*2}px;animation:rise 12s ease-in-out infinite">
+ <div class="abs" style="left:${-r*.75}px;top:${r*.72}px;width:${r*3.5}px;height:${r*.55}px;border-radius:50%;border:${r*.06}px solid #c9a7ff55;transform:rotate(-16deg);box-shadow:0 0 30px #9a7bff44"></div>
+ <div class="abs" style="inset:0;border-radius:50%;background:radial-gradient(circle at 70% 75%,transparent 40%,#0A0E1A99 75%),repeating-linear-gradient(-16deg,#5b3fa8 0 ${r*.11}px,#6c4cb8 ${r*.13}px ${r*.2}px,#52359a ${r*.22}px ${r*.3}px,#8a64cc ${r*.33}px ${r*.36}px);filter:blur(.6px);box-shadow:inset ${-r*.35}px ${-r*.2}px ${r*.5}px #0A0E1A,inset ${r*.08}px ${r*.06}px ${r*.2}px #e9d8ff55,0 0 ${r*.4}px #8c6bff55"></div>
+ <div class="abs" style="left:${-r*.75}px;top:${r*.72}px;width:${r*3.5}px;height:${r*.55}px;border-radius:50%;border:${r*.06}px solid #d8c2ff99;border-top-color:transparent;transform:rotate(-16deg)"></div></div>`;}
+function moon(x,y,r){return `<div class="abs" style="left:${x}px;top:${y}px;width:${r*2}px;height:${r*2}px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8dce8,#8a90a6 55%,#2a2f42 90%);box-shadow:inset -${r*.4}px -${r*.2}px ${r*.5}px #0A0E1Acc,0 0 ${r*.5}px #9fe8ff33;animation:rise 15s ease-in-out infinite">
+ ${[[.3,.4,.18],[.6,.25,.1],[.55,.6,.14],[.25,.7,.08]].map(([a,b,c])=>`<div class="abs" style="left:${a*r*2}px;top:${b*r*2}px;width:${c*r*2}px;height:${c*r*2}px;border-radius:50%;background:radial-gradient(circle at 60% 60%,#ffffff22,#00000044)"></div>`).join('')}</div>`;}
+function station(x,y){return `<svg class="abs" style="left:${x}px;top:${y}px;opacity:.85" width="220" height="120" viewBox="0 0 220 120"><ellipse cx="110" cy="60" rx="90" ry="22" fill="none" stroke="#8c97b8" stroke-width="5"/><rect x="104" y="10" width="12" height="100" fill="#6b7596"/><rect x="60" y="54" width="100" height="12" fill="#6b7596"/><circle cx="110" cy="60" r="16" fill="#9aa6c8"/>
+ <circle cx="20" cy="60" r="3" fill="#FF6B6B" style="animation:twinkle 1.6s infinite"/><circle cx="200" cy="60" r="3" fill="#2FE6C4" style="animation:twinkle 1.6s .8s infinite"/><circle cx="110" cy="10" r="3" fill="#F2C14E" style="animation:twinkle 2s .4s infinite"/></svg>`;}
+function maScene(full){
+ let h=`<div class="abs" style="inset:0;background:#05070f"></div>
+ <img src="${A}space-background.png" class="abs" style="left:-64px;top:-36px;width:2048px;opacity:.9">
+ <div class="abs" style="left:-200px;top:-200px;width:1100px;height:900px;background:radial-gradient(ellipse,#16c0a455,transparent 65%);filter:blur(30px);animation:drift 20s ease-in-out infinite"></div>
+ <div class="abs" style="left:1100px;top:-150px;width:1100px;height:900px;background:radial-gradient(ellipse,#b02bd055,transparent 65%);filter:blur(30px);animation:drift 24s ease-in-out infinite reverse"></div>
+ <div class="abs" style="left:500px;top:120px;width:900px;height:500px;background:radial-gradient(ellipse,#3a5bd833,transparent 65%);filter:blur(40px)"></div>
+ ${stars(240,1920,1080,2)}${station(90,260)}${gasGiant(1450,170,190)}${moon(140,500,52)}
+ <div class="abs" style="left:1240px;top:90px;width:3px;height:120px;background:linear-gradient(#fff,transparent);transform:rotate(-60deg);animation:twinkle 5s infinite"></div>`;
+ const cart=[[230,420,1],[330,470,.75],[150,490,.65],[300,380,.55]],pir=[[1430,560,1],[1540,500,.8],[1600,610,.65]];
+ h+=cart.map(([x,y,s],i)=>`<div class="abs" style="left:${x}px;top:${y}px;animation:drift ${6+i}s ease-in-out infinite">${shipC(s,'#2FE6C4')}</div>`).join('');
+ h+=pir.map(([x,y,s],i)=>`<div class="abs" style="left:${x}px;top:${y}px;animation:drift ${7+i}s ease-in-out infinite reverse">${shipP(s)}</div>`).join('');
+ h+=[[400,445,0],[440,500,1.3],[380,400,2.6]].map(([x,y,d])=>`<div class="abs" style="left:${x}px;top:${y}px;height:3px;border-radius:2px;background:linear-gradient(90deg,#2FE6C4,#b8fff0);box-shadow:0 0 10px #2FE6C4;transform:rotate(4deg);transform-origin:0 0;animation:bolt 2.8s ${d}s infinite"></div>`).join('');
+ h+=`<div class="abs" style="left:1400px;top:575px;height:3px;border-radius:2px;background:linear-gradient(270deg,#E24BD8,#ffc2f6);box-shadow:0 0 10px #E24BD8;transform:rotate(184deg);transform-origin:0 0;animation:bolt 3.2s .7s infinite"></div>`;
+ h+=`<div class="abs" style="left:1330px;top:660px;width:0;height:0"><div class="abs" style="left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#fff,#ffd0f8 20%,#E24BD8aa 40%,transparent 70%);animation:pulse 2.5s infinite"></div>
+  <div class="abs" style="left:-110px;top:-110px;width:220px;height:220px;border-radius:50%;border:2px solid #ffc2f688;animation:pulse 2.5s .3s infinite"></div>
+  ${Array.from({length:12},(_,k)=>{const a=k/12*Math.PI*2;return `<div class="abs" style="left:${Math.cos(a)*60}px;top:${Math.sin(a)*60}px;width:${10+k%3*6}px;height:2px;background:#ffd0f8;transform:rotate(${a}rad);box-shadow:0 0 6px #E24BD8"></div>`;}).join('')}</div>`;
+ h+=`<div class="abs" style="left:-500px;top:760px;width:2920px;height:1400px;border-radius:50%;background:radial-gradient(ellipse at 50% 0%,#2b6fd8,#123a88 18%,#0a1a44 40%,#050a1c 70%);box-shadow:0 -10px 40px #7fc4ff,0 -30px 120px #2FE6C455,0 -80px 220px #4361EE44"></div>
+ <div class="abs" style="left:200px;top:735px;width:1520px;height:90px;border-radius:50%;background:linear-gradient(90deg,transparent,#2FE6C466,#9a6fd866,#2FE6C455,transparent);filter:blur(18px);animation:pulse 5s ease-in-out infinite"></div>
+ ${Array.from({length:70},()=>{const x=200+rnd()*1520,y=830+rnd()*230;return `<div class="abs" style="left:${x}px;top:${y}px;width:2px;height:2px;border-radius:50%;background:#ffd88a;opacity:${.3+rnd()*.6};box-shadow:0 0 4px #ffb84a"></div>`;}).join('')}`;
+ h+=`<div class="abs" style="left:-60px;top:880px;width:300px;height:240px;border-radius:46% 54% 38% 62% / 55% 40% 60% 45%;background:radial-gradient(circle at 35% 30%,#6b6f80,#2c2f3c 55%,#12141c 85%);box-shadow:inset -37px -30px 60px #000c,0 0 50px #2FE6C422;filter:blur(3px) brightness(0.7);transform:rotate(10deg)"></div><div class="abs" style="left:1700px;top:840px;width:240px;height:192px;border-radius:46% 54% 38% 62% / 55% 40% 60% 45%;background:radial-gradient(circle at 35% 30%,#6b6f80,#2c2f3c 55%,#12141c 85%);box-shadow:inset -30px -24px 48px #000c,0 0 40px #2FE6C422;filter:blur(2px) brightness(0.75);transform:rotate(-30deg)"></div><div class="abs" style="left:1790px;top:140px;width:80px;height:64px;border-radius:46% 54% 38% 62% / 55% 40% 60% 45%;background:radial-gradient(circle at 35% 30%,#6b6f80,#2c2f3c 55%,#12141c 85%);box-shadow:inset -10px -8px 16px #000c,0 0 13px #2FE6C422;filter:blur(1px) brightness(0.8);transform:rotate(40deg)"></div><div class="abs" style="left:40px;top:120px;width:46px;height:36px;border-radius:46% 54% 38% 62% / 55% 40% 60% 45%;background:radial-gradient(circle at 35% 30%,#6b6f80,#2c2f3c 55%,#12141c 85%);box-shadow:inset -5px -4px 9px #000c,0 0 7px #2FE6C422;filter:blur(0.5px) brightness(0.8);transform:rotate(0deg)"></div>
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,#000a 100%)"></div>`;
+ if(full){h+=`<div class="abs" style="left:0;right:0;top:40px;text-align:center"><img src="${A}Emblem.png" style="width:64px;display:block;margin:0 auto 12px;filter:drop-shadow(0 0 12px #2FE6C488)"><div class="wm" style="font-size:104px">STAR CARTEL</div><div style="font-size:28px;color:#c3cbe4;margin-top:14px;text-shadow:0 2px 10px #000">Collect three Complete Systems to rule the galaxy.</div></div>
+  <div class="abs" style="left:620px;top:370px">${panel(680,{bg:'background:rgba(12,18,36,.72);border:1px solid #2FE6C455;border-radius:18px;backdrop-filter:blur(14px)'})}</div>`+topBtns()+ver;}
+ return h;}
+function maDraw(){$('#maInner').innerHTML=maScene(maV=='all');
+ $$('#maInner [data-step]').forEach(e=>e.onclick=()=>{crewN=Math.max(2,Math.min(5,crewN+ +e.dataset.step));maDraw();});
+ $$('#maInner [data-seat]').forEach(e=>e.onclick=()=>{crewN=Math.max(2,+e.dataset.seat+1);maDraw();});}
+seg('#maBar',b=>{maV=b.dataset.v;maDraw();});
+
+/* ======================= 7 STEPPER ======================= */
+let stN=4;
+function stepBig(n,k=2,live=false,touch=false,stack=false){const minus=n>2,plus=n<5;
+ const arr=(d,on)=>`<div ${live?`data-sstep="${d}"`:''} style="flex:none;width:${(touch?60:52)*k}px;height:${(touch?60:52)*k}px;border-radius:50%;border:${2*k}px solid ${on?'#2FE6C4':'#22305a'};color:${on?'#2FE6C4':'#2a3456'};background:${on?'rgba(47,230,196,.08)':'transparent'};display:flex;align-items:center;justify-content:center;cursor:${on?'pointer':'default'};${on?`box-shadow:0 0 ${14*k}px #2FE6C433`:''}">
+  <svg width="${18*k}" height="${18*k}" viewBox="0 0 18 18"><path d="${d<0?'M12 3 L6 9 L12 15':'M6 3 L12 9 L6 15'}" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+ return `<div style="display:flex;align-items:center;gap:${20*k}px;${stack?'flex-wrap:wrap;justify-content:center':''}">
+  ${arr(-1,minus)}
+  <div style="width:${110*k}px;text-align:center"><div class="O" style="font-size:${58*k}px;font-weight:900;color:#2FE6C4;line-height:1;text-shadow:0 0 ${22*k}px #2FE6C488">${n}</div><div class="O" style="font-size:${12*k}px;letter-spacing:${4*k}px;color:#8C97B8;margin-top:${4*k}px">PLAYERS</div></div>
+  ${arr(1,plus)}
+  <div style="display:flex;gap:${12*k}px;${stack?`width:100%;justify-content:center;margin-top:${14*k}px;margin-bottom:${18*k}px`:`margin-left:${18*k}px`}">${[0,1,2,3,4].map(i=>{const on=i<n;return `<div ${live?`data-sseat="${i}"`:''} style="position:relative;width:${40*k}px;height:${40*k}px;border-radius:50%;cursor:pointer;${on?`background:${CREW[i][2]};box-shadow:0 0 ${10*k}px ${CREW[i][2]}88;color:#0A0E1A`:`border:${2*k}px dashed #2a3456;color:#3a4870`};display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:700;font-size:${16*k}px">${on?CREW[i][1]:'+'}${i==0?`<div class="abs O" style="top:${46*k}px;left:50%;transform:translateX(-50%);font-size:${9*k}px;letter-spacing:${2*k}px;color:#8C97B8;white-space:nowrap">YOU</div>`:''}</div>`;}).join('')}</div></div>`;}
+function stDraw(){
+ let h=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 30%,#121a30,#0A0E1A 70%)"></div>`;
+ [2,3,4,5].forEach((n,i)=>{const x=40+(i%2)*940,y=30+Math.floor(i/2)*230;
+  h+=`<div class="abs" style="left:${x}px;top:${y}px;width:900px;height:200px;border-radius:20px;background:rgba(18,26,48,.8);border:1px solid #22305a;padding:26px 30px"><div class="O abs" style="right:20px;top:14px;font-size:14px;color:#56628a;letter-spacing:2px">${n==2?'MIN · ‹ OFF':n==5?'MAX · › OFF':''}</div>${stepBig(n,1.45)}</div>`;});
+ const crewCard=(c,big)=>`<div style="display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:rgba(26,36,64,.6);border:1px solid ${c[2]}66">${av(c[1],c[2],46)}<div style="flex:1;font-size:24px;font-weight:600">${c[0]}</div><div class="O" style="font-size:13px;letter-spacing:2px;color:#8C97B8">${c[3]}</div></div>`;
+ h+=`<div class="abs O" style="left:40px;top:520px;font-size:18px;letter-spacing:4px;color:#2FE6C4">LIVE · in the panel</div>
+ <div class="abs" style="left:40px;top:560px;width:1000px;border-radius:20px;background:rgba(12,18,36,.9);border:1px solid #2a3456;padding:30px 34px">
+  <div class="O" style="font-size:16px;letter-spacing:5px;color:#8C97B8;margin-bottom:18px">CREW SIZE</div>${stepBig(stN,1.5,true)}
+  <div class="O" style="font-size:16px;letter-spacing:5px;color:#8C97B8;margin:44px 0 14px">CREW</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${CREW.slice(0,stN).map(c=>crewCard(c)).join('')}</div></div>
+ <div class="abs O" style="left:1120px;top:520px;font-size:18px;letter-spacing:4px;color:#2FE6C4">PHONE · portrait</div>
+ <div class="abs" style="left:1120px;top:560px;width:420px;height:600px;border-radius:44px;border:10px solid #1a2240;background:#0A0E1A;overflow:hidden">
+  <div style="transform:scale(.6);transform-origin:0 0;width:670px;padding:40px 30px">
+   <div class="O" style="font-size:16px;letter-spacing:5px;color:#8C97B8;margin-bottom:16px">CREW SIZE</div>
+   ${stepBig(stN,1.25,false,true,true)}
+   <div class="O" style="font-size:16px;letter-spacing:5px;color:#8C97B8;margin:40px 0 12px">CREW</div>
+   <div style="display:grid;gap:10px">${CREW.slice(0,stN).map(c=>crewCard(c)).join('')}</div></div></div>
+ <div class="abs" style="left:1580px;top:600px;width:310px;font-size:20px;color:#8C97B8;line-height:1.45">Arrows are 60 px on a phone (finger size), 52 px on PC. An empty seat shows "+": tapping it raises the crew to that seat; tapping a filled seat lowers it to there (never below 2). The new crew card slides in; a removed one slides out. Your own seat is always first and marked YOU.</div>`;
+ $('#stInner').innerHTML=h;
+ $$('#stInner [data-sstep]').forEach(e=>e.onclick=()=>{stN=Math.max(2,Math.min(5,stN+ +e.dataset.sstep));stDraw();});
+ $$('#stInner [data-sseat]').forEach(e=>e.onclick=()=>{stN=Math.max(2,+e.dataset.sseat+1);stDraw();});}
+lcDraw();maDraw();stDraw();
+
+/* ======================= 8 PAY ANIMATION ======================= */
+let anSpeed=1,anRM=false,anOpen=false,anRunning=[];
+const AN={cw0:130,cw:150,fx0:465,fy0:440,fgap:42,ex0:190,ey:492,egap:Math.round((1540-7*150)/6),vault:{x:1700,y:560}};
+function anModel(){ // every card: start rect (Holo Floor / Vault icon) and end rect (laid-out Table)
+ const cards=[];
+ // vault column (index 0 in the row)
+ [3,2].forEach((v,k)=>cards.push({kind:'cash',v,col:0,k,sx:AN.vault.x+65-AN.cw*.12,sy:AN.vault.y+65-AN.cw*.17,ss:.24,fromVault:true}));
+ TBL.forEach((t,gi)=>t[2].forEach((v,k)=>cards.push({kind:t[0]=='Unassigned'?'rogue':'planet',s:t[0],v,col:gi+1,k,
+   sx:AN.fx0+gi*(AN.cw0+AN.fgap),sy:AN.fy0+k*Math.round(AN.cw0*.45),ss:AN.cw0/AN.cw})));
+ cards.forEach((c,i)=>{c.i=i;c.ex=AN.ex0+c.col*(AN.cw+AN.egap);c.ey=AN.ey+c.k*Math.round(AN.cw*.36);});
+ return cards;}
+function anBadge(c){const col=c.kind=='cash'?VAL[c.v]:VAL[c.v];
+ return `<div class="abs O anb" data-i="${c.i}" style="left:${c.ex+AN.cw-46}px;top:${c.ey-14}px;padding:4px 12px;border-radius:16px;background:${col};color:#0A0E1A;font-weight:900;font-size:22px;box-shadow:0 3px 10px #000a,0 0 0 2px #0A0E1A;transform-origin:50% 50%">${c.v}<span style="font-size:15px">${CR}</span></div>`;}
+function anDraw(){
+ const cards=anModel();
+ let h=backdrop(false)+pods();
+ // Holo Floor decoration (labels + ghosts), fades out
+ let deco='';TBL.forEach((t,gi)=>{const x=AN.fx0+gi*(AN.cw0+AN.fgap),c=t[0]=='Unassigned'?'#9aa6c8':SYS[t[0]];
+  deco+=`<div class="abs O" style="left:${x}px;top:${AN.fy0-30}px;font-size:15px;font-weight:700;color:${c};white-space:nowrap">${t[0]=='Unassigned'?'':t[0].toUpperCase()+' <span style="color:#EEF1FB">'+t[2].length+'/'+t[1]+'</span>'}</div>`;
+  for(let k=t[2].length;k<t[1];k++)deco+=`<div class="abs" style="left:${x}px;top:${AN.fy0+k*Math.round(AN.cw0*.45)}px;width:${AN.cw0}px;height:${AN.cw0*1.4}px;border-radius:9px;border:2px dashed ${c}66"></div>`;});
+ h+=`<div id="anDeco">${deco}</div>`;
+ // vault icon
+ h+=`<div id="anVault" class="abs" style="left:${AN.vault.x}px;top:${AN.vault.y}px;width:130px;height:130px;border-radius:50%;border:4px solid #2FE6C4;background:radial-gradient(circle,#123a40,#0A0E1A 70%);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:46px;box-shadow:0 0 20px #2FE6C455">5</div>`;
+ // tray + table title + headers
+ h+=`<div id="anTray" class="abs" style="left:150px;top:385px;width:1620px;height:510px;border-radius:26px;background:linear-gradient(180deg,rgba(47,230,196,.08),rgba(47,230,196,.015));border:1px solid #2FE6C444;opacity:0"></div>`;
+ let heads=`<div class="abs O" style="left:190px;top:400px;font-size:14px;letter-spacing:4px;color:#2FE6C4">YOUR TABLE · TAP TO PAY</div>`;
+ ['VAULT'].concat(TBL.map(t=>t[0]=='Unassigned'?'UNASSIGNED':t[0].toUpperCase())).forEach((n,i)=>{const t=TBL[i-1],c=i==0?'#2FE6C4':t[0]=='Unassigned'?'#9aa6c8':SYS[t[0]],sub=i==0?'5'+CR:t[0]=='Unassigned'?'':`${t[2].length}/${t[1]}`;const x=AN.ex0+i*(AN.cw+AN.egap);
+  heads+=`<div class="abs" style="left:${x}px;top:440px;width:${AN.cw+10}px"><div class="O" style="font-size:15px;font-weight:900;letter-spacing:1px;color:${c}">${n}</div><div style="display:flex;align-items:center;gap:8px;margin-top:4px"><div style="flex:1;height:2px;background:${c};opacity:.6"></div><span style="font-size:15px;color:#c3cbe4;font-weight:600">${sub}</span></div></div>`;});
+ h+=`<div id="anHeads" style="opacity:0">${heads}</div>`;
+ // cards (drawn at their end place; start pose comes from a transform)
+ h+=cards.map(c=>`<div class="anc" data-i="${c.i}" style="position:absolute;left:0;top:0;transform-origin:0 0">${
+   c.kind=='cash'?crys2(c.ex,c.ey,AN.cw,c.v):c.kind=='rogue'?card2(c.ex,c.ey,AN.cw,'Cygnus',0,{rogue:true}):card2(c.ex,c.ey,AN.cw,c.s,c.v)}</div>`).join('');
+ h+=`<div id="anBadges">${cards.filter(c=>c.kind!='rogue').map(anBadge).join('')}</div>`;
+ // hand + ledger
+ h+=`<div id="anHand" class="abs" style="left:0;top:0;width:1920px;height:1080px">${hand(false,false)}</div>`;
+ const keep=lcV;lcV=1;h+=`<div id="anLedger" class="abs" style="left:0;top:0">${lcLedger(230,110,1460,false)}</div>`;lcV=keep;
+ h+=`<div id="anClock" class="abs O" style="right:24px;bottom:18px;font-size:18px;color:#8C97B8;letter-spacing:2px"></div>`;
+ $('#anInner').innerHTML=h;
+ // badges hide card2's own badge so the separate one can pop in
+ $$('#anInner .anc').forEach(e=>{const b=[...e.querySelectorAll('.abs.O')].find(x=>x.style.right&&x.style.right.startsWith('-'));if(b)b.style.display='none';});
+ anCards=cards;anSet(false);}
+let anCards=[];
+function startT(c){const dx=c.sx-c.ex*c.ss,dy=c.sy-c.ey*c.ss;return `translate(${dx}px,${dy}px) scale(${c.ss})`;}
+function anSet(open){ // static pose
+ anRunning.forEach(a=>a.cancel());anRunning=[];
+ $$('#anInner .anc').forEach(e=>{const c=anCards[+e.dataset.i];e.style.transform=open?'none':startT(c);e.style.opacity=(!open&&c.fromVault)?0:1;});
+ $$('#anInner .anb').forEach(e=>{e.style.opacity=open?1:0;e.style.transform=open?'scale(1)':'scale(0)';});
+ $('#anTray').style.opacity=open?1:0;$('#anHeads').style.opacity=open?1:0;$('#anDeco').style.opacity=open?0:1;
+ $('#anHand').style.transform=open?'translateY(300px)':'none';
+ $('#anLedger').style.transform=open?'none':'translateY(-420px)';$('#anLedger').style.opacity=open?1:0;
+ anOpen=open;$('#anClock').textContent=open?'PAYING':'YOUR HOLO FLOOR';}
+function anPlay(open){
+ anSet(!open);const S=1/anSpeed,fwd=open;const ease='cubic-bezier(.34,1.45,.64,1)',out='cubic-bezier(.4,0,.2,1)';
+ const A=(el,kf,o)=>{const a=el.animate(fwd?kf:[...kf].reverse(),{fill:'both',easing:fwd?(o.e||out):out,duration:o.d*S,delay:o.t*S});anRunning.push(a);return a;};
+ if(anRM){ // Reduce Motion: quick crossfade between the two poses
+  anSet(open);const all=$('#anInner');A(all,[{opacity:.35},{opacity:1}],{t:0,d:200});finish(open,250);return;}
+ const n=anCards.length,stag=55,flyD=620,cardsT=fwd?220:380;
+ // ledger, hand, floor deco, tray
+ A($('#anLedger'),[{transform:'translateY(-420px)',opacity:0},{transform:'none',opacity:1}],{t:fwd?0:700,d:480,e:'cubic-bezier(.2,.9,.3,1.05)'});
+ A($('#anHand'),[{transform:'none'},{transform:'translateY(300px)'}],{t:fwd?0:760,d:420});
+ A($('#anDeco'),[{opacity:1},{opacity:0}],{t:fwd?0:880,d:220});
+ A($('#anTray'),[{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}],{t:fwd?150:620,d:420});
+ A($('#anVault'),[{transform:'scale(1)'},{transform:'scale(1.12)',boxShadow:'0 0 50px #2FE6C4'},{transform:'scale(1)'}],{t:fwd?180:300,d:500});
+ // cards fly with a stagger (vault first when opening, last when closing)
+ $$('#anInner .anc').forEach(e=>{const c=anCards[+e.dataset.i];const ord=fwd?c.i:(n-1-c.i);
+  const kf=[{transform:startT(c),opacity:c.fromVault?0:1},{transform:'none',opacity:1}];
+  if(c.fromVault)kf.splice(1,0,{transform:startT({...c,ss:.6}),opacity:1,offset:.25});
+  A(e,kf,{t:cardsT+ord*stag*(fwd?1:.5),d:flyD,e:ease});});
+ // badges pop after each card lands; headers fade in at the end
+ $$('#anInner .anb').forEach(e=>{const c=anCards[+e.dataset.i];const ord=fwd?c.i:(n-1-c.i);
+  A(e,[{opacity:0,transform:'scale(0)'},{opacity:1,transform:'scale(1.25)',offset:.6},{opacity:1,transform:'scale(1)'}],{t:fwd?cardsT+ord*stag+flyD*.8:0,d:260,e:out});});
+ A($('#anHeads'),[{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{t:fwd?cardsT+n*stag+300:0,d:300});
+ finish(open,(cardsT+n*stag+flyD+400)*S);}
+function finish(open,ms){$('#anClock').textContent=open?'OPENING…':'CLOSING…';setTimeout(()=>{$('#anClock').textContent=open?'PAYING':'YOUR HOLO FLOOR';anOpen=open;},ms);}
+seg('#anSpeed',b=>{anSpeed=+b.dataset.s;});
+seg('#anRM',b=>{anRM=b.dataset.r=='1';});
+$('#anOpenBtn').onclick=()=>anPlay(true);
+$('#anCloseBtn').onclick=()=>anPlay(false);
+anDraw();
+drawET();lkDraw();lpDraw();mmDraw();
+const [h0,h1]=location.hash.slice(1).split('.');if(h0){const b=$(`#tabs button[data-t="${h0}"]`);if(b)b.click();
+ if(h1){const o=$$(`#${h0} .bar`)[0].querySelectorAll('button')[+h1];if(o)o.click();}}
+fit();setTimeout(()=>{fit();drawET();},300);
+</script>
+</body>
+</html>
