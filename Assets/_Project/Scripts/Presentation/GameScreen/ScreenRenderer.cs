@@ -492,9 +492,10 @@ namespace StarCartel.Presentation
             ShowTurn(screen, view);
             promptText.text = screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
+            var systemsWidth = Mathf.Ceil(systemsText.GetPreferredValues(systemsText.text).x) + 4f;
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
-                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, 160f, 56f, 30f);
+                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, 30f);
             endTurnButton.interactable = screen.CanEndTurn;
         }
 

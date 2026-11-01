@@ -187,7 +187,7 @@ namespace StarCartel.EditorTools
                 var bottomRight = i == 1;
                 cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
                 cornerRect.sizeDelta = new Vector2(60f, 30f) * scale;
-                cornerRect.anchoredPosition = new Vector2(bottomRight ? -39f : 39f, bottomRight ? 25f : -25f) * scale;
+                cornerRect.anchoredPosition = new Vector2(bottomRight ? -46f : 46f, bottomRight ? 34f : -34f) * scale;
                 corner.textWrappingMode = TextWrappingModes.NoWrap;
                 corners[i] = corner;
             }

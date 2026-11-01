@@ -79,6 +79,38 @@ namespace StarCartel.Tests
 
         private readonly List<string> _typeOverflows = new List<string>();
 
+        [UnityTest]
+        public IEnumerator SystemsCount_ShowsItsWholeText_InBothLayouts()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var text = _renderer.SystemsCount;
+                text.ForceMeshUpdate();
+                Assert.IsFalse(text.isTextTruncated, $"Systems count is complete (portrait {portrait}).");
+                Assert.LessOrEqual(text.GetPreferredValues().x, text.rectTransform.rect.width,
+                    "The full Systems count has room at the larger font size.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitPileCaptions_StayAboveTheHand()
+        {
+            yield return Open();
+            yield return OverlayLayout(true);
+            var hand = _renderer.HandOf(_renderer.Viewer);
+            var handTop = hand.GetComponentsInChildren<CardView>()
+                .Max(card => LocalBounds((RectTransform)card.transform, _layout.SafeArea).yMax);
+            handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
+            var captions = _renderer.GetComponentsInChildren<TMP_Text>()
+                .Where(t => t.transform.parent.name == "Draw pile" || t.transform.parent.name == "Discard pile").ToArray();
+            Assert.IsNotEmpty(captions);
+            foreach (var caption in captions)
+                Assert.Greater(LocalBounds(caption.rectTransform, _layout.SafeArea).yMin, handTop,
+                    $"{caption.transform.parent.name}/{caption.name} stays above the hand.");
+        }
+
         private void AssertTextFits(Transform root)
         {
             Canvas.ForceUpdateCanvases();
@@ -186,7 +218,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OpponentTurn_DimsTheHandAndDisablesEndTurn_EvenWhileWaitingForAI()
+        public IEnumerator OpponentTurn_KeepsTheHandBrightAndDisablesEndTurn_EvenWhileWaitingForAI()
         {
             yield return Open();
             var session = HotSeatSession.Start(2, 7UL, openHands: true,
@@ -199,14 +231,14 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             yield return null;
             var hand = _renderer.HandOf(session.Screen.Viewer);
-            Assert.Less(hand.TryGetComponent<CanvasGroup>(out var dimmed) ? dimmed.alpha : 1f, 1f,
-                "The whole hand dims on an opponent's turn.");
+            Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var waiting) ? waiting.alpha : 1f,
+                "The whole hand stays bright on an opponent's turn.");
             Assert.IsFalse(_renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn").interactable);
             var ownTurn = HotSeatSession.Start(2, 7UL, openHands: true);
             _renderer.Render(ownTurn.Screen, false);
             yield return null;
             Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var bright) ? bright.alpha : 1f,
-                "The hand regains its brightness on the viewer's turn.");
+                "The hand stays bright on the viewer's turn too.");
         }
 
         [UnityTest]
