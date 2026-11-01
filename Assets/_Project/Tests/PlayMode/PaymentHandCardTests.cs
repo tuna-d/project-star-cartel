@@ -34,19 +34,22 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.IsNotNull(renderer.Ledger?.ViewerRow, "The viewer pays in their row of the Payment Ledger.");
             yield return null;
-            var money = Asset("money.3");
-            var moneyName = money.name;
+            var moneyName = Asset("money.3").name;
+            yield return null;
+            yield return null;
             Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be chosen on the Holo Floor.");
             var area = renderer.DropAreaOf(DropZone.PaymentArea);
             Assert.IsNotNull(area);
 
-            yield return DragPayment(money, Centre(area));
+            yield return DragPayment("money.3", Centre(area));
             AssertPayDisabled("after choosing only 3 Cr");
             Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The chosen card lies lifted and ticked in the Table.");
             Assert.AreEqual(moneyName, Asset("money.3").name, "The chosen card stays in the Table's Vault column.");
 
-            yield return DragPayment(Asset("planet.draco"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            yield return DragPayment("planet.draco", Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Assert.IsTrue(PayButton().interactable, "The dropped cards now cover the Bounty.");
+            yield return null;
+            yield return null;
             Set(_mouse.position, ClickablePoint(Asset("money.3")));
             yield return null;
             Press(_mouse.leftButton);
@@ -56,7 +59,7 @@ namespace StarCartel.Tests
             AssertPayDisabled("after taking the card back by a tap");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "The unchosen card loses its check.");
 
-            yield return DragPayment(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
+            yield return DragPayment("money.3", Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Set(_mouse.position, Centre((RectTransform)PayButton().transform));
             yield return null;
             Press(_mouse.leftButton);
@@ -75,9 +78,12 @@ namespace StarCartel.Tests
             Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"), "The Draco Planet lies on the creditor's Holo Floor.");
         }
 
-        private IEnumerator DragPayment(RectTransform card, Vector2 to, bool lights = true)
+        /// <summary>Drags the card of <paramref name="definition"/> to <paramref name="to"/>; it is looked up once the screen drawn after the last move has been rendered, so the pointer can hit it.</summary>
+        private IEnumerator DragPayment(string definition, Vector2 to, bool lights = true)
         {
-            var from = ClickablePoint(card);
+            yield return null;
+            yield return null;
+            var from = ClickablePoint(Asset(definition));
             Set(_mouse.position, from);
             yield return null;
             Press(_mouse.leftButton);
@@ -135,10 +141,10 @@ namespace StarCartel.Tests
             Assert.AreEqual(pay.LookFor(ButtonState.Disabled).Fill, pay.targetGraphic.color, $"PAY is drawn disabled {when}.");
         }
 
+        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
         private static Vector2 ClickablePoint(RectTransform card)
         {
             var hits = new List<RaycastResult>();
-            var trace = new List<string>();
             foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
             {
                 var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
@@ -146,16 +152,8 @@ namespace StarCartel.Tests
                 hits.Clear();
                 EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
                 if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
-                trace.Add($"y{y}@{point}: " + (hits.Count == 0 ? "nothing" : hits[0].gameObject.name + " < " + hits[0].gameObject.transform.parent?.name));
             }
-            var probe = new List<RaycastResult>(); var probes = new List<string>();
-            foreach (var p in new[] { new Vector2(320f, 240f), new Vector2(320f, 400f), new Vector2(100f, 100f), new Vector2(500f, 300f) })
-            {
-                probe.Clear(); EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = p }, probe);
-                probes.Add($"{p}: " + string.Join(">", probe.Take(3).Select(r => r.gameObject.name)));
-            }
-            var canvas = card.GetComponentInParent<Canvas>().rootCanvas; var corners = new Vector3[4]; card.GetWorldCorners(corners);
-            Assert.Fail($"No part of {card.name} can be reached by the pointer: {string.Join("; ", trace)} | probes {string.Join(" / ", probes)} | canvas {((RectTransform)canvas.transform).rect} mode {canvas.renderMode} corners {corners[0]} {corners[2]} active {card.gameObject.activeInHierarchy}");
+            Assert.Fail($"No part of {card.name} can be reached by the pointer.");
             return default;
         }
     }
