@@ -35,9 +35,6 @@ namespace StarCartel.Presentation
         /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
 
-        /// <summary>The room at the right end of the hand's place the Vault crystal takes while the viewer pays in portrait.</summary>
-        private const float PortraitPaymentVaultWidth = 184f;
-
         /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
 
@@ -96,14 +93,26 @@ namespace StarCartel.Presentation
             PlaceForPayment(layout, false);
         }
 
-        /// <summary>The share of the hand's place the Holo Floor takes, on the left, while the viewer pays in landscape.</summary>
+        /// <summary>
+        /// While the viewer pays the hand lies this far below its place, off the screen (its cards fan up to a little over the
+        /// top of its place).
+        /// </summary>
+        private const float SunkHandBottom = HandHeight + 64f;
+
+        /// <summary>The Table in landscape while the viewer pays: right of the piles, left of the Vault icon, from under the Ledger to near the screen's foot.</summary>
+        private const float LandscapePaymentTableLeft = 330f;
+        private const float LandscapePaymentTableRight = 270f;
+        private const float LandscapePaymentTableTop = 520f;
+        private const float LandscapePaymentTableHeight = 510f;
+
+        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
+        private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;
+        private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
+        private const float PortraitPaymentTableBottom = 24f;
+
+        /// <summary>The share of the hand's place the Holo Floor took, on the left, while the viewer paid in landscape (the Vault Shelf lies in the rest).</summary>
         private const float LandscapePaymentFloorShare = 0.42f;
 
-        /// <summary>
-        /// While the viewer pays in landscape the hand lowers until only this much of it shows at the foot of the screen, and
-        /// the Holo Floor rises above that edge.
-        /// </summary>
-        private const float LandscapeLoweredHandPeek = 44f;
 
         private const float LandscapePaymentFloorBottom = 56f;
         private const float LandscapePaymentFloorHeight = 270f;
@@ -116,7 +125,6 @@ namespace StarCartel.Presentation
         private const float PortraitShelfHeight = 266f;
         private const float PortraitShelfFloorGap = 32f;
         private const float PortraitPaymentFloorBottom = PortraitShelfHeight + PortraitShelfFloorGap;
-        private const float PortraitPaymentFloorHeight = 262f;
 
         /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
         public const float PortraitLedgerTop = 404f;
@@ -138,9 +146,15 @@ namespace StarCartel.Presentation
             {
                 if (viewerPays)
                 {
-                    BottomStretch(table, 16f, PortraitPaymentFloorBottom, 16f + PortraitPaymentVaultWidth, PortraitPaymentFloorHeight);
-                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, PortraitPaymentFloorBottom + 40f), new Vector2(168f, 156f));
-                    BottomStretch(hand, 16f, -340f, 16f, HandHeight);
+                    // The Table lies under the Ledger down to the foot of the screen, the Vault icon small in its corner (a
+                    // last row of four columns would be the only one to meet it); the hand sinks off the screen.
+                    table.anchorMin = Vector2.zero;
+                    table.anchorMax = Vector2.one;
+                    table.pivot = new Vector2(0.5f, 0.5f);
+                    table.offsetMin = new Vector2(16f, PortraitPaymentTableBottom);
+                    table.offsetMax = new Vector2(-16f, -PortraitPaymentTableTop);
+                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 24f), PortraitPaymentVaultSize);
+                    BottomStretch(hand, 16f, -SunkHandBottom, 16f, HandHeight);
                     return;
                 }
                 // The band between the bottom of the Comm Pods and the top of the row; the Holo Floor fills it.
@@ -163,11 +177,9 @@ namespace StarCartel.Presentation
                 BottomStretch(hand, LandscapeHandLeft, 6f, LandscapeHandRight, HandHeight);
                 return;
             }
-            var floor = LandscapePaymentFloorWidth();
-            BottomStretch(table, LandscapeHandLeft, LandscapePaymentFloorBottom, 0f, LandscapePaymentFloorHeight);
-            table.anchorMax = Vector2.zero;
-            table.offsetMax = new Vector2(LandscapeHandLeft + floor, LandscapePaymentFloorBottom + LandscapePaymentFloorHeight);
-            BottomStretch(hand, LandscapeHandLeft, LandscapeLoweredHandPeek - HandHeight, LandscapeHandRight, HandHeight);
+            // The Table lies in one row under the Ledger, between the piles on the left and the Vault icon on the right.
+            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop, LandscapePaymentTableRight, LandscapePaymentTableHeight);
+            BottomStretch(hand, LandscapeHandLeft, -SunkHandBottom, LandscapeHandRight, HandHeight);
         }
 
         private float LandscapePaymentFloorWidth() =>

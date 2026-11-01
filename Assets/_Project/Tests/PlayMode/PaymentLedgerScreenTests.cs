@@ -178,11 +178,10 @@ namespace StarCartel.Tests
             Assert.IsNotNull(ledger.ViewerRow);
 
             // By tap: the 4 Cr in the Vault, then Pay.
-            yield return ShelfSettled();
             yield return Click(ClickablePoint(Asset("money.4")));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The tapped card lies in the row.");
-            Assert.IsNotNull(Trace("money.4").Find("Chosen check"), "The tapped card leaves a ticked trace on the shelf.");
+            Assert.IsNotNull(Asset("money.4").Find("Chosen check"), "The tapped card lies lifted and ticked in the Table.");
             yield return ClickButton("PAY");
             for (var waited = 0f; (playback.IsPlaying || renderer.Ledger != null) && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
@@ -193,38 +192,37 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AVaultCardChosenOnTheShelf_LandsInTheRow_LeavesATrace_AndIsTakenBackFromEither_ByDragOrClick()
+        public IEnumerator AVaultCardChosenInTheTable_LandsInTheRow_LiftsInPlace_AndIsTakenBackFromEither_ByDragOrClick()
         {
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             yield return null;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            yield return ShelfSettled();
 
             // A drag let go outside the row slides back unchosen.
             yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Nothing landed in the row.");
-            Assert.IsNull(Asset("money.3").Find("Chosen check"), "The card is still on the shelf, unchosen.");
+            Assert.IsNull(Asset("money.3").Find("Chosen check"), "The card is still in the Table, unchosen.");
             StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
 
-            // Dropped on the row: it lands there and leaves a trace.
+            // Dropped on the row: it lands there and lifts in the Table.
             yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The dropped card lies in the row.");
-            Assert.IsNotNull(Trace("money.3").Find("Chosen check"), "A ticked trace is left on the shelf.");
+            Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The card lifts and ticks in the Table.");
             StringAssert.StartsWith("Paid " + Crystals.Format(3), Text(renderer.Ledger.ViewerRow, "Paid").text);
 
-            // The trace takes it back.
-            yield return Click(ClickablePoint(Trace("money.3")));
+            // Tapping it in the Table takes it back.
+            yield return Click(ClickablePoint(Asset("money.3")));
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The card left the row.");
-            Assert.IsNull(Asset("money.3").Find("Chosen check"), "It is back on the shelf.");
+            Assert.IsNull(Asset("money.3").Find("Chosen check"), "It is back unchosen.");
             StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
 
             // Clicked: same result; the card in the row takes it back.
             yield return Click(ClickablePoint(Asset("money.3")));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length);
-            Assert.IsNotNull(Trace("money.3").Find("Chosen check"));
+            Assert.IsNotNull(Asset("money.3").Find("Chosen check"));
             var inRow = renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().First();
             yield return Click(Centre((RectTransform)inRow.transform));
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Clicking the card in the row takes it back.");
@@ -264,16 +262,6 @@ namespace StarCartel.Tests
             AssertUnderTheIcon((RectTransform)icon.Find("Vault cards"), icon, "The drawer");
         }
 
-        [UnityTest]
-        public IEnumerator DuringAPayment_TheShelfOpensUnderTheVaultIcon_OnScreen_AndNeverOverTheIcon([Values(false, true)] bool portrait)
-        {
-            yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
-            if (portrait) yield return UsePhoneScreen();
-            yield return ShelfSettled();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            Assert.IsNotNull(renderer.VaultShelf, "The shelf is open while the viewer pays.");
-            AssertUnderTheIcon(renderer.VaultShelf.Root, renderer.VaultOf(renderer.Viewer), "The shelf");
-        }
 
         /// <summary>The panel lies inside the canvas, does not cover the Vault icon, and is under it unless it slid up beside it.</summary>
         private static void AssertUnderTheIcon(RectTransform panel, RectTransform icon, string what)
@@ -324,7 +312,6 @@ namespace StarCartel.Tests
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             yield return null;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            yield return ShelfSettled();
 
             yield return Click(ClickablePoint(Asset("money.3")));
             yield return null;
@@ -757,7 +744,6 @@ namespace StarCartel.Tests
 
         private IEnumerator Drag(RectTransform card, Vector2 to)
         {
-            yield return ShelfSettled();
             var from = ClickablePoint(card);
             Set(_mouse.position, from);
             yield return null;
@@ -779,16 +765,6 @@ namespace StarCartel.Tests
             var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
             Assert.IsNotEmpty(cards, $"{definition} is on screen.");
-            return (RectTransform)cards.First().transform;
-        }
-
-        /// <summary>The faint trace a chosen Vault card leaves on the shelf: drawn like the card, but no longer draggable.</summary>
-        private static RectTransform Trace(string definition)
-        {
-            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-                .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() == null
-                    && c.transform.Find("Chosen check") != null).ToArray();
-            Assert.IsNotEmpty(cards, $"{definition} has a trace on the shelf.");
             return (RectTransform)cards.First().transform;
         }
 
