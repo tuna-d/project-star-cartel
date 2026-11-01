@@ -44,6 +44,87 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ThrusterPips_EmptyAsTheViewerPlays([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            var key = _renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn");
+            var pips = key.transform.Find("Thruster/Plays");
+            Assert.IsNotNull(pips, "Three play pips sit above the Thruster key.");
+            Assert.AreEqual(3, pips.childCount);
+            for (var left = 3; left >= 0; left--)
+            {
+                Assert.AreEqual(left, pips.Cast<Transform>().Count(p => p.GetComponent<Image>().color == Tokens.Colors.Accent));
+                if (left == 0) break;
+                session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+                session.PlaybackFinished();
+                _renderer.Render(session.Screen, false);
+                yield return null;
+            }
+            Assert.IsTrue(key.interactable, "The ready key can end the turn.");
+        }
+
+        [UnityTest]
+        public IEnumerator ThrusterReady_SweepsUnlessMotionIsReduced_AndOpponentTurnIsQuiet(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            _renderer.ReduceMotion = reduceMotion;
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            var key = _renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn");
+            var graphic = key.GetComponentInChildren<ThrusterKeyGraphic>();
+            Canvas.ForceUpdateCanvases();
+            var beforeHover = graphic.canvasRenderer.GetMesh().colors32;
+            UnityEngine.EventSystems.ExecuteEvents.Execute(key.gameObject,
+                new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            CollectionAssert.AreNotEqual(beforeHover, graphic.canvasRenderer.GetMesh().colors32, "Hover lights the key.");
+            UnityEngine.EventSystems.ExecuteEvents.Execute(key.gameObject,
+                new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+            for (var i = 0; i < 3; i++)
+            {
+                session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+                session.PlaybackFinished();
+            }
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(Tokens.Colors.Background, key.GetComponentInChildren<TMP_Text>().color,
+                "The ready key has dark lettering over a teal fill.");
+            Canvas.ForceUpdateCanvases();
+            Assert.AreEqual((Color32)Tokens.Colors.Accent, graphic.canvasRenderer.GetMesh().colors32[0]);
+            var initial = graphic.canvasRenderer.GetMesh().colors32;
+            var swept = false;
+            var until = Time.unscaledTime + 2.8f;
+            while (Time.unscaledTime < until)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                swept |= !initial.SequenceEqual(graphic.canvasRenderer.GetMesh().colors32);
+            }
+            Assert.AreEqual(!reduceMotion, swept, "Only motion-enabled ready keys sweep.");
+            session.EndTurn();
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsFalse(key.interactable);
+            Assert.AreNotEqual(Tokens.Colors.Accent, key.GetComponentInChildren<TMP_Text>().color);
+            Canvas.ForceUpdateCanvases();
+            initial = graphic.canvasRenderer.GetMesh().colors32;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Canvas.ForceUpdateCanvases();
+            CollectionAssert.AreEqual(initial, graphic.canvasRenderer.GetMesh().colors32, "The opponent's turn is dim and still.");
+        }
+
+        [UnityTest]
         public IEnumerator OpponentAtMatchPoint_ReplacesNextWithRedTag_AndReduceMotionStopsItsPulse(
             [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
         {
@@ -110,14 +191,15 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, pips.Cast<Transform>().Count(p => p.name == "Used"));
         }
         [UnityTest]
-        public IEnumerator PressingEndTurnOverTheHandLimit_KeepsTheKeyPressable_AndTheStatusLineWarns([Values(false, true)] bool portrait)
+        public IEnumerator PressingEndTurnOverTheHandLimit_KeepsTheKeyPressable_AndTheStatusLineWarns(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
         {
             yield return Open(portrait);
             // P0's second turn: nine cards in hand, three plays left.
             var game = Game.Create(2, 7UL);
             Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(0))).Accepted);
             Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(1))).Accepted);
-            var session = HotSeatSession.Start(game, openHands: true);
+            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
             session.PlaybackFinished();
             var endTurn = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Single(b => b.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text == "END TURN"));
@@ -126,9 +208,33 @@ namespace StarCartel.Tests
             Assert.IsTrue(endTurn.interactable, "END TURN never looks disabled on the viewer's own turn.");
             Assert.IsFalse(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("Play 2 more cards")));
 
+            _renderer.ReduceMotion = reduceMotion;
+            var thruster = (RectTransform)endTurn.transform.Find("Thruster");
             session.EndTurn();
             _renderer.Render(session.Screen, false);
             yield return null;
+            var moved = false;
+            var until = Time.unscaledTime + 0.2f;
+            while (Time.unscaledTime < until)
+            {
+                moved |= Mathf.Abs(thruster.anchoredPosition.x) > 0.1f;
+                yield return null;
+            }
+            Assert.AreEqual(!reduceMotion, moved, "Refusal shakes only when Reduce Motion is off.");
+            Assert.AreEqual(Tokens.Colors.Warning, thruster.GetComponentInChildren<TMP_Text>().color);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(Vector2.zero, thruster.anchoredPosition, "The key settles at its layout anchor.");
+            Assert.AreEqual(Tokens.Colors.Accent, thruster.GetComponentInChildren<TMP_Text>().color);
+            session.TimePassed(1f);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(Tokens.Colors.Accent, thruster.GetComponentInChildren<TMP_Text>().color,
+                "A timer refresh with the same notice does not replay the refusal.");
+            session.EndTurn();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.AreEqual(Tokens.Colors.Warning, thruster.GetComponentInChildren<TMP_Text>().color,
+                "Another refused press repeats the feedback even when the warning text is unchanged.");
 
             Assert.IsTrue(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Play 2 more cards first: 9 of 7 in hand"),
                 "The turn status line shows the warning.");
