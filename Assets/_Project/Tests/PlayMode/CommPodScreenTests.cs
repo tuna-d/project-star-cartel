@@ -639,12 +639,14 @@ namespace StarCartel.Tests
                         card.Definition.Kind == CardKind.RoguePlanet ? (StarSystemId?)null : StarSystemId.Draco)).Accepted);
                 Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
             }
-            var session = HotSeatSession.Start(game, openHands: true);
+            var session = HotSeatSession.Start(game);
             for (var turn = 0; turn < 2; turn++)
             {
                 session.PlaybackFinished();
+                Assert.IsTrue(session.Screen.ShowsHandoffScreen);
                 session.ConfirmHandoff();
                 session.PlaybackFinished();
+                Assert.IsFalse(session.Screen.ShowsHandoffScreen);
                 _renderer.Render(session.Screen, false);
                 yield return null;
                 Assert.AreEqual(new PlayerId(turn), session.Screen.Viewer);
