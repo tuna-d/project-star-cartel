@@ -36,7 +36,7 @@ namespace StarCartel.Presentation
         private const float EmblemTop = 70f;
         private const float WordmarkTop = 136f;
         private const float WordmarkHeight = 96f;
-        private const float WordmarkFontSize = 80f;
+        private const float WordmarkFontSize = 80f * Tokens.Type.InterfaceScale;
         private const string CreditsPage = "Credits page";
         private const string SettingsPage = "Settings page";
         private const string HowToPlayPage = "How to Play page";
@@ -289,7 +289,7 @@ namespace StarCartel.Presentation
             const float creditsWidth = 200f * 2f / 3f;
             const float topY = 24f;
             const float topHeight = 48f * 2f / 3f;
-            const float topFont = 16f;
+            const float topFont = 16f * Tokens.Type.InterfaceScale;
             var right = width - 32f;
             if (_platform.CanQuit)
             {
@@ -400,7 +400,7 @@ namespace StarCartel.Presentation
             var width = panel.rect.width;
             var tab = DeckGraphic("Mission tab", panel, CommandDeckGraphic.Shape.Tab, Tokens.Colors.Accent);
             Ui.Place(tab.rectTransform, 0f, 0f, 266f, 46f);
-            var mission = _style.Heading("NEW MISSION", panel, "NEW MISSION", 20f, colour: Tokens.Colors.Background);
+            var mission = _style.Heading("NEW MISSION", panel, "NEW MISSION", Tokens.Type.Interface(20f), colour: Tokens.Colors.Background);
             mission.characterSpacing = 4f;
             Ui.Place(mission.rectTransform, 26f, 7f, 224f, 32f);
             Label(panel, "CREW SIZE", 36f, 76f);
@@ -433,7 +433,7 @@ namespace StarCartel.Presentation
                 var row = card.rectTransform;
                 var avatar = DeckGraphic("Avatar", row, CommandDeckGraphic.Shape.Avatar, tint);
                 Ui.Place(avatar.rectTransform, 14f, 24f, 62f, 62f);
-                var initial = _style.Heading("Initial", avatar.transform, "", 28f, TextAlignmentOptions.Center, Tokens.Colors.Background);
+                var initial = _style.Heading("Initial", avatar.transform, "", Tokens.Type.Interface(28f), TextAlignmentOptions.Center, Tokens.Colors.Background);
                 Ui.Stretch(initial.rectTransform);
                 _avatars.Add(initial);
 
@@ -442,13 +442,13 @@ namespace StarCartel.Presentation
                 _nameAreas.Add(nameArea);
                 var field = InputField(nameArea, "", _names[seat], TMP_InputField.ContentType.Standard);
                 field.characterLimit = 16;
-                field.pointSize = 24f;
+                field.pointSize = Tokens.Type.Interface(24f);
                 Ui.Stretch(field.textViewport, 10f, 0f, 8f, 0f);
                 foreach (var text in new[] { field.textComponent, (TMP_Text)field.placeholder })
                 {
                     text.enableAutoSizing = true;
-                    text.fontSizeMin = 16f;
-                    text.fontSizeMax = 24f;
+                    text.fontSizeMin = Tokens.Type.Interface(16f);
+                    text.fontSizeMax = Tokens.Type.Interface(24f);
                 }
                 field.onValueChanged.AddListener(value =>
                 {
@@ -462,7 +462,7 @@ namespace StarCartel.Presentation
                 {
                     _seats[index] = _seats[index] == SeatKind.HumanPlayer ? SeatKind.AIPlayer : SeatKind.HumanPlayer;
                     ShowSeats();
-                }, size: 18f, font: boldFont);
+                }, size: Tokens.Type.Interface(18f), font: boldFont);
                 Ui.Place((RectTransform)kind.transform, 86f, 60f, SeatKindWidth, 32f);
                 _seatKindLabels.Add(kind.GetComponentInChildren<TMP_Text>());
                 var difficulty = _style.SecondaryButton(row, "Difficulty", () =>
@@ -470,7 +470,7 @@ namespace StarCartel.Presentation
                     var all = (Difficulty[])System.Enum.GetValues(typeof(Difficulty));
                     _difficulties[index] = all[(System.Array.IndexOf(all, _difficulties[index]) + 1) % all.Length];
                     ShowSeats();
-                }, size: 18f, font: boldFont);
+                }, size: Tokens.Type.Interface(18f), font: boldFont);
                 Ui.Place((RectTransform)difficulty.transform, 86f + SeatKindWidth + 6f, 60f, DifficultyWidth, 32f);
                 _difficultyButtons.Add(difficulty);
                 _nameRows.Add(row.gameObject);
@@ -496,7 +496,7 @@ namespace StarCartel.Presentation
             var launch = DeckButton(panel, "LAUNCH", StartGame, CommandDeckGraphic.Shape.Launch, primary: true);
             _launch = (RectTransform)launch.transform;
             _launchLabel = launch.transform.Find("Label").GetComponent<TMP_Text>();
-            _launchChevrons = _style.Heading("Launch chevrons", launch.transform, ">>>", 24f, TextAlignmentOptions.Center, Tokens.Colors.Background);
+            _launchChevrons = _style.Heading("Launch chevrons", launch.transform, ">>>", Tokens.Type.Interface(24f), TextAlignmentOptions.Center, Tokens.Colors.Background);
         }
 
         private static Color CrewColour(int seat) => new[]
@@ -526,7 +526,7 @@ namespace StarCartel.Presentation
             var fill = DeckGraphic(label, parent, shape, Color.white);
             fill.raycastTarget = true;
             var button = fill.gameObject.AddComponent<HoloButton>();
-            var text = _style.Heading("Label", fill.transform, label, primary ? 32f : 26f, TextAlignmentOptions.Center);
+            var text = _style.Heading("Label", fill.transform, label, Tokens.Type.Interface(primary ? 32f : 26f), TextAlignmentOptions.Center);
             Ui.Stretch(text.rectTransform, 12f, 0f, primary ? 80f : 12f, 0f);
             button.Setup(primary ? ButtonKind.Primary : ButtonKind.Secondary, fill, text,
                 chosenLabel: primary ? null : (Color?)Tokens.Colors.Accent);

@@ -195,7 +195,7 @@ namespace StarCartel.Tests
                     var cardRect = Bounds((RectTransform)card.transform);
 
                     Assert.That(art.yMin, Is.GreaterThanOrEqualTo(plate.yMax - 0.01f), definition.Id + ": art ends where the plate starts");
-                    Assert.That(art.height / cardRect.height, Is.InRange(0.4f, 0.5f), definition.Id + ": the art is about 45% of the card");
+                    Assert.That(art.height / cardRect.height, Is.InRange(0.2f, 0.5f), definition.Id + ": art yields room to larger rules while remaining visible");
                     Assert.That(plate.yMin, Is.GreaterThanOrEqualTo(body.yMax - 0.01f), definition.Id + ": body under the plate");
                     Assert.That(body.yMin, Is.GreaterThanOrEqualTo(label.yMax - 0.01f), definition.Id + ": label under the body");
                     foreach (var text in card.GetComponentsInChildren<TMP_Text>(false))
