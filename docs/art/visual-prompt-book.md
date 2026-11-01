@@ -10,12 +10,12 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
 2. Style guide: Holo Arcade
 3. Checklist for accepting an image
 4. Reference-image workflow
-5. Asset list (32 images)
+5. Asset list (35 images)
 6. Prompts: 10 Star Systems
 7. Prompts: 7 Dual Planets
 8. Prompts: Rogue Planet and Universal Tax Levy
 9. Prompts: 10 action cards
-10. Prompts: main menu key art (3 layers)
+10. Prompts: main menu Horizon Arena (6 layers)
 11. Import notes
 12. Turkce kisa rehber
 
@@ -31,7 +31,7 @@ Terms follow `GLOSSARY.md` (Star System, Planet, Dual Planet, Rogue Planet, Regi
   - **Regional Tax Levy** is Split Art: the two System illustrations cut diagonally. Every System image must therefore survive a diagonal cut: keep the subject near the centre, never rely on a corner.
   - Money cards (Crystal chips) have no illustration.
 - The enlarged card shows the same image bigger, so use full quality and avoid compression artefacts.
-- The menu key art is three separate layers (background, mid, foreground) that move at different speeds (parallax).
+- The main menu scene (the Horizon Arena, v0.7.7.3) is six separate layers (nebula, far station, gas giant, moon, horizon planet, foreground asteroids) that drift and move at different speeds (parallax). The fleets, lasers and the burst are drawn live by Unity.
 
 ## 2. Style guide: Holo Arcade
 
@@ -129,12 +129,12 @@ For consistency across 25 images:
 7. **Compare in a grid.** After every 5 images put them in one row at 80 px each. Dominant colours and silhouettes must be clearly different.
 8. **Aspect ratio.** The card images are 5:4. If the tool only offers 1:1 or 3:2, generate that and **crop to 5:4 (1000 x 800)**, so the prompt asks for the subject in the central 70%, safe to crop. Do not stretch.
 9. **Upscale** with the tool's upscaler if the result is smaller than the required size; do not add detail with a second AI pass.
-10. **Transparency (menu layers).** Prefer a tool that outputs real alpha. Otherwise generate the mid layer on solid black and the foreground on solid pure green `#00FF00`, then remove the background (see section 10).
+10. **Transparency (menu layers).** Prefer a tool that outputs real alpha. Otherwise generate the glowing horizon planet on solid black and the solid objects (station, gas giant, moon, asteroids) on solid pure green `#00FF00`, then remove the background (see section 10).
 11. **Save as PNG, sRGB, 8-bit.** No JPEG. File name exactly as in section 5.
 
 Midjourney-style flags to append if needed (other tools: use their ratio setting): `--ar 5:4 --style raw --no text, letters, border, frame, face, watermark`.
 
-## 5. Asset list (32 images)
+## 5. Asset list (35 images)
 
 All paths are under `Assets/_Project/Art/`. File names are the card id used by `DeckFactory` and the CardVisual assets (`Assets/_Project/Data/CardVisuals`), so integration is a name match.
 
@@ -170,15 +170,18 @@ All paths are under `Assets/_Project/Art/`. File names are the card id used by `
 | 9.9 | `action.raise-shields.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
 | 9.10 | `action.warp-jump.png` | 1000 x 800 | opaque | `Cards/Illustrations/Actions/` |
 | 10.1 | `menu.bg.png` | 2880 x 1620 | opaque | `Menu/` |
-| 10.2 | `menu.mid.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
-| 10.3 | `menu.fg.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
+| 10.2 | `menu.station.png` | 512 x 256 | transparent (alpha) | `Menu/` |
+| 10.3 | `menu.gasgiant.png` | 1280 x 800 | transparent (alpha) | `Menu/` |
+| 10.4 | `menu.moon.png` | 512 x 512 | transparent (alpha) | `Menu/` |
+| 10.5 | `menu.horizon.png` | 4096 x 1024 | transparent (alpha) above the glow | `Menu/` |
+| 10.6 | `menu.fg.png` | 2880 x 1620 | transparent (alpha) | `Menu/` |
 
-That is 32 files (10 + 7 + 2 + 10 + 3). The Regional Tax Levy art needs **no extra files**: Claude composes it in Unity from the System images.
+That is 35 files (10 + 7 + 2 + 10 + 6). In v0.7.7.3 the three menu layers became six: `menu.bg.png` and `menu.fg.png` keep their names (overwrite them), the old mid layer is retired and four new files join them. The Regional Tax Levy art needs **no extra files**: Claude composes it in Unity from the System images.
 
 Notes:
 
 - 1000 x 800 is 5:4. The card is 5:7, so the image is scaled to the card width (200 px at table size, so 5x oversampling for crisp enlarged views) and its lower edge fades out. Do not pre-bake the fade or any vignette: Unity does the fade.
-- Menu layers are 2880 x 1620 (16:9) with 12.5% extra over a 2560 x 1440 view so they can drift without showing edges. Keep every important shape inside the central 2560 x 1440 and the central 16:9 area, because phones (20:9) crop the sides and the top.
+- The two full-frame menu layers (`menu.bg.png`, `menu.fg.png`) are 2880 x 1620 (16:9) with 12.5% extra over a 2560 x 1440 view so they can drift without showing edges. Keep every important shape inside the central 2560 x 1440 and the central 16:9 area, because phones (20:9) crop the sides and the top. The four object layers are cropped tight to their picture (plus a transparent margin for glow) and placed by Unity; section 10 gives each one's size and place.
 - The existing icon sprites in `Assets/_Project/Art/Icons/Cards` stay for the card's small icon; these new images are the illustrations only.
 
 ## 6. Prompts: 10 Star Systems
@@ -341,38 +344,81 @@ File `action.warp-jump.png`, 1000 x 800, `Cards/Illustrations/Actions/`. Accent 
 
 > A tiny dark spaceship at the centre of a hyperspace jump, long thin white-teal star streaks radiating outward from it in all directions into a tunnel shape, a bright flash ring around the ship, speed and depth. Dark cool slate-blue ship, one accent colour slate blue #6B7A99 with white-teal light streaks. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen in teal #2FE6C4, deep navy-black space background #0A0E1A, a single strong silhouette in the central 70% of the frame, top fifth calm and dark, lower third fading to dark and empty, no text, no letters, no border, no frame, no watermark, 5:4 landscape.
 
-## 10. Prompts: main menu key art (3 layers)
+## 10. Prompts: main menu Horizon Arena (6 layers)
 
-The three layers share one scene and are stacked in this order: background (far, slowest), mid (nebulae and a large planet), foreground (near, fastest). Each is **2880 x 1620 px, 16:9**, PNG. Generate them as a set with the same reference image.
+The main menu is a scene, the **Horizon Arena** (mockup tab 6 in `docs/art/v0773-polish/index23.html`, frame `docs/art/v0773-polish/frames/menu-horizon-arena.jpg`). Six painted layers are stacked back to front and drift slowly at different speeds (parallax). The Cartel and Pirate fleets, their laser bolts and the exploding ship are **not drawn**: Unity flies them live between the station and the horizon planet.
 
-Layout rules for all three:
-- Keep the **middle third horizontally and the lower third** free of detail where the main menu's buttons and wordmark go. The wordmark sits at the top centre, the buttons at the centre-left. The art lives around them: planet at the right, nebula glow at the left, edges framed by foreground rocks.
-- Palette: the Holo Arcade palette (section 2). A teal `#2FE6C4` accent glow and one warm accent are allowed here (one hue each), because it is a hero scene.
-- No text, no logo.
+Layers, back to front (the scene is laid out on a 1920 x 1080 stage; positions below are on that stage):
 
-### 10.1 Background (opaque)
-File `menu.bg.png`, 2880 x 1620, opaque, `Menu/`.
+| # | File | Size (px) | Transparency | Sits at | Drift |
+|---|---|---|---|---|---|
+| 10.1 | `menu.bg.png` | 2880 x 1620 | opaque | full screen, reaching past every edge | slowest |
+| 10.2 | `menu.station.png` | 512 x 256 | transparent | upper left, about 220 x 110 shown, top-left corner near (90, 260) | slow |
+| 10.3 | `menu.gasgiant.png` | 1280 x 800 | transparent | upper right, about 640 x 400 shown, planet body centred near (1640, 360), the ring running off the right edge | slow |
+| 10.4 | `menu.moon.png` | 512 x 512 | transparent | left, about 104 x 104 shown, centred near (190, 550) | medium |
+| 10.5 | `menu.horizon.png` | 4096 x 1024 | transparent above the glow | bottom, centred, shown about 2920 x 730 (1.5 times the screen width), the bottom edge on the screen's bottom edge | fast |
+| 10.6 | `menu.fg.png` | 2880 x 1620 | transparent | full screen, rocks in the four corners | fastest |
 
-> A deep space panorama, a smooth gradient from #0A0E1A at the top to #121A30 at the bottom, thousands of tiny distant stars of varied brightness, a few very soft teal and violet glow areas far away, a very faint distant galaxy in the upper right, no foreground objects, no planets, calm and dark and slightly dreamy. Holo Arcade style: stylised digital painting, soft gradients, subtle holographic sheen in teal #2FE6C4, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
+Layout rules for all six:
+- The setup panel (glass, **centre, from about x 620 to 1300 and y 370 down**) and the wordmark (**top centre**) sit on top of the scene, and the fleets fly through the middle. So the **centre of the frame must stay calm and darker than the sides**: no bright object, no fine detail behind the panel or the wordmark. The art lives at the left (station, moon), the upper right (gas giant), the bottom (horizon planet) and the corners (asteroids).
+- Palette: the Holo Arcade palette (section 2). The scene is a hero image, so it may use teal `#2FE6C4`, magenta `#E24BD8` (the Pirate colour), violet `#5b3fa8` to `#8a64cc`, deep blue `#2b6fd8` and one warm hue, amber `#FFB84A` (city lights only).
+- **One key light for the whole scene, from the upper left**, with a faint blue-white rim light on the lit edge. Every object is lit the same way.
+- Keep everything **darker and calmer than the card faces and the menu text** that will sit in front of it.
+- No text, no logo, no frame, no ships (Unity flies those), no lasers.
+- Make the six as a set. Generate the nebula (10.1) first, then use it as the reference image for the other five so colours and light agree.
 
-### 10.2 Mid layer (transparent)
-File `menu.mid.png`, 2880 x 1620, **transparent PNG (alpha)**, `Menu/`.
+### 10.1 Nebula background (opaque)
+File `menu.bg.png`, 2880 x 1620, opaque, `Menu/`. Replaces the old background in place (keep the file name). The slowest layer: deep space with a rich nebula and its own stars. Everything else is stacked on it, so this is the one place where the stars live.
 
-> A big glowing teal and violet nebula cloud on the left and a large dark planet with a thin teal atmosphere rim and a ring on the right, several small distant planets and moons, soft glow around the planet, everything isolated on a fully transparent background, the centre of the image empty and transparent, no stars, no space background. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, subtle holographic sheen, transparent background, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
+> A deep space panorama, a rich layered nebula, a teal #2FE6C4 and green-teal glow cloud at the upper left, a magenta #E24BD8 and violet glow cloud at the upper right, a soft deep blue #3a5bd8 haze behind the middle, a calm near-black navy #0A0E1A lane through the centre and the lower third so the menu stays readable, thousands of tiny distant stars of varied brightness and a few bright stars with soft glow and cross spikes, one faint thin shooting streak at the upper right, dust lanes and soft wispy structure inside the clouds, no planets, no moons, no ships, no foreground objects, the brightest clouds toward the left and right edges and the centre dark. Holo Arcade style: stylised digital painting, soft gradients, subtle holographic sheen in teal #2FE6C4, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
 
-If your tool cannot output alpha: generate the same prompt "on a solid pure black background #000000", then in Unity import it with a Screen/Additive material, or convert black to alpha (luminance to alpha) in an image editor. The nebula must fade smoothly to transparent with no hard edge.
+### 10.2 Far station (transparent)
+File `menu.station.png`, 512 x 256, **transparent PNG (alpha)**, `Menu/`. A distant space station drifting at the upper left, about 220 x 110 on the 1920 stage. It is far away: a small clear silhouette, soft detail.
 
-### 10.3 Foreground layer (transparent)
-File `menu.fg.png`, 2880 x 1620, **transparent PNG (alpha)**, `Menu/`.
+> A distant orbital space station seen from the front, a wide thin ring-shaped habitat in steel grey-blue with a tall central spine and a cross arm, a round hub in the middle, small solar panels, tiny dark window lights, no bright beacon lights, lit from the upper left with a thin cool rim light on the upper left edges, the lower right in shadow, the whole station centred with a small transparent margin, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean silhouette, soft gradients, subtle glow, transparent background, no text, no letters, no ships, no watermark, 2:1 landscape.
 
-> Dark silhouetted asteroid rocks and floating debris framing the lower left and lower right corners and the left and right edges of the frame, a few sharp-edged rocks with thin teal rim light, a few small bright dust motes, a tiny derelict satellite silhouette in the bottom right, the entire centre and the upper half fully empty and transparent, everything isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean shapes, strong dark silhouettes with teal rim light, transparent background, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
+Unity places three blinking lights (red, teal, amber) on the ring and the spine. Do not paint bright beacons.
 
-If your tool cannot output alpha: generate on solid pure green `#00FF00`, remove the green with a background remover, check the edges on a dark background for a green fringe, then export as PNG with alpha.
+### 10.3 Banded gas giant with ring (transparent)
+File `menu.gasgiant.png`, 1280 x 800, **transparent PNG (alpha)**, `Menu/`. The big planet at the upper right, about 640 x 400 on the stage. The planet body is about 380 on the stage (a little over half of the image width); the ring is wider than the planet and **tilted about 16 degrees** (the right side higher), passing **behind the upper half of the planet and in front of the lower half**. The ring may run off the right edge of the screen, so draw it whole and let Unity place it.
+
+> A large banded gas giant planet in violet and purple, horizontal cloud bands in #5b3fa8, #6c4cb8, #52359a and light #8a64cc with soft storm swirls, a thin bright atmosphere rim on the upper left, the lower right in deep shadow melting into the dark #0A0E1A, a wide thin planetary ring in pale lavender #c9a7ff tilted about 16 degrees, the ring passing behind the top of the planet and in front of its lower half, a soft violet glow around the planet, lit from the upper left, centred with a transparent margin, isolated on a transparent background, the glow fading to transparent before the edge. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, transparent background, no text, no letters, no moons, no ships, no watermark, 8:5 landscape.
+
+### 10.4 Cratered moon (transparent)
+File `menu.moon.png`, 512 x 512, **transparent PNG (alpha)**, `Menu/`. A small moon at the left, about 104 x 104 on the stage. Not the game screen's moon (8.5): this one has bigger craters and a pale cool grey.
+
+> A small cratered moon in pale cool grey-blue, several clearly readable craters of different sizes with soft shadows inside them, a mottled surface, a faint cool blue-white glow around it, lit from the upper left, the lower right in shadow fading into dark, a perfect circle centred with a small transparent margin, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean shapes with soft gradients, glowing rim light, transparent background, no text, no letters, no watermark, square.
+
+### 10.5 Horizon planet with city lights and aurora (transparent above the glow)
+File `menu.horizon.png`, 4096 x 1024, **transparent above the glow**, `Menu/`. The planet's curved horizon along the bottom, the largest shape in the scene, drawn 1.5 times as wide as the screen so it can drift. Anchored to the bottom edge and centred horizontally. This is the layer the fleets fight above, so the glow on the limb should carry the scene.
+
+- **The limb** (the curve) is a gentle arc: its highest point is about **45 % of the image height above the bottom edge**, in the middle, and it falls to about 25 % of the height above the bottom at the left and right edges. Everything below the limb is the planet; above the limb is a glow that fades to fully transparent before the top edge.
+- **Rim and atmosphere**: a thin bright blue-white rim line on the limb, then a layered atmosphere glow above it in light blue `#7fc4ff` to teal `#2FE6C4`.
+- **Aurora**: a soft curtain of teal `#2FE6C4` fading to violet `#9a6fd8` hugging the limb just above it, brightest toward the middle left and middle right, wide and low, with soft vertical streaks.
+- **Night side and city lights**: the planet body is deep blue `#2b6fd8` at the limb falling to near-black navy `#050a1c`. Warm amber `#FFB84A` and pale gold `#ffd88a` city lights glow on the night side as clusters and thin lines (roads and coasts), dense in the left third and the right third, sparse and dim in the **middle third** (the setup panel covers it).
+- No bright clouds, no continents lit as day, no ships, no orbital structures.
+
+> The curved night-side horizon of a huge planet along the bottom of the frame, a gentle wide arc, a thin bright blue-white rim of light on the limb, a layered blue and teal atmosphere glow above it, a soft teal #2FE6C4 to violet #9a6fd8 aurora curtain hugging the limb with vertical streaks, the planet body deep blue #2b6fd8 at the rim falling to near-black navy #050a1c below, hundreds of warm amber #FFB84A and gold city lights as clusters and thin road lines scattered across the night side, denser at the left and right and sparse and dim in the middle, the glow fading to fully transparent toward the top edge, nothing above the glow, no stars, no ships, no moons, no space background, isolated on a transparent background. Holo Arcade style: stylised digital painting, soft gradients, glowing rim light, subtle holographic sheen, transparent above the glow, no text, no letters, no logo, no watermark, 4:1 landscape.
+
+### 10.6 Foreground asteroids (transparent)
+File `menu.fg.png`, 2880 x 1620, **transparent PNG (alpha)**, `Menu/`. Replaces the old foreground in place (keep the file name). The nearest, fastest layer: dark rocks framing the corners, **out of focus** (a soft depth-of-field blur) so they never compete with the menu.
+
+Where the rocks sit, on the 1920 x 1080 stage (on the 2880 x 1620 image multiply by 1.5): a large rock in the **lower left**, partly off the frame (about 300 x 240, around x -60 to 240, y 880 to 1120); a medium rock in the **lower right** (about 240 x 190, around x 1700 to 1940, y 840 to 1030); a small, nearly sharp rock in the **upper right** (about 80 x 65, around x 1790, y 140); a tiny rock in the **upper left** (about 46 x 36, around x 40, y 120). The **whole centre and the upper middle stay fully transparent**.
+
+> Dark silhouetted asteroid rocks framing the corners of the frame, a large soft out-of-focus rock in the lower left partly cut off by the edge, a medium soft out-of-focus rock in the lower right, one small nearly sharp rock in the upper right and one tiny rock in the upper left, irregular rounded shapes with chipped edges, dark grey-brown surfaces #2c2f3c with a thin teal #2FE6C4 rim light on the upper left edges, deep shadow on the lower right, a few small floating dust motes, the entire centre and the whole upper middle fully empty and transparent, shallow depth of field blur on the big rocks, isolated on a transparent background. Holo Arcade style: stylised digital painting, strong dark silhouettes, teal rim light, transparent background, no text, no letters, no logo, no border, no watermark, 16:9 landscape.
+
+### If your tool cannot output alpha
+- **Glowing layer** (the horizon planet's glow): generate the same prompt "on a solid pure black background #000000", then convert black to alpha (luminance to alpha) in an image editor. The glow must fade smoothly to transparent with no hard edge.
+- **Solid objects** (station, gas giant, moon, asteroids): generate on solid pure green `#00FF00`, remove the green with a background remover, check the edges on a dark background for a green fringe, then export as PNG with alpha.
+
+### What Unity draws on top
+- The fleets, lasers and the exploding ship (Sky Traffic), the blinking station beacons, a slow brightness pulse on the aurora, the stars' twinkle, and the glass setup panel. None of these are in the images.
+- The old mid layer (nebula and ringed planet) is retired: the nebula moved into `menu.bg.png` and the planet became `menu.gasgiant.png`. Do not draw it.
 
 ## 11. Import notes (for Claude and the repo owner)
 
 - Drop files into the folders in section 5. No sub-folders other than those. Keep the exact file names.
-- Unity import settings for all illustrations: Texture Type = Sprite (2D and UI), Sprite Mode = Single, sRGB on, Generate Mipmaps off, Filter = Bilinear, Compression = High Quality, Max Size = 1024 for cards and 4096 for the menu layers, Alpha Is Transparency on for the two transparent layers.
+- Unity import settings for all illustrations: Texture Type = Sprite (2D and UI), Sprite Mode = Single, sRGB on, Generate Mipmaps off, Filter = Bilinear, Compression = High Quality, Max Size = 1024 for cards and 4096 for the menu layers, Alpha Is Transparency on for the five transparent menu layers.
 - Claude links each file to its `CardVisual` by name (`planet.orion` -> `Cards/Illustrations/Systems/planet.orion.png`), builds the diagonal Tax Levy split in Unity (a Dual Planet without its own file falls back to blending its two System images), and does the bottom fade in the card shader or mask.
 - The game runs with its current icon-only card faces where an illustration has not arrived yet (spec user story 81), so files can arrive one at a time.
 - The credits screen lists the generation tool and its terms for each image batch. Note the tool name and the date in `docs/art/` when you generate a batch (`ai-art-sources.md`, not yet created) so the credits are correct.
@@ -384,6 +430,6 @@ If your tool cannot output alpha: generate on solid pure green `#00FF00`, remove
 3. Her prompt icin 4 aday uret, birini sec. Boyut 1000 x 800 degilse ayni oranda (5:4) kirp, esitleme (germe) yapma.
 4. Gorseli bolum 5'teki tablodaki **tam dosya adiyla** PNG olarak kaydet ve ilgili klasore koy (ornek: `Assets/_Project/Art/Cards/Illustrations/Systems/planet.orion.png`).
 5. Her 5 gorselde bir, hepsini 80 px genislikte yan yana koy: baskin renkler ve siluetler birbirinden net ayrilmali.
-6. Menu katmanlari (arka, orta, on) saydam PNG olmali. Aracin saydamlik destegi yoksa bolum 10'daki yedek yontemi kullan.
+6. Menu katmanlari (alti tane: nebula, istasyon, gaz devi, ay, ufuk gezegeni, on plandaki asteroitler) PNG olmali; sadece nebula opak, digerleri saydam. Aracin saydamlik destegi yoksa bolum 10'daki yedek yontemi kullan.
 7. Dual Planet kartlarinin her birinin kendi gorseli var (bolum 7, `Cards/Illustrations/Duals/`). Bolgesel Vergi Faturasi icin ayri gorsel uretme: Claude onu Unity'de Yildiz Sistemi gorsellerinden olusturur.
 8. Hangi aracla, hangi tarihte uretildigini not et (kredi ekrani icin).
