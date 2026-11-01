@@ -353,7 +353,8 @@ namespace StarCartel.Interaction
         /// <summary>The player an action was played against lets it take effect.</summary>
         private static Func<Game, Command> Accept(PlayerId player) => game => new DeclineShields(player);
 
-        private static Func<Game, Command> End(PlayerId player) => game => new EndTurn(player);
+        /// <summary>Ends the player's turn whatever their hand and plays, as a scenario skips the plays the Hand limit would ask for.</summary>
+        private static Func<Game, Command> End(PlayerId player) => game => new EndTurn(player, forced: true);
 
         /// <summary>The instance id of the first card with Card Definition id <paramref name="cardId"/> in the player's hand.</summary>
         private static int InHand(Game game, PlayerId player, string cardId) =>

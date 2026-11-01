@@ -490,12 +490,12 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            promptText.text = screen.Prompt;
+            promptText.text = screen.Notice ?? screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
                 promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
             GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, 160f, 56f, 30f);
-            endTurnButton.interactable = screen.CanEndTurn;
+            endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
         }
 
         /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>

@@ -110,6 +110,31 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, pips.Cast<Transform>().Count(p => p.name == "Used"));
         }
         [UnityTest]
+        public IEnumerator PressingEndTurnOverTheHandLimit_KeepsTheKeyPressable_AndTheStatusLineWarns([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            // P0's second turn: nine cards in hand, three plays left.
+            var game = Game.Create(2, 7UL);
+            Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(0))).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(1))).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            var endTurn = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Single(b => b.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text == "END TURN"));
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsTrue(endTurn.interactable, "END TURN never looks disabled on the viewer's own turn.");
+            Assert.IsFalse(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("Play 2 more cards")));
+
+            session.EndTurn();
+            _renderer.Render(session.Screen, false);
+            yield return null;
+
+            Assert.IsTrue(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Play 2 more cards first: 9 of 7 in hand"),
+                "The turn status line shows the warning.");
+            Assert.IsTrue(endTurn.interactable);
+        }
+        [UnityTest]
         public IEnumerator OpponentTurn_UsesTheirSeatColour_AndOwnTurnUsesAccent()
         {
             yield return Open();

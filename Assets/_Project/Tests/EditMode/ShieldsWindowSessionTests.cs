@@ -173,7 +173,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
-            Assert.IsTrue(session.Screen.CanEndTurn);
+            Assert.IsTrue(session.Screen.CanEndTurn || session.Screen.EndTurnBlocked, "The turn goes on.");
         }
 
         // --- a demand, with Raise Shields ---
@@ -220,7 +220,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { five }, screen.EventsToPlay.OfType<PaymentMade>().Single().Cards.Select(c => c.InstanceId));
             session.PlaybackFinished();
             Assert.AreEqual(P0, session.Screen.Viewer);
-            Assert.IsTrue(session.Screen.CanEndTurn);
+            Assert.IsTrue(session.Screen.CanEndTurn || session.Screen.EndTurnBlocked, "The turn goes on.");
         }
 
         [Test]

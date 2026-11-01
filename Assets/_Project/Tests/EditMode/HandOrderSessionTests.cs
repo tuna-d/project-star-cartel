@@ -212,7 +212,7 @@ namespace StarCartel.Tests
         [Test]
         public void EachHumanPlayer_KeepsTheirOwnOrder()
         {
-            var session = HotSeatSession.Start(GameWhereP0Holds());
+            var session = HotSeatSession.Start(GameWhereP0Holds(), turnTimerSeconds: 60);
             session.ConfirmHandoff();
             session.PlaybackFinished();
             var p0 = HandIds(session);
@@ -235,8 +235,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, session.Screen.Viewer);
             CollectionAssert.AreEqual(p0Arranged, HandIds(session).Take(p0Arranged.Length));
 
-            // Nine cards in hand: two are discarded at the end of the turn.
-            session.EndTurn();
+            // Nine cards in hand with plays left: only the Turn Timer ends the turn, and two cards are discarded.
+            session.TimePassed(60);
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
             foreach (var card in HandIds(session).Take(2)) session.ToggleCard(card);
