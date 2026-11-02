@@ -186,14 +186,29 @@ namespace StarCartel.Tests
             Release(keyboard.qKey);
             var until = Time.realtimeSinceStartup + 8f;
             while (SceneManager.GetActiveScene().name != GameLaunch.MainMenuScene && Time.realtimeSinceStartup < until) yield return null;
-            yield return null;
-            var emblem = (RectTransform)GameObject.Find("Emblem").transform;
+            GameObject emblemObject = null;
+            while ((emblemObject = GameObject.Find("Emblem")) == null && Time.realtimeSinceStartup < until) yield return null;
+            var emblem = (RectTransform)emblemObject.transform;
             var title = (RectTransform)GameObject.Find("Title").transform;
+            // The lowest point each reaches while the menu settles is where the rise starts from, however many frames the scene
+            // load took before the first one was seen.
             var emblemStart = emblem.anchoredPosition;
             var titleStart = title.anchoredPosition;
 
             until = Time.realtimeSinceStartup + 2f;
-            while (Time.realtimeSinceStartup < until) yield return null;
+            while (Time.realtimeSinceStartup < until)
+            {
+                if (emblem == null || title == null)
+                {
+                    emblem = (RectTransform)GameObject.Find("Emblem").transform;
+                    title = (RectTransform)GameObject.Find("Title").transform;
+                }
+                emblemStart = Vector2.Min(emblemStart, emblem.anchoredPosition);
+                titleStart = Vector2.Min(titleStart, title.anchoredPosition);
+                yield return null;
+            }
+            emblem = (RectTransform)GameObject.Find("Emblem").transform;
+            title = (RectTransform)GameObject.Find("Title").transform;
 
             Assert.Greater(emblem.anchoredPosition.y, emblemStart.y + 20f, "The emblem rises into place.");
             Assert.Greater(title.anchoredPosition.y, titleStart.y + 20f, "The wordmark rises with it.");

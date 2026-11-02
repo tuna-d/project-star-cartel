@@ -361,9 +361,11 @@ namespace StarCartel.Presentation
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, WordmarkTop + WordmarkHeight + 4f, width, 36f);
 
+            // The hand-off is kept until the rise ends, so a rebuild while it plays (the window settling its size) starts it again
+            // rather than dropping the title straight into place.
             if (_handoff is BrandHandoff.Left left && !GameLaunch.Settings.ReduceMotion)
                 Rise(markRect, left.EmblemCentre, left.EmblemSize / EmblemSize, titleRect, left.WordmarkCentre, left.WordmarkFontSize / title.fontSize);
-            _handoff = null;
+            else _handoff = null;
         }
 
         /// <summary>Places <paramref name="rect"/> like <see cref="Ui.Place"/> does, but pivoting on its centre so it can scale in place.</summary>
@@ -392,7 +394,7 @@ namespace StarCartel.Presentation
                 titleRect.localScale = Vector3.one * Mathf.LerpUnclamped(titleScale, 1f, k);
             }
             Apply(0f);
-            _rise = Tween.Custom(0f, 1f, BrandHandoff.RiseDuration, Apply, Ease.OutCubic, useUnscaledTime: true);
+            _rise = Tween.Custom(0f, 1f, BrandHandoff.RiseDuration, Apply, Ease.OutCubic, useUnscaledTime: true).OnComplete(() => _handoff = null);
         }
 
         /// <summary>
