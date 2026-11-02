@@ -664,6 +664,7 @@ MonoBehaviour:
   discardPileArea: {fileID: 777097230}
   cardBackEmblemSprite: {fileID: -939821780452036664, guid: 03bff2af6320ff9408cff97233ef339a, type: 3}
   cardBackSprite: {fileID: 5478366606011442021, guid: 5c542bdca7ed7654e8eda238f52a287c, type: 3}
+  vaultDoorSprite: {fileID: 21300000, guid: 2e789c769edae0849ba956f879e27cb3, type: 3}
   moveLogView: {fileID: 1275308368}
   promptText: {fileID: 822935765}
   rejectionText: {fileID: 1750711382}

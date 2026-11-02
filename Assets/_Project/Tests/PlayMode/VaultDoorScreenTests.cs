@@ -6,6 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
@@ -43,7 +44,14 @@ namespace StarCartel.Tests
             yield return null;
             Canvas.ForceUpdateCanvases();
             var vault = renderer.VaultOf(renderer.Viewer);
-            Assert.IsNotNull(vault.Find("Vault crystal/Door"), "The Vault is drawn as a round door.");
+            var paintedDoor = vault.Find("Vault crystal/Dial/Door");
+            Assert.IsNotNull(paintedDoor, "The Vault shows the painted door inside its turning dial.");
+            var door = paintedDoor.GetComponent<Image>();
+            Assert.IsNotNull(door, "The Vault shows the painted door inside its turning dial.");
+            Assert.IsNotNull(door.sprite);
+            Assert.AreEqual("vault-door", door.sprite.name);
+            Assert.IsTrue(door.preserveAspect, "The round painted door must not stretch.");
+            Assert.IsFalse(door.raycastTarget, "The Vault button handles clicks through the art.");
             Assert.IsNotNull(vault.Find("Vault crystal/Dial"), "The door has its own turning dial.");
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
             Assert.That(label.font.name, Does.Contain("Orbitron"));
@@ -55,6 +63,8 @@ namespace StarCartel.Tests
                 Assert.IsFalse(label.isTextTruncated, "Zero, one-, two- and three-digit totals fit in the door.");
                 Assert.AreEqual(vault.TransformPoint(vault.rect.center).x,
                     label.rectTransform.TransformPoint(label.rectTransform.rect.center).x, 0.1f);
+                Assert.AreEqual(vault.TransformPoint(vault.rect.center).y,
+                    label.rectTransform.TransformPoint(label.rectTransform.rect.center).y, 0.1f);
             }
         }
 
@@ -73,6 +83,9 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.7f);
             Assert.AreEqual(15f, Mathf.Abs(Mathf.DeltaAngle(before, Dial().localEulerAngles.z)), 0.1f,
                 "One receipt turns the 24-tick dial exactly one notch.");
+            Assert.IsNotNull(Dial().Find("Door").GetComponent<Image>().sprite, "The painted art turns with the dial.");
+            Assert.AreEqual(0f, renderer.VaultOf(renderer.Viewer).Find("Vault total").localEulerAngles.z, 0.1f,
+                "The live total stays upright while the painted door turns.");
             before = Dial().localEulerAngles.z;
             effects.Play(new[] { Count(-2) });
             yield return new WaitForSecondsRealtime(0.7f);

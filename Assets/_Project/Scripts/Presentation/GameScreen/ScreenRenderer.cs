@@ -167,6 +167,7 @@ namespace StarCartel.Presentation
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite cardBackSprite;
+        [SerializeField] private Sprite vaultDoorSprite;
         [SerializeField] private MoveLogView moveLogView;
         [SerializeField] private TMP_Text promptText;
         [SerializeField] private TMP_Text rejectionText;
@@ -855,7 +856,7 @@ namespace StarCartel.Presentation
             // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault drawer opens
             // and the Vault door stays shut, so the same cards never show in two places.
             var paying = screen.ViewerPays;
-            var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion);
+            var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion, vaultDoorSprite);
             var vaultTotal = view.VaultValue(screen.Viewer);
             var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), Tokens.Type.Interface(34f),
                 TextAlignmentOptions.Center, Tokens.Colors.Text);
@@ -865,7 +866,7 @@ namespace StarCartel.Presentation
             label.enableAutoSizing = true;
             label.fontSizeMin = Tokens.Type.Interface(18f);
             label.fontSizeMax = Tokens.Type.Interface(34f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
+            label.rectTransform.anchoredPosition = Vector2.zero;
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             shadow.effectDistance = new Vector2(2f, -3f);
