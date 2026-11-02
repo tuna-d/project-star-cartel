@@ -71,14 +71,14 @@ namespace StarCartel.Tests
         [TestCase("menu.moon", 512, 512)]
         [TestCase("menu.horizon", 4096, 1024)]
         [TestCase("menu.fg", 2880, 1620)]
-        public void ArenaLayer_IsOneReplaceableFullSizeSprite_RecordedAsAPlaceholder(string name, int width, int height)
+        public void ArenaLayer_IsOneFullSizeSprite_ProtectedFromPlaceholderGeneration(string name, int width, int height)
         {
             var path = MenuArt.Folder + "/" + name + ".png";
             var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToArray();
             Assert.AreEqual(1, sprites.Length);
             Assert.AreEqual(new Rect(0, 0, width, height), sprites[0].rect);
             var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
-            Assert.IsTrue(manifest.ShouldRegenerate(path, File.ReadAllBytes(path)), "The pending painted layer is a recorded placeholder.");
+            Assert.IsFalse(manifest.ShouldRegenerate(path, File.ReadAllBytes(path)), "The painted layer is protected from placeholder generation.");
             Assert.IsFalse(File.Exists(MenuArt.Folder + "/menu.mid.png"));
         }
 

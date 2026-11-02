@@ -2,6 +2,12 @@
 
 | Asset | Tools | Date |
 | --- | --- | --- |
+| `menu.bg.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.station.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.gasgiant.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.moon.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.horizon.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.fg.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
 | `card-back.png` | Blender 4.5; OpenAI ImageGen (aurora background) | 2026-10-27 |
 | `card-back-emblem.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `space-background.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
