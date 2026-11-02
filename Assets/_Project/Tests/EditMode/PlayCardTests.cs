@@ -329,7 +329,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P0, dual.InstanceId, StarSystemId.Cygnus));
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
 
             GameAssert.RejectedWithoutChange(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));

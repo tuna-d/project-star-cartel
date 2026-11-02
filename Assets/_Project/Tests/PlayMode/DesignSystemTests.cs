@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.Interaction;
@@ -35,6 +36,19 @@ namespace StarCartel.Tests
         {
             Object.Destroy(_root);
             if (_eventSystem != null) Object.Destroy(_eventSystem);
+        }
+
+        [Test]
+        public void InterfaceType_IsTenPercentLarger_AcrossTheDesignSystem()
+        {
+            var heading = _style.Heading("Heading", _canvas, "Title");
+            var body = _style.Body("Body", _canvas, "Body");
+            var caption = Ui.Text("Caption", _canvas, null, Tokens.Type.Caption, Color.white, TextAlignmentOptions.Left, "Caption");
+            var button = _style.PrimaryButton(_canvas, "PLAY", null);
+            Assert.AreEqual(44f, heading.fontSize, 0.001f);
+            Assert.AreEqual(26.4f, body.fontSize, 0.001f);
+            Assert.AreEqual(19.8f, caption.fontSize, 0.001f);
+            Assert.AreEqual(26.4f, button.GetComponentInChildren<TMP_Text>().fontSize, 0.001f);
         }
 
         [Test]
@@ -178,6 +192,78 @@ namespace StarCartel.Tests
             Click("HOW TO PLAY");
             yield return null;
             AssertEveryButtonIsHolo("How to Play");
+        }
+
+        [UnityTest]
+        public IEnumerator LargerMenuType_FitsLandscapeAndPortrait()
+        {
+            _typeOverflows.Clear();
+            foreach (var size in new[] { new Vector2(1920f, 1080f), new Vector2(720f, 1280f) })
+            {
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return null;
+                yield return null;
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                var canvas = menu.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                ((RectTransform)canvas.transform).sizeDelta = size;
+                Canvas.ForceUpdateCanvases();
+                menu.Rebuild();
+                yield return null;
+                AssertTextFits(menu.transform);
+                foreach (var label in new[] { "SETTINGS", "HOW TO PLAY", "CREDITS" })
+                {
+                    Click(label);
+                    yield return null;
+                    yield return new WaitForSecondsRealtime(0.3f);
+                    AssertTextFits(menu.transform);
+                    if (label == "HOW TO PLAY")
+                    {
+                        // Every page keeps its full-size content reachable through the scroll viewport.
+                        var scroll = menu.GetComponentsInChildren<ScrollRect>().Single();
+                        Assert.IsFalse(scroll.horizontal);
+                        var points = scroll.content.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Points");
+                        Assert.IsFalse(points.enableAutoSizing);
+                        Assert.AreEqual(30.8f, points.fontSize, 0.001f);
+                        scroll.verticalNormalizedPosition = 0f;
+                        yield return null;
+                        var corners = new Vector3[4];
+                        points.rectTransform.GetWorldCorners(corners);
+                        var lastPoint = scroll.viewport.InverseTransformPoint(corners[0]);
+                        Assert.GreaterOrEqual(lastPoint.y, scroll.viewport.rect.yMin - 1f,
+                            "The last rule can be scrolled into view.");
+                        // Every page uses different card samples, headings and rule text.
+                        for (var page = 1; page < 22; page++)
+                        {
+                            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                                .Single(b => b.isActiveAndEnabled && b.name == "Next").onClick.Invoke();
+                            yield return null;
+                            AssertTextFits(menu.transform);
+                        }
+                    }
+                    if (label == "SETTINGS") Click("BACK");
+                    else Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                        .Last(b => b.isActiveAndEnabled && b.name == "Close").onClick.Invoke();
+                    yield return new WaitForSecondsRealtime(0.3f);
+                }
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        private readonly List<string> _typeOverflows = new List<string>();
+
+        private void AssertTextFits(Transform root)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>())
+            {
+                if (!text.isActiveAndEnabled) continue;
+                // Input fields intentionally scroll their editable text within their viewport.
+                if (text.GetComponentInParent<TMP_InputField>() != null) continue;
+                text.ForceMeshUpdate();
+                if (text.isTextOverflowing)
+                    _typeOverflows.Add($"{text.transform.parent.name}/{text.name}: {text.text} (font {text.fontSize}, rect {text.rectTransform.rect.size}, preferred {text.GetPreferredValues()})");
+            }
         }
 
         private HoloButton ButtonOfKind(ButtonKind kind)

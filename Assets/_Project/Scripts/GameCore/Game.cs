@@ -239,7 +239,8 @@ namespace StarCartel.GameCore
         /// </summary>
         private List<Command> TableMoves(PlayerId player)
         {
-            var moves = new List<Command> { new EndTurn(player) };
+            var moves = new List<Command>();
+            if (!IsEndTurnBlockedByHandLimit(player)) moves.Add(new EndTurn(player));
             if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return moves;
             var table = _tables[player.Index];
             foreach (var group in table.Snapshot())
@@ -484,10 +485,16 @@ namespace StarCartel.GameCore
 
         private bool AnyoneHasWon() => Enumerable.Range(0, PlayerCount).Any(HasWon);
 
+        /// <summary>The Hand limit (ADR 0007): a player with plays left and more than the limit in hand may not end their turn.</summary>
+        private bool IsEndTurnBlockedByHandLimit(PlayerId player) =>
+            _playsThisTurn < CoreInfo.MaxPlaysPerTurn && _hands[player.Index].Count > CoreInfo.MaxHandSizeAtTurnEnd;
+
         private GameResult ExecuteEndTurn(EndTurn command)
         {
             var rejection = CheckIsActingOnOwnTurn(command.Player);
             if (rejection != null) return rejection;
+            if (!command.Forced && IsEndTurnBlockedByHandLimit(command.Player))
+                return GameResult.Reject($"Play cards first: you have {_hands[command.Player.Index].Count} cards, more than {CoreInfo.MaxHandSizeAtTurnEnd}, and plays left.");
 
             var events = new List<GameEvent>();
             var excess = _hands[command.Player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd;

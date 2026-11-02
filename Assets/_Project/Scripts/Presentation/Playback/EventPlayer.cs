@@ -303,7 +303,6 @@ namespace StarCartel.Presentation
             if (view.IsNew)
             {
                 view.IsNew = false;
-                view.MarkCharged();
                 var open = view.Open(animate: !_feedback.ReduceMotion);
                 if (open.isAlive) sequence.Insert(0f, open);
                 start = PanelOpenTime;

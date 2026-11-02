@@ -21,5 +21,4 @@
 | `ship-gunship.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `ship-scout.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `ship-carrier.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
-| `warp-ring.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `payment-spark.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |

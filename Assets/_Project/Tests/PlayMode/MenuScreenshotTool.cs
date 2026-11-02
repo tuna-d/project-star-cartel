@@ -1,7 +1,5 @@
 using System.Collections;
 using System.IO;
-using System.Linq;
-using TMPro;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
@@ -46,9 +44,8 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
             yield return null;
-            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(button => button.GetComponentInChildren<TMP_Text>()?.text == players.ToString()).onClick.Invoke();
-            yield return null;
+            GameObject.Find("Crew seat " + players).GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.3f);
             var traffic = Object.FindFirstObjectByType<SkyTraffic>();
             traffic.enabled = false;
             traffic.Show(new SkyPass(1, new[] { new PlannedShip(ShipKind.Cruiser, 0f, 0f) }, 1, SkyLane.Upper, 0.3f, 0.05f), 5f);

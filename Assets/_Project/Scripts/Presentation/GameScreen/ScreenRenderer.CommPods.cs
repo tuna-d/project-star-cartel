@@ -228,7 +228,7 @@ namespace StarCartel.Presentation
             }
             var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
             Ui.Place(avatar.rectTransform, avatarX, AvatarPadding, AvatarSize, AvatarSize);
-            var initial = Ui.Text("Initial", avatar.transform, headingFont, 28f, Tokens.Colors.Text, TextAlignmentOptions.Center,
+            var initial = Ui.Text("Initial", avatar.transform, headingFont, Tokens.Type.Interface(28f), Tokens.Colors.Text, TextAlignmentOptions.Center,
                 screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
             Ui.Stretch(initial.rectTransform);
             initial.overflowMode = TextOverflowModes.Overflow;
@@ -247,32 +247,33 @@ namespace StarCartel.Presentation
                 arcs[i] = arc;
             }
             // Playback owns when the arcs advance; keep its counter beside the avatar without drawing a second counter.
-            var systems = Ui.Text("Systems", avatar.transform, boldFont, 12f, Color.clear, TextAlignmentOptions.Center,
+            var systems = Ui.Text("Systems", avatar.transform, boldFont, Tokens.Type.Interface(12f), Color.clear, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
             systems.enabled = false;
             RememberCommPodCounter(player, lit, systems, table.CompleteSystems, arcs);
-            var name = _style.Heading("Name", body.transform, screen.NameOf(player), portrait ? 16f : 20f, colour: Tokens.Colors.Text);
+            var name = _style.Heading("Name", body.transform, screen.NameOf(player), Tokens.Type.Interface(portrait ? 16f : 20f), colour: Tokens.Colors.Text);
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
-            name.fontSizeMin = 10f;
+            name.fontSizeMin = Tokens.Type.Interface(10f);
+            name.fontSizeMax = Tokens.Type.Interface(portrait ? 16f : 20f);
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             var tagWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
             Ui.Place(name.rectTransform, portrait ? 0f : pillX + 82f, portrait ? 82f : 15f, portrait ? width : pillWidth - 90f - tagWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
-            var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), portrait ? 13f : 16f,
+            var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 13f : 16f),
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
             Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? 106f : 42f,
                 portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
             var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
             var handTop = portrait ? 110f : 46f;
-            var hand = Ui.Text("Hand size", body.transform, bodyFont, 14f, Tokens.Colors.Text, TextAlignmentOptions.Left,
+            var hand = Ui.Text("Hand size", body.transform, bodyFont, Tokens.Type.Interface(14f), Tokens.Colors.Text, TextAlignmentOptions.Left,
                 table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
             hand.enableAutoSizing = true;
-            hand.fontSizeMin = 10f;
-            hand.fontSizeMax = 14f;
+            hand.fontSizeMin = Tokens.Type.Interface(10f);
+            hand.fontSizeMax = Tokens.Type.Interface(14f);
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait);
             ShowCommPodFloor(table, body.transform, width, portrait);
@@ -303,7 +304,7 @@ namespace StarCartel.Presentation
             var pillWidth = Mathf.Min(width - 8f, CommPodPillMaxWidth);
             Ui.Place(tag.rectTransform, portrait ? (width - tagWidth) / 2f : (width + pillWidth) / 2f - tagWidth - 6f,
                 portrait ? 210f : 18f, tagWidth, 16f);
-            var text = Ui.Text("Label", tag.transform, boldFont, 11f, Tokens.Colors.Background, TextAlignmentOptions.Center,
+            var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             Ui.Stretch(text.rectTransform);
             if (!table.IsMatchPoint) return;
@@ -320,7 +321,7 @@ namespace StarCartel.Presentation
             var height = portrait ? 76f : 124f;
             if (columns.Count == 0)
             {
-                var none = Ui.Text("No systems", parent, bodyFont, portrait ? 11f : 16f, Tokens.Colors.TextMuted,
+                var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
                     TextAlignmentOptions.Center, "No systems yet");
                 Ui.Place(none.rectTransform, 0f, top, width, 24f);
                 return;
@@ -378,12 +379,12 @@ namespace StarCartel.Presentation
                 var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
                 var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
                 string Amount(int value) => $"<color=#{ColorUtility.ToHtmlStringRGB(heldColour)}>{column.Planets}/{column.Size}</color> · {Crystals.Format(value)}";
-                var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, portrait ? 11f : 14f,
+                var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, Tokens.Type.Interface(portrait ? 11f : 14f),
                     Tokens.Colors.Text, TextAlignmentOptions.Center,
                     column.IsUnassigned ? $"{column.Planets} Rogue" : Amount(column.Tax));
                 tax.enableAutoSizing = true;
-                tax.fontSizeMin = 6f;
-                tax.fontSizeMax = portrait ? 11f : 14f;
+                tax.fontSizeMin = Tokens.Type.Interface(6f);
+                tax.fontSizeMax = Tokens.Type.Interface(portrait ? 11f : 14f);
                 Ui.Place(tax.rectTransform, starWidth, stackHeight + labelGap, columnWidth - starWidth, taxHeight);
                 if (column.IsComplete)
                 {

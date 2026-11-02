@@ -71,7 +71,7 @@ namespace StarCartel.Presentation
             heading.transform.SetParent(content, false);
             var text = heading.GetComponent<TextMeshProUGUI>();
             text.font = headingFont;
-            text.fontSize = 32f;
+            text.fontSize = Tokens.Type.Interface(32f);
             text.color = CardPalette.Accent;
             text.text = title;
 
