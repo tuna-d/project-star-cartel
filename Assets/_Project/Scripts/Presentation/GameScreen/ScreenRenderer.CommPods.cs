@@ -370,12 +370,6 @@ namespace StarCartel.Presentation
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     foreach (var graphic in view.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
                 }
-                for (var m = 0; m < column.Missing; m++)
-                {
-                    var outline = Ui.Panel("Missing", root, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
-                    Ui.Place(outline.rectTransform, cardLeft, (column.Stack.Count + m) * step, cardWidth, CardHeight * scale);
-                    outline.raycastTarget = false;
-                }
                 var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
                 var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
                 string Amount(int value) => $"<color=#{ColorUtility.ToHtmlStringRGB(heldColour)}>{column.Planets}/{column.Size}</color> · {Crystals.Format(value)}";

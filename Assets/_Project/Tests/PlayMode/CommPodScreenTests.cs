@@ -517,19 +517,20 @@ namespace StarCartel.Tests
                 var floor = pod.Find("Miniature Holo Floor");
                 Assert.AreEqual(2, floor.childCount);
                 Assert.AreEqual(3, floor.GetComponentsInChildren<CardView>().Length);
-                Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"));
+                Assert.IsFalse(floor.GetComponentsInChildren<Image>().Any(i => i.sprite == Surfaces.DashedCardOutline),
+                    "Miniatures have no dashed frames or missing-Planet outlines.");
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Star"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
-                // Every card, Missing outline, Tax and star of the miniature stays inside its own pod; the Complete glow may bleed past its stack.
+                // Every card, Tax and star stays inside its pod; the Complete glow may bleed past its stack.
                 foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Complete glow"))
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
-                foreach (var frame in floor.GetComponentsInChildren<Image>().Where(g => g.name == "Missing"))
+                foreach (Transform column in floor)
                 {
-                    var label = frame.transform.parent.Find("Amount").GetComponent<TMP_Text>();
-                    var gap = (Bounds(frame.rectTransform).yMin - Bounds(label.rectTransform).yMax)
-                        / frame.transform.parent.lossyScale.y;
-                    Assert.AreEqual(6f, gap, 0.1f,
-                        "The label sits outside the closed dashed frame with a six-pixel gap.");
+                    var label = column.Find("Amount").GetComponent<TMP_Text>();
+                    var cards = column.GetComponentsInChildren<CardView>();
+                    Assert.Less(Bounds(label.rectTransform).yMax,
+                        cards.Min(card => Bounds((RectTransform)card.transform).yMin),
+                        "The held count and Tax stay below every miniature column.");
                 }
                 if (previous.HasValue)
                 {
@@ -622,18 +623,46 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator IncompleteSystemCards_ShowMissingPlanets_AndUnassignedRoguesKeepTheirCount()
+        public IEnumerator OnlyTheViewersFloorShowsMissingPlanets_AfterHotSeatHandoff([Values(false, true)] bool portrait)
         {
             yield return Open(2);
-            yield return UseLayout(false);
-            var game = Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame();
-            Assert.IsTrue(game.Execute(new EndTurn(P0)).Accepted);
-            yield return Show(game);
-            var pod = _renderer.CommPodOf(P0);
-            var rogue = pod.GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
+            yield return UseLayout(portrait);
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = deck[1] = definitions.First(d => d.Id == "planet.draco");
+            deck[2] = definitions.First(d => d.Id == "rogue.planet");
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            foreach (var player in new[] { P0, P1 })
+            {
+                foreach (var card in game.ViewFor(player).Hand.Where(c => c.Definition.IsPlanet).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(player, card.InstanceId,
+                        card.Definition.Kind == CardKind.RoguePlanet ? (StarSystemId?)null : StarSystemId.Draco)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
+            }
+            var session = HotSeatSession.Start(game);
+            for (var turn = 0; turn < 2; turn++)
+            {
+                session.PlaybackFinished();
+                Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+                session.ConfirmHandoff();
+                session.PlaybackFinished();
+                Assert.IsFalse(session.Screen.ShowsHandoffScreen);
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Assert.AreEqual(new PlayerId(turn), session.Screen.Viewer);
+                Assert.IsNull(_renderer.CommPodOf(session.Screen.Viewer));
+                Assert.IsTrue(_renderer.HoloFloor.GetComponentsInChildren<Image>().Any(i => i.sprite == Surfaces.DashedCardOutline),
+                    "The current viewer keeps missing-Planet outlines on their own Holo Floor.");
+                foreach (var opponent in session.Screen.Opponents)
+                {
+                    var pod = _renderer.CommPodOf(opponent.Player);
+                    Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.sprite == Surfaces.DashedCardOutline),
+                        "Opponents' miniatures have no dashed frames or missing-Planet outlines.");
+                }
+                if (turn == 0) session.EndTurn();
+            }
+            var rogue = _renderer.CommPodOf(P0).GetComponentsInChildren<Transform>().Single(t => t.name == "Unassigned");
             StringAssert.StartsWith("1", rogue.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
-            Assert.Greater(pod.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"), 0,
-                "Incomplete groups show the Planets they still need.");
         }
         private IEnumerator UseLayout(bool portrait)
         {
