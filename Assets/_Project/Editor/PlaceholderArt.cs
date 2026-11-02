@@ -26,7 +26,6 @@ namespace StarCartel.EditorTools
         public const string PlanetRim = Folder + "/planet-rim.png";
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string CardBack = Folder + "/card-back.png";
-        public const string WarpRing = Folder + "/warp-ring.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
         public const string RingedPlanet = Folder + "/ringed-planet.png";
         public const string AmbientMoon = Folder + "/ambient-moon.png";
@@ -63,7 +62,6 @@ namespace StarCartel.EditorTools
             EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
             Ensure(run, CardBackEmblem, 256, EmblemBody);
             EnsureWide(run, CardBack, 750, 1050, CardBackBody, TextureWrapMode.Clamp);
-            Ensure(run, WarpRing, 512, WarpBody);
             // A soft glowing dot: the trails and bursts of the payment playback are made of it.
             Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
             Ensure(run, RingedPlanet, 256, RingedPlanetBody);
@@ -114,7 +112,7 @@ namespace StarCartel.EditorTools
 
         private static void Ensure(PlaceholderRun run, string path, int size, Func<float, float, Color> pixel)
         {
-            var written = Write(run, path, () =>
+            Write(run, path, () =>
             {
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 try
@@ -133,24 +131,7 @@ namespace StarCartel.EditorTools
                 }
                 finally { UnityEngine.Object.DestroyImmediate(texture); }
             });
-            if (written && path == WarpRing) ResizeGeneratedControlSprite(path, size);
             Import(path, TextureWrapMode.Clamp);
-        }
-
-        /// <summary>Older placeholders are single-entry sprite sheets. Resize their slice without changing the scene's sprite ID.</summary>
-        private static void ResizeGeneratedControlSprite(string path, int size)
-        {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer == null || importer.spriteImportMode != SpriteImportMode.Multiple) return;
-            using var serialized = new SerializedObject(importer);
-            var sprites = serialized.FindProperty("m_SpriteSheet.m_Sprites");
-            if (sprites.arraySize != 1) return;
-            var rect = sprites.GetArrayElementAtIndex(0).FindPropertyRelative("m_Rect");
-            var fullImage = new Rect(0f, 0f, size, size);
-            if (rect.rectValue == fullImage) return;
-            rect.rectValue = fullImage;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            importer.SaveAndReimport();
         }
 
         /// <summary>Writes a placeholder of any size; the function gets u and v in 0..1 (v up) at each pixel centre.</summary>
@@ -332,32 +313,6 @@ namespace StarCartel.EditorTools
             var inFront = v < 0f;
             var alpha = inFront ? Mathf.Max(planet, ring) : Mathf.Max(planet, ring * (1f - planet));
             return White(alpha);
-        }
-
-        /// <summary>The warp's thin inner ring, two partial outer arcs, twin arrows and a bright spark.</summary>
-        private static Color WarpBody(float x, float y)
-        {
-            var radius = Mathf.Sqrt(x * x + y * y);
-            var angle = Mathf.Repeat(Mathf.Atan2(y, x), Mathf.PI * 2f);
-            var inner = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 190f);
-            var arc = (angle > 0.03f && angle < 1.44f) || (angle > 3.17f && angle < 4.58f);
-            var outer = arc ? Mathf.Exp(-Mathf.Abs(radius - 0.88f) * 190f) : 0f;
-            var glow = Mathf.Exp(-Mathf.Abs(radius - 0.73f) * 30f) * 0.22f;
-            var point = new Vector2(x, y);
-            var arrow = 0f;
-            for (var i = 0; i < 2; i++)
-            {
-                var left = -0.13f + i * 0.16f;
-                var tip = new Vector2(left + 0.08f, 0.38f);
-                var distance = Mathf.Min(SegmentDistance(point, new Vector2(left, 0.47f), tip),
-                    SegmentDistance(point, tip, new Vector2(left, 0.29f)));
-                arrow = Mathf.Max(arrow, Mathf.Clamp01(Edge(0.012f - distance)));
-            }
-            var sparkDistance = Vector2.Distance(point, new Vector2(0.69f, 0.54f));
-            var spark = Mathf.Exp(-sparkDistance * 62f);
-            var colour = Color.Lerp(new Color(0.184f, 0.902f, 0.769f), new Color(0.82f, 1f, 0.94f), spark);
-            colour.a = Mathf.Max(Mathf.Max(inner, outer), Mathf.Max(glow, Mathf.Max(arrow, spark)));
-            return colour;
         }
 
         private static float SegmentDistance(Vector2 point, Vector2 from, Vector2 to)

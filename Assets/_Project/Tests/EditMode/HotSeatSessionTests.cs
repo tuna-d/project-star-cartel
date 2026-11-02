@@ -131,7 +131,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_OverTheHandLimit_AsksTheSamePlayerToDiscard()
         {
-            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
             for (var i = 0; i < 2; i++)
             {
                 session.PlaybackFinished();
@@ -139,7 +139,8 @@ namespace StarCartel.Tests
             }
             session.PlaybackFinished();
 
-            session.EndTurn();
+            // Nine cards with plays left: only the Turn Timer ends the turn.
+            session.TimePassed(60);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);

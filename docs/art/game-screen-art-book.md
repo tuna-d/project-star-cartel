@@ -10,7 +10,7 @@ It follows the style of the card illustrations in `visual-prompt-book.md` (Holo 
 2. Style notes for the game screen
 3. Checklist for accepting an image
 4. Order and reference images
-5. Asset list (23 images)
+5. Asset list (22 images)
 6. Prompts: card back
 7. Prompts: Holo Floor
 8. Prompts: sky
@@ -26,7 +26,7 @@ It follows the style of the card illustrations in `visual-prompt-book.md` (Holo 
 - Every image here replaces a placeholder PNG in `Assets/_Project/Art/Placeholders/`. **Overwrite the file at the same path, with the same file name.** The file keeps its `.meta` (GUID and import settings), so the game picks the new image up with no code or scene change. `docs/art-list.md` describes where each placeholder appears.
 - One image is new in v0.7.7 (`card-back.png`). Its placeholder arrives with the v0.7.7 tickets; until then, save it in the same folder under this name and Claude wires it in.
 - Deliver each image at the **delivery size** in section 5. Where it is larger than today's placeholder, Claude updates `docs/art-list.md` to the new size when the file lands (a test checks that the list and the files agree).
-- Unity draws every frame, glow edge, text and number over these images: the card back's rounded border and cyan glow, the Vault value in the crystal, END TURN on the warp ring. **No image contains text, numbers or UI frames.**
+- Unity draws every frame, glow edge, text and number over these images: the card back's rounded border and cyan glow, the Vault total in the middle of the vault door. **No image contains text, numbers or UI frames.**
 - The screen is dark and busy with cards. Background art must stay **darker and calmer than the cards** in front of it: if a background element is as bright as a card, it is wrong.
 - Reduce Motion stops all movement of the sky, but the images stay. So every image must look finished when it stands still.
 
@@ -35,7 +35,7 @@ It follows the style of the card illustrations in `visual-prompt-book.md` (Holo 
 Same Holo Arcade palette as the cards: background space `#0A0E1A`, surfaces `#121A30` / `#1A2440`, accent teal `#2FE6C4`, text white `#EEF1FB`, money gold `#F2C14E`. Sky glows stay in the **blue `#2B4C9A` to violet `#6B3FA0`** range with teal accents, like today's background.
 
 - **Background layers** (space background): soft, low contrast, no hard shapes, no stars baked in (the star tile adds those), edges that fade to transparent or to `#0A0E1A`.
-- **Objects** (ringed planet, moon, asteroid, satellite, crystal, warp ring): crisp silhouettes with a thin rim light, as on the card illustrations, isolated on a transparent background with no glow cut off by the edge.
+- **Objects** (ringed planet, moon, asteroid, satellite, vault door): crisp silhouettes with a thin rim light, as on the card illustrations, isolated on a transparent background with no glow cut off by the edge.
 - **Tintable images** (none in this book except the emblem): white or light grey on transparent, so Unity can colour them.
 - Lighting direction for every object: light from the **upper left**, rim light on the lower right in teal.
 
@@ -62,7 +62,7 @@ Reject and re-roll on any "no".
 7. Transparency: prefer a tool with real alpha. Otherwise generate on solid black for glowing images (then luminance to alpha) or on solid pure green `#00FF00` for solid objects (then remove the green and check the edge on a dark background).
 8. Save as PNG, sRGB, 8-bit. No JPEG.
 
-## 5. Asset list (23 images)
+## 5. Asset list (22 images)
 
 All files go to `Assets/_Project/Art/Placeholders/`.
 
@@ -87,8 +87,7 @@ All files go to `Assets/_Project/Art/Placeholders/`.
 | 8.15 | `ship-gunship.png` | 512 x 256 | transparent | about 80 x 45 | new in v0.7.7.1 |
 | 8.16 | `ship-scout.png` | 128 x 64 | transparent | about 30 x 16 | new in v0.7.7.1 |
 | 8.17 | `ship-carrier.png` | 1024 x 512 | transparent | about 290 x 90, very rare | new in v0.7.7.1 |
-| 9.1 | `vault-crystal.png` | 512 x 512 | transparent | about 120 x 120 | replaces |
-| 9.2 | `warp-ring.png` | 512 x 512 | transparent | about 130 x 130, turning | replaces |
+| 9.1 | `vault-door.png` | 512 x 512 | transparent | about 130 x 130 | new in v0.7.7.3 (replaces the code-drawn door) |
 | 9.3 | `payment-spark.png` | 64 x 64 | transparent, white | tiny, tinted | replaces (optional) |
 
 ## 6. Prompts: card back
@@ -205,15 +204,16 @@ File `ship-carrier.png`, 1024 x 512 (2:1), transparent. Neutral, very rare: a hu
 
 ## 9. Prompts: controls
 
-### 9.1 Vault crystal
-File `vault-crystal.png`, 512 x 512, transparent. The viewer's Vault on the right of the screen; the Vault value is written over its middle, so **keep the middle darker and calm** where the number sits. The Vault Shelf opens out of it.
+### 9.1 Vault door (v0.7.7.3)
+File `vault-door.png`, 512 x 512, transparent. The viewer's Vault icon on the right of the screen (about 130 x 130; mockup `docs/art/v0772-polish/index21.html`, option A, and `docs/art/v0773-polish/index23.html`). It replaces the door Unity draws in code today and the old crystal prompt. The Vault total (0 to 99 and more, in Orbitron) is live text written over the middle of the door, and the Vault Shelf opens under it, so **the centre must stay empty: a flat, dark, calm disc with no ornament, no keyhole, no handle and no number**. A "vault door" here is a round door seen straight from the front:
 
-> A faceted cut crystal gem in teal #2FE6C4 and deep green-teal, seen from the front, inside a softly glowing round glass bubble, the centre of the gem slightly darker and calm, bright facet highlights on the upper left, isolated on a transparent background, the glow fading to transparent before the edge. Holo Arcade style: stylised digital painting, crisp facets, glowing rim light, transparent background, no text, no numbers, no watermark, square.
+- **Outer rim**: a thick polished ring, bright mint-white `#BFF7EC` on the upper left falling to deep green-teal `#1A8E7A` on the lower right, with a thin dark seam inside it.
+- **Bolts**: four chunky steel bolt heads on the bezel at the diagonals (upper left, upper right, lower left, lower right), blue-grey `#3B4A78`, with a small highlight each.
+- **Dial ring**: a recessed round track just inside the bolts with fine engraved scale ticks all the way round (24 ticks, every third one longer), in teal `#2FE6C4`. The ticks are a fixed scale on the bezel; Unity turns its own separate dial on top of the door for the counting animation, so keep the engraved ticks subtle and thin.
+- **Centre**: a recessed dark disc `#0C1326` fading to `#16305f` at its edge, bounded by a thin teal ring `#2FE6C4`, and **empty**. Leave a small teal diamond marker at the bottom of that ring only if it stays inside the ring's edge.
+- Lit from the upper left like every other object; the glow outside the rim must fade to transparent before the image edge.
 
-### 9.2 Warp ring (End Turn)
-File `warp-ring.png`, 512 x 512, transparent. The End Turn control at the bottom right; it turns slowly and END TURN is written over it, so **keep the inside empty**.
-
-> A circular sci-fi warp gate seen from the front, a thin glowing teal #2FE6C4 inner ring, two partial outer arcs, a pair of small forward chevrons at the top of the ring, one small bright spark on the ring, the centre empty and transparent, isolated on a transparent background. Holo Arcade style: crisp clean glowing lines, soft glow, transparent background, no text, no letters, no watermark, square.
+> A round sci-fi vault door seen straight from the front, a thick polished metal outer rim bright mint-white #BFF7EC at the upper left falling to deep green-teal #1A8E7A at the lower right, four chunky blue-grey #3B4A78 steel bolt heads at the four diagonals, a recessed dial track just inside the bolts with fine thin engraved scale ticks all around in teal #2FE6C4, every third tick longer, a recessed perfectly empty dark navy disc in the centre #0C1326 with a thin teal #2FE6C4 ring around it, completely smooth and calm in the middle with no handle, no keyhole, no symbol and no number, lit from the upper left, a soft teal glow outside the rim fading to transparent before the edge, isolated on a transparent background. Holo Arcade style: stylised digital painting, crisp clean shapes, glowing rim light, transparent background, no text, no numbers, no watermark, square.
 
 ### 9.3 Payment spark (optional)
 File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it). A soft glowing dot for trails and bursts. Today's placeholder already works; replace it only if you want a softer shape.
@@ -221,7 +221,7 @@ File `payment-spark.png`, 64 x 64, transparent, **white only** (Unity tints it).
 > A single soft round glowing dot, white, bright centre fading smoothly to transparent, isolated on a transparent background, no text.
 
 ### 9.4 Game emblem (v0.7.7.2)
-File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (overwrite the placeholder there). Not part of the 23 game-screen images above. The game's mark, "Eclipse": shown large on the splash and small above the STAR CARTEL title on the main menu (mockups in `docs/art/v0772-polish/`). It must read at 48 x 48 as well as at 260 x 260, on dark and on light backgrounds.
+File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (overwrite the placeholder there). Not part of the 22 game-screen images above. The game's mark, "Eclipse": shown large on the splash and small above the STAR CARTEL title on the main menu (mockups in `docs/art/v0772-polish/`). It must read at 48 x 48 as well as at 260 x 260, on dark and on light backgrounds.
 
 > A minimal emblem of a dark planet in total eclipse, a near-black navy #070B16 disc with a bright glowing teal #2FE6C4 rim of light around it, brightest on the upper left, one sharp white four-point star flare breaking out at the upper left edge of the rim, a thin white arc tracing the upper left of the rim, perfectly centred, bold simple shapes that read at a small size, isolated on a fully transparent background, the glow fading to transparent before the edge. Holo Arcade style: crisp clean shapes, soft glow, transparent background, no text, no letters, no numbers, no border, no watermark, square.
 
@@ -248,6 +248,6 @@ File `Emblem.png`, 512 x 512, transparent, in `Assets/_Project/Art/Brand/` (over
 3. Her prompt icin 4 aday uret, birini sec, bolum 3'teki kontrol listesiyle kontrol et.
 4. Gorseli bolum 5'teki **tam dosya adiyla** PNG olarak kaydet ve `Assets/_Project/Art/Placeholders/` icindeki ayni isimli dosyanin **ustune yaz**. Kod ya da sahne degisikligi gerekmez.
 5. Saydam gorsellerin kenarini koyu ve acik bir zeminde kontrol et: hale ya da renk sacagi olmamali.
-6. Kart arkasinda cerceve cizme (Unity ciziyor), kenarlarda %6 bos birak. Vault kristalinin ve warp halkasinin ortasi sakin kalsin: uzerine sayi ve yazi geliyor.
+6. Kart arkasinda cerceve cizme (Unity ciziyor), kenarlarda %6 bos birak. Vault kapisinin (9.1) ve warp halkasinin ortasi bos ve sakin kalsin: uzerine sayi ve yazi geliyor.
 7. Uzay gemileri (8.8-8.17, 10 gemi): yandan gorunum, burun saga, alev/isik/lazer cizme (Unity ciziyor). Once Fighter'i (8.8) uret ve hepsinde referans olarak ekle; korsanlarda (Drone, Gunship) Raider'i (8.9) da ekle. Bu on dosya yeni; placeholder'lari yok, ayni klasore bu isimlerle kaydet.
 8. Hangi aracla, hangi tarihte uretildigini `docs/art/ai-art-sources.md` dosyasina not et (kredi ekrani icin).

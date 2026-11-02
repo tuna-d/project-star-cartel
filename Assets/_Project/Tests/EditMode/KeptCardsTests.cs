@@ -86,7 +86,7 @@ namespace StarCartel.Tests
             var game = GameWhereP0Holds(RaiseShields, SystemInvasion, Money10, Money10, Money10, Money10, Money10, Money10, Money10);
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
             var hand = game.ViewFor(P0).Hand;
 
@@ -109,7 +109,7 @@ namespace StarCartel.Tests
                 Money10, Money5, Lyra, Draco }, new CardDefinition[0]);
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new EndTurn(P1));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
             var hand = game.ViewFor(P0).Hand;
 

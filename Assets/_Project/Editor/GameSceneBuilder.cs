@@ -304,12 +304,9 @@ namespace StarCartel.EditorTools
             var button = Ui.Button("EndTurn", parent, style.HeadingFont, Tokens.Type.Caption, "END TURN",
                 Color.white, Tokens.Colors.Text, null, null);
             ((Image)button.targetGraphic).type = Image.Type.Simple;
-            var ring = Art("Warp ring", button.transform, PlaceholderArt.WarpRing);
-            Ui.Stretch(ring.rectTransform);
-            ring.transform.SetAsFirstSibling();
+            UnityEngine.Object.DestroyImmediate(button.transform.Find("Label").gameObject);
             ((Image)button.targetGraphic).color = Color.clear;
-            button.targetGraphic = ring;
-            button.name = "EndTurn";
+            ThrusterKey.Build(button, style.HeadingFont);
             return button;
         }
 

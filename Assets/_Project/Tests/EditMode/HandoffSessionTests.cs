@@ -134,7 +134,7 @@ namespace StarCartel.Tests
         [Test]
         public void ADecisionForTheSamePlayer_KeepsTheScreen()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, turnTimerSeconds: 60);
             for (var turn = 0; turn < 2; turn++)
             {
                 session.ConfirmHandoff();
@@ -144,7 +144,8 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.PlaybackFinished();
 
-            session.EndTurn();
+            // Nine cards with plays left: only the Turn Timer ends the turn.
+            session.TimePassed(60);
 
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);

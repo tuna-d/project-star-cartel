@@ -82,6 +82,84 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
+        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the Vault, a Draco Planet Group (picked) with a Rogue Planet in it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAPaymentTable_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves the Table switching to its layout under the Payment Ledger as frames,
+        /// <c>Logs/screenshot-payment-motion-landscape-1.png</c> to <c>-5.png</c> (and <c>-portrait-</c>): the same Bounty payment
+        /// drawn from the quiet screen and sampled 0.15, 0.45, 0.8, 1.15 and 1.8 s later (motion on). <c>-close-</c> frames show the way back.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentTableMotion_AsFrames()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            var paying = session.Screen;
+            foreach (var id in session.Screen.SelectableCards.ToArray())
+            {
+                session.ClickCard(id);
+                if (session.Screen.CanConfirm) break;
+            }
+            session.Confirm();
+            session.PlaybackFinished();
+            var paid = session.Screen;
+            var times = new[] { 0.15f, 0.45f, 0.8f, 1.15f, 1.8f };
+            foreach (var (platform, dp, width, height, name) in new[]
+                { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(paid, false);
+                yield return null;
+                for (var phase = 0; phase < 2; phase++)
+                {
+                    var opening = phase == 0;
+                    renderer.Render(opening ? paying : paid, false);
+                    var started = Time.unscaledTime;
+                    for (var frame = 0; frame < times.Length; frame++)
+                    {
+                        while (Time.unscaledTime - started < times[frame]) yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        Snap(layout, width, height, $"screenshot-payment-motion-{(opening ? "" : "close-")}{name}-{frame + 1}.png");
+                    }
+                    for (var waited = 0f; renderer.PaymentMotionPlaying && waited < 4f; waited += Time.unscaledDeltaTime) yield return null;
+                }
+            }
+        }
+
+        /// <summary>
         /// Saves the staged game screen with the Vault drawer opened by a click as <c>Logs/screenshot-vault-open-landscape.png</c>
         /// and <c>Logs/screenshot-vault-open-portrait.png</c>: it lies under the Vault icon and stays on screen.
         /// </summary>
@@ -274,6 +352,18 @@ namespace StarCartel.Tests
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
         {
+            yield return Prepare(layout, platform, shorterSideDp, width, height);
+            if (redraw != null)
+            {
+                redraw();
+                for (var i = 0; i < 10; i++) yield return null;
+            }
+            Snap(layout, width, height, fileName, verify);
+        }
+
+        /// <summary>Makes the canvas a world-space canvas for a window of this size and lets the layout settle.</summary>
+        private static IEnumerator Prepare(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height)
+        {
             // The canvas becomes a world-space canvas of the size the canvas scaler would give a window of this size.
             var canvas = layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -292,13 +382,13 @@ namespace StarCartel.Tests
             for (var waited = 0f; playback != null && playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             // Let the layout and the rail settle.
             for (var i = 0; i < 90; i++) yield return null;
-            if (redraw != null)
-            {
-                redraw();
-                for (var i = 0; i < 10; i++) yield return null;
-            }
             Canvas.ForceUpdateCanvases();
+        }
 
+        /// <summary>Renders the canvas as it stands now and saves it as <paramref name="fileName"/> under Logs.</summary>
+        private static void Snap(DeviceLayout layout, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
+        {
+            var rect = (RectTransform)layout.GetComponent<Canvas>().transform;
             var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var cameraObject = new GameObject("Screenshot camera", typeof(Camera));
             var camera = cameraObject.GetComponent<Camera>();

@@ -94,6 +94,32 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpponentTurn_HandStaysBrightAndCardsCannotBePlayed()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreNotEqual(session.Screen.Viewer, session.Screen.View.ActivePlayer);
+            _renderer.Render(session.Screen, false);
+            yield return null;
+            var hand = _renderer.HandOf(session.Screen.Viewer);
+            Assert.AreEqual(1f, hand.TryGetComponent<CanvasGroup>(out var group) ? group.alpha : 1f);
+            var cards = hand.GetComponentsInChildren<CardView>();
+            Assert.IsNotEmpty(cards);
+            var clicked = false;
+            _renderer.CardClicked += _ => clicked = true;
+            foreach (var card in cards)
+            {
+                Assert.IsTrue(card.GetComponents<CanvasGroup>().All(g => g.alpha == 1f));
+                ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            }
+            Assert.IsFalse(clicked, "Off-turn cards cannot be played.");
+        }
+
+        [UnityTest]
         public IEnumerator LandscapeHand_LeavesFourFifthsOfEveryCardVisible_WithSevenCards()
         {
             yield return Open();

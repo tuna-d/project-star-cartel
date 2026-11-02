@@ -258,7 +258,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(game.Execute(new EndTurn(viewer)).Accepted);
             Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(1))).Accepted);
             yield return ShowCount(9);
-            Assert.IsTrue(game.Execute(new EndTurn(viewer)).Accepted);
+            Assert.IsTrue(game.Execute(new EndTurn(viewer, forced: true)).Accepted);
             Assert.IsTrue(game.Execute(new DiscardCards(viewer, game.ViewFor(viewer).Hand.Take(2).Select(c => c.InstanceId).ToArray())).Accepted);
             yield return ShowCount(7);
         }

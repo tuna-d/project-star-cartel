@@ -24,15 +24,6 @@ namespace StarCartel.Tests
             currentTime = realInputTime;
         }
 
-        /// <summary>Waits until the Vault Shelf, if one is opening, has laid its cards in place and they can be picked.</summary>
-        protected static System.Collections.IEnumerator ShelfSettled()
-        {
-            var renderer = UnityEngine.Object.FindFirstObjectByType<StarCartel.Presentation.ScreenRenderer>();
-            for (var waited = 0f; renderer != null && renderer.VaultShelf != null && !renderer.VaultShelf.IsSettled && waited < 5f;
-                waited += UnityEngine.Time.unscaledDeltaTime)
-                yield return null;
-        }
-
         /// <summary>The real input clock, which Unity keeps internal: <c>UnityEngineInternal.Input.NativeInputSystem.currentTime</c>.</summary>
         private static double RealInputTime()
         {
