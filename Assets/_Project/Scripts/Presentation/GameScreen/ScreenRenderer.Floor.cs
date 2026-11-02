@@ -268,7 +268,9 @@ namespace StarCartel.Presentation
             var text = Ui.Text("Win hint", column, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
             text.fontStyle = FontStyles.UpperCase;
             text.raycastTarget = false;
-            Ui.Place(text.rectTransform, (column.rect.width - WinLabelWidth) / 2f, -WinLabelHeight - WinLabelGap, WinLabelWidth, WinLabelHeight);
+            // As tall as its text, so the larger type stands wholly above the column's label instead of spilling onto it.
+            var height = Mathf.Max(WinLabelHeight, text.GetPreferredValues(WinHintText, WinLabelWidth, Mathf.Infinity).y);
+            Ui.Place(text.rectTransform, (column.rect.width - WinLabelWidth) / 2f, -height - WinLabelGap, WinLabelWidth, height);
             text.gameObject.AddComponent<HintPulse>().Configure(WinLabelLowAlpha);
         }
 
