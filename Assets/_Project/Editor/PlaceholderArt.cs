@@ -26,6 +26,7 @@ namespace StarCartel.EditorTools
         public const string PlanetRim = Folder + "/planet-rim.png";
         public const string CardBackEmblem = Folder + "/card-back-emblem.png";
         public const string CardBack = Folder + "/card-back.png";
+        public const string VaultDoor = Folder + "/vault-door.png";
         public const string PaymentSpark = Folder + "/payment-spark.png";
         public const string RingedPlanet = Folder + "/ringed-planet.png";
         public const string AmbientMoon = Folder + "/ambient-moon.png";
