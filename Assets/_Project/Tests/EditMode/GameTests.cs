@@ -213,10 +213,10 @@ namespace StarCartel.Tests
         // --- discard down to 7 ---
 
         [Test]
-        public void EndTurn_WithMoreThanSevenCards_CreatesAPendingDiscardDecision()
+        public void ForcedEndTurn_WithMoreThanSevenCards_CreatesAPendingDiscardDecision()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            var result = game.Execute(new EndTurn(P0));
+            var result = game.Execute(new EndTurn(P0, forced: true));
 
             Assert.IsTrue(result.Accepted);
             var decision = (DiscardDecision)game.PendingDecision;
@@ -232,7 +232,7 @@ namespace StarCartel.Tests
         public void Discard_ExactCount_DiscardsAndPassesTheTurn()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var hand = game.ViewFor(P0).Hand;
             var discarded = hand.Take(2).ToArray();
 
@@ -254,7 +254,7 @@ namespace StarCartel.Tests
         public void Discard_WrongCount_IsRejectedAndLeavesStateUntouched()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var hand = game.ViewFor(P0).Hand;
 
             GameAssert.RejectedWithoutChange(game, new DiscardCards(P0, InstanceIds(hand.Take(1))));
@@ -266,7 +266,7 @@ namespace StarCartel.Tests
         public void Discard_CardNotInHandOrDuplicated_IsRejected()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var mine = game.ViewFor(P0).Hand[0].InstanceId;
             var theirs = game.ViewFor(P1).Hand[0].InstanceId;
 
@@ -286,7 +286,7 @@ namespace StarCartel.Tests
         public void EndTurn_WhileDiscardIsPending_IsRejected()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P0));
         }
 
@@ -310,7 +310,7 @@ namespace StarCartel.Tests
         public void Discard_FromPlayerWhoIsNotDeciding_IsRejected()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var otherCards = InstanceIds(game.ViewFor(P1).Hand.Take(2));
             GameAssert.RejectedWithoutChange(game, new DiscardCards(P1, otherCards));
         }
@@ -325,7 +325,7 @@ namespace StarCartel.Tests
             PassTurn(game);
             PassTurn(game);
             Assert.AreEqual(0, game.ViewFor(P0).DrawPileSize);
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var discarded = InstanceIds(game.ViewFor(P0).Hand.Take(2));
             var result = game.Execute(new DiscardCards(P0, discarded));
             Assert.IsTrue(result.Accepted, result.RejectionReason);
@@ -355,7 +355,7 @@ namespace StarCartel.Tests
             PassTurn(game);
             PassTurn(game);
             Assert.AreEqual(1, game.ViewFor(P0).DrawPileSize);
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
             var discarded = InstanceIds(game.ViewFor(P0).Hand.Take(2));
 
             var result = game.Execute(new DiscardCards(P0, discarded));
@@ -420,7 +420,7 @@ namespace StarCartel.Tests
         public void View_ShowsThePendingDecisionToEveryone()
         {
             var game = GameWhereActivePlayerHoldsNine();
-            game.Execute(new EndTurn(P0));
+            game.Execute(new EndTurn(P0, forced: true));
 
             var decision = (DiscardDecision)game.ViewFor(P1).PendingDecision;
             Assert.AreEqual(P0, decision.Player);

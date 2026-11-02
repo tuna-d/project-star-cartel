@@ -32,12 +32,12 @@ namespace StarCartel.Presentation
         private const float CountDuration = 0.6f;
         private const float PopUpDuration = 1.2f;
         private const float PopUpRise = 70f;
-        private const float PopUpSize = 34f;
+        private const float PopUpSize = 34f * Tokens.Type.InterfaceScale;
         private const float BannerDuration = 1.1f;
         private const float BannerHeight = 96f;
         private const float BannerOpacity = 0.85f;
         private const float BannerEdge = 3f;
-        private const float BannerTextSize = 52f;
+        private const float BannerTextSize = 52f * Tokens.Type.InterfaceScale;
         private const float BannerLetterSpacing = 12f;
         private const int ConfettiPieces = 48;
         private const float ConfettiDuration = 3.6f;

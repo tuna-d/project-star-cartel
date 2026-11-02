@@ -83,7 +83,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(WarpJump);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
 
             GameAssert.Accepted(game, Decide(Policy(), game).Command);

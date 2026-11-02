@@ -15,8 +15,8 @@ namespace StarCartel.Presentation
         private const int DiscardEdgeLayers = 2;
         private const float PileTagHeight = 28f;
         private const float PileCaptionGap = 6f;
-        private const float PileTitleHeight = 26f;
-        private const float PileCountHeight = 24f;
+        private const float PileTitleHeight = 32f;
+        private const float PileCountHeight = 34f;
         private const float EmblemShare = 0.62f;
         private const float OwnerTagWidthShare = 0.78f;
         private const float CaptionOverhang = 24f;

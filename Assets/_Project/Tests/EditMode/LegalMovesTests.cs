@@ -299,7 +299,7 @@ namespace StarCartel.Tests
         {
             var game = GameWhereP0Holds(WarpJump);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, WarpJump).InstanceId));
-            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             var decision = (DiscardDecision)game.PendingDecision;
 
             var moves = game.LegalMoves();
@@ -323,7 +323,6 @@ namespace StarCartel.Tests
             var moves = game.LegalMoves();
 
             Assert.AreEqual(P0, moves.Player);
-            CollectionAssert.Contains(moves.Commands.OfType<EndTurn>().Select(c => c.Player), P0);
             var move = moves.Commands.OfType<MovePlanet>().Single(m => m.CardId == dual.InstanceId);
             Assert.AreEqual(StarSystemId.Phoenix, move.System);
         }

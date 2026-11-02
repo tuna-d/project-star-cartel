@@ -10,9 +10,17 @@ namespace StarCartel.GameCore
         protected Command(PlayerId player) => Player = player;
     }
 
+    /// <summary>
+    /// Ends the turn; over the hand limit the player then discards (see <see cref="DiscardDecision"/>). While the player has
+    /// plays left and more than <see cref="CoreInfo.MaxHandSizeAtTurnEnd"/> cards it is rejected (ADR 0007), unless it is
+    /// <see cref="Forced"/>: the turn then ends whatever the hand and plays. A forced End Turn is never a legal move; only
+    /// the side that owns the Turn Timer sends it, when time runs out.
+    /// </summary>
     public sealed class EndTurn : Command
     {
-        public EndTurn(PlayerId player) : base(player) { }
+        public bool Forced { get; }
+
+        public EndTurn(PlayerId player, bool forced = false) : base(player) => Forced = forced;
     }
 
     /// <summary>Answer to a <see cref="DiscardDecision"/>: the instance ids of the cards to discard.</summary>
