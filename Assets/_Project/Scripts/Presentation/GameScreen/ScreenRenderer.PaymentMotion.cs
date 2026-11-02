@@ -225,11 +225,7 @@ namespace StarCartel.Presentation
                 Scale(badge, badge.localScale, Vector3.zero, 0f, CloseBadges);
             Fade(GroupOf(plan.OldFloor), 1f, 0f, CloseGhostFadeStart, CloseGhostFade);
             Glide(handArea, handArea.anchoredPosition - new Vector2(0f, GameAreas.HandTravel), handArea.anchoredPosition, CloseHandStart, OpenHand, Ease.InOutCubic);
-            foreach (var column in _floorColumns)
-                foreach (Transform child in column)
-                    if (child.GetComponentInChildren<CardView>(true) == null && child is RectTransform part)
-                        Fade(GroupOf(part), 0f, 1f, CloseFloorLabelsStart, HeaderFade,
-                            restore: -1f);
+            foreach (var header in Headers()) Fade(header, 0f, 1f, CloseFloorLabelsStart, HeaderFade, restore: -1f);
             Pulse(CloseVaultPulseStart);
 
             // The cards fly back last-first; Vault cards fly into the Vault and are gone.
@@ -247,15 +243,21 @@ namespace StarCartel.Presentation
                     FlyInto(card, origin.Centre, origin.Scale, vaultCentre, CloseCardsStart + into++ * CloseCardStagger, CloseFlight);
         }
 
-        /// <summary>The captions over the Table: its title and each column's label (the Vault's included).</summary>
+        /// <summary>
+        /// What stands on the Table besides its cards and their badges: its title and each column's label, glow and reflection
+        /// (the Vault column's too). They fade in last, and fade back in when the Holo Floor returns.
+        /// </summary>
         private IEnumerable<CanvasGroup> Headers()
         {
             var parts = new List<RectTransform>();
             if (_floor.Find("Caption") is RectTransform caption) parts.Add(caption);
-            if (_paymentVaultColumn != null && _paymentVaultColumn.Find("Label") is RectTransform vault) parts.Add(vault);
-            foreach (var column in _floorColumns)
-                if (column != null && column.Find("Label") is RectTransform label) parts.Add(label);
-            return parts.Select(p => GroupOf(p));
+            var columns = _floorColumns.Where(c => c != null).ToList();
+            if (_paymentVaultColumn != null) columns.Add(_paymentVaultColumn);
+            foreach (var column in columns)
+                foreach (Transform child in column)
+                    if (child is RectTransform part && child.GetComponentInChildren<CardView>(true) == null
+                        && !child.name.StartsWith("Badge ") && !child.name.StartsWith("Cant pay ")) parts.Add(part);
+            return parts.Select(GroupOf);
         }
 
         /// <summary>
