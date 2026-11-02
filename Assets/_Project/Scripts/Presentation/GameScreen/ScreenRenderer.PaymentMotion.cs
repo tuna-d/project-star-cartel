@@ -43,6 +43,9 @@ namespace StarCartel.Presentation
             public PaymentMotionKind Kind;
             public readonly Dictionary<int, (Vector3 Centre, Vector3 Scale)> Origins = new Dictionary<int, (Vector3, Vector3)>();
             public RectTransform OldFloor;
+
+            /// <summary>Under Reduce Motion, while the viewer starts to pay: a copy of the hand where it lay, which fades out as it would otherwise snap away.</summary>
+            public RectTransform OldHand;
         }
 
         private RectTransform _motionLayer;
@@ -101,20 +104,9 @@ namespace StarCartel.Presentation
                 plan.Origins[id] = (rect.TransformPoint(rect.rect.center), rect.lossyScale);
             }
             var layer = MotionLayer();
-            var copy = (RectTransform)Instantiate(_floor.gameObject, layer, false).transform;
-            copy.name = "Floor ghost";
-            copy.anchorMin = copy.anchorMax = new Vector2(0.5f, 0.5f);
-            copy.pivot = _floor.pivot;
-            copy.sizeDelta = _floor.rect.size;
-            copy.position = _floor.position;
-            copy.rotation = _floor.rotation;
-            var scale = _floor.lossyScale;
-            var layerScale = layer.lossyScale;
-            copy.localScale = new Vector3(scale.x / layerScale.x, scale.y / layerScale.y, 1f);
-            var group = GroupOf(copy);
-            group.alpha = 1f;
-            group.blocksRaycasts = false;
-            group.interactable = false;
+            var copy = GhostOf(_floor, layer, "Floor ghost");
+            // The hand leaves by sinking, which Reduce Motion replaces with a fade of a copy left where it lay.
+            if (ReduceMotion && next.ViewerPays) plan.OldHand = GhostOf(handArea, layer, "Hand ghost");
             // The cards fly on their own (a crossfade has them stay in the copy).
             if (!ReduceMotion)
                 foreach (var card in copy.GetComponentsInChildren<CardView>(true))
@@ -124,6 +116,26 @@ namespace StarCartel.Presentation
                 }
             plan.OldFloor = copy;
             return plan;
+        }
+
+        /// <summary>A copy of <paramref name="source"/> in <paramref name="layer"/>, lying exactly where it does, that nothing can touch.</summary>
+        private RectTransform GhostOf(RectTransform source, RectTransform layer, string name)
+        {
+            var copy = (RectTransform)Instantiate(source.gameObject, layer, false).transform;
+            copy.name = name;
+            copy.anchorMin = copy.anchorMax = new Vector2(0.5f, 0.5f);
+            copy.pivot = source.pivot;
+            copy.sizeDelta = source.rect.size;
+            copy.position = source.position;
+            copy.rotation = source.rotation;
+            var scale = source.lossyScale;
+            var layerScale = layer.lossyScale;
+            copy.localScale = new Vector3(scale.x / layerScale.x, scale.y / layerScale.y, 1f);
+            var group = GroupOf(copy);
+            group.alpha = 1f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            return copy;
         }
 
         /// <summary>After the screen is drawn in its new layout: plays the switch from the old one.</summary>
@@ -153,6 +165,9 @@ namespace StarCartel.Presentation
             Fade(group, 0f, 1f, 0f, Crossfade, restore: 1f);
             if (plan.Kind == PaymentMotionKind.Opening && Ledger != null)
                 Fade(GroupOf(Ledger.Root), 0f, 1f, 0f, Crossfade, restore: 1f);
+            // The hand does not snap either: it fades out where it lay, or back in where it returns.
+            if (plan.OldHand != null) Fade(GroupOf(plan.OldHand), 1f, 0f, 0f, Crossfade);
+            else if (plan.Kind == PaymentMotionKind.Closing) Fade(GroupOf(handArea), 0f, 1f, 0f, Crossfade, restore: -1f);
         }
 
         /// <summary>The Table's cards in the order they fly: the Vault's first, then each column's, left to right.</summary>

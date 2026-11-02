@@ -198,6 +198,14 @@ namespace StarCartel.Tests
             var handY = Bounds(hand).y;
             if (opening) Assert.LessOrEqual(Bounds(hand).yMax, CanvasRect.rect.yMin + 1f, "The hand is already below the edge.");
             else Assert.Greater(Bounds(hand).yMax, CanvasRect.rect.yMin + 100f, "The hand is already back.");
+            // The hand's own place is the layout's, but it does not snap: a copy fades out where it lay, or the hand fades back in.
+            if (opening)
+            {
+                var ghost = GameObject.Find("Hand ghost");
+                Assert.IsNotNull(ghost, "A copy of the hand is left where it lay, fading out.");
+                Assert.Greater(Bounds((RectTransform)ghost.transform).yMax, CanvasRect.rect.yMin + 100f);
+            }
+            else Assert.Less(hand.GetComponent<CanvasGroup>().alpha, 1f, "The hand fades back in.");
 
             yield return Settle();
             AssertSame(inPlace, Resting(), "The crossfade moves nothing");

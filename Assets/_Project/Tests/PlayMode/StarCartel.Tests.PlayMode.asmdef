@@ -6,6 +6,7 @@
         "StarCartel.AI",
         "StarCartel.Interaction",
         "StarCartel.Presentation",
+        "PrimeTween.Runtime",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
         "Unity.InputSystem",
