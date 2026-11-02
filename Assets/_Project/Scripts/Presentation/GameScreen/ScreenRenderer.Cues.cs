@@ -127,19 +127,13 @@ namespace StarCartel.Presentation
             return root;
         }
 
-        /// <summary>A small non-interactive satellite, drawn from the rounded sprite: a body with two wings.</summary>
+        /// <summary>A small non-interactive satellite using the same sprite as the sky.</summary>
         public RectTransform CreateSatellite(Transform parent)
         {
-            var body = Ui.Panel("Spy Satellite", parent, Tokens.Colors.Text, roundedSprite);
+            var body = Ui.Panel("Spy Satellite", parent, Color.white, GetComponentInChildren<PlanetHorizon>().SatelliteSprite);
             body.raycastTarget = false;
-            body.rectTransform.sizeDelta = new Vector2(28f, 20f);
-            foreach (var side in new[] { -1f, 1f })
-            {
-                var wing = Ui.Panel("Wing", body.transform, Tokens.Colors.Accent, roundedSprite);
-                wing.raycastTarget = false;
-                wing.rectTransform.sizeDelta = new Vector2(22f, 12f);
-                wing.rectTransform.anchoredPosition = new Vector2(side * 26f, 0f);
-            }
+            body.preserveAspect = true;
+            body.rectTransform.sizeDelta = new Vector2(72f, 72f);
             return body.rectTransform;
         }
 
