@@ -302,6 +302,8 @@ namespace StarCartel.Presentation
             StopHandSlide();
             _returnFlight.Stop();
             StopRowFlights();
+            StopPaymentMotion();
+            var motion = PlanPaymentMotion(screen);
             Lights.Clear();
             _screen = screen;
             _playControls.Clear();
@@ -310,7 +312,11 @@ namespace StarCartel.Presentation
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) zoom.CloseImmediately();
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
-            else ShowGame(screen);
+            else
+            {
+                ShowGame(screen);
+                PlayPaymentMotion(screen, motion);
+            }
             ReturnPlayPicture();
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);

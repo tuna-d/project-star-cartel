@@ -99,6 +99,9 @@ namespace StarCartel.Presentation
         /// </summary>
         private const float SunkHandBottom = HandHeight + 64f;
 
+        /// <summary>How far the hand travels between its place and where it lies while the viewer pays (its bottom is 6 px above the screen's foot at home).</summary>
+        public const float HandTravel = SunkHandBottom + 6f;
+
         /// <summary>The Table in landscape while the viewer pays: right of the piles, left of the Vault icon, from under the Ledger to near the screen's foot.</summary>
         private const float LandscapePaymentTableLeft = 330f;
         private const float LandscapePaymentTableRight = 270f;
