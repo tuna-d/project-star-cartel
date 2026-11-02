@@ -281,6 +281,47 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-carrier-launch-portrait.png", () => Launching(0.9f));
         }
 
+        /// <summary>Staged burst frames for a PR frame strip: flash, ship fade, expanding ring, fading sparks, then empty sky.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheInPlaceShipBurstFrames()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var fight = new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Fighter, new[] { ShipKind.Raider }, ShipGroup.Pirate,
+                1, true, 330f, false, 560f, 3f, new[] { 3f, -3f });
+            var hit = fight.Bursts[0].Time;
+            var times = new[] { 0.02f, 0.12f, 0.31f, 0.55f, 0.81f };
+            // Isolate the real sky renderer so panels cannot hide the flash or sparks in the frame strip.
+            var canvas = layout.transform;
+            traffic.transform.SetParent(canvas, false);
+            foreach (Transform child in canvas)
+                if (child != traffic.transform) child.gameObject.SetActive(false);
+            Ui.Stretch((RectTransform)traffic.transform);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return Prepare(layout, portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop,
+                    portrait ? 360f : 800f, portrait ? 1080 : 1920, portrait ? 2340 : 1080);
+                for (var frame = 0; frame < times.Length; frame++)
+                {
+                    renderer.ReduceMotion = false;
+                    traffic.Clear();
+                    traffic.Show(fight, hit + times[frame]);
+                    traffic.enabled = false;
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, portrait ? 1080 : 1920, portrait ? 2340 : 1080,
+                        $"screenshot-ship-burst-{(portrait ? "portrait" : "landscape")}-{frame + 1}.png");
+                }
+            }
+        }
+
         /// <summary>All ten ship kinds enlarged to 300 px, using their actual engine rendering, in both flight directions.</summary>
         [UnityTest]
         public IEnumerator SavesEveryShipEngine_InBothDirections()
