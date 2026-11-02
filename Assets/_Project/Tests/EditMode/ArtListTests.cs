@@ -65,6 +65,23 @@ namespace StarCartel.Tests
             StringAssert.Contains($"| `{file}`", File.ReadAllText(ArtList), $"{file} has a row in the art list.");
         }
 
+        [TestCase("menu.bg", 2880, 1620)]
+        [TestCase("menu.station", 512, 256)]
+        [TestCase("menu.gasgiant", 1280, 800)]
+        [TestCase("menu.moon", 512, 512)]
+        [TestCase("menu.horizon", 4096, 1024)]
+        [TestCase("menu.fg", 2880, 1620)]
+        public void ArenaLayer_IsOneReplaceableFullSizeSprite_RecordedAsAPlaceholder(string name, int width, int height)
+        {
+            var path = MenuArt.Folder + "/" + name + ".png";
+            var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToArray();
+            Assert.AreEqual(1, sprites.Length);
+            Assert.AreEqual(new Rect(0, 0, width, height), sprites[0].rect);
+            var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
+            Assert.IsTrue(manifest.ShouldRegenerate(path, File.ReadAllBytes(path)), "The pending painted layer is a recorded placeholder.");
+            Assert.IsFalse(File.Exists(MenuArt.Folder + "/menu.mid.png"));
+        }
+
         [Test]
         public void RetiredMainMenuMidLayer_IsNoLongerPrompted()
         {
