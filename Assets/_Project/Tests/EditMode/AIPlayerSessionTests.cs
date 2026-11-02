@@ -181,7 +181,10 @@ namespace StarCartel.Tests
             Assert.IsNull(view.PendingDecision, "The AI Player should have answered the Bounty and paid it.");
             Assert.AreEqual(P0, view.ActivePlayer);
             Assert.Greater(view.Vaults[P0].Count, vault, "P0 should have been paid.");
-            Assert.IsTrue(session.Screen.CanEndTurn || session.Screen.EndTurnBlocked, "The turn goes on.");
+            // P0 holds nine cards on their second turn and played the Bounty: eight are over the Hand limit with plays left.
+            Assert.IsFalse(session.Screen.CanEndTurn, "The Hand limit leaves End Turn out.");
+            Assert.IsTrue(session.Screen.EndTurnBlocked, "The turn goes on, with the End Turn button warning.");
+            Assert.AreEqual(1, session.Screen.CardsToPlayFirst);
         }
 
         [TestCase(Difficulty.Easy, true)]

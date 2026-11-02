@@ -171,12 +171,12 @@ namespace StarCartel.Presentation
             BottomStretch(hand, LandscapeHandLeft, -SunkHandBottom, LandscapeHandRight, HandHeight);
         }
 
-        /// <summary>The air between the Vault icon's foot and the shelf under it, and the least air between a shelf and the screen edge.</summary>
+        /// <summary>The air between the Vault icon's foot and the drawer under it, and the least air between a drawer and the screen edge.</summary>
         private const float ShelfIconGap = 12f;
         private const float ShelfEdgeMargin = 16f;
 
         /// <summary>
-        /// Where a Vault Shelf of <paramref name="size"/> lies for a Vault icon at <paramref name="icon"/>, inside
+        /// Where a Vault drawer of <paramref name="size"/> lies for a Vault icon at <paramref name="icon"/>, inside
         /// <paramref name="bounds"/> (all in one coordinate system, y up), its top never above <paramref name="ceiling"/>. Under the icon, centred
         /// on it and kept inside the bounds. Too near the bottom edge it slides up to stay on screen; if it would then cover the icon it moves to the
         /// side of the icon instead, and only when neither side has room does it get shorter. It never covers the icon.

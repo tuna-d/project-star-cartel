@@ -133,5 +133,39 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P0, forced: true));
             GameAssert.RejectedWithoutChange(game, new EndTurn(P0, forced: true));
         }
+
+        [Test]
+        public void CardsToPlayBeforeEndingTurn_IsTheExcess_WhileEndTurnIsBlocked()
+        {
+            var game = GameWhereP0HoldsNine();
+            Assert.AreEqual(2, game.CardsToPlayBeforeEndingTurn(P0));
+
+            PlayOneToVault(game, P0);
+
+            Assert.AreEqual(1, game.CardsToPlayBeforeEndingTurn(P0));
+        }
+
+        [Test]
+        public void CardsToPlayBeforeEndingTurn_IsZero_OnceTheHandIsDownToSeven()
+        {
+            var game = GameWhereP0HoldsNine();
+            PlayOneToVault(game, P0);
+            PlayOneToVault(game, P0);
+
+            Assert.AreEqual(0, game.CardsToPlayBeforeEndingTurn(P0));
+            Assert.AreEqual(0, GameWhereP0Holds().CardsToPlayBeforeEndingTurn(P0), "Seven cards are no excess.");
+        }
+
+        [Test]
+        public void CardsToPlayBeforeEndingTurn_IsZero_ForAPlayerWhoseTurnItIsNot_AndDuringADecision()
+        {
+            var game = GameWhereP0HoldsNine();
+            Assert.AreEqual(0, game.CardsToPlayBeforeEndingTurn(P1));
+
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
+
+            Assert.IsInstanceOf<DiscardDecision>(game.PendingDecision);
+            Assert.AreEqual(0, game.CardsToPlayBeforeEndingTurn(P0), "The Discard Decision has taken over.");
+        }
     }
 }

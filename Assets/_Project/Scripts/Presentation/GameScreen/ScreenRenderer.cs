@@ -849,7 +849,7 @@ namespace StarCartel.Presentation
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
-            // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault Shelf opens
+            // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault drawer opens
             // and the Vault door stays shut, so the same cards never show in two places.
             var paying = screen.ViewerPays;
             var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion);

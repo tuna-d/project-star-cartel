@@ -141,12 +141,6 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
-        /// <summary>
-        /// Whether the viewer's Vault cards lie out on the Vault Shelf: while they pay and have Vault cards to pay with. It
-        /// folds back into the Vault crystal when the payment ends.
-        /// </summary>
-        public bool VaultShelfOpen => ViewerPays && Vault != null && Vault.Count > 0;
-
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -234,6 +228,13 @@ namespace StarCartel.Interaction
         /// viewer presses End Turn while <see cref="EndTurnBlocked"/>; null until then, and again after their next play.
         /// </summary>
         public string Notice { get; }
+
+        /// <summary>
+        /// How many times the viewer has pressed End Turn while it was <see cref="EndTurnBlocked"/>, counting up for as
+        /// long as the session lives. A change since the last screen means a fresh refusal, even with the same
+        /// <see cref="Notice"/>, so the End Turn key can answer it.
+        /// </summary>
+        public int EndTurnRefusals { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
@@ -421,12 +422,14 @@ namespace StarCartel.Interaction
             int? playsLeft = null,
             bool endTurnBlocked = false,
             int cardsToPlayFirst = 0,
-            string notice = null)
+            string notice = null,
+            int endTurnRefusals = 0)
         {
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
             CardsToPlayFirst = cardsToPlayFirst;
             Notice = notice;
+            EndTurnRefusals = endTurnRefusals;
             UsableSpecialCards = usableSpecialCards ?? new int[0];
             ChoiceSide = choiceSide;
             WinningHint = winningHint ?? WinningHint.None;

@@ -450,6 +450,78 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLedgerTitle_SaysEach_WithSeveralPayers_AndNotWithOne()
+        {
+            yield return OpenScenario(Scenarios.ActionsToPlay);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9101, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var first = new PlayerId((viewer.Index + 1) % 3);
+            var second = new PlayerId((viewer.Index + 2) % 3);
+
+            foreach (var payers in new[] { new[] { first, second }, new[] { first } })
+            {
+                var events = new List<GameEvent> { new ActionPlayed(viewer, gala) };
+                events.AddRange(payers.Select(p => (GameEvent)new PaymentRequired(p, viewer, CoreInfo.GalacticGalaAmount)));
+                events.AddRange(payers.Select(p => (GameEvent)new PaymentMade(p, viewer, new Card[0])));
+                var view = renderer.LedgerFor(PaymentBreakdown.Of(events).Single());
+                yield return null;
+
+                var title = Text(view.Root, "Title").text;
+                StringAssert.Contains("GALACTIC GALA", title);
+                if (payers.Length > 1) StringAssert.EndsWith(" each", title, "Every payer owes the amount.");
+                else StringAssert.DoesNotContain("each", title, "One payer: there is no one to share it with.");
+                renderer.CloseLedger();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheViewersLedger_GlidesBackUpOffTheScreen_WhileAnotherPayersFadesWhereItLies([Values(false, true)] bool viewersOwn)
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return OpenScenario(Scenarios.ActionsToPlay);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var other = new PlayerId((viewer.Index + 1) % 3);
+            var payer = viewersOwn ? viewer : other;
+            var receiver = viewersOwn ? other : viewer;
+            var gala = new Card(9101, DeckFactory.CreateDeck().First(d => d.ActionType == ActionType.GalacticGala));
+            var scene = PaymentBreakdown.Of(new GameEvent[]
+            {
+                new ActionPlayed(receiver, gala),
+                new PaymentRequired(payer, receiver, CoreInfo.GalacticGalaAmount),
+                new PaymentMade(payer, receiver, new Card[0]),
+            }).Single();
+            var view = renderer.LedgerFor(scene);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var canvas = (RectTransform)view.Root.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var group = view.Root.GetComponent<CanvasGroup>();
+            var rest = view.Root.anchoredPosition;
+
+            var close = view.Close(animate: true, glideUp: view.Ledger.RowOf(viewer) != null);
+            yield return new WaitForSecondsRealtime(0.15f);
+
+            if (viewersOwn)
+            {
+                Assert.Greater(view.Root.anchoredPosition.y, rest.y, "The ledger is on its way up.");
+                Assert.AreEqual(1f, group.alpha, 0.001f, "It does not fade while it glides.");
+            }
+            else
+            {
+                Assert.AreEqual(rest.y, view.Root.anchoredPosition.y, 0.01f, "Another payer's ledger stays where it lies.");
+                Assert.Less(group.alpha, 1f, "It fades instead.");
+            }
+            yield return new WaitForSecondsRealtime(0.6f);
+            if (viewersOwn)
+                Assert.GreaterOrEqual(GameAreas.LocalRect(canvas, view.Root).yMin, canvas.rect.yMax - 1f, "It ended off the top of the screen.");
+            else Assert.AreEqual(0f, group.alpha, 0.001f);
+            renderer.CloseLedger();
+        }
+
+        [UnityTest]
         public IEnumerator TheLedger_IsAGlassSlate_WithoutBrackets_APayableToHeader_AndAStampOnlyOnALineWithNothingToPay()
         {
             yield return OpenScenario(Scenarios.ActionsToPlay);

@@ -16,6 +16,7 @@ namespace StarCartel.Presentation
         private ScreenModel _screen;
         private bool _reduceMotion, _hover, _ready, _quiet = true;
         private float _refusedUntil;
+        private int _refusals;
 
         public static void Build(Button button, TMP_FontAsset font)
         {
@@ -48,9 +49,11 @@ namespace StarCartel.Presentation
             _reduceMotion = reduceMotion;
             _quiet = !(screen.CanEndTurn || screen.EndTurnBlocked);
             _ready = !_quiet && screen.PlaysLeft == 0;
-            // The session assigns a fresh notice on each refused press, but retains it across timer refreshes.
-            if (!_quiet && screen.EndTurnBlocked && screen.Notice != null && !ReferenceEquals(screen.Notice, _screen?.Notice))
-                _refusedUntil = Time.unscaledTime + 0.45f;
+            // Each refused press raises the screen's refusal count; timer refreshes and other redraws leave it alone.
+            // A key shown for the first time only adopts the count, so a rebuilt screen does not replay an old refusal.
+            var refused = _screen != null && screen.EndTurnRefusals > _refusals;
+            _refusals = screen.EndTurnRefusals;
+            if (!_quiet && screen.EndTurnBlocked && refused) _refusedUntil = Time.unscaledTime + 0.45f;
             if (_quiet || !screen.EndTurnBlocked) _refusedUntil = 0f;
             _screen = screen;
             Paint();

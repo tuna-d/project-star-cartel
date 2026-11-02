@@ -35,7 +35,7 @@ namespace StarCartel.Presentation
         private const float EmblemSize = 64f;
         private const float EmblemTop = 70f;
         private const float WordmarkTop = 136f;
-        private const float WordmarkHeight = 96f;
+        private const float WordmarkHeight = 112f;
         private const float WordmarkFontSize = 80f * Tokens.Type.InterfaceScale;
         private const string CreditsPage = "Credits page";
         private const string SettingsPage = "Settings page";
@@ -270,7 +270,8 @@ namespace StarCartel.Presentation
             const float panelTop = 290f;
             const float panelHeight = 760f;
             var playersWidth = Mathf.Min(720f, width - 2f * Gap);
-            const float developerWidth = 820f;
+            // Wide enough for the longest toggle label beside the seed field, but never so wide that it crowds the players off the screen.
+            var developerWidth = Mathf.Clamp(width - playersWidth - 5f * Gap, 820f, 960f);
             var portrait = LayoutRule.ForShape(width, root.rect.height) == ScreenLayout.Portrait;
             if (DeveloperTools.Available && portrait)
             {
@@ -621,18 +622,33 @@ namespace StarCartel.Presentation
             Ui.Stretch((RectTransform)_seedField.transform);
 
             var autoToggle = Toggle(panel, "Auto-play (A in game)", _autoPlay, on => _autoPlay = on);
-            Ui.Place(autoToggle, 536f, 72f, width - 536f - 32f, ButtonHeight);
-
             var handsToggle = Toggle(panel, "Open hands (no Handoff Screen)", _openHands, on => _openHands = on);
-            Ui.Place(handsToggle, 32f, 72f + ButtonHeight + Gap, 480f, ButtonHeight);
-
             var reasoningToggle = Toggle(panel, "AI reasoning (Console)", _logAIReasoning, on => _logAIReasoning = on);
-            Ui.Place(reasoningToggle, 536f, 72f + ButtonHeight + Gap, width - 536f - 32f, ButtonHeight);
-
             var aiOnlyToggle = Toggle(panel, "AI Players only (Spectator View, every hand open)", _aiPlayersOnly, on => _aiPlayersOnly = on);
-            Ui.Place(aiOnlyToggle, 32f, 72f + 2f * (ButtonHeight + Gap), width - 64f, ButtonHeight);
 
-            const float scenariosTop = 284f;
+            // Auto-play and AI reasoning share a row with the seed and the open hands while their whole labels fit the column
+            // right of them (a narrow panel, as in portrait, has no such room); otherwise each takes a row of its own.
+            const float rightColumn = 536f;
+            var rightRoom = width - rightColumn - 32f;
+            var needed = Mathf.Max(LabelRoomNeeded(autoToggle), LabelRoomNeeded(reasoningToggle));
+            var rowStep = ButtonHeight + Gap;
+            var scenariosTop = 284f;
+            if (rightRoom >= needed)
+            {
+                Ui.Place(autoToggle, rightColumn, 72f, rightRoom, ButtonHeight);
+                Ui.Place(handsToggle, 32f, 72f + rowStep, 480f, ButtonHeight);
+                Ui.Place(reasoningToggle, rightColumn, 72f + rowStep, rightRoom, ButtonHeight);
+                Ui.Place(aiOnlyToggle, 32f, 72f + 2f * rowStep, width - 64f, ButtonHeight);
+            }
+            else
+            {
+                Ui.Place(autoToggle, 32f, 72f + rowStep, width - 64f, ButtonHeight);
+                Ui.Place(handsToggle, 32f, 72f + 2f * rowStep, width - 64f, ButtonHeight);
+                Ui.Place(reasoningToggle, 32f, 72f + 3f * rowStep, width - 64f, ButtonHeight);
+                Ui.Place(aiOnlyToggle, 32f, 72f + 4f * rowStep, width - 64f, ButtonHeight);
+                scenariosTop += 2f * rowStep;
+                panel.sizeDelta += new Vector2(0f, 2f * rowStep);
+            }
             Label(panel, "SCENARIOS", 32f, scenariosTop);
             var scenarios = Scenarios.All;
             const int columns = 2;
@@ -652,6 +668,13 @@ namespace StarCartel.Presentation
             _scenarioText.textWrappingMode = TextWrappingModes.Normal;
             _scenarioText.overflowMode = TextOverflowModes.Truncate;
             Ui.Place(_scenarioText.rectTransform, 32f, descriptionTop, width - 64f, panel.rect.height - descriptionTop - 24f);
+        }
+
+        /// <summary>The width a toggle needs to show its whole label: the box, the space after it and the text.</summary>
+        private static float LabelRoomNeeded(RectTransform toggle)
+        {
+            var label = toggle.Find("Label").GetComponent<TMP_Text>();
+            return Tokens.Size.CheckBox + Tokens.Space.L + Mathf.Ceil(label.GetPreferredValues(label.text).x) + 4f;
         }
 
         /// <summary>Highlights the chosen player count and shows a name field per seat in play.</summary>

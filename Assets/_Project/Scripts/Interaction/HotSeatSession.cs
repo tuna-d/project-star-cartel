@@ -116,6 +116,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The Hand limit hint the viewer last earned by pressing End Turn while it was blocked; null after their next move.</summary>
         private string _notice;
+        private int _endTurnRefusals;
 
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
         private LegalMoves _moves;
@@ -605,6 +606,7 @@ namespace StarCartel.Interaction
             if (Screen.CanEndTurn) Submit(new EndTurn(Screen.Viewer));
             else if (Screen.EndTurnBlocked)
             {
+                _endTurnRefusals++;
                 _notice = $"Play {Screen.CardsToPlayFirst} more {(Screen.CardsToPlayFirst == 1 ? "card" : "cards")} first: {Screen.HandCount} of {Screen.HandLimit} in hand";
                 Refresh();
             }
@@ -1174,7 +1176,8 @@ namespace StarCartel.Interaction
             var canEndTurn = _moves != null && _moves.Commands.OfType<EndTurn>().Any();
             // The Hand limit (ADR 0007) leaves End Turn out of the legal moves: the button stays pressable, to warn.
             var playsLeft = _moves != null && view.ActivePlayer == viewer && _game.PendingDecision == null ? view.PlaysLeft : (int?)null;
-            var endTurnBlocked = playsLeft > 0 && !canEndTurn && view.Hand.Count > CoreInfo.MaxHandSizeAtTurnEnd;
+            var cardsToPlayFirst = _moves != null ? _game.CardsToPlayBeforeEndingTurn(viewer) : 0;
+            var endTurnBlocked = cardsToPlayFirst > 0;
             var shieldsWindow = ShieldsWindowOpen;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
@@ -1240,8 +1243,9 @@ namespace StarCartel.Interaction
                 usableSpecialCards: UsableSpecialCards(view, canRaiseShields),
                 playsLeft: playsLeft,
                 endTurnBlocked: endTurnBlocked,
-                cardsToPlayFirst: endTurnBlocked ? Math.Min(view.Hand.Count - CoreInfo.MaxHandSizeAtTurnEnd, playsLeft.Value) : 0,
-                notice: endTurnBlocked ? _notice : null);
+                cardsToPlayFirst: cardsToPlayFirst,
+                notice: endTurnBlocked ? _notice : null,
+                endTurnRefusals: _endTurnRefusals);
 
             EndTurnIfNothingElseLeft();
         }

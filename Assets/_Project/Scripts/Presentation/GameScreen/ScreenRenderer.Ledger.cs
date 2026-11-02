@@ -516,6 +516,9 @@ namespace StarCartel.Presentation
     public sealed class LedgerView
     {
         private const float OpenDuration = 0.25f;
+
+        /// <summary>The ledger of the viewer's own payment glides back up: how long it takes, and how far past the screen's top edge it goes.</summary>
+        private const float GlideDuration = 0.4f, GlideMargin = 40f;
         private const float OpenScale = 0.92f;
 
         private readonly ScreenRenderer _renderer;
@@ -601,15 +604,22 @@ namespace StarCartel.Presentation
                 .Group(Tween.Scale(Root, _fullScale * OpenScale, _fullScale, OpenDuration, Ease.OutCubic));
         }
 
-        /// <summary>The ledger disappearing: it fades out, or goes at once with Reduce Motion.</summary>
-        public Sequence Close(bool animate)
+        /// <summary>
+        /// The ledger disappearing: it fades out, or goes at once with Reduce Motion. With <paramref name="glideUp"/> (the
+        /// viewer's own payment, whose ledger glided down to open) it glides back up off the top of the screen instead, the
+        /// opening played backwards.
+        /// </summary>
+        public Sequence Close(bool animate, bool glideUp = false)
         {
             if (!animate)
             {
                 _group.alpha = 0f;
                 return default;
             }
-            return Sequence.Create(Tween.Alpha(_group, _group.alpha, 0f, OpenDuration, Ease.InCubic));
+            if (!glideUp) return Sequence.Create(Tween.Alpha(_group, _group.alpha, 0f, OpenDuration, Ease.InCubic));
+            var from = Root.anchoredPosition;
+            var above = -from.y + Root.rect.height * Mathf.Abs(Root.localScale.y) + GlideMargin;
+            return Sequence.Create(Tween.UIAnchoredPosition(Root, from, from + new Vector2(0f, above), GlideDuration, Ease.InCubic));
         }
 
         /// <summary>Fills row <paramref name="row"/> at once with what its payer gave, and writes its notes.</summary>

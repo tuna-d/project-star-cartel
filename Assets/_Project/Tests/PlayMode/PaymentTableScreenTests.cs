@@ -17,7 +17,7 @@ namespace StarCartel.Tests
     /// <summary>
     /// While the viewer pays, their Table lies in one row under the Payment Ledger (Vault first, then each Planet Group,
     /// the Unassigned Rogue Planets last), every card they can pay with carries a value badge, the hand sinks away and the
-    /// Vault Shelf stays shut. When the payment ends everything returns; another player's payment leaves the Holo Floor be.
+    /// Vault door stays shut. When the payment ends everything returns; another player's payment leaves the Holo Floor be.
     /// </summary>
     public class PaymentTableScreenTests : PlayModeInputFixture
     {
@@ -133,6 +133,11 @@ namespace StarCartel.Tests
             var rogue = CardOf(draco, "rogue.planet");
             Assert.IsNull(BadgeText(draco, rogue, "Value badge text"), "A Rogue Planet carries no badge.");
             Assert.AreEqual("CAN'T PAY", BadgeText(draco, rogue, "Cant pay text"));
+            var pill = Bounds((RectTransform)draco.Find($"Cant pay {Id(rogue)}"));
+            var own = Bounds((RectTransform)rogue.transform);
+            Assert.GreaterOrEqual(pill.xMin, own.xMin - 0.5f, "The pill lies within its own card, not over the column beside it.");
+            Assert.LessOrEqual(pill.xMax, own.xMax + 0.5f);
+            Assert.LessOrEqual(pill.yMax, own.yMax + 0.5f, "It does not reach up into the card above, picked and lifted or not.");
             Assert.Less(rogue.GetComponentInChildren<CanvasGroup>().alpha, 1f, "A Rogue Planet is greyed.");
         }
 

@@ -489,6 +489,17 @@ namespace StarCartel.GameCore
         private bool IsEndTurnBlockedByHandLimit(PlayerId player) =>
             _playsThisTurn < CoreInfo.MaxPlaysPerTurn && _hands[player.Index].Count > CoreInfo.MaxHandSizeAtTurnEnd;
 
+        /// <summary>
+        /// While <paramref name="player"/> may not end their turn because of the Hand limit (ADR 0007), how many more cards
+        /// they have to play first: the cards over the limit, or the plays they have left when those are fewer. 0 when
+        /// they may end the turn, when it is not their turn, while a decision is pending and once the game is over.
+        /// </summary>
+        public int CardsToPlayBeforeEndingTurn(PlayerId player)
+        {
+            if (Outcome != null || PendingDecision != null || player != ActivePlayer || !IsEndTurnBlockedByHandLimit(player)) return 0;
+            return Math.Min(_hands[player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd, CoreInfo.MaxPlaysPerTurn - _playsThisTurn);
+        }
+
         private GameResult ExecuteEndTurn(EndTurn command)
         {
             var rejection = CheckIsActingOnOwnTurn(command.Player);
