@@ -765,7 +765,7 @@ namespace StarCartel.Tests
         private static HoloButton PayButton() => Button("PAY");
 
         private static HoloButton Button(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         private IEnumerator ClickButton(string label)
         {

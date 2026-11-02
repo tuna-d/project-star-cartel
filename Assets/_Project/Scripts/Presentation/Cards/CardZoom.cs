@@ -114,7 +114,8 @@ namespace StarCartel.Presentation
             _sourceGroup.alpha = 0f;
             rect.localPosition = _originPosition;
             rect.localScale = _originScale;
-            var reduced = GetComponentInParent<ScreenRenderer>()?.ReduceMotion ?? GameLaunch.Settings.ReduceMotion;
+            var renderer = GetComponentInParent<ScreenRenderer>();
+            var reduced = renderer != null ? renderer.ReduceMotion : GameLaunch.Settings.ReduceMotion;
             rect.localRotation = reduced ? _originRotation : _originRotation * Quaternion.Euler(0f, 0f, LiftTilt);
             if (_shine == null)
             {

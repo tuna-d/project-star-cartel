@@ -74,8 +74,8 @@ namespace StarCartel.Tests
                 renderer.Render(session.Screen, false);
                 yield return new WaitForSecondsRealtime(Tokens.Motion.FadeDuration * 3f);
                 var buttons = renderer.GetComponentsInChildren<Button>();
-                var pay = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
-                var shields = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS");
+                var pay = (HoloButton)buttons.Single(b => b.LabelText() == "PAY");
+                var shields = (HoloButton)buttons.Single(b => b.LabelText() == "RAISE SHIELDS");
                 // The design system gives a button that cannot be pressed its own, faded look: gold and teal when it can.
                 Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Fill));
                 Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Label));

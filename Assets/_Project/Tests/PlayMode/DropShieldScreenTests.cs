@@ -52,7 +52,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.AreEqual(P1, renderer.Viewer);
             Assert.IsTrue(Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.isActiveAndEnabled
-                && b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS" && b.interactable), "The existing button stays available.");
+                && b.LabelText() == "RAISE SHIELDS" && b.interactable), "The existing button stays available.");
             var card = (RectTransform)renderer.HandOf(P1).GetComponentsInChildren<CardDrag>()
                 .First(d => d.name.StartsWith("action.raise-shields#")).transform;
             var cardName = card.name;

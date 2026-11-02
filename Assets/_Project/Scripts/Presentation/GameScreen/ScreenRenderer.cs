@@ -149,6 +149,9 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
         private VaultBubble _vaultBubble;
+
+        /// <summary>Whether the screen is laid out for portrait; landscape when there is no <see cref="DeviceLayout"/>.</summary>
+        private bool IsPortrait => TryGetComponent<DeviceLayout>(out var device) && device.Layout == ScreenLayout.Portrait;
         [SerializeField] private RectTransform handArea;
 
         [Header("Middle")]

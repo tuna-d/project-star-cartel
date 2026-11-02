@@ -119,7 +119,11 @@ namespace StarCartel.Tests
         private static Vector2 Centre(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
 
         /// <summary>A text of a column's label (or of any other drawing), never one of the cards' own texts.</summary>
-        private static TMP_Text TextNamed(Transform root, string name) => (root.Find("Label") ?? root).GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+        private static TMP_Text TextNamed(Transform root, string name)
+        {
+            var label = root.Find("Label");
+            return (label != null ? label : root).GetComponentsInChildren<TMP_Text>().Single(t => t.name == name);
+        }
 
         /// <summary>A point on a column's label, which opens its popover: its cards may have clicks of their own.</summary>
         private static Vector2 LabelPoint(RectTransform column) => RectTransformUtility.WorldToScreenPoint(null, column.TransformPoint(new Vector2(column.rect.center.x, column.rect.yMax - 8f)));

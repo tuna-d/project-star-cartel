@@ -279,7 +279,7 @@ namespace StarCartel.Tests
 
         private static void Click(string label) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label).onClick.Invoke();
+                .First(b => b.isActiveAndEnabled && b.LabelText() == label).onClick.Invoke();
 
         private static void AssertEveryButtonIsHolo(string screen)
         {

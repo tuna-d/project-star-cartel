@@ -85,9 +85,12 @@ namespace StarCartel.Tests
             column.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith(definitionId));
 
         /// <summary>The text of the badge (<paramref name="textName"/>) lying in <paramref name="column"/> over <paramref name="card"/>, or null when it has none.</summary>
-        private static string BadgeText(RectTransform column, CardView card, string textName) =>
-            column.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == textName
-                && (t.transform.parent.name == $"Badge {Id(card)}" || t.transform.parent.name == $"Cant pay {Id(card)}"))?.text;
+        private static string BadgeText(RectTransform column, CardView card, string textName)
+        {
+            var text = column.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == textName
+                && (t.transform.parent.name == $"Badge {Id(card)}" || t.transform.parent.name == $"Cant pay {Id(card)}"));
+            return text != null ? text.text : null;
+        }
 
         private static string Id(CardView card) => card.name.Substring(card.name.IndexOf('#') + 1);
 

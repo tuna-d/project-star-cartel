@@ -126,7 +126,7 @@ namespace StarCartel.Tests
 
         private static Button ButtonLabelled(string label) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         private static Button ButtonNamed(string name) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None).First(b => b.isActiveAndEnabled && b.name == name);

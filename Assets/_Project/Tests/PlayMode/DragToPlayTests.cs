@@ -646,7 +646,7 @@ namespace StarCartel.Tests
             CollectionAssert.Contains(discarded, moneyName);
             CollectionAssert.Contains(discarded, planetName);
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD"));
+                .Any(b => b.isActiveAndEnabled && b.LabelText() == "DISCARD"));
         }
 
         private IEnumerator DragCard(RectTransform card, Vector2 to)
@@ -665,7 +665,7 @@ namespace StarCartel.Tests
         private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
 
         private static HoloButton DiscardButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD");
+            .Single(b => b.isActiveAndEnabled && b.LabelText() == "DISCARD");
 
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
@@ -724,7 +724,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("Choose a player"));
             Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c.name == cardName), "Bounty waits in the hand until confirmed.");
             var target = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PLAYER 2");
+                .First(b => b.isActiveAndEnabled && b.LabelText() == "PLAYER 2");
             yield return Press(ScreenCentre((RectTransform)target.transform));
             Release();
             yield return null;
@@ -833,8 +833,11 @@ namespace StarCartel.Tests
         private static List<Image> AllLights() => Resources.FindObjectsOfTypeAll<Image>()
             .Where(i => i.gameObject.scene.IsValid() && (i.name == "DropHighlight" || i.name == "DropLabel")).ToList();
 
-        private static GameObject Label() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-            .FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy)?.gameObject;
+        private static GameObject Label()
+        {
+            var label = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy);
+            return label != null ? label.gameObject : null;
+        }
 
         /// <summary>A point of the Holo Floor that lies on no column: near its bottom right corner.</summary>
         private static Vector2 EmptyFloorPoint()

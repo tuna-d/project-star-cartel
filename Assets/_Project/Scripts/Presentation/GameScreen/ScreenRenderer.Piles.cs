@@ -155,7 +155,7 @@ namespace StarCartel.Presentation
         /// <summary>The title and "N cards" below <paramref name="area"/>; returns the count label.</summary>
         private TMP_Text PileCaptions(RectTransform area, string title, int cards)
         {
-            if (GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait) return PortraitPileCaption(area, title, cards);
+            if (IsPortrait) return PortraitPileCaption(area, title, cards);
             var heading = _style.SectionLabel("Title", area, title);
             heading.alignment = TextAlignmentOptions.Center;
             BelowArea(heading.rectTransform, PileCaptionGap, PileTitleHeight);

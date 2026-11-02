@@ -98,7 +98,7 @@ namespace StarCartel.Tests
             .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
 
         private static Button[] HowItWorksButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .Where(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "HOW IT WORKS").ToArray();
+            .Where(b => b.isActiveAndEnabled && b.LabelText() == "HOW IT WORKS").ToArray();
 
         private static bool ShowsBountyPlay() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
@@ -279,7 +279,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(ShowsBountyPlay());
             var charge = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Single(button => button.isActiveAndEnabled
-                    && button.GetComponentInChildren<TMP_Text>()?.text.StartsWith("Charge a player ") == true);
+                    && button.LabelText()?.StartsWith("Charge a player ") == true);
             yield return Click((RectTransform)charge.transform);
             Assert.IsTrue(Shows("Choose a player"));
 
@@ -691,7 +691,7 @@ namespace StarCartel.Tests
         private IEnumerator Click(string label)
         {
             var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .First(b => b.isActiveAndEnabled && b.LabelText() == label);
             yield return Click((RectTransform)button.transform);
         }
 

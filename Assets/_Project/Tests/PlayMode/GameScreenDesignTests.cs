@@ -85,7 +85,7 @@ namespace StarCartel.Tests
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
 
-            var pay = (HoloButton)renderer.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
+            var pay = (HoloButton)renderer.GetComponentsInChildren<Button>().Single(b => b.LabelText() == "PAY");
             Assert.AreEqual(ButtonKind.Tinted, pay.Kind);
             Assert.AreEqual(CardPalette.Crystal, pay.LookFor(ButtonState.Normal).Fill);
             Assert.AreEqual(Tokens.Colors.Background, pay.LookFor(ButtonState.Normal).Label);

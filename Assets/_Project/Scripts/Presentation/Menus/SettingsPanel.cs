@@ -122,7 +122,7 @@ namespace StarCartel.Presentation
                 var whole = Mathf.RoundToInt(value);
                 set(whole);
                 shown.text = whole + "%";
-                AudioService.Instance?.ApplyVolumes();
+                if (AudioService.Instance != null) AudioService.Instance.ApplyVolumes();
             });
             slider.wholeNumbers = true;
             slider.gameObject.AddComponent<SaveOnRelease>();

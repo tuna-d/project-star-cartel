@@ -101,7 +101,11 @@ namespace StarCartel.Presentation
             && _screen.Opponents.Any(t => t.Player == player && HoldsTargets(_screen, t));
 
         /// <summary>The letter avatar inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
-        public RectTransform AvatarOf(PlayerId player) => CommPodOf(player)?.Find(AvatarName) as RectTransform;
+        public RectTransform AvatarOf(PlayerId player)
+        {
+            var pod = CommPodOf(player);
+            return pod != null ? pod.Find(AvatarName) as RectTransform : null;
+        }
 
         private const string AvatarName = "Avatar";
         private const string FoldGlowName = "Fold glow";
