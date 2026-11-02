@@ -189,12 +189,11 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheVaultShelfDoesNotOpenForAPayment_ButTheVaultStillOpensOutsideOne()
+        public IEnumerator TheVaultDoesNotOpenForAPayment_ButStillOpensOutsideOne()
         {
             yield return Open(false);
             var session = Paying();
             yield return Draw(session);
-            Assert.IsNull(_renderer.VaultShelf, "No Vault Shelf opens while the viewer pays.");
             _renderer.SetVaultOpen(true);
             Assert.IsFalse(_renderer.IsVaultOpen, "The Vault does not open over the Table while paying.");
             Assert.IsFalse(_renderer.VaultOf(session.Screen.Viewer).GetComponentsInChildren<CardView>(true).Any(),
