@@ -138,8 +138,8 @@ namespace StarCartel.Tests
             {
                 Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
                     "The Comm Pod shows each held Planet as a card.");
-                Assert.AreEqual(4 - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
-                    "The Comm Pod outlines each missing Planet.");
+                Assert.AreEqual(0, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                    "A Comm Pod miniature draws no missing-Planet ghosts.");
             }
             var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
                 : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
