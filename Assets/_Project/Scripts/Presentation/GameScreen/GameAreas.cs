@@ -26,11 +26,11 @@ namespace StarCartel.Presentation
         private const float PortraitCommPodsHeight = 226f;
 
         /// <summary>The row above the hand: where the cards of the deck and the discard pile start from the bottom, and their size.</summary>
-        private const float PortraitPileBottom = 480f;
-        private const float PortraitPileWidth = 116f;
-        private const float PortraitPileHeight = 162f;
+        private const float PortraitPileBottom = 432f;
+        private const float PortraitPileWidth = 92f;
+        private const float PortraitPileHeight = 130f;
         private const float PortraitPileMargin = 24f;
-        private const float PortraitPileGap = 14f;
+        private const float PortraitPileGap = 34f;
 
         /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
@@ -153,7 +153,7 @@ namespace StarCartel.Presentation
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
                 table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
-                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, PortraitPileBottom + 30f), new Vector2(168f, 156f));
+                Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, rowTop - 132f), new Vector2(168f, 156f));
                 BottomStretch(hand, 16f, 6f, 16f, HandHeight);
                 return;
             }

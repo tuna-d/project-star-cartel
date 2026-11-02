@@ -17,6 +17,10 @@ namespace StarCartel.Presentation
         private const float PileCaptionGap = 6f;
         private const float PileTitleHeight = 32f;
         private const float PileCountHeight = 34f;
+        private const float PortraitCaptionGap = 2f;
+        private const float PortraitCaptionHeight = 32f;
+        private const float PortraitDeckCaptionExtra = 34f;
+        private const float PortraitDiscardCaptionExtra = 64f;
         private const float EmblemShare = 0.62f;
         private const float OwnerTagWidthShare = 0.78f;
         private const float CaptionOverhang = 24f;
@@ -151,6 +155,7 @@ namespace StarCartel.Presentation
         /// <summary>The title and "N cards" below <paramref name="area"/>; returns the count label.</summary>
         private TMP_Text PileCaptions(RectTransform area, string title, int cards)
         {
+            if (GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait) return PortraitPileCaption(area, title, cards);
             var heading = _style.SectionLabel("Title", area, title);
             heading.alignment = TextAlignmentOptions.Center;
             BelowArea(heading.rectTransform, PileCaptionGap, PileTitleHeight);
@@ -158,6 +163,25 @@ namespace StarCartel.Presentation
                 TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             BelowArea(count.rectTransform, PileCaptionGap + PileTitleHeight, PileCountHeight);
             return count;
+        }
+
+        /// <summary>
+        /// The portrait caption: the title and the count on one line under the pile ("DECK · 44"), left-aligned with the pile and
+        /// running on to the right, so the smaller piles leave the Holo Floor its height without the type shrinking. Returns the label.
+        /// </summary>
+        private TMP_Text PortraitPileCaption(RectTransform area, string title, int cards)
+        {
+            var caption = Ui.Text("Count", area, boldFont, Tokens.Type.Label, Tokens.Colors.TextMuted, TextAlignmentOptions.TopLeft,
+                $"{title} · {cards}");
+            caption.textWrappingMode = TextWrappingModes.NoWrap;
+            var rect = caption.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.offsetMin = new Vector2(0f, -PortraitCaptionGap - PortraitCaptionHeight - PileEdgeStep * 4f);
+            rect.offsetMax = new Vector2(title == "DECK" ? PortraitDeckCaptionExtra : PortraitDiscardCaptionExtra,
+                -PortraitCaptionGap - PileEdgeStep * 4f);
+            return caption;
         }
 
         /// <summary>Hangs <paramref name="rect"/> below its parent's bottom edge, a little wider than the parent.</summary>
