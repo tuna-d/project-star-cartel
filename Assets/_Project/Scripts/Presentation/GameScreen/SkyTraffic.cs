@@ -45,15 +45,12 @@ namespace StarCartel.Presentation
             public readonly List<Flyer> Flyers = new List<Flyer>();
         }
 
-        private enum FxKind { Bolt, Spark, Flash }
-
-        /// <summary>A laser bolt, a spark of a burst, or the flash of one; on screen, in pixels.</summary>
+        /// <summary>A laser bolt on screen, in pixels.</summary>
         private sealed class Fx
         {
-            public FxKind Kind;
             public Image Image;
             public Vector2 Position, Velocity, Direction;
-            public float Life, MaxLife, Length, Width, Radius;
+            public float Life, MaxLife, Length, Width;
             public Color Colour;
         }
 
@@ -80,12 +77,11 @@ namespace StarCartel.Presentation
 
         private static readonly Color CartelBolt = new Color(0.37f, 1f, 0.88f);
         private static readonly Color PirateBolt = new Color(1f, 0.36f, 0.525f);
-        private static readonly Color BurstGold = new Color(1f, 0.9f, 0.63f);
-        private static readonly Color BurstFlash = new Color(1f, 0.957f, 0.816f);
 
         private readonly List<Flyer> _flyers = new List<Flyer>();
         private readonly List<FightRun> _fights = new List<FightRun>();
         private readonly List<Fx> _fx = new List<Fx>();
+        private readonly List<ShipBurst> _bursts = new List<ShipBurst>();
         private readonly Stack<Image> _pool = new Stack<Image>();
         private RectTransform _ships;
         private RectTransform _effects;
@@ -166,7 +162,16 @@ namespace StarCartel.Presentation
         public int ShipsFlown => _flown;
 
         /// <summary>Bolts, sparks and flashes on screen now.</summary>
-        public int Effects => _fx.Count;
+        public int Effects
+        {
+            get
+            {
+                var count = _fx.Count;
+                foreach (var burst in _bursts)
+                    if (burst != null && burst.gameObject.activeSelf) count += burst.GetComponentsInChildren<Image>().Length;
+                return count;
+            }
+        }
 
         public IEnumerable<RectTransform> Bodies
         {
@@ -197,8 +202,8 @@ namespace StarCartel.Presentation
             for (var left = elapsed; left > 0f; left -= FightStep)
             {
                 var dt = Math.Min(FightStep, left);
-                AdvanceEffects(run, dt, view);
                 MoveEffects(dt);
+                AdvanceEffects(run, dt, view);
             }
             Place();
         }
@@ -210,6 +215,13 @@ namespace StarCartel.Presentation
             _fights.Clear();
             foreach (var fx in _fx) Release(fx.Image);
             _fx.Clear();
+            foreach (var burst in _bursts)
+                if (burst != null)
+                {
+                    burst.gameObject.SetActive(false);
+                    Destroy(burst.gameObject);
+                }
+            _bursts.Clear();
         }
 
         // Driven from Update, not tweened (PrimeTween): where a ship or a bolt is follows from the plan and the time alone
@@ -218,7 +230,7 @@ namespace StarCartel.Presentation
         {
             if (_planner == null) return;
             var reduceMotion = ReduceMotion;
-            if (reduceMotion && (_flyers.Count > 0 || _fx.Count > 0)) Clear();
+            if (reduceMotion && (_flyers.Count > 0 || _fx.Count > 0 || _bursts.Count > 0)) Clear();
             var dt = Time.deltaTime;
             var view = new SkyView(((RectTransform)transform).rect);
             var conditions = new SkyConditions
@@ -231,6 +243,7 @@ namespace StarCartel.Presentation
             foreach (var pass in step.Passes) Show(pass);
             if (!_passesOnly) foreach (var fight in step.Dogfights) Show(fight);
             if (reduceMotion) return;
+            MoveEffects(dt);
             for (var i = _fights.Count - 1; i >= 0; i--)
             {
                 var run = _fights[i];
@@ -252,7 +265,6 @@ namespace StarCartel.Presentation
                 Destroy(flyer.Body.gameObject);
                 _flyers.RemoveAt(i);
             }
-            MoveEffects(dt);
             Place();
         }
 
@@ -368,29 +380,19 @@ namespace StarCartel.Presentation
             foreach (var offset in twin ? new[] { -6f, 6f } : new[] { 0f })
                 AddFx(new Fx
                 {
-                    Kind = FxKind.Bolt, Position = from + direction * 24f * scale + side * offset * scale + direction * speed * late,
+                    Position = from + direction * 24f * scale + side * offset * scale + direction * speed * late,
                     Velocity = direction * speed, Direction = direction, Life = 0.6f - late, MaxLife = 0.6f,
                     Length = length, Width = width, Colour = colour,
                 });
         }
 
-        /// <summary>A flash and a spray of sparks: 22, or 34 for the bigger Corvette and Gunship.</summary>
         private void Burst(Vector2 at, ShipKind ship, float scale, float late)
         {
+            if (late >= ShipBurst.Duration) return;
             var big = ship == ShipKind.Corvette || ship == ShipKind.Gunship;
-            var team = ShipSpecs.GroupOf(ship) == ShipGroup.Cartel ? CartelBolt : PirateBolt;
-            for (var i = 0; i < (big ? 34 : 22); i++)
-            {
-                var angle = Between(0f, 6.2832f);
-                var speed = Between(60f, big ? 320f : 260f) * scale;
-                var life = Between(0.4f, 0.9f);
-                AddFx(new Fx
-                {
-                    Kind = FxKind.Spark, Position = at, Velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * speed,
-                    Life = life - late, MaxLife = 0.9f, Radius = 2.4f * scale, Colour = Unit(_look) < 0.5f ? BurstGold : team,
-                });
-            }
-            AddFx(new Fx { Kind = FxKind.Flash, Position = at, Life = 0.25f - late, MaxLife = 0.25f, Radius = (big ? 80f : 60f) * scale, Colour = BurstFlash });
+            var burst = ShipBurst.Play(_effects, _glow, at, scale * (big ? 1.2f : 1f), elapsed: late);
+            burst.enabled = false;
+            _bursts.Add(burst);
         }
 
         private void AddFx(Fx fx)
@@ -421,6 +423,12 @@ namespace StarCartel.Presentation
 
         private void MoveEffects(float dt)
         {
+            for (var i = _bursts.Count - 1; i >= 0; i--)
+            {
+                var burst = _bursts[i];
+                if (burst != null && burst.gameObject.activeSelf) burst.Advance(dt);
+                if (burst == null || !burst.gameObject.activeSelf) _bursts.RemoveAt(i);
+            }
             for (var i = _fx.Count - 1; i >= 0; i--)
             {
                 var fx = _fx[i];
@@ -432,7 +440,6 @@ namespace StarCartel.Presentation
                     continue;
                 }
                 fx.Position += fx.Velocity * dt;
-                if (fx.Kind == FxKind.Spark) fx.Velocity *= Mathf.Exp(-2.45f * dt);
                 Draw(fx);
             }
         }
@@ -442,28 +449,11 @@ namespace StarCartel.Presentation
             var rect = fx.Image.rectTransform;
             var k = Mathf.Clamp01(fx.Life / fx.MaxLife);
             var colour = fx.Colour;
-            switch (fx.Kind)
-            {
-                case FxKind.Bolt:
-                    // A soft light stretched into a streak behind the head of the bolt.
-                    rect.sizeDelta = new Vector2(fx.Length * 1.8f, fx.Width * 3.2f);
-                    rect.anchoredPosition = fx.Position - fx.Direction * fx.Length * 0.5f;
-                    rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(fx.Direction.y, fx.Direction.x) * Mathf.Rad2Deg);
-                    colour.a = Mathf.Min(1f, k * 3f);
-                    break;
-                case FxKind.Spark:
-                    rect.sizeDelta = Vector2.one * fx.Radius * 3.4f;
-                    rect.anchoredPosition = fx.Position;
-                    rect.localRotation = Quaternion.identity;
-                    colour.a = k;
-                    break;
-                default:
-                    rect.sizeDelta = Vector2.one * fx.Radius * 2f;
-                    rect.anchoredPosition = fx.Position;
-                    rect.localRotation = Quaternion.identity;
-                    colour.a = k;
-                    break;
-            }
+            // A soft light stretched into a streak behind the head of the bolt.
+            rect.sizeDelta = new Vector2(fx.Length * 1.8f, fx.Width * 3.2f);
+            rect.anchoredPosition = fx.Position - fx.Direction * fx.Length * 0.5f;
+            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(fx.Direction.y, fx.Direction.x) * Mathf.Rad2Deg);
+            colour.a = Mathf.Min(1f, k * 3f);
             fx.Image.color = colour;
         }
 
