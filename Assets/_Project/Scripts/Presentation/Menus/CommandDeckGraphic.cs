@@ -93,15 +93,21 @@ namespace StarCartel.Presentation
                     break;
             }
             var frame = Drawing == Shape.Frame;
-            Polygon(mesh, points, frame ? new Color32(42, 58, 102, 255) : color);
+            if (!frame) Polygon(mesh, points, color);
             if (Drawing == Shape.Tab || Drawing == Shape.Launch) return;
             var inset = new Vector2[points.Length];
             var centrePoint = new Vector2(w / 2f, h / 2f);
             for (var i = 0; i < points.Length; i++)
                 inset[i] = centrePoint + Vector2.Scale(points[i] - centrePoint, new Vector2((w - 4f) / w, (h - 4f) / h));
+            if (frame)
+                for (var i = 0; i < points.Length; i++)
+                {
+                    var next = (i + 1) % points.Length;
+                    Polygon(mesh, new[] { points[i], points[next], inset[next], inset[i] }, new Color32(47, 230, 196, 85));
+                }
             var fill = Drawing == Shape.Card ? Tokens.Colors.Surface
                 : Color.Lerp(new Color32(10, 15, 32, 255), color, 0.12f);
-            Polygon(mesh, inset, frame ? new Color32(10, 15, 32, 242) : fill);
+            Polygon(mesh, inset, frame ? new Color32(10, 15, 32, 184) : fill);
             if (frame) Polygon(mesh, new[] { new Vector2(0, 0), new Vector2(w, 0), new Vector2(w, 2), new Vector2(0, 2) }, Tokens.Colors.Accent);
         }
 

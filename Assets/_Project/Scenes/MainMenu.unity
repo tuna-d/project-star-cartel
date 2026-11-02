@@ -159,7 +159,10 @@ MonoBehaviour:
   subtitleFont: {fileID: 11400000, guid: 1232c6f86bdbfd3458c303a9d31077c4, type: 2}
   keyArt:
     background: {fileID: 21300000, guid: 8ab511369a58487094a50e2691af0b6e, type: 3}
-    mid: {fileID: 21300000, guid: 480d18ffe451428b9d7c71ebae4cd8a8, type: 3}
+    station: {fileID: 21300000, guid: b20d91ff3712e6b498b191033539769b, type: 3}
+    gasGiant: {fileID: 21300000, guid: 8d44592ba560e9341926ebbeb7531fbd, type: 3}
+    moon: {fileID: 21300000, guid: fde29871d796ef248bf114c1487e2929, type: 3}
+    horizon: {fileID: 21300000, guid: c3fd557d4cb149c49971a66fe1999d92, type: 3}
     foreground: {fileID: 21300000, guid: e423bc7c100c4e68a7874fe7aa76f534, type: 3}
   emblem: {fileID: 21300000, guid: ad45229c61400624889946a94d23a1d0, type: 3}
   wordmarkShader: {fileID: 4800000, guid: 68e6db2ebdc24f95958faec2be5558d6, type: 3}

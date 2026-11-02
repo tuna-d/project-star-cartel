@@ -320,20 +320,15 @@ namespace StarCartel.Presentation
             if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect(HowToPlayPage, root)));
         }
 
-        /// <summary>
-        /// The key art with the nebula core as its mid layer (the ringed planet is gone), and the game screen's Sky Traffic between
-        /// the core and the asteroids in front: ships cross behind the menu, none under Reduce Motion.
-        /// </summary>
+        /// <summary>The Horizon Arena, with Sky Traffic dogfights above the horizon and behind the glass setup panel.</summary>
         private void BuildScene()
         {
-            var core = NebulaCore.CoreSprite();
-            var art = MenuKeyArt.Build(root, new MenuKeyArtSprites { background = keyArt.background, mid = core, foreground = keyArt.foreground });
-            art.transform.Find("Key art mid").gameObject.AddComponent<NebulaCore>().Build();
+            var art = MenuKeyArt.Build(root, keyArt);
             if (shipSprites == null || shipSprites.Length != ShipSpecs.Count) return;
             var sky = Ui.Stretch(Ui.Rect("Sky traffic", art.transform));
-            sky.SetSiblingIndex(art.transform.Find("Key art foreground").GetSiblingIndex());
+            sky.SetSiblingIndex(art.transform.Find("Key art horizon").GetSiblingIndex());
             var traffic = sky.gameObject.AddComponent<SkyTraffic>();
-            traffic.Build(shipSprites, glowSprite, () => GameLaunch.Settings.ReduceMotion, passesOnly: true);
+            traffic.Build(shipSprites, glowSprite, () => GameLaunch.Settings.ReduceMotion);
         }
 
         /// <summary>

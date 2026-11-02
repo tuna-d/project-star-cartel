@@ -61,16 +61,18 @@ namespace StarCartel.Tests
         public void Offset_GrowsWithTheLayersNearness_AndStaysInsideTheArtsMargin()
         {
             var shift = Vector2.one;
+            for (var layer = 1; layer < 6; layer++)
+                Assert.Greater(MenuKeyArt.Offset(layer, shift).x, MenuKeyArt.Offset(layer - 1, shift).x);
 
-            Assert.Less(MenuKeyArt.Offset(0, shift).x, MenuKeyArt.Offset(1, shift).x, "The mid layer moves more than the background.");
+            Assert.Less(MenuKeyArt.Offset(0, shift).x, MenuKeyArt.Offset(1, shift).x, "The station moves more than the background.");
             Assert.Less(MenuKeyArt.Offset(1, shift).x, MenuKeyArt.Offset(2, shift).x, "The foreground moves most.");
             // The art is 12.5 % larger than the view; at the narrowest screen the margin is still wider than the largest shift.
             var narrowestMargin = (MenuKeyArt.LayerSize.x / MenuKeyArt.ViewSize.x - 1f) / 2f * 1280f;
-            Assert.Less(MenuKeyArt.Reach[2], narrowestMargin, "No edge of a layer shows at the largest shift down to a 1280-wide canvas.");
+            Assert.Less(MenuKeyArt.Reach[5], narrowestMargin, "No edge of a layer shows at the largest shift down to a 1280-wide canvas.");
         }
 
         [UnityTest]
-        public IEnumerator MainMenu_ShowsTheThreeLayers_BehindTheTitleAndTheButtons()
+        public IEnumerator MainMenu_ShowsTheSixArenaLayers_BehindTheTitleAndTheButtons()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
             yield return null;
@@ -79,7 +81,7 @@ namespace StarCartel.Tests
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
             Assert.IsNotNull(art, "The menu shows the key art.");
             var sprites = art.GetComponentsInChildren<Image>().Where(image => image.name.StartsWith("Key art ") && image.sprite != null).Select(image => image.sprite.name).ToArray();
-            CollectionAssert.AreEqual(new[] { "menu.bg", "menu.core", "menu.fg" }, sprites, "Background, nebula core and foreground, back to front.");
+            CollectionAssert.AreEqual(new[] { "menu.bg", "menu.station", "menu.gasgiant", "menu.moon", "menu.horizon", "menu.fg" }, sprites, "The six Horizon Arena images, back to front.");
             Assert.IsNotNull(art.transform.Find("Key art scrim"), "A scrim keeps the text readable over the art.");
             var title = GameObject.Find("Title").transform;
             Assert.Less(art.transform.GetSiblingIndex(), title.GetSiblingIndex(), "The wordmark is drawn over the art.");
@@ -108,6 +110,7 @@ namespace StarCartel.Tests
             yield return null;
             yield return null;
 
+            var before = LayerRects().Select(layer => layer.anchoredPosition).ToArray();
             Set(mouse.position, new Vector2(Screen.width * 0.95f, Screen.height * 0.5f));
             // The shift eases by real time, and frames can be sub-millisecond in a batch run.
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
@@ -116,8 +119,8 @@ namespace StarCartel.Tests
 
             var layers = LayerRects();
             Assert.Less(layers[0].anchoredPosition.x, 0f, "A pointer at the right moves the art left.");
-            Assert.Less(layers[2].anchoredPosition.x, layers[1].anchoredPosition.x, "The foreground moves more than the mid layer.");
-            Assert.Less(layers[1].anchoredPosition.x, layers[0].anchoredPosition.x, "The mid layer moves more than the background.");
+            for (var i = 1; i < layers.Length; i++)
+                Assert.Less(layers[i].anchoredPosition.x - before[i].x, layers[i - 1].anchoredPosition.x - before[i - 1].x, "Nearer layers move further left.");
         }
 
         [UnityTest]
@@ -133,13 +136,43 @@ namespace StarCartel.Tests
             var until = Time.realtimeSinceStartup + 1f;
             while (Time.realtimeSinceStartup < until) yield return null;
 
-            foreach (var layer in LayerRects()) Assert.AreEqual(Vector2.zero, layer.anchoredPosition, "Reduce Motion stops the parallax.");
+            var layers = LayerRects();
+            var positions = layers.Select(layer => layer.anchoredPosition).ToArray();
+            yield return new WaitForSecondsRealtime(0.2f);
+            CollectionAssert.AreEqual(positions, layers.Select(layer => layer.anchoredPosition).ToArray(), "Reduce Motion stops drift and parallax without changing placement.");
+        }
+
+        [UnityTest]
+        public IEnumerator Arena_LandmarksStayVisibleAtTheirOwnEdges([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = portrait ? new Vector2(1080, 2340) : new Vector2(1920, 1080);
+            Canvas.ForceUpdateCanvases();
+            menu.Rebuild();
+            yield return null;
+            var layers = LayerRects();
+            Assert.Less(layers[1].anchoredPosition.x, 0, "Station at the left.");
+            Assert.Greater(layers[2].anchoredPosition.x, 0, "Gas giant at the right.");
+            Assert.Less(layers[3].anchoredPosition.x, 0, "Moon at the left.");
+            foreach (var layer in layers.Skip(1).Take(3))
+            {
+                var bounds = new Rect(layer.anchoredPosition - layer.sizeDelta / 2, layer.sizeDelta);
+                Assert.IsTrue(bounds.Overlaps(canvasRect.rect), layer.name + " remains on screen.");
+            }
+            Assert.Less(layers[4].anchoredPosition.y, 0, "The horizon fills the bottom.");
         }
 
         private static RectTransform[] LayerRects()
         {
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
-            return new[] { "Key art background", "Key art mid", "Key art foreground" }.Select(name => (RectTransform)art.transform.Find(name)).ToArray();
+            return new[] { "Key art background", "Key art station", "Key art gas giant", "Key art moon", "Key art horizon", "Key art foreground" }.Select(name => (RectTransform)art.transform.Find(name)).ToArray();
         }
     }
 }
