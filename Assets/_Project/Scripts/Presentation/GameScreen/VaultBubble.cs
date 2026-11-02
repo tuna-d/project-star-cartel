@@ -26,7 +26,7 @@ namespace StarCartel.Presentation
         /// Draws the door and the drawer, and returns where the drawer's cards go. While the viewer pays
         /// (<paramref name="paying"/>) the Table's first column holds the Vault's cards instead: the drawer stays closed and cannot be opened.
         /// </summary>
-        public RectTransform Build(UiStyle style, int viewer, bool paying, bool reduceMotion)
+        public RectTransform Build(UiStyle style, int viewer, bool paying, bool reduceMotion, Sprite doorSprite)
         {
             _motion.Stop();
             _dialMotion.Stop();
@@ -39,16 +39,14 @@ namespace StarCartel.Presentation
             var button = Ui.Button(CrystalName, transform, style.BodyFont, Tokens.Type.Label, "",
                 Color.clear, Tokens.Colors.Text, null, Toggle);
             Ui.Stretch((RectTransform)button.transform);
-            var door = Ui.Rect("Door", button.transform, typeof(VaultDoorGraphic)).GetComponent<VaultDoorGraphic>();
+            _dial = Ui.Stretch(Ui.Rect("Dial", button.transform));
+            _dial.localEulerAngles = Vector3.forward * _dialAngle;
+            var door = Ui.Rect("Door", _dial, typeof(Image)).GetComponent<Image>();
             Ui.Stretch(door.rectTransform);
+            door.sprite = doorSprite;
+            door.preserveAspect = true;
             door.raycastTarget = false;
             button.targetGraphic = door;
-            var dial = Ui.Rect("Dial", button.transform, typeof(VaultDoorGraphic)).GetComponent<VaultDoorGraphic>();
-            Ui.Stretch(dial.rectTransform);
-            dial.raycastTarget = false;
-            dial.DrawDial();
-            _dial = dial.rectTransform;
-            _dial.localEulerAngles = Vector3.forward * _dialAngle;
             var panel = style.Panel("Vault cards", transform, catchesClicks: true);
             _drawer = panel.rectTransform;
             var safe = (RectTransform)transform.parent;
