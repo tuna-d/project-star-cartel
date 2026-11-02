@@ -22,3 +22,9 @@
 | `ship-scout.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `ship-carrier.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
 | `payment-spark.png` | OpenAI ImageGen; resized with Pillow | 2026-10-27 |
+| `menu.bg.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.station.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.gasgiant.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.moon.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.horizon.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
+| `menu.fg.png` | OpenAI ImageGen; resized with Pillow | 2026-11-02 |
