@@ -71,6 +71,24 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void EveryRefusedPress_CountsAsOneRefusal_AndALegalPressDoesNot()
+        {
+            var session = HotSeatSession.Start(GameWhereP0HoldsNine(), openHands: true);
+            Assert.AreEqual(0, session.Screen.EndTurnRefusals);
+
+            session.EndTurn();
+            Assert.AreEqual(1, session.Screen.EndTurnRefusals);
+            session.TimePassed(1f);
+            Assert.AreEqual(1, session.Screen.EndTurnRefusals, "A refresh is no refusal.");
+            session.EndTurn();
+            Assert.AreEqual(2, session.Screen.EndTurnRefusals, "The same warning refused again counts again.");
+
+            var legal = HotSeatSession.Start(GameWhereP0Holds(), openHands: true);
+            legal.EndTurn();
+            Assert.AreEqual(0, legal.Screen.EndTurnRefusals);
+        }
+
+        [Test]
         public void TheNoticeCountsDown_AsCardsArePlayed_AndGoesWhenTheCardIsPlayed()
         {
             var session = HotSeatSession.Start(GameWhereP0HoldsNine(), openHands: true);
