@@ -64,6 +64,12 @@ namespace StarCartel.Presentation
             layers[1].anchoredPosition = new Vector2(-view.x / 2 + 200 * stageScale, view.y / 2 - 315 * stageScale);
             layers[2] = Layer("Key art gas giant", holder, sprites.gasGiant, new Vector2(640, 400) * stageScale);
             layers[2].anchoredPosition = new Vector2(view.x / 2 - 280 * stageScale, view.y / 2 - 360 * stageScale);
+            if (view.y > view.x)
+            {
+                // Below the title and beside the crew controls, with room for the full parallax/drift reach.
+                layers[2].sizeDelta = new Vector2(320, 200) * stageScale;
+                layers[2].anchoredPosition = new Vector2(view.x / 2 - 20 * stageScale, view.y / 2 - 340 - 100 * stageScale);
+            }
             layers[3] = Layer("Key art moon", holder, sprites.moon, new Vector2(104, 104) * stageScale);
             layers[3].anchoredPosition = new Vector2(-view.x / 2 + 190 * stageScale, view.y / 2 - 550 * stageScale);
             var horizonWidth = Mathf.Max(view.x * 1.5f, view.y * 1.3f);
