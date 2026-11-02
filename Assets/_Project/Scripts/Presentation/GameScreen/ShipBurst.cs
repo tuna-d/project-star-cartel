@@ -70,7 +70,7 @@ namespace StarCartel.Presentation
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 var speed = 100f + i % 7 * 28f;
                 var distance = speed * (1f - Mathf.Exp(-2.45f * _age)) / 2.45f * _scale;
-                Paint(_sparks[i], direction * distance, Vector2.one * (5f + i % 3) * _scale,
+                Paint(_sparks[i], direction * distance, Vector2.one * (14f + i % 3 * 2f) * _scale,
                     i % 2 == 0 ? Color.white : new Color(1f, 0.7f, 0.3f), 1f - progress);
             }
         }
