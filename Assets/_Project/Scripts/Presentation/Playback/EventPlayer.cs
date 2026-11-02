@@ -303,7 +303,6 @@ namespace StarCartel.Presentation
             if (view.IsNew)
             {
                 view.IsNew = false;
-                view.MarkCharged();
                 var open = view.Open(animate: !_feedback.ReduceMotion);
                 if (open.isAlive) sequence.Insert(0f, open);
                 start = PanelOpenTime;
@@ -362,7 +361,8 @@ namespace StarCartel.Presentation
                     if (trails) _sparks.Burst(landing.Position);
                 }, view.CardScaleOn(row, flightLayer), trails));
             }
-            var close = view.Close(animate: !_feedback.ReduceMotion);
+            // The viewer's own payment ends as it began: their ledger glides back up rather than fading.
+            var close = view.Close(animate: !_feedback.ReduceMotion, glideUp: shown.RowOf(_viewer) != null);
             if (close.isAlive) flights.Insert(0f, close);
             flights.ChainCallback(() => view.Destroy());
             _animation = flights;

@@ -138,8 +138,8 @@ namespace StarCartel.Tests
             {
                 Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
                     "The Comm Pod shows each held Planet as a card.");
-                Assert.AreEqual(4 - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
-                    "The Comm Pod outlines each missing Planet.");
+                Assert.AreEqual(0, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                    "A Comm Pod miniature draws no missing-Planet ghosts.");
             }
             var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
                 : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
@@ -152,6 +152,9 @@ namespace StarCartel.Tests
         public IEnumerator SatelliteLaunches_BeamsUpThePlanet_AndCarriesItBack_ForAllDirectionsAndMotionSettings()
         {
             yield return Open();
+            var backgroundSatellite = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+                .Single(i => i.name == "Satellite");
+            Assert.IsNotNull(backgroundSatellite.sprite);
             foreach (var viewer in new[] { 0, 1, 2 })
             foreach (var reduced in new[] { false, true })
             {
@@ -184,6 +187,7 @@ namespace StarCartel.Tests
                         .FirstOrDefault(i => i.isActiveAndEnabled && i.name == "Spy Satellite");
                     if (satellite != null)
                     {
+                        Assert.AreSame(backgroundSatellite.sprite, satellite.sprite, "The cue uses the sky's satellite image.");
                         sawLaunch |= Vector3.Distance(launch, satellite.transform.position) < 20f;
                         if (Vector3.Distance(launch, satellite.transform.position) > 20f)
                         {

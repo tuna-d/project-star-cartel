@@ -141,12 +141,6 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
-        /// <summary>
-        /// Whether the viewer's Vault cards lie out on the Vault Shelf: while they pay and have Vault cards to pay with. It
-        /// folds back into the Vault crystal when the payment ends.
-        /// </summary>
-        public bool VaultShelfOpen => ViewerPays && Vault != null && Vault.Count > 0;
-
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
@@ -210,8 +204,37 @@ namespace StarCartel.Interaction
         /// </summary>
         public string TargetText { get; }
 
-        /// <summary>Whether the "End turn" button is enabled.</summary>
+        /// <summary>Whether End Turn is a legal move for the viewer now: the "End turn" button ends the turn.</summary>
         public bool CanEndTurn { get; }
+
+        /// <summary>The plays the viewer has left this turn; null unless it is their turn and they can see it.</summary>
+        public int? PlaysLeft { get; }
+
+        /// <summary>
+        /// Whether the Hand limit (ADR 0007) stops the viewer from ending their turn: it is their turn, they have plays
+        /// left and more than <see cref="HandLimit"/> cards. The "End turn" button stays pressable then; pressing it only
+        /// raises a <see cref="Notice"/>.
+        /// </summary>
+        public bool EndTurnBlocked { get; }
+
+        /// <summary>
+        /// While <see cref="EndTurnBlocked"/>, how many more cards the viewer has to play before they may end the turn:
+        /// the cards over <see cref="HandLimit"/>, or the plays they have left when those are fewer; 0 otherwise.
+        /// </summary>
+        public int CardsToPlayFirst { get; }
+
+        /// <summary>
+        /// A short hint for the turn status line, such as "Play 2 more cards first: 9 of 7 in hand", raised when the
+        /// viewer presses End Turn while <see cref="EndTurnBlocked"/>; null until then, and again after their next play.
+        /// </summary>
+        public string Notice { get; }
+
+        /// <summary>
+        /// How many times the viewer has pressed End Turn while it was <see cref="EndTurnBlocked"/>, counting up for as
+        /// long as the session lives. A change since the last screen means a fresh refusal, even with the same
+        /// <see cref="Notice"/>, so the End Turn key can answer it.
+        /// </summary>
+        public int EndTurnRefusals { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
@@ -395,8 +418,18 @@ namespace StarCartel.Interaction
             float? turnTimeLimit = null,
             WinningHint winningHint = null,
             CardChoiceSide choiceSide = CardChoiceSide.Neither,
-            IReadOnlyCollection<int> usableSpecialCards = null)
+            IReadOnlyCollection<int> usableSpecialCards = null,
+            int? playsLeft = null,
+            bool endTurnBlocked = false,
+            int cardsToPlayFirst = 0,
+            string notice = null,
+            int endTurnRefusals = 0)
         {
+            PlaysLeft = playsLeft;
+            EndTurnBlocked = endTurnBlocked;
+            CardsToPlayFirst = cardsToPlayFirst;
+            Notice = notice;
+            EndTurnRefusals = endTurnRefusals;
             UsableSpecialCards = usableSpecialCards ?? new int[0];
             ChoiceSide = choiceSide;
             WinningHint = winningHint ?? WinningHint.None;

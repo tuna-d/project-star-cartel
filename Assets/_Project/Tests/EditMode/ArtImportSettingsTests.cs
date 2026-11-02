@@ -32,7 +32,7 @@ namespace StarCartel.Tests
         public void EveryMenuLayer_IsAtMost2048_OnWebGLAndAndroid()
         {
             var paths = PngsUnder(ArtImportSettings.MenuFolder);
-            Assert.AreEqual(3, paths.Length, "background, mid and foreground");
+            Assert.AreEqual(6, paths.Length, "background, station, gas giant, moon, horizon and foreground");
             foreach (var path in paths)
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);

@@ -186,6 +186,65 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ABurst_HasAnExpandingHollowShockwave_AtTheImpactPoint()
+        {
+            yield return OpenGame();
+            Object.FindFirstObjectByType<ScreenRenderer>().ReduceMotion = false;
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            traffic.Seed(1);
+            traffic.enabled = false;
+            var fight = Joust();
+            var hit = fight.Bursts[0].Time;
+            traffic.Show(fight, hit + 0.05f);
+            var ring = traffic.GetComponentsInChildren<Image>().SingleOrDefault(i => i.name == "Shockwave");
+            Assert.IsNotNull(ring, "The burst includes a hollow shockwave.");
+            var position = ring.rectTransform.anchoredPosition;
+            var width = ring.rectTransform.rect.width;
+            var flash = traffic.GetComponentsInChildren<Image>().Single(i => i.name == "Burst flash");
+            Assert.AreEqual(new Color(1f, 1f, 1f, 1f), new Color(flash.color.r, flash.color.g, flash.color.b, 1f));
+            var spark = traffic.GetComponentsInChildren<Image>().First(i => i.name == "Burst spark");
+            var sparkPosition = spark.rectTransform.anchoredPosition;
+            var sparkAlpha = spark.color.a;
+            traffic.Clear();
+            yield return null;
+            traffic.Show(fight, hit + 0.35f);
+            ring = traffic.GetComponentsInChildren<Image>().Single(i => i.name == "Shockwave");
+            Assert.Greater(ring.rectTransform.rect.width, width);
+            Assert.AreEqual(position, ring.rectTransform.anchoredPosition);
+            Assert.IsFalse(ring.raycastTarget);
+            spark = traffic.GetComponentsInChildren<Image>().First(i => i.name == "Burst spark");
+            Assert.Greater(spark.rectTransform.anchoredPosition.magnitude, sparkPosition.magnitude, "Sparks scatter without gravity.");
+            Assert.Less(spark.color.a, sparkAlpha);
+            traffic.Clear();
+            yield return null;
+            traffic.Show(fight, hit + 0.81f);
+            Assert.AreEqual(0, traffic.Effects, "The burst is over after 0.8 seconds.");
+        }
+
+        [UnityTest]
+        public IEnumerator AStandaloneBurst_ReduceMotionOnlyFlashesAndFades_ThenCleansUp()
+        {
+            var parent = new GameObject("Standalone burst host", typeof(RectTransform));
+            try
+            {
+                var burst = ShipBurst.Play((RectTransform)parent.transform, null, new Vector2(100f, 200f), reduceMotion: true);
+                burst.enabled = false;
+                var images = burst.GetComponentsInChildren<Image>();
+                Assert.AreEqual(1, images.Length, "No ring or scattering sparks with Reduce Motion.");
+                Assert.AreEqual(Color.white, images[0].color);
+                var position = burst.transform.localPosition;
+                burst.Advance(0.08f);
+                Assert.That(images[0].color.a, Is.InRange(0.1f, 0.9f));
+                Assert.AreEqual(position, burst.transform.localPosition);
+                Assert.IsFalse(images[0].raycastTarget);
+                burst.Advance(0.73f);
+                yield return null;
+                Assert.IsTrue(burst == null, "The reusable effect cleans itself up within 0.8 seconds.");
+            }
+            finally { Object.Destroy(parent); }
+        }
+
+        [UnityTest]
         public IEnumerator ReduceMotion_RemovesADogfightWithItsBoltsAndBursts()
         {
             yield return OpenGame();

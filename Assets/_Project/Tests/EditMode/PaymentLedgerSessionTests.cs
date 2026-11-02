@@ -70,6 +70,35 @@ namespace StarCartel.Tests
         // --- rows for each kind of payment ---
 
         [Test]
+        public void PaymentTitle_SaysEachOnlyForSeveralPayers()
+        {
+            var regionalMany = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(regionalMany, Regional);
+            StringAssert.EndsWith(" each", Notifications.PaymentTitle(regionalMany.Screen.Ledger));
+
+            var regionalOne = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 } });
+            Charge(regionalOne, Regional);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(regionalOne.Screen.Ledger));
+
+            var universal = Session(new[] { Draco }, new[] { Universal, DoubleTax }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(universal, Universal, P2, doubleTax: true);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(universal.Screen.Ledger));
+            StringAssert.EndsWith("  DOUBLE TAX x1", Notifications.PaymentTitle(universal.Screen.Ledger));
+
+            var bounty = Session(Nothing, new[] { Bounty }, new[] { new[] { Money5 } });
+            Charge(bounty, Bounty, P1);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(bounty.Screen.Ledger));
+
+            var galaOne = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money5 } });
+            Charge(galaOne, GalacticGala);
+            StringAssert.DoesNotContain(" each", Notifications.PaymentTitle(galaOne.Screen.Ledger));
+
+            var galaMany = Session(Nothing, new[] { GalacticGala }, new[] { new[] { Money5 }, new[] { Money3 } });
+            Charge(galaMany, GalacticGala);
+            StringAssert.EndsWith(" each", Notifications.PaymentTitle(galaMany.Screen.Ledger));
+        }
+
+        [Test]
         public void ARegionalTaxLevy_OpensALedger_WithEveryOpponentInTurnOrder_TheFirstPayingAndTheRestWaiting()
         {
             var session = Session(new[] { Draco }, new[] { Regional }, new[] { new[] { Money5 }, new[] { Money3 }, new[] { Money2 } });
@@ -238,41 +267,40 @@ namespace StarCartel.Tests
             Assert.IsEmpty(ledger.Rows[1].Chosen);
         }
 
-        // --- the viewer's turn to pay, and the Vault Shelf ---
+        // --- the viewer's turn to pay ---
 
         [Test]
-        public void WhileTheViewerPays_TheyPayNow_AndTheVaultShelfIsOpen()
+        public void WhileTheViewerPays_TheyPayNowWithTheirVaultCards()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
             Charge(session, Bounty, P1);
 
             Assert.IsTrue(session.Screen.ViewerPays);
-            Assert.IsTrue(session.Screen.VaultShelfOpen, "The Vault cards come out to pay with.");
+            CollectionAssert.AreEquivalent(new[] { Money3, Money1 }, session.Screen.Vault.Select(c => c.Definition), "The Vault cards are there to pay with.");
         }
 
         [Test]
-        public void TheShelf_IsClosedBeforeTheDemandAndAfterThePayment()
+        public void TheViewerPaysOnlyBetweenTheDemandAndThePayment()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
-            Assert.IsFalse(session.Screen.VaultShelfOpen);
+            Assert.IsFalse(session.Screen.ViewerPays);
 
             Charge(session, Bounty, P1);
             Pay(session, Money3, Money1);
             session.PlaybackFinished();
 
             Assert.IsFalse(session.Screen.ViewerPays);
-            Assert.IsFalse(session.Screen.VaultShelfOpen);
         }
 
         [Test]
-        public void AViewerWithAnEmptyVault_PaysNow_ButHasNoShelf()
+        public void AViewerWithAnEmptyVault_HasNothingToPayWith()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { Nothing });
             Charge(session, Bounty, P1);
 
             if (session.Screen.Panel != DecisionPanel.Payment) Assert.Pass("Nothing to pay with: the payment is settled without asking.");
             Assert.IsEmpty(session.Screen.Vault);
-            Assert.IsFalse(session.Screen.VaultShelfOpen, "An empty Vault has no shelf to open.");
+
         }
 
         // --- lifetime ---

@@ -44,7 +44,6 @@ Comm Pod avatars use the code-drawn thin ring for their three arcs and the disc 
 | `stars.png` | A dense field of stars, drawn twice at two scales over the background; the near layer twinkles unless Reduce Motion is on. Mostly small, dim stars, with a few bright ones that have a soft glow and a few with cross spikes, in white, pale blue, teal and violet. | 1024x1024 | PNG, transparent background, tiles seamlessly (imported with Repeat wrap) | Full screen over the background | Overwrite `Art/Placeholders/stars.png` |
 | `planet-rim.png` | The giant planet curving along the bottom, its horizon glowing; the hand rests on it. Stretched to the screen width and 40 % of the screen height in landscape, 29 % in portrait. A large, thick curve with an atmospheric halo. | 4096x1024 source; 2048x512 imported | PNG, transparent above the halo | Bottom of the screen, behind the hand, both layouts | Overwrite `Art/Placeholders/planet-rim.png` |
 | `card-back-emblem.png` | The planet-and-ring emblem shown faint grey inside the dashed outline of an empty discard pile. | 256x256 | PNG, transparent background, white or light grey | Middle of the empty discard pile | Overwrite `Art/Placeholders/card-back-emblem.png` |
-| `warp-ring.png` | The End Turn control: a thin glowing teal inner ring, twin forward arrows, two partial outer arcs and a bright spark. END TURN is overlaid as text. | 512x512 | PNG, transparent background, already coloured | Bottom right in landscape; above the hand on the right in portrait | Overwrite `Art/Placeholders/warp-ring.png` |
 
 ## Vault (spec #287, ticket #293)
 
@@ -95,3 +94,17 @@ Decorations stay behind all controls in both layouts. Reduce Motion freezes the 
 | File | Purpose | Size | Format | Where it appears | How to replace |
 | --- | --- | --- | --- | --- | --- |
 | `card-back.png` | A planet-and-ring emblem on a navy field, with a calm margin and no baked border; cyan border, rounded corners and glow are drawn in code. | 750x1050 | PNG, opaque | Deck, cards flying from the deck and Handoff Screen | Overwrite `Art/Placeholders/card-back.png`; see art book 6.1 |
+
+## Vault door and Horizon Arena (spec #407, ticket #422)
+
+The painted art for v0.7.7.3, with the prompts in `docs/art/game-screen-art-book.md` 9.1 and `docs/art/visual-prompt-book.md` section 10. The files arrive with the art tickets (#423 vault door, #424 menu layers); until then the Vault door is drawn in code and the main menu scene runs on the placeholders its ticket (#421) adds. The placeholder manifest gains an entry only when the generator writes a file, so this section adds none. Menu layers live in `Art/Menu/`, not in `Art/Placeholders/`; the vault door goes to `Art/Placeholders/`. The two full-frame menu layers keep their old names, so overwriting them keeps their GUIDs; the old `Art/Menu/menu.mid.png` is retired with the scene rebuild (#421).
+
+| File | Purpose | Size | Format | Where it appears | How to replace |
+| --- | --- | --- | --- | --- | --- |
+| `vault-door.png` | Round vault door, polished rim, four bolts, engraved dial ring, **empty dark centre**; the Crystal total is live text over it. | 512x512 | PNG, transparent background | The viewer's Vault icon (about 130 x 130) | Save as `Art/Placeholders/vault-door.png`; see art book 9.1 |
+| `menu.bg.png` | Nebula background with its own stars, teal at the left, magenta and violet at the right, a calm dark centre. | 2880x1620 | PNG, opaque | Full-screen main menu background, slowest layer | Overwrite `Art/Menu/menu.bg.png`; see visual prompt book 10.1 |
+| `menu.station.png` | Far space station, a thin ring with a spine and hub (beacons are drawn by Unity). | 512x256 | PNG, transparent background | Main menu, upper left, about 220 x 110 | Save as `Art/Menu/menu.station.png`; see 10.2 |
+| `menu.gasgiant.png` | Banded violet gas giant with a tilted ring that passes behind its top and in front of its bottom. | 1280x800 | PNG, transparent background | Main menu, upper right, about 640 x 400 | Save as `Art/Menu/menu.gasgiant.png`; see 10.3 |
+| `menu.moon.png` | Cratered pale grey moon. | 512x512 | PNG, transparent background | Main menu, left, about 104 x 104 | Save as `Art/Menu/menu.moon.png`; see 10.4 |
+| `menu.horizon.png` | The glowing horizon planet: rim light, atmosphere, aurora and warm city lights on the night side. | 4096x1024 | PNG, transparent above the glow | Bottom of the main menu, 1.5 times the screen width | Save as `Art/Menu/menu.horizon.png`; see 10.5 |
+| `menu.fg.png` | Dark out-of-focus asteroids in the four corners, centre transparent. | 2880x1620 | PNG, transparent background | Full-screen main menu, nearest layer | Overwrite `Art/Menu/menu.fg.png`; see 10.6 |

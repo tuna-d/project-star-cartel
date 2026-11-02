@@ -31,20 +31,62 @@ namespace StarCartel.Tests
             Assert.AreEqual(new Vector2(width / 2f, height / 2f), sprites[0].pivot, path);
         }
 
-        [TestCase(PlaceholderArt.WarpRing, "95b35eb62721ae342a38ee801cf976c8", -2679541335646880407L, true)]
-        public void ResizedControlArt_ShowsTheFullImage_AndKeepsItsSpriteIdentity(
-            string path, string expectedGuid, long expectedId, bool expectedSceneDependency)
+        [Test]
+        public void ThrusterKey_NeedsNoWarpRingArt()
         {
-            var sprite = PlaceholderArt.Load(path);
-            Assert.IsNotNull(sprite);
-            Assert.IsTrue(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(sprite, out string guid, out long localId));
-            Assert.AreEqual(expectedGuid, guid, "Replacing the art keeps the existing texture GUID.");
-            Assert.AreEqual(expectedId, localId, "The sprite keeps its existing local identifier.");
-            Assert.AreEqual(expectedSceneDependency,
-                AssetDatabase.GetDependencies("Assets/_Project/Scenes/Game.unity").Contains(path),
-                "The Warp Ring remains in the scene; the Vault crystal is replaced by the procedural door.");
-            Assert.AreEqual(new Rect(0f, 0f, sprite.texture.width, sprite.texture.height), sprite.rect,
-                "The visible sprite includes the whole regenerated control instead of its former lower-left slice.");
+            StringAssert.DoesNotContain("warp-ring.png", File.ReadAllText(ArtList));
+            StringAssert.DoesNotContain("9.2 Warp ring", File.ReadAllText(GameScreenArtBook));
+            Assert.IsFalse(File.Exists(PlaceholderArt.Folder + "/warp-ring.png"));
+        }
+
+        private const string GameScreenArtBook = "docs/art/game-screen-art-book.md";
+        private const string VisualPromptBook = "docs/art/visual-prompt-book.md";
+
+        [Test]
+        public void VaultDoor_ReplacesTheVaultCrystalInTheArtBookAndTheArtList()
+        {
+            var book = File.ReadAllText(GameScreenArtBook);
+            var list = File.ReadAllText(ArtList);
+
+            StringAssert.Contains("`vault-door.png`", book, "The art book prompts the vault door.");
+            StringAssert.Contains("`vault-door.png`", list, "The art list names the vault door.");
+            StringAssert.DoesNotContain("`vault-crystal.png`", book, "The Vault crystal prompt is gone.");
+        }
+
+        [TestCase("menu.bg.png")]
+        [TestCase("menu.station.png")]
+        [TestCase("menu.gasgiant.png")]
+        [TestCase("menu.moon.png")]
+        [TestCase("menu.horizon.png")]
+        [TestCase("menu.fg.png")]
+        public void MainMenuLayer_HasItsOwnPromptAndArtListRow(string file)
+        {
+            StringAssert.Contains($"`{file}`", File.ReadAllText(VisualPromptBook), $"{file} has a prompt in the visual prompt book.");
+            StringAssert.Contains($"| `{file}`", File.ReadAllText(ArtList), $"{file} has a row in the art list.");
+        }
+
+        [TestCase("menu.bg", 2880, 1620)]
+        [TestCase("menu.station", 512, 256)]
+        [TestCase("menu.gasgiant", 1280, 800)]
+        [TestCase("menu.moon", 512, 512)]
+        [TestCase("menu.horizon", 4096, 1024)]
+        [TestCase("menu.fg", 2880, 1620)]
+        public void ArenaLayer_IsOneReplaceableFullSizeSprite_RecordedAsAPlaceholder(string name, int width, int height)
+        {
+            var path = MenuArt.Folder + "/" + name + ".png";
+            var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToArray();
+            Assert.AreEqual(1, sprites.Length);
+            Assert.AreEqual(new Rect(0, 0, width, height), sprites[0].rect);
+            var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
+            Assert.IsTrue(manifest.ShouldRegenerate(path, File.ReadAllBytes(path)), "The pending painted layer is a recorded placeholder.");
+            Assert.IsFalse(File.Exists(MenuArt.Folder + "/menu.mid.png"));
+        }
+
+        [Test]
+        public void RetiredMainMenuMidLayer_IsNoLongerPrompted()
+        {
+            StringAssert.DoesNotContain("`menu.mid.png`", File.ReadAllText(VisualPromptBook),
+                "The Horizon Arena has no single mid layer any more.");
         }
 
         [Test]

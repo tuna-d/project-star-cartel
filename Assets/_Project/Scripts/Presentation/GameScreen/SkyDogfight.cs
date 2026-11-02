@@ -16,10 +16,10 @@ namespace StarCartel.Presentation
         public float X, Y, Angle;
         public bool Flip;
 
-        /// <summary>1 while flying, fading to 0 as a burst ship falls.</summary>
+        /// <summary>1 while flying, fading to 0 in place after a burst.</summary>
         public float Alpha;
 
-        /// <summary>The ship has burst and tumbles away.</summary>
+        /// <summary>The ship has burst and is fading in place.</summary>
         public bool Dying;
 
         /// <summary>Off the stage or faded out: nothing to draw any more.</summary>
@@ -57,7 +57,7 @@ namespace StarCartel.Presentation
     /// A dogfight between a Cartel ship and a Pirate side, planned: who, which style, who loses, and the choreography as a pure
     /// function of time (the mockup's, in closed form, so it is the same on every machine and can be tested). Ship 0 is the
     /// Cartel ship, the others the Pirates. It runs about four seconds up to the burst of the losing side, then the winners fly
-    /// off and the losers tumble away; <see cref="Duration"/> is when the last ship is gone.
+    /// off and the losers fade in place; <see cref="Duration"/> is when the last ship is gone.
     /// </summary>
     public sealed class SkyDogfight
     {
@@ -102,7 +102,6 @@ namespace StarCartel.Presentation
         private readonly float _centerX, _centerY;
         private readonly bool _rightSide;
         private readonly float _chaseHit;
-        private readonly IReadOnlyList<float> _spins;
         private readonly float _hit;
         private readonly float[] _killAt;
 
@@ -111,7 +110,7 @@ namespace StarCartel.Presentation
         /// <param name="rightSide">Duel: beside the right edge of the Holo Floor, else the left.</param>
         /// <param name="centerY">Duel: the height of the circle in the stage.</param>
         /// <param name="chaseHit">Chase: the second the losers are hit.</param>
-        /// <param name="spins">The tumble of each ship once it bursts, radians per second.</param>
+        /// <param name="spins">Reserved for compatibility with existing fight plans; bursts no longer spin ships.</param>
         public SkyDogfight(int id, DogfightStyle style, ShipKind cartel, IReadOnlyList<ShipKind> pirates, ShipGroup loser, int direction,
             bool cartelLeads, float baseY, bool rightSide, float centerY, float chaseHit, IReadOnlyList<float> spins)
         {
@@ -126,7 +125,6 @@ namespace StarCartel.Presentation
             _centerY = centerY;
             _centerX = rightSide ? 1720f : 200f;
             _chaseHit = chaseHit;
-            _spins = spins;
             Lane = style == DogfightStyle.Duel ? (rightSide ? SkyLane.RightSide : SkyLane.LeftSide) : SkyLane.Upper;
 
             // The joust: the two lead ships start 2040 px apart and close at 840 px/s; the loser bursts at 60 px.
@@ -156,13 +154,11 @@ namespace StarCartel.Presentation
             {
                 var tau = t - _killAt[i];
                 var at = Flying(i, _killAt[i]);
-                var vx = Style == DogfightStyle.Joust ? 0.3f * (IsCartel(i) ? JoustSpeed : -JoustSpeed) : 0f;
-                var alpha = 1f - 0.8f * tau;
-                var y = at.Y + 40f * tau + 80f * tau * tau;
+                var alpha = Math.Max(1f - tau / 0.3f, 0f);
                 return new DogfightPose
                 {
-                    X = at.X + vx * tau, Y = y, Angle = at.Angle + _spins[i % _spins.Count] * tau, Flip = at.Flip,
-                    Alpha = Math.Max(alpha, 0f), Dying = true, Gone = alpha <= 0f || y > 1200f,
+                    X = at.X, Y = at.Y, Angle = at.Angle, Flip = at.Flip,
+                    Alpha = alpha, Dying = true, Gone = alpha <= 0f,
                 };
             }
             var pose = Flying(i, t);

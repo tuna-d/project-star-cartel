@@ -68,8 +68,8 @@ namespace StarCartel.Presentation
 
         /// <summary>A small card's face lies this far inside its frame; its name's size range, and how far it lies in from the plate's edge (less on a split plate).</summary>
         private const float MiniFaceInset = 2f;
-        private const float MiniNameSize = 13f;
-        private const float MiniNameMinSize = 8f;
+        private const float MiniNameSize = 13f * Tokens.Type.InterfaceScale;
+        private const float MiniNameMinSize = 8f * Tokens.Type.InterfaceScale;
         private const float MiniNameInset = 7f;
         private const float MiniSplitNameInset = 2f;
 
@@ -252,9 +252,6 @@ namespace StarCartel.Presentation
         /// <summary>The flight of a card let go on no Drop Zone back to its place.</summary>
         private Tween _returnFlight;
 
-        /// <summary>The Vault card flights into the Payment Ledger row that are still in the air, with the ghost and the slot each one hides.</summary>
-        private readonly List<(Tween Tween, RectTransform Ghost, CanvasGroup Slot)> _rowFlights = new();
-
         private readonly Dictionary<int, RectTransform> _handCards = new Dictionary<int, RectTransform>();
         private Sequence _handSlide;
 
@@ -301,7 +298,8 @@ namespace StarCartel.Presentation
                 || screen.DiscardPile != null) CloseDiscardPreview();
             StopHandSlide();
             _returnFlight.Stop();
-            StopRowFlights();
+            StopPaymentMotion();
+            var motion = PlanPaymentMotion(screen);
             Lights.Clear();
             _screen = screen;
             _playControls.Clear();
@@ -310,7 +308,11 @@ namespace StarCartel.Presentation
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) zoom.CloseImmediately();
             Ui.Clear(handoffArea);
             if (screen.ShowsHandoffScreen) ShowHandoff(screen);
-            else ShowGame(screen);
+            else
+            {
+                ShowGame(screen);
+                PlayPaymentMotion(screen, motion);
+            }
             ReturnPlayPicture();
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
@@ -407,7 +409,6 @@ namespace StarCartel.Presentation
             ShowHand(screen);
             ShowOverlay(screen);
             ShowLedger(screen);
-            PlayRowFlights(screen);
         }
 
         /// <summary>
@@ -457,7 +458,6 @@ namespace StarCartel.Presentation
             _openColumn = null;
             _floorColumns.Clear();
             _paymentDropArea = null;
-            DestroyVaultShelf();
             if (!LedgerInPlayback) CloseLedger();
             moveLogView.Show(screen.MoveLog);
 
@@ -490,12 +490,14 @@ namespace StarCartel.Presentation
         private void ShowMiddle(ScreenModel screen, PlayerView view)
         {
             ShowTurn(screen, view);
-            promptText.text = screen.Prompt;
+            promptText.text = screen.Notice ?? screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
+            var systemsWidth = Mathf.Ceil(systemsText.GetPreferredValues(systemsText.text).x) + 4f;
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
-                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 200f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, 160f, 56f, 30f);
-            endTurnButton.interactable = screen.CanEndTurn;
+                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, 30f);
+            endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
+            endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }
 
         /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>
@@ -689,10 +691,10 @@ namespace StarCartel.Presentation
         /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
         private void MiniCaption(Transform panel, string text, Color colour, float x, float top, float width)
         {
-            var caption = Ui.Text("Caption", panel, boldFont, 15f, colour, TextAlignmentOptions.Left, text);
+            var caption = Ui.Text("Caption", panel, boldFont, Tokens.Type.Interface(15f), colour, TextAlignmentOptions.Left, text);
             caption.enableAutoSizing = true;
-            caption.fontSizeMin = 10f;
-            caption.fontSizeMax = 15f;
+            caption.fontSizeMin = Tokens.Type.Interface(10f);
+            caption.fontSizeMax = Tokens.Type.Interface(15f);
             Ui.Place(caption.rectTransform, x, top, width, MiniCaptionHeight);
         }
 
@@ -727,7 +729,7 @@ namespace StarCartel.Presentation
             var stripe = Ui.Panel("Stripe", chip.transform, colour);
             Ui.Place(stripe.rectTransform, 0f, 0f, StripeWidth, ChipHeight);
 
-            var size = own ? Tokens.Type.Caption + 2f : Tokens.Type.Caption;
+            var size = own ? Tokens.Type.Caption + Tokens.Type.Interface(2f) : Tokens.Type.Caption;
             var name = Ui.Text("System", chip.transform, boldFont, size, colour, TextAlignmentOptions.Left,
                 number != null ? $"{system.Name} #{number}" : system.Name);
             name.fontStyle = FontStyles.UpperCase;
@@ -761,7 +763,6 @@ namespace StarCartel.Presentation
         private void Awake()
         {
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
-            if (endTurnButton.targetGraphic is Image warpRing) warpRing.preserveAspect = true;
             RememberTurnRow();
         }
 
@@ -848,29 +849,26 @@ namespace StarCartel.Presentation
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
-            var shelfOpen = screen.VaultShelfOpen;
-            var content = _vaultBubble.Build(_style, screen.Viewer.Index, shelfOpen, ReduceMotion);
+            // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault drawer opens
+            // and the Vault door stays shut, so the same cards never show in two places.
+            var paying = screen.ViewerPays;
+            var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion);
             var vaultTotal = view.VaultValue(screen.Viewer);
-            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), 34f,
+            var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), Tokens.Type.Interface(34f),
                 TextAlignmentOptions.Center, Tokens.Colors.Text);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             label.rectTransform.sizeDelta = new Vector2(88f, 52f);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 18f;
-            label.fontSizeMax = 34f;
+            label.fontSizeMin = Tokens.Type.Interface(18f);
+            label.fontSizeMax = Tokens.Type.Interface(34f);
             label.rectTransform.anchoredPosition = new Vector2(0f, 5f);
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = screen.Vault;
-            if (shelfOpen)
-            {
-                ShowVaultShelf(screen, cards, vaultTotal);
-                return;
-            }
-            FoldVaultShelf();
+            if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,
                 Mathf.Max(content.rect.height, CardHeight * TableCardScale + Mathf.Max(0, cards.Count - 1) * VaultCardStep));
@@ -882,154 +880,6 @@ namespace StarCartel.Presentation
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
             }
-        }
-
-        private VaultShelf _vaultShelf;
-        private VaultShelf _foldingShelf;
-
-        /// <summary>The Vault cards that were chosen at the last draw of the shelf, to tell which were chosen since and fly into the row.</summary>
-        private readonly HashSet<int> _shelfChosen = new HashSet<int>();
-
-        /// <summary>A chosen card's flight from the shelf to the viewer's row, started once the row is drawn.</summary>
-        private readonly List<(Card Card, Vector3 From, float Scale)> _pendingFlights = new List<(Card, Vector3, float)>();
-
-        /// <summary>Where the Vault card last dropped on the row was let go (world), so its flight into the row starts there.</summary>
-        private (int Id, Vector3 Position)? _releasedAt;
-
-        private const float RowFlightTime = 0.3f;
-        private const float TraceAlpha = 0.3f;
-
-        /// <summary>
-        /// A chosen Vault card leaves a faint ticked trace in its place on the shelf (not lifted, not draggable); clicking
-        /// the trace takes the card back. A card chosen since the last draw also flies from the shelf into the viewer's row.
-        /// </summary>
-        private void MarkTrace(ScreenModel screen, CardView view, Card card, float scale, bool shelfFresh)
-        {
-            var rect = (RectTransform)view.transform;
-            view.gameObject.AddComponent<CanvasGroup>().alpha = TraceAlpha;
-            MarkChosen(rect, lift: false);
-            if (shelfFresh || ReduceMotion || _shelfChosen.Contains(card.InstanceId)) return;
-            var from = _releasedAt is { } released && released.Id == card.InstanceId ? released.Position : rect.position;
-            _pendingFlights.Add((card, from, scale));
-        }
-
-        /// <summary>After the whole screen is drawn: flies a ghost of each newly chosen Vault card to its place in the viewer's row.</summary>
-        private void PlayRowFlights(ScreenModel screen)
-        {
-            var row = Ledger?.ViewerRow;
-            foreach (var (card, from, scale) in _pendingFlights)
-            {
-                var slot = row == null ? null : row.Find("Chosen")?.Find($"Chosen {card}") as RectTransform;
-                if (slot == null) continue;
-                var group = slot.GetComponent<CanvasGroup>() ?? slot.gameObject.AddComponent<CanvasGroup>();
-                group.alpha = 0f;
-                var ghost = CreateGhost(card, transform);
-                ghost.SetAsLastSibling();
-                ghost.name = $"Row flight {card}";
-                foreach (var graphic in ghost.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
-                ghost.position = from;
-                ghost.localScale = new Vector3(scale, scale, 1f);
-                var to = slot.position;
-                var end = slot.lossyScale;
-                var start = ghost.localScale;
-                var flight = Tween.Custom(0f, 1f, RowFlightTime, k =>
-                {
-                    if (ghost == null) return;
-                    ghost.position = Vector3.Lerp(from, to, k);
-                    ghost.localScale = Vector3.Lerp(start, new Vector3(end.x / transform.lossyScale.x, end.y / transform.lossyScale.y, 1f), k);
-                }, Ease.OutCubic, useUnscaledTime: true);
-                _rowFlights.Add((flight, ghost, group));
-                flight.OnComplete(() =>
-                {
-                    if (ghost != null) Destroy(ghost.gameObject);
-                    if (group != null) group.alpha = 1f;
-                    _rowFlights.RemoveAll(f => f.Ghost == ghost);
-                });
-            }
-            _pendingFlights.Clear();
-            _releasedAt = null;
-            _shelfChosen.Clear();
-            if (screen.Panel == DecisionPanel.Payment) foreach (var id in screen.ChosenCards) _shelfChosen.Add(id);
-        }
-
-        /// <summary>Ends every Vault card flight at once, so a redraw never leaves a slot hidden or a ghost behind.</summary>
-        private void StopRowFlights()
-        {
-            foreach (var (tween, ghost, slot) in _rowFlights)
-            {
-                tween.Stop();
-                if (ghost != null) Destroy(ghost.gameObject);
-                if (slot != null) slot.alpha = 1f;
-            }
-            _rowFlights.Clear();
-        }
-
-        /// <summary>The Vault Shelf while the viewer pays, else null (it is folding into the crystal, or gone).</summary>
-        public VaultShelf VaultShelf => _vaultShelf != null && _vaultShelf.IsAlive ? _vaultShelf : null;
-
-        /// <summary>
-        /// The Vault Shelf: the viewer's Vault cards at full size along the planet rim while they pay, each picked by tap or
-        /// drag like the Planets on the Holo Floor. It opens out of the crystal when the payment begins; while it is open
-        /// every draw of the screen lays the cards in place again without the animation.
-        /// </summary>
-        private void ShowVaultShelf(ScreenModel screen, IReadOnlyList<Card> cards, int vaultTotal)
-        {
-            var device = GetComponent<DeviceLayout>();
-            var fresh = _vaultShelf == null || !_vaultShelf.IsAlive;
-            if (fresh)
-            {
-                _foldingShelf?.Destroy();
-                _foldingShelf = null;
-                _vaultShelf = VaultShelf.Create(_style, (RectTransform)vaultArea.parent, handArea);
-            }
-            device.Areas.PlaceShelf(_vaultShelf.Root, device.Layout);
-            _vaultShelf.Reset("YOUR VAULT  ·  " + Crystals.Format(vaultTotal));
-            var placement = _vaultShelf.Place(cards.Count);
-            for (var c = 0; c < cards.Count; c++)
-            {
-                var card = AddCard(_vaultShelf.Cards, cards[c], placement.X(c), placement.Top, placement.Scale,
-                    ClickFor(screen, cards[c]));
-                if (ChoosingCards(screen)) Dim(card.gameObject);
-                else if (screen.Panel == DecisionPanel.Payment && screen.ChosenCards.Contains(cards[c].InstanceId))
-                    MarkTrace(screen, card, cards[c], placement.Scale, fresh);
-                else MarkForPayment(screen, card, cards[c]);
-            }
-            if (screen.Panel != DecisionPanel.Payment) _shelfChosen.Clear();
-            if (!fresh) return;
-            var pulse = vaultArea.Find(VaultBubble.CrystalName) as RectTransform;
-            _vaultShelf.Open(vaultArea, pulse, ReduceMotion ? null : CrystalFlare(vaultArea), ReduceMotion);
-        }
-
-        /// <summary>The soft light that flares behind the crystal while the Vault Shelf opens.</summary>
-        private Image CrystalFlare(RectTransform crystal)
-        {
-            var flare = Ui.Panel("Flare", crystal, CardPalette.WithAlpha(CardPalette.Crystal, 0f), PaymentSpark);
-            flare.type = Image.Type.Simple;
-            flare.preserveAspect = true;
-            var grow = -Mathf.Min(crystal.rect.width, crystal.rect.height) * 0.35f;
-            Ui.Stretch(flare.rectTransform, grow, grow, grow, grow);
-            flare.transform.SetAsFirstSibling();
-            return flare;
-        }
-
-        /// <summary>The payment ended: the Vault Shelf folds back into the crystal.</summary>
-        private void FoldVaultShelf()
-        {
-            var shelf = _vaultShelf;
-            _vaultShelf = null;
-            if (shelf == null || !shelf.IsAlive) return;
-            _foldingShelf?.Destroy();
-            _foldingShelf = shelf;
-            shelf.Fold(vaultArea, ReduceMotion);
-        }
-
-        /// <summary>Takes the Vault Shelf away at once, folding or not.</summary>
-        private void DestroyVaultShelf()
-        {
-            _vaultShelf?.Destroy();
-            _vaultShelf = null;
-            _foldingShelf?.Destroy();
-            _foldingShelf = null;
         }
 
         /// <summary>
@@ -1074,7 +924,6 @@ namespace StarCartel.Presentation
                     rect.SetSiblingIndex(sibling);
                     drag.PutDown();
                 }
-                if (zone == DropZone.PaymentArea) _releasedAt = (card.InstanceId, rect.position);
                 if (zone.HasValue || screen.ChosenCards.Contains(card.InstanceId) || ReduceMotion)
                     Settle();
                 else _returnFlight = Tween.UIAnchoredPosition(rect, rect.anchoredPosition, home, ReturnDuration, Ease.OutCubic)
@@ -1124,13 +973,14 @@ namespace StarCartel.Presentation
         {
             var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
             if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
-            handGroup.alpha = screen.ViewerPays ? 0.3f : opponentTurn ? 0.45f : 1f;
+            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment), so it needs no dimming.
+            handGroup.alpha = 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             Ui.Clear(handArea, held != null ? held.transform : null);
 
-            if (!screen.IsSpectatorView) ShowAutoSortToggle(screen);
+            if (!screen.IsSpectatorView && !screen.ViewerPays) ShowAutoSortToggle(screen);
             ShowHandPipStrip(screen);
 
             var hand = screen.Hand;
@@ -1250,7 +1100,7 @@ namespace StarCartel.Presentation
         private void ShowHandPipStrip(ScreenModel screen)
         {
             const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
-            const float padding = 18f, headingWidth = 54f, countWidth = 48f, gap = 12f;
+            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = 12f;
             var count = screen.HandCount;
             var places = Mathf.Max(count, screen.HandLimit);
             var pipsWidth = places * pipStep - (pipStep - pipWidth);
@@ -1258,7 +1108,7 @@ namespace StarCartel.Presentation
             var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
             Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
             Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
-            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
+            var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, Tokens.Type.Interface(15f), Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
             heading.characterSpacing = 2f;
             Ui.Place(heading.rectTransform, padding, 0f, headingWidth, height);
             var pips = Ui.Rect("Pips", strip.transform);
@@ -1277,7 +1127,7 @@ namespace StarCartel.Presentation
                     Ui.Stretch(empty.rectTransform, 1f, 1f, 1f, 1f);
                 }
             }
-            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, 15f, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
+            var total = Ui.Text("Count", strip.transform, _style.HeadingFont, Tokens.Type.Interface(15f), Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 $"{count}/{screen.HandLimit}");
             Ui.Place(total.rectTransform, width - padding - countWidth, 0f, countWidth, height);
             strip.rectTransform.SetAsFirstSibling();

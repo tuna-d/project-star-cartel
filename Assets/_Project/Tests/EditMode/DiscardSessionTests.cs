@@ -9,15 +9,20 @@ namespace StarCartel.Tests
     /// <summary>Choosing the cards to discard at the end of a turn through the <see cref="HotSeatSession"/>.</summary>
     public class DiscardSessionTests
     {
-        /// <summary>A two-player session in which P0 ended their second turn with 9 cards and must discard 2.</summary>
+        private const int TurnTimer = 60;
+
+        /// <summary>A two-player session in which P0's second turn ran out of time with 9 cards and must discard 2.</summary>
         private static HotSeatSession SessionWhereP0MustDiscardTwo()
         {
-            var session = HotSeatSession.Start(2, 7UL, openHands: true);
-            for (var i = 0; i < 3; i++)
+            // The Hand limit stops P0 ending the turn on nine cards with plays left: the Turn Timer ends it.
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: TurnTimer);
+            for (var i = 0; i < 2; i++)
             {
                 session.PlaybackFinished();
                 session.EndTurn();
             }
+            session.PlaybackFinished();
+            session.TimePassed(TurnTimer);
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
             return session;

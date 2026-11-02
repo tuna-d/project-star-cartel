@@ -16,6 +16,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Sprite ambientMoonSprite;
         [SerializeField] private Sprite asteroidSprite;
         [SerializeField] private Sprite satelliteSprite;
+        public Sprite SatelliteSprite => satelliteSprite;
         [SerializeField] private Sprite ambientGlowSprite;
         [Tooltip("One picture per ShipKind, in the order of the enum (Art/Placeholders/ship-*.png).")]
         [SerializeField] private Sprite[] shipSprites;

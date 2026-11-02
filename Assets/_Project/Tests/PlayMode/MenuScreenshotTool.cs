@@ -1,10 +1,9 @@
 using System.Collections;
 using System.IO;
-using System.Linq;
-using TMPro;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
+using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -46,14 +45,13 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
             yield return null;
-            Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(button => button.GetComponentInChildren<TMP_Text>()?.text == players.ToString()).onClick.Invoke();
-            yield return null;
+            GameObject.Find("Crew seat " + players).GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.3f);
             var traffic = Object.FindFirstObjectByType<SkyTraffic>();
             traffic.enabled = false;
-            traffic.Show(new SkyPass(1, new[] { new PlannedShip(ShipKind.Cruiser, 0f, 0f) }, 1, SkyLane.Upper, 0.3f, 0.05f), 5f);
-            traffic.Show(new SkyPass(2, new[] { new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0.03f, 0.05f) },
-                -1, SkyLane.Upper, 0.55f, 0.07f), 6f);
+            var fight = new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
+                direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
+            traffic.Show(fight, fight.Bursts[0].Time + 0.05f);
             yield return null;
             Canvas.ForceUpdateCanvases();
 

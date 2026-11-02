@@ -144,8 +144,8 @@ namespace StarCartel.Tests
             {
                 Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
                     "The Comm Pod shows each held Planet as a card.");
-                Assert.AreEqual(StarSystems.Get(system).Size - count, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
-                    "The Comm Pod outlines each missing Planet.");
+                Assert.AreEqual(0, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                    "A Comm Pod miniature draws no missing-Planet ghosts.");
             }
         }
 

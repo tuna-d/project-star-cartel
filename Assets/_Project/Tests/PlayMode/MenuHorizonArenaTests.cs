@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.Presentation;
+using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,14 +12,15 @@ using UnityEngine.UI;
 
 namespace StarCartel.Tests
 {
-    /// <summary>The main menu's nebula core scene, its Eclipse emblem title, the smaller top buttons and the splash hand-off.</summary>
-    public class MenuNebulaCoreTests : PlayModeInputFixture
+    /// <summary>The Horizon Arena scene, Eclipse title, top buttons and splash hand-off.</summary>
+    public class MenuHorizonArenaTests : PlayModeInputFixture
     {
         private bool _reduceMotion;
 
         public override void Setup()
         {
             base.Setup();
+            BrandHandoff.Clear();
             _reduceMotion = GameLaunch.Settings.ReduceMotion;
         }
 
@@ -50,36 +52,43 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Scene_HasANebulaCoreWithTwinStars_AndNoRingedPlanet()
+        public IEnumerator Scene_UsesThePaintedNebula_WithoutTheRetiredRuntimeCore()
         {
             yield return OpenMenu();
-
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
             var sprites = art.GetComponentsInChildren<Image>().Where(i => i.sprite != null).Select(i => i.sprite.name).ToArray();
-            CollectionAssert.DoesNotContain(sprites, "menu.mid", "The old mid layer held the ringed planet.");
-            CollectionAssert.Contains(sprites, "menu.core", "The nebula core is the mid layer.");
-            var core = art.transform.Find("Key art mid");
-            Assert.AreEqual(2, core.Cast<Transform>().Count(t => t.name.StartsWith("Twin star")), "Two stars shine in the core.");
-            Assert.IsNotNull(art.transform.Find("Key art foreground"), "The asteroids and the satellite stay in front.");
+            CollectionAssert.DoesNotContain(sprites, "menu.mid");
+            CollectionAssert.DoesNotContain(sprites, "menu.core", "The nebula is part of the replaceable background image.");
+            CollectionAssert.Contains(sprites, "menu.bg");
+            CollectionAssert.Contains(sprites, "menu.gasgiant");
+            Assert.IsNotNull(art.transform.Find("Key art station/Station beacon 0"));
         }
 
         [UnityTest]
-        public IEnumerator SkyTraffic_FliesBehindTheMenu_BetweenTheCoreAndTheAsteroids()
+        public IEnumerator SkyTraffic_DogfightsBehindTheMenu_AboveTheHorizon()
         {
             yield return OpenMenu();
 
             var art = Object.FindFirstObjectByType<MenuKeyArt>();
             var traffic = art.GetComponentInChildren<SkyTraffic>();
             Assert.IsNotNull(traffic, "The game screen's Sky Traffic is reused.");
-            var mid = art.transform.Find("Key art mid").GetSiblingIndex();
-            var fg = art.transform.Find("Key art foreground").GetSiblingIndex();
+            var mid = art.transform.Find("Key art moon").GetSiblingIndex();
+            var fg = art.transform.Find("Key art horizon").GetSiblingIndex();
             var at = traffic.transform.GetSiblingIndex();
             Assert.Greater(at, mid);
             Assert.Less(at, fg);
             traffic.Seed(1);
-            var until = Time.realtimeSinceStartup + 25f;
-            while (traffic.ShipsFlown == 0 && Time.realtimeSinceStartup < until) yield return null;
-            Assert.Greater(traffic.ShipsFlown, 0, "Ships pass in the sky behind the menu.");
+            traffic.enabled = false;
+            var fight = new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
+                direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
+            traffic.Show(fight, 2.1f);
+            Assert.AreEqual(2, traffic.Flying);
+            Assert.Greater(traffic.Effects, 0, "The fleets trade laser fire.");
+            traffic.Clear();
+            yield return null;
+            traffic.Show(fight, fight.Bursts[0].Time + 0.05f);
+            Assert.IsTrue(traffic.GetComponentsInChildren<Image>().Any(i => i.name == "Shockwave"), "The menu reuses the in-place ShipBurst.");
+
         }
 
         [UnityTest]
@@ -177,14 +186,29 @@ namespace StarCartel.Tests
             Release(keyboard.qKey);
             var until = Time.realtimeSinceStartup + 8f;
             while (SceneManager.GetActiveScene().name != GameLaunch.MainMenuScene && Time.realtimeSinceStartup < until) yield return null;
-            yield return null;
-            var emblem = (RectTransform)GameObject.Find("Emblem").transform;
+            GameObject emblemObject = null;
+            while ((emblemObject = GameObject.Find("Emblem")) == null && Time.realtimeSinceStartup < until) yield return null;
+            var emblem = (RectTransform)emblemObject.transform;
             var title = (RectTransform)GameObject.Find("Title").transform;
+            // The lowest point each reaches while the menu settles is where the rise starts from, however many frames the scene
+            // load took before the first one was seen.
             var emblemStart = emblem.anchoredPosition;
             var titleStart = title.anchoredPosition;
 
             until = Time.realtimeSinceStartup + 2f;
-            while (Time.realtimeSinceStartup < until) yield return null;
+            while (Time.realtimeSinceStartup < until)
+            {
+                if (emblem == null || title == null)
+                {
+                    emblem = (RectTransform)GameObject.Find("Emblem").transform;
+                    title = (RectTransform)GameObject.Find("Title").transform;
+                }
+                emblemStart = Vector2.Min(emblemStart, emblem.anchoredPosition);
+                titleStart = Vector2.Min(titleStart, title.anchoredPosition);
+                yield return null;
+            }
+            emblem = (RectTransform)GameObject.Find("Emblem").transform;
+            title = (RectTransform)GameObject.Find("Title").transform;
 
             Assert.Greater(emblem.anchoredPosition.y, emblemStart.y + 20f, "The emblem rises into place.");
             Assert.Greater(title.anchoredPosition.y, titleStart.y + 20f, "The wordmark rises with it.");

@@ -11,7 +11,7 @@ namespace StarCartel.Presentation
     {
         public const float Duration = 2f;
         private const float EmblemSize = 260f;
-        private const float WordmarkSize = 120f;
+        private const float WordmarkSize = 120f * Tokens.Type.InterfaceScale;
         private const float Gap = 44f;
         private const float LongestFrame = 0.1f;
 
