@@ -70,8 +70,8 @@ namespace StarCartel.Tests
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY"));
-            renderer.VaultOf(new PlayerId(0)).GetComponent<VaultBubble>()?.SetOpen(true);
+                .Any(b => b.isActiveAndEnabled && b.LabelText() == "PAY"));
+            if (renderer.VaultOf(new PlayerId(0)).TryGetComponent<VaultBubble>(out var vault)) vault.SetOpen(true);
             Assert.IsTrue(renderer.VaultOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Any(c => c.name == moneyName));
             // The creditor is at the screen now: the Planet joined their Holo Floor as a column of its own.
             Assert.AreEqual(0, renderer.Viewer.Index);
@@ -105,7 +105,8 @@ namespace StarCartel.Tests
             var overlay =Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea;
             var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
-            return (RectTransform)(cards.FirstOrDefault(c => c.transform.IsChildOf(overlay)) ?? cards.Single()).transform;
+            var inOverlay = cards.FirstOrDefault(c => c.transform.IsChildOf(overlay));
+            return (RectTransform)(inOverlay != null ? inOverlay : cards.Single()).transform;
         }
 
         private static Vector2 Centre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
@@ -132,7 +133,7 @@ namespace StarCartel.Tests
         }
 
         private static HoloButton PayButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
+            .Single(b => b.isActiveAndEnabled && b.LabelText() == "PAY");
 
         private static void AssertPayDisabled(string when)
         {

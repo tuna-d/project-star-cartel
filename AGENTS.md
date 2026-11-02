@@ -28,9 +28,10 @@ When implementing a spec as a subagent, follow "As an implement-spec subagent" b
    implement the behavior to make it pass, then refactor while keeping tests green.
    Writing and running the required tests is part of the authorized ticket work;
    proceed without asking the owner whether to use TDD, write tests, or run them.
-4. Run the tests with the command in `CLAUDE.md` ("Çalışma") before opening the PR and
-   report the result honestly. It does not work while the Unity Editor has the project
-   open: ask the repo owner to close it, and leave launching the Editor to them.
+4. Run the tests through `tools/unity.ps1` (see `CLAUDE.md`, "Çalışma") before opening
+   the PR and report the result honestly. It does not work while the Unity Editor has
+   this checkout open: ask the repo owner to close it, and leave launching the Editor to
+   them.
 5. Commit to the ticket branch only and open the PR against `development`, referencing
    the issue.
 
@@ -67,11 +68,13 @@ owns branches, PRs, merges and issue closing. You build one ticket:
 
 1. Work in your worktree on its temporary branch, based on the integration branch the
    brief names. Merge the integration branch tip into your branch before reporting done.
-2. Use TDD. Run only the tests for your ticket with the command in `CLAUDE.md`; the
-   orchestrator runs the full suite.
+2. Use TDD. Get the Library with `tools/provision-library.ps1` as the brief says. Run
+   your ticket's tests plus the classes `tools/affected-tests.ps1` lists, through
+   `tools/unity.ps1`; the orchestrator runs the full suite.
 3. Skip "Finishing a ticket": open no PR, merge nothing, close no issue.
-4. Review: if the ticket has `needs-claude-review`, skip it. Otherwise run
-   `/code-review medium` (never `ultra`) on your diff and fix what it raises.
+4. Review: if the ticket has `needs-claude-review`, skip it. Otherwise review your own
+   diff against the ticket and `CODING_STANDARDS.md` and fix what you find; you cannot
+   start the subagents `/code-review` needs.
 5. Report in your final message: what changed and where, decisions, open points, the
    actual test results (including failures or tests that could not run).
 6. Stuck (spec gap, ADR or `docs/rules.md` conflict, test red after two attempts, design

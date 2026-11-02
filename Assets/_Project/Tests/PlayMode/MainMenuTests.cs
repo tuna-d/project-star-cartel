@@ -207,7 +207,7 @@ namespace StarCartel.Tests
             foreach (var label in new[] { "CREDITS", "HOW TO PLAY", "SETTINGS" })
             {
                 var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                    .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
+                    .First(b => b.LabelText() == label);
                 var corners = new Vector3[4];
                 ((RectTransform)button.transform).GetWorldCorners(corners);
                 Assert.Greater((corners[0].y - titleTop) / scale, 20f, $"{label} stands clear of the title's top edge.");
@@ -222,7 +222,7 @@ namespace StarCartel.Tests
             yield return null;
 
             var start = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.GetComponentInChildren<TMP_Text>()?.text == "LAUNCH");
+                .First(b => b.LabelText() == "LAUNCH");
             var corners = new Vector3[4];
             ((RectTransform)start.transform).GetWorldCorners(corners);
             var canvas = start.GetComponentInParent<Canvas>().rootCanvas;
@@ -405,7 +405,7 @@ namespace StarCartel.Tests
         }
 
         private static Button ButtonLabelled(string label) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .First(b => b.LabelText() == label);
 
         private IEnumerator Click(Mouse mouse, RectTransform target)
         {

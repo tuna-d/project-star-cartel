@@ -111,7 +111,7 @@ namespace StarCartel.Presentation
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (GetComponent<CardPointer>()?.ConsumesPress == true) return;
+            if (TryGetComponent<CardPointer>(out var pointer) && pointer.ConsumesPress) return;
             _dragging = true;
             Rest();
             transform.localRotation = Quaternion.identity;

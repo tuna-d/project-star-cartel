@@ -333,7 +333,7 @@ namespace StarCartel.Tests
         private IEnumerator Click(string label)
         {
             var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .First(b => b.isActiveAndEnabled && b.LabelText() == label);
             yield return Click((RectTransform)button.transform);
         }
 

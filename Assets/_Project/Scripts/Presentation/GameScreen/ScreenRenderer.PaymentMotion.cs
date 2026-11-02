@@ -199,7 +199,8 @@ namespace StarCartel.Presentation
             }
             Glide(handArea, handArea.anchoredPosition + new Vector2(0f, GameAreas.HandTravel), handArea.anchoredPosition, 0f, OpenHand, Ease.InOutCubic);
             Fade(GroupOf(plan.OldFloor), 1f, 0f, 0f, OpenFloorFade);
-            if (_floor.Find("Table tray")?.GetComponent<Image>() is { } tray)
+            var trayRect = _floor.Find("Table tray");
+            if (trayRect != null && trayRect.TryGetComponent<Image>(out var tray))
             {
                 var alpha = tray.color.a;
                 FadeImage(tray, alpha, OpenTrayStart, OpenTray);
@@ -357,7 +358,9 @@ namespace StarCartel.Presentation
         private void PopBadge(CardView view, int id, float at)
         {
             var column = view.transform.parent;
-            var badge = (column.Find($"Badge {id}") ?? column.Find($"Cant pay {id}")) as RectTransform;
+            var badgeTransform = column.Find($"Badge {id}");
+            if (badgeTransform == null) badgeTransform = column.Find($"Cant pay {id}");
+            var badge = badgeTransform as RectTransform;
             if (badge == null) return;
             var rest = badge.localScale;
             badge.localScale = new Vector3(0f, 0f, 1f);

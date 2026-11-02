@@ -73,14 +73,24 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    - Default for implementers and review fixes: Sonnet 5.5.
    - Opus only with the repo owner's approval, asked the same way as `gpt-6-astra`.
    - Subagents inherit the session's effort level; don't change it.
-6. **Tests.** A subagent runs only the tests for its own ticket in its worktree. After
-   every ticket has landed, the orchestrator runs the full EditMode suite once in the main
-   checkout (the Unity Editor must be closed; ask the repo owner to close it) and reports
-   the actual result.
+6. **Worktrees and tests.**
+   - Run at most five Unity worktrees at once: each Library is about 5 GB, drive C: is
+     small, and RAM and the providers' rate limits run out past that. Start the next
+     ticket when one lands.
+   - Every brief tells the subagent to get its Library with `tools/provision-library.ps1`,
+     naming a finished worktree for `-From` when there is one, and to run Unity only
+     through `tools/unity.ps1`.
+   - A subagent runs its own ticket's tests plus the classes `tools/affected-tests.ps1`
+     lists for its diff.
+   - After each merge, the orchestrator runs the full PlayMode suite in the integration
+     branch's worktree in the background, so a ticket that breaks another class's tests
+     is found while the next tickets build. After every ticket has landed, it runs the
+     full EditMode and PlayMode suites there once and reports the actual result. The
+     integration worktree is not open in the Editor, so the owner keeps working.
 7. **Review.**
-   - A `ready-for-codex` ticket without `needs-claude-review`: its subagent runs
-     `/code-review medium` on its own diff and fixes what it raises.
-   - A `ready-for-codex` ticket with `needs-claude-review`: its subagent skips the review.
+   - A Codex subagent cannot start subagents, so it cannot run `/code-review`: it reviews
+     its own diff against the ticket and fixes what it finds.
+   - A `ready-for-codex` ticket with `needs-claude-review`: its subagent skips even that.
    - After all tickets land, the orchestrator runs the skill's `code-review` once over the
      integration branch (`medium` at most, never `ultra`). That review covers the
      `needs-claude-review` tickets.

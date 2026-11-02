@@ -144,7 +144,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void SetBannerUnderLedger(bool ledgerUp)
         {
-            var hidden = ledgerUp && GetComponent<DeviceLayout>()?.Layout != ScreenLayout.Portrait;
+            var hidden = ledgerUp && !IsPortrait;
             if (promptText != null) promptText.gameObject.SetActive(!hidden);
             if (systemsText != null) systemsText.gameObject.SetActive(!hidden);
             if (turnText != null) turnText.gameObject.SetActive(!hidden);
@@ -171,7 +171,7 @@ namespace StarCartel.Presentation
         {
             var layer = into != null ? into : LedgerLayer;
             var area = layer.rect;
-            var portrait = GetComponent<DeviceLayout>()?.Layout == ScreenLayout.Portrait;
+            var portrait = IsPortrait;
             var viewerRow = !playing && screen != null && screen.ViewerPays && screen.Ledger.DemandId == ledger.DemandId
                 ? ledger.RowOf(screen.Viewer) : null;
 
@@ -495,7 +495,10 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Opens the viewer's Vault bubble so cards can land in it, or closes it again; no effect while it is not drawn.</summary>
-        public void SetVaultOpen(bool open) => _vaultBubble?.SetOpen(open);
+        public void SetVaultOpen(bool open)
+        {
+            if (_vaultBubble != null) _vaultBubble.SetOpen(open);
+        }
 
         /// <summary>Whether the viewer's Vault bubble is open.</summary>
         public bool IsVaultOpen => _vaultBubble != null && _vaultBubble.IsOpen;
@@ -579,13 +582,13 @@ namespace StarCartel.Presentation
         public IReadOnlyList<int> LandedCards(int row) => _landed[row];
 
         /// <summary>The total shown for row <paramref name="row"/>, as the text of its Total label.</summary>
-        public string TotalText(int row) => _totals[row]?.text ?? "";
+        public string TotalText(int row) => _totals[row] != null ? _totals[row].text : "";
 
         /// <summary>The notes shown for row <paramref name="row"/> (overpaid, Planets, nothing to pay with); empty until its cards have landed.</summary>
-        public string NoteText(int row) => _notes[row]?.text ?? "";
+        public string NoteText(int row) => _notes[row] != null ? _notes[row].text : "";
 
         /// <summary>Where the payer of row <paramref name="row"/> stands, as its State label says ("waiting…", "paid"…).</summary>
-        public string StateText(int row) => _states[row]?.text ?? "";
+        public string StateText(int row) => _states[row] != null ? _states[row].text : "";
 
         /// <summary>The place for the <paramref name="index"/>th card of row <paramref name="row"/>.</summary>
         public RectTransform Slot(int row, int index) => _slots[row][index];

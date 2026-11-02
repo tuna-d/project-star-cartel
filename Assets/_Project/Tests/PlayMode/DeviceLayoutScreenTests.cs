@@ -140,11 +140,11 @@ namespace StarCartel.Tests
         }
 
         private Button OverlayButton(string label) => _renderer.OverlayArea.GetComponentsInChildren<Button>()
-            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .Single(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         /// <summary>The button labelled <paramref name="label"/> in the viewer's row of the Payment Ledger.</summary>
         private Button LedgerButton(string label) => _renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>()
-            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .Single(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         /// <summary>The Payment Ledger's panel and the controls of the viewer's row lie inside the safe area.</summary>
         private void AssertLedgerFits()

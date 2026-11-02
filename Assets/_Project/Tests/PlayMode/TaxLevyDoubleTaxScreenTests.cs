@@ -160,18 +160,18 @@ namespace StarCartel.Tests
         }
 
         private static HoloButton Button(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         private IEnumerator ClickButton(string label)
         {
             var button = Button(label);
-            Assert.IsNotNull(button, $"{label} is shown. Buttons: " + string.Join(" | ", Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled).Select(b => b.GetComponentInChildren<TMP_Text>()?.text)));
+            Assert.IsNotNull(button, $"{label} is shown. Buttons: " + string.Join(" | ", Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled).Select(b => b.LabelText())));
             Assert.IsTrue(button.interactable, $"{label} can be pressed.");
             var at = Centre((RectTransform)button.transform);
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = at }, hits);
             Assert.IsTrue(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(button.transform),
-                $"{label} can be reached; the pointer hits {(hits.Count > 0 ? hits[0].gameObject.name + " under " + hits[0].gameObject.transform.parent?.name : "nothing")}.");
+                $"{label} can be reached; the pointer hits {(hits.Count > 0 ? hits[0].gameObject.name + " under " + hits[0].gameObject.transform.parent.name : "nothing")}.");
             yield return Click(at);
         }
 

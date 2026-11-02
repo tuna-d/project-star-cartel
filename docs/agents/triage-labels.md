@@ -37,6 +37,10 @@ blocked by the `needs-art` ticket.
 
 Every ticket gets one line, "Why this label", giving the reason for its label.
 
+Every bullet of the spec's Implementation Decisions lands in some ticket's acceptance
+criteria, chores included (a version bump, a doc to update, a placeholder to remove);
+a decision with no ticket is never built.
+
 Claude adds `needs-claude-review` only to `ready-for-codex` tickets whose PR deserves
 a Claude review: changes to `GameCore` or `AI` rule logic, work spanning several
 modules, and anything hard to reverse (asmdef, `ProjectSettings`, scene structure).

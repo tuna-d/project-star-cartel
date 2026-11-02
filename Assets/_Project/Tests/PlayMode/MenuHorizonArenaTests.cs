@@ -40,7 +40,7 @@ namespace StarCartel.Tests
         }
 
         private static Button Top(string label) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .First(b => b.GetComponentInChildren<TMP_Text>()?.text == label);
+            .First(b => b.LabelText() == label);
 
         private static bool Apart(RectTransform a, RectTransform b)
         {
