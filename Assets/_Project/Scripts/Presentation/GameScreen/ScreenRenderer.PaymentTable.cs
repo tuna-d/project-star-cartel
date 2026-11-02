@@ -53,7 +53,7 @@ namespace StarCartel.Presentation
         /// <summary>The caption's band above the columns, and the width and height of a value badge (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
         private const float BadgeWidth = 104f, BadgeHeight = 60f, BadgeOverhang = 34f, BadgeRise = 0f;
-        private const float CantPayHeight = 44f, CantPayWidth = 150f;
+        private const float CantPayHeight = 36f, CantPayWidth = 124f, CantPayInset = 4f;
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
 
@@ -207,9 +207,12 @@ namespace StarCartel.Presentation
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             pill.raycastTarget = false;
             Highlight(pill.gameObject, 2f, Tokens.Colors.TextMuted);
-            Ui.Place(pill.rectTransform, origin.x + (CardWidth - CantPayWidth + BadgeOverhang / 2f) * scale, top, CantPayWidth, CantPayHeight);
+            // It lies inside its own card's revealed top strip, under the name plate and against the right edge: it never
+            // reaches the card above it (which may be picked and lifted), the card below it or the column beside it.
+            Ui.Place(pill.rectTransform, origin.x + (CardWidth - CantPayWidth - CantPayInset) * scale,
+                top + (CardView.PlateOnTopReveal - CantPayHeight - CantPayInset) * scale, CantPayWidth, CantPayHeight);
             pill.rectTransform.localScale = new Vector3(scale, scale, 1f);
-            var text = Ui.Text("Cant pay text", pill.transform, boldFont, 26f, Tokens.Colors.Text, TextAlignmentOptions.Center, "CAN'T PAY");
+            var text = Ui.Text("Cant pay text", pill.transform, boldFont, 24f, Tokens.Colors.Text, TextAlignmentOptions.Center, "CAN'T PAY");
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
