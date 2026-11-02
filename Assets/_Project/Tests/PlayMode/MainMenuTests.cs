@@ -302,6 +302,39 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator DeveloperSettings_ShowTheirWholeToggleLabels_InLandscapeAndPortrait([Values(false, true)] bool portrait)
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return null;
+            yield return null;
+            var developer = GameObject.Find("Developer settings");
+            if (developer == null) Assert.Ignore("A release build has no developer settings.");
+            if (portrait)
+            {
+                var canvas = Object.FindFirstObjectByType<MainMenuScreen>().GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                var root = (RectTransform)canvas.transform;
+                root.pivot = new Vector2(0.5f, 0.5f);
+                root.sizeDelta = new Vector2(720f, 1280f);
+                root.localScale = Vector3.one;
+                root.position = Vector3.zero;
+                Canvas.ForceUpdateCanvases();
+                Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
+                yield return null;
+                developer = GameObject.Find("Developer settings");
+            }
+
+            foreach (var label in new[] { "Fixed seed", "Auto-play (A in game)", "Open hands (no Handoff Screen)", "AI reasoning (Console)",
+                "AI Players only (Spectator View, every hand open)" })
+            {
+                var text = developer.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Label" && t.text == label);
+                text.ForceMeshUpdate();
+                Assert.IsFalse(text.isTextTruncated, $"'{label}' is complete (portrait {portrait}).");
+                Assert.LessOrEqual(text.GetPreferredValues(label).x, text.rectTransform.rect.width + 0.5f, $"'{label}' has room (portrait {portrait}).");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CommandDeck_FiveCrewCardsAndControlsFitPortrait()
         {
             SceneManager.LoadScene(GameLaunch.MainMenuScene);

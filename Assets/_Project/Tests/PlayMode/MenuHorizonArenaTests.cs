@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace StarCartel.Tests
 {
     /// <summary>The Horizon Arena scene, Eclipse title, top buttons and splash hand-off.</summary>
-    public class MenuNebulaCoreTests : PlayModeInputFixture
+    public class MenuHorizonArenaTests : PlayModeInputFixture
     {
         private bool _reduceMotion;
 

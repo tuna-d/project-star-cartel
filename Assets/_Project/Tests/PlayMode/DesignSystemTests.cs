@@ -285,7 +285,9 @@ namespace StarCartel.Tests
         {
             var buttons = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled).ToArray();
             Assert.IsNotEmpty(buttons, $"The {screen} has buttons.");
-            foreach (var button in buttons) Assert.IsInstanceOf<HoloButton>(button, $"{button.name} on the {screen}.");
+            // The Command deck's crew stepper and seats are drawn as shapes of the deck itself, not as labelled buttons.
+            foreach (var button in buttons.Where(b => !(b.targetGraphic is CommandDeckGraphic)))
+                Assert.IsInstanceOf<HoloButton>(button, $"{button.name} on the {screen}.");
         }
     }
 }
