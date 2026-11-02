@@ -140,6 +140,25 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator Portrait_TitleAndTagline_StayClearOfTheGasGiant([Values(720f, 1080f)] float width)
+        {
+            yield return OpenMenu(reduceMotion: true);
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, width * 2f);
+            Canvas.ForceUpdateCanvases();
+            menu.Rebuild();
+            yield return null;
+
+            var giant = (RectTransform)Object.FindFirstObjectByType<MenuKeyArt>().transform.Find("Key art gas giant");
+            foreach (var name in new[] { "Title", "Tagline" })
+                Assert.IsTrue(Apart((RectTransform)GameObject.Find(name).transform, giant),
+                    name + " stays clear of the gas giant in portrait.");
+        }
+
+        [UnityTest]
         public IEnumerator Menu_FitsAPortraitScreen()
         {
             yield return OpenMenu();
