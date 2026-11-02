@@ -267,41 +267,40 @@ namespace StarCartel.Tests
             Assert.IsEmpty(ledger.Rows[1].Chosen);
         }
 
-        // --- the viewer's turn to pay, and the Vault Shelf ---
+        // --- the viewer's turn to pay ---
 
         [Test]
-        public void WhileTheViewerPays_TheyPayNow_AndTheVaultShelfIsOpen()
+        public void WhileTheViewerPays_TheyPayNowWithTheirVaultCards()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
             Charge(session, Bounty, P1);
 
             Assert.IsTrue(session.Screen.ViewerPays);
-            Assert.IsTrue(session.Screen.VaultShelfOpen, "The Vault cards come out to pay with.");
+            CollectionAssert.AreEquivalent(new[] { Money3, Money1 }, session.Screen.Vault.Select(c => c.Definition), "The Vault cards are there to pay with.");
         }
 
         [Test]
-        public void TheShelf_IsClosedBeforeTheDemandAndAfterThePayment()
+        public void TheViewerPaysOnlyBetweenTheDemandAndThePayment()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
-            Assert.IsFalse(session.Screen.VaultShelfOpen);
+            Assert.IsFalse(session.Screen.ViewerPays);
 
             Charge(session, Bounty, P1);
             Pay(session, Money3, Money1);
             session.PlaybackFinished();
 
             Assert.IsFalse(session.Screen.ViewerPays);
-            Assert.IsFalse(session.Screen.VaultShelfOpen);
         }
 
         [Test]
-        public void AViewerWithAnEmptyVault_PaysNow_ButHasNoShelf()
+        public void AViewerWithAnEmptyVault_HasNothingToPayWith()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { Nothing });
             Charge(session, Bounty, P1);
 
             if (session.Screen.Panel != DecisionPanel.Payment) Assert.Pass("Nothing to pay with: the payment is settled without asking.");
             Assert.IsEmpty(session.Screen.Vault);
-            Assert.IsFalse(session.Screen.VaultShelfOpen, "An empty Vault has no shelf to open.");
+
         }
 
         // --- lifetime ---

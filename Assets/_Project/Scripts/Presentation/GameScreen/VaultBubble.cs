@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     /// <summary>The viewer's Vault door, with a persistent open state and a scrollable drawer inside the safe area.</summary>
     public sealed class VaultBubble : MonoBehaviour
     {
-        /// <summary>The established Vault button anchor, used by flights and shelf feedback.</summary>
+        /// <summary>The established Vault button anchor, used by flights and drawer feedback.</summary>
         public const string CrystalName = "Vault crystal";
 
         private RectTransform _drawer;
@@ -17,23 +17,23 @@ namespace StarCartel.Presentation
         private Tween _dialMotion;
         private float _dialAngle;
         private int _viewer = -1;
-        private bool _shelf;
+        private bool _paying;
         private bool _reduceMotion;
         private int _homeIndex = -1;
         public bool IsOpen { get; private set; }
 
         /// <summary>
         /// Draws the door and the drawer, and returns where the drawer's cards go. While the viewer pays
-        /// (<paramref name="shelf"/>) the Vault Shelf replaces the drawer: it stays closed and cannot be opened.
+        /// (<paramref name="paying"/>) the Table's first column holds the Vault's cards instead: the drawer stays closed and cannot be opened.
         /// </summary>
-        public RectTransform Build(UiStyle style, int viewer, bool shelf, bool reduceMotion)
+        public RectTransform Build(UiStyle style, int viewer, bool paying, bool reduceMotion)
         {
             _motion.Stop();
             _dialMotion.Stop();
             if (_viewer != viewer) _dialAngle = 0f;
-            if (_viewer != viewer || shelf) IsOpen = false;
+            if (_viewer != viewer || paying) IsOpen = false;
             _viewer = viewer;
-            _shelf = shelf;
+            _paying = paying;
             _reduceMotion = reduceMotion;
             Ui.Clear(transform);
             var button = Ui.Button(CrystalName, transform, style.BodyFont, Tokens.Type.Label, "",
@@ -107,7 +107,7 @@ namespace StarCartel.Presentation
 
         public void SetOpen(bool open)
         {
-            if (_drawer == null || IsOpen == open || (_shelf && open)) return;
+            if (_drawer == null || IsOpen == open || (_paying && open)) return;
             IsOpen = open;
             Raise(open);
             _motion.Stop();
