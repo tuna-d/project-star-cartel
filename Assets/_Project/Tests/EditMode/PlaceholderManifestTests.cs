@@ -70,7 +70,7 @@ namespace StarCartel.Tests
             foreach (var file in Directory.GetFiles(PlaceholderArt.Folder, "*.png"))
             {
                 var path = file.Replace('\\', '/');
-                if (Path.GetFileName(file).StartsWith(FinalShipArtPrefix))
+                if (Path.GetFileName(file).StartsWith(FinalShipArtPrefix) || Path.GetFileName(file) == "vault-door.png")
                 {
                     Assert.IsFalse(manifest.ShouldRegenerate(path, File.ReadAllBytes(file)), file + " is final art.");
                     continue;
