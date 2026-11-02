@@ -77,7 +77,9 @@ namespace StarCartel.Tests
             var sprites = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().ToArray();
             Assert.AreEqual(1, sprites.Length);
             Assert.AreEqual(new Rect(0, 0, width, height), sprites[0].rect);
-            var manifest = PlaceholderManifest.Parse(File.ReadAllText(PlaceholderArt.ManifestPath));
+            var manifestText = File.ReadAllText(PlaceholderArt.ManifestPath);
+            StringAssert.DoesNotContain(path, manifestText, "Painted menu layers are not placeholders.");
+            var manifest = PlaceholderManifest.Parse(manifestText);
             Assert.IsFalse(manifest.ShouldRegenerate(path, File.ReadAllBytes(path)), "The painted layer is protected from placeholder generation.");
             Assert.IsFalse(File.Exists(MenuArt.Folder + "/menu.mid.png"));
         }
