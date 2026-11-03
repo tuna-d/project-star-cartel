@@ -390,6 +390,32 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-left.png", () => Show(-1), CheckAttachment);
         }
 
+        /// <summary>Saves Double Tax before a levy is chosen and while it is offered, in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesDoubleTaxOffer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-before-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-before-portrait.png", Redraw);
+            var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
+            session.DropCard(levy.InstanceId, DropZone.PlayedPile);
+            session.SelectSystem(GameCore.StarSystemId.Draco);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-offered-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-offered-portrait.png", Redraw);
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
         {

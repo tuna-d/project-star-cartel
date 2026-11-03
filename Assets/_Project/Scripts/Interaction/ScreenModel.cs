@@ -256,8 +256,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The hand cards whose special use is available right now: a Raise Shields while the viewer may answer an action
-        /// (<see cref="CanRaiseShields"/>), a Double Tax while a Tax Levy with it is playable this turn or a levy's
-        /// confirm step can take it. Derived from the legal moves; the screen glows and hops these.
+        /// (<see cref="CanRaiseShields"/>), a Double Tax while a chosen levy's confirm step offers adding or removing it.
+        /// Derived from the legal choices; the screen glows and hops these.
         /// </summary>
         public IReadOnlyCollection<int> UsableSpecialCards { get; }
 
