@@ -390,6 +390,29 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-left.png", () => Show(-1), CheckAttachment);
         }
 
+        [UnityTest]
+        public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(5, seed: 7UL);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var tie in new[] { false, true })
+            {
+                var screen = WinnerCelebrationScreenTests.FinishedGame(5, 6, tie);
+                void Redraw() => renderer.Render(screen, false);
+                var name = tie ? "tie" : "winner";
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-{name}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", Redraw);
+            }
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
         {
