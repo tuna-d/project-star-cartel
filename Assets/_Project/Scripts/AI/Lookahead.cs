@@ -8,7 +8,7 @@ namespace StarCartel.AI
     /// <summary>
     /// Tries moves out on the <see cref="Position"/> of one Player View and scores where they lead with the
     /// <see cref="Heuristic"/>. What it cannot see it estimates by counting cards: the cards it has not seen are the full
-    /// deck minus the Tables, Vaults, discard pile and its own hand, and an opponent may answer an action with Raise
+    /// deck minus the Tables, Vaults, Played Pile and its own hand, and an opponent may answer an action with Raise
     /// Shields as often as their hand holds one of those. Made anew for every decision, so it keeps no memory.
     /// </summary>
     internal sealed class Lookahead
@@ -82,7 +82,7 @@ namespace StarCartel.AI
             view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns)))
                 .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(v => v))
-                .Concat(view.DiscardPile)
+                .Concat(view.PlayedPile)
                 .Concat(view.Hand);
 
         public double Score(Position position) => Heuristic.Score(position, _leaderShare);

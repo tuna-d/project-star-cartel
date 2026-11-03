@@ -259,7 +259,7 @@ namespace StarCartel.Interaction
                 new PageText(HowToPlaySection.Basics, "Three ways to play a card", Cards(AMoneyCard, APlanet, Action(ActionType.Bounty)), Points(
                     "As cash: put it in your Vault, where it counts at its Cash Value. Money and action cards can be played as cash.",
                     "As a Planet: put it on your Table, in its Star System.",
-                    "As an action: its effect happens and the card goes to the discard pile.",
+                    "As an action: its effect happens and the card goes to the Played Pile.",
                     "Every card you play from your hand uses one of your 3 plays.")),
 
                 new PageText(HowToPlaySection.Paying, "How paying works", Cards(AMoneyCard, APlanet), Points(
@@ -336,8 +336,8 @@ namespace StarCartel.Interaction
                     "One opponent you choose pays you its Tax.")),
 
                 new PageText(HowToPlaySection.FinePrint, "Running out of cards", Cards(), Points(
-                    "When the draw pile runs out, the discard pile is shuffled into a new one.",
-                    "If the draw pile, the discard pile and every hand are all empty, the game ends at once.",
+                    "When the draw pile runs out, the Played Pile is shuffled into a new one.",
+                    "If the draw pile, the Played Pile and every hand are all empty, the game ends at once.",
                     "The player with the most Complete Systems wins; if that is level, the highest Vault value wins.",
                     "Players still level on both win together.")),
                 new PageText(HowToPlaySection.FinePrint, "Captured Rogue Planets", Cards(Kind(CardKind.RoguePlanet)), Points(

@@ -88,7 +88,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(8, first.Amount);
             var view = game.ViewFor(P0);
             Assert.AreEqual(1, view.PlaysThisTurn);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             CollectionAssert.DoesNotContain(view.Hand, levy);
 
             GameAssert.Accepted(game, Pay(P1, Vaulted(game, P1, Money5), Vaulted(game, P1, Money3)));
@@ -165,7 +165,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(6, events.OfType<PaymentRequired>().Single().Amount);
             var view = game.ViewFor(P0);
             Assert.AreEqual(2, view.PlaysThisTurn);
-            Assert.AreEqual(2, view.DiscardPileSize);
+            Assert.AreEqual(2, view.PlayedPileSize);
             CollectionAssert.DoesNotContain(view.Hand, doubleTax);
         }
 
@@ -179,7 +179,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(4, ((TaxLevied)events[0]).Amount);
             Assert.AreEqual(4, events.OfType<PaymentRequired>().Single().Amount);
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, game.ViewFor(P0).PlaysThisTurn);
-            Assert.AreEqual(3, game.ViewFor(P0).DiscardPileSize);
+            Assert.AreEqual(3, game.ViewFor(P0).PlayedPileSize);
         }
 
         [Test]

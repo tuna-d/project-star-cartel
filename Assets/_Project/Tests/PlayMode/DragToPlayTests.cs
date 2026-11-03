@@ -609,13 +609,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DiscardDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
+        public IEnumerator PlayedPileDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
         {
             yield return OpenGame(Scenarios.OverTheHandLimit);
             var before = HandNames();
             var moneyName = HandCard("money.5").name;
             var planetName = HandCard("planet.lyra").name;
-            var pile = Renderer().DropAreaOf(DropZone.DiscardPile);
+            var pile = Renderer().DropAreaOf(DropZone.PlayedPile);
 
             yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
             Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
@@ -705,17 +705,17 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DroppingBountyOnTheDiscardPile_LightsIt_ThenChoosesAPlayerAndConfirms()
+        public IEnumerator DroppingBountyOnThePlayedPile_LightsIt_ThenChoosesAPlayerAndConfirms()
         {
             yield return OpenGame(Scenarios.ActionsToPlay, 3);
             var card = HandCard("action.bounty");
             var cardName = card.name;
             var grab = ClickablePoint(card);
-            var discard = Renderer().DropAreaOf(DropZone.DiscardPile);
+            var playedPile = Renderer().DropAreaOf(DropZone.PlayedPile);
 
             yield return Press(grab);
-            yield return MoveTo(grab, ScreenCentre(discard));
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == discard), "The discard pile lights up for Bounty.");
+            yield return MoveTo(grab, ScreenCentre(playedPile));
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == playedPile), "The Played Pile lights up for Bounty.");
             Assert.AreEqual("Play Bounty", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return null;

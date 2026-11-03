@@ -129,10 +129,10 @@ namespace StarCartel.Presentation
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
-            screenRenderer.DiscardPileInspected += InspectDiscardPile;
+            screenRenderer.PlayedPileInspected += InspectPlayedPile;
             screenRenderer.InspectionClosed += () =>
             {
-                if (!screenRenderer.CloseDiscardPreview()) Act(_session.CloseInspection);
+                if (!screenRenderer.ClosePlayedPilePreview()) Act(_session.CloseInspection);
             };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
@@ -142,7 +142,7 @@ namespace StarCartel.Presentation
             FindFirstObjectByType<CardZoom>().HowItWorksChosen += (card, besidePlayMenu) =>
             {
                 // Only the play menu's card gives up the selection; a card enlarged in the middle of the screen
-                // must not close an inspected Table or the discard pile, nor drop a play being set up.
+                // must not close an inspected Table or the Played Pile, nor drop a play being set up.
                 if (besidePlayMenu) Act(_session.Cancel);
                 pauseScreen.OpenHowToPlay(card);
             };
@@ -158,12 +158,12 @@ namespace StarCartel.Presentation
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
 
-        private void InspectDiscardPile()
+        private void InspectPlayedPile()
         {
             if (pauseScreen.IsPaused || _session.Screen.ShowsHandoffScreen) return;
             // Reading public cards is available like card zoom, even while game intents are locked.
-            if (_session.Screen.InputLocked) screenRenderer.PreviewDiscardPile();
-            else Act(_session.InspectDiscardPile);
+            if (_session.Screen.InputLocked) screenRenderer.PreviewPlayedPile();
+            else Act(_session.InspectPlayedPile);
         }
 
         private void OnPointerClickChanged(InputAction.CallbackContext context)
@@ -318,7 +318,7 @@ namespace StarCartel.Presentation
             {
                 // Escape closes an enlarged card, then the newest Comm Pod drawer, before it cancels anything, and cancels before it pauses.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview() && !screenRenderer.CloseNewestCommPodDrawer())
+                else if (!screenRenderer.CloseZoom() && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();

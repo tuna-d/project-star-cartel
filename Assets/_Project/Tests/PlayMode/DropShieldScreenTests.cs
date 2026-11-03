@@ -57,7 +57,7 @@ namespace StarCartel.Tests
                 .First(d => d.name.StartsWith("action.raise-shields#")).transform;
             var cardName = card.name;
             var grab = ClickablePoint(card);
-            var discard = renderer.DropAreaOf(DropZone.DiscardPile);
+            var discard = renderer.DropAreaOf(DropZone.PlayedPile);
             var destination = RectTransformUtility.WorldToScreenPoint(null, discard.TransformPoint(discard.rect.center));
             Set(_mouse.position, grab);
             yield return null;
@@ -68,7 +68,7 @@ namespace StarCartel.Tests
                 Set(_mouse.position, Vector2.Lerp(grab, destination, step / 10f));
                 yield return null;
             }
-            Assert.IsTrue(discard.GetComponentsInChildren<Image>().Any(i => i.name == "DropHighlight"), "The discard pile lights up.");
+            Assert.IsTrue(discard.GetComponentsInChildren<Image>().Any(i => i.name == "DropHighlight"), "The Played Pile lights up.");
             Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t => t.isActiveAndEnabled && t.text == "Raise Shields"));
             Release(_mouse.leftButton);
             yield return null;
@@ -77,9 +77,9 @@ namespace StarCartel.Tests
             Assert.IsFalse(playback.IsPlaying);
             yield return null;
             yield return null;
-            renderer.DiscardPile.GetComponentInChildren<Button>().onClick.Invoke();
+            renderer.PlayedPile.GetComponentInChildren<Button>().onClick.Invoke();
             yield return null;
-            Assert.IsTrue(renderer.OverlayArea.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "The discard pile drawer shows the discarded Raise Shields.");
+            Assert.IsTrue(renderer.OverlayArea.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "The Played Pile drawer shows the discarded Raise Shields.");
             Assert.AreEqual(P0, renderer.Viewer, "The Shield Chain passes back to the action's player.");
         }
 

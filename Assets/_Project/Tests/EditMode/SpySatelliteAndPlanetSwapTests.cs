@@ -78,7 +78,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { Phoenix }, TableCards(game, P1).Select(c => c.Definition));
             var view = game.ViewFor(P0);
             CollectionAssert.DoesNotContain(view.Hand, spy);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreEqual(1, view.PlaysThisTurn);
             Assert.IsNull(game.PendingDecision);
         }
@@ -222,7 +222,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { draco }, TableCards(game, P1));
             var view = game.ViewFor(P0);
             CollectionAssert.DoesNotContain(view.Hand, swap);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreEqual(1, view.PlaysThisTurn);
             Assert.IsNull(game.PendingDecision);
         }

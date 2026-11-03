@@ -14,8 +14,8 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// Draws a <see cref="ScreenModel"/> on the space game screen: Comm Pods above the Holo Floor, the hand on the
-    /// planet rim, the Vault and Move Log bubbles, the deck and the discard pile. Above them sit the opened drawers,
-    /// the discard pile's cards, the selected card enlarged beside its play menu and the
+    /// planet rim, the Vault and Move Log bubbles, the deck and the Played Pile. Above them sit the opened drawers,
+    /// the Played Pile's cards, the selected card enlarged beside its play menu and the
     /// bar for choosing a Star System, a player or a card on a Table, confirming a play, discarding or paying, or
     /// the shield prompt, or once the game is over the winner screen; or, instead of all that, the
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
@@ -163,7 +163,7 @@ namespace StarCartel.Presentation
         [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
-        [SerializeField] private RectTransform discardPileArea;
+        [SerializeField] private RectTransform playedPileArea;
         [Tooltip("Placeholders in Art/Placeholders, see docs/art-list.md.")]
         [SerializeField] private Sprite cardBackEmblemSprite;
         [SerializeField] private Sprite cardBackSprite;
@@ -221,10 +221,10 @@ namespace StarCartel.Presentation
         /// <summary>The player the Handoff Screen names confirmed they are at the screen.</summary>
         public event Action HandoffConfirmed;
 
-        /// <summary>The piles in the middle were clicked: the discard pile's cards are to be shown.</summary>
-        public event Action DiscardPileInspected;
+        /// <summary>The piles in the middle were clicked: the Played Pile's cards are to be shown.</summary>
+        public event Action PlayedPileInspected;
 
-        /// <summary>The enlarged Table or the discard pile was closed.</summary>
+        /// <summary>The enlarged Table or the Played Pile was closed.</summary>
         public event Action InspectionClosed;
 
         /// <summary>"Play again" was clicked on the winner screen.</summary>
@@ -277,8 +277,8 @@ namespace StarCartel.Presentation
         private RectTransform _unassignedDropArea;
         private PlayerId _viewer;
         private ScreenModel _screen;
-        private bool _previewingDiscard;
-        private RectTransform _discardPreview;
+        private bool _previewingPlayedPile;
+        private RectTransform _playedPilePreview;
         private readonly List<RectTransform> _playControls = new List<RectTransform>();
         private readonly List<RaycastResult> _pointerHits = new List<RaycastResult>();
 
@@ -299,7 +299,7 @@ namespace StarCartel.Presentation
         {
             PreparePlayPicture(screen);
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
-                || screen.DiscardPile != null) CloseDiscardPreview();
+                || screen.PlayedPile != null) ClosePlayedPilePreview();
             StopHandSlide();
             _returnFlight.Stop();
             StopPaymentMotion();
@@ -448,7 +448,7 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowHandoff(ScreenModel screen)
         {
-            foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, discardPileArea }) Ui.Clear(area);
+            foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, playedPileArea }) Ui.Clear(area);
             _cards.Clear();
             _handCards.Clear();
             _commPods.Clear();
@@ -777,33 +777,33 @@ namespace StarCartel.Presentation
             _promptRight = promptText.rectTransform.offsetMax.x;
         }
 
-        /// <summary>Reads the already visible public discard cards without rebuilding the hand or changing game input.</summary>
-        public void PreviewDiscardPile()
+        /// <summary>Reads the already visible public Played Pile cards without rebuilding the hand or changing game input.</summary>
+        public void PreviewPlayedPile()
         {
             if (_screen?.View == null || _screen.ShowsHandoffScreen) return;
-            CloseDiscardPreview();
-            _previewingDiscard = true;
-            ShowDiscardPile(_screen);
+            ClosePlayedPilePreview();
+            _previewingPlayedPile = true;
+            ShowPlayedPile(_screen);
         }
 
         /// <summary>Closes the read-only preview, including while playback or an AI decision locks game intents.</summary>
-        public bool CloseDiscardPreview()
+        public bool ClosePlayedPilePreview()
         {
-            if (!_previewingDiscard) return false;
-            _previewingDiscard = false;
-            if (_discardPreview != null)
+            if (!_previewingPlayedPile) return false;
+            _previewingPlayedPile = false;
+            if (_playedPilePreview != null)
             {
-                _discardPreview.gameObject.SetActive(false);
-                Destroy(_discardPreview.gameObject);
-                _discardPreview = null;
+                _playedPilePreview.gameObject.SetActive(false);
+                Destroy(_playedPilePreview.gameObject);
+                _playedPilePreview = null;
             }
             return true;
         }
 
-        /// <summary>Draws the public discard cards in order, with the top card last and a button to close the inspection.</summary>
-        private void ShowDiscardPile(ScreenModel screen)
+        /// <summary>Draws the public Played Pile cards in order, with the top card last and a button to close the inspection.</summary>
+        private void ShowPlayedPile(ScreenModel screen)
         {
-            var cards = screen.DiscardPile ?? (_previewingDiscard ? screen.View?.DiscardPile : null);
+            var cards = screen.PlayedPile ?? (_previewingPlayedPile ? screen.View?.PlayedPile : null);
             if (cards == null) return;
 
             const float scale = 0.6f;
@@ -812,13 +812,13 @@ namespace StarCartel.Presentation
             var top = TopLeft(commPodsArea).y;
             var bottom = TopLeft(tableArea).y - Gap;
             var width = commPodsArea.rect.width;
-            var panel = _style.Panel("Discard pile", overlayArea, catchesClicks: true);
-            if (_previewingDiscard) _discardPreview = panel.rectTransform;
+            var panel = _style.Panel("Played Pile", overlayArea, catchesClicks: true);
+            if (_previewingPlayedPile) _playedPilePreview = panel.rectTransform;
             Glow(panel.gameObject);
             Ui.Place(panel.rectTransform, TopLeft(commPodsArea).x, top, width, bottom - top);
 
             var label = _style.SectionLabel("Label", panel.transform,
-                cards.Count == 0 ? "DISCARD PILE  EMPTY" : $"DISCARD PILE  {cards.Count}  ·  TOP CARD LAST");
+                $"PLAYED PILE · {cards.Count} · TOP CARD LAST");
             Ui.Place(label.rectTransform, 20f, 22f, width - 200f, 30f);
             var close = Plain("CLOSE", () => InspectionClosed?.Invoke(), DismissButtonWidth);
             close.transform.SetParent(panel.transform, false);
@@ -1172,7 +1172,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Auto-sort icon beside the hand in landscape, or between the discard pile and Vault in portrait; it waits while events play.
+        /// The Auto-sort icon beside the hand in landscape, or between the Played Pile and Vault in portrait; it waits while events play.
         /// </summary>
         private void ShowAutoSortToggle(ScreenModel screen)
         {
@@ -1207,9 +1207,9 @@ namespace StarCartel.Presentation
             Vector2 centre;
             if (portrait)
             {
-                var afterDiscard = InHand(discardPileArea, new Vector2(discardPileArea.rect.xMax, discardPileArea.rect.center.y));
+                var afterPlayedPile = InHand(playedPileArea, new Vector2(playedPileArea.rect.xMax, playedPileArea.rect.center.y));
                 var beforeVault = InHand(vaultArea, new Vector2(vaultArea.rect.xMin, vaultArea.rect.center.y));
-                centre = new Vector2((afterDiscard.x + beforeVault.x) / 2f, beforeVault.y);
+                centre = new Vector2((afterPlayedPile.x + beforeVault.x) / 2f, beforeVault.y);
             }
             else
             {
@@ -1229,7 +1229,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// Where <paramref name="zone"/> is drawn on the screen, or null when it has no area of its own yet: the Vault is
         /// the viewer's Vault area, the Table the surface of the whole Holo Floor (where a new Planet Group starts), a
-        /// Planet Group or the Unassigned Rogue Planets their column on it and the discard pile the pile in the middle. To make a new kind of Drop Zone work, give it an
+        /// Planet Group or the Unassigned Rogue Planets their column on it and the Played Pile the pile in the middle. To make a new kind of Drop Zone work, give it an
         /// area here.
         /// </summary>
         public RectTransform DropAreaOf(DropZone zone)
@@ -1238,7 +1238,7 @@ namespace StarCartel.Presentation
             {
                 case DropZoneKind.Vault: return vaultArea;
                 case DropZoneKind.Table: return _floorSurface;
-                case DropZoneKind.DiscardPile: return discardPileArea;
+                case DropZoneKind.PlayedPile: return playedPileArea;
                 case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
                 // All the viewer's Unassigned Rogue Planets lie in one column, and the first goes with the Planet.
@@ -1370,7 +1370,7 @@ namespace StarCartel.Presentation
         public RectTransform DrawPile => drawPileArea;
 
         /// <summary>Where played actions and discarded cards land.</summary>
-        public RectTransform DiscardPile => discardPileArea;
+        public RectTransform PlayedPile => playedPileArea;
 
         public RectTransform TurnText => turnText.rectTransform;
 
@@ -1474,7 +1474,7 @@ namespace StarCartel.Presentation
         private void ShowOverlay(ScreenModel screen)
         {
             Ui.Clear(overlayArea);
-            ShowDiscardPile(screen);
+            ShowPlayedPile(screen);
             if (screen.PlayOptions.Count > 0 && screen.SelectedCard != null && _handCards.TryGetValue(screen.SelectedCard.Value, out var card))
                 ShowPlayMenu(screen, screen.Hand.First(c => c.InstanceId == screen.SelectedCard), card);
 

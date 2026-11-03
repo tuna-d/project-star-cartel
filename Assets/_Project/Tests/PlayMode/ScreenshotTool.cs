@@ -67,7 +67,7 @@ namespace StarCartel.Tests
 
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
             var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
-            session.DropCard(levy.InstanceId, DropZone.DiscardPile);
+            session.DropCard(levy.InstanceId, DropZone.PlayedPile);
             if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(GameCore.StarSystemId.Draco);
             session.Confirm();
             session.PlaybackFinished();

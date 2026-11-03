@@ -10,7 +10,7 @@ namespace StarCartel.Tests
         // --- Warp Jump ---
 
         [Test]
-        public void WarpJump_DrawsTheTopTwoCardsAndGoesToTheDiscardPile()
+        public void WarpJump_DrawsTheTopTwoCardsAndGoesToThePlayedPile()
         {
             var game = GameWhereP0Holds(WarpJump);
             var warpJump = InHand(game, P0, WarpJump);
@@ -29,7 +29,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(7 - 1 + CoreInfo.CardsDrawnByWarpJump, view.Hand.Count);
             CollectionAssert.DoesNotContain(view.Hand, warpJump);
             CollectionAssert.IsSubsetOf(drawn.Cards, view.Hand);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreEqual(DefaultDeckSize - 12 - CoreInfo.CardsDrawnByWarpJump, view.DrawPileSize);
             CollectionAssert.IsEmpty(view.Vaults[P0]);
         }
@@ -58,7 +58,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WarpJump_EmptyDrawPile_ReshufflesTheDiscardPileIncludingTheWarpJumpsPlayed()
+        public void WarpJump_EmptyDrawPile_ReshufflesThePlayedPileIncludingTheWarpJumpsPlayed()
         {
             // 14-card deck: 2 cards are left in the draw pile when P0's first turn starts. The first Warp Jump takes
             // them; the second finds the draw pile empty and reshuffles both played Warp Jumps into a new one.
@@ -77,7 +77,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEquivalent(new[] { first, second }, drawn.Cards);
             var view = game.ViewFor(P0);
             Assert.AreEqual(0, view.DrawPileSize);
-            Assert.AreEqual(0, view.DiscardPileSize);
+            Assert.AreEqual(0, view.PlayedPileSize);
             Assert.AreEqual(7 - 1 + 2 - 1 + 2, view.Hand.Count);
         }
 
@@ -85,7 +85,7 @@ namespace StarCartel.Tests
         public void WarpJump_BothPilesEmpty_IsStillPlayedAndDrawsWhatRemains()
         {
             // 12-card deck: the draw pile is empty when P0's first turn starts, so the only card to draw is the
-            // Warp Jump itself once it is in the discard pile.
+            // Warp Jump itself once it is in the Played Pile.
             var game = GameWhereP0Holds(12, WarpJump);
             var warpJump = InHand(game, P0, WarpJump);
 
@@ -108,7 +108,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { warpJump }, view.Vaults[P0]);
             Assert.AreEqual(1, view.VaultValue(P0));
             Assert.AreEqual(6, view.Hand.Count);
-            Assert.AreEqual(0, view.DiscardPileSize);
+            Assert.AreEqual(0, view.PlayedPileSize);
             Assert.AreEqual(1, view.PlaysThisTurn);
         }
 

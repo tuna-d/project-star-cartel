@@ -15,30 +15,30 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform endTurn;
         [SerializeField] private RectTransform piles;
         [SerializeField] private RectTransform drawPile;
-        [SerializeField] private RectTransform discardPile;
+        [SerializeField] private RectTransform playedPile;
         [SerializeField] private RectTransform moveLog;
         [SerializeField] private RectTransform table;
         [SerializeField] private RectTransform vault;
         [SerializeField] private RectTransform hand;
 
-        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, discard pile, Vault and End Turn, and the hand.</summary>
+        /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, Played Pile, Vault and End Turn, and the hand.</summary>
         private const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 226f;
 
-        /// <summary>The row above the hand: where the cards of the deck and the discard pile start from the bottom, and their size.</summary>
+        /// <summary>The row above the hand: where the cards of the deck and the Played Pile start from the bottom, and their size.</summary>
         private const float PortraitPileBottom = 432f;
         private const float PortraitPileWidth = 92f;
         private const float PortraitPileHeight = 130f;
         private const float PortraitPileMargin = 24f;
         private const float PortraitPileGap = 34f;
 
-        /// <summary>The Vault sits right of the middle, leaving the gap between the discard pile and the Vault for the Auto-sort control.</summary>
+        /// <summary>The Vault sits right of the middle, leaving the gap between the Played Pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
 
         /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
         private const float PortraitBandGap = 10f;
 
-        /// <summary>The deck and the discard pile in landscape: on the left above the rim, their captions under them.</summary>
+        /// <summary>The deck and the Played Pile in landscape: on the left above the rim, their captions under them.</summary>
         private const float LandscapePileBottom = 402f;
         private const float LandscapePileWidth = 124f;
         private const float LandscapePileHeight = 174f;
@@ -78,7 +78,7 @@ namespace StarCartel.Presentation
             {
                 var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
-                Bottom(discardPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
+                Bottom(playedPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
                 TopRight(moveLog, 16f, 350f, 360f, MoveLogHeight);
             }
@@ -86,7 +86,7 @@ namespace StarCartel.Presentation
             {
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
-                Bottom(discardPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
+                Bottom(playedPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
                 TopRight(moveLog, 16f, LandscapeMoveLogTop, 360f, MoveLogHeight);
             }
@@ -123,7 +123,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// Places the Holo Floor, the hand, the Vault and the rest of the screen's lower half, as usual or while the viewer
         /// pays (<paramref name="viewerPays"/>), when the Payment Ledger takes the top and the Table lies in one row (a grid in
-        /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, discard pile and End Turn gives way and
+        /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, Played Pile and End Turn gives way and
         /// the Vault icon shrinks into the corner.
         /// </summary>
         public void PlaceForPayment(ScreenLayout layout, bool viewerPays)

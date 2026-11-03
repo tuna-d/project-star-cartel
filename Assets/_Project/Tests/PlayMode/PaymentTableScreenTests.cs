@@ -223,7 +223,7 @@ namespace StarCartel.Tests
             var before = Bounds(_renderer.HoloFloor);
             var handBefore = Bounds(_renderer.HandOf(quiet.Screen.Viewer));
 
-            quiet.DropCard(quiet.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.DiscardPile);
+            quiet.DropCard(quiet.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
             if (quiet.Screen.SelectableSystems.Count > 0) quiet.SelectSystem(StarSystemId.Draco);
             quiet.Confirm();
             quiet.PlaybackFinished();
