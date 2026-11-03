@@ -42,6 +42,16 @@ namespace StarCartel.Presentation
         private const float CommPodCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
 
+        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
+        private const float MiniatureScale = 0.28f;
+        private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
+        private const float CompleteFrameMargin = 3f;
+        private const float CompleteFrameThickness = 1.5f;
+        private const float CometLap = 4f;
+        private const int CometSegments = 8;
+        private const float CometSegmentSpacing = 4f;
+        private const float CometSegmentSize = 4f;
+
         [Header("Comm Pods")]
         [Tooltip("Holds the drawers the Comm Pods open into, over the screen's middle and under the overlay.")]
         [SerializeField] private RectTransform commPodDrawersArea;
@@ -321,8 +331,8 @@ namespace StarCartel.Presentation
         private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, bool portrait)
         {
             var columns = table.Floor;
-            var top = portrait ? 132f : 94f;
-            var height = portrait ? 76f : 124f;
+            var top = portrait ? 128f : 86f;
+            var height = portrait ? 80f : 140f;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
@@ -333,34 +343,33 @@ namespace StarCartel.Presentation
             var floor = Ui.Rect("Miniature Holo Floor", parent);
             Ui.Place(floor, 4f, top, width - 8f, height);
             const float padding = 4f;
-            var share = (floor.rect.width - 2f * padding) / columns.Count;
-            var gap = Mathf.Min(6f, share * 0.15f);
+            var gap = 6f;
             var taxHeight = portrait ? 16f : 20f;
             const float labelGap = 6f;
-            var slots = columns.Max(c => c.Stack.Count + c.Missing);
-            var columnWidth = Mathf.Min(portrait ? 48f : 74f,
-                share - gap);
-            var cardWidth = Mathf.Min(portrait ? 32f : 58f, columnWidth * 0.8f);
-            var scale = Mathf.Min(cardWidth / CardWidth,
-                (height - taxHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * CardView.PlateOnTopReveal));
-            cardWidth = CardWidth * scale;
-            var step = CardView.PlateOnTopReveal * scale;
+            // Covered cards show only their Cash Value badge, so a stack is little taller than one card; the scale is as large
+            // as the pod's height allows, up to MiniatureScale.
+            var slots = columns.Max(c => c.Stack.Count);
+            var scale = Mathf.Min(MiniatureScale,
+                (height - taxHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * MiniatureReveal));
+            var cardWidth = CardWidth * scale;
+            var step = MiniatureReveal * scale;
             var stackHeight = CardHeight * scale + (slots - 1) * step;
+            var columnWidth = Mathf.Max(cardWidth + 2f * CompleteFrameMargin, portrait ? 44f : 66f);
             var cardLeft = (columnWidth - cardWidth) / 2f;
-            var left = (floor.rect.width - columns.Count * columnWidth - (columns.Count - 1) * gap) / 2f;
+            // Columns that do not fit side by side overlap at an even step instead of shrinking.
+            var room = floor.rect.width - 2f * padding;
+            var columnStep = columns.Count * columnWidth + (columns.Count - 1) * gap <= room
+                ? columnWidth + gap
+                : (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
+            var left = (floor.rect.width - ((columns.Count - 1) * columnStep + columnWidth)) / 2f;
+            var labelWidth = Mathf.Min(columnWidth, columnStep - 1f);
             for (var i = 0; i < columns.Count; i++)
             {
                 var column = columns[i];
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
-                Ui.Place(root, left + i * (columnWidth + gap), padding, columnWidth, stackHeight + labelGap + taxHeight);
-                if (column.IsComplete)
-                {
-                    var glow = Ui.Panel("Complete glow", root, CardPalette.WithAlpha(colour, 0.2f), roundedSprite);
-                    Ui.Place(glow.rectTransform, cardLeft - 2f, -2f, cardWidth + 4f, stackHeight + 4f);
-                    glow.raycastTarget = false;
-                    Glow(glow.gameObject);
-                }
+                Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + taxHeight);
+                if (column.IsComplete) ShowCompleteFrame(root, colour, cardLeft, cardWidth, stackHeight);
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
                     var card = column.Stack[c];
@@ -370,7 +379,6 @@ namespace StarCartel.Presentation
                     view.transform.localScale = new Vector3(scale, scale, 1f);
                     view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null,
                         column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                    view.PlateOnTop = true;
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     foreach (var graphic in view.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
                 }
@@ -383,11 +391,12 @@ namespace StarCartel.Presentation
                 tax.enableAutoSizing = true;
                 tax.fontSizeMin = Tokens.Type.Interface(6f);
                 tax.fontSizeMax = Tokens.Type.Interface(portrait ? 11f : 14f);
-                Ui.Place(tax.rectTransform, starWidth, stackHeight + labelGap, columnWidth - starWidth, taxHeight);
+                var labelLeft = (columnWidth - labelWidth) / 2f;
+                Ui.Place(tax.rectTransform, labelLeft + starWidth, stackHeight + labelGap, labelWidth - starWidth, taxHeight);
                 if (column.IsComplete)
                 {
                     var star = Art("Star", root, Surfaces.Star, Tokens.Colors.Accent);
-                    Ui.Place(star.rectTransform, 0f, stackHeight + labelGap + 3f, starWidth * 0.8f, starWidth * 0.8f);
+                    Ui.Place(star.rectTransform, labelLeft, stackHeight + labelGap + 3f, starWidth * 0.8f, starWidth * 0.8f);
                     star.raycastTarget = false;
                 }
                 if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);
@@ -399,6 +408,60 @@ namespace StarCartel.Presentation
                 }
             }
         }
+        /// <summary>
+        /// The Comet rim of a Complete System's miniature: a thin frame in the Star System's colour around the stack, no fill, with
+        /// one bright arc that travels around it every <see cref="CometLap"/> seconds. Reduce Motion leaves the still frame.
+        /// </summary>
+        private void ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight)
+        {
+            var frame = Ui.Rect("Complete frame", column);
+            var w = cardWidth + 2f * CompleteFrameMargin;
+            var h = stackHeight + 2f * CompleteFrameMargin;
+            Ui.Place(frame, cardLeft - CompleteFrameMargin, -CompleteFrameMargin, w, h);
+            var line = CardPalette.WithAlpha(colour, 0.7f);
+            void Edge(string name, float x, float y, float edgeWidth, float edgeHeight)
+            {
+                var edge = Ui.Panel(name, frame, line);
+                Ui.Place(edge.rectTransform, x, y, edgeWidth, edgeHeight);
+                edge.raycastTarget = false;
+            }
+            Edge("Top", 0f, 0f, w, CompleteFrameThickness);
+            Edge("Bottom", 0f, h - CompleteFrameThickness, w, CompleteFrameThickness);
+            Edge("Left", 0f, 0f, CompleteFrameThickness, h);
+            Edge("Right", w - CompleteFrameThickness, 0f, CompleteFrameThickness, h);
+            if (ReduceMotion) return;
+
+            var comet = Ui.Stretch(Ui.Rect("Comet", frame));
+            var segments = new RectTransform[CometSegments];
+            for (var i = 0; i < segments.Length; i++)
+            {
+                var fade = 1f - (float)i / segments.Length;
+                var segment = Ui.Panel($"Comet {i}", comet, i == 0 ? CardPalette.WithAlpha(Color.white, 0.95f) : CardPalette.WithAlpha(colour, 0.15f + 0.75f * fade));
+                segment.raycastTarget = false;
+                segments[i] = segment.rectTransform;
+            }
+            // The arc runs along the frame's centre line, clockwise from its top-left corner; the head leads, the tail follows.
+            var inset = CompleteFrameThickness / 2f;
+            var rimW = w - 2f * inset;
+            var rimH = h - 2f * inset;
+            var perimeter = 2f * (rimW + rimH);
+            void Place(float lap)
+            {
+                for (var i = 0; i < segments.Length; i++)
+                {
+                    var along = Mathf.Repeat(lap * perimeter - i * CometSegmentSpacing, perimeter);
+                    Vector2 point;
+                    if (along < rimW) point = new Vector2(along, 0f);
+                    else if (along < rimW + rimH) point = new Vector2(rimW, along - rimW);
+                    else if (along < 2f * rimW + rimH) point = new Vector2(rimW - (along - rimW - rimH), rimH);
+                    else point = new Vector2(0f, rimH - (along - 2f * rimW - rimH));
+                    Ui.Place(segments[i], inset + point.x - CometSegmentSize / 2f, inset + point.y - CometSegmentSize / 2f, CometSegmentSize, CometSegmentSize);
+                }
+            }
+            Place(0f);
+            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(lap), Ease.Linear, cycles: -1, useUnscaledTime: true);
+        }
+
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, parent, colour);
