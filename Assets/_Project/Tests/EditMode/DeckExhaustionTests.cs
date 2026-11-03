@@ -50,10 +50,10 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WhileTheDiscardPileHoldsCards_TheGameGoesOn_ThoughEveryHandIsEmpty()
+        public void WhileThePlayedPileHoldsCards_TheGameGoesOn_ThoughEveryHandIsEmpty()
         {
-            // P1's last card is a Bounty, played against P0 as an action into the discard pile. P0 draws it back from the
-            // reshuffled pile and plays it against P1, so it lies in the discard pile again once every hand is empty.
+            // P1's last card is a Bounty, played against P0 as an action into the Played Pile. P0 draws it back from the
+            // reshuffled pile and plays it against P1, so it lies in the Played Pile again once every hand is empty.
             var game = GameOfTwelveCards(
                 Cards(Money1, Money1, Money1, Money1, Money1, Money1, Money1),
                 Cards(Money1, Money1, Money1, Money1, Bounty));
@@ -76,7 +76,7 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(game.ViewFor(P0).Hand.Count == 0 && game.ViewFor(P1).Hand.Count == 0);
             Assert.AreEqual(0, game.ViewFor(P0).DrawPileSize);
-            Assert.AreEqual(1, game.ViewFor(P0).DiscardPileSize);
+            Assert.AreEqual(1, game.ViewFor(P0).PlayedPileSize);
             Assert.IsNull(game.Outcome);
         }
 

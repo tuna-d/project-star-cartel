@@ -9,7 +9,7 @@ namespace StarCartel.GameCore
         ThreeCompleteSystems,
 
         /// <summary>
-        /// The draw pile, the discard pile and every hand are empty at once: the most Complete Systems win, then the
+        /// The draw pile, the Played Pile and every hand are empty at once: the most Complete Systems win, then the
         /// highest Vault value.
         /// </summary>
         DeckExhaustion,

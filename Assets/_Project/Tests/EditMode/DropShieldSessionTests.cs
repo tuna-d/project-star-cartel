@@ -25,7 +25,7 @@ namespace StarCartel.Tests
             session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields).InstanceId;
 
         [Test]
-        public void InTheShieldsWindow_RaiseShieldsListsDiscard_AndADropMatchesTheButton()
+        public void InTheShieldsWindow_RaiseShieldsListsPlayedPile_AndADropMatchesTheButton()
         {
             var clicked = BountyOnP1();
             var dropped = BountyOnP1();
@@ -33,28 +33,28 @@ namespace StarCartel.Tests
             var id = ShieldId(dropped);
             Assert.IsTrue(dropped.Screen.DropZones.ContainsKey(id));
             var offer = dropped.Screen.DropZones[id].Single();
-            Assert.AreEqual(DropZone.DiscardPile, offer.Zone);
+            Assert.AreEqual(DropZone.PlayedPile, offer.Zone);
             Assert.AreEqual("Raise Shields", offer.Label);
 
             clicked.RaiseShields();
-            dropped.DropCard(id, DropZone.DiscardPile);
+            dropped.DropCard(id, DropZone.PlayedPile);
 
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
             Assert.AreEqual(P1, dropped.Screen.EventsToPlay.OfType<ShieldsRaised>().Single().Player);
-            Assert.IsTrue(dropped.Screen.View.DiscardPile.Any(c => c.InstanceId == id));
+            Assert.IsTrue(dropped.Screen.View.PlayedPile.Any(c => c.InstanceId == id));
         }
 
         [Test]
-        public void BesideAPayment_TheHandShieldStillListsDiscard_AndDroppingMatchesTheButton()
+        public void BesideAPayment_TheHandShieldStillListsPlayedPile_AndDroppingMatchesTheButton()
         {
             var clicked = BountyOnP1(payment: true);
             var dropped = BountyOnP1(payment: true);
             Assert.AreEqual(DecisionPanel.Payment, dropped.Screen.Panel);
             var id = ShieldId(dropped);
-            Assert.AreEqual("Raise Shields", dropped.Screen.DropZones[id].Single(o => o.Zone == DropZone.DiscardPile).Label);
+            Assert.AreEqual("Raise Shields", dropped.Screen.DropZones[id].Single(o => o.Zone == DropZone.PlayedPile).Label);
 
             clicked.RaiseShields();
-            dropped.DropCard(id, DropZone.DiscardPile);
+            dropped.DropCard(id, DropZone.PlayedPile);
 
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
             Assert.AreEqual(P1, dropped.Screen.EventsToPlay.OfType<ShieldsRaised>().Single().Player);
@@ -73,10 +73,10 @@ namespace StarCartel.Tests
                 Assert.IsTrue(session.Screen.CanRaiseShields);
             }
             var id = ShieldId(dropped);
-            Assert.AreEqual(DropZone.DiscardPile, dropped.Screen.DropZones[id].Single().Zone);
+            Assert.AreEqual(DropZone.PlayedPile, dropped.Screen.DropZones[id].Single().Zone);
 
             clicked.RaiseShields();
-            dropped.DropCard(id, DropZone.DiscardPile);
+            dropped.DropCard(id, DropZone.PlayedPile);
 
             Assert.AreEqual(1, dropped.Screen.View.PlaysLeft);
             Assert.AreEqual(P0, dropped.Screen.EventsToPlay.OfType<ShieldsRaised>().Single().Player);
@@ -84,15 +84,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WhenShieldsAreUnavailable_TheHandShieldHasNoDiscardOffer_AndDroppingDoesNothing()
+        public void WhenShieldsAreUnavailable_TheHandShieldHasNoPlayedPileOffer_AndDroppingDoesNothing()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(RaiseShields), openHands: true);
             var id = ShieldId(session);
             Assert.IsFalse(session.Screen.CanRaiseShields);
-            Assert.IsFalse(session.Screen.DropZones[id].Any(o => o.Zone == DropZone.DiscardPile));
+            Assert.IsFalse(session.Screen.DropZones[id].Any(o => o.Zone == DropZone.PlayedPile));
             var screen = session.Screen;
 
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
 
             Assert.AreSame(screen, session.Screen);
         }
@@ -101,12 +101,12 @@ namespace StarCartel.Tests
         public void WhileShieldEventsPlay_AnotherShieldDropIsIgnored()
         {
             var session = BountyOnP1();
-            session.DropCard(ShieldId(session), DropZone.DiscardPile);
+            session.DropCard(ShieldId(session), DropZone.PlayedPile);
             var screen = session.Screen;
             Assert.IsTrue(screen.InputLocked);
             Assert.IsEmpty(screen.DropZones);
 
-            session.DropCard(ShieldId(session), DropZone.DiscardPile);
+            session.DropCard(ShieldId(session), DropZone.PlayedPile);
 
             Assert.AreSame(screen, session.Screen);
         }

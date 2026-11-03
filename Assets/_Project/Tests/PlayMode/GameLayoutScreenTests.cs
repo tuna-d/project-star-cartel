@@ -122,7 +122,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DiscardPile_ShowsTheCount_AndClickingItOpensEveryCard()
+        public IEnumerator PlayedPile_ShowsTheCount_AndClickingItOpensEveryCard()
         {
             var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
@@ -135,17 +135,17 @@ namespace StarCartel.Tests
                 deck, new[] { playWarp, playWarp }));
             yield return Open();
 
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
             Assert.AreEqual(1, pile.GetComponentsInChildren<CardView>().Length, "Only the top card shows on the pile.");
             Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "2 cards"));
             yield return Click((RectTransform)pile.Find("Open"));
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-                .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
-            Assert.AreEqual(2, overlay.GetComponentsInChildren<CardView>().Length, "The whole discard pile still opens.");
+                .Single(i => i.isActiveAndEnabled && i.name == "Played Pile" && i.transform.parent.name == "Overlay");
+            Assert.AreEqual(2, overlay.GetComponentsInChildren<CardView>().Length, "The whole Played Pile still opens.");
         }
 
         [UnityTest]
-        public IEnumerator DiscardPile_CountUpdatesFromOneToThree_AndClearsAfterReshuffling()
+        public IEnumerator PlayedPile_CountUpdatesFromOneToThree_AndClearsAfterReshuffling()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
@@ -160,7 +160,7 @@ namespace StarCartel.Tests
                 Assert.IsTrue(game.Execute(new PlayAction(player, card.InstanceId)).Accepted);
                 renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
                 yield return null;
-                Assert.IsTrue(renderer.DiscardPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == (count == 1 ? "1 card" : $"{count} cards")));
+                Assert.IsTrue(renderer.PlayedPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == (count == 1 ? "1 card" : $"{count} cards")));
             }
 
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
@@ -170,12 +170,12 @@ namespace StarCartel.Tests
             Assert.IsTrue(result.Events.Any(e => e is DrawPileReshuffled));
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
-            Assert.IsEmpty(renderer.DiscardPile.GetComponentsInChildren<CardView>());
-            Assert.IsTrue(renderer.DiscardPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "0 cards"));
+            Assert.IsEmpty(renderer.PlayedPile.GetComponentsInChildren<CardView>());
+            Assert.IsTrue(renderer.PlayedPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "0 cards"));
         }
 
         [UnityTest]
-        public IEnumerator DiscardPile_OpensAllDiscardedCards_InDiscardOrder()
+        public IEnumerator PlayedPile_OpensAllDiscardedCards_InDiscardOrder()
         {
             var deck = DeckFactory.CreateDeck();
             var money = deck.First(d => d.Id == "money.1");
@@ -195,25 +195,25 @@ namespace StarCartel.Tests
                 openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             yield return Open();
 
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
             Assert.AreEqual(1, pile.GetComponentsInChildren<CardView>().Length, "Only the top card shows on the pile.");
             yield return Click((RectTransform)pile.Find("Open"));
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-                .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
+                .Single(i => i.isActiveAndEnabled && i.name == "Played Pile" && i.transform.parent.name == "Overlay");
             Assert.AreEqual(6, overlay.GetComponentsInChildren<CardView>().Length, "Four discards and the two Warp Jumps all open.");
         }
 
         [UnityTest]
-        public IEnumerator EmptyDiscardPile_ShowsEmpty_AndOpensAnEmptyPile()
+        public IEnumerator EmptyPlayedPile_ShowsEmpty_AndOpensAnEmptyPile()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
             Assert.IsEmpty(pile.GetComponentsInChildren<CardPointer>());
             Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "0 cards"));
             yield return Click(pile);
             Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
-                .Any(t => t.isActiveAndEnabled && t.text == "DISCARD PILE  EMPTY"));
+                .Any(t => t.isActiveAndEnabled && t.text == "PLAYED PILE · 0 · TOP CARD LAST"));
         }
 
         private IEnumerator Open()

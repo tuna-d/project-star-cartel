@@ -107,10 +107,10 @@ namespace StarCartel.EditorTools
             timer.gameObject.SetActive(false);
             var endTurn = EndTurnButton(style, safe);
 
-            // The layout places the deck and the discard pile on the left above the rim, or in the row above the hand.
+            // The layout places the deck and the Played Pile on the left above the rim, or in the row above the hand.
             var piles = Ui.Rect("Piles", safe);
             var drawPile = Ui.Rect("Draw pile", piles);
-            var discardPile = Ui.Rect("Discard pile", piles);
+            var playedPile = Ui.Rect("Played Pile", piles);
             var moveLog = BuildMoveLog(style, safe, body, bold);
 
             var table = Ui.Rect("Table", safe);
@@ -160,7 +160,7 @@ namespace StarCartel.EditorTools
             r.FindProperty("turnTimerBar").objectReferenceValue = timerBar;
             r.FindProperty("turnTimerSeconds").objectReferenceValue = timerSeconds;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
-            r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
+            r.FindProperty("playedPileArea").objectReferenceValue = playedPile;
             r.FindProperty("moveLogView").objectReferenceValue = moveLog;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
@@ -199,7 +199,7 @@ namespace StarCartel.EditorTools
             a.FindProperty("endTurn").objectReferenceValue = endTurn.transform;
             a.FindProperty("piles").objectReferenceValue = piles;
             a.FindProperty("drawPile").objectReferenceValue = drawPile;
-            a.FindProperty("discardPile").objectReferenceValue = discardPile;
+            a.FindProperty("playedPile").objectReferenceValue = playedPile;
             a.FindProperty("moveLog").objectReferenceValue = moveLog.transform;
             a.FindProperty("table").objectReferenceValue = table;
             a.FindProperty("vault").objectReferenceValue = vault;

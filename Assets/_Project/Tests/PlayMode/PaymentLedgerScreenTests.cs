@@ -63,7 +63,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
-            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.DiscardPile);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
             if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(StarSystemId.Draco);
             session.Confirm();
             session.PlaybackFinished();
@@ -112,7 +112,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
 
-            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return ClickButton("DRACO");
             yield return ClickButtonIfShown("CONFIRM");
 
@@ -142,7 +142,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(Creditor, renderer.Viewer);
 
             // Player 1 charges every opponent Draco's Tax.
-            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return ClickButton("DRACO");
             yield return ClickButtonIfShown("CONFIRM");
             yield return WaitForPlayback(playback);
@@ -199,7 +199,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
             // A drag let go outside the row slides back unchosen.
-            yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Nothing landed in the row.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "The card is still in the Table, unchosen.");
@@ -639,7 +639,7 @@ namespace StarCartel.Tests
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            yield return Drag(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             // Dropping the Galactic Gala charges every opponent at once; a Confirm is only there when the drop asks for one.
             yield return ClickButtonIfShown("CONFIRM");
 
