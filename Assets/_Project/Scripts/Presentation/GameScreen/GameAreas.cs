@@ -113,8 +113,8 @@ namespace StarCartel.Presentation
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
         private const float PortraitPaymentTableBottom = 24f;
 
-        private const float LandscapeHandLeft = 24f;
-        private const float LandscapeHandRight = 220f;
+        // Reserve END TURN's room on both sides so a wide fan narrows around the screen centre.
+        private const float LandscapeHandSide = 220f;
         private const float HandHeight = 316f;
 
         /// <summary>The top of the Payment Ledger's sheet in portrait: under the Pause button and the Move Log pill.</summary>
@@ -161,14 +161,15 @@ namespace StarCartel.Presentation
             Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, LandscapeVaultHeight));
             if (!viewerPays)
             {
-                // The Holo Floor: from under the banner to above the hand, between the piles on the left and the Vault on the right.
-                Top(table, 380f, 384f, 380f, 370f);
-                BottomStretch(hand, LandscapeHandLeft, 6f, LandscapeHandRight, HandHeight);
+                // Move the Holo Floor up under the banner, then trim its lower room so even the
+                // tallest column's reflection clears the HAND strip. FloorGeometry fits the columns.
+                Top(table, 380f, 352f, 380f, 336f);
+                BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
                 return;
             }
             // The Table lies in one row under the Ledger, between the piles on the left and the Vault icon on the right.
             Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop, LandscapePaymentTableRight, LandscapePaymentTableHeight);
-            BottomStretch(hand, LandscapeHandLeft, -SunkHandBottom, LandscapeHandRight, HandHeight);
+            BottomStretch(hand, LandscapeHandSide, -SunkHandBottom, LandscapeHandSide, HandHeight);
         }
 
         /// <summary>The air between the Vault icon's foot and the drawer under it, and the least air between a drawer and the screen edge.</summary>

@@ -247,8 +247,8 @@ namespace StarCartel.Presentation
         /// <summary>What stands above the column of the Planet Group that wins the game.</summary>
         public const string WinHintText = "1 Planet to win";
 
-        /// <summary>The missing Planet's outline: its lowest opacity while pulsing, and how much it swells.</summary>
-        private const float WinOutlineLowAlpha = 0.3f, WinOutlineGrow = 0.12f;
+        /// <summary>The missing Planet's outline: its lowest opacity while pulsing.</summary>
+        private const float WinOutlineLowAlpha = 0.3f;
 
         /// <summary>The "1 Planet to win" label's lowest opacity while pulsing, its size and the gap between it and the column's label.</summary>
         private const float WinLabelLowAlpha = 0.55f, WinLabelWidth = 160f, WinLabelHeight = 18f, WinLabelGap = 2f;
@@ -263,7 +263,7 @@ namespace StarCartel.Presentation
             if (outline != null)
             {
                 outline.name = "Winning outline";
-                outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha, WinOutlineGrow);
+                outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha);
             }
             var text = Ui.Text("Win hint", column, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
             text.fontStyle = FontStyles.UpperCase;
@@ -364,9 +364,19 @@ namespace StarCartel.Presentation
             }
             for (var m = 0; m < column.Missing; m++)
             {
-                var outline = Ui.Panel("Missing", rect, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                // Only the exposed tail is drawn. Keep the full dashed card inside a clip so its
+                // corners and dash spacing stay unchanged, without a border crossing the last card.
+                var outline = Ui.Panel("Missing", rect, Color.clear);
                 outline.raycastTarget = false;
-                Ui.Place(outline.rectTransform, 0f, geometry.StackTop + (cards.Count + m) * geometry.Step, width, geometry.CardHeightScaled);
+                var bottom = geometry.StackTop + (cards.Count + m - 1) * geometry.Step + geometry.CardHeightScaled;
+                // A small inset avoids a shared edge rounding across the card in canvas space.
+                const float inset = 0.1f;
+                Ui.Place(outline.rectTransform, 0f, bottom + inset, width, geometry.Step - inset);
+                outline.gameObject.AddComponent<RectMask2D>();
+                var dashes = Ui.Panel("Dashes", outline.transform, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                dashes.raycastTarget = false;
+                Ui.Place(dashes.rectTransform, 0f, geometry.Step - inset - geometry.CardHeightScaled, width, geometry.CardHeightScaled);
+                outline.transform.SetSiblingIndex(0);
             }
 
             RegisterColumn(screen, column, rect);

@@ -136,6 +136,55 @@ namespace StarCartel.Tests
             column.GetComponentsInChildren<CardView>().Count(card => card.transform.parent == column);
 
         [UnityTest]
+        public IEnumerator MissingOutlines_OnlyShowBelowTheLastCard_IncludingTheWinningHint([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            Assert.IsNotNull(_renderer.FloorColumns.Last().Find("Winning outline"));
+            AssertOutlinesBelowCards();
+            yield return Open(SevenPlanetGroups(), 2, portrait);
+            Assert.AreEqual(3, Count(_renderer.FloorColumns.Single(c => c.name == "Column Orion"), "Missing"));
+            AssertOutlinesBelowCards();
+        }
+
+        private void AssertOutlinesBelowCards()
+        {
+            foreach (var column in _renderer.FloorColumns)
+            {
+                var cards = column.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                foreach (var outline in column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline"))
+                {
+                    var bounds = Bounds(outline.rectTransform);
+                    Assert.LessOrEqual(bounds.yMax, cards.Min(c => c.yMin) + 0.1f, column.name);
+                    Assert.IsFalse(cards.Any(c => c.Overlaps(bounds)), "A dashed outline never crosses a card.");
+                    Assert.Less(outline.transform.GetSiblingIndex(), column.GetComponentsInChildren<CardView>().Min(c => c.transform.GetSiblingIndex()),
+                        "Outlines are drawn behind cards.");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OneOfFourOrion_LastOutlineClearsTheHandStripBySixteenPixels([Values(false, true)] bool portrait)
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.orion");
+            var viewer = new PlayerId(0);
+            var scenario = new Scenario("One Orion", "One of four Orion Planets on the floor.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == "planet.orion").InstanceId, StarSystemId.Orion),
+            });
+            yield return Open(scenario, 2, portrait);
+            var column = _renderer.FloorColumns.Single();
+            Assert.AreEqual(3, Count(column, "Missing"));
+            var strip = Bounds((RectTransform)_renderer.HandOf(viewer).Find("Hand pip strip"));
+            var lowest = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing")
+                .Min(i => Bounds(i.rectTransform).yMin);
+            Assert.GreaterOrEqual(lowest - strip.yMax, 16f, "The last missing Planet clears the HAND strip.");
+            Assert.GreaterOrEqual(Bounds((RectTransform)column.Find("Reflection")).yMin - strip.yMax, 16f,
+                "The reflection below the last outline also clears the strip.");
+        }
+
+        [UnityTest]
         public IEnumerator TheColumns_AppearInTheOrderStarted_WithTheirLabels_InBothLayouts([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
