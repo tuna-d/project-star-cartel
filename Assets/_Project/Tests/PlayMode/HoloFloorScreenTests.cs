@@ -336,9 +336,11 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1400, 1450, 1500, 1600)] int width)
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1350, 1400, 1450)] int width)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            // Compare the same column heights: the four-slot columns may already be height-limited
+            // to clear the HAND strip before width starts constraining them.
+            yield return Open(SevenPlanetGroups(), 2, false);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width);
 
@@ -351,9 +353,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1200, 1300)] int width)
+        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1100, 1150)] int width)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            yield return Open(SevenPlanetGroups(), 2, false);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width);
 
