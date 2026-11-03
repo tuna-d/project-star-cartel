@@ -358,6 +358,9 @@ namespace StarCartel.Presentation
                 1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
         }
 
+        /// <summary>Dismisses the Move Log window, if open.</summary>
+        public bool CloseMoveLog() => moveLogView.Close();
+
         /// <summary>Closes the open Vault and Move Log when a click or tap lands outside them; a drag's release does not.</summary>
         public void CloseBubblesOutside(Vector2 position)
         {
@@ -1543,15 +1546,27 @@ namespace StarCartel.Presentation
             var note = _style.Body("Note", root, winner.Note, alignment: TextAlignmentOptions.Center);
             Ui.Place(note.rectTransform, 0f, WinnerNoteTop, area.width, NoteHeight);
 
-            float systemsBottom;
-            if (winner.Winners.Count == 1) systemsBottom = ShowWinningSystems(screen, root, winner.Winners[0], WinnerSystemsTop);
+            // Reserve every summary row and the buttons before fitting the systems into the remaining room.
+            var summaryBottom = area.height - WinnerButtonsBottom - Gap;
+            var systemsLimit = summaryBottom - (winner.Summary.Count + 1) * SummaryMinRowHeight - Gap;
+            var systems = Ui.Rect("Winning systems", root);
+            var systemsWidth = winner.Winners.Count == 1
+                ? winner.CompleteSystems[winner.Winners[0]].Count * (CardWidth * WinnerCardScale + 72f) - Gap
+                : winner.Winners.Max(p => 260f + winner.CompleteSystems[p].Count * (ChipWidth + Gap));
+            Ui.Place(systems, 0f, 0f, Mathf.Max(1f, systemsWidth), 0f);
+            float systemsHeight;
+            if (winner.Winners.Count == 1) systemsHeight = ShowWinningSystems(screen, systems, winner.Winners[0], 0f);
             else
             {
                 for (var w = 0; w < winner.Winners.Count; w++)
-                    ShowTiedSystems(screen, root, winner.Winners[w], WinnerSystemsTop + w * (ChipHeight + 2f * Gap));
-                systemsBottom = WinnerSystemsTop + winner.Winners.Count * (ChipHeight + 2f * Gap) - Gap;
+                    ShowTiedSystems(screen, systems, winner.Winners[w], w * (ChipHeight + 2f * Gap));
+                systemsHeight = winner.Winners.Count * (ChipHeight + 2f * Gap) - 2f * Gap;
             }
-            ShowGameSummary(screen, root, systemsBottom + Gap, area.height - WinnerButtonsBottom - Gap);
+            var systemsScale = Mathf.Min(1f, (area.width - 2f * SummaryMargin) / systems.rect.width,
+                Mathf.Max(0f, systemsLimit - WinnerSystemsTop) / systemsHeight);
+            Ui.Place(systems, (area.width - systems.rect.width * systemsScale) / 2f, WinnerSystemsTop, systems.rect.width, systemsHeight);
+            systems.localScale = Vector3.one * systemsScale;
+            ShowGameSummary(screen, root, WinnerSystemsTop + systemsHeight * systemsScale + Gap, summaryBottom);
 
             var playAgain = _style.PrimaryButton(root, "PLAY AGAIN", () => PlayAgainChosen?.Invoke(), size: Tokens.Type.Label);
             playAgain.name = "PlayAgain";
@@ -1568,7 +1583,7 @@ namespace StarCartel.Presentation
             const float columnWidth = CardWidth * scale + 72f;
             const float step = WinnerCardStep;
             var systems = screen.WinnerScreen.CompleteSystems[player];
-            var left = (overlayArea.rect.width - systems.Count * columnWidth + Gap) / 2f;
+            var left = (root.rect.width - systems.Count * columnWidth + Gap) / 2f;
             var bottom = top + ChipHeight;
             for (var g = 0; g < systems.Count; g++)
             {
@@ -1607,7 +1622,7 @@ namespace StarCartel.Presentation
             if (rows.Count == 0) return;
             var rowHeight = Mathf.Clamp((bottom - top) / (rows.Count + 1), SummaryMinRowHeight, SummaryRowHeight);
             var width = SummaryTableWidth();
-            var left = (overlayArea.rect.width - width) / 2f;
+            var left = (root.rect.width - width) / 2f;
             var table = Ui.Rect("Game Summary", root);
             Ui.Place(table, left, top, width, rowHeight * (rows.Count + 1));
 
@@ -1667,7 +1682,7 @@ namespace StarCartel.Presentation
             const float nameWidth = 260f;
             var systems = screen.WinnerScreen.CompleteSystems[player];
             var width = nameWidth + systems.Count * (ChipWidth + Gap);
-            var left = (overlayArea.rect.width - width) / 2f;
+            var left = (root.rect.width - width) / 2f;
             var name = Ui.Text("Name", root, boldFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.Right,
                 screen.NameOf(player).ToUpperInvariant());
             Ui.Place(name.rectTransform, left, top, nameWidth - 2f * Gap, ChipHeight);

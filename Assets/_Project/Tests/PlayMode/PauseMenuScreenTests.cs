@@ -483,18 +483,18 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
             var log = Object.FindFirstObjectByType<MoveLogView>();
-            var before = log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray();
+            var before = log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray();
 
             yield return Tap(_keyboard.spaceKey);
             yield return new WaitForSecondsRealtime(3f);
-            CollectionAssert.AreEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+            CollectionAssert.AreEqual(before, log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray(),
                 "No AI move or playback advances while How to Play is open.");
 
             yield return Click("X");
             yield return Click("RESUME");
             yield return Tap(_keyboard.spaceKey);
             yield return new WaitForSecondsRealtime(3f);
-            CollectionAssert.AreNotEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+            CollectionAssert.AreNotEqual(before, log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray(),
                 "AI Players continue after resuming.");
         }
 
