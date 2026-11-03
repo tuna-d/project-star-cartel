@@ -80,7 +80,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 350f, 360f, MoveLogHeight);
+                TopRight(moveLog, 16f, 350f, 88f, MoveLogHeight);
             }
             else
             {
@@ -88,7 +88,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                TopRight(moveLog, 16f, LandscapeMoveLogTop, 360f, MoveLogHeight);
+                TopRight(moveLog, 16f, LandscapeMoveLogTop, 88f, MoveLogHeight);
             }
             PlaceForPayment(layout, false);
         }

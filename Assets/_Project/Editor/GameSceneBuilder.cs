@@ -232,7 +232,7 @@ namespace StarCartel.EditorTools
         }
 
         /// <summary>
-        /// The scrollable Move Log beside the piles, with a header naming the speed-up key while events play.
+        /// The plain LOG pill and its reading window, with a header naming the speed-up key while events play.
         /// </summary>
         private static MoveLogView BuildMoveLog(UiStyle style, Transform canvas, TMP_FontAsset body, TMP_FontAsset bold)
         {
@@ -250,28 +250,20 @@ namespace StarCartel.EditorTools
                 var line = Ui.Panel("List line", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
                 Ui.Place(line.rectTransform, 19f, 12f + i * 7f, 10f, 3f);
             }
-            var background = style.Panel("Drawer", area, catchesClicks: true);
-            var drawer = background.rectTransform;
-            drawer.gameObject.AddComponent<CanvasGroup>();
-            Ui.Place(drawer, 72f, 0f, 540f, 300f);
-            var newest = Ui.Text("Newest move", bubble.transform, body, Tokens.Type.Caption, Tokens.Colors.Text,
-                TextAlignmentOptions.Left, "No moves yet");
-            Ui.Stretch(newest.rectTransform, 86f, 0f, 40f, 0f);
-            var unread = Ui.Text("Unread", bubble.transform, bold, Tokens.Type.Caption, Tokens.Colors.Accent,
-                TextAlignmentOptions.Center, "");
-            unread.rectTransform.anchorMin = unread.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-            unread.rectTransform.pivot = new Vector2(1f, 0.5f);
-            unread.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
-            unread.rectTransform.sizeDelta = new Vector2(28f, 32f);
-            var title = style.SectionLabel("Title", drawer, "MOVE LOG");
-            TopStretch(title.rectTransform, padding, 8f, padding, 22f);
-            var hint = Ui.Text("Hint", drawer, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
+            var background = style.Panel("Move Log window", area, catchesClicks: true);
+            var window = background.rectTransform;
+            window.gameObject.AddComponent<CanvasGroup>();
+            Ui.Place(window, 72f, 0f, 540f, 300f);
+            var title = style.SectionLabel("Title", window, "MOVE LOG");
+            var hint = Ui.Text("Hint", window, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
             hint.characterSpacing = 4f;
-            TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
+            var headerHeight = Mathf.Ceil(Mathf.Max(title.preferredHeight, hint.GetPreferredValues("SPACE: FASTER").y));
+            TopStretch(title.rectTransform, padding, 8f, padding, headerHeight);
+            TopStretch(hint.rectTransform, padding, 8f, padding, headerHeight);
 
-            var viewportImage = Ui.Panel("Entries", drawer, Color.clear);
+            var viewportImage = Ui.Panel("Entries", window, Color.clear);
             viewportImage.raycastTarget = true;
-            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
+            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 8f + headerHeight + 8f, padding, 4f);
             viewport.gameObject.AddComponent<RectMask2D>();
             var content = Ui.Rect("Content", viewport);
             content.anchorMin = new Vector2(0f, 1f);
@@ -291,12 +283,9 @@ namespace StarCartel.EditorTools
             m.FindProperty("newestFont").objectReferenceValue = bold;
             m.FindProperty("olderFont").objectReferenceValue = body;
             m.FindProperty("bubble").objectReferenceValue = bubble;
-            m.FindProperty("drawer").objectReferenceValue = drawer;
-            m.FindProperty("newestEntry").objectReferenceValue = newest;
-            m.FindProperty("unread").objectReferenceValue = unread;
+            m.FindProperty("window").objectReferenceValue = window;
             m.ApplyModifiedPropertiesWithoutUndo();
-            drawer.gameObject.SetActive(false);
-            unread.gameObject.SetActive(false);
+            window.gameObject.SetActive(false);
             return view;
         }
 
