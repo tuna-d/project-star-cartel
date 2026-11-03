@@ -358,6 +358,9 @@ namespace StarCartel.Presentation
                 1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
         }
 
+        /// <summary>Dismisses the Move Log window, if open.</summary>
+        public bool CloseMoveLog() => moveLogView.Close();
+
         /// <summary>Closes the open Vault and Move Log when a click or tap lands outside them; a drag's release does not.</summary>
         public void CloseBubblesOutside(Vector2 position)
         {
