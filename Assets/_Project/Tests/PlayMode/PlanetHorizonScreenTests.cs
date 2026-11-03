@@ -65,7 +65,7 @@ namespace StarCartel.Tests
             var protectedAreas = renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
                 .Where(t => t.isActiveAndEnabled && !string.IsNullOrEmpty(t.text)).Select(t => t.rectTransform)
                 .Concat(Enumerable.Range(1, 4).Select(i => renderer.CommPodOf(new PlayerId(i))))
-                .Concat(new[] { renderer.HoloFloor, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.DiscardPile, renderer.VaultOf(new PlayerId(0)) })
+                .Concat(new[] { renderer.HoloFloor, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.PlayedPile, renderer.VaultOf(new PlayerId(0)) })
                 .Concat(renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled).Select(b => (RectTransform)b.transform)).ToArray();
             var before = Time.timeScale;
             try
@@ -216,7 +216,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DeckDiscardPileAndThrusterKey_ReplaceThePilesAndEndTurn()
+        public IEnumerator DeckPlayedPileAndThrusterKey_ReplaceThePilesAndEndTurn()
         {
             GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Grace" }, seed: 7UL, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
@@ -227,7 +227,7 @@ namespace StarCartel.Tests
             Assert.IsFalse(playback.IsPlaying);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.IsNotNull(renderer.DrawPile.Find("Deck card"), "The draw pile is a deck.");
-            Assert.IsNotNull(renderer.DiscardPile.Find("Empty discard"), "The empty discard pile is a dashed outline.");
+            Assert.IsNotNull(renderer.PlayedPile.Find("Empty played pile"), "The empty Played Pile is a dashed outline.");
             var warp = renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn");
             Assert.IsNotNull(warp.transform.Find("Thruster"));
             Assert.IsTrue(renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DECK"));

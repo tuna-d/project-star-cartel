@@ -72,7 +72,7 @@ namespace StarCartel.Interaction
                 case CardsDrawn drawn:
                     return $"{Name(drawn.Player)} drew {Cards(drawn.Count)}.";
                 case DrawPileReshuffled reshuffled:
-                    return $"The discard pile was shuffled into a new draw pile of {Cards(reshuffled.CardCount)}.";
+                    return $"The Played Pile was shuffled into a new draw pile of {Cards(reshuffled.CardCount)}.";
                 case DiscardRequired required:
                     return $"{Name(required.Player)} must discard {Cards(required.Count)}.";
                 case CardsDiscarded discarded:

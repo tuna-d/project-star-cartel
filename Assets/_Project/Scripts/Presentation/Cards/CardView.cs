@@ -57,7 +57,7 @@ namespace StarCartel.Presentation
         /// The card's layout from the top, at table size: the illustration (about 45% of the card) bleeding to the edges and fading
         /// at its bottom, the name plate right under it, then the plain body.
         /// </summary>
-        public const float ArtHeight = 120f;
+        public const float ArtHeight = 132f;
         public const float PlateHeight = 30f;
         public const float BodyGap = 6f;
 
@@ -93,6 +93,7 @@ namespace StarCartel.Presentation
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
         [SerializeField] private float taxTableFontSize = 15f;
+        [SerializeField] private float dualTaxTableFontSize;
 
         [Header("Zoomed")]
         [SerializeField] private bool zoomed;
@@ -363,12 +364,16 @@ namespace StarCartel.Presentation
         {
             Clear(taxTables);
             taxTables.gameObject.SetActive(systems.Count > 0);
+            var fontSize = Definition.Kind == CardKind.DualPlanet ? dualTaxTableFontSize : taxTableFontSize;
 
             foreach (var id in systems)
             {
                 var system = StarSystems.Get(id);
                 var table = CreateVertical("TaxTable", taxTables, 0f);
-                CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                var column = table.gameObject.AddComponent<LayoutElement>();
+                column.minWidth = column.preferredWidth = 0f;
+                column.flexibleWidth = 1f;
+                CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -379,9 +384,9 @@ namespace StarCartel.Presentation
                     // The Complete System row stands out in the accent colour.
                     var colour = row.Complete ? CardPalette.Accent : CardPalette.Text;
                     var planets = row.Planets;
-                    var label = CreateText("Planets", line.transform, planets, ruleText.font, taxTableFontSize, colour, TextAlignmentOptions.Left);
-                    label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-                    CreateText("Tax", line.transform, row.Tax, categoryLabel.font, taxTableFontSize, colour, TextAlignmentOptions.Right);
+                    var label = CreateText("Planets", line.transform, planets, ruleText.font, fontSize, colour, TextAlignmentOptions.Left);
+                    label.GetComponent<LayoutElement>().flexibleWidth = 1f;
+                    CreateText("Tax", line.transform, row.Tax, categoryLabel.font, fontSize, colour, TextAlignmentOptions.Right);
                 }
             }
         }

@@ -104,7 +104,7 @@ namespace StarCartel.Tests
                 .Max(card => LocalBounds((RectTransform)card.transform, _layout.SafeArea).yMax);
             handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
             var captions = _renderer.GetComponentsInChildren<TMP_Text>()
-                .Where(t => t.transform.parent.name == "Draw pile" || t.transform.parent.name == "Discard pile").ToArray();
+                .Where(t => t.transform.parent.name == "Draw pile" || t.transform.parent.name == "Played Pile").ToArray();
             Assert.IsNotEmpty(captions);
             foreach (var caption in captions)
                 Assert.Greater(LocalBounds(caption.rectTransform, _layout.SafeArea).yMin, handTop,
@@ -181,7 +181,7 @@ namespace StarCartel.Tests
                 AssertOverlayFits();
 
                 var players = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true);
-                players.DropCard(players.Screen.Hand.First(c => c.Definition.Id == "action.bounty").InstanceId, DropZone.DiscardPile);
+                players.DropCard(players.Screen.Hand.First(c => c.Definition.Id == "action.bounty").InstanceId, DropZone.PlayedPile);
                 Assert.IsNotEmpty(players.Screen.SelectablePlayers);
                 _renderer.Render(players.Screen, false);
                 yield return null;
@@ -196,7 +196,7 @@ namespace StarCartel.Tests
                 AssertOverlayFits();
 
                 var cards = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
-                cards.DropCard(cards.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId, DropZone.DiscardPile);
+                cards.DropCard(cards.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId, DropZone.PlayedPile);
                 Assert.IsNotEmpty(cards.Screen.HighlightedCards);
                 _renderer.Render(cards.Screen, false);
                 yield return null;

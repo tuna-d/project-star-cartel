@@ -4,15 +4,15 @@ using StarCartel.GameCore;
 namespace StarCartel.Interaction
 {
     /// <summary>
-    /// Remembers who put each card on the discard pile, from the game events as they happen, so the screen can name the
+    /// Remembers who put each card on the Played Pile, from the game events as they happen, so the screen can name the
     /// player of the pile's top card. Who discarded or played a card is public. Cards that reached the pile before the
     /// tracker saw the game have no known owner.
     /// </summary>
-    internal sealed class DiscardPileOwners
+    internal sealed class PlayedPileOwners
     {
         private readonly Dictionary<int, PlayerId> _owners = new Dictionary<int, PlayerId>();
 
-        /// <summary>Takes note of the cards <paramref name="events"/> put on the discard pile.</summary>
+        /// <summary>Takes note of the cards <paramref name="events"/> put on the Played Pile.</summary>
         public void Record(IEnumerable<GameEvent> events)
         {
             foreach (var e in events)

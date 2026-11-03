@@ -264,7 +264,7 @@ namespace StarCartel.Tests
             var player = new PlayerId(0);
             Assert.IsTrue(game.Execute(new DiscardCards(player, game.ViewFor(player).Hand.Take(2).Select(c => c.InstanceId).ToArray())).Accepted);
             session = HotSeatSession.Start(game, openHands: true);
-            session.InspectDiscardPile();
+            session.InspectPlayedPile();
             renderer.Render(session.Screen, false);
             yield return null;
             yield return ZoomAndReturn(renderer.OverlayArea.GetComponentsInChildren<CardPointer>().First());

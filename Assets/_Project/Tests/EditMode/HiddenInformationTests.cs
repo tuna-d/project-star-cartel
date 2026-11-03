@@ -37,11 +37,11 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Lyra, view.Tables[P0].Single().System);
             Assert.AreEqual(3, view.VaultValue(P0));
             Assert.AreEqual(DefaultDeckSize - 12, view.DrawPileSize);
-            Assert.AreEqual(0, view.DiscardPileSize);
+            Assert.AreEqual(0, view.PlayedPileSize);
         }
 
         [Test]
-        public void PlayerView_ShowsTheDiscardPilesCardsToEveryPlayer_InTheOrderTheyWereDiscarded()
+        public void PlayerView_ShowsThePlayedPilesCardsToEveryPlayer_InTheOrderTheyWereDiscarded()
         {
             var game = GameWhereP0Holds(WarpJump, Bounty);
             var warpJump = InHand(game, P0, WarpJump);
@@ -52,8 +52,8 @@ namespace StarCartel.Tests
             foreach (var viewer in new[] { P0, P1 })
             {
                 var view = game.ViewFor(viewer);
-                CollectionAssert.AreEqual(new[] { warpJump, bounty }, view.DiscardPile);
-                Assert.AreEqual(2, view.DiscardPileSize);
+                CollectionAssert.AreEqual(new[] { warpJump, bounty }, view.PlayedPile);
+                Assert.AreEqual(2, view.PlayedPileSize);
             }
         }
 

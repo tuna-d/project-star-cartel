@@ -31,13 +31,13 @@ namespace StarCartel.Tests
         private static int[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.InstanceId).ToArray();
 
         [Test]
-        public void UnmarkedHandCardsDuringADiscard_ListOnlyTheDiscardPile()
+        public void UnmarkedHandCardsDuringADiscard_ListOnlyThePlayedPile()
         {
             var session = SessionWhereP0MustDiscardTwo();
 
             CollectionAssert.AreEquivalent(Hand(session), session.Screen.DropZones.Keys);
             foreach (var offers in session.Screen.DropZones.Values)
-                Assert.AreEqual(DropZone.DiscardPile, offers.Single().Zone);
+                Assert.AreEqual(DropZone.PlayedPile, offers.Single().Zone);
 
             var chosen = Hand(session)[0];
             session.ClickCard(chosen);
@@ -46,15 +46,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DiscardDrops_MixWithClicks_AndOnlyConfirmDiscardsTheCards()
+        public void PlayedPileDrops_MixWithClicks_AndOnlyConfirmDiscardsTheCards()
         {
             var session = SessionWhereP0MustDiscardTwo();
             var before = Hand(session);
             var chosen = before.Take(2).ToArray();
 
-            session.DropCard(chosen[0], DropZone.DiscardPile);
+            session.DropCard(chosen[0], DropZone.PlayedPile);
             CollectionAssert.AreEqual(new[] { chosen[0] }, session.Screen.ChosenCards);
-            session.DropCard(chosen[0], DropZone.DiscardPile);
+            session.DropCard(chosen[0], DropZone.PlayedPile);
             CollectionAssert.AreEqual(new[] { chosen[0] }, session.Screen.ChosenCards, "Repeating the same drop keeps the card marked.");
             session.ClickCard(chosen[1]);
             Assert.IsTrue(session.Screen.CanConfirm);
@@ -82,7 +82,7 @@ namespace StarCartel.Tests
 
             Assert.IsEmpty(session.Screen.ChosenCards);
             CollectionAssert.AreEqual(before, Hand(session));
-            Assert.AreEqual(DropZone.DiscardPile, session.Screen.DropZones[card].Single().Zone);
+            Assert.AreEqual(DropZone.PlayedPile, session.Screen.DropZones[card].Single().Zone);
             session.MoveHandCard(before[1], before.Length - 1);
             Assert.AreEqual(before[1], session.Screen.Hand.Last().InstanceId);
             Assert.IsEmpty(session.Screen.ChosenCards, "An unmarked card landing in the hand only reorders it.");
