@@ -75,10 +75,10 @@ namespace StarCartel.EditorTools
             // The name plate: the card's colours across its full width, right under the illustration.
             var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup), typeof(StripEdge)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
 
-            var name = Text("Name", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            var name = Text("Name", face, "Orbitron-ExtraBold", 13.5f / Tokens.Type.CardScale * scale, CardPalette.Text, TextAlignmentOptions.Center);
             NameOnPlate(name, scale);
             // A Dual Planet's plate holds a second name in its right half.
-            var nameSecond = Text("NameSecond", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            var nameSecond = Text("NameSecond", face, "Orbitron-ExtraBold", 13.5f / Tokens.Type.CardScale * scale, CardPalette.Text, TextAlignmentOptions.Center);
             NameOnPlate(nameSecond, scale);
             nameSecond.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             nameSecond.gameObject.SetActive(false);
@@ -245,6 +245,8 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
             serialized.FindProperty("scale").floatValue = scale;
             serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale * Tokens.Type.CardScale;
+            serialized.FindProperty("dualTaxTableFontSize").floatValue = DualTaxFontSize(
+                (body.rect.width - tablesLayout.spacing) / 2f, (zoomed ? 9.5f : 13f) * scale * Tokens.Type.CardScale);
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Show a sample so the prefab looks like a card when opened in the editor.
@@ -295,8 +297,34 @@ namespace StarCartel.EditorTools
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = false;
             name.fontSizeMin = 7f * scale * Tokens.Type.CardScale;
-            name.fontSizeMax = 15f * scale * Tokens.Type.CardScale;
+            name.fontSizeMax = 13.5f * scale;
             name.textWrappingMode = TextWrappingModes.Normal;
+        }
+
+        // Bake one size for every dual card, measured with the same fonts and content as CardView's rows.
+        private static float DualTaxFontSize(float columnWidth, float maximum)
+        {
+            var measurement = new GameObject("Tax row measurement");
+            var planets = Text("Planets", measurement.transform, "Rajdhani-Medium", maximum / Tokens.Type.CardScale,
+                CardPalette.Text, TextAlignmentOptions.Left);
+            var tax = Text("Tax", measurement.transform, "Rajdhani-Bold", maximum / Tokens.Type.CardScale,
+                CardPalette.Text, TextAlignmentOptions.Right);
+            planets.textWrappingMode = tax.textWrappingMode = TextWrappingModes.NoWrap;
+            var widest = 0f;
+            foreach (var definition in DeckFactory.CreateDeck())
+            {
+                if (definition.Kind != CardKind.DualPlanet) continue;
+                foreach (var id in definition.Systems)
+                {
+                    var system = StarSystems.Get(id);
+                    widest = Mathf.Max(widest, tax.GetPreferredValues(system.Name).x * 0.8f);
+                    foreach (var row in CardVisualDefaults.TaxTable(system))
+                        widest = Mathf.Max(widest, planets.GetPreferredValues(row.Planets).x + tax.GetPreferredValues(row.Tax).x);
+                }
+            }
+            Object.DestroyImmediate(measurement);
+            // A small inset keeps glyph rounding inside the two columns, including the Crystal sprite.
+            return maximum * Mathf.Min(1f, (columnWidth - 0.5f) / widest);
         }
 
         /// <summary>A card's illustration layer: from the card's top edge, <see cref="CardView.ArtHeight"/> tall, the shader's material on it.</summary>
