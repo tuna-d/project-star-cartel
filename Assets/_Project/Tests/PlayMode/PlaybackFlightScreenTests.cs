@@ -163,7 +163,7 @@ namespace StarCartel.Tests
                 highlightedCards: screen.HighlightedCards,
                 targetedCards: screen.TargetedCards,
                 targetText: screen.TargetText,
-                discardPile: screen.DiscardPile,
+                playedPile: screen.PlayedPile,
                 moveLog: screen.MoveLog,
                 canEndTurn: screen.CanEndTurn,
                 canConfirm: screen.CanConfirm,

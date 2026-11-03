@@ -195,7 +195,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Every card the view shows: the viewer's hand, the tables, the Vaults and the discard pile. Restates ADR-0003 on purpose rather than calling <see cref="PlayerView.ShownCards"/>, so a zone that
+        /// Every card the view shows: the viewer's hand, the tables, the Vaults and the Played Pile. Restates ADR-0003 on purpose rather than calling <see cref="PlayerView.ShownCards"/>, so a zone that
         /// one leaves out fails the test.
         /// </summary>
         private static IEnumerable<Card> Shown(PlayerView view) =>
@@ -203,7 +203,7 @@ namespace StarCartel.Tests
                 .Concat(view.Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(view.UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(view.Vaults.Values.SelectMany(v => v))
-                .Concat(view.DiscardPile);
+                .Concat(view.PlayedPile);
 
         /// <summary>Who holds which card and the draw pile's order.</summary>
         private static string Deal(Game game) =>
@@ -219,7 +219,7 @@ namespace StarCartel.Tests
             {
                 $"viewer {view.Viewer}, hand {Cards(view.Hand)}",
                 $"opponent hands {string.Join(",", view.OpponentHandSizes.OrderBy(p => p.Key.Index).Select(p => $"{p.Key}:{p.Value}"))}",
-                $"draw pile {view.DrawPileSize}, discard pile {Cards(view.DiscardPile)}",
+                $"draw pile {view.DrawPileSize}, Played Pile {Cards(view.PlayedPile)}",
                 $"active {view.ActivePlayer}, plays {view.PlaysThisTurn}, pending {view.PendingDecision?.ToString() ?? "-"}, outcome {view.Outcome?.ToString() ?? "-"}",
                 $"actions to resolve {string.Join(" ", view.ActionsToResolve)}",
                 $"received Planets {string.Join(" ", view.ReceivedPlanets)}",

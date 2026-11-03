@@ -510,7 +510,7 @@ MonoBehaviour:
   endTurn: {fileID: 617158970}
   piles: {fileID: 1299199370}
   drawPile: {fileID: 1087062115}
-  discardPile: {fileID: 777097230}
+  playedPile: {fileID: 777097230}
   moveLog: {fileID: 1275308367}
   table: {fileID: 2115199007}
   vault: {fileID: 1159650349}
@@ -661,7 +661,7 @@ MonoBehaviour:
   turnTimerSeconds: {fileID: 1130497742}
   playsArea: {fileID: 1524667348}
   drawPileArea: {fileID: 1087062115}
-  discardPileArea: {fileID: 777097230}
+  playedPileArea: {fileID: 777097230}
   cardBackEmblemSprite: {fileID: -939821780452036664, guid: 03bff2af6320ff9408cff97233ef339a, type: 3}
   cardBackSprite: {fileID: 5478366606011442021, guid: 5c542bdca7ed7654e8eda238f52a287c, type: 3}
   vaultDoorSprite: {fileID: 21300000, guid: 2e789c769edae0849ba956f879e27cb3, type: 3}
@@ -1590,7 +1590,7 @@ GameObject:
   m_Component:
   - component: {fileID: 777097230}
   m_Layer: 0
-  m_Name: Discard pile
+  m_Name: Played Pile
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

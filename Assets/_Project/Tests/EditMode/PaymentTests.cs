@@ -83,7 +83,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(CoreInfo.BountyAmount, decision.Amount);
             var view = game.ViewFor(P0);
             Assert.AreEqual(1, view.PlaysThisTurn);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreSame(decision, view.PendingDecision);
         }
 

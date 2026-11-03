@@ -301,7 +301,7 @@ namespace StarCartel.Tests
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
             session.PlaybackFinished();
-            if (dragged) session.DropCard(IdOf(session, levy), DropZone.DiscardPile);
+            if (dragged) session.DropCard(IdOf(session, levy), DropZone.PlayedPile);
             else
             {
                 session.SelectCard(IdOf(session, levy));

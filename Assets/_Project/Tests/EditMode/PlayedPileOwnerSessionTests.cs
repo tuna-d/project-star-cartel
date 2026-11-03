@@ -6,16 +6,16 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Who put the top card of the discard pile there, and the low-deck state, through the <see cref="HotSeatSession"/>.</summary>
-    public class DiscardPileOwnerSessionTests
+    /// <summary>Who put the top card of the Played Pile there, and the low-deck state, through the <see cref="HotSeatSession"/>.</summary>
+    public class PlayedPileOwnerSessionTests
     {
         [Test]
-        public void AnEmptyDiscardPile_HasNoTopCardOwner()
+        public void AnEmptyPlayedPile_HasNoTopCardOwner()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(WarpJump), openHands: true);
 
-            Assert.AreEqual(0, session.Screen.View.DiscardPile.Count);
-            Assert.IsNull(session.Screen.DiscardPileTopOwner);
+            Assert.AreEqual(0, session.Screen.View.PlayedPile.Count);
+            Assert.IsNull(session.Screen.PlayedPileTopOwner);
         }
 
         [Test]
@@ -24,10 +24,10 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhereP0Holds(WarpJump), openHands: true);
             var id = session.Screen.Hand.First(c => c.Definition.Id == WarpJump.Id).InstanceId;
 
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
 
-            Assert.AreEqual(id, session.Screen.View.DiscardPile.Last().InstanceId);
-            Assert.AreEqual(P0, session.Screen.DiscardPileTopOwner);
+            Assert.AreEqual(id, session.Screen.View.PlayedPile.Last().InstanceId);
+            Assert.AreEqual(P0, session.Screen.PlayedPileTopOwner);
         }
 
         [Test]
@@ -42,8 +42,8 @@ namespace StarCartel.Tests
 
             session.Confirm();
 
-            Assert.IsTrue(session.Screen.View.DiscardPile.Any(c => c.InstanceId == levy));
-            Assert.AreEqual(P0, session.Screen.DiscardPileTopOwner);
+            Assert.IsTrue(session.Screen.View.PlayedPile.Any(c => c.InstanceId == levy));
+            Assert.AreEqual(P0, session.Screen.PlayedPileTopOwner);
         }
 
         [Test]
@@ -65,8 +65,8 @@ namespace StarCartel.Tests
             session.Confirm();
             session.PlaybackFinished();
 
-            Assert.AreEqual(2, session.Screen.View.DiscardPile.Count);
-            Assert.AreEqual(P0, session.Screen.DiscardPileTopOwner);
+            Assert.AreEqual(2, session.Screen.View.PlayedPile.Count);
+            Assert.AreEqual(P0, session.Screen.PlayedPileTopOwner);
         }
 
         [Test]
@@ -76,19 +76,19 @@ namespace StarCartel.Tests
             // A card in the Vault keeps P0 at seven cards after their Warp Jump, so no discard comes first.
             GameAssert.Accepted(game, new PlayToVault(P0, game.ViewFor(P0).Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId));
             var session = HotSeatSession.Start(game, openHands: true);
-            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == WarpJump.Id).InstanceId, DropZone.DiscardPile);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == WarpJump.Id).InstanceId, DropZone.PlayedPile);
             session.PlaybackFinished();
             session.EndTurn();
             session.PlaybackFinished();
             Assert.AreEqual(P1, session.Screen.Viewer);
-            Assert.AreEqual(P0, session.Screen.DiscardPileTopOwner, "The next player sees who put the card there.");
+            Assert.AreEqual(P0, session.Screen.PlayedPileTopOwner, "The next player sees who put the card there.");
 
             var id = session.Screen.Hand.First(c => c.Definition.Id == WarpJump.Id).InstanceId;
             Assert.IsTrue(session.Screen.DropZones.ContainsKey(id), $"P1 can play it (plays left {session.Screen.View.PlaysLeft}, locked {session.Screen.InputLocked}).");
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
 
-            Assert.AreEqual(id, session.Screen.View.DiscardPile.Last().InstanceId);
-            Assert.AreEqual(P1, session.Screen.DiscardPileTopOwner);
+            Assert.AreEqual(id, session.Screen.View.PlayedPile.Last().InstanceId);
+            Assert.AreEqual(P1, session.Screen.PlayedPileTopOwner);
         }
 
         [Test]
@@ -104,8 +104,8 @@ namespace StarCartel.Tests
 
             session.RaiseShields();
 
-            Assert.AreEqual(shield, session.Screen.View.DiscardPile.Last().InstanceId, "The Raise Shields lands on the discard pile.");
-            Assert.AreEqual(P1, session.Screen.DiscardPileTopOwner);
+            Assert.AreEqual(shield, session.Screen.View.PlayedPile.Last().InstanceId, "The Raise Shields lands on the Played Pile.");
+            Assert.AreEqual(P1, session.Screen.PlayedPileTopOwner);
         }
 
         [TestCase(22, true)]

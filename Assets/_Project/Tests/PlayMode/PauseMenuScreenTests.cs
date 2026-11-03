@@ -128,13 +128,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableInTheDiscardPile()
+        public IEnumerator HowItWorks_IsAvailableInThePlayedPile()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            yield return Click(renderer.DiscardPile);
+            yield return Click(renderer.PlayedPile);
             var card = renderer.OverlayArea.GetComponentsInChildren<CardView>().Last();
             yield return Click((RectTransform)card.transform, _mouse.rightButton);
             Assert.IsTrue(Shows("HOW IT WORKS"));

@@ -30,7 +30,7 @@ namespace StarCartel.Presentation
         /// <summary>The delay between cards leaving one after another, as in a deal.</summary>
         private const float Stagger = 0.08f;
 
-        /// <summary>The scale of a card that has flown into a Comm Pod, the discard pile or a Planet's new place.</summary>
+        /// <summary>The scale of a card that has flown into a Comm Pod, the Played Pile or a Planet's new place.</summary>
         private const float SmallScale = 0.3f;
 
         /// <summary>How much larger than its place a moved Planet starts, before shrinking into it.</summary>
@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
         private const float AIPlayHoldShare = 0.5f;
 
         /// <summary>
-        /// The scale a card an AI Player played stays at where no drawn card waits for it, as on the discard pile:
+        /// The scale a card an AI Player played stays at where no drawn card waits for it, as on the Played Pile:
         /// large enough to read before it shrinks away.
         /// </summary>
         private const float HeldScale = 0.6f;
@@ -228,11 +228,11 @@ namespace StarCartel.Presentation
                     return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
                     return IsShownLarge(action.Card.Definition.ActionType) ? RevealAction(action)
-                        : Played(action.Player, action.Card, screenRenderer.DiscardPile);
+                        : Played(action.Player, action.Card, screenRenderer.PlayedPile);
                 case TaxLevied levy:
-                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
+                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.PlayedPile));
                 case ShieldsRaised shields:
-                    return Played(shields.Player, shields.Card, screenRenderer.DiscardPile);
+                    return Played(shields.Player, shields.Card, screenRenderer.PlayedPile);
                 case PaymentMade payment when _payment.TryRowOf(payment, out var ledger, out var row):
                     return PayIntoLedger(payment, ledger, row);
                 case PaymentMade payment:
@@ -259,7 +259,7 @@ namespace StarCartel.Presentation
                         card => Fly(card, screenRenderer.TableOf(addOns.Player), screenRenderer.VaultOf(addOns.Player)));
                 case CardsDiscarded discarded:
                     return Staggered(discarded.Cards,
-                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.DiscardPile));
+                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.PlayedPile));
                 case TurnStarted _:
                     return Sequence.Create(Tween.Scale(screenRenderer.TurnText,
                         new Vector3(TurnPulseScale, TurnPulseScale, 1f), Vector3.one, MoveDuration, Ease.OutCubic));
@@ -444,9 +444,9 @@ namespace StarCartel.Presentation
         {
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             var landing = Target(card, to);
-            var discardHold = hold > 0f && to == screenRenderer.DiscardPile;
-            float? settledScale = discardHold && !landing.Fades ? landing.Scale : (float?)null;
-            if (hold > 0f && (landing.Fades || discardHold))
+            var playedPileHold = hold > 0f && to == screenRenderer.PlayedPile;
+            float? settledScale = playedPileHold && !landing.Fades ? landing.Scale : (float?)null;
+            if (hold > 0f && (landing.Fades || playedPileHold))
                 landing = new Landing(landing.Position, HeldScale, landing.Fades);
             return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold, settledScale);
         }

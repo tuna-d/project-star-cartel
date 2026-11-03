@@ -10,7 +10,7 @@ namespace StarCartel.Interaction
     /// </summary>
     public sealed class Scenario
     {
-        /// <summary>Seeds the random source that reshuffles the discard pile once the ordered deck runs out.</summary>
+        /// <summary>Seeds the random source that reshuffles the Played Pile once the ordered deck runs out.</summary>
         private const ulong ReshuffleSeed = 1;
 
         public string Name { get; }

@@ -197,7 +197,7 @@ namespace StarCartel.Tests
 
             session.DropCard(IdOf(session, Lyra), DropZone.Vault);
             session.DropCard(IdOf(session, Money3), DropZone.Table);
-            session.DropCard(IdOf(session, Money3), DropZone.DiscardPile);
+            session.DropCard(IdOf(session, Money3), DropZone.PlayedPile);
             session.DropCard(-1, DropZone.Vault);
 
             Assert.AreSame(screen, session.Screen);
