@@ -137,8 +137,12 @@ What the screen shows a viewer at Match Point who can win now: a Planet Group on
 _Avoid_: Win hint, lethal marker
 
 **Deck Exhaustion**:
-The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
+The end of a game in which the draw pile, the Played Pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
 _Avoid_: Stalemate, deck-out, running out
+
+**Played Pile**:
+The face-up pile every action and Tax Levy goes to when it is played, and every card a player discards to get down to the Hand limit. When the draw pile runs out it is shuffled and becomes the new draw pile.
+_Avoid_: Discard pile, graveyard, used pile
 
 **Tie**:
 The result of a Deck Exhaustion in which several players share the most Complete Systems and the highest Vault value; they all win together.
@@ -151,7 +155,7 @@ _Avoid_: Stats, scoreboard, match report
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the Played Pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
 
 **Determinization**:
@@ -225,7 +229,7 @@ A toggle on the game screen, off at the start of every game: while it is on, the
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
-A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the viewer's row of an open Payment Ledger. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the Played Pile, the viewer's row of an open Payment Ledger. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
 **Holo Floor**:
@@ -249,7 +253,7 @@ The spaceships that fly across the sky of the game screen behind everything else
 _Avoid_: Ambient ships, background units, NPC ships
 
 **Move Log**:
-The list of what happened in the game, as the viewer may see it. On the game screen it sits closed in a small pill that shows the newest entry; opened, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
+The list of what happened in the game, as the viewer may see it. On the game screen it sits closed behind a small LOG pill that shows no entry; opened, a window over the game scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
 **How to Play**:
