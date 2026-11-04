@@ -1328,6 +1328,7 @@ namespace StarCartel.Presentation
         private CardView AddCard(RectTransform parent, Card card, float x, float y, float scale, Action clicked,
             CardPlacement placement = default)
         {
+            using var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
             var view = Instantiate(cardPrefab, parent, false);
             view.name = card.ToString();
             var rect = (RectTransform)view.transform;

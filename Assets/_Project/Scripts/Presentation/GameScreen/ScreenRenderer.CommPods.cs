@@ -364,12 +364,14 @@ namespace StarCartel.Presentation
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
                     var card = column.Stack[c];
+                    var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
                     var view = Instantiate(cardPrefab, root, false);
                     view.name = card.ToString();
                     Ui.Place((RectTransform)view.transform, cardLeft, c * step, CardWidth, CardHeight);
                     view.transform.localScale = new Vector3(scale, scale, 1f);
                     view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null,
                         column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                    cardScope.Dispose();
                     view.PlateOnTop = true;
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     foreach (var graphic in view.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
