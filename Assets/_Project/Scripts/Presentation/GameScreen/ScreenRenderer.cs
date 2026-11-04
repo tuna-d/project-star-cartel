@@ -874,7 +874,7 @@ namespace StarCartel.Presentation
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
-            var cards = screen.Vault;
+            var cards = _showingArrived ? screen.VaultOnArrival : screen.Vault;
             if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,

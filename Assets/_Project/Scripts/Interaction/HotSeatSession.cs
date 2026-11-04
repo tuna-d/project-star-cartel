@@ -63,6 +63,7 @@ namespace StarCartel.Interaction
         private static readonly MenuEntry[] NoEntries = new MenuEntry[0];
         private static readonly Card[] NoHandCards = new Card[0];
         private static readonly Card[] NoVaultCards = new Card[0];
+        private static readonly HashSet<int> NoReceived = new HashSet<int>();
         private static readonly int[] NoTargetCards = new int[0];
         private static readonly int?[] NoPicks = new int?[0];
         private static readonly string[] NoLines = new string[0];
@@ -1192,9 +1193,14 @@ namespace StarCartel.Interaction
             var moveLog = PlayedMoveLog(viewer, hidden);
             _timed = Timed(hidden);
 
+            var ledgersToPlay = hidden ? null : _payments.LedgersOf(_eventsToPlay);
+            var openLedger = _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards);
+            var received = hidden ? NoReceived : ReceivedBy(viewer, ledgersToPlay, openLedger);
+            var vault = hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray();
+
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
                 hidden ? NoOpponents : OpponentTables(view),
-                hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray(),
+                received.Count == 0 ? vault : vault.Where(c => !received.Contains(c.InstanceId)).ToArray(),
                 hidden ? NoHandCards : UpdateHandOrder(view),
                 _autoSorts[viewer.Index],
                 SelectableCards(view),
@@ -1232,10 +1238,10 @@ namespace StarCartel.Interaction
                 Spectating ? Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
                     .ToDictionary(p => p, p => _game.ViewFor(p).Hand) : null,
                 hidden ? null : DropZonesOf(view),
-                hidden ? null : FloorColumn.Of(view, viewer),
-                hidden ? null : _payments.LedgersOf(_eventsToPlay),
+                hidden ? null : FloorColumn.Of(view, viewer, received),
+                ledgersToPlay,
                 // Shown on the Handoff Screen too, in the form every viewer may see: no one's chosen cards, only what is paid.
-                _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards),
+                openLedger,
                 hidden ? null : _playedPileOwners.TopOwner(view.PlayedPile),
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint,
@@ -1245,9 +1251,31 @@ namespace StarCartel.Interaction
                 endTurnBlocked: endTurnBlocked,
                 cardsToPlayFirst: cardsToPlayFirst,
                 notice: endTurnBlocked ? _notice : null,
-                endTurnRefusals: _endTurnRefusals);
+                endTurnRefusals: _endTurnRefusals,
+                receivedCards: received,
+                floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
+                vaultOnArrival: vault);
 
             EndTurnIfNothingElseLeft();
+        }
+
+        /// <summary>
+        /// The ids of the cards <paramref name="viewer"/> receives from the Payment Ledgers being played or still open: what
+        /// every payer of a demand gave them, which stays in the Ledger, out of their Floor and Vault, until it closes.
+        /// </summary>
+        private static HashSet<int> ReceivedBy(PlayerId viewer, IReadOnlyList<PaymentLedger> playing, PaymentLedger open)
+        {
+            var received = new HashSet<int>();
+            var ledgers = playing == null ? new List<PaymentLedger>() : new List<PaymentLedger>(playing);
+            if (open != null) ledgers.Add(open);
+            foreach (var ledger in ledgers)
+            {
+                if (ledger.Creditor != viewer) continue;
+                foreach (var row in ledger.Rows)
+                    if (row.Event != null)
+                        foreach (var card in row.Given) received.Add(card.InstanceId);
+            }
+            return received;
         }
 
         /// <summary>

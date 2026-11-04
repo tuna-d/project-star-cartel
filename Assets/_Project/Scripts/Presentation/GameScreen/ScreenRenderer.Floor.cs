@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -67,6 +68,69 @@ namespace StarCartel.Presentation
         /// <summary>The open column's popover, or null while none is open.</summary>
         public RectTransform FloorPopover => _floorPopover;
 
+        /// <summary>Whether the Floor and Vault are being drawn as they are once the cards a Payment Ledger holds for the viewer have landed.</summary>
+        private bool _showingArrived;
+
+        /// <summary>For each received card whose column is drawn with its parts held back, the group of those parts.</summary>
+        private readonly Dictionary<int, CanvasGroup> _heldColumnParts = new Dictionary<int, CanvasGroup>();
+
+        /// <summary>Names of the parts of a column that come with its cards: they wait for a received card to land.</summary>
+        private static readonly string[] ColumnPartNames = { "Complete glow", "Label", "Reflection", "Missing" };
+
+        /// <summary>How long the parts of a column take to appear once a received card has landed.</summary>
+        private const float ColumnPartsFade = 0.25f;
+
+        /// <summary>
+        /// The Payment Ledger holding cards for the viewer closes: the Holo Floor and the Vault are drawn again as they are once
+        /// those cards have landed. The received cards are drawn in their places for the caller to hide, and the label, Tax,
+        /// outlines, reflection and Complete glow of every column that gains one are held back until
+        /// <see cref="ShowColumnParts"/>.
+        /// </summary>
+        internal void ShowReceived(ScreenModel screen)
+        {
+            if (screen == null || screen.View == null || screen.ReceivedCards.Count == 0) return;
+            _showingArrived = true;
+            try
+            {
+                if (_vaultBubble != null) ForgetCardsOf((RectTransform)_vaultBubble.transform);
+                ShowFloor(screen);
+                ShowVault(screen, screen.View);
+            }
+            finally
+            {
+                _showingArrived = false;
+            }
+        }
+
+        /// <summary>A received card has landed: the parts of its column appear, fading in unless <paramref name="animate"/> is false.</summary>
+        internal void ShowColumnParts(int cardId, bool animate)
+        {
+            if (!_heldColumnParts.TryGetValue(cardId, out var group)) return;
+            _heldColumnParts.Remove(cardId);
+            if (group == null || group.alpha >= 1f) return;
+            if (animate) Tween.Alpha(group, group.alpha, 1f, ColumnPartsFade, Ease.OutCubic);
+            else group.alpha = 1f;
+        }
+
+        /// <summary>
+        /// Holds back the parts of <paramref name="column"/> that its received cards bring, in one group that is clear until a
+        /// received card lands. Does nothing for a column that gains no received card.
+        /// </summary>
+        private void HoldColumnParts(ScreenModel screen, RectTransform rect, FloorColumn column)
+        {
+            if (!_showingArrived) return;
+            var received = column.Stack.Where(c => screen.ReceivedCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToArray();
+            if (received.Length == 0) return;
+            var parts = Ui.Stretch(Ui.Rect("Column parts", rect, typeof(CanvasGroup)));
+            var group = parts.GetComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            foreach (var part in rect.Cast<Transform>().Where(t => ColumnPartNames.Contains(t.name)).ToArray())
+                part.SetParent(parts, false);
+            parts.SetAsFirstSibling();
+            foreach (var id in received) _heldColumnParts[id] = group;
+        }
+
         private static (int, int) KeyOf(FloorColumn column) => (column.System.HasValue ? (int)column.System.Value : -1, column.ZoneIndex);
 
         /// <summary>Opens the popover of <paramref name="column"/>, or closes it when it is the open one.</summary>
@@ -117,6 +181,7 @@ namespace StarCartel.Presentation
             _floorColumns.Clear();
             _floorPopover = null;
             _paymentVaultColumn = null;
+            _heldColumnParts.Clear();
 
             var floor = Ui.Rect("Holo Floor", tableArea);
             Ui.Stretch(floor);
@@ -133,8 +198,8 @@ namespace StarCartel.Presentation
                 ShowPaymentTable(screen, floor, layout);
                 return;
             }
-            var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
-            var rows = screen.FloorRows(layout);
+            var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height, _showingArrived);
+            var rows = _showingArrived ? screen.FloorRowsOnArrival(layout) : screen.FloorRows(layout);
             var index = 0;
             FloorColumn open = null;
             RectTransform openRect = null;
@@ -146,7 +211,9 @@ namespace StarCartel.Presentation
                     var column = row[c];
                     var centreX = tableArea.rect.width / 2f + (c - (row.Count - 1) / 2f) * geometry.Pitch;
                     var rect = ShowColumn(screen, floor, column, geometry, centreX, geometry.RowTop(r));
-                    if (!column.IsUnassigned && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
+                    // What the hint says is true of the Floor once the received cards have landed, not before.
+                    if (!column.IsUnassigned && (_showingArrived || screen.ReceivedCards.Count == 0)
+                        && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
                     _floorColumns.Add(rect);
                     if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
                     {
@@ -194,12 +261,13 @@ namespace StarCartel.Presentation
 
             public static int SlotsOf(FloorColumn column) => Mathf.Max(1, column.Stack.Count + column.Missing);
 
-            public static FloorGeometry For(ScreenModel screen, ScreenLayout layout, float width, float height)
+            public static FloorGeometry For(ScreenModel screen, ScreenLayout layout, float width, float height, bool onArrival = false)
             {
                 var portrait = layout == ScreenLayout.Portrait;
-                var rows = screen.FloorRows(layout);
+                var floor = onArrival ? screen.FloorOnArrival : screen.Floor;
+                var rows = onArrival ? screen.FloorRowsOnArrival(layout) : screen.FloorRows(layout);
                 return Build(portrait, Mathf.Max(1, rows.Count), rows.Count == 0 ? 1 : rows.Max(r => r.Count),
-                    screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf), width, height,
+                    floor.Count == 0 ? 1 : floor.Max(SlotsOf), width, height,
                     portrait ? FloorCardScalePortrait : FloorCardScaleLandscape);
             }
 
@@ -379,6 +447,7 @@ namespace StarCartel.Presentation
                 outline.transform.SetSiblingIndex(0);
             }
 
+            HoldColumnParts(screen, rect, column);
             RegisterColumn(screen, column, rect);
             return rect;
         }
