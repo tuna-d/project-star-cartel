@@ -164,8 +164,7 @@ namespace StarCartel.Tests
             Assert.IsNull(OnScreenText.WhyUnreadable(paid, (RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform),
                 "\"Paid x / y\" is readable.");
 
-            // By drag: the 5 Cr dropped on the row, once the Ledger has finished gliding down.
-            yield return WaitSeconds(0.8f);
+            // By drag: the 5 Cr dropped on the row.
             yield return Drag(Asset("money.5"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             Assert.AreEqual($"Paid {Crystals.Format(5)} / {Crystals.Format(3)}", Text(renderer.Ledger.ViewerRow, "Paid").text);
             yield return ClickButton("PAY");
