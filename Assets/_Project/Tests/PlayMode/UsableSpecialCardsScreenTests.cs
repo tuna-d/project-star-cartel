@@ -1,13 +1,18 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
@@ -94,6 +99,84 @@ namespace StarCartel.Tests
                 yield return null;
                 Assert.IsTrue(shields.All(c => c.Hop == 0f), "No hop under Reduce Motion.");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator DoubleTax_GlowsAndHops_OnlyWhileOfferedForAChosenLevy()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            CardJuice.Clock = () => 0.25f;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var deck = Enumerable.Repeat(DeckFactory.CreateDeck().First(c => c.Id == "money.1"), 40).ToList();
+            var cards = DeckFactory.CreateDeck();
+            deck[0] = cards.First(c => c.Id == "planet.draco");
+            deck[2] = cards.First(c => c.Id == "tax.regional.draco-andromeda");
+            deck[4] = cards.First(c => c.ActionType == ActionType.DoubleTax);
+            var scenario = new Scenario("Double Tax offer", "A levy and Double Tax with two plays left.", 2, deck,
+                new Func<Game, Command>[] { game => new PlacePlanet(P0,
+                    game.ViewFor(P0).Hand.First(c => c.Definition.Id == "planet.draco").InstanceId, StarSystemId.Draco) });
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return WaitFor(() => Object.FindFirstObjectByType<EventPlayer>() != null
+                && !Object.FindFirstObjectByType<EventPlayer>().IsPlaying
+                && Object.FindFirstObjectByType<ScreenRenderer>().HandOf(P0).GetComponentsInChildren<CardJuice>().Length > 0);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            CardJuice DoubleTaxCard() => renderer.HandOf(P0).GetComponentsInChildren<CardJuice>()
+                .Single(c => c.name.StartsWith("action.double-tax#"));
+
+            // Let CardJuice apply the controlled hop clock in LateUpdate.
+            yield return null;
+            Assert.IsNull(DoubleTaxCard().transform.Find(ScreenRenderer.UsableGlowName), "No glow before choosing a Tax Levy.");
+            Assert.AreEqual(0f, DoubleTaxCard().Hop, "No hop before choosing a Tax Levy.");
+
+            var levy = renderer.HandOf(P0).GetComponentsInChildren<CardJuice>()
+                .Single(c => c.name.StartsWith("tax.regional.draco-andromeda#"));
+            yield return Click(mouse, (RectTransform)levy.transform);
+            yield return WaitFor(() => ButtonLabelled("Charge every opponent Tax") != null);
+            yield return Click(mouse, (RectTransform)ButtonLabelled("Charge every opponent Tax").transform);
+            yield return WaitFor(() => DoubleTaxCard().transform.Find(ScreenRenderer.UsableGlowName) != null);
+            yield return WaitFor(() => DoubleTaxCard().Hop > 0f);
+            Assert.IsNotNull(DoubleTaxCard().transform.Find(ScreenRenderer.UsableGlowName), "The offered Double Tax glows.");
+            Assert.Greater(DoubleTaxCard().Hop, 0f, "The offered Double Tax hops.");
+        }
+
+        private static Button ButtonLabelled(string label) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.GetComponentInChildren<TMP_Text>() != null && b.GetComponentInChildren<TMP_Text>().text == label);
+
+        private IEnumerator Click(Mouse mouse, RectTransform rect)
+        {
+            var point = Vector2.zero;
+            yield return WaitFor(() => TryReachablePoint(rect, out point));
+            Set(mouse.position, point);
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            Release(mouse.leftButton);
+            yield return null;
+        }
+
+        private static bool TryReachablePoint(RectTransform rect, out Vector2 point)
+        {
+            var hits = new List<RaycastResult>();
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            foreach (var x in new[] { 0.5f, 0.25f, 0.75f, 0.1f })
+            {
+                var local = rect.rect.min + Vector2.Scale(rect.rect.size, new Vector2(x, y));
+                point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(local));
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(rect)) return true;
+            }
+            point = default;
+            return false;
+        }
+
+        private static IEnumerator WaitFor(Func<bool> ready)
+        {
+            var deadline = Time.realtimeSinceStartup + 30f;
+            while (!ready() && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(ready(), "The expected screen state did not arrive.");
         }
 
         [UnityTest]
