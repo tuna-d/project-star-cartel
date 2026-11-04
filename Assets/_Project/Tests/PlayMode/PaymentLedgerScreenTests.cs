@@ -248,7 +248,7 @@ namespace StarCartel.Tests
             session.Confirm();
             session.PlaybackFinished();
             renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => renderer.Ledger != null && !renderer.PaymentMotionPlaying, "the Ledger to be drawn in place");
             Canvas.ForceUpdateCanvases();
             var root = renderer.Ledger.Root;
             var viewer = renderer.Ledger.ViewerRow;
@@ -271,8 +271,9 @@ namespace StarCartel.Tests
         public IEnumerator TheViewerRow_HasTwoTiers_AndTheControlsFollowWhatIsPicked()
         {
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
-            yield return null;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => renderer.Ledger != null && renderer.Ledger.ViewerRow != null && !renderer.PaymentMotionPlaying,
+                "the viewer's Ledger row to be drawn in place");
             var row = renderer.Ledger.ViewerRow;
             var canvas = (RectTransform)row.GetComponentInParent<Canvas>().rootCanvas.transform;
             Rect Bounds(Component c) => GameAreas.LocalRect(canvas, (RectTransform)c.transform);
@@ -297,7 +298,7 @@ namespace StarCartel.Tests
 
             // Partly paid: a small card with a ×, the bar partly filled and still gold, UNDO lit, PAY still dimmed.
             yield return Click(ClickablePoint(Asset("money.3")));
-            yield return WaitSeconds(0.6f);
+            yield return WaitForPickedCards(renderer, 1);
             row = renderer.Ledger.ViewerRow;
             Assert.AreEqual(1, row.GetComponentsInChildren<CardView>().Length);
             var take = row.GetComponentsInChildren<UnityEngine.UI.Button>().Where(b => b.name.StartsWith("Take back")).ToArray();
@@ -309,14 +310,15 @@ namespace StarCartel.Tests
 
             // The × takes that card back.
             yield return Click(Centre((RectTransform)take[0].transform));
+            yield return WaitForPickedCards(renderer, 0);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The × took the card back.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"));
 
             // Covered: "Paid" turns green and PAY lights up with the amount.
             yield return Click(ClickablePoint(Asset("money.3")));
-            yield return WaitSeconds(0.3f);
+            yield return WaitForPickedCards(renderer, 1);
             yield return Click(ClickablePoint(Asset("planet.draco")));
-            yield return WaitSeconds(0.6f);
+            yield return WaitForPickedCards(renderer, 2);
             row = renderer.Ledger.ViewerRow;
             Assert.IsTrue(Find("PAY").interactable, "PAY lights up once the picks cover the debt.");
             var amount = Find("PAY").transform.Find("Amount");
@@ -326,8 +328,14 @@ namespace StarCartel.Tests
 
             // UNDO takes the picks back.
             yield return Click(Centre((RectTransform)Find("UNDO").transform));
+            yield return WaitForPickedCards(renderer, 0);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "UNDO took the picks back.");
         }
+
+        /// <summary>Waits until the viewer's Ledger row holds <paramref name="count"/> picked cards and the Ledger has settled.</summary>
+        private static IEnumerator WaitForPickedCards(ScreenRenderer renderer, int count) => PlayModeWait.Until(() =>
+            renderer.Ledger != null && renderer.Ledger.ViewerRow != null && !renderer.PaymentMotionPlaying
+            && renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length == count, $"{count} picked card(s) in the viewer's Ledger row");
 
         [Test]
         public void ShelfUnder_LiesUnderTheIcon_SlidesUpNearTheBottom_AndNeverCoversTheIcon()
@@ -387,6 +395,8 @@ namespace StarCartel.Tests
             canvas.renderMode = RenderMode.WorldSpace;
             const int width = 720;
             const int height = 1280;
+            var versionBefore = layout.Version;
+            var drawsBefore = Object.FindFirstObjectByType<ScreenRenderer>().DrawCount;
             layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = layout.GetComponent<UnityEngine.UI.CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -401,8 +411,7 @@ namespace StarCartel.Tests
             camera.orthographicSize = Screen.height / 2f;
             camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
             canvas.worldCamera = camera;
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 
@@ -805,9 +814,7 @@ namespace StarCartel.Tests
 
         private IEnumerator LoadGame()
         {
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
@@ -818,14 +825,10 @@ namespace StarCartel.Tests
         private static IEnumerator WaitForPlayback(EventPlayer playback)
         {
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            yield return null;
             // The Ledger can still be gliding into place after the events have finished.
             // Read its Drop Zone coordinates only once the payment layout has settled.
-            for (var waited = 0f; (playback.IsPlaying || renderer.PaymentMotionPlaying) && waited < 30f; waited += Time.unscaledDeltaTime)
-                yield return null;
-            Assert.IsFalse(playback.IsPlaying, "The playback ended.");
-            Assert.IsFalse(renderer.PaymentMotionPlaying, "The payment layout settled.");
-            yield return null;
+            yield return PlayModeWait.Until(() => !playback.IsPlaying && !renderer.PaymentMotionPlaying,
+                "the playback to end and the payment layout to settle");
         }
 
         /// <summary>Drags the 3 Cr and the Draco Planet onto the viewer's ledger row, presses PAY and watches the playback to its end.</summary>

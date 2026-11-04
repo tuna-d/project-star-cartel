@@ -47,24 +47,20 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = scenario == null ? new GameSetup(players, names, seed: 7UL)
                 : new GameSetup(scenario, openHands: true, seats: Enumerable.Repeat(SeatKind.HumanPlayer, scenario.PlayerCount).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
+            yield return PlayModeWait.OpenGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            yield return null;
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
         }
 
         private IEnumerator Show(Game game, SeatKind[] seats = null, Difficulty[] difficulties = null)
         {
+            var drawsBefore = _renderer.DrawCount;
             _renderer.Render(HotSeatSession.Start(game, openHands: true, seats: seats, difficulties: difficulties).Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the shown game to be drawn");
+            Canvas.ForceUpdateCanvases();
         }
 
         /// <summary>The three-player game with tables: Player 2 has a Complete Lyra with both add-ons, Player 3 a Complete Phoenix and 10 in the Vault.</summary>
@@ -591,7 +587,7 @@ namespace StarCartel.Tests
             }
             var before = Head();
             AssertOnRim(before);
-            yield return new WaitForSecondsRealtime(1f);
+            yield return PlayModeWait.Until(() => Vector2.Distance(before, Head()) > 5f, "the arc to move on along the frame");
             var after = Head();
             AssertOnRim(after);
             Assert.Greater(Vector2.Distance(before, after), 5f, "The arc has moved on.");
@@ -890,6 +886,8 @@ namespace StarCartel.Tests
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : 1920;
             var height = portrait ? 1280 : 1080;
+            var versionBefore = layout.Version;
+            var drawsBefore = _renderer.DrawCount;
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0, 0, width, height));
             var scaler = layout.GetComponent<CanvasScaler>();
@@ -899,8 +897,7 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 

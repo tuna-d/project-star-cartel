@@ -491,7 +491,7 @@ namespace StarCartel.Presentation
         private void ShowTakeBack(RectTransform row, float cardRight, float cardTop, int cardId)
         {
             const float size = 22f;
-            var button = Ui.Panel($"Take back {cardId}", row, CardPalette.Hex("#1A2440"), Surfaces.Disc);
+            var button = Ui.Panel($"Take back {cardId}", row, Tokens.Colors.SurfaceRaised, Surfaces.Disc);
             button.raycastTarget = true;
             Ui.Place(button.rectTransform, cardRight - size * 0.6f, cardTop - size * 0.4f, size, size);
             foreach (var angle in new[] { 45f, -45f })

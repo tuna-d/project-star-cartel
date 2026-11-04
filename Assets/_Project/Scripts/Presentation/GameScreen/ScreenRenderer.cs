@@ -410,11 +410,15 @@ namespace StarCartel.Presentation
             Cancelled?.Invoke();
         }
 
+        /// <summary>How many times the game has been drawn: a test waits for the screen to be drawn again by watching it grow.</summary>
+        public int DrawCount { get; private set; }
+
         private void ShowGame(ScreenModel screen)
         {
             var view = screen.View;
             if (view == null) return;
 
+            DrawCount++;
             _viewer = screen.Viewer;
             _cards.Clear();
             _vaultReadouts.Clear();
@@ -888,7 +892,9 @@ namespace StarCartel.Presentation
             var paying = screen.ViewerPays;
             ClearArea(vaultArea);
             var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion, vaultDoorSprite);
-            var vaultTotal = view.VaultValue(screen.Viewer);
+            // The total counts what the Vault shows: the money a Payment Ledger still holds for the viewer is added as it lands.
+            var vaultTotal = view.VaultValue(screen.Viewer)
+                - view.Vaults[screen.Viewer].Where(c => screen.ReceivedCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
             var label = _style.Heading("Vault total", vaultArea, vaultTotal.ToString(), Tokens.Type.Interface(34f),
                 TextAlignmentOptions.Center, Tokens.Colors.Text);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);

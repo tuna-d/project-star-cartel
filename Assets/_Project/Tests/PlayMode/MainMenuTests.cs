@@ -22,8 +22,13 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator Header_ClearsMissionTab_AndShowsReleaseVersion([Values(false, true)] bool portrait)
         {
+            var previous = Object.FindFirstObjectByType<MainMenuScreen>();
             SceneManager.LoadScene(GameLaunch.MainMenuScene);
-            yield return new WaitUntil(() => GameObject.Find("Mission tab") != null);
+            yield return PlayModeWait.Until(() =>
+            {
+                var shown = Object.FindFirstObjectByType<MainMenuScreen>();
+                return shown != null && shown != previous && GameObject.Find("Mission tab") != null;
+            }, "the main menu to be drawn");
             var menu = Object.FindFirstObjectByType<MainMenuScreen>();
             var canvas = menu.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -32,7 +37,8 @@ namespace StarCartel.Tests
             root.localScale = Vector3.one;
             Canvas.ForceUpdateCanvases();
             menu.Rebuild();
-            yield return null;
+            yield return PlayModeWait.Until(() => GameObject.Find("Tagline") != null && GameObject.Find("Mission tab") != null
+                && GameObject.Find("Version") != null, "the rebuilt menu to show its tagline, mission tab and version");
             Canvas.ForceUpdateCanvases();
             var tagline = new Vector3[4];
             var tab = new Vector3[4];

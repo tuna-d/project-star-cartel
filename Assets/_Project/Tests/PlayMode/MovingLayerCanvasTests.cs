@@ -23,9 +23,10 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<SkyTraffic>() != null
+                && Object.FindFirstObjectByType<HorizonAmbient>() != null && Object.FindFirstObjectByType<PlanetHorizon>() != null,
+                "the backdrop layers to exist");
         }
 
         private static Canvas OwnCanvas(Component part)
