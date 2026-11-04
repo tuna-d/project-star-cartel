@@ -25,6 +25,7 @@ namespace StarCartel.Presentation
         private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
         private static Sprite _disc;
+        private static Sprite _softGlow;
         private static Sprite _ring;
         private static Sprite _thickRing;
         private static Sprite _star;
@@ -48,6 +49,10 @@ namespace StarCartel.Presentation
 
         /// <summary>A white disc on a transparent ground, tinted by its colour: a Planet, an avatar badge, a spark.</summary>
         public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(0.9f - Mathf.Sqrt(x * x + y * y)));
+
+        /// <summary>A white disc that fades smoothly to nothing at its edge, tinted by its colour: a soft glow; stretched it is an ellipse of light.</summary>
+        public static Sprite SoftGlow => _softGlow != null ? _softGlow : _softGlow = BuildShape(64, (x, y, edge) =>
+            Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f));
 
         /// <summary>A thin white ring on a transparent ground, tinted by its colour: an orbit, the arcs around an avatar.</summary>
         public static Sprite Ring => _ring != null ? _ring : _ring = BuildShape(256, (x, y, edge) => RingCover(x, y, 0.93f, 0.05f, edge));

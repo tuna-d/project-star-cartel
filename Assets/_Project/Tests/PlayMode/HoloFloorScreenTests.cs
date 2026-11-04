@@ -405,41 +405,152 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
         }
 
+        private IEnumerable<RectTransform> Ghosts() => _renderer.HoloFloor.GetComponentsInChildren<RectTransform>(true)
+            .Where(r => r.name == "Landing ghost" && r.gameObject.activeInHierarchy);
+
+        private static Color FrameOf(RectTransform ghost) => ghost.Find("Frame").GetComponent<Image>().color;
+
+        private static void AssertRgb(Color expected, Color actual, string message)
+        {
+            Assert.AreEqual(expected.r, actual.r, 0.01f, message);
+            Assert.AreEqual(expected.g, actual.g, 0.01f, message);
+            Assert.AreEqual(expected.b, actual.b, 0.01f, message);
+        }
+
+        /// <summary>The floor surface and every Drop Zone highlight on the floor carry no fill and no outline.</summary>
+        private void AssertFloorUnlit()
+        {
+            var surface = _renderer.HoloFloor.Find("Surface");
+            Assert.AreEqual(0f, surface.GetComponent<Image>().color.a, "The floor surface stays clear.");
+            Assert.IsNull(surface.GetComponent<Outline>(), "The floor surface has no outline.");
+            foreach (var light in _renderer.HoloFloor.GetComponentsInChildren<Image>(true).Where(i => i.name == "DropHighlight"))
+            {
+                Assert.AreEqual(0f, light.color.a, "A landing place is lit by its ghost, not by a wash.");
+                Assert.IsNull(light.GetComponent<Outline>(), "Nor by an outline.");
+            }
+        }
+
         [UnityTest]
-        public IEnumerator DroppingAPlanetOnEmptyFloor_StartsAPlanetGroup_WhileTheWholeFloorLightsUp([Values(false, true)] bool portrait)
+        public IEnumerator HoldingAPlanetThatStartsAGroup_ShowsOneNewGroupGhost_BesideTheColumns_AndLeavesTheFloorUnlit([Values(false, true)] bool portrait)
         {
             yield return Open(DracoOnTheFloor(), 2, portrait);
             Assert.AreEqual(1, _renderer.FloorColumns.Count);
+            Assert.IsEmpty(Ghosts(), "Nothing is shown while nothing is held.");
+            var cardTop = Bounds((RectTransform)_renderer.FloorColumns[0].GetComponentInChildren<CardView>().transform).yMax;
 
             yield return Drop("planet.phoenix", EmptyFloorPoint, () =>
             {
                 var area = _renderer.DropAreaOf(DropZone.Table);
                 Assert.IsNotNull(area);
                 Assert.IsTrue(area.IsChildOf(_renderer.HoloFloor), "The Table's Drop Zone is the floor.");
-                Assert.AreEqual(Bounds(_renderer.HoloFloor), Bounds(area), "It covers the whole floor.");
-                Assert.IsNotNull(area.Find("DropHighlight"), "The whole floor lights up.");
+                Assert.AreEqual(Bounds(_renderer.HoloFloor), Bounds(area), "It still covers the whole floor: the hit area is unchanged.");
+                AssertFloorUnlit();
+
+                var ghost = Ghosts().Single();
+                Assert.AreEqual("NEW GROUP", ghost.Find("Label").GetComponent<TMP_Text>().text);
+                AssertRgb(Tokens.Colors.Accent, FrameOf(ghost), "A new group's ghost is the accent colour.");
+                var column = Bounds(_renderer.FloorColumns[0]);
+                var card = Bounds(ghost);
+                Assert.AreEqual(column.width, card.width, 0.5f, "It is as wide as a card of the floor.");
+                Assert.AreEqual(cardTop, card.yMax, 0.5f, "It stands level with the cards of the row.");
+                Assert.GreaterOrEqual(card.xMin, column.xMax, "It lies beside the last column.");
+                var floor = Bounds(_renderer.HoloFloor);
+                Assert.GreaterOrEqual(card.xMin, floor.xMin - 0.5f);
+                Assert.LessOrEqual(card.xMax, floor.xMax + 0.5f);
             });
 
             CollectionAssert.AreEqual(new[] { "Column Draco", "Column Phoenix" }, _renderer.FloorColumns.Select(c => c.name),
                 "A new Planet Group starts at the end of the floor.");
+            Assert.IsEmpty(Ghosts(), "The ghosts are gone after the drop.");
         }
 
         [UnityTest]
-        public IEnumerator ADualPlanetThatFitsAColumn_LightsThatColumnAndTheFloor_AndDroppingOnTheColumnJoinsIt([Values(false, true)] bool portrait)
+        public IEnumerator HoldingADualPlanet_ShowsAGhostBelowTheLastCardOfTheGroupItFits_InItsColour_AndANewGroupGhost([Values(false, true)] bool portrait)
         {
             yield return Open(DracoOnTheFloor(), 2, portrait);
             var draco = _renderer.FloorColumns.Single();
+            var lastCard = Bounds((RectTransform)draco.GetComponentsInChildren<CardView>().Last().transform);
 
             yield return Drop("dual.draco-andromeda", () => Centre(draco), () =>
             {
-                Assert.AreSame(draco, _renderer.DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Draco)));
-                Assert.IsNotNull(draco.Find("DropHighlight"), "The column it fits lights up.");
-                Assert.IsNotNull(_renderer.DropAreaOf(DropZone.Table).Find("DropHighlight"), "So does the floor, where it would start Andromeda.");
+                Assert.AreSame(draco, _renderer.DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Draco)), "The column stays the Drop Zone.");
+                AssertFloorUnlit();
+                var ghosts = Ghosts().ToArray();
+                Assert.AreEqual(2, ghosts.Length, "One for the Draco group it fits, one where it would start Andromeda.");
+                var slot = ghosts.Single(g => g.IsChildOf(draco));
+                AssertRgb(CardPalette.SystemColour(StarSystemId.Draco), FrameOf(slot), "A group's ghost is in the Star System's colour.");
+                var clip = slot.GetComponentInParent<RectMask2D>();
+                Assert.IsNotNull(clip, "The slot is clipped so that it only shows below the last card.");
+                Assert.AreEqual(lastCard.yMin, Bounds((RectTransform)clip.transform).yMax, 0.5f, "The clip starts under the last card.");
+                Assert.IsNull(ghosts.Single(g => !g.IsChildOf(draco)).GetComponentInParent<RectMask2D>(), "The new group's ghost shows whole.");
             });
 
             var column = _renderer.FloorColumns.Single();
             Assert.AreEqual("Column Draco", column.name);
             Assert.AreEqual("2/2", TextNamed(column, "Held").text, "The Dual Planet joined the Draco Planet Group.");
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingAPlanetThatFitsNoGroup_ShowsNoGhostOnAnyGroup([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            var draco = _renderer.FloorColumns.Single();
+
+            yield return Drop("planet.lyra", EmptyFloorPoint, () =>
+            {
+                Assert.AreEqual(1, Ghosts().Count());
+                Assert.IsEmpty(Ghosts().Where(g => g.IsChildOf(draco)), "Lyra does not fit the Draco group.");
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingOnAGhost_DoesWhatItsDropZoneDid([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            yield return Drop("planet.phoenix", () => Centre(Ghosts().Single()));
+            CollectionAssert.AreEqual(new[] { "Column Draco", "Column Phoenix" }, _renderer.FloorColumns.Select(c => c.name));
+        }
+
+        [UnityTest]
+        public IEnumerator TheGhosts_BreatheSlowly_AndStandStillAtTheMiddleOfTheBreathUnderReduceMotion()
+        {
+            yield return Open(DracoOnTheFloor(), 2, false);
+            var card = _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"));
+            var drag = card.GetComponent<CardDrag>();
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = 42, position = Centre((RectTransform)card.transform), dragging = true };
+
+            drag.OnBeginDrag(pointer);
+            var group = Ghosts().Single().GetComponent<CanvasGroup>();
+            var seen = new List<float>();
+            for (var frame = 0; frame < 60; frame++)
+            {
+                seen.Add(group.alpha);
+                yield return new WaitForSecondsRealtime(0.05f);
+            }
+            Assert.Greater(seen.Max() - seen.Min(), 0.2f, "It breathes.");
+            drag.OnEndDrag(pointer);
+            yield return WaitForPlayback();
+
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.ApplyMotionSettings();
+            _renderer.ReduceMotion = true;
+            drag.OnBeginDrag(pointer);
+            group = Ghosts().Single().GetComponent<CanvasGroup>();
+            yield return new WaitForSecondsRealtime(0.3f);
+            var first = group.alpha;
+            yield return new WaitForSecondsRealtime(0.7f);
+            Assert.AreEqual(first, group.alpha, 0.0001f, "Reduce Motion keeps it still.");
+            Assert.AreEqual(LandingGhost.StillAlpha, group.alpha, 0.0001f, "At the middle of the breath.");
+            drag.OnEndDrag(pointer);
+        }
+
+        [UnityTest]
+        public IEnumerator ADualPlanetDroppedOnTheColumn_JoinsItsGroup([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            var draco = _renderer.FloorColumns.Single();
+            yield return Drop("dual.draco-andromeda", () => Centre(draco));
+            Assert.AreEqual("2/2", TextNamed(_renderer.FloorColumns.Single(), "Held").text, "The Dual Planet joined the Draco Planet Group.");
         }
 
         [UnityTest]
