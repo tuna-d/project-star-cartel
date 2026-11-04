@@ -438,11 +438,17 @@ namespace StarCartel.Presentation
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
         private void Show()
         {
+            // The areas' sizes are read while drawing, so the canvas is brought up to date when the window or the layout changed
+            // since the last draw (and on the first). Between two steps nothing moves an area, and rebuilding every text mesh and layout
+            // synchronously at each step is what made a step hitch.
+            var sizeChanged = _drawnForScreenSize != new Vector2Int(Screen.width, Screen.height) || _drawnForLayout != deviceLayout.Version
+                || _drawnForAreaSize != deviceLayout.SafeArea.rect.size;
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
             _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
             screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
-            using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
+            if (sizeChanged)
+                using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
             if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)

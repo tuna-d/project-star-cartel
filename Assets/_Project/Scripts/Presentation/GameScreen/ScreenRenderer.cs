@@ -359,6 +359,8 @@ namespace StarCartel.Presentation
         /// </summary>
         public ThinkingSpot PromptEnd()
         {
+            // The measurement below reads the text as drawn last; the draw itself no longer brings the canvas up to date.
+            Canvas.ForceUpdateCanvases();
             var rect = promptText.rectTransform;
             var canvas = promptText.canvas.rootCanvas;
             var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
@@ -438,11 +440,17 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
+        private (ScreenLayout, bool)? _placedFor;
+
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
             device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays);
+            // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
+            var placement = (device.Layout, screen.ViewerPays);
+            if (_placedFor == placement) return;
+            _placedFor = placement;
             Canvas.ForceUpdateCanvases();
         }
 
