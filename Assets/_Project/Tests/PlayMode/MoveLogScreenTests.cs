@@ -30,7 +30,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ClosedPill_KeepsNewestEntryVisible_AndClearsUnreadWhenOpened()
+        public IEnumerator ClosedPill_ShowsOnlyLog_AndOpensTheEntryList()
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
@@ -38,18 +38,21 @@ namespace StarCartel.Tests
             yield return WaitForEventsToPlay();
             var log = Object.FindFirstObjectByType<MoveLogView>();
             log.Add("Player 1 played a Planet.");
-            yield return null;
             Assert.IsFalse(log.IsOpen);
-            Assert.IsTrue(Shows("Player 1 played a Planet."));
-            yield return new WaitForSeconds(2.2f);
-            Assert.IsTrue(Shows("Player 1 played a Planet."), "The closed pill keeps the newest entry visible.");
-            var unread = log.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Unread");
-            Assert.Greater(int.Parse(unread.text), 0);
+            Assert.IsFalse(Shows("Player 1 played a Planet."), "Entries stay inside the closed window.");
+            var pill = log.GetComponentInChildren<Button>();
+            CollectionAssert.AreEqual(new[] { "LOG" }, pill.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray(),
+                "The pill shows neither an entry nor a counter.");
+            Assert.LessOrEqual(((RectTransform)pill.transform).rect.width, 100f, "LOG remains a small pill.");
             yield return Click("LOG");
-            Assert.IsFalse(unread.gameObject.activeSelf, "Opening the log marks its entries read.");
-            Assert.IsTrue(Shows("Player 1 played a Planet."), "The entry remains in the full Move Log.");
+            Assert.IsTrue(log.IsOpen);
+            Assert.IsTrue(Shows("Player 1 played a Planet."));
+            Canvas.ForceUpdateCanvases();
+            var title = log.GetComponentsInChildren<TMP_Text>().Single(t => t.text == "MOVE LOG");
+            title.ForceMeshUpdate();
+            Assert.IsFalse(title.isTextOverflowing, "The window title fits at the design-system font size.");
             Assert.AreEqual(Vector3.one, log.GetComponentInChildren<ScrollRect>().transform.parent.localScale,
-                "Reduce Motion opens the drawer immediately.");
+                "Reduce Motion opens the window immediately.");
         }
 
         [UnityTest]
@@ -61,7 +64,7 @@ namespace StarCartel.Tests
             yield return Click("LOG");
             var log = Object.FindFirstObjectByType<MoveLogView>();
             Assert.IsTrue(log.IsOpen);
-            Set(_mouse.position, new Vector2(Screen.width / 2f, Screen.height / 2f));
+            Set(_mouse.position, new Vector2(8f, 8f));
             yield return null;
             Press(_mouse.leftButton);
             yield return null;
@@ -79,11 +82,12 @@ namespace StarCartel.Tests
             yield return Click("LOG");
             var log = Object.FindFirstObjectByType<MoveLogView>();
             Assert.IsTrue(log.IsOpen);
-            Set(_mouse.position, new Vector2(Screen.width / 2f, Screen.height / 2f));
+            var viewport = log.GetComponentInChildren<ScrollRect>().viewport;
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, viewport.TransformPoint(viewport.rect.center)));
             yield return null;
             Press(_mouse.leftButton);
             yield return null;
-            Set(_mouse.position, new Vector2(Screen.width / 2f + 120f, Screen.height / 2f - 80f));
+            Set(_mouse.position, new Vector2(8f, 8f));
             yield return null;
             Release(_mouse.leftButton);
             yield return null;
@@ -91,39 +95,56 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ARebuiltHistory_UpdatesThePill_WithoutAnUnreadBadge()
+        public IEnumerator ARebuiltHistory_StaysInsideTheWindow()
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
             yield return Open(GameLaunch.GameScene);
             yield return WaitForEventsToPlay();
-            yield return new WaitForSeconds(2.2f);
             var log = Object.FindFirstObjectByType<MoveLogView>();
             log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry." });
-            yield return null;
+            Assert.IsFalse(Shows("Another viewer's last entry."));
+            yield return Click("LOG");
             Assert.IsTrue(Shows("Another viewer's last entry."));
-            Assert.IsFalse(log.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Unread").gameObject.activeSelf,
-                "Switching viewers brings no unread entry.");
             log.Show(new[] { "Another viewer's first entry.", "Another viewer's last entry.", "A new entry." });
-            yield return null;
             Assert.IsTrue(Shows("A new entry."));
         }
 
         [UnityTest]
-        public IEnumerator OpenLog_StaysInsideTheSafeArea_AndBelowDecisionOverlaysAfterResize()
+        public IEnumerator Escape_ClosesTheWindow_WithoutPausingTheGame()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return Click("LOG");
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            Press(keyboard.escapeKey);
+            yield return null;
+            Release(keyboard.escapeKey);
+            yield return null;
+            Assert.IsFalse(Object.FindFirstObjectByType<MoveLogView>().IsOpen);
+            Assert.IsFalse(Shows("RESUME"), "Esc dismisses the log before opening Pause.");
+        }
+
+        [UnityTest]
+        public IEnumerator OpenLog_IsCentredInTheSafeArea_AndBelowDecisionOverlaysAfterResize()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
             yield return Open(GameLaunch.GameScene);
             yield return WaitForEventsToPlay();
             yield return Click("LOG");
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            AssertWindowCentred();
             layout.Simulate(DevicePlatform.Web, 500f, new Vector2Int(720, 1280), new Rect(24, 60, 672, 1160));
-            yield return null;
-            yield return new WaitForSeconds(0.2f);
             var log = Object.FindFirstObjectByType<MoveLogView>();
-            var drawer = (RectTransform)log.GetComponentInChildren<ScrollRect>().transform.parent;
+            var window = (RectTransform)log.GetComponentInChildren<ScrollRect>().transform.parent;
+            for (var waited = 0f; waited < 2f &&
+                Vector2.Distance(BoxIn(layout.SafeArea, window).center, layout.SafeArea.rect.center) > 1f;
+                waited += Time.unscaledDeltaTime) yield return null;
+            AssertWindowCentred();
             var corners = new Vector3[4];
-            drawer.GetWorldCorners(corners);
+            window.GetWorldCorners(corners);
             foreach (var corner in corners)
             {
                 var local = layout.SafeArea.InverseTransformPoint(corner);
@@ -170,6 +191,16 @@ namespace StarCartel.Tests
             var crystalBox = BoxIn(canvas.transform, crystal);
             Assert.GreaterOrEqual(pillBox.yMin - crystalBox.yMax, 12f,
                 "The Move Log pill sits above the Vault crystal with a clear gap.");
+        }
+
+        private static void AssertWindowCentred()
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            var window = (RectTransform)log.GetComponentInChildren<ScrollRect>().transform.parent;
+            var box = BoxIn(layout.SafeArea, window);
+            Assert.AreEqual(layout.SafeArea.rect.center.x, box.center.x, 1f, "The window is horizontally centred.");
+            Assert.AreEqual(layout.SafeArea.rect.center.y, box.center.y, 1f, "The window is vertically centred.");
         }
 
         private static Rect BoxIn(Transform space, RectTransform rect)

@@ -126,7 +126,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator LockedDiscardPreview_PreservesTheHand_AndClosesForAnotherViewerOrHandoff()
+        public IEnumerator LockedPlayedPilePreview_PreservesTheHand_AndClosesForAnotherViewerOrHandoff()
         {
             yield return Open();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
@@ -140,18 +140,18 @@ namespace StarCartel.Tests
             var hand = renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>();
             var before = waiting.Screen;
 
-            renderer.PreviewDiscardPile();
+            renderer.PreviewPlayedPile();
             yield return null;
 
-            CollectionAssert.AreEqual(before.View.DiscardPile.Select(c => c.ToString()),
+            CollectionAssert.AreEqual(before.View.PlayedPile.Select(c => c.ToString()),
                 renderer.OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name));
             CollectionAssert.AreEqual(hand, renderer.HandOf(waiting.Screen.Viewer).GetComponentsInChildren<CardView>(),
-                "Reading the discard does not rebuild cards held by playback.");
+                "Reading the Played Pile does not rebuild cards held by playback.");
             Assert.AreSame(before, waiting.Screen, "The preview cannot submit or unlock a game intent.");
-            Assert.IsTrue(renderer.CloseDiscardPreview(), "A locked preview can be closed locally.");
+            Assert.IsTrue(renderer.ClosePlayedPilePreview(), "A locked preview can be closed locally.");
             Assert.IsEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>());
 
-            renderer.PreviewDiscardPile();
+            renderer.PreviewPlayedPile();
             renderer.Render(waiting.Screen, false);
             yield return null;
             Assert.IsNotEmpty(renderer.OverlayArea.GetComponentsInChildren<CardView>(), "A redraw preserves the preview.");
@@ -159,15 +159,15 @@ namespace StarCartel.Tests
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             Assert.AreNotEqual(before.Viewer, humanPayer.Screen.Viewer);
             renderer.Render(humanPayer.Screen, false);
-            Assert.IsFalse(renderer.CloseDiscardPreview(), "A new viewer does not inherit the preview.");
+            Assert.IsFalse(renderer.ClosePlayedPilePreview(), "A new viewer does not inherit the preview.");
 
             renderer.Render(before, false);
-            renderer.PreviewDiscardPile();
+            renderer.PreviewPlayedPile();
             var hidden = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             Assert.IsTrue(hidden.Screen.ShowsHandoffScreen);
             renderer.Render(hidden.Screen, false);
-            renderer.PreviewDiscardPile();
-            Assert.IsFalse(renderer.CloseDiscardPreview(), "The Handoff Screen clears and rejects previews.");
+            renderer.PreviewPlayedPile();
+            Assert.IsFalse(renderer.ClosePlayedPilePreview(), "The Handoff Screen clears and rejects previews.");
         }
 
         [UnityTest]
@@ -318,7 +318,7 @@ namespace StarCartel.Tests
                 highlightedCards: screen.HighlightedCards,
                 targetedCards: screen.TargetedCards,
                 targetText: screen.TargetText,
-                discardPile: screen.DiscardPile,
+                playedPile: screen.PlayedPile,
                 moveLog: screen.MoveLog,
                 canEndTurn: screen.CanEndTurn,
                 canConfirm: screen.CanConfirm,

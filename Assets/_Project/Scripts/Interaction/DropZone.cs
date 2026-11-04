@@ -18,8 +18,8 @@ namespace StarCartel.Interaction
         /// <summary>One of the viewer's Unassigned Rogue Planets.</summary>
         UnassignedRoguePlanet,
 
-        /// <summary>The discard pile.</summary>
-        DiscardPile,
+        /// <summary>The Played Pile.</summary>
+        PlayedPile,
 
         /// <summary>The viewer's row of the open Payment Ledger, where cards are dropped to pay with them.</summary>
         PaymentArea,
@@ -28,14 +28,14 @@ namespace StarCartel.Interaction
     /// <summary>
     /// A place on the game screen where a dragged card can be let go to act on it (see <c>GLOSSARY.md</c>). A value: two
     /// Drop Zones are equal when they name the same place. The hand is not one; dropping a card back inside it only
-    /// changes the Hand order. Make one with <see cref="Vault"/>, <see cref="Table"/>, <see cref="DiscardPile"/>,
+    /// changes the Hand order. Make one with <see cref="Vault"/>, <see cref="Table"/>, <see cref="PlayedPile"/>,
     /// <see cref="PaymentArea"/>, <see cref="OfPlanetGroup"/> or <see cref="OfUnassignedRoguePlanet"/>.
     /// </summary>
     public readonly struct DropZone : IEquatable<DropZone>
     {
         public static readonly DropZone Vault = new DropZone(DropZoneKind.Vault, default, 0, 0);
         public static readonly DropZone Table = new DropZone(DropZoneKind.Table, default, 0, 0);
-        public static readonly DropZone DiscardPile = new DropZone(DropZoneKind.DiscardPile, default, 0, 0);
+        public static readonly DropZone PlayedPile = new DropZone(DropZoneKind.PlayedPile, default, 0, 0);
         public static readonly DropZone PaymentArea = new DropZone(DropZoneKind.PaymentArea, default, 0, 0);
 
         public DropZoneKind Kind { get; }

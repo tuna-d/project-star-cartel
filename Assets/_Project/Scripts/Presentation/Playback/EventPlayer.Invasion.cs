@@ -94,7 +94,7 @@ namespace StarCartel.Presentation
             return sequence.ChainDelay(0.75f * scale);
         }
 
-        /// <summary>The action card shown large for a moment before it goes to the discard pile.</summary>
+        /// <summary>The action card shown large for a moment before it goes to the Played Pile.</summary>
         private Sequence RevealAction(ActionPlayed action)
         {
             var ghost = screenRenderer.CreateGhost(action.Card, flightLayer);
@@ -109,7 +109,7 @@ namespace StarCartel.Presentation
                 .Group(Tween.Position(ghost, start, centre, 0.2f * scale, Ease.OutCubic))
                 .Group(Tween.Scale(ghost, Vector3.one * fromScale, Vector3.one * 1.6f, 0.2f * scale, Ease.OutCubic))
                 .ChainDelay(0.45f * scale)
-                .Chain(Tween.Position(ghost, centre, Centre(screenRenderer.DiscardPile), 0.2f * scale, Ease.InCubic))
+                .Chain(Tween.Position(ghost, centre, Centre(screenRenderer.PlayedPile), 0.2f * scale, Ease.InCubic))
                 .Group(Tween.Alpha(ghost.GetComponent<CanvasGroup>(), 1f, 0f, 0.2f * scale))
                 .ChainCallback(() => { Reveal(action.Card.InstanceId); if (ghost != null) Destroy(ghost.gameObject); });
         }

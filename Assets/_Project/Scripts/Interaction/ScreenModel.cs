@@ -256,8 +256,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The hand cards whose special use is available right now: a Raise Shields while the viewer may answer an action
-        /// (<see cref="CanRaiseShields"/>), a Double Tax while a Tax Levy with it is playable this turn or a levy's
-        /// confirm step can take it. Derived from the legal moves; the screen glows and hops these.
+        /// (<see cref="CanRaiseShields"/>), a Double Tax while a chosen levy's confirm step offers adding or removing it.
+        /// Derived from the legal choices; the screen glows and hops these.
         /// </summary>
         public IReadOnlyCollection<int> UsableSpecialCards { get; }
 
@@ -266,7 +266,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Whether the cancel button, or Escape, has something to undo: it abandons the play in progress, or else closes
-        /// the discard pile or the Move Log.
+        /// the Played Pile or the Move Log.
         /// </summary>
         public bool CanCancel { get; }
 
@@ -315,14 +315,14 @@ namespace StarCartel.Interaction
         /// <summary>Why the last intent was refused by GameCore, or null. Never expected in normal play.</summary>
         public string Rejection { get; }
 
-        /// <summary>The discard pile's cards in the order they were discarded, while the player looks at them; null while it is closed.</summary>
-        public IReadOnlyList<Card> DiscardPile { get; }
+        /// <summary>The Played Pile's cards in the order they were discarded, while the player looks at them; null while it is closed.</summary>
+        public IReadOnlyList<Card> PlayedPile { get; }
 
         /// <summary>
-        /// The player who discarded or played the top card of the discard pile, from the game events the session has seen;
+        /// The player who discarded or played the top card of the Played Pile, from the game events the session has seen;
         /// null when the pile is empty, the owner is unknown or the Handoff Screen hides the game. Public information.
         /// </summary>
-        public PlayerId? DiscardPileTopOwner { get; }
+        public PlayerId? PlayedPileTopOwner { get; }
 
         /// <summary>The draw pile holds fewer than <see cref="LowDrawPileBelow"/> cards, so its count shows as a warning.</summary>
         public bool IsDrawPileLow { get; }
@@ -387,7 +387,7 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> highlightedCards,
             IReadOnlyCollection<int> targetedCards,
             string targetText,
-            IReadOnlyList<Card> discardPile,
+            IReadOnlyList<Card> playedPile,
             IReadOnlyList<string> moveLog,
             bool canEndTurn,
             bool canConfirm,
@@ -414,7 +414,7 @@ namespace StarCartel.Interaction
             IReadOnlyList<FloorColumn> floor = null,
             IReadOnlyList<PaymentLedger> ledgersToPlay = null,
             PaymentLedger ledger = null,
-            PlayerId? discardPileTopOwner = null,
+            PlayerId? playedPileTopOwner = null,
             float? turnTimeLimit = null,
             WinningHint winningHint = null,
             CardChoiceSide choiceSide = CardChoiceSide.Neither,
@@ -433,7 +433,7 @@ namespace StarCartel.Interaction
             UsableSpecialCards = usableSpecialCards ?? new int[0];
             ChoiceSide = choiceSide;
             WinningHint = winningHint ?? WinningHint.None;
-            DiscardPileTopOwner = discardPileTopOwner;
+            PlayedPileTopOwner = playedPileTopOwner;
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             Ledger = ledger;
             Floor = floor ?? new FloorColumn[0];
@@ -458,7 +458,7 @@ namespace StarCartel.Interaction
             HighlightedCards = highlightedCards;
             TargetedCards = targetedCards;
             TargetText = targetText;
-            DiscardPile = discardPile;
+            PlayedPile = playedPile;
             MoveLog = moveLog;
             CanEndTurn = canEndTurn;
             CanConfirm = canConfirm;

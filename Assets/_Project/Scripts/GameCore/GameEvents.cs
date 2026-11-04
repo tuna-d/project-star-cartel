@@ -61,7 +61,7 @@ namespace StarCartel.GameCore
         public override GameEvent SeenBy(PlayerId viewer) => viewer == Player ? this : new CardsDrawn(Player, Count, null);
     }
 
-    /// <summary>The discard pile was shuffled into a new draw pile because the draw pile ran out.</summary>
+    /// <summary>The Played Pile was shuffled into a new draw pile because the draw pile ran out.</summary>
     public sealed class DrawPileReshuffled : GameEvent
     {
         public int CardCount { get; }
@@ -114,7 +114,7 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// An action card other than a Tax Levy (see <see cref="TaxLevied"/>) was played for its effect and went to the
-    /// discard pile. The events of its effect follow; for an action played against other players, a
+    /// Played Pile. The events of its effect follow; for an action played against other players, a
     /// <see cref="ShieldDecisionRequired"/> comes first.
     /// </summary>
     public sealed class ActionPlayed : GameEvent
@@ -130,7 +130,7 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// A Tax Levy was played, with any Double Tax, and went to the discard pile: it charges <see cref="Amount"/> Crystals,
+    /// A Tax Levy was played, with any Double Tax, and went to the Played Pile: it charges <see cref="Amount"/> Crystals,
     /// the Tax of <see cref="System"/> doubled for each Double Tax. Each target's <see cref="ShieldDecisionRequired"/>
     /// and payment follow, target by target.
     /// </summary>

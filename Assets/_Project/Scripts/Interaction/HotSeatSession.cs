@@ -129,7 +129,7 @@ namespace StarCartel.Interaction
         private IReadOnlyList<Target> _targets = NoTargets;
         private Target _toConfirm;
 
-        /// <summary>Whether the target being chosen came of a drop on the Table, a Planet Group or the Vault: a play that only affects the viewer, so choosing it is the confirmation. False for an action or Tax Levy dropped on the discard pile, which keeps the steps of its play entry.</summary>
+        /// <summary>Whether the target being chosen came of a drop on the Table, a Planet Group or the Vault: a play that only affects the viewer, so choosing it is the confirmation. False for an action or Tax Levy dropped on the Played Pile, which keeps the steps of its play entry.</summary>
         private bool _choosingForDrop;
 
         /// <summary>
@@ -139,13 +139,13 @@ namespace StarCartel.Interaction
         /// </summary>
         private int?[] _picks = NoPicks;
 
-        /// <summary>Whether the player is looking at the discard pile's cards.</summary>
-        private bool _discardPileOpen;
+        /// <summary>Whether the player is looking at the Played Pile's cards.</summary>
+        private bool _playedPileOpen;
 
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
-        private readonly DiscardPileOwners _discardOwners = new DiscardPileOwners();
+        private readonly PlayedPileOwners _playedPileOwners = new PlayedPileOwners();
 
         /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
@@ -370,17 +370,17 @@ namespace StarCartel.Interaction
         /// The player lets go of a card from their hand or Table on <paramref name="zone"/>: when it is one of the card's
         /// <see cref="ScreenModel.DropZones"/>, the play that zone stands for is made as if its entry of the play menu
         /// had been chosen (so a play needing no further choice is made at once), abandoning any play in progress.
-        /// An action or Tax Levy dropped on the discard pile goes on through the steps of its play entry: the player,
+        /// An action or Tax Levy dropped on the Played Pile goes on through the steps of its play entry: the player,
         /// Star System or card choices, Double Tax and Confirmation.
         /// During a payment, a payable Vault or Table card is chosen by a drop on the payment area, and a chosen card
         /// is unchosen by any drop outside it (null means no Drop Zone). Only Confirm submits the payment.
-        /// During a discard, a drop on the discard pile marks a hand card; returning it through MoveHandCard unmarks it.
+        /// During a discard, a drop on the Played Pile marks a hand card; returning it through MoveHandCard unmarks it.
         /// Only Confirm discards the marked cards.
         /// Other drops are ignored. Never changes the Hand order or Auto-sort.
         /// </summary>
         public void DropCard(int cardId, DropZone? zone)
         {
-            if (zone == DropZone.DiscardPile && Screen.CanRaiseShields
+            if (zone == DropZone.PlayedPile && Screen.CanRaiseShields
                 && Screen.Hand.Any(c => c.InstanceId == cardId && c.Definition.ActionType == ActionType.RaiseShields))
             {
                 RaiseShields();
@@ -388,7 +388,7 @@ namespace StarCartel.Interaction
             }
             if (_moves?.Discard != null && Screen.SelectableCards.Contains(cardId))
             {
-                if (zone == DropZone.DiscardPile && !_chosen.Contains(cardId)) ToggleCard(cardId);
+                if (zone == DropZone.PlayedPile && !_chosen.Contains(cardId)) ToggleCard(cardId);
                 return;
             }
             if (PaymentToMake != null && Screen.SelectableCards.Contains(cardId))
@@ -415,7 +415,7 @@ namespace StarCartel.Interaction
             }
             ClearPlay();
             _selectedCard = cardId;
-            _choosingForDrop = zone != DropZone.DiscardPile;
+            _choosingForDrop = zone != DropZone.PlayedPile;
             ChooseTarget(play.Targets, pickSingle: inHand != null);
             Refresh();
         }
@@ -499,7 +499,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player abandons the play in progress, and nothing is played; or else closes the
-        /// discard pile or the Move Log. Ignored unless <see cref="ScreenModel.CanCancel"/>.
+        /// Played Pile or the Move Log. Ignored unless <see cref="ScreenModel.CanCancel"/>.
         /// </summary>
         public void Cancel()
         {
@@ -511,17 +511,17 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player looks at the discard pile's cards, which are face up. Ignored while the
+        /// The player looks at the Played Pile's cards, which are face up. Ignored while the
         /// game is hidden or events play.
         /// </summary>
-        public void InspectDiscardPile()
+        public void InspectPlayedPile()
         {
             if (Screen.View == null || Screen.InputLocked) return;
-            _discardPileOpen = true;
+            _playedPileOpen = true;
             Refresh();
         }
 
-        /// <summary>The player closes the discard pile. Ignored while none is open.</summary>
+        /// <summary>The player closes the Played Pile. Ignored while none is open.</summary>
         public void CloseInspection()
         {
             if (!Inspecting) return;
@@ -529,12 +529,12 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>Whether the discard pile is open.</summary>
-        private bool Inspecting => _discardPileOpen;
+        /// <summary>Whether the Played Pile is open.</summary>
+        private bool Inspecting => _playedPileOpen;
 
         private void CloseInspected()
         {
-            _discardPileOpen = false;
+            _playedPileOpen = false;
         }
 
         /// <summary>
@@ -799,7 +799,7 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
-            _discardOwners.Record(events);
+            _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
                 _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
 
@@ -1208,7 +1208,7 @@ namespace StarCartel.Interaction
                 targetCards,
                 TargetedCards,
                 choosing && targetCards.Count > 0 ? TargetText(view) : null,
-                !hidden && _discardPileOpen ? view.DiscardPile : null,
+                !hidden && _playedPileOpen ? view.PlayedPile : null,
                 moveLog,
                 canEndTurn,
                 canConfirm,
@@ -1236,7 +1236,7 @@ namespace StarCartel.Interaction
                 hidden ? null : _payments.LedgersOf(_eventsToPlay),
                 // Shown on the Handoff Screen too, in the form every viewer may see: no one's chosen cards, only what is paid.
                 _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards),
-                hidden ? null : _discardOwners.TopOwner(view.DiscardPile),
+                hidden ? null : _playedPileOwners.TopOwner(view.PlayedPile),
                 turnTimeLimit: _timed?.Limit,
                 winningHint: winningHint,
                 choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view),
@@ -1325,8 +1325,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The hand cards whose special use is available now, from the legal moves: Raise Shields while the viewer may
-        /// answer an action; Double Tax while a Tax Levy offers it this turn, or, at a levy's confirm step,
-        /// while it can still be added to or taken off that levy.
+        /// answer an action; Double Tax only at a chosen levy's confirm step, while it can still be added to or
+        /// taken off that levy.
         /// </summary>
         private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
         {
@@ -1336,11 +1336,6 @@ namespace StarCartel.Interaction
                 usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId));
             var doubleTaxes = DoubleTaxesToChoose;
             if (doubleTaxes != null) usable.AddRange(doubleTaxes.Select(c => c.InstanceId));
-            else
-            {
-                var offered = _moves.Commands.OfType<PlayTaxLevy>().SelectMany(l => l.DoubleTaxCardIds).ToHashSet();
-                usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax && offered.Contains(c.InstanceId)).Select(c => c.InstanceId));
-            }
             return usable;
         }
 
@@ -1369,12 +1364,12 @@ namespace StarCartel.Interaction
             if (_moves.Discard is DiscardChoice discard)
             {
                 foreach (var card in discard.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
-                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Choose for discard") };
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.PlayedPile, "Choose for discard") };
                 return zones;
             }
             if (_moves.Commands.OfType<PlayRaiseShields>().Any())
                 foreach (var card in view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields))
-                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.DiscardPile, "Raise Shields") };
+                    zones[card.InstanceId] = new[] { new DropOffer(DropZone.PlayedPile, "Raise Shields") };
             if (PaymentToMake is PaymentChoice payment)
             {
                 foreach (var card in payment.Cards.Where(c => !_chosen.Contains(c.InstanceId)))
@@ -1418,8 +1413,8 @@ namespace StarCartel.Interaction
         /// The one mapping from a Drop Zone to the play dropping a card there stands for, so a zone the Screen Model lists
         /// is always one <see cref="DropCard"/> accepts. Derived from the card's play menu (<see cref="OptionsFor"/>), the
         /// more specific zones first: the Planet Groups the card would go to, then each Unassigned Rogue Planet a Planet
-        /// can go on, then the Table, the Vault and the discard pile. A play whose result is certain reads as its menu
-        /// entry; one that goes on to choosing a target reads as a general label. An action or Tax Levy dropped on the discard pile continues exactly as its play entry does when clicked, Confirmation included.
+        /// can go on, then the Table, the Vault and the Played Pile. A play whose result is certain reads as its menu
+        /// entry; one that goes on to choosing a target reads as a general label. An action or Tax Levy dropped on the Played Pile continues exactly as its play entry does when clicked, Confirmation included.
         /// </summary>
         private IReadOnlyList<DropPlay> DropPlaysOf(Card card, PlayerView view)
         {
@@ -1440,7 +1435,7 @@ namespace StarCartel.Interaction
             {
                 var action = entries.FirstOrDefault(e => e.Option.Kind == PlayKind.Primary);
                 if (action != null)
-                    plays.Add(new DropPlay(DropZone.DiscardPile,
+                    plays.Add(new DropPlay(DropZone.PlayedPile,
                         action.Command != null ? action.Option.Label : $"Play {GeneralName(card)}", action.Command, action.Targets));
             }
             return plays;

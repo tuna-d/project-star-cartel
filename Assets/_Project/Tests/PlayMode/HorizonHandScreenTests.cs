@@ -120,12 +120,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator LandscapeHand_LeavesFourFifthsOfEveryCardVisible_WithSevenCards()
+        public IEnumerator LandscapeHand_LeavesFourFifthsOfEveryCardVisible_WhenThereIsRoom()
         {
             yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(WithHand(session.Screen, session.Screen.Hand.Take(3).ToArray()), false);
+            Canvas.ForceUpdateCanvases();
             var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>()
                 .Select(c => (RectTransform)c.transform).OrderBy(c => CentreOf(c).x).ToArray();
-            Assert.AreEqual(7, cards.Length);
+            Assert.AreEqual(3, cards.Length);
             for (var i = 1; i < cards.Length; i++)
             {
                 var reveal = CentreOf(cards[i]).x - CentreOf(cards[i - 1]).x;
@@ -155,9 +159,9 @@ namespace StarCartel.Tests
             var icon = Bounds(toggle);
             if (portrait)
             {
-                var discard = Bounds(_renderer.DiscardPile);
+                var discard = Bounds(_renderer.PlayedPile);
                 var vault = Bounds(_renderer.VaultOf(_renderer.Viewer));
-                Assert.Greater(icon.xMin, discard.xMax, "Auto-sort sits after the discard pile in the bottom row.");
+                Assert.Greater(icon.xMin, discard.xMax, "Auto-sort sits after the Played Pile in the bottom row.");
                 Assert.Less(icon.xMax, vault.xMin, "Auto-sort leaves the Vault clear.");
                 Assert.Greater(icon.center.y, discard.yMin);
                 Assert.Less(icon.center.y, discard.yMax);
@@ -182,11 +186,11 @@ namespace StarCartel.Tests
             s.Viewer, s.View, s.PlayerNames, s.Difficulties, s.Opponents, s.Vault, hand, s.AutoSort,
             s.SelectableCards, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
             s.SelectablePlayers, s.Confirmation, s.ChosenCards, s.HighlightedCards, s.TargetedCards,
-            s.TargetText, s.DiscardPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
+            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
             s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
             s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
             s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.DiscardPileTopOwner, s.TurnTimeLimit);
+            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
 
         private static Vector2 CentreOf(RectTransform rect)
         {

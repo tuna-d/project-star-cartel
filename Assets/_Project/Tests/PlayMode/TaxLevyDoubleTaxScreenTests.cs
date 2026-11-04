@@ -35,7 +35,7 @@ namespace StarCartel.Tests
             yield return LoadGame();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return ClickButton("DRACO");
             Assert.IsNotNull(Button("CONFIRM"), "The levy waits to be confirmed.");
 

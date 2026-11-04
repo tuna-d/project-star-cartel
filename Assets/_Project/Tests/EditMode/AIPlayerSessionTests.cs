@@ -84,7 +84,7 @@ namespace StarCartel.Tests
 
             session.EndTurn();
             session.ClickCard(before.View.Hand[0].InstanceId);
-            session.InspectDiscardPile();
+            session.InspectPlayedPile();
             session.Confirm();
 
             Assert.AreSame(before, session.Screen);
@@ -98,7 +98,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             var playsLeft = session.Screen.View.PlaysLeft;
             var handSize = session.Screen.View.OpponentHandSizes[P1];
-            var discardPile = session.Screen.View.DiscardPile.Count;
+            var playedPile = session.Screen.View.PlayedPile.Count;
 
             session.StepAI();
 
@@ -109,7 +109,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, screen.View.Viewer);
             var view = screen.View;
             Assert.IsTrue(view.ActivePlayer == P0 || view.PlaysLeft < playsLeft || view.OpponentHandSizes[P1] != handSize
-                || view.DiscardPile.Count != discardPile, "The AI Player's move should show in the view.");
+                || view.PlayedPile.Count != playedPile, "The AI Player's move should show in the view.");
         }
 
         [Test]
