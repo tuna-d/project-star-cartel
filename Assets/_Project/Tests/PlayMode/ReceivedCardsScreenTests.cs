@@ -4,6 +4,7 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -48,6 +49,15 @@ namespace StarCartel.Tests
             public bool SawPartsHiddenAfterColumn;
             public bool SawMoneyDrawnWhileVaultHidden;
             public bool SawPlanetFlying;
+
+            /// <summary>The highest Vault total the viewer's Vault showed in a frame in which the 3 Cr had not landed in it.</summary>
+            public int HighestTotalWhileMoneyUnlanded;
+        }
+
+        private static int VaultTotalShown(ScreenRenderer renderer)
+        {
+            var label = renderer.VaultOf(renderer.Viewer).Find("Vault total");
+            return label != null && int.TryParse(label.GetComponent<TMP_Text>().text, out var total) ? total : 0;
         }
 
         private IEnumerator Open(bool reduceMotion)
@@ -55,16 +65,8 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = reduceMotion;
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            yield return WaitForPlayback(Object.FindFirstObjectByType<EventPlayer>());
-        }
-
-        private static IEnumerator WaitForPlayback(EventPlayer playback)
-        {
-            yield return null;
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            // The AI Player's payment plays as part of the scene's first playback, which the test watches from its start.
+            yield return PlayModeWait.LoadGameScene();
         }
 
         /// <summary>Watches the AI Player's Bounty payment (a Draco Planet and a 3 Cr) reach the viewer, frame by frame.</summary>
@@ -90,6 +92,10 @@ namespace StarCartel.Tests
                     var drawnPlanet = renderer.FindCard(watched.Planet.InstanceId);
                     var drawnMoney = renderer.FindCard(watched.Money.InstanceId);
                     var holding = ledger != null && ledger.HoldsCards;
+                    // A received card is drawn hidden (clear) in its place and shown the moment it lands.
+                    var moneyLanded = drawnMoney != null && AlphaOf(drawnMoney) > 0f;
+                    var total = VaultTotalShown(renderer);
+                    if (!moneyLanded) watched.HighestTotalWhileMoneyUnlanded = Mathf.Max(watched.HighestTotalWhileMoneyUnlanded, total);
                     if (column == null && holding)
                     {
                         if (drawnPlanet == null && drawnMoney == null) watched.HeldFramesClean++;
@@ -112,8 +118,10 @@ namespace StarCartel.Tests
             }
             Assert.IsTrue(sawLedger, "The AI Player's payment opened the Ledger.");
             Assert.IsFalse(playback.IsPlaying, "The payment played to its end.");
-            yield return null;
-            yield return null;
+            // The screen is drawn again as it stands: the cards the Ledger held are in their places.
+            yield return PlayModeWait.Until(() => watched.Money != null && AlphaOf(renderer.FindCard(watched.Money.InstanceId)) >= 1f
+                && watched.Planet != null && AlphaOf(renderer.FindCard(watched.Planet.InstanceId)) >= 1f,
+                "the received cards to show in their places");
         }
 
         private static float AlphaOf(CardView card)
@@ -144,6 +152,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(0f, watched.PlanetAlphaWhenColumnAppeared, "The Planet was not shown in its place before it landed.");
 
             var column = renderer.FloorColumns.Single(c => c.name == "Column Draco");
+            yield return PlayModeWait.Until(() => PartsAlpha(column) >= 1f, "the column parts to appear");
             Assert.AreEqual(1f, PartsAlpha(column), 0.001f, "The column parts appeared with the Planet.");
             var planet = renderer.FindCard(watched.Planet.InstanceId);
             Assert.IsNotNull(planet);
@@ -166,6 +175,19 @@ namespace StarCartel.Tests
             Assert.IsNotNull(money, "The 3 Cr is in the Vault once the Ledger has closed.");
             Assert.AreEqual(1f, AlphaOf(money), 0.001f);
             Assert.AreEqual(3, renderer.DrawnVaultTotal(renderer.Viewer), "The Vault total includes it.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheViewersVaultTotal_CountsUpOnlyWhenTheReceivedMoneyLands([Values(false, true)] bool reduceMotion)
+        {
+            yield return Open(reduceMotion);
+            var watched = new Watched();
+            yield return WatchThePayment(watched);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            Assert.AreEqual(0, watched.HighestTotalWhileMoneyUnlanded, "The Vault total did not count the 3 Cr before it landed.");
+            yield return PlayModeWait.Until(() => VaultTotalShown(renderer) == 3, "the Vault total to count up to 3");
+            Assert.AreEqual(3, VaultTotalShown(renderer), "Once the payment has played out the total counted up to 3.");
         }
     }
 }

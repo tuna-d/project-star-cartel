@@ -32,17 +32,12 @@ namespace StarCartel.Tests
         private IEnumerator Open()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
-            yield return null;
+            yield return PlayModeWait.ForPlaybackToEnd();
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             _effects = new GameEffects(_renderer);
         }
@@ -131,7 +126,8 @@ namespace StarCartel.Tests
                     var screen = FinishedGame(players, cards, tie);
                     var previous = _renderer.OverlayArea.Find("Winner");
                     _renderer.Render(screen, false);
-                    yield return new WaitUntil(() => previous == null);
+                    yield return PlayModeWait.Until(() => previous == null && _renderer.OverlayArea.Find("Winner") != null,
+                        "the previous winner screen to be replaced");
                     Canvas.ForceUpdateCanvases();
                     var winner = (RectTransform)_renderer.OverlayArea.Find("Winner");
                     var table = (RectTransform)winner.Find("Game Summary");
@@ -161,7 +157,6 @@ namespace StarCartel.Tests
                         Assert.LessOrEqual(bounds.yMax, tableBounds.yMin + 0.5f, context + " buttons below table");
                         Assert.GreaterOrEqual(bounds.yMin, WorldRect(winner).yMin, context + " buttons on screen");
                     }
-                    yield return null;
                 }
             }
         }

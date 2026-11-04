@@ -27,17 +27,19 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return PlayModeWait.OpenGameScene();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             _renderer.ReduceMotion = true;
             _renderer.HandSways = false;
-            yield return null;
         }
+
+        /// <summary>Waits until every card of <paramref name="cards"/> is drawn in the viewer's hand.</summary>
+        private IEnumerator WaitForInTheHand(Card[] cards) => PlayModeWait.Until(() => cards.All(c =>
+        {
+            var view = _renderer.FindCard(c.InstanceId);
+            return view != null && view.gameObject.activeInHierarchy && view.transform.IsChildOf(_renderer.HandOf(_renderer.Viewer));
+        }), "the new cards to be drawn in the hand");
 
         private static int CardViewsInTheScene() => Resources.FindObjectsOfTypeAll<CardView>().Count(c => c.gameObject.scene.IsValid());
 
@@ -82,12 +84,12 @@ namespace StarCartel.Tests
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
             var first = Enumerable.Range(0, 4).Select(i => new Card(2000 + i, money)).ToArray();
             _renderer.Render(WithHand(session.Screen, first), false);
-            yield return null;
+            yield return WaitForInTheHand(first);
             var created = CardViewsInTheScene();
 
             var second = Enumerable.Range(0, 4).Select(i => new Card(3000 + i, money)).ToArray();
             _renderer.Render(WithHand(session.Screen, second), false);
-            yield return null;
+            yield return WaitForInTheHand(second);
 
             Assert.AreEqual(created, CardViewsInTheScene(), "The four new cards used the views of the four that left.");
             foreach (var card in second)
@@ -136,7 +138,7 @@ namespace StarCartel.Tests
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
             var fresh = Enumerable.Range(0, 30).Select(i => new Card(4000 + i, money)).ToArray();
             _renderer.Render(WithHand(session.Screen, fresh), false);
-            yield return null;
+            yield return WaitForInTheHand(fresh.Take(3).ToArray());
 
             foreach (var card in fresh.Take(3))
             {

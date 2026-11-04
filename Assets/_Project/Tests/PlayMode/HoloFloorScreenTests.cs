@@ -24,6 +24,9 @@ namespace StarCartel.Tests
     /// </summary>
     public class HoloFloorScreenTests : PlayModeInputFixture
     {
+        /// <summary>How many frames a ghost under Reduce Motion is watched to stay still.</summary>
+        private const int StillFrames = 30;
+
         private DeviceLayout _layout;
         private ScreenRenderer _renderer;
         private Mouse _mouse;
@@ -49,15 +52,15 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _layout = Object.FindFirstObjectByType<DeviceLayout>();
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : landscapeWidth;
             var height = portrait ? 1280 : 1080;
+            var versionBefore = _layout.Version;
+            var drawsBefore = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
@@ -67,10 +70,10 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
             Canvas.ForceUpdateCanvases();
+            // The screen is drawn again for the simulated screen once the first playback has ended.
             yield return WaitForPlayback();
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 
@@ -79,9 +82,7 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(scenario), openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
@@ -90,13 +91,8 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
         }
 
-        private static IEnumerator WaitForPlayback()
-        {
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            yield return null;
-            yield return null;
-        }
+        /// <summary>Waits until nothing plays: the screen is drawn again as it stands once the playback ends.</summary>
+        private static IEnumerator WaitForPlayback() => PlayModeWait.ForPlaybackToEnd();
 
         private IEnumerator Click(Vector2 at)
         {
@@ -238,7 +234,10 @@ namespace StarCartel.Tests
         }
 
         /// <summary>A two-player game in which the viewer has placed seven Planets of seven Star Systems over three turns.</summary>
-        private static Scenario SevenPlanetGroups()
+        /// <summary>Six Planet Groups on the Table (Cassiopeia is the seventh Star System), with the Cassiopeia Planet still in the viewer's hand.</summary>
+        private static Scenario SixPlanetGroupsAndCassiopeiaInHand() => SevenPlanetGroups(placeLast: false);
+
+        private static Scenario SevenPlanetGroups(bool placeLast = true)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
@@ -257,10 +256,10 @@ namespace StarCartel.Tests
             System.Func<Game, Command> other = g => new EndTurn(new PlayerId(1));
             // The opponent banks two Money so that their hand is back to seven when their second turn ends.
             System.Func<Game, Command> vault = g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.Id == "money.1").InstanceId);
-            return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, new[]
-            {
-                Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other, Place(6),
-            });
+            var commands = new List<System.Func<Game, Command>>
+                { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other };
+            if (placeLast) commands.Add(Place(6));
+            return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, commands.ToArray());
         }
 
         [UnityTest]
@@ -465,6 +464,27 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheNewGroupGhost_WhenTheLastRowIsFull_StandsInFreeFloorOverNoCard(
+            [Values(false, true)] bool portrait, [Values(1100, 1920)] int landscapeWidth)
+        {
+            if (portrait && landscapeWidth != 1920) Assert.Ignore("The width only varies the landscape floor.");
+            yield return Open(SixPlanetGroupsAndCassiopeiaInHand(), 2, portrait, landscapeWidth);
+            Assert.AreEqual(6, _renderer.FloorColumns.Count, "The scenario puts six Planet Groups on the Table.");
+
+            yield return Drop("planet.cassiopeia", EmptyFloorPoint, () =>
+            {
+                var ghost = Bounds(Ghosts().Single());
+                var floor = Bounds(_renderer.HoloFloor);
+                Assert.GreaterOrEqual(ghost.xMin, floor.xMin - 0.5f, "The ghost is on the floor.");
+                Assert.LessOrEqual(ghost.xMax, floor.xMax + 0.5f);
+                Assert.GreaterOrEqual(ghost.yMin, floor.yMin - 0.5f);
+                Assert.LessOrEqual(ghost.yMax, floor.yMax + 0.5f);
+                foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
+                    Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(ghost), $"The ghost lies over {card.name}.");
+            });
+        }
+
+        [UnityTest]
         public IEnumerator HoldingADualPlanet_ShowsAGhostBelowTheLastCardOfTheGroupItFits_InItsColour_AndANewGroupGhost([Values(false, true)] bool portrait)
         {
             yield return Open(DracoOnTheFloor(), 2, portrait);
@@ -523,12 +543,13 @@ namespace StarCartel.Tests
             var pointer = Pointer();
             Phoenix().OnBeginDrag(pointer);
             var group = Ghosts().Single().GetComponent<CanvasGroup>();
+            // It breathes: watched from the first frame, its opacity moves over a range within a few breaths.
             var seen = new List<float>();
-            for (var frame = 0; frame < 60; frame++)
+            yield return PlayModeWait.Until(() =>
             {
                 seen.Add(group.alpha);
-                yield return new WaitForSecondsRealtime(0.05f);
-            }
+                return seen.Max() - seen.Min() > 0.2f;
+            }, "the ghost to breathe");
             Assert.Greater(seen.Max() - seen.Min(), 0.2f, "It breathes.");
             Phoenix().OnEndDrag(pointer);
             yield return WaitForPlayback();
@@ -537,11 +558,17 @@ namespace StarCartel.Tests
             pointer = Pointer();
             Phoenix().OnBeginDrag(pointer);
             group = Ghosts().Single().GetComponent<CanvasGroup>();
-            yield return new WaitForSecondsRealtime(0.3f);
-            var first = group.alpha;
-            yield return new WaitForSecondsRealtime(0.7f);
-            Assert.AreEqual(first, group.alpha, 0.0001f, "Reduce Motion keeps it still.");
-            Assert.AreEqual(LandingGhost.StillAlpha, group.alpha, 0.0001f, "At the middle of the breath.");
+            // Reduce Motion keeps it still: it reaches the middle of the breath, and over the next frames never moves from it.
+            yield return PlayModeWait.Until(() => Mathf.Abs(group.alpha - LandingGhost.StillAlpha) < 0.0001f,
+                "the ghost to show the middle of the breath");
+            var still = new List<float>();
+            for (var frame = 0; frame < StillFrames; frame++)
+            {
+                still.Add(group.alpha);
+                yield return null;
+            }
+            Assert.IsTrue(still.All(alpha => Mathf.Abs(alpha - LandingGhost.StillAlpha) < 0.0001f),
+                $"Reduce Motion keeps it still at the middle of the breath (saw {still.Min()} to {still.Max()}).");
             Phoenix().OnEndDrag(pointer);
         }
 

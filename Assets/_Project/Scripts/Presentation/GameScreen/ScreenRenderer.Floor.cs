@@ -462,20 +462,33 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Where the next column would stand: beside the last one in its row, on the floor, at the height of the cards.</summary>
+        /// <summary>
+        /// Where a new Planet Group would start: beside the last column in its row, on the floor, at the height of the cards.
+        /// When that row is full the group starts the next row, in its first slot, which stands in the middle like any column
+        /// alone in its row; the ghost then lies below the cards, never over one.
+        /// </summary>
         private RectTransform NewGroupGhost(Transform parent)
         {
             var layout = GetComponent<DeviceLayout>().Layout;
             var width = tableArea.rect.width;
-            var geometry = FloorGeometry.For(_screen, layout, width, tableArea.rect.height);
+            var height = tableArea.rect.height;
+            var geometry = FloorGeometry.For(_screen, layout, width, height);
             var rows = _screen.FloorRows(layout);
             var row = Mathf.Max(0, rows.Count - 1);
             var inRow = rows.Count == 0 ? 0 : rows[row].Count;
+            var cardWidth = geometry.CardWidthScaled;
             // Columns stand a pitch apart around the middle: the next one lies half a pitch past where the row now ends.
             var centreX = width / 2f + (inRow == 0 ? 0f : (inRow + 1) / 2f * geometry.Pitch);
-            var cardWidth = geometry.CardWidthScaled;
+            var rowIsFull = centreX + cardWidth / 2f > width - FloorPadding;
+            if (rowIsFull)
+            {
+                row = rows.Count;
+                centreX = width / 2f;
+            }
             var left = Mathf.Clamp(centreX - cardWidth / 2f, FloorPadding, Mathf.Max(FloorPadding, width - FloorPadding - cardWidth));
-            return LandingGhost.Build(parent, left, geometry.RowTop(row) + geometry.StackTop, cardWidth, geometry.CardHeightScaled,
+            var top = geometry.RowTop(row) + geometry.StackTop;
+            top = Mathf.Min(top, Mathf.Max(FloorPadding, height - FloorPadding - geometry.CardHeightScaled));
+            return LandingGhost.Build(parent, left, top, cardWidth, geometry.CardHeightScaled,
                 Tokens.Colors.Accent, "New group", boldFont, roundedSprite);
         }
 
