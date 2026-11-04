@@ -163,11 +163,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The cards drawn under <paramref name="root"/> are no longer on screen.</summary>
-        private void ForgetCardsOf(RectTransform root)
-        {
-            foreach (var gone in root.GetComponentsInChildren<CardView>(true))
-                foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
-        }
+        private void ForgetCardsOf(RectTransform root) => _pool.ParkWithin(root, null, ForgetParked);
 
         private void ShowFloor(ScreenModel screen)
         {
@@ -175,9 +171,7 @@ namespace StarCartel.Presentation
             var dim = tableArea.GetComponent<CanvasGroup>();
             if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
             dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
-            if (_floor != null) ForgetCardsOf(_floor);
-            if (_floorPopover != null) ForgetCardsOf(_floorPopover);
-            Ui.Clear(tableArea);
+            ClearArea(tableArea);
             _floorColumns.Clear();
             _floorPopover = null;
             _paymentVaultColumn = null;
@@ -426,8 +420,8 @@ namespace StarCartel.Presentation
             {
                 var card = cards[c];
                 var view = AddCard(rect, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale,
-                    ClickFor(screen, card) ?? touched, unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                view.PlateOnTop = true;
+                    ClickFor(screen, card) ?? touched, unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card),
+                    plateOnTop: true);
                 MarkTableCard(screen, view, card);
             }
             for (var m = 0; m < column.Missing; m++)
@@ -636,8 +630,8 @@ namespace StarCartel.Presentation
             {
                 var card = cards[c];
                 var view = AddCard(panel.rectTransform, card, PopoverPadding, PopoverPadding + c * step, TableCardScale,
-                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                view.PlateOnTop = true;
+                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card),
+                    plateOnTop: true);
                 MarkTableCard(screen, view, card);
             }
 

@@ -212,8 +212,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             renderer.Render(HotSeatSession.Start(Game.Create(2, 7UL), openHands: true).Screen, false);
             yield return null;
-            Assert.IsTrue(_pointer == null, "Redrawing retired the original card.");
-            Assert.IsTrue(_zoom.IsOpen);
+            Assert.IsTrue(_zoom.IsOpen, "Redrawing leaves the enlarged card open.");
             _zoom.Close();
             Assert.IsTrue(picture.gameObject.activeInHierarchy, "Even a retired source has a return journey.");
             yield return new WaitForSecondsRealtime(0.3f);

@@ -182,8 +182,8 @@ namespace StarCartel.Presentation
                 _glowedFolds.Clear();
             }
             else _foldedCommPods.UnionWith(_shownCommPods);
-            Ui.Clear(commPodsArea);
-            Ui.Clear(commPodDrawersArea);
+            ClearArea(commPodsArea);
+            ClearArea(commPodDrawersArea);
             ForgetCommPodDrawers();
             _commPods.Clear();
             if (_commPodViewer != screen.Viewer)
@@ -406,15 +406,17 @@ namespace StarCartel.Presentation
                 {
                     var card = column.Stack[c];
                     var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
-                    var view = Instantiate(cardPrefab, root, false);
+                    var visual = library != null ? library.Find(card.Definition.Id) : null;
+                    var placement = column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card);
+                    var view = _pool.Acquire(card.InstanceId, card.Definition, visual, placement, root);
                     view.name = card.ToString();
                     Ui.Place((RectTransform)view.transform, cardLeft, c * step, CardWidth, CardHeight);
                     view.transform.localScale = new Vector3(scale, scale, 1f);
-                    view.Show(card.Definition, library != null ? library.Find(card.Definition.Id) : null,
-                        column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                    _pool.Show(view, card.Definition, visual, placement);
+                    view.PlateOnTop = false;
                     cardScope.Dispose();
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
-                    foreach (var graphic in view.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
+                    _pool.IgnorePointer(view);
                 }
                 var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
                 var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
