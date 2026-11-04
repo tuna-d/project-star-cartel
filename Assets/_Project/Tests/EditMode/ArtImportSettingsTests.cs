@@ -47,6 +47,18 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PlanetRim_UsesFullResolutionAndHighQualityOnStandalone_And2048OnAndroid()
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(PlaceholderArt.PlanetRim);
+            var standalone = importer.GetPlatformTextureSettings("Standalone");
+            Assert.IsTrue(standalone.overridden);
+            Assert.AreEqual(4096, standalone.maxTextureSize);
+            Assert.AreEqual(TextureImporterCompression.CompressedHQ, standalone.textureCompression);
+            var android = importer.GetPlatformTextureSettings("Android");
+            Assert.AreEqual(2048, android.maxTextureSize);
+        }
+
+        [Test]
         public void Apply_FixesAnImageThatBreaksItsFolderRule_AndLeavesOthersAlone()
         {
             const string path = ArtImportSettings.IllustrationsFolder + "Systems/planet.draco.png";

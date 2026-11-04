@@ -123,8 +123,8 @@ namespace StarCartel.Tests
             var rim = AssetDatabase.LoadAssetAtPath<Sprite>(PlaceholderArt.PlanetRim).texture;
             Assert.GreaterOrEqual(space.width, 2048);
             Assert.GreaterOrEqual(space.height, 1152);
-            Assert.GreaterOrEqual(rim.width, 2048);
-            Assert.GreaterOrEqual(rim.height, 512);
+            Assert.GreaterOrEqual(rim.width, 4096);
+            Assert.GreaterOrEqual(rim.height, 1024);
         }
 
         [TestCase("space-background")]

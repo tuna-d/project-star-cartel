@@ -29,9 +29,9 @@ namespace StarCartel.Presentation
                     var inside = centre + direction * (radius - thickness);
                     var t = Mathf.Clamp01(((outside.x - rect.xMin) / rect.width
                         + (rect.yMax - outside.y) / rect.height) / 2f);
-                    var faint = new Color(1f, 1f, 1f, 0.08f);
-                    var tint = t < 0.5f ? Color.Lerp(CardPalette.WithAlpha(CardPalette.Accent, 0.65f), faint, t * 2f)
-                        : Color.Lerp(faint, CardPalette.WithAlpha(EndColour, 0.65f), (t - 0.5f) * 2f);
+                    var faint = new Color(1f, 1f, 1f, 0.3f);
+                    var tint = t < 0.5f ? Color.Lerp(CardPalette.WithAlpha(CardPalette.Accent, 0.8f), faint, t * 2f)
+                        : Color.Lerp(faint, CardPalette.WithAlpha(EndColour, 0.8f), (t - 0.5f) * 2f);
                     mesh.AddVert(outside, tint, Vector2.zero);
                     mesh.AddVert(inside, tint, Vector2.zero);
                 }

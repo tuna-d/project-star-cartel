@@ -78,6 +78,7 @@ namespace StarCartel.Presentation
             {
                 for (var i = PlayedPileEdgeLayers; i >= 1; i--) PileEdge("Played pile edge", playedPileArea, i);
                 var top = cards[cards.Count - 1];
+                var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
                 var card = Instantiate(cardPrefab, playedPileArea, false);
                 card.name = top.ToString();
                 var rect = (RectTransform)card.transform;
@@ -88,6 +89,7 @@ namespace StarCartel.Presentation
                 var scale = Mathf.Min(area.width / CardWidth, area.height / CardHeight);
                 rect.localScale = new Vector3(scale, scale, 1f);
                 card.Show(top.Definition, library != null ? library.Find(top.Definition.Id) : null);
+                cardScope.Dispose();
                 if (screen.PlayedPileTopOwner is PlayerId owner) ShowOwnerTag(screen, owner);
                 var hit = Ui.Panel("Open", playedPileArea, Color.clear);
                 Ui.Stretch(hit.rectTransform);
