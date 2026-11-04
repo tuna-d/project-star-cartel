@@ -452,6 +452,65 @@ namespace StarCartel.Presentation
             return rect;
         }
 
+        /// <summary>
+        /// The landing ghost of <paramref name="zone"/> for <see cref="DropLights"/>, drawn under <paramref name="parent"/> (the
+        /// zone's highlight, which lies on the zone's area): a new Planet Group's spot for the Table, the next empty slot of the
+        /// column for a Planet Group. Null for any other zone, which lights as it always did.
+        /// </summary>
+        private RectTransform LandingGhostOf(DropZone zone, Transform parent)
+        {
+            if (_screen == null || _floor == null || _screen.ViewerPays) return null;
+            switch (zone.Kind)
+            {
+                case DropZoneKind.Table: return NewGroupGhost(parent);
+                case DropZoneKind.PlanetGroup: return GroupSlotGhost(zone, parent);
+                default: return null;
+            }
+        }
+
+        /// <summary>Where the next column would stand: beside the last one in its row, on the floor, at the height of the cards.</summary>
+        private RectTransform NewGroupGhost(Transform parent)
+        {
+            var layout = GetComponent<DeviceLayout>().Layout;
+            var width = tableArea.rect.width;
+            var geometry = FloorGeometry.For(_screen, layout, width, tableArea.rect.height);
+            var rows = _screen.FloorRows(layout);
+            var row = Mathf.Max(0, rows.Count - 1);
+            var inRow = rows.Count == 0 ? 0 : rows[row].Count;
+            // Columns stand a pitch apart around the middle: the next one lies half a pitch past where the row now ends.
+            var centreX = width / 2f + (inRow == 0 ? 0f : (inRow + 1) / 2f * geometry.Pitch);
+            var cardWidth = geometry.CardWidthScaled;
+            var left = Mathf.Clamp(centreX - cardWidth / 2f, FloorPadding, Mathf.Max(FloorPadding, width - FloorPadding - cardWidth));
+            return LandingGhost.Build(parent, left, geometry.RowTop(row) + geometry.StackTop, cardWidth, geometry.CardHeightScaled,
+                Tokens.Colors.Accent, "New group", boldFont, roundedSprite);
+        }
+
+        /// <summary>
+        /// The ghost of the next card of a Planet Group, in its Star System's colour. It lies in the column where the next
+        /// card would lie, so only the part below the last card shows: the clip starts at that card's bottom edge.
+        /// </summary>
+        private RectTransform GroupSlotGhost(DropZone zone, Transform parent)
+        {
+            var column = _screen.Floor.FirstOrDefault(c => !c.IsUnassigned && c.System.Value == zone.System && c.ZoneIndex == zone.GroupIndex);
+            if (column == null) return null;
+            var layout = GetComponent<DeviceLayout>().Layout;
+            var geometry = FloorGeometry.For(_screen, layout, tableArea.rect.width, tableArea.rect.height);
+            var step = geometry.Step > 0f ? geometry.Step : CardView.PlateOnTopReveal * geometry.Scale;
+            var width = geometry.CardWidthScaled;
+            var height = geometry.CardHeightScaled;
+            var cards = Mathf.Max(1, column.Stack.Count);
+            var slotTop = geometry.StackTop + cards * step;
+            var lastBottom = geometry.StackTop + (cards - 1) * step + height;
+
+            // Room beside and below the card for its glow; the clip never shows anything above the last card's bottom edge.
+            var side = 0.2f * width;
+            var clip = Ui.Rect("Landing ghost slot", parent, typeof(RectMask2D));
+            Ui.Place(clip, -side, lastBottom, width + 2f * side, slotTop + height + 0.3f * width - lastBottom);
+            var ghost = LandingGhost.Build(clip, side, slotTop - lastBottom, width, height, CardPalette.SystemColour(zone.System), null,
+                boldFont, roundedSprite);
+            return ghost;
+        }
+
         /// <summary>The Drop Zones of the column, for dragging a card onto it, and where its Planet Group is drawn.</summary>
         private void RegisterColumn(ScreenModel screen, FloorColumn column, RectTransform rect)
         {
