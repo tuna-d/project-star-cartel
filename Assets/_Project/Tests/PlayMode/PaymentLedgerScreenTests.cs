@@ -817,9 +817,14 @@ namespace StarCartel.Tests
 
         private static IEnumerator WaitForPlayback(EventPlayer playback)
         {
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             yield return null;
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            // The Ledger can still be gliding into place after the events have finished.
+            // Read its Drop Zone coordinates only once the payment layout has settled.
+            for (var waited = 0f; (playback.IsPlaying || renderer.PaymentMotionPlaying) && waited < 30f; waited += Time.unscaledDeltaTime)
+                yield return null;
             Assert.IsFalse(playback.IsPlaying, "The playback ended.");
+            Assert.IsFalse(renderer.PaymentMotionPlaying, "The payment layout settled.");
             yield return null;
         }
 
