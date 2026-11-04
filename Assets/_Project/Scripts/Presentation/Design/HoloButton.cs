@@ -24,6 +24,12 @@ namespace StarCartel.Presentation
 
         /// <summary>A choice with a colour of its own, such as the Crystal gold of paying: the primary look in that colour.</summary>
         Tinted,
+
+        /// <summary>A text-only choice with no fill: a low-key action such as Undo, greyed when it cannot be used.</summary>
+        Quiet,
+
+        /// <summary>A choice drawn as a thin frame in its colour on no fill, so it ranks under the filled button beside it.</summary>
+        Outlined,
     }
 
     /// <summary>The looks a <see cref="HoloButton"/> has.</summary>
@@ -47,6 +53,7 @@ namespace StarCartel.Presentation
         [SerializeField] private TMP_Text _label;
         [SerializeField] private Outline _glow;
         private bool _chosen;
+        private Graphic _frame;
         private Color? _chosenLabel;
         [SerializeField] private Color _tint = Tokens.Colors.Accent;
         private bool _sunk;
@@ -111,10 +118,18 @@ namespace StarCartel.Presentation
             Apply(StateOf(currentSelectionState), true);
         }
 
+        /// <summary>The frame an <see cref="ButtonKind.Outlined"/> button draws over its fill, recoloured with its state.</summary>
+        internal void SetFrame(Graphic frame)
+        {
+            _frame = frame;
+            _frame.color = FrameFor(StateOf(currentSelectionState));
+        }
+
         /// <summary>The look of the button in <paramref name="state"/>.</summary>
         public Look LookFor(ButtonState state)
         {
             var (fill, label, _) = Base();
+            if (_kind == ButtonKind.Quiet || _kind == ButtonKind.Outlined) return LightLook(state, label);
             switch (state)
             {
                 case ButtonState.Hovered:
@@ -125,6 +140,26 @@ namespace StarCartel.Presentation
                     return new Look(Tokens.Colors.Disabled(fill), Tokens.Colors.DisabledButtonLabel, Tokens.Glow.Rest, false);
                 default:
                     return new Look(fill, label, Tokens.Glow.Rest, false);
+            }
+        }
+
+        /// <summary>The colour of the frame of an <see cref="ButtonKind.Outlined"/> button in <paramref name="state"/>.</summary>
+        public Color FrameFor(ButtonState state) => state == ButtonState.Disabled ? CardPalette.WithAlpha(_tint, 0.3f) : _tint;
+
+        private static readonly Color QuietDisabledLabel = CardPalette.Hex("#4A5370");
+
+        /// <summary>The looks of a button with no fill of its own: a faint wash under the pointer, the label dimmed when disabled.</summary>
+        private Look LightLook(ButtonState state, Color label)
+        {
+            var wash = _kind == ButtonKind.Outlined ? _tint : Color.white;
+            var none = CardPalette.WithAlpha(wash, 0f);
+            switch (state)
+            {
+                case ButtonState.Hovered: return new Look(CardPalette.WithAlpha(wash, 0.12f), label, 0f, false);
+                case ButtonState.Pressed: return new Look(CardPalette.WithAlpha(wash, 0.2f), label, 0f, true);
+                case ButtonState.Disabled:
+                    return new Look(none, _kind == ButtonKind.Outlined ? CardPalette.WithAlpha(_tint, Tokens.Colors.DisabledButtonLabelAlpha) : QuietDisabledLabel, 0f, false);
+                default: return new Look(none, label, 0f, false);
             }
         }
 
@@ -160,6 +195,8 @@ namespace StarCartel.Presentation
             {
                 case ButtonKind.Primary: return (Tokens.Colors.Accent, Tokens.Colors.Background, Tokens.Colors.Accent);
                 case ButtonKind.Tinted: return (_tint, Tokens.Colors.Background, _tint);
+                case ButtonKind.Quiet: return (CardPalette.WithAlpha(Color.white, 0f), Tokens.Colors.Text, Color.clear);
+                case ButtonKind.Outlined: return (CardPalette.WithAlpha(_tint, 0f), _tint, Color.clear);
                 case ButtonKind.Danger: return (Tokens.Colors.Danger, Tokens.Colors.Text, Tokens.Colors.Danger);
                 case ButtonKind.Icon: return (Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, Tokens.Colors.Accent);
                 default: return (Tokens.Colors.SurfaceRaised, Tokens.Colors.Text, Tokens.Colors.Accent);
@@ -171,6 +208,7 @@ namespace StarCartel.Presentation
             if (_fill == null) return;
             var look = LookFor(state);
             var glow = CardPalette.WithAlpha(Base().glow, look.Glow);
+            if (_frame != null) _frame.color = FrameFor(state);
             var rect = (RectTransform)transform;
 
             if (look.Sunk && !_sunk)
