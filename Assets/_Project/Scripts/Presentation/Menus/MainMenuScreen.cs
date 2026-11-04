@@ -33,8 +33,8 @@ namespace StarCartel.Presentation
         private const float FieldHeight = 52f;
         private const float TopGap = 12f;
         private const float EmblemSize = 64f;
-        private const float EmblemTop = 70f;
-        private const float WordmarkTop = 136f;
+        private const float EmblemTop = 44f;
+        private const float WordmarkTop = 110f;
         private const float WordmarkHeight = 112f;
         private const float WordmarkFontSize = 80f * Tokens.Type.InterfaceScale;
         private const string CreditsPage = "Credits page";
@@ -297,7 +297,7 @@ namespace StarCartel.Presentation
             const float settingsWidth = 220f * 2f / 3f;
             const float howToPlayWidth = 260f * 2f / 3f;
             const float creditsWidth = 200f * 2f / 3f;
-            const float topY = 24f;
+            const float topY = 8f;
             const float topHeight = 48f * 2f / 3f;
             const float topFont = 16f * Tokens.Type.InterfaceScale;
             var right = width - 32f;
