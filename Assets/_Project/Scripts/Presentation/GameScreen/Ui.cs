@@ -129,6 +129,20 @@ namespace StarCartel.Presentation
             return Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
         }
 
+        /// <summary>
+        /// Gives <paramref name="target"/> a Canvas of its own that sorts at <paramref name="sortingOrder"/> among the screen's
+        /// Canvases (the screen's own is 0), so what changes inside it rebuilds only that Canvas. It has no raycaster: add a
+        /// <see cref="UnityEngine.UI.GraphicRaycaster"/> only if something in it must catch clicks.
+        /// </summary>
+        public static Canvas OwnCanvas(GameObject target, int sortingOrder)
+        {
+            var canvas = target.GetComponent<Canvas>();
+            if (canvas == null) canvas = target.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = sortingOrder;
+            return canvas;
+        }
+
         /// <summary>Destroys every child of <paramref name="parent"/>.</summary>
         public static void Clear(Transform parent, Transform keep = null)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -230,6 +231,8 @@ namespace StarCartel.Presentation
 
         private static HotSeatSession StartSession(GameSetup setup)
         {
+            // Hidden AI decisions of a game of their own, so the first real ones do not pay the JIT cost.
+            AIWarmUp.Run(setup.AIDifficulties);
             HotSeatSession session;
             if (setup.Scenario != null)
             {

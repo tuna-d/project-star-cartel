@@ -104,7 +104,9 @@ namespace StarCartel.Tests
             while (skyRoot.parent != canvas) skyRoot = skyRoot.parent;
             foreach (Transform other in canvas)
                 if (other != skyRoot) Assert.Less(skyRoot.GetSiblingIndex(), other.GetSiblingIndex(), other.name);
-            Assert.IsTrue(traffic.GetComponentsInParent<Canvas>().All(c => !c.overrideSorting), "No nested canvas lifts the sky above the screen.");
+            // The sky has a Canvas of its own so it stays off the main one; it sorts under the screen's own content (order 0).
+            Assert.IsTrue(traffic.GetComponentsInParent<Canvas>().All(c => c.isRootCanvas || c.sortingOrder < c.rootCanvas.sortingOrder),
+                "No nested canvas lifts the sky above the screen.");
             Assert.AreEqual(0, traffic.GetComponentsInChildren<AudioSource>(true).Length, "Sky Traffic is silent.");
 
             foreach (var body in traffic.Bodies)
