@@ -684,8 +684,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, demands.Count, "Both payers answer the one Galactic Gala, in one ledger.");
             Assert.IsTrue(everTwoRows, "Every payer has a row from the start, the second waiting.");
             Assert.IsTrue(sawSecondAwaitedWhileFirstPaid, "After the first payer the ledger stayed open, full, while the next payer was asked.");
-            Assert.Greater(drawnWhileOpen, 0, "The cards the first payer gave are drawn at the receiver.");
-            Assert.AreEqual(0, shownWhileOpen, "They stay hidden there while the ledger is open, so nothing shows twice.");
+            Assert.AreEqual(0, drawnWhileOpen, "The cards the first payer gave are not drawn at the receiver while the ledger is open.");
+            Assert.AreEqual(0, shownWhileOpen, "So nothing shows twice.");
+            Assert.IsTrue(sampled, "The ledger was seen open between the payers.");
             Assert.IsNull(playback.Ledger, "The ledger closed after the last payer.");
             Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
         }

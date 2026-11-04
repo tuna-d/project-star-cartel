@@ -123,6 +123,22 @@ namespace StarCartel.Interaction
         public IReadOnlyList<IReadOnlyList<FloorColumn>> FloorRows(ScreenLayout layout) => FloorColumn.RowsOf(Floor, layout);
 
         /// <summary>
+        /// The ids of the cards the <see cref="Viewer"/> receives from a Payment Ledger that has not closed yet. They are in the
+        /// game already, but the screen shows none of them, nor any column part they bring, until the Ledger closes and they
+        /// fly in: <see cref="Floor"/> and <see cref="Vault"/> leave them out. Empty when nothing is on its way to the viewer.
+        /// </summary>
+        public IReadOnlyCollection<int> ReceivedCards { get; }
+
+        /// <summary>The columns of <see cref="Floor"/> once the <see cref="ReceivedCards"/> have landed; <see cref="Floor"/> itself when none is on its way.</summary>
+        public IReadOnlyList<FloorColumn> FloorOnArrival { get; }
+
+        /// <summary>How the columns of <see cref="FloorOnArrival"/> lie in rows in <paramref name="layout"/>.</summary>
+        public IReadOnlyList<IReadOnlyList<FloorColumn>> FloorRowsOnArrival(ScreenLayout layout) => FloorColumn.RowsOf(FloorOnArrival, layout);
+
+        /// <summary>The <see cref="Vault"/> once the <see cref="ReceivedCards"/> have landed; <see cref="Vault"/> itself when none is on its way.</summary>
+        public IReadOnlyList<Card> VaultOnArrival { get; }
+
+        /// <summary>
         /// The Payment Ledgers of the payments among <see cref="EventsToPlay"/>, one per Tax Levy, Bounty or Galactic Gala
         /// being paid: every payer's row as it stands once the events have played, and which rows they pay
         /// (<see cref="PaymentLedger.FirstNewRow"/>). Cards are public once paid, so the ledgers reveal nothing hidden.
@@ -423,7 +439,10 @@ namespace StarCartel.Interaction
             bool endTurnBlocked = false,
             int cardsToPlayFirst = 0,
             string notice = null,
-            int endTurnRefusals = 0)
+            int endTurnRefusals = 0,
+            IReadOnlyCollection<int> receivedCards = null,
+            IReadOnlyList<FloorColumn> floorOnArrival = null,
+            IReadOnlyList<Card> vaultOnArrival = null)
         {
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
@@ -437,6 +456,8 @@ namespace StarCartel.Interaction
             IsDrawPileLow = view != null && view.DrawPileSize < LowDrawPileBelow;
             Ledger = ledger;
             Floor = floor ?? new FloorColumn[0];
+            ReceivedCards = receivedCards ?? new int[0];
+            FloorOnArrival = floorOnArrival ?? Floor;
             LedgersToPlay = ledgersToPlay ?? new PaymentLedger[0];
             DropZones = dropZones ?? new Dictionary<int, IReadOnlyList<DropOffer>>();
             Viewer = viewer;
@@ -445,6 +466,7 @@ namespace StarCartel.Interaction
             Difficulties = difficulties;
             Opponents = opponents;
             Vault = vault;
+            VaultOnArrival = vaultOnArrival ?? vault;
             Hand = hand;
             AutoSort = autoSort;
             SelectableCards = selectableCards;
