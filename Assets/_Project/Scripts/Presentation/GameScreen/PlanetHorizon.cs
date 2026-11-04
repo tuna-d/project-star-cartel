@@ -27,20 +27,34 @@ namespace StarCartel.Presentation
         private RectTransform _rim;
         private bool _moving;
 
+        /// <summary>
+        /// The backdrop's layers draw from Canvases of their own, bottom to top, all behind the screen's own content (order 0):
+        /// the moving ones (the ambience, Sky Traffic) no longer rebuild the main game Canvas every frame. They catch no clicks,
+        /// so none has a raycaster.
+        /// </summary>
+        private const int SurfaceOrder = -40, AmbientOrder = -39, TrafficOrder = -38, RimOrder = -37;
+
         private void Awake()
         {
+            Ui.OwnCanvas(gameObject, SurfaceOrder);
             gameObject.AddComponent<TableSurface>().Build(spaceSprite, starsTexture);
             var ambient = Ui.Stretch(Ui.Rect("Ambient sky", transform));
+            Ui.OwnCanvas(ambient.gameObject, AmbientOrder);
             ambient.gameObject.AddComponent<HorizonAmbient>().Build(ringedPlanetSprite, ambientMoonSprite,
                 asteroidSprite, satelliteSprite, ambientGlowSprite);
             if (shipSprites != null && shipSprites.Length == ShipSpecs.Count)
-                Ui.Stretch(Ui.Rect("Sky traffic", transform)).gameObject.AddComponent<SkyTraffic>().Build(shipSprites, ambientGlowSprite);
+            {
+                var traffic = Ui.Stretch(Ui.Rect("Sky traffic", transform));
+                Ui.OwnCanvas(traffic.gameObject, TrafficOrder);
+                traffic.gameObject.AddComponent<SkyTraffic>().Build(shipSprites, ambientGlowSprite);
+            }
             var rim = Ui.Panel("Planet rim", transform, Color.white, rimSprite);
             rim.type = Image.Type.Simple;
             rim.rectTransform.anchorMin = rim.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             rim.rectTransform.pivot = new Vector2(0.5f, 0f);
             rim.rectTransform.anchoredPosition = Vector2.zero;
             _rim = rim.rectTransform;
+            Ui.OwnCanvas(rim.gameObject, RimOrder);
             FitRim();
             // TableSurface builds its layers in Awake; the rim stays above them.
             rim.transform.SetAsLastSibling();
