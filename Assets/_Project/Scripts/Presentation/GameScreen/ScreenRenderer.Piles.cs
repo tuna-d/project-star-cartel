@@ -6,13 +6,13 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The deck and the discard pile: a card back with its edges and count, and the top discard with its owner.</summary>
+    /// <summary>The deck and the Played Pile: a card back with its edges and count, and the top Played Pile card with its owner.</summary>
     public sealed partial class ScreenRenderer
     {
         /// <summary>How far each edge layer of a pile sticks out below the one above it, in canvas units.</summary>
         private const float PileEdgeStep = 5f;
 
-        private const int DiscardEdgeLayers = 2;
+        private const int PlayedPileEdgeLayers = 2;
         private const float PileTagHeight = 28f;
         private const float PileCaptionGap = 6f;
         private const float PileTitleHeight = 32f;
@@ -20,7 +20,7 @@ namespace StarCartel.Presentation
         private const float PortraitCaptionGap = 2f;
         private const float PortraitCaptionHeight = 32f;
         private const float PortraitDeckCaptionExtra = 34f;
-        private const float PortraitDiscardCaptionExtra = 64f;
+        private const float PortraitPlayedPileCaptionExtra = 64f;
         private const float EmblemShare = 0.62f;
         private const float OwnerTagWidthShare = 0.78f;
         private const float CaptionOverhang = 24f;
@@ -34,16 +34,16 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The deck: a replaceable card-back image with a glowing frame and edge layers below
-        /// it for thickness, and "DECK" and "N cards" under it, the count amber while the draw pile is low. The discard pile:
+        /// it for thickness, and "DECK" and "N cards" under it, the count amber while the draw pile is low. The Played Pile:
         /// its top card face up over two edge layers with a tag in the seat colour of the player who put it there, or a
-        /// dashed outline while empty, with "DISCARD" and "N cards" under it. Clicking the discard pile opens the whole pile.
+        /// dashed outline while empty, with "PLAYED" and "N cards" under it. Clicking the Played Pile opens the whole pile.
         /// </summary>
         private void ShowPiles(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(drawPileArea);
-            Ui.Clear(discardPileArea);
+            ClearArea(drawPileArea);
+            ClearArea(playedPileArea);
             ShowDrawPile(screen, view);
-            ShowDiscardStack(screen, view);
+            ShowPlayedPileStack(screen, view);
         }
 
         private void ShowDrawPile(ScreenModel screen, PlayerView view)
@@ -61,13 +61,13 @@ namespace StarCartel.Presentation
             if (screen.IsDrawPileLow) count.color = Tokens.Colors.Warning;
         }
 
-        private void ShowDiscardStack(ScreenModel screen, PlayerView view)
+        private void ShowPlayedPileStack(ScreenModel screen, PlayerView view)
         {
-            var cards = view.DiscardPile;
-            var open = (UnityEngine.Events.UnityAction)(() => DiscardPileInspected?.Invoke());
+            var cards = view.PlayedPile;
+            var open = (UnityEngine.Events.UnityAction)(() => PlayedPileInspected?.Invoke());
             if (cards.Count == 0)
             {
-                var outline = Art("Empty discard", discardPileArea, Surfaces.DashedCardOutline, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.8f));
+                var outline = Art("Empty played pile", playedPileArea, Surfaces.DashedCardOutline, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.8f));
                 Ui.Stretch(outline.rectTransform);
                 var faint = Art("Emblem", outline.transform, cardBackEmblemSprite, CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.25f));
                 faint.preserveAspect = true;
@@ -76,35 +76,39 @@ namespace StarCartel.Presentation
             }
             else
             {
-                for (var i = DiscardEdgeLayers; i >= 1; i--) PileEdge("Discard edge", discardPileArea, i);
+                for (var i = PlayedPileEdgeLayers; i >= 1; i--) PileEdge("Played pile edge", playedPileArea, i);
                 var top = cards[cards.Count - 1];
-                var card = Instantiate(cardPrefab, discardPileArea, false);
+                var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
+                var visual = library != null ? library.Find(top.Definition.Id) : null;
+                var card = _pool.Acquire(top.InstanceId, top.Definition, visual, default, playedPileArea);
                 card.name = top.ToString();
                 var rect = (RectTransform)card.transform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition = Vector2.zero;
                 rect.sizeDelta = new Vector2(CardWidth, CardHeight);
-                var area = discardPileArea.rect;
+                var area = playedPileArea.rect;
                 var scale = Mathf.Min(area.width / CardWidth, area.height / CardHeight);
                 rect.localScale = new Vector3(scale, scale, 1f);
-                card.Show(top.Definition, library != null ? library.Find(top.Definition.Id) : null);
-                if (screen.DiscardPileTopOwner is PlayerId owner) ShowOwnerTag(screen, owner);
-                var hit = Ui.Panel("Open", discardPileArea, Color.clear);
+                _pool.Show(card, top.Definition, visual, default);
+                card.PlateOnTop = false;
+                cardScope.Dispose();
+                if (screen.PlayedPileTopOwner is PlayerId owner) ShowOwnerTag(screen, owner);
+                var hit = Ui.Panel("Open", playedPileArea, Color.clear);
                 Ui.Stretch(hit.rectTransform);
                 Clickable(hit, () => open());
             }
-            PileCaptions(discardPileArea, "DISCARD", cards.Count).name = "Discard count";
+            PileCaptions(playedPileArea, "PLAYED", cards.Count).name = "Played pile count";
         }
 
-        /// <summary>The tag over the top discard naming the player who put it there, in their seat colour.</summary>
+        /// <summary>The tag over the top Played Pile card naming the player who put it there, in their seat colour.</summary>
         private void ShowOwnerTag(ScreenModel screen, PlayerId owner)
         {
             var colour = CommPodColour(owner);
-            var tag = PileLayer("Owner tag", discardPileArea, colour);
+            var tag = PileLayer("Owner tag", playedPileArea, colour);
             tag.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             tag.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             tag.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            tag.rectTransform.sizeDelta = new Vector2(discardPileArea.rect.width * OwnerTagWidthShare, PileTagHeight);
+            tag.rectTransform.sizeDelta = new Vector2(playedPileArea.rect.width * OwnerTagWidthShare, PileTagHeight);
             tag.rectTransform.anchoredPosition = Vector2.zero;
             var label = Ui.Text("Owner", tag.transform, boldFont, Tokens.Type.Caption, CardPalette.InkFor(colour),
                 TextAlignmentOptions.Center, screen.NameOf(owner).ToUpperInvariant());
@@ -179,7 +183,7 @@ namespace StarCartel.Presentation
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(0f, 1f);
             rect.offsetMin = new Vector2(0f, -PortraitCaptionGap - PortraitCaptionHeight - PileEdgeStep * 4f);
-            rect.offsetMax = new Vector2(title == "DECK" ? PortraitDeckCaptionExtra : PortraitDiscardCaptionExtra,
+            rect.offsetMax = new Vector2(title == "DECK" ? PortraitDeckCaptionExtra : PortraitPlayedPileCaptionExtra,
                 -PortraitCaptionGap - PileEdgeStep * 4f);
             return caption;
         }

@@ -71,11 +71,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DoubleTax_IsUsable_WhileATaxLevyWithItIsPlayableThisTurn()
+        public void DoubleTax_IsNotUsable_BeforeATaxLevyIsChosen()
         {
             var session = TaxReadySession(Regional, DoubleTax);
 
-            CollectionAssert.AreEqual(new[] { IdOf(session, DoubleTax) }, session.Screen.UsableSpecialCards);
+            Assert.IsEmpty(session.Screen.UsableSpecialCards);
         }
 
         [Test]
@@ -111,12 +111,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DoubleTax_BeforeTheLevy_IsUsableOnlyForAsManyAsThePlaysLeftAllow()
+        public void DoubleTax_BeforeTheLevy_IsNotUsable_WithTwoPlaysLeft()
         {
             var session = TaxReadySession(Regional, DoubleTax, DoubleTax, Money1);
             PlayMoney(session);
 
-            CollectionAssert.AreEqual(new[] { IdOf(session, DoubleTax) }, session.Screen.UsableSpecialCards);
+            Assert.IsEmpty(session.Screen.UsableSpecialCards);
         }
 
         [Test]

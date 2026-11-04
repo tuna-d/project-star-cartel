@@ -70,7 +70,7 @@ namespace StarCartel.Tests
 
             var view = game.ViewFor(P0);
             CollectionAssert.DoesNotContain(view.Hand, invasion);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreEqual(1, view.PlaysThisTurn);
             Assert.AreEqual(2, view.Tax(P0, StarSystemId.Lyra));
             Assert.AreEqual(0, view.Tax(P1, StarSystemId.Lyra));

@@ -17,6 +17,13 @@ namespace StarCartel.Presentation
 
         private readonly Dictionary<PaymentLedger, int> _lastRow = new Dictionary<PaymentLedger, int>();
 
+        /// <summary>
+        /// The cues of Planets paid to the viewer that wait for the Planet to land on the Floor, which happens once the ledger
+        /// closes, by the last Planet of each payment. They outlive the playback of one screen: a ledger can stay open over
+        /// several.
+        /// </summary>
+        private readonly Dictionary<int, IReadOnlyList<FeedbackCue>> _arrivalCues = new Dictionary<int, IReadOnlyList<FeedbackCue>>();
+
         private bool _vaultWasOpen;
         private bool _vaultHeldOpen;
 
@@ -36,6 +43,17 @@ namespace StarCartel.Presentation
                     _rowOf[payment] = (ledger, row);
                     _lastRow[ledger] = row;
                 }
+        }
+
+        /// <summary>Keeps <paramref name="cues"/>, which wait for the Planet <paramref name="lastPlanet"/> to land, until it does.</summary>
+        public void DeferArrival(int lastPlanet, IReadOnlyList<FeedbackCue> cues) => _arrivalCues[lastPlanet] = cues;
+
+        /// <summary>The cues waiting for the Planet <paramref name="planet"/> to land, which are then no longer waiting; null when none is.</summary>
+        public IReadOnlyList<FeedbackCue> TakeArrival(int planet)
+        {
+            if (!_arrivalCues.TryGetValue(planet, out var cues)) return null;
+            _arrivalCues.Remove(planet);
+            return cues;
         }
 
         /// <summary>The ledger and row <paramref name="payment"/> fills, if the screen states a ledger for it.</summary>
@@ -102,6 +120,7 @@ namespace StarCartel.Presentation
         public void End(ScreenRenderer renderer)
         {
             LedgerPendingRelease = null;
+            _arrivalCues.Clear();
             RestoreVault(renderer);
         }
     }

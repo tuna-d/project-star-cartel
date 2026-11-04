@@ -131,7 +131,7 @@ namespace StarCartel.Tests
             Assert.IsNull(game.PendingDecision);
             Assert.AreEqual(5, game.ViewFor(P1).VaultValue(P1));
             Assert.AreEqual(0, game.ViewFor(P0).VaultValue(P0));
-            Assert.AreEqual(2, game.ViewFor(P0).DiscardPileSize);
+            Assert.AreEqual(2, game.ViewFor(P0).PlayedPileSize);
         }
 
         [Test]
@@ -341,7 +341,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { doubleTax }, cancelled.Action.DoubleTaxes);
             Assert.IsNull(game.PendingDecision);
             Assert.AreEqual(10, game.ViewFor(P1).VaultValue(P1));
-            Assert.AreEqual(3, game.ViewFor(P0).DiscardPileSize);
+            Assert.AreEqual(3, game.ViewFor(P0).PlayedPileSize);
         }
 
         // --- actions that move Planets ---

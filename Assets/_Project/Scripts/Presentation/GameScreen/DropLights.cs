@@ -11,6 +11,8 @@ namespace StarCartel.Presentation
     /// The Drop Zones lit while a card is held: a highlight over each zone's area with a label that shows while the card
     /// is over it, and finding which offered zone a screen point is over. Draws only; what a drop means is the session's.
     /// A new kind of Drop Zone becomes visible and hittable by giving it an area in the function passed to the constructor.
+    /// A zone that has a landing ghost (<see cref="LandingGhost"/>) is lit by that alone: its highlight stays clear, with no
+    /// outline, and only carries the label.
     /// </summary>
     internal sealed class DropLights
     {
@@ -30,6 +32,7 @@ namespace StarCartel.Presentation
         private readonly Sprite _rounded;
         private readonly TMP_FontAsset _font;
         private readonly Action<GameObject, float, Color> _outline;
+        private readonly Func<DropZone, Transform, RectTransform> _ghostOf;
         private readonly Dictionary<DropZone, Light> _lights = new Dictionary<DropZone, Light>();
         private Canvas _rootCanvas;
 
@@ -41,17 +44,24 @@ namespace StarCartel.Presentation
             public Image Highlight { get; }
             public GameObject Label { get; }
 
-            public Light(Image highlight, GameObject label)
+            /// <summary>Whether a landing ghost lights the zone, so its highlight never takes a colour.</summary>
+            public bool HasGhost { get; }
+
+            public Light(Image highlight, GameObject label, bool hasGhost)
             {
                 Highlight = highlight;
                 Label = label;
+                HasGhost = hasGhost;
             }
         }
 
         /// <param name="areaOf">Where a zone is drawn, or null when it has no area yet (then it is neither lit nor hit).</param>
         /// <param name="outline">Gives a graphic an outline of the given width and colour.</param>
-        public DropLights(Func<DropZone, RectTransform> areaOf, Sprite rounded, TMP_FontAsset font, Action<GameObject, float, Color> outline)
+        /// <param name="ghostOf">Draws the landing ghost of a zone under the given parent and returns it, or null when the zone has none.</param>
+        public DropLights(Func<DropZone, RectTransform> areaOf, Sprite rounded, TMP_FontAsset font, Action<GameObject, float, Color> outline,
+            Func<DropZone, Transform, RectTransform> ghostOf = null)
         {
+            _ghostOf = ghostOf;
             _areaOf = areaOf;
             _rounded = rounded;
             _font = font;
@@ -95,9 +105,19 @@ namespace StarCartel.Presentation
                 var area = _areaOf(offer.Zone);
                 if (area == null || _lights.ContainsKey(offer.Zone)) continue;
                 var highlight = Ui.Panel("DropHighlight", area, Rest, _rounded);
-                // Inset by the outline's width so the glow ends exactly at the area's edge and never spills over its neighbours.
-                Ui.Stretch(highlight.rectTransform, HighlightOutline, HighlightOutline, HighlightOutline, HighlightOutline);
-                _outline(highlight.gameObject, HighlightOutline, Tokens.Colors.Accent);
+                var ghost = _ghostOf?.Invoke(offer.Zone, highlight.transform);
+                if (ghost != null)
+                {
+                    // The ghost is the light: nothing washes or outlines the area, which still carries the label and the hit.
+                    highlight.color = Color.clear;
+                    Ui.Stretch(highlight.rectTransform);
+                }
+                else
+                {
+                    // Inset by the outline's width so the glow ends exactly at the area's edge and never spills over its neighbours.
+                    Ui.Stretch(highlight.rectTransform, HighlightOutline, HighlightOutline, HighlightOutline, HighlightOutline);
+                    _outline(highlight.gameObject, HighlightOutline, Tokens.Colors.Accent);
+                }
 
                 var chip = Ui.Panel("DropLabel", highlight.transform, Tokens.Colors.Accent, _rounded);
                 chip.pixelsPerUnitMultiplier = Tokens.Radius.Control;
@@ -110,7 +130,7 @@ namespace StarCartel.Presentation
                     TextAlignmentOptions.Center, offer.Label);
                 Ui.Stretch(text.rectTransform, LabelInset, 0f, LabelInset, 0f);
                 chip.gameObject.SetActive(false);
-                _lights[offer.Zone] = new Light(highlight, chip.gameObject);
+                _lights[offer.Zone] = new Light(highlight, chip.gameObject, ghost != null);
             }
         }
 
@@ -122,7 +142,7 @@ namespace StarCartel.Presentation
                 if (light.Value.Label == null) continue;
                 var over = offer != null && light.Key.Equals(offer.Zone);
                 light.Value.Label.SetActive(over);
-                light.Value.Highlight.color = over ? Over : Rest;
+                if (!light.Value.HasGhost) light.Value.Highlight.color = over ? Over : Rest;
                 if (over) PlaceLabel(light.Value, held);
             }
         }

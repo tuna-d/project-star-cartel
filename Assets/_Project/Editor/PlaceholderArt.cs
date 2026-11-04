@@ -17,7 +17,7 @@ namespace StarCartel.EditorTools
         public const string Folder = "Assets/_Project/Art/Placeholders";
 
         /// <summary>The final-art sizes of the big images (docs/art-list.md); the placeholders are generated at them.</summary>
-        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 2048, RimHeight = 512, StarTile = 512;
+        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 4096, RimHeight = 1024, StarTile = 512;
 
         public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
 

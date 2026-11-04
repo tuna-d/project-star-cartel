@@ -45,6 +45,10 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<Difficulty> Difficulties { get; }
 
+        /// <summary>The Difficulty of each AI Player's seat, in seat order; empty in a game of Human Players only.</summary>
+        public IReadOnlyList<Difficulty> AIDifficulties =>
+            Enumerable.Range(0, PlayerCount).Where(seat => Seats[seat] == SeatKind.AIPlayer).Select(seat => Difficulties[seat]).ToArray();
+
         /// <summary>One name per seat, with blank names replaced by the defaults (see <see cref="DefaultNames"/>).</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 

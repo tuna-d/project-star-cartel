@@ -23,7 +23,7 @@ namespace StarCartel.AI
         public PlayerId Me { get; }
 
         /// <summary>
-        /// How much cards in hand are worth, from 0 to 1: nothing once the draw pile and the discard pile are empty, as no
+        /// How much cards in hand are worth, from 0 to 1: nothing once the draw pile and the Played Pile are empty, as no
         /// card can be drawn any more and the game ends by Deck Exhaustion only when every hand is empty.
         /// </summary>
         public double HandFactor { get; }
@@ -52,7 +52,7 @@ namespace StarCartel.AI
                 seat.UnassignedRoguePlanets.AddRange(view.UnassignedRoguePlanets[player]);
                 seats[i] = seat;
             }
-            var handFactor = view.DrawPileSize + view.DiscardPileSize == 0 ? 0 : 1;
+            var handFactor = view.DrawPileSize + view.PlayedPileSize == 0 ? 0 : 1;
             return new Position(view.Viewer, handFactor, seats, true);
         }
 

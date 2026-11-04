@@ -30,7 +30,7 @@ namespace StarCartel.Presentation
         /// <summary>The delay between cards leaving one after another, as in a deal.</summary>
         private const float Stagger = 0.08f;
 
-        /// <summary>The scale of a card that has flown into a Comm Pod, the discard pile or a Planet's new place.</summary>
+        /// <summary>The scale of a card that has flown into a Comm Pod, the Played Pile or a Planet's new place.</summary>
         private const float SmallScale = 0.3f;
 
         /// <summary>How much larger than its place a moved Planet starts, before shrinking into it.</summary>
@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
         private const float AIPlayHoldShare = 0.5f;
 
         /// <summary>
-        /// The scale a card an AI Player played stays at where no drawn card waits for it, as on the discard pile:
+        /// The scale a card an AI Player played stays at where no drawn card waits for it, as on the Played Pile:
         /// large enough to read before it shrinks away.
         /// </summary>
         private const float HeldScale = 0.6f;
@@ -129,7 +129,7 @@ namespace StarCartel.Presentation
             _next = 0;
             _finished = finished;
             _effects ??= new GameEffects(screenRenderer);
-            _effects.Begin(_cues.SelectMany(c => c));
+            _effects.Begin(_cues.Select((cues, i) => (cues, i)).SelectMany(e => e.cues.Where(c => !IsReceivedVaultCue(_events[e.i], c))));
             PrepareInvasions();
             PrepareSwaps();
             PrepareSatellites();
@@ -162,7 +162,9 @@ namespace StarCartel.Presentation
             {
                 var gameEvent = _events[_next];
                 var cues = _cues[_next++];
-                Perform(PlaysArrivals(gameEvent) ? cues.Where(c => !IsArrivalCue(c)).ToArray() : cues);
+                var received = ReceivedByViewer(gameEvent);
+                Perform(PlaysArrivals(gameEvent) || received ? cues.Where(c => !IsArrivalCue(c) && !IsReceivedVaultCue(gameEvent, c)).ToArray() : cues);
+                if (received) DeferArrivalCues((PaymentMade)gameEvent, cues);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
                 _animation = Sequence.Create().ChainDelay(MinimumEventTime);
@@ -175,6 +177,30 @@ namespace StarCartel.Presentation
             }
             _playing = null;
             Finish(false);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="gameEvent"/> is a payment to the viewer whose cards stay off their screen until the ledger
+        /// closes (<see cref="ScreenModel.ReceivedCards"/>).
+        /// </summary>
+        private bool ReceivedByViewer(GameEvent gameEvent) =>
+            gameEvent is PaymentMade payment && payment.Creditor == _viewer
+            && payment.Cards.Any(c => _screen.ReceivedCards.Contains(c.InstanceId));
+
+        /// <summary>
+        /// Whether <paramref name="cue"/> counts the viewer's Vault total up, or pops the amount over the Vault, for what
+        /// <paramref name="gameEvent"/> pays them. The Vault does not show those cards until they land, so both play as each
+        /// lands (<see cref="CardArrived"/>).
+        /// </summary>
+        private bool IsReceivedVaultCue(GameEvent gameEvent, FeedbackCue cue) =>
+            (cue.Motion == MotionCueKind.Count || cue.Motion == MotionCueKind.PopUp) && cue.Player == _viewer && cue.Amount > 0 && ReceivedByViewer(gameEvent);
+
+        /// <summary>The cues that mark the Planet Groups a payment's Planets join wait for its last Planet to land (<see cref="ReleasePayment"/>).</summary>
+        private void DeferArrivalCues(PaymentMade payment, IReadOnlyList<FeedbackCue> cues)
+        {
+            var arrival = cues.Where(IsArrivalCue).ToArray();
+            var planet = payment.Cards.LastOrDefault(c => c.Definition.IsPlanet);
+            if (arrival.Length > 0 && planet != null) _payment.DeferArrival(planet.InstanceId, arrival);
         }
 
         /// <summary>
@@ -228,11 +254,11 @@ namespace StarCartel.Presentation
                     return Played(toVault.Player, toVault.Card, screenRenderer.VaultOf(toVault.Player));
                 case ActionPlayed action:
                     return IsShownLarge(action.Card.Definition.ActionType) ? RevealAction(action)
-                        : Played(action.Player, action.Card, screenRenderer.DiscardPile);
+                        : Played(action.Player, action.Card, screenRenderer.PlayedPile);
                 case TaxLevied levy:
-                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.DiscardPile));
+                    return Staggered(levy.DoubleTaxes.Prepend(levy.Levy), card => Played(levy.Player, card, screenRenderer.PlayedPile));
                 case ShieldsRaised shields:
-                    return Played(shields.Player, shields.Card, screenRenderer.DiscardPile);
+                    return Played(shields.Player, shields.Card, screenRenderer.PlayedPile);
                 case PaymentMade payment when _payment.TryRowOf(payment, out var ledger, out var row):
                     return PayIntoLedger(payment, ledger, row);
                 case PaymentMade payment:
@@ -259,7 +285,7 @@ namespace StarCartel.Presentation
                         card => Fly(card, screenRenderer.TableOf(addOns.Player), screenRenderer.VaultOf(addOns.Player)));
                 case CardsDiscarded discarded:
                     return Staggered(discarded.Cards,
-                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.DiscardPile));
+                        card => Fly(card, screenRenderer.HandOf(discarded.Player), screenRenderer.PlayedPile));
                 case TurnStarted _:
                     return Sequence.Create(Tween.Scale(screenRenderer.TurnText,
                         new Vector3(TurnPulseScale, TurnPulseScale, 1f), Vector3.one, MoveDuration, Ease.OutCubic));
@@ -340,6 +366,15 @@ namespace StarCartel.Presentation
                 for (var i = 0; i < view.LandedCards(row).Count; i++)
                     cards.Add((shown.Rows[row].Given[i], row, i));
 
+            // What the viewer receives was kept off their screen while the ledger was open: it is drawn now, hidden in its place.
+            var arriving = creditor == _viewer && _screen.ReceivedCards.Count > 0;
+            if (arriving)
+            {
+                screenRenderer.ShowReceived(_screen);
+                HideAgain();
+                foreach (var id in _screen.ReceivedCards) Hide(id);
+            }
+
             if (creditor == _viewer && cards.Any(c => !c.Card.Definition.IsPlanet))
             {
                 _payment.HoldVaultOpen(screenRenderer);
@@ -355,11 +390,15 @@ namespace StarCartel.Presentation
             {
                 var (card, row, index) = cards[n];
                 var landing = Target(card, PaidTo(creditor, card));
-                flights.Insert(n * Stagger, FlyCard(card, view.Slot(row, index), landing, () =>
+                Action landed = () =>
                 {
                     Reveal(card.InstanceId);
+                    if (arriving) CardArrived(card);
                     if (trails) _sparks.Burst(landing.Position);
-                }, view.CardScaleOn(row, flightLayer), trails));
+                };
+                // Reduce Motion: the received cards fade in at their places instead of flying there.
+                flights.Insert(n * Stagger, arriving && _feedback.ReduceMotion ? FadeIn(card, landing, landed)
+                    : FlyCard(card, view.Slot(row, index), landing, landed, view.CardScaleOn(row, flightLayer), trails));
             }
             // The viewer's own payment ends as it began: their ledger glides back up rather than fading.
             var close = view.Close(animate: !_feedback.ReduceMotion, glideUp: shown.RowOf(_viewer) != null);
@@ -374,6 +413,33 @@ namespace StarCartel.Presentation
             {
                 yield return new WaitForSecondsRealtime(VaultStay / _speed);
                 _payment.RestoreVault(screenRenderer);
+            }
+        }
+
+        /// <summary>
+        /// A card the viewer received has landed: the parts of its column appear, the Vault total counts up and its amount pops up for money, and the
+        /// cues waiting for it play.
+        /// </summary>
+        private void CardArrived(Card card)
+        {
+            screenRenderer.ShowColumnParts(card.InstanceId, !_feedback.ReduceMotion);
+            if (!card.Definition.IsPlanet && card.Definition.CashValue > 0)
+                _effects.Play(new[]
+                {
+                    FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, _viewer, amount: card.Definition.CashValue),
+                    FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, _viewer, amount: card.Definition.CashValue),
+                });
+            var cues = _payment.TakeArrival(card.InstanceId);
+            if (cues != null) _effects.Play(cues);
+        }
+
+        /// <summary>The screen was drawn again in the middle of playback: the cards hidden before are hidden once more.</summary>
+        private void HideAgain()
+        {
+            foreach (var id in _hidden.Where(h => h.Value == null).Select(h => h.Key).ToList())
+            {
+                _hidden.Remove(id);
+                Hide(id);
             }
         }
 
@@ -444,9 +510,9 @@ namespace StarCartel.Presentation
         {
             var ghost = screenRenderer.CreateGhost(card, flightLayer);
             var landing = Target(card, to);
-            var discardHold = hold > 0f && to == screenRenderer.DiscardPile;
-            float? settledScale = discardHold && !landing.Fades ? landing.Scale : (float?)null;
-            if (hold > 0f && (landing.Fades || discardHold))
+            var playedPileHold = hold > 0f && to == screenRenderer.PlayedPile;
+            float? settledScale = playedPileHold && !landing.Fades ? landing.Scale : (float?)null;
+            if (hold > 0f && (landing.Fades || playedPileHold))
                 landing = new Landing(landing.Position, HeldScale, landing.Fades);
             return Flight(ghost, from, landing, () => Reveal(card.InstanceId), hold, settledScale);
         }
@@ -521,6 +587,25 @@ namespace StarCartel.Presentation
                 landed?.Invoke();
                 Destroy(ghost.gameObject);
             });
+            ghost.gameObject.SetActive(false);
+            return sequence;
+        }
+
+        /// <summary>A card already in its place, where <paramref name="landing"/> is, fading into view there; <paramref name="landed"/> runs once it has.</summary>
+        private Sequence FadeIn(Card card, Landing landing, Action landed)
+        {
+            var ghost = screenRenderer.CreateGhost(card, flightLayer);
+            ghost.position = landing.Position;
+            ghost.localScale = new Vector3(landing.Scale, landing.Scale, 1f);
+            var group = ghost.GetComponent<CanvasGroup>();
+            var sequence = Sequence.Create()
+                .ChainCallback(() => ghost.gameObject.SetActive(true))
+                .Chain(Tween.Alpha(group, 0f, 1f, MoveDuration, Ease.OutCubic))
+                .ChainCallback(() =>
+                {
+                    landed();
+                    Destroy(ghost.gameObject);
+                });
             ghost.gameObject.SetActive(false);
             return sequence;
         }

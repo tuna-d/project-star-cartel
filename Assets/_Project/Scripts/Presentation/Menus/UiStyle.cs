@@ -80,6 +80,23 @@ namespace StarCartel.Presentation
             float size = Tokens.Type.Body, TMP_FontAsset font = null) =>
             MakeButton(ButtonKind.Tinted, parent, label, clicked, interactable, size, font, colour);
 
+        /// <summary>A button with no fill, only its label: for a low-key action such as Undo.</summary>
+        public HoloButton QuietButton(Transform parent, string label, UnityAction clicked, bool interactable = true, float size = Tokens.Type.Body) =>
+            MakeButton(ButtonKind.Quiet, parent, label, clicked, interactable, size, null);
+
+        /// <summary>A button drawn as a thin frame and a label in <paramref name="colour"/>, ranking under a filled button.</summary>
+        public HoloButton OutlinedButton(Transform parent, string label, Color colour, UnityAction clicked, bool interactable = true,
+            float size = Tokens.Type.Body)
+        {
+            var button = MakeButton(ButtonKind.Outlined, parent, label, clicked, interactable, size, null, colour);
+            var frame = Ui.Panel("Frame", button.transform, colour, Surfaces.StampFrame);
+            frame.raycastTarget = false;
+            Ui.Stretch(frame.rectTransform);
+            frame.transform.SetAsFirstSibling();
+            button.SetFrame(frame);
+            return button;
+        }
+
         /// <summary>A small button with a glyph (<c>X</c>, <c>&lt;</c>, <c>&gt;</c>) in the accent colour.</summary>
         public HoloButton IconButton(Transform parent, string glyph, UnityAction clicked, bool interactable = true,
             float size = Tokens.Type.Lead) =>

@@ -151,8 +151,8 @@ namespace StarCartel.Presentation
             for (var c = 0; c < cards.Count; c++)
             {
                 var card = cards[c];
-                var view = AddCard(column, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale, ClickFor(screen, card), placementOf(card));
-                view.PlateOnTop = true;
+                var view = AddCard(column, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale, ClickFor(screen, card), placementOf(card),
+                    plateOnTop: true);
                 MarkPaymentCard(screen, view, card);
                 shown.Add((view, card));
             }

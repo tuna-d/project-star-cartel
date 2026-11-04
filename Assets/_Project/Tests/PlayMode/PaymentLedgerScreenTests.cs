@@ -63,7 +63,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
-            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.DiscardPile);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
             if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(StarSystemId.Draco);
             session.Confirm();
             session.PlaybackFinished();
@@ -76,7 +76,7 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             var ledger = renderer.Ledger;
             var root = ledger.Root;
-            Assert.LessOrEqual(root.rect.height, portrait ? 380f : 260f, "The Ledger leaves the Table visible below it.");
+            Assert.LessOrEqual(root.rect.height, portrait ? 380f : 320f, "The Ledger leaves the Table visible below it.");
             Assert.Less(ledger.ViewerRow.anchoredPosition.y * -1f,
                 ((RectTransform)root.Find("Row 0")).anchoredPosition.y * -1f, "Your pane comes before the other payers.");
             var canvas = (RectTransform)root.GetComponentInParent<Canvas>().rootCanvas.transform;
@@ -95,11 +95,11 @@ namespace StarCartel.Tests
                 var log = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().transform;
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
                     Assert.IsFalse(GameAreas.LocalRect(canvas, (RectTransform)button.transform).Overlaps(GameAreas.LocalRect(canvas, log)),
-                        "The Move Log must not cover payment controls.");
+                        $"The Move Log {GameAreas.LocalRect(canvas, log)} must not cover payment control {button.name} {GameAreas.LocalRect(canvas, (RectTransform)button.transform)}.");
                 var paid = GameAreas.LocalRect(root, Text(root, "Paid").rectTransform);
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
-                    Assert.IsTrue(GameAreas.LocalRect(root, (RectTransform)button.transform).Overlaps(
-                        new Rect(0f, paid.yMin, root.rect.width, paid.height)), "Controls share the Paid line.");
+                    Assert.LessOrEqual(GameAreas.LocalRect(root, (RectTransform)button.transform).yMax, paid.yMin + 0.5f,
+                        "Controls lie on their own line below the Paid line.");
             }
         }
 
@@ -112,7 +112,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
 
-            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return ClickButton("DRACO");
             yield return ClickButtonIfShown("CONFIRM");
 
@@ -142,7 +142,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(Creditor, renderer.Viewer);
 
             // Player 1 charges every opponent Draco's Tax.
-            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("tax.regional.draco-andromeda"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return ClickButton("DRACO");
             yield return ClickButtonIfShown("CONFIRM");
             yield return WaitForPlayback(playback);
@@ -199,7 +199,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
             // A drag let go outside the row slides back unchosen.
-            yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Nothing landed in the row.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "The card is still in the Table, unchosen.");
@@ -228,6 +228,114 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Clicking the card in the row takes it back.");
             StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
         }
+
+        [UnityTest]
+        public IEnumerator TheLedger_UsesOneAndAHalfPadding_AndTheMediumGlassLook([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return LoadGame();
+            if (portrait) yield return UsePhoneScreen();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(StarSystemId.Draco);
+            session.Confirm();
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.5").InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Ledger != null && !renderer.PaymentMotionPlaying, "the Ledger to be drawn in place");
+            Canvas.ForceUpdateCanvases();
+            var root = renderer.Ledger.Root;
+            var viewer = renderer.Ledger.ViewerRow;
+            var other = (RectTransform)root.Find("Row 0");
+            Assert.AreEqual(18f, viewer.anchoredPosition.x, 0.01f, "Row inset is 18 px.");
+            Assert.AreEqual(18f, other.anchoredPosition.x, 0.01f, "Row inset is 18 px.");
+            var gap = -other.anchoredPosition.y - (-viewer.anchoredPosition.y + viewer.rect.height);
+            Assert.AreEqual(12f, gap, 0.01f, "Row gap is 12 px.");
+
+            var glass = root.Find("Glass").GetComponent<UnityEngine.UI.Image>();
+            Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The panel is the drawn glass sprite.");
+            Assert.IsNotNull(root.Find("Glass top edge"), "A bright top edge.");
+            Assert.IsNotNull(root.Find("Glass sheen"), "One faint diagonal sheen.");
+            Assert.IsNull(root.GetComponent<UnityEngine.UI.Shadow>(), "A Shadow component would show through the glass.");
+            Assert.IsNotNull(root.Find("Glass shadow"), "An outside-only shadow lies behind the glass.");
+            Assert.IsNotNull(other.Find("Hairline"), "Rows carry a hairline.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheViewerRow_HasTwoTiers_AndTheControlsFollowWhatIsPicked()
+        {
+            yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => renderer.Ledger != null && renderer.Ledger.ViewerRow != null && !renderer.PaymentMotionPlaying,
+                "the viewer's Ledger row to be drawn in place");
+            var row = renderer.Ledger.ViewerRow;
+            var canvas = (RectTransform)row.GetComponentInParent<Canvas>().rootCanvas.transform;
+            Rect Bounds(Component c) => GameAreas.LocalRect(canvas, (RectTransform)c.transform);
+            HoloButton Find(string label) => renderer.Ledger.ViewerRow.GetComponentsInChildren<HoloButton>().FirstOrDefault(b => b.LabelText() == label);
+
+            // Nothing picked: no empty slots, UNDO greyed, PAY dimmed, the bar empty and gold.
+            Assert.IsFalse(row.GetComponentsInChildren<UnityEngine.UI.Image>().Any(i => i.name == "Empty slot"), "No dashed empty slots.");
+            Assert.AreEqual(ButtonKind.Quiet, Find("UNDO").Kind, "UNDO is a quiet text button.");
+            Assert.IsFalse(Find("UNDO").interactable, "UNDO is not interactable with nothing picked.");
+            Assert.IsFalse(Find("PAY").interactable, "PAY is dimmed until the picks cover the debt.");
+            Assert.IsNull(Find("PAY").transform.Find("Amount"), "No amount on a dimmed PAY.");
+            var bar = (RectTransform)row.Find("Payment progress").Find("Paid amount");
+            Assert.AreEqual(0f, bar.rect.width, 0.01f);
+            Assert.AreEqual(CardPalette.Crystal, Text(row, "Paid").color, "\"Paid\" is gold while the debt is open.");
+
+            // Two tiers: name and "Paid" on top, the buttons below, right-aligned 16 px apart.
+            Assert.LessOrEqual(Bounds(Find("UNDO")).yMax, Bounds(Text(row, "Paid")).yMin + 0.5f, "The buttons lie below the Paid line.");
+            Assert.AreEqual(Bounds(row).xMax - 16f, Bounds(Find("PAY")).xMax, 0.6f, "PAY sits 16 px from the right edge.");
+            Assert.GreaterOrEqual(Bounds(Find("PAY")).width, Bounds(Find("UNDO")).width, "PAY is the largest.");
+            var left = Find("RAISE SHIELDS") != null ? Find("RAISE SHIELDS") : Find("PAY");
+            Assert.AreEqual(Bounds(Find("UNDO")).xMax + 16f, Bounds(left).xMin, 0.6f, "16 px gap.");
+
+            // Partly paid: a small card with a ×, the bar partly filled and still gold, UNDO lit, PAY still dimmed.
+            yield return Click(ClickablePoint(Asset("money.3")));
+            yield return WaitForPickedCards(renderer, 1);
+            row = renderer.Ledger.ViewerRow;
+            Assert.AreEqual(1, row.GetComponentsInChildren<CardView>().Length);
+            var take = row.GetComponentsInChildren<UnityEngine.UI.Button>().Where(b => b.name.StartsWith("Take back")).ToArray();
+            Assert.AreEqual(1, take.Length, "The picked card has a ×.");
+            Assert.IsTrue(Find("UNDO").interactable);
+            Assert.IsFalse(Find("PAY").interactable);
+            Assert.Greater(((RectTransform)row.Find("Payment progress").Find("Paid amount")).rect.width, 0f);
+            Assert.AreEqual(CardPalette.Crystal, Text(row, "Paid").color);
+
+            // The × takes that card back.
+            yield return Click(Centre((RectTransform)take[0].transform));
+            yield return WaitForPickedCards(renderer, 0);
+            Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The × took the card back.");
+            Assert.IsNull(Asset("money.3").Find("Chosen check"));
+
+            // Covered: "Paid" turns green and PAY lights up with the amount.
+            yield return Click(ClickablePoint(Asset("money.3")));
+            yield return WaitForPickedCards(renderer, 1);
+            yield return Click(ClickablePoint(Asset("planet.draco")));
+            yield return WaitForPickedCards(renderer, 2);
+            row = renderer.Ledger.ViewerRow;
+            Assert.IsTrue(Find("PAY").interactable, "PAY lights up once the picks cover the debt.");
+            var amount = Find("PAY").transform.Find("Amount");
+            Assert.IsNotNull(amount, "PAY shows the amount.");
+            Assert.AreEqual(Crystals.Format(7), amount.GetComponent<TMP_Text>().text);
+            Assert.AreEqual(CardPalette.Hex("#5FD36A"), Text(row, "Paid").color, "\"Paid\" turns green.");
+
+            // UNDO takes the picks back.
+            yield return Click(Centre((RectTransform)Find("UNDO").transform));
+            yield return WaitForPickedCards(renderer, 0);
+            Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "UNDO took the picks back.");
+        }
+
+        /// <summary>Waits until the viewer's Ledger row holds <paramref name="count"/> picked cards and the Ledger has settled.</summary>
+        private static IEnumerator WaitForPickedCards(ScreenRenderer renderer, int count) => PlayModeWait.Until(() =>
+            renderer.Ledger != null && renderer.Ledger.ViewerRow != null && !renderer.PaymentMotionPlaying
+            && renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length == count, $"{count} picked card(s) in the viewer's Ledger row");
 
         [Test]
         public void ShelfUnder_LiesUnderTheIcon_SlidesUpNearTheBottom_AndNeverCoversTheIcon()
@@ -287,6 +395,8 @@ namespace StarCartel.Tests
             canvas.renderMode = RenderMode.WorldSpace;
             const int width = 720;
             const int height = 1280;
+            var versionBefore = layout.Version;
+            var drawsBefore = Object.FindFirstObjectByType<ScreenRenderer>().DrawCount;
             layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = layout.GetComponent<UnityEngine.UI.CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -301,8 +411,7 @@ namespace StarCartel.Tests
             camera.orthographicSize = Screen.height / 2f;
             camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
             canvas.worldCamera = camera;
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 
@@ -639,7 +748,7 @@ namespace StarCartel.Tests
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            yield return Drag(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.DiscardPile)));
+            yield return Drag(Asset("action.galactic-gala"), Centre(renderer.DropAreaOf(DropZone.PlayedPile)));
             // Dropping the Galactic Gala charges every opponent at once; a Confirm is only there when the drop asks for one.
             yield return ClickButtonIfShown("CONFIRM");
 
@@ -684,8 +793,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, demands.Count, "Both payers answer the one Galactic Gala, in one ledger.");
             Assert.IsTrue(everTwoRows, "Every payer has a row from the start, the second waiting.");
             Assert.IsTrue(sawSecondAwaitedWhileFirstPaid, "After the first payer the ledger stayed open, full, while the next payer was asked.");
-            Assert.Greater(drawnWhileOpen, 0, "The cards the first payer gave are drawn at the receiver.");
-            Assert.AreEqual(0, shownWhileOpen, "They stay hidden there while the ledger is open, so nothing shows twice.");
+            Assert.AreEqual(0, drawnWhileOpen, "The cards the first payer gave are not drawn at the receiver while the ledger is open.");
+            Assert.AreEqual(0, shownWhileOpen, "So nothing shows twice.");
+            Assert.IsTrue(sampled, "The ledger was seen open between the payers.");
             Assert.IsNull(playback.Ledger, "The ledger closed after the last payer.");
             Assert.Greater(renderer.DrawnVaultTotal(renderer.Viewer), 0, "The money reached the receiver's Vault.");
         }
@@ -704,9 +814,7 @@ namespace StarCartel.Tests
 
         private IEnumerator LoadGame()
         {
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
@@ -716,10 +824,11 @@ namespace StarCartel.Tests
 
         private static IEnumerator WaitForPlayback(EventPlayer playback)
         {
-            yield return null;
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying, "The playback ended.");
-            yield return null;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            // The Ledger can still be gliding into place after the events have finished.
+            // Read its Drop Zone coordinates only once the payment layout has settled.
+            yield return PlayModeWait.Until(() => !playback.IsPlaying && !renderer.PaymentMotionPlaying,
+                "the playback to end and the payment layout to settle");
         }
 
         /// <summary>Drags the 3 Cr and the Draco Planet onto the viewer's ledger row, presses PAY and watches the playback to its end.</summary>

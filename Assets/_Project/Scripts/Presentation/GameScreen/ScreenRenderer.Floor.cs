@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -67,6 +68,69 @@ namespace StarCartel.Presentation
         /// <summary>The open column's popover, or null while none is open.</summary>
         public RectTransform FloorPopover => _floorPopover;
 
+        /// <summary>Whether the Floor and Vault are being drawn as they are once the cards a Payment Ledger holds for the viewer have landed.</summary>
+        private bool _showingArrived;
+
+        /// <summary>For each received card whose column is drawn with its parts held back, the group of those parts.</summary>
+        private readonly Dictionary<int, CanvasGroup> _heldColumnParts = new Dictionary<int, CanvasGroup>();
+
+        /// <summary>Names of the parts of a column that come with its cards: they wait for a received card to land.</summary>
+        private static readonly string[] ColumnPartNames = { "Complete glow", "Label", "Reflection", "Missing" };
+
+        /// <summary>How long the parts of a column take to appear once a received card has landed.</summary>
+        private const float ColumnPartsFade = 0.25f;
+
+        /// <summary>
+        /// The Payment Ledger holding cards for the viewer closes: the Holo Floor and the Vault are drawn again as they are once
+        /// those cards have landed. The received cards are drawn in their places for the caller to hide, and the label, Tax,
+        /// outlines, reflection and Complete glow of every column that gains one are held back until
+        /// <see cref="ShowColumnParts"/>.
+        /// </summary>
+        internal void ShowReceived(ScreenModel screen)
+        {
+            if (screen == null || screen.View == null || screen.ReceivedCards.Count == 0) return;
+            _showingArrived = true;
+            try
+            {
+                if (_vaultBubble != null) ForgetCardsOf((RectTransform)_vaultBubble.transform);
+                ShowFloor(screen);
+                ShowVault(screen, screen.View);
+            }
+            finally
+            {
+                _showingArrived = false;
+            }
+        }
+
+        /// <summary>A received card has landed: the parts of its column appear, fading in unless <paramref name="animate"/> is false.</summary>
+        internal void ShowColumnParts(int cardId, bool animate)
+        {
+            if (!_heldColumnParts.TryGetValue(cardId, out var group)) return;
+            _heldColumnParts.Remove(cardId);
+            if (group == null || group.alpha >= 1f) return;
+            if (animate) Tween.Alpha(group, group.alpha, 1f, ColumnPartsFade, Ease.OutCubic);
+            else group.alpha = 1f;
+        }
+
+        /// <summary>
+        /// Holds back the parts of <paramref name="column"/> that its received cards bring, in one group that is clear until a
+        /// received card lands. Does nothing for a column that gains no received card.
+        /// </summary>
+        private void HoldColumnParts(ScreenModel screen, RectTransform rect, FloorColumn column)
+        {
+            if (!_showingArrived) return;
+            var received = column.Stack.Where(c => screen.ReceivedCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToArray();
+            if (received.Length == 0) return;
+            var parts = Ui.Stretch(Ui.Rect("Column parts", rect, typeof(CanvasGroup)));
+            var group = parts.GetComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            foreach (var part in rect.Cast<Transform>().Where(t => ColumnPartNames.Contains(t.name)).ToArray())
+                part.SetParent(parts, false);
+            parts.SetAsFirstSibling();
+            foreach (var id in received) _heldColumnParts[id] = group;
+        }
+
         private static (int, int) KeyOf(FloorColumn column) => (column.System.HasValue ? (int)column.System.Value : -1, column.ZoneIndex);
 
         /// <summary>Opens the popover of <paramref name="column"/>, or closes it when it is the open one.</summary>
@@ -99,11 +163,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The cards drawn under <paramref name="root"/> are no longer on screen.</summary>
-        private void ForgetCardsOf(RectTransform root)
-        {
-            foreach (var gone in root.GetComponentsInChildren<CardView>(true))
-                foreach (var id in _cards.Where(c => c.Value == gone).Select(c => c.Key).ToList()) _cards.Remove(id);
-        }
+        private void ForgetCardsOf(RectTransform root) => _pool.ParkWithin(root, null, ForgetParked);
 
         private void ShowFloor(ScreenModel screen)
         {
@@ -111,12 +171,11 @@ namespace StarCartel.Presentation
             var dim = tableArea.GetComponent<CanvasGroup>();
             if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
             dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
-            if (_floor != null) ForgetCardsOf(_floor);
-            if (_floorPopover != null) ForgetCardsOf(_floorPopover);
-            Ui.Clear(tableArea);
+            ClearArea(tableArea);
             _floorColumns.Clear();
             _floorPopover = null;
             _paymentVaultColumn = null;
+            _heldColumnParts.Clear();
 
             var floor = Ui.Rect("Holo Floor", tableArea);
             Ui.Stretch(floor);
@@ -133,8 +192,8 @@ namespace StarCartel.Presentation
                 ShowPaymentTable(screen, floor, layout);
                 return;
             }
-            var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height);
-            var rows = screen.FloorRows(layout);
+            var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height, _showingArrived);
+            var rows = _showingArrived ? screen.FloorRowsOnArrival(layout) : screen.FloorRows(layout);
             var index = 0;
             FloorColumn open = null;
             RectTransform openRect = null;
@@ -146,7 +205,9 @@ namespace StarCartel.Presentation
                     var column = row[c];
                     var centreX = tableArea.rect.width / 2f + (c - (row.Count - 1) / 2f) * geometry.Pitch;
                     var rect = ShowColumn(screen, floor, column, geometry, centreX, geometry.RowTop(r));
-                    if (!column.IsUnassigned && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
+                    // What the hint says is true of the Floor once the received cards have landed, not before.
+                    if (!column.IsUnassigned && (_showingArrived || screen.ReceivedCards.Count == 0)
+                        && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
                     _floorColumns.Add(rect);
                     if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
                     {
@@ -194,12 +255,13 @@ namespace StarCartel.Presentation
 
             public static int SlotsOf(FloorColumn column) => Mathf.Max(1, column.Stack.Count + column.Missing);
 
-            public static FloorGeometry For(ScreenModel screen, ScreenLayout layout, float width, float height)
+            public static FloorGeometry For(ScreenModel screen, ScreenLayout layout, float width, float height, bool onArrival = false)
             {
                 var portrait = layout == ScreenLayout.Portrait;
-                var rows = screen.FloorRows(layout);
+                var floor = onArrival ? screen.FloorOnArrival : screen.Floor;
+                var rows = onArrival ? screen.FloorRowsOnArrival(layout) : screen.FloorRows(layout);
                 return Build(portrait, Mathf.Max(1, rows.Count), rows.Count == 0 ? 1 : rows.Max(r => r.Count),
-                    screen.Floor.Count == 0 ? 1 : screen.Floor.Max(SlotsOf), width, height,
+                    floor.Count == 0 ? 1 : floor.Max(SlotsOf), width, height,
                     portrait ? FloorCardScalePortrait : FloorCardScaleLandscape);
             }
 
@@ -247,8 +309,8 @@ namespace StarCartel.Presentation
         /// <summary>What stands above the column of the Planet Group that wins the game.</summary>
         public const string WinHintText = "1 Planet to win";
 
-        /// <summary>The missing Planet's outline: its lowest opacity while pulsing, and how much it swells.</summary>
-        private const float WinOutlineLowAlpha = 0.3f, WinOutlineGrow = 0.12f;
+        /// <summary>The missing Planet's outline: its lowest opacity while pulsing.</summary>
+        private const float WinOutlineLowAlpha = 0.3f;
 
         /// <summary>The "1 Planet to win" label's lowest opacity while pulsing, its size and the gap between it and the column's label.</summary>
         private const float WinLabelLowAlpha = 0.55f, WinLabelWidth = 160f, WinLabelHeight = 18f, WinLabelGap = 2f;
@@ -263,7 +325,7 @@ namespace StarCartel.Presentation
             if (outline != null)
             {
                 outline.name = "Winning outline";
-                outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha, WinOutlineGrow);
+                outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha);
             }
             var text = Ui.Text("Win hint", column, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
             text.fontStyle = FontStyles.UpperCase;
@@ -358,19 +420,102 @@ namespace StarCartel.Presentation
             {
                 var card = cards[c];
                 var view = AddCard(rect, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale,
-                    ClickFor(screen, card) ?? touched, unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                view.PlateOnTop = true;
+                    ClickFor(screen, card) ?? touched, unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card),
+                    plateOnTop: true);
                 MarkTableCard(screen, view, card);
             }
             for (var m = 0; m < column.Missing; m++)
             {
-                var outline = Ui.Panel("Missing", rect, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                // Only the exposed tail is drawn. Keep the full dashed card inside a clip so its
+                // corners and dash spacing stay unchanged, without a border crossing the last card.
+                var outline = Ui.Panel("Missing", rect, Color.clear);
                 outline.raycastTarget = false;
-                Ui.Place(outline.rectTransform, 0f, geometry.StackTop + (cards.Count + m) * geometry.Step, width, geometry.CardHeightScaled);
+                var bottom = geometry.StackTop + (cards.Count + m - 1) * geometry.Step + geometry.CardHeightScaled;
+                // A small inset avoids a shared edge rounding across the card in canvas space.
+                const float inset = 0.1f;
+                Ui.Place(outline.rectTransform, 0f, bottom + inset, width, geometry.Step - inset);
+                outline.gameObject.AddComponent<RectMask2D>();
+                var dashes = Ui.Panel("Dashes", outline.transform, CardPalette.WithAlpha(colour, 0.45f), Surfaces.DashedCardOutline);
+                dashes.raycastTarget = false;
+                Ui.Place(dashes.rectTransform, 0f, geometry.Step - inset - geometry.CardHeightScaled, width, geometry.CardHeightScaled);
+                outline.transform.SetSiblingIndex(0);
             }
 
+            HoldColumnParts(screen, rect, column);
             RegisterColumn(screen, column, rect);
             return rect;
+        }
+
+        /// <summary>
+        /// The landing ghost of <paramref name="zone"/> for <see cref="DropLights"/>, drawn under <paramref name="parent"/> (the
+        /// zone's highlight, which lies on the zone's area): a new Planet Group's spot for the Table, the next empty slot of the
+        /// column for a Planet Group. Null for any other zone, which lights as it always did.
+        /// </summary>
+        private RectTransform LandingGhostOf(DropZone zone, Transform parent)
+        {
+            if (_screen == null || _floor == null || _screen.ViewerPays) return null;
+            switch (zone.Kind)
+            {
+                case DropZoneKind.Table: return NewGroupGhost(parent);
+                case DropZoneKind.PlanetGroup: return GroupSlotGhost(zone, parent);
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Where a new Planet Group would start: beside the last column in its row, on the floor, at the height of the cards.
+        /// When that row is full the group starts the next row, in its first slot, which stands in the middle like any column
+        /// alone in its row; the ghost then lies below the cards, never over one.
+        /// </summary>
+        private RectTransform NewGroupGhost(Transform parent)
+        {
+            var layout = GetComponent<DeviceLayout>().Layout;
+            var width = tableArea.rect.width;
+            var height = tableArea.rect.height;
+            var geometry = FloorGeometry.For(_screen, layout, width, height);
+            var rows = _screen.FloorRows(layout);
+            var row = Mathf.Max(0, rows.Count - 1);
+            var inRow = rows.Count == 0 ? 0 : rows[row].Count;
+            var cardWidth = geometry.CardWidthScaled;
+            // Columns stand a pitch apart around the middle: the next one lies half a pitch past where the row now ends.
+            var centreX = width / 2f + (inRow == 0 ? 0f : (inRow + 1) / 2f * geometry.Pitch);
+            var rowIsFull = centreX + cardWidth / 2f > width - FloorPadding;
+            if (rowIsFull)
+            {
+                row = rows.Count;
+                centreX = width / 2f;
+            }
+            var left = Mathf.Clamp(centreX - cardWidth / 2f, FloorPadding, Mathf.Max(FloorPadding, width - FloorPadding - cardWidth));
+            var top = geometry.RowTop(row) + geometry.StackTop;
+            top = Mathf.Min(top, Mathf.Max(FloorPadding, height - FloorPadding - geometry.CardHeightScaled));
+            return LandingGhost.Build(parent, left, top, cardWidth, geometry.CardHeightScaled,
+                Tokens.Colors.Accent, "New group", boldFont, roundedSprite);
+        }
+
+        /// <summary>
+        /// The ghost of the next card of a Planet Group, in its Star System's colour. It lies in the column where the next
+        /// card would lie, so only the part below the last card shows: the clip starts at that card's bottom edge.
+        /// </summary>
+        private RectTransform GroupSlotGhost(DropZone zone, Transform parent)
+        {
+            var column = _screen.Floor.FirstOrDefault(c => !c.IsUnassigned && c.System.Value == zone.System && c.ZoneIndex == zone.GroupIndex);
+            if (column == null) return null;
+            var layout = GetComponent<DeviceLayout>().Layout;
+            var geometry = FloorGeometry.For(_screen, layout, tableArea.rect.width, tableArea.rect.height);
+            var step = geometry.Step > 0f ? geometry.Step : CardView.PlateOnTopReveal * geometry.Scale;
+            var width = geometry.CardWidthScaled;
+            var height = geometry.CardHeightScaled;
+            var cards = Mathf.Max(1, column.Stack.Count);
+            var slotTop = geometry.StackTop + cards * step;
+            var lastBottom = geometry.StackTop + (cards - 1) * step + height;
+
+            // Room beside and below the card for its glow; the clip never shows anything above the last card's bottom edge.
+            var side = 0.2f * width;
+            var clip = Ui.Rect("Landing ghost slot", parent, typeof(RectMask2D));
+            Ui.Place(clip, -side, lastBottom, width + 2f * side, slotTop + height + 0.3f * width - lastBottom);
+            var ghost = LandingGhost.Build(clip, side, slotTop - lastBottom, width, height, CardPalette.SystemColour(zone.System), null,
+                boldFont, roundedSprite);
+            return ghost;
         }
 
         /// <summary>The Drop Zones of the column, for dragging a card onto it, and where its Planet Group is drawn.</summary>
@@ -498,8 +643,8 @@ namespace StarCartel.Presentation
             {
                 var card = cards[c];
                 var view = AddCard(panel.rectTransform, card, PopoverPadding, PopoverPadding + c * step, TableCardScale,
-                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                view.PlateOnTop = true;
+                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card),
+                    plateOnTop: true);
                 MarkTableCard(screen, view, card);
             }
 

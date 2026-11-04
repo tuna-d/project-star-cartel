@@ -24,6 +24,9 @@ namespace StarCartel.Tests
     /// </summary>
     public class HoloFloorScreenTests : PlayModeInputFixture
     {
+        /// <summary>How many frames a ghost under Reduce Motion is watched to stay still.</summary>
+        private const int StillFrames = 30;
+
         private DeviceLayout _layout;
         private ScreenRenderer _renderer;
         private Mouse _mouse;
@@ -49,15 +52,15 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _layout = Object.FindFirstObjectByType<DeviceLayout>();
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : landscapeWidth;
             var height = portrait ? 1280 : 1080;
+            var versionBefore = _layout.Version;
+            var drawsBefore = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
@@ -67,10 +70,10 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
             Canvas.ForceUpdateCanvases();
+            // The screen is drawn again for the simulated screen once the first playback has ended.
             yield return WaitForPlayback();
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 
@@ -79,9 +82,7 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(scenario), openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
@@ -90,13 +91,8 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
         }
 
-        private static IEnumerator WaitForPlayback()
-        {
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            yield return null;
-            yield return null;
-        }
+        /// <summary>Waits until nothing plays: the screen is drawn again as it stands once the playback ends.</summary>
+        private static IEnumerator WaitForPlayback() => PlayModeWait.ForPlaybackToEnd();
 
         private IEnumerator Click(Vector2 at)
         {
@@ -134,6 +130,55 @@ namespace StarCartel.Tests
 
         private static int CardsIn(RectTransform column) =>
             column.GetComponentsInChildren<CardView>().Count(card => card.transform.parent == column);
+
+        [UnityTest]
+        public IEnumerator MissingOutlines_OnlyShowBelowTheLastCard_IncludingTheWinningHint([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            Assert.IsNotNull(_renderer.FloorColumns.Last().Find("Winning outline"));
+            AssertOutlinesBelowCards();
+            yield return Open(SevenPlanetGroups(), 2, portrait);
+            Assert.AreEqual(3, Count(_renderer.FloorColumns.Single(c => c.name == "Column Orion"), "Missing"));
+            AssertOutlinesBelowCards();
+        }
+
+        private void AssertOutlinesBelowCards()
+        {
+            foreach (var column in _renderer.FloorColumns)
+            {
+                var cards = column.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                foreach (var outline in column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline"))
+                {
+                    var bounds = Bounds(outline.rectTransform);
+                    Assert.LessOrEqual(bounds.yMax, cards.Min(c => c.yMin) + 0.1f, column.name);
+                    Assert.IsFalse(cards.Any(c => c.Overlaps(bounds)), "A dashed outline never crosses a card.");
+                    Assert.Less(outline.transform.GetSiblingIndex(), column.GetComponentsInChildren<CardView>().Min(c => c.transform.GetSiblingIndex()),
+                        "Outlines are drawn behind cards.");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OneOfFourOrion_LastOutlineClearsTheHandStripBySixteenPixels([Values(false, true)] bool portrait)
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.orion");
+            var viewer = new PlayerId(0);
+            var scenario = new Scenario("One Orion", "One of four Orion Planets on the floor.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == "planet.orion").InstanceId, StarSystemId.Orion),
+            });
+            yield return Open(scenario, 2, portrait);
+            var column = _renderer.FloorColumns.Single();
+            Assert.AreEqual(3, Count(column, "Missing"));
+            var strip = Bounds((RectTransform)_renderer.HandOf(viewer).Find("Hand pip strip"));
+            var lowest = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing")
+                .Min(i => Bounds(i.rectTransform).yMin);
+            Assert.GreaterOrEqual(lowest - strip.yMax, 16f, "The last missing Planet clears the HAND strip.");
+            Assert.GreaterOrEqual(Bounds((RectTransform)column.Find("Reflection")).yMin - strip.yMax, 16f,
+                "The reflection below the last outline also clears the strip.");
+        }
 
         [UnityTest]
         public IEnumerator TheColumns_AppearInTheOrderStarted_WithTheirLabels_InBothLayouts([Values(false, true)] bool portrait)
@@ -189,7 +234,10 @@ namespace StarCartel.Tests
         }
 
         /// <summary>A two-player game in which the viewer has placed seven Planets of seven Star Systems over three turns.</summary>
-        private static Scenario SevenPlanetGroups()
+        /// <summary>Six Planet Groups on the Table (Cassiopeia is the seventh Star System), with the Cassiopeia Planet still in the viewer's hand.</summary>
+        private static Scenario SixPlanetGroupsAndCassiopeiaInHand() => SevenPlanetGroups(placeLast: false);
+
+        private static Scenario SevenPlanetGroups(bool placeLast = true)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
@@ -208,10 +256,10 @@ namespace StarCartel.Tests
             System.Func<Game, Command> other = g => new EndTurn(new PlayerId(1));
             // The opponent banks two Money so that their hand is back to seven when their second turn ends.
             System.Func<Game, Command> vault = g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.Id == "money.1").InstanceId);
-            return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, new[]
-            {
-                Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other, Place(6),
-            });
+            var commands = new List<System.Func<Game, Command>>
+                { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other };
+            if (placeLast) commands.Add(Place(6));
+            return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, commands.ToArray());
         }
 
         [UnityTest]
@@ -287,9 +335,11 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1400, 1450, 1500, 1600)] int width)
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1350, 1400, 1450)] int width)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            // Compare the same column heights: the four-slot columns may already be height-limited
+            // to clear the HAND strip before width starts constraining them.
+            yield return Open(SevenPlanetGroups(), 2, false);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width);
 
@@ -302,9 +352,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1200, 1300)] int width)
+        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1100, 1150)] int width)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, false, width);
+            yield return Open(SevenPlanetGroups(), 2, false);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width);
 
@@ -354,41 +404,181 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
         }
 
+        private IEnumerable<RectTransform> Ghosts() => _renderer.HoloFloor.GetComponentsInChildren<RectTransform>(true)
+            .Where(r => r.name == "Landing ghost" && r.gameObject.activeInHierarchy);
+
+        private static Color FrameOf(RectTransform ghost) => ghost.Find("Frame").GetComponent<Image>().color;
+
+        private static void AssertRgb(Color expected, Color actual, string message)
+        {
+            Assert.AreEqual(expected.r, actual.r, 0.01f, message);
+            Assert.AreEqual(expected.g, actual.g, 0.01f, message);
+            Assert.AreEqual(expected.b, actual.b, 0.01f, message);
+        }
+
+        /// <summary>The floor surface and every Drop Zone highlight on the floor carry no fill and no outline.</summary>
+        private void AssertFloorUnlit()
+        {
+            var surface = _renderer.HoloFloor.Find("Surface");
+            Assert.AreEqual(0f, surface.GetComponent<Image>().color.a, "The floor surface stays clear.");
+            Assert.IsNull(surface.GetComponent<Outline>(), "The floor surface has no outline.");
+            foreach (var light in _renderer.HoloFloor.GetComponentsInChildren<Image>(true).Where(i => i.name == "DropHighlight"))
+            {
+                Assert.AreEqual(0f, light.color.a, "A landing place is lit by its ghost, not by a wash.");
+                Assert.IsNull(light.GetComponent<Outline>(), "Nor by an outline.");
+            }
+        }
+
         [UnityTest]
-        public IEnumerator DroppingAPlanetOnEmptyFloor_StartsAPlanetGroup_WhileTheWholeFloorLightsUp([Values(false, true)] bool portrait)
+        public IEnumerator HoldingAPlanetThatStartsAGroup_ShowsOneNewGroupGhost_BesideTheColumns_AndLeavesTheFloorUnlit([Values(false, true)] bool portrait)
         {
             yield return Open(DracoOnTheFloor(), 2, portrait);
             Assert.AreEqual(1, _renderer.FloorColumns.Count);
+            Assert.IsEmpty(Ghosts(), "Nothing is shown while nothing is held.");
+            var cardTop = Bounds((RectTransform)_renderer.FloorColumns[0].GetComponentInChildren<CardView>().transform).yMax;
 
             yield return Drop("planet.phoenix", EmptyFloorPoint, () =>
             {
                 var area = _renderer.DropAreaOf(DropZone.Table);
                 Assert.IsNotNull(area);
                 Assert.IsTrue(area.IsChildOf(_renderer.HoloFloor), "The Table's Drop Zone is the floor.");
-                Assert.AreEqual(Bounds(_renderer.HoloFloor), Bounds(area), "It covers the whole floor.");
-                Assert.IsNotNull(area.Find("DropHighlight"), "The whole floor lights up.");
+                Assert.AreEqual(Bounds(_renderer.HoloFloor), Bounds(area), "It still covers the whole floor: the hit area is unchanged.");
+                AssertFloorUnlit();
+
+                var ghost = Ghosts().Single();
+                Assert.AreEqual("NEW GROUP", ghost.Find("Label").GetComponent<TMP_Text>().text);
+                AssertRgb(Tokens.Colors.Accent, FrameOf(ghost), "A new group's ghost is the accent colour.");
+                var column = Bounds(_renderer.FloorColumns[0]);
+                var card = Bounds(ghost);
+                Assert.AreEqual(column.width, card.width, 0.5f, "It is as wide as a card of the floor.");
+                Assert.AreEqual(cardTop, card.yMax, 0.5f, "It stands level with the cards of the row.");
+                Assert.GreaterOrEqual(card.xMin, column.xMax, "It lies beside the last column.");
+                var floor = Bounds(_renderer.HoloFloor);
+                Assert.GreaterOrEqual(card.xMin, floor.xMin - 0.5f);
+                Assert.LessOrEqual(card.xMax, floor.xMax + 0.5f);
             });
 
             CollectionAssert.AreEqual(new[] { "Column Draco", "Column Phoenix" }, _renderer.FloorColumns.Select(c => c.name),
                 "A new Planet Group starts at the end of the floor.");
+            Assert.IsEmpty(Ghosts(), "The ghosts are gone after the drop.");
         }
 
         [UnityTest]
-        public IEnumerator ADualPlanetThatFitsAColumn_LightsThatColumnAndTheFloor_AndDroppingOnTheColumnJoinsIt([Values(false, true)] bool portrait)
+        public IEnumerator TheNewGroupGhost_WhenTheLastRowIsFull_StandsInFreeFloorOverNoCard(
+            [Values(false, true)] bool portrait, [Values(1100, 1920)] int landscapeWidth)
+        {
+            if (portrait && landscapeWidth != 1920) Assert.Ignore("The width only varies the landscape floor.");
+            yield return Open(SixPlanetGroupsAndCassiopeiaInHand(), 2, portrait, landscapeWidth);
+            Assert.AreEqual(6, _renderer.FloorColumns.Count, "The scenario puts six Planet Groups on the Table.");
+
+            yield return Drop("planet.cassiopeia", EmptyFloorPoint, () =>
+            {
+                var ghost = Bounds(Ghosts().Single());
+                var floor = Bounds(_renderer.HoloFloor);
+                Assert.GreaterOrEqual(ghost.xMin, floor.xMin - 0.5f, "The ghost is on the floor.");
+                Assert.LessOrEqual(ghost.xMax, floor.xMax + 0.5f);
+                Assert.GreaterOrEqual(ghost.yMin, floor.yMin - 0.5f);
+                Assert.LessOrEqual(ghost.yMax, floor.yMax + 0.5f);
+                foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
+                    Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(ghost), $"The ghost lies over {card.name}.");
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingADualPlanet_ShowsAGhostBelowTheLastCardOfTheGroupItFits_InItsColour_AndANewGroupGhost([Values(false, true)] bool portrait)
         {
             yield return Open(DracoOnTheFloor(), 2, portrait);
             var draco = _renderer.FloorColumns.Single();
+            var lastCard = Bounds((RectTransform)draco.GetComponentsInChildren<CardView>().Last().transform);
 
             yield return Drop("dual.draco-andromeda", () => Centre(draco), () =>
             {
-                Assert.AreSame(draco, _renderer.DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Draco)));
-                Assert.IsNotNull(draco.Find("DropHighlight"), "The column it fits lights up.");
-                Assert.IsNotNull(_renderer.DropAreaOf(DropZone.Table).Find("DropHighlight"), "So does the floor, where it would start Andromeda.");
+                Assert.AreSame(draco, _renderer.DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Draco)), "The column stays the Drop Zone.");
+                AssertFloorUnlit();
+                var ghosts = Ghosts().ToArray();
+                Assert.AreEqual(2, ghosts.Length, "One for the Draco group it fits, one where it would start Andromeda.");
+                var slot = ghosts.Single(g => g.IsChildOf(draco));
+                AssertRgb(CardPalette.SystemColour(StarSystemId.Draco), FrameOf(slot), "A group's ghost is in the Star System's colour.");
+                var clip = slot.GetComponentInParent<RectMask2D>();
+                Assert.IsNotNull(clip, "The slot is clipped so that it only shows below the last card.");
+                Assert.AreEqual(lastCard.yMin, Bounds((RectTransform)clip.transform).yMax, 0.5f, "The clip starts under the last card.");
+                Assert.IsNull(ghosts.Single(g => !g.IsChildOf(draco)).GetComponentInParent<RectMask2D>(), "The new group's ghost shows whole.");
             });
 
             var column = _renderer.FloorColumns.Single();
             Assert.AreEqual("Column Draco", column.name);
             Assert.AreEqual("2/2", TextNamed(column, "Held").text, "The Dual Planet joined the Draco Planet Group.");
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingAPlanetThatFitsNoGroup_ShowsNoGhostOnAnyGroup([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            var draco = _renderer.FloorColumns.Single();
+
+            yield return Drop("planet.lyra", EmptyFloorPoint, () =>
+            {
+                Assert.AreEqual(1, Ghosts().Count());
+                Assert.IsEmpty(Ghosts().Where(g => g.IsChildOf(draco)), "Lyra does not fit the Draco group.");
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator DroppingOnAGhost_DoesWhatItsDropZoneDid([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            yield return Drop("planet.phoenix", () => Centre(Ghosts().Single()));
+            CollectionAssert.AreEqual(new[] { "Column Draco", "Column Phoenix" }, _renderer.FloorColumns.Select(c => c.name));
+        }
+
+        [UnityTest]
+        public IEnumerator TheGhosts_BreatheSlowly_AndStandStillAtTheMiddleOfTheBreathUnderReduceMotion()
+        {
+            yield return Open(DracoOnTheFloor(), 2, false);
+            CardDrag Phoenix() => _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>()
+                .Single(c => c.name.StartsWith("planet.phoenix#")).GetComponent<CardDrag>();
+            PointerEventData Pointer() => new PointerEventData(EventSystem.current)
+                { pointerId = 42, position = Centre((RectTransform)Phoenix().transform), dragging = true };
+
+            var pointer = Pointer();
+            Phoenix().OnBeginDrag(pointer);
+            var group = Ghosts().Single().GetComponent<CanvasGroup>();
+            // It breathes: watched from the first frame, its opacity moves over a range within a few breaths.
+            var seen = new List<float>();
+            yield return PlayModeWait.Until(() =>
+            {
+                seen.Add(group.alpha);
+                return seen.Max() - seen.Min() > 0.2f;
+            }, "the ghost to breathe");
+            Assert.Greater(seen.Max() - seen.Min(), 0.2f, "It breathes.");
+            Phoenix().OnEndDrag(pointer);
+            yield return WaitForPlayback();
+
+            _renderer.ReduceMotion = true;
+            pointer = Pointer();
+            Phoenix().OnBeginDrag(pointer);
+            group = Ghosts().Single().GetComponent<CanvasGroup>();
+            // Reduce Motion keeps it still: it reaches the middle of the breath, and over the next frames never moves from it.
+            yield return PlayModeWait.Until(() => Mathf.Abs(group.alpha - LandingGhost.StillAlpha) < 0.0001f,
+                "the ghost to show the middle of the breath");
+            var still = new List<float>();
+            for (var frame = 0; frame < StillFrames; frame++)
+            {
+                still.Add(group.alpha);
+                yield return null;
+            }
+            Assert.IsTrue(still.All(alpha => Mathf.Abs(alpha - LandingGhost.StillAlpha) < 0.0001f),
+                $"Reduce Motion keeps it still at the middle of the breath (saw {still.Min()} to {still.Max()}).");
+            Phoenix().OnEndDrag(pointer);
+        }
+
+        [UnityTest]
+        public IEnumerator ADualPlanetDroppedOnTheColumn_JoinsItsGroup([Values(false, true)] bool portrait)
+        {
+            yield return Open(DracoOnTheFloor(), 2, portrait);
+            var draco = _renderer.FloorColumns.Single();
+            yield return Drop("dual.draco-andromeda", () => Centre(draco));
+            Assert.AreEqual("2/2", TextNamed(_renderer.FloorColumns.Single(), "Held").text, "The Dual Planet joined the Draco Planet Group.");
         }
 
         [UnityTest]

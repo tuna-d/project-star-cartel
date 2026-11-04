@@ -47,24 +47,20 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = scenario == null ? new GameSetup(players, names, seed: 7UL)
                 : new GameSetup(scenario, openHands: true, seats: Enumerable.Repeat(SeatKind.HumanPlayer, scenario.PlayerCount).ToArray());
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
+            yield return PlayModeWait.OpenGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            yield return null;
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
         }
 
         private IEnumerator Show(Game game, SeatKind[] seats = null, Difficulty[] difficulties = null)
         {
+            var drawsBefore = _renderer.DrawCount;
             _renderer.Render(HotSeatSession.Start(game, openHands: true, seats: seats, difficulties: difficulties).Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the shown game to be drawn");
+            Canvas.ForceUpdateCanvases();
         }
 
         /// <summary>The three-player game with tables: Player 2 has a Complete Lyra with both add-ons, Player 3 a Complete Phoenix and 10 in the Vault.</summary>
@@ -475,7 +471,8 @@ namespace StarCartel.Tests
             Assert.AreEqual($"<color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>2/2</color> · {Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra))}",
                 group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
-            Assert.IsNotNull(group.Find("Complete glow"));
+            Assert.IsNull(group.Find("Complete glow"), "The old fill-and-outline glow is gone.");
+            Assert.IsNotNull(group.Find("Complete frame"));
             CollectionAssert.AreEqual(game.ViewFor(P0).Tables[P1].Single().Cards.Concat(game.ViewFor(P0).Tables[P1].Single().AddOns).Select(c => c.ToString()),
                 group.GetComponentsInChildren<CardView>().Select(c => c.name));
         }
@@ -521,8 +518,8 @@ namespace StarCartel.Tests
                     "Miniatures have no dashed frames or missing-Planet outlines.");
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Star"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
-                // Every card, Tax and star stays inside its pod; the Complete glow may bleed past its stack.
-                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Complete glow"))
+                // Every card, Tax, star and Complete frame stays inside its pod.
+                foreach (var graphic in floor.GetComponentsInChildren<Graphic>())
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
                 foreach (Transform column in floor)
                 {
@@ -538,6 +535,224 @@ namespace StarCartel.Tests
                     Assert.Greater(within.center.x, previous.Value.center.x, "The Comm Pods lie side by side across the screen.");
                 }
                 previous = within;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteMiniature_HasASystemColouredFrame_WithoutFillOrOutline([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
+            Assert.IsNull(group.Find("Complete glow"));
+            Assert.IsNull(group.GetComponent<Outline>(), "No uGUI Outline on the group.");
+            var frame = (RectTransform)group.Find("Complete frame");
+            Assert.IsNotNull(frame);
+            Assert.IsNull(frame.GetComponent<Graphic>(), "The frame has no fill.");
+            Assert.IsEmpty(frame.GetComponentsInChildren<Outline>(), "No uGUI Outline in the frame.");
+            var colour = CardPalette.SystemColour(StarSystemId.Lyra);
+            var edges = new[] { "Top", "Bottom", "Left", "Right" }.Select(n => frame.Find(n).GetComponent<Image>()).ToArray();
+            foreach (var edge in edges)
+            {
+                Assert.AreEqual(colour.r, edge.color.r, 0.01f);
+                Assert.AreEqual(colour.g, edge.color.g, 0.01f);
+                Assert.AreEqual(colour.b, edge.color.b, 0.01f);
+                Assert.AreEqual(1.5f, Mathf.Min(edge.rectTransform.rect.width, edge.rectTransform.rect.height), 0.01f, "A thin frame.");
+            }
+            foreach (var card in group.GetComponentsInChildren<CardView>())
+                AssertWithin(Bounds((RectTransform)card.transform), Bounds(frame), "The frame surrounds the stack.");
+            Assert.IsNotNull(group.Find("Star"), "The star label stays.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteMiniatureFrame_CarriesAnArcAroundIt_ThatMoves([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            _renderer.ReduceMotion = false;
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var frame = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            var head = (RectTransform)frame.Find("Comet").GetChild(0);
+            Vector2 Head() => frame.InverseTransformPoint(Bounds(head).center);
+            void AssertOnRim(Vector2 p)
+            {
+                var r = frame.rect;
+                var distance = Mathf.Min(Mathf.Abs(p.x - r.xMin), Mathf.Abs(p.x - r.xMax), Mathf.Abs(p.y - r.yMin), Mathf.Abs(p.y - r.yMax));
+                Assert.Less(distance, 3f, "The arc travels on the frame.");
+            }
+            var before = Head();
+            AssertOnRim(before);
+            yield return PlayModeWait.Until(() => Vector2.Distance(before, Head()) > 5f, "the arc to move on along the frame");
+            var after = Head();
+            AssertOnRim(after);
+            Assert.Greater(Vector2.Distance(before, after), 5f, "The arc has moved on.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteMiniatureFrame_IsStill_UnderReduceMotion()
+        {
+            yield return Open();
+            _renderer.ReduceMotion = true;
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var frame = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            Assert.IsNotNull(frame, "The frame stays.");
+            Assert.IsNull(frame.Find("Comet"), "No travelling arc.");
+        }
+
+        [UnityTest]
+        public IEnumerator MiniatureCards_AreScale028InLandscape_AndShowOnlyTheirBadgeWhenCovered()
+        {
+            yield return Open();
+            yield return UseLayout(false);
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var cards = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
+            Assert.GreaterOrEqual(cards.Length, 2);
+            var scale = cards[0].localScale.x;
+            Assert.AreEqual(0.28f, scale, 0.005f);
+            Assert.AreEqual(34f * scale, Mathf.Abs(cards[1].anchoredPosition.y - cards[0].anchoredPosition.y), 0.05f, "A covered card shows 34 px of itself.");
+            Assert.IsFalse(cards[0].GetComponent<CardView>().PlateOnTop, "Its Cash Value badge, not its plate, is what shows.");
+        }
+
+        /// <summary>Player 2 gets six groups: Andromeda 3/3, Cassiopeia 3/3, Centaurus, Pegasus, Aquila and Cygnus 2/3.</summary>
+        private static Game SixGroups()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            CardDefinition Planet(string id) => definitions.First(d => d.Id == id);
+            var planets = new[]
+            {
+                "andromeda", "andromeda", "andromeda", "cassiopeia", "cassiopeia", "cassiopeia", "centaurus", "centaurus",
+                "pegasus", "pegasus", "aquila", "aquila", "cygnus", "cygnus",
+            }.Select(n => Planet("planet." + n)).ToArray();
+            var deck = Enumerable.Repeat(Planet("planet.orion"), 60).ToArray();
+            var seat1 = new List<int> { 1, 3, 5, 7, 9 };
+            for (var turn = 0; turn < 5; turn++) { seat1.Add(12 + 4 * turn); seat1.Add(13 + 4 * turn); }
+            for (var i = 0; i < planets.Length; i++) deck[seat1[i]] = planets[i];
+            for (var i = 0; i < deck.Length; i++)
+                if (!seat1.Take(planets.Length).Contains(i)) deck[i] = definitions.First(d => d.Id == "money.1");
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 5; turn++)
+            {
+                // Player 0 banks two cards, so the Hand limit never asks them to discard.
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                {
+                    var placed = game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0]));
+                    Assert.IsTrue(placed.Accepted, placed.RejectionReason);
+                }
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator SixGroups_OverlapSidewaysAtAnEvenStep_InsideThePod_AndAboveTheTurnBanner([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var game = SixGroups();
+            yield return Show(game);
+            var table = HotSeatSession.Start(game, openHands: true).Screen.Opponents.Single();
+            Assert.AreEqual(6, table.Floor.Count, "The scripted game gives six groups.");
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var pods = Bounds(pod);
+            var banner = Bounds((RectTransform)_renderer.TurnText.parent);
+            foreach (var graphic in floor.GetComponentsInChildren<Graphic>())
+            {
+                var bounds = Bounds(graphic.rectTransform);
+                AssertWithin(bounds, pods, $"{graphic.name} lies inside the pod.");
+                Assert.GreaterOrEqual(bounds.yMin, banner.yMax, $"{graphic.name} stays above the turn banner.");
+            }
+            var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).ToArray();
+            Assert.AreEqual(6, columns.Length);
+            var steps = Enumerable.Range(1, 5).Select(i => columns[i].anchoredPosition.x - columns[i - 1].anchoredPosition.x).ToArray();
+            foreach (var step in steps) Assert.AreEqual(steps[0], step, 0.1f, "An even step.");
+            if (!portrait) Assert.Less(steps[0], columns[0].rect.width, "Six columns do not fit side by side, so they overlap instead of shrinking.");
+            var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
+            if (!portrait) Assert.AreEqual(0.28f, scale, 0.005f, "Three-card stacks keep the full size.");
+            else Assert.GreaterOrEqual(scale, 0.22f, "Portrait three-card stacks still beat the old 0.16.");
+            Assert.AreEqual(2, columns.Count(c => c.Find("Complete frame") != null), "Only Complete Systems carry a frame.");
+        }
+
+        /// <summary>Five players; every opponent has Lyra 2/2 and Phoenix 2/2, so all four are at Match Point.</summary>
+        private static Game FourOpponentsAtMatchPoint()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 80).ToArray();
+            for (var seat = 1; seat < 5; seat++)
+            {
+                deck[seat] = deck[5 + seat] = definitions.First(d => d.Id == "planet.lyra");
+                deck[10 + seat] = deck[15 + seat] = definitions.First(d => d.Id == "planet.phoenix");
+            }
+            var game = Game.Create(5, deck, new Pcg32(7UL));
+            for (var round = 0; round < 2; round++)
+                for (var seat = 0; seat < 5; seat++)
+                {
+                    var player = new PlayerId(seat);
+                    // The viewer banks two cards, so the Hand limit never asks them to discard.
+                    if (seat == 0)
+                        foreach (var card in game.ViewFor(player).Hand.Take(2).ToArray())
+                            Assert.IsTrue(game.Execute(new PlayToVault(player, card.InstanceId)).Accepted);
+                    else
+                        foreach (var card in game.ViewFor(player).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                        {
+                            var placed = game.Execute(new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0]));
+                            Assert.IsTrue(placed.Accepted, $"round {round} seat {seat}: {placed.RejectionReason}");
+                        }
+                    var ended = game.Execute(new EndTurn(player, forced: true));
+                    Assert.IsTrue(ended.Accepted, $"round {round} seat {seat}: {ended.RejectionReason}");
+                }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator MatchPointTag_SitsBesideTheAvatarInPortrait_ClearOfTheFloor_AndTheMiniaturesGrow()
+        {
+            yield return Open(5);
+            yield return UseLayout(true);
+            _renderer.OneCommPodAtATime = true;
+            _renderer.ReduceMotion = true;
+            var game = FourOpponentsAtMatchPoint();
+            yield return Show(game);
+            var opponents = HotSeatSession.Start(game, openHands: true).Screen.Opponents;
+            Assert.AreEqual(4, opponents.Count);
+            Assert.IsTrue(opponents.All(o => o.IsMatchPoint), "The scripted game puts every opponent at Match Point.");
+            var area = Bounds((RectTransform)_renderer.CommPodOf(opponents[0].Player).parent);
+            foreach (var opponent in opponents)
+            {
+                var pod = _renderer.CommPodOf(opponent.Player);
+                var tag = (RectTransform)pod.Find("Match Point");
+                Assert.IsNotNull(tag, $"{opponent.Player} shows the Match Point tag.");
+                var tagBounds = Bounds(tag);
+                var avatar = Bounds(_renderer.AvatarOf(opponent.Player));
+                var floor = Bounds((RectTransform)pod.Find("Miniature Holo Floor"));
+                Assert.GreaterOrEqual(tagBounds.yMin, avatar.yMin - 0.1f, "The tag lies in the avatar's row.");
+                Assert.LessOrEqual(tagBounds.yMax, avatar.yMax + 0.1f, "The tag lies in the avatar's row.");
+                Assert.IsTrue(tagBounds.xMin >= avatar.xMax || tagBounds.xMax <= avatar.xMin, "The tag sits beside the avatar, not over it.");
+                Assert.IsFalse(tagBounds.Overlaps(floor), "The tag does not touch the Holo Floor.");
+                AssertWithin(tagBounds, area, "The tag stays in the Comm Pods area.");
+                foreach (var other in opponents)
+                {
+                    var pill = Bounds((RectTransform)_renderer.CommPodOf(other.Player).Find("Pill"));
+                    Assert.IsFalse(tagBounds.Overlaps(pill), $"The tag does not cover {other.Player}'s avatar pill.");
+                }
+                var label = tag.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.AreEqual("MATCH POINT", label.text, "The wording stays.");
+                Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, "The words fit inside the tag.");
+                var scale = pod.Find("Miniature Holo Floor").GetComponentInChildren<CardView>().transform.localScale.x;
+                Assert.GreaterOrEqual(scale, 0.25f, "The freed height goes to the miniatures (two-card stacks).");
             }
         }
 
@@ -671,6 +886,8 @@ namespace StarCartel.Tests
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : 1920;
             var height = portrait ? 1280 : 1080;
+            var versionBefore = layout.Version;
+            var drawsBefore = _renderer.DrawCount;
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0, 0, width, height));
             var scaler = layout.GetComponent<CanvasScaler>();
@@ -680,8 +897,7 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
             Canvas.ForceUpdateCanvases();
         }
 

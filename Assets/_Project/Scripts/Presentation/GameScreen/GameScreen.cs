@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -129,10 +130,10 @@ namespace StarCartel.Presentation
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
-            screenRenderer.DiscardPileInspected += InspectDiscardPile;
+            screenRenderer.PlayedPileInspected += InspectPlayedPile;
             screenRenderer.InspectionClosed += () =>
             {
-                if (!screenRenderer.CloseDiscardPreview()) Act(_session.CloseInspection);
+                if (!screenRenderer.ClosePlayedPilePreview()) Act(_session.CloseInspection);
             };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
@@ -142,7 +143,7 @@ namespace StarCartel.Presentation
             FindFirstObjectByType<CardZoom>().HowItWorksChosen += (card, besidePlayMenu) =>
             {
                 // Only the play menu's card gives up the selection; a card enlarged in the middle of the screen
-                // must not close an inspected Table or the discard pile, nor drop a play being set up.
+                // must not close an inspected Table or the Played Pile, nor drop a play being set up.
                 if (besidePlayMenu) Act(_session.Cancel);
                 pauseScreen.OpenHowToPlay(card);
             };
@@ -154,16 +155,17 @@ namespace StarCartel.Presentation
         private void OnDestroy()
         {
             if (_pointerClick != null) _pointerClick.performed -= OnPointerClickChanged;
+            FrameSpikeLog.GameEnded();
         }
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
 
-        private void InspectDiscardPile()
+        private void InspectPlayedPile()
         {
             if (pauseScreen.IsPaused || _session.Screen.ShowsHandoffScreen) return;
             // Reading public cards is available like card zoom, even while game intents are locked.
-            if (_session.Screen.InputLocked) screenRenderer.PreviewDiscardPile();
-            else Act(_session.InspectDiscardPile);
+            if (_session.Screen.InputLocked) screenRenderer.PreviewPlayedPile();
+            else Act(_session.InspectPlayedPile);
         }
 
         private void OnPointerClickChanged(InputAction.CallbackContext context)
@@ -229,6 +231,8 @@ namespace StarCartel.Presentation
 
         private static HotSeatSession StartSession(GameSetup setup)
         {
+            // Hidden AI decisions of a game of their own, so the first real ones do not pay the JIT cost.
+            AIWarmUp.Run(setup.AIDifficulties);
             HotSeatSession session;
             if (setup.Scenario != null)
             {
@@ -243,11 +247,16 @@ namespace StarCartel.Presentation
             }
             if (DeveloperTools.Available)
             {
-                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
+                session.AIDecisionTimed += timing =>
+                {
+                    Debug.Log(timing.ToString());
+                    FrameSpikeLog.AIDecided(timing);
+                };
                 if (setup.LogAIReasoning)
                     session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
+            FrameSpikeLog.GameStarted();
             return session;
         }
 
@@ -316,9 +325,9 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape closes an enlarged card, then the newest Comm Pod drawer, before it cancels anything, and cancels before it pauses.
+                // Escape dismisses the Move Log and card previews before cancelling a decision or opening Pause.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom() && !screenRenderer.CloseDiscardPreview() && !screenRenderer.CloseNewestCommPodDrawer())
+                else if (!screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom() && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();
@@ -429,11 +438,17 @@ namespace StarCartel.Presentation
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
         private void Show()
         {
+            // The areas' sizes are read while drawing, so the canvas is brought up to date when the window or the layout changed
+            // since the last draw (and on the first). Between two steps nothing moves an area, and rebuilding every text mesh and layout
+            // synchronously at each step is what made a step hitch.
+            var sizeChanged = _drawnForScreenSize != new Vector2Int(Screen.width, Screen.height) || _drawnForLayout != deviceLayout.Version
+                || _drawnForAreaSize != deviceLayout.SafeArea.rect.size;
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
             _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
             screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
-            Canvas.ForceUpdateCanvases();
+            if (sizeChanged)
+                using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
             if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)
@@ -441,7 +456,7 @@ namespace StarCartel.Presentation
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
-            screenRenderer.Render(screen, _autoPlaying);
+            using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
             eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
@@ -450,8 +465,18 @@ namespace StarCartel.Presentation
             _nextAIStep = Time.unscaledTime + aiStepDelay;
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
             {
+                CountAITurns(screen);
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
+        }
+
+        /// <summary>Tells the frame-spike log (development builds) about each AI Player's turn that starts in <paramref name="screen"/>'s events.</summary>
+        private void CountAITurns(ScreenModel screen)
+        {
+            if (!DeveloperTools.Available) return;
+            foreach (var gameEvent in screen.EventsToPlay)
+                if (gameEvent is TurnStarted started && _setup.Seats[started.Player.Index] == SeatKind.AIPlayer)
+                    FrameSpikeLog.AITurnStarted();
         }
 
         /// <summary>
@@ -468,6 +493,7 @@ namespace StarCartel.Presentation
             }
             if (_celebrated) return;
             _celebrated = true;
+            FrameSpikeLog.GameEnded();
             _celebration ??= new GameEffects(screenRenderer);
             var cues = Feedback.ForWinnerScreen(screen.WinnerScreen, feedback);
             AudioService.Play(cues);

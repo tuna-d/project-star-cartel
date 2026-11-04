@@ -19,6 +19,35 @@ namespace StarCartel.Tests
         private GameSetup _lastSetup;
         private string _playerName;
 
+        [UnityTest]
+        public IEnumerator Header_ClearsMissionTab_AndShowsReleaseVersion([Values(false, true)] bool portrait)
+        {
+            var previous = Object.FindFirstObjectByType<MainMenuScreen>();
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() =>
+            {
+                var shown = Object.FindFirstObjectByType<MainMenuScreen>();
+                return shown != null && shown != previous && GameObject.Find("Mission tab") != null;
+            }, "the main menu to be drawn");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var root = (RectTransform)canvas.transform;
+            root.sizeDelta = portrait ? new Vector2(720f, 1280f) : new Vector2(1920f, 1080f);
+            root.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+            menu.Rebuild();
+            yield return PlayModeWait.Until(() => GameObject.Find("Tagline") != null && GameObject.Find("Mission tab") != null
+                && GameObject.Find("Version") != null, "the rebuilt menu to show its tagline, mission tab and version");
+            Canvas.ForceUpdateCanvases();
+            var tagline = new Vector3[4];
+            var tab = new Vector3[4];
+            ((RectTransform)GameObject.Find("Tagline").transform).GetWorldCorners(tagline);
+            ((RectTransform)GameObject.Find("Mission tab").transform).GetWorldCorners(tab);
+            Assert.GreaterOrEqual(tagline[0].y - tab[1].y, 16f, "The tagline clears the mission tab.");
+            Assert.AreEqual("v0.7.7.5", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+        }
+
         public override void Setup()
         {
             base.Setup();
