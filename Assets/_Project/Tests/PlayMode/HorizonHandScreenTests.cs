@@ -120,12 +120,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator LandscapeHand_LeavesFourFifthsOfEveryCardVisible_WithSevenCards()
+        public IEnumerator LandscapeHand_LeavesFourFifthsOfEveryCardVisible_WhenThereIsRoom()
         {
             yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(WithHand(session.Screen, session.Screen.Hand.Take(3).ToArray()), false);
+            Canvas.ForceUpdateCanvases();
             var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>()
                 .Select(c => (RectTransform)c.transform).OrderBy(c => CentreOf(c).x).ToArray();
-            Assert.AreEqual(7, cards.Length);
+            Assert.AreEqual(3, cards.Length);
             for (var i = 1; i < cards.Length; i++)
             {
                 var reveal = CentreOf(cards[i]).x - CentreOf(cards[i - 1]).x;

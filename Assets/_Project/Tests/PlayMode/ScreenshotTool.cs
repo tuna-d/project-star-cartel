@@ -32,6 +32,29 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
         }
 
+        /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<MoveLogView>() != null);
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-log-pill-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-pill-portrait.png");
+            void OpenLog()
+            {
+                log.Show(new[] { "Player 1 drew 2 cards.", "Player 1 played a Planet.", "Player 1 banked 3 Cr.",
+                    "Player 1 ended their turn.", "Vex drew 2 cards.", "Vex played a Planet." });
+                if (!log.IsOpen) log.Toggle();
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-log-window-landscape.png", OpenLog);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-window-portrait.png", OpenLog);
+        }
+
         [UnityTest]
         public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
         {
@@ -157,6 +180,35 @@ namespace StarCartel.Tests
                     for (var waited = 0f; renderer.PaymentMotionPlaying && waited < 4f; waited += Time.unscaledDeltaTime) yield return null;
                 }
             }
+        }
+
+        /// <summary>
+        /// Saves the staged game screen while a Planet is held, as <c>Logs/screenshot-landing-ghost-landscape.png</c> and
+        /// <c>Logs/screenshot-landing-ghost-portrait.png</c>: the Draco / Andromeda Dual Planet is picked up.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLandingGhosts_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+
+            void Hold()
+            {
+                // The Draco / Andromeda Dual Planet fits the Andromeda group and would start a Draco group.
+                var drag = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardDrag>().First(d => d.name.StartsWith("dual.draco-andromeda#"));
+                drag.OnBeginDrag(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 42, dragging = true });
+                Assert.AreEqual(2, renderer.HoloFloor.GetComponentsInChildren<RectTransform>(true).Count(r => r.name == "Landing ghost"));
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landing-ghost-landscape.png", Hold);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-landing-ghost-portrait.png", Hold);
         }
 
         /// <summary>
@@ -388,6 +440,55 @@ namespace StarCartel.Tests
             }
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-right.png", () => Show(1), CheckAttachment);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-left.png", () => Show(-1), CheckAttachment);
+        }
+
+        /// <summary>Saves Double Tax before a levy is chosen and while it is offered, in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesDoubleTaxOffer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-before-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-before-portrait.png", Redraw);
+            var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
+            session.DropCard(levy.InstanceId, DropZone.PlayedPile);
+            session.SelectSystem(GameCore.StarSystemId.Draco);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-offered-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-offered-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(5, seed: 7UL);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var tie in new[] { false, true })
+            {
+                var screen = WinnerCelebrationScreenTests.FinishedGame(5, 6, tie);
+                void Redraw() => renderer.Render(screen, false);
+                var name = tie ? "tie" : "winner";
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-{name}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", Redraw);
+            }
         }
 
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,

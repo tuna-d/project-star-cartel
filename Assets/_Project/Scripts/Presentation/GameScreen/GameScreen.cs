@@ -316,9 +316,9 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape closes an enlarged card, then the newest Comm Pod drawer, before it cancels anything, and cancels before it pauses.
+                // Escape dismisses the Move Log and card previews before cancelling a decision or opening Pause.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom() && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
+                else if (!screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom() && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();

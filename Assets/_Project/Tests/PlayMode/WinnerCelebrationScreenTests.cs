@@ -74,6 +74,98 @@ namespace StarCartel.Tests
             return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
 
+        // Stage the public renderer input, including the spec's six-card stress case.
+        internal static ScreenModel FinishedGame(int players, int columnCards, bool tie)
+        {
+            var game = Game.Create(players, 7UL);
+            var screen = HotSeatSession.Start(game, openHands: true).Screen;
+            var definitions = DeckFactory.CreateDeck();
+            var nextId = 1000;
+            Card Card(string id) => new Card(nextId++, definitions.First(c => c.Id == id));
+            var tallest = columnCards == 6 ? StarSystemId.Orion : columnCards == 5 ? StarSystemId.Cassiopeia : StarSystemId.Lyra;
+            var systems = new[] { tallest, StarSystemId.Pegasus, StarSystemId.Aquila };
+            var winners = Enumerable.Range(0, tie ? players : 1).Select(p => new PlayerId(p)).ToArray();
+            var groups = winners.ToDictionary(p => p, p => (System.Collections.Generic.IReadOnlyList<PlanetGroup>)systems.Select(system =>
+            {
+                var planets = Enumerable.Range(0, StarSystems.Get(system).Size)
+                    .Select(i => Card("planet." + system.ToString().ToLowerInvariant())).ToArray();
+                // Orion with add-ons is a renderer stress fixture, not a change to its GameCore placement rules.
+                return new PlanetGroup(system, planets, Card("action.space-station"),
+                    system == tallest && columnCards >= 4 ? Card("action.orbital-colony") : null);
+            }).ToArray());
+            var winner = new WinnerScreen(winners, tie ? GameEnding.DeckExhaustion : GameEnding.ThreeCompleteSystems,
+                tie ? "Players tie!" : "Player 1 wins!", tie ? "The cards ran out" : "with 3 Complete Systems", groups,
+                game.Summary.Select(row => new WinnerSummaryRow(row, winners.Contains(row.Player))).ToArray());
+            return new ScreenModel(screen.Viewer, screen.View, screen.PlayerNames, screen.Difficulties, screen.Opponents,
+                screen.Vault, screen.Hand, false, screen.SelectableCards, null, screen.PlayOptions, screen.SelectableSystems,
+                false, screen.SelectablePlayers, null, screen.ChosenCards, screen.HighlightedCards, screen.TargetedCards,
+                null, screen.PlayedPile, screen.MoveLog, false, false, false, false, null, false, null, DecisionPanel.None,
+                null, null, null, screen.EventsToPlay, screen.Playback, false, false, null, winner, null, false, false, screen.Hands);
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteSystemsAndSummaryAndButtons_NeverOverlap_InLandscapeAndPortrait()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            foreach (var portrait in new[] { false, true })
+            {
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                    new Vector2Int(width, height), new Rect(0, 0, width, height));
+                var scaler = layout.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+                var canvasRect = (RectTransform)canvas.transform;
+                canvasRect.sizeDelta = new Vector2(width, height) / scale;
+                canvasRect.localScale = Vector3.one;
+                Canvas.ForceUpdateCanvases();
+                for (var players = 2; players <= 5; players++)
+                for (var cards = 3; cards <= 6; cards++)
+                foreach (var tie in new[] { false, true })
+                {
+                    var screen = FinishedGame(players, cards, tie);
+                    var previous = _renderer.OverlayArea.Find("Winner");
+                    _renderer.Render(screen, false);
+                    yield return new WaitUntil(() => previous == null);
+                    Canvas.ForceUpdateCanvases();
+                    var winner = (RectTransform)_renderer.OverlayArea.Find("Winner");
+                    var table = (RectTransform)winner.Find("Game Summary");
+                    var tableBounds = WorldRect(table);
+                    var note = WorldRect((RectTransform)winner.Find("Note"));
+                    var context = $"{players} players, {cards} cards, portrait={portrait}, tie={tie}";
+                    Assert.AreEqual(players + 1, table.childCount, context);
+                    foreach (RectTransform row in table)
+                        Assert.GreaterOrEqual(row.rect.height, 28f, context);
+                    var columns = winner.GetComponentsInChildren<RectTransform>().Where(r => r.name == "Column area").ToArray();
+                    if (!tie) Assert.AreEqual(3, columns.Length, context);
+                    if (!tie) Assert.AreEqual(cards + 8, winner.GetComponentsInChildren<CardView>().Length, context + " every card is visible");
+                    var content = columns.Concat(winner.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform))
+                        .Concat(winner.Cast<RectTransform>().Where(r => r.GetComponent<Button>() == null && r.name != "Frame"
+                            && r.name != "Heading" && r.name != "Title" && r.name != "Note" && r.name != "Game Summary"));
+                    foreach (var rect in content)
+                    {
+                        var bounds = WorldRect(rect);
+                        Assert.GreaterOrEqual(bounds.yMin, tableBounds.yMax - 0.5f, context + " systems above table");
+                        Assert.LessOrEqual(bounds.yMax, note.yMin + 0.5f, context + " systems below note");
+                        Assert.GreaterOrEqual(bounds.xMin, WorldRect(winner).xMin - 0.5f, context + " systems inside left edge");
+                        Assert.LessOrEqual(bounds.xMax, WorldRect(winner).xMax + 0.5f, context + " systems inside right edge");
+                    }
+                    foreach (var name in new[] { "PlayAgain", "MainMenu" })
+                    {
+                        var bounds = WorldRect((RectTransform)winner.Find(name));
+                        Assert.LessOrEqual(bounds.yMax, tableBounds.yMin + 0.5f, context + " buttons below table");
+                        Assert.GreaterOrEqual(bounds.yMin, WorldRect(winner).yMin, context + " buttons on screen");
+                    }
+                    yield return null;
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheGameSummary_HasARowPerPlayer_WithTheWinnerRowHighlighted_AboveTheButtons()
         {

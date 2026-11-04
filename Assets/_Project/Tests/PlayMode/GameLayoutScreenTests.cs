@@ -24,6 +24,67 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator HandAndStrip_AreCentredWithThreeSevenAndTenCards_AndClearEndTurn([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true);
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            renderer.HandSways = false;
+            var layout = renderer.GetComponent<DeviceLayout>();
+            var canvas = renderer.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var screenRect = (RectTransform)canvas.transform;
+            screenRect.sizeDelta = new Vector2(width, height);
+            screenRect.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var viewer = new PlayerId(0);
+            foreach (var count in new[] { 3, 7, 10 })
+            {
+                var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
+                void Execute(Command command) => Assert.IsTrue(game.Execute(command).Accepted);
+                void BankThree()
+                {
+                    for (var i = 0; i < 3; i++) Execute(new PlayToVault(viewer, game.ViewFor(viewer).Hand.First().InstanceId));
+                }
+                if (count == 3)
+                {
+                    BankThree();
+                    Execute(new EndTurn(viewer));
+                    Execute(new EndTurn(new PlayerId(1)));
+                    BankThree();
+                }
+                else if (count == 10)
+                    for (var i = 0; i < 3; i++) Execute(new PlayAction(viewer, game.ViewFor(viewer).Hand.First().InstanceId));
+                var session = HotSeatSession.Start(game, openHands: true);
+                renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var hand = renderer.HandOf(viewer);
+                var cards = hand.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                Assert.AreEqual(count, cards.Length);
+                var centre = Bounds(screenRect).center.x;
+                Assert.AreEqual(centre, (cards.Min(c => c.xMin) + cards.Max(c => c.xMax)) / 2f, 2f, $"{count} cards");
+                Assert.AreEqual(centre, Bounds((RectTransform)hand.Find("Hand pip strip")).center.x, 2f);
+                var endTurn = Bounds((RectTransform)renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn").transform);
+                Assert.IsFalse(cards.Any(c => c.Overlaps(endTurn)), "The fan narrows to clear END TURN.");
+            }
+        }
+
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
         public IEnumerator PlayAgainButton_RotatesStartingPlayerAndANewMenuSetupResetsIt()
         {
             var names = new[] { "Ada", "Grace", "Linus" };
