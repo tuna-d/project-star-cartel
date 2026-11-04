@@ -154,6 +154,7 @@ namespace StarCartel.Presentation
         private void OnDestroy()
         {
             if (_pointerClick != null) _pointerClick.performed -= OnPointerClickChanged;
+            FrameSpikeLog.GameEnded();
         }
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
@@ -243,11 +244,16 @@ namespace StarCartel.Presentation
             }
             if (DeveloperTools.Available)
             {
-                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
+                session.AIDecisionTimed += timing =>
+                {
+                    Debug.Log(timing.ToString());
+                    FrameSpikeLog.AIDecided(timing);
+                };
                 if (setup.LogAIReasoning)
                     session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
+            FrameSpikeLog.GameStarted();
             return session;
         }
 
@@ -433,7 +439,7 @@ namespace StarCartel.Presentation
             _drawnForLayout = deviceLayout.Version;
             _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
             screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
-            Canvas.ForceUpdateCanvases();
+            using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
             // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
             if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)
@@ -441,7 +447,7 @@ namespace StarCartel.Presentation
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
-            screenRenderer.Render(screen, _autoPlaying);
+            using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
             eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
@@ -450,8 +456,18 @@ namespace StarCartel.Presentation
             _nextAIStep = Time.unscaledTime + aiStepDelay;
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
             {
+                CountAITurns(screen);
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
+        }
+
+        /// <summary>Tells the frame-spike log (development builds) about each AI Player's turn that starts in <paramref name="screen"/>'s events.</summary>
+        private void CountAITurns(ScreenModel screen)
+        {
+            if (!DeveloperTools.Available) return;
+            foreach (var gameEvent in screen.EventsToPlay)
+                if (gameEvent is TurnStarted started && _setup.Seats[started.Player.Index] == SeatKind.AIPlayer)
+                    FrameSpikeLog.AITurnStarted();
         }
 
         /// <summary>
@@ -468,6 +484,7 @@ namespace StarCartel.Presentation
             }
             if (_celebrated) return;
             _celebrated = true;
+            FrameSpikeLog.GameEnded();
             _celebration ??= new GameEffects(screenRenderer);
             var cues = Feedback.ForWinnerScreen(screen.WinnerScreen, feedback);
             AudioService.Play(cues);
