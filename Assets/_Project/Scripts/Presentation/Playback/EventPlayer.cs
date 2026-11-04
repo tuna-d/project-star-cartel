@@ -129,7 +129,7 @@ namespace StarCartel.Presentation
             _next = 0;
             _finished = finished;
             _effects ??= new GameEffects(screenRenderer);
-            _effects.Begin(_cues.Select((cues, i) => (cues, i)).SelectMany(e => e.cues.Where(c => !IsReceivedCount(_events[e.i], c))));
+            _effects.Begin(_cues.Select((cues, i) => (cues, i)).SelectMany(e => e.cues.Where(c => !IsReceivedVaultCue(_events[e.i], c))));
             PrepareInvasions();
             PrepareSwaps();
             PrepareSatellites();
@@ -163,7 +163,7 @@ namespace StarCartel.Presentation
                 var gameEvent = _events[_next];
                 var cues = _cues[_next++];
                 var received = ReceivedByViewer(gameEvent);
-                Perform(PlaysArrivals(gameEvent) || received ? cues.Where(c => !IsArrivalCue(c) && !IsReceivedCount(gameEvent, c)).ToArray() : cues);
+                Perform(PlaysArrivals(gameEvent) || received ? cues.Where(c => !IsArrivalCue(c) && !IsReceivedVaultCue(gameEvent, c)).ToArray() : cues);
                 if (received) DeferArrivalCues((PaymentMade)gameEvent, cues);
                 var line = Notifications.Describe(gameEvent, _names);
                 if (line != null) moveLog.Add(line);
@@ -188,11 +188,12 @@ namespace StarCartel.Presentation
             && payment.Cards.Any(c => _screen.ReceivedCards.Contains(c.InstanceId));
 
         /// <summary>
-        /// Whether <paramref name="cue"/> counts the viewer's Vault total up for what <paramref name="gameEvent"/> pays them. The
-        /// Vault does not show those cards until they land, so the total counts up as each lands (<see cref="CardArrived"/>).
+        /// Whether <paramref name="cue"/> counts the viewer's Vault total up, or pops the amount over the Vault, for what
+        /// <paramref name="gameEvent"/> pays them. The Vault does not show those cards until they land, so both play as each
+        /// lands (<see cref="CardArrived"/>).
         /// </summary>
-        private bool IsReceivedCount(GameEvent gameEvent, FeedbackCue cue) =>
-            cue.Motion == MotionCueKind.Count && cue.Player == _viewer && cue.Amount > 0 && ReceivedByViewer(gameEvent);
+        private bool IsReceivedVaultCue(GameEvent gameEvent, FeedbackCue cue) =>
+            (cue.Motion == MotionCueKind.Count || cue.Motion == MotionCueKind.PopUp) && cue.Player == _viewer && cue.Amount > 0 && ReceivedByViewer(gameEvent);
 
         /// <summary>The cues that mark the Planet Groups a payment's Planets join wait for its last Planet to land (<see cref="ReleasePayment"/>).</summary>
         private void DeferArrivalCues(PaymentMade payment, IReadOnlyList<FeedbackCue> cues)
@@ -416,14 +417,18 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// A card the viewer received has landed: the parts of its column appear, the Vault total counts up for money, and the
+        /// A card the viewer received has landed: the parts of its column appear, the Vault total counts up and its amount pops up for money, and the
         /// cues waiting for it play.
         /// </summary>
         private void CardArrived(Card card)
         {
             screenRenderer.ShowColumnParts(card.InstanceId, !_feedback.ReduceMotion);
             if (!card.Definition.IsPlanet && card.Definition.CashValue > 0)
-                _effects.Play(new[] { FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, _viewer, amount: card.Definition.CashValue) });
+                _effects.Play(new[]
+                {
+                    FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, _viewer, amount: card.Definition.CashValue),
+                    FeedbackCue.PlayMotion(MotionCueKind.PopUp, CueTarget.Vault, _viewer, amount: card.Definition.CashValue),
+                });
             var cues = _payment.TakeArrival(card.InstanceId);
             if (cues != null) _effects.Play(cues);
         }

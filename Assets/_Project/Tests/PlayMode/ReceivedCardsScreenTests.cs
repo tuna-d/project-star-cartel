@@ -52,6 +52,9 @@ namespace StarCartel.Tests
 
             /// <summary>The highest Vault total the viewer's Vault showed in a frame in which the 3 Cr had not landed in it.</summary>
             public int HighestTotalWhileMoneyUnlanded;
+
+            /// <summary>Whether an amount popped up over a Vault in a frame in which the 3 Cr had not landed.</summary>
+            public bool SawPopUpWhileMoneyUnlanded;
         }
 
         private static int VaultTotalShown(ScreenRenderer renderer)
@@ -96,6 +99,7 @@ namespace StarCartel.Tests
                     var moneyLanded = drawnMoney != null && AlphaOf(drawnMoney) > 0f;
                     var total = VaultTotalShown(renderer);
                     if (!moneyLanded) watched.HighestTotalWhileMoneyUnlanded = Mathf.Max(watched.HighestTotalWhileMoneyUnlanded, total);
+                    if (!moneyLanded && GameObject.Find("Pop-up") != null) watched.SawPopUpWhileMoneyUnlanded = true;
                     if (column == null && holding)
                     {
                         if (drawnPlanet == null && drawnMoney == null) watched.HeldFramesClean++;
@@ -186,6 +190,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
             Assert.AreEqual(0, watched.HighestTotalWhileMoneyUnlanded, "The Vault total did not count the 3 Cr before it landed.");
+            Assert.IsFalse(watched.SawPopUpWhileMoneyUnlanded, "No amount popped up over the Vault before the 3 Cr landed.");
             yield return PlayModeWait.Until(() => VaultTotalShown(renderer) == 3, "the Vault total to count up to 3");
             Assert.AreEqual(3, VaultTotalShown(renderer), "Once the payment has played out the total counted up to 3.");
         }
