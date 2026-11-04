@@ -31,6 +31,11 @@ namespace StarCartel.Presentation
         private const float NextWidth = 52f;
         private const float MatchPointWidth = 104f;
         private const float TagNameGap = 6f;
+        private const float TagHeight = 16f;
+        private const float PortraitTagGap = 6f;
+        private const float PortraitNameTop = 80f;
+        private const float PortraitVaultTop = 102f;
+        private const float PortraitFloorTop = 122f;
 
         private const float DrawerMinWidth = 460f;
         private const float DrawerHeaderHeight = 38f;
@@ -274,23 +279,23 @@ namespace StarCartel.Presentation
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             var tagWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
-            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 82f, portrait ? 82f : 15f, portrait ? width : pillWidth - 90f - tagWidth, 24f);
+            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 82f, portrait ? PortraitNameTop : 15f, portrait ? width : pillWidth - 90f - tagWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 13f : 16f),
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? 106f : 42f,
+            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? PortraitVaultTop : 42f,
                 portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
             var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
-            var handTop = portrait ? 110f : 46f;
+            var handTop = portrait ? PortraitVaultTop + 4f : 46f;
             var hand = Ui.Text("Hand size", body.transform, bodyFont, Tokens.Type.Interface(14f), Tokens.Colors.Text, TextAlignmentOptions.Left,
                 table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
             hand.enableAutoSizing = true;
             hand.fontSizeMin = Tokens.Type.Interface(10f);
             hand.fontSizeMax = Tokens.Type.Interface(14f);
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
-            ShowCommPodTags(table, body.transform, width, portrait);
-            ShowCommPodFloor(table, body.transform, width, portrait);
+            ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
+            ShowCommPodFloor(table, body.transform, width, height, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (screen.SelectablePlayers.Contains(player))
             {
@@ -309,17 +314,43 @@ namespace StarCartel.Presentation
         private static void PlaceCommPodGlow(RectTransform glow, float pillX, float pillWidth) =>
             Ui.Place(glow, pillX - CommPodGlowMargin, -CommPodGlowMargin, pillWidth + 2f * CommPodGlowMargin, CommPodPillHeight + 2f * CommPodGlowMargin);
 
-        private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait)
+        /// <summary>
+        /// The NEXT or MATCH POINT tag. In landscape it sits in the pill's top right corner. In portrait the pill is only the avatar, so
+        /// the tag sits beside it in the avatar's row, on the side with more room, and may reach into the empty margin beside the
+        /// neighbouring Comm Pod's avatar; where that is narrower than the tag, its words shrink to fit.
+        /// </summary>
+        private void ShowCommPodTags(OpponentTable table, Transform parent, float width, bool portrait, float podX, int seat, int seats)
         {
             if (!table.IsNext && !table.IsMatchPoint) return;
             var tagWidth = table.IsMatchPoint ? MatchPointWidth : NextWidth;
             var tag = Ui.Panel(table.IsMatchPoint ? "Match Point" : "Next", parent,
                 table.IsMatchPoint ? CardPalette.Attack : Tokens.Colors.Accent, roundedSprite);
-            var pillWidth = Mathf.Min(width - 8f, CommPodPillMaxWidth);
-            Ui.Place(tag.rectTransform, portrait ? (width - tagWidth) / 2f : (width + pillWidth) / 2f - tagWidth - 6f,
-                portrait ? 210f : 18f, tagWidth, 16f);
+            var pillWidth = portrait ? CommPodPillHeight : Mathf.Min(width - 8f, CommPodPillMaxWidth);
+            if (portrait)
+            {
+                var areaWidth = commPodsArea.rect.width;
+                var share = areaWidth / seats;
+                var pillX = (width - pillWidth) / 2f;
+                var pillRight = pillX + pillWidth;
+                // Pod coordinates: how far the free strip beside the avatar runs to the right and to the left, up to the next
+                // avatar's pill and the edge of the Comm Pods area.
+                var rightEnd = seat < seats - 1 ? share + pillX - PortraitTagGap : areaWidth - podX - PortraitTagGap;
+                var leftStart = seat > 0 ? pillX + pillWidth - share + PortraitTagGap : PortraitTagGap - podX;
+                var rightRoom = rightEnd - (pillRight + PortraitTagGap);
+                var leftRoom = pillX - PortraitTagGap - leftStart;
+                var onRight = rightRoom >= leftRoom;
+                tagWidth = Mathf.Min(tagWidth, Mathf.Max(onRight ? rightRoom : leftRoom, 0f));
+                Ui.Place(tag.rectTransform, onRight ? pillRight + PortraitTagGap : pillX - PortraitTagGap - tagWidth,
+                    AvatarPadding + (AvatarSize - TagHeight) / 2f, tagWidth, TagHeight);
+            }
+            else Ui.Place(tag.rectTransform, (width + pillWidth) / 2f - tagWidth - 6f, 18f, tagWidth, TagHeight);
             var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(7f);
+            text.fontSizeMax = Tokens.Type.Interface(11f);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
             if (!table.IsMatchPoint) return;
             var opacity = tag.gameObject.AddComponent<CanvasGroup>();
@@ -328,11 +359,12 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The opponent's public Table drawn from the same columns as the viewer's Holo Floor.</summary>
-        private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, bool portrait)
+        private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, float podHeight, bool portrait)
         {
             var columns = table.Floor;
-            var top = portrait ? 128f : 86f;
-            var height = portrait ? 80f : 140f;
+            // In portrait the floor takes all the height under the Vault row down to the pod's bottom edge.
+            var top = portrait ? PortraitFloorTop : 86f;
+            var height = portrait ? podHeight - PortraitFloorTop : 140f;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
@@ -342,10 +374,10 @@ namespace StarCartel.Presentation
             }
             var floor = Ui.Rect("Miniature Holo Floor", parent);
             Ui.Place(floor, 4f, top, width - 8f, height);
-            const float padding = 4f;
+            var padding = portrait ? 2f : 4f;
             var gap = 6f;
             var taxHeight = portrait ? 16f : 20f;
-            const float labelGap = 6f;
+            var labelGap = portrait ? 4f : 6f;
             // Covered cards show only their Cash Value badge, so a stack is little taller than one card; the scale is as large
             // as the pod's height allows, up to MiniatureScale.
             var slots = columns.Max(c => c.Stack.Count);

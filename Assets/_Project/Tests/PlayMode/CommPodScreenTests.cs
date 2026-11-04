@@ -685,7 +685,79 @@ namespace StarCartel.Tests
             if (!portrait) Assert.Less(steps[0], columns[0].rect.width, "Six columns do not fit side by side, so they overlap instead of shrinking.");
             var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
             if (!portrait) Assert.AreEqual(0.28f, scale, 0.005f, "Three-card stacks keep the full size.");
+            else Assert.GreaterOrEqual(scale, 0.22f, "Portrait three-card stacks still beat the old 0.16.");
             Assert.AreEqual(2, columns.Count(c => c.Find("Complete frame") != null), "Only Complete Systems carry a frame.");
+        }
+
+        /// <summary>Five players; every opponent has Lyra 2/2 and Phoenix 2/2, so all four are at Match Point.</summary>
+        private static Game FourOpponentsAtMatchPoint()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 80).ToArray();
+            for (var seat = 1; seat < 5; seat++)
+            {
+                deck[seat] = deck[5 + seat] = definitions.First(d => d.Id == "planet.lyra");
+                deck[10 + seat] = deck[15 + seat] = definitions.First(d => d.Id == "planet.phoenix");
+            }
+            var game = Game.Create(5, deck, new Pcg32(7UL));
+            for (var round = 0; round < 2; round++)
+                for (var seat = 0; seat < 5; seat++)
+                {
+                    var player = new PlayerId(seat);
+                    // The viewer banks two cards, so the Hand limit never asks them to discard.
+                    if (seat == 0)
+                        foreach (var card in game.ViewFor(player).Hand.Take(2).ToArray())
+                            Assert.IsTrue(game.Execute(new PlayToVault(player, card.InstanceId)).Accepted);
+                    else
+                        foreach (var card in game.ViewFor(player).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                        {
+                            var placed = game.Execute(new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0]));
+                            Assert.IsTrue(placed.Accepted, $"round {round} seat {seat}: {placed.RejectionReason}");
+                        }
+                    var ended = game.Execute(new EndTurn(player, forced: true));
+                    Assert.IsTrue(ended.Accepted, $"round {round} seat {seat}: {ended.RejectionReason}");
+                }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator MatchPointTag_SitsBesideTheAvatarInPortrait_ClearOfTheFloor_AndTheMiniaturesGrow()
+        {
+            yield return Open(5);
+            yield return UseLayout(true);
+            _renderer.OneCommPodAtATime = true;
+            _renderer.ReduceMotion = true;
+            var game = FourOpponentsAtMatchPoint();
+            yield return Show(game);
+            var opponents = HotSeatSession.Start(game, openHands: true).Screen.Opponents;
+            Assert.AreEqual(4, opponents.Count);
+            Assert.IsTrue(opponents.All(o => o.IsMatchPoint), "The scripted game puts every opponent at Match Point.");
+            var area = Bounds((RectTransform)_renderer.CommPodOf(opponents[0].Player).parent);
+            foreach (var opponent in opponents)
+            {
+                var pod = _renderer.CommPodOf(opponent.Player);
+                var tag = (RectTransform)pod.Find("Match Point");
+                Assert.IsNotNull(tag, $"{opponent.Player} shows the Match Point tag.");
+                var tagBounds = Bounds(tag);
+                var avatar = Bounds(_renderer.AvatarOf(opponent.Player));
+                var floor = Bounds((RectTransform)pod.Find("Miniature Holo Floor"));
+                Assert.GreaterOrEqual(tagBounds.yMin, avatar.yMin - 0.1f, "The tag lies in the avatar's row.");
+                Assert.LessOrEqual(tagBounds.yMax, avatar.yMax + 0.1f, "The tag lies in the avatar's row.");
+                Assert.IsTrue(tagBounds.xMin >= avatar.xMax || tagBounds.xMax <= avatar.xMin, "The tag sits beside the avatar, not over it.");
+                Assert.IsFalse(tagBounds.Overlaps(floor), "The tag does not touch the Holo Floor.");
+                AssertWithin(tagBounds, area, "The tag stays in the Comm Pods area.");
+                foreach (var other in opponents)
+                {
+                    var pill = Bounds((RectTransform)_renderer.CommPodOf(other.Player).Find("Pill"));
+                    Assert.IsFalse(tagBounds.Overlaps(pill), $"The tag does not cover {other.Player}'s avatar pill.");
+                }
+                var label = tag.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.AreEqual("MATCH POINT", label.text, "The wording stays.");
+                Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, "The words fit inside the tag.");
+                var scale = pod.Find("Miniature Holo Floor").GetComponentInChildren<CardView>().transform.localScale.x;
+                Assert.GreaterOrEqual(scale, 0.25f, "The freed height goes to the miniatures (two-card stacks).");
+            }
         }
 
         private static void AssertWithin(Rect inner, Rect outer, string message)
