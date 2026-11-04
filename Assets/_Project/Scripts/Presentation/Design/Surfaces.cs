@@ -33,6 +33,10 @@ namespace StarCartel.Presentation
         private static Sprite _scanlines;
         private static Sprite _dots;
         private static Sprite _stampFrame;
+        private static Sprite _ledgerGlass;
+        private static Sprite _edgeFade;
+        private static Sprite _glassSheen;
+        private static Sprite _glassShadow;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -85,6 +89,103 @@ namespace StarCartel.Presentation
 
         /// <summary>A sliced thin square frame, for a rubber stamp.</summary>
         public static Sprite StampFrame => _stampFrame != null ? _stampFrame : _stampFrame = BuildStampFrame();
+
+        /// <summary>Pixels of a ledger-glass corner, as drawn on the canvas.</summary>
+        public const float LedgerGlassRadius = 16f;
+
+        /// <summary>
+        /// The Payment Ledger's Medium glass (docs/art/v0774-polish, tab 4), drawn without blur: a sliced rounded panel, about
+        /// 55 to 78 % opaque, lit at the top (a vertical gradient from a pale blue to dark navy). Its colours are in the
+        /// pixels, so it is used untinted.
+        /// </summary>
+        public static Sprite LedgerGlass => _ledgerGlass != null ? _ledgerGlass : _ledgerGlass = BuildLedgerGlass();
+
+        /// <summary>A horizontal white line fading to nothing at both ends: the bright top edge of the glass.</summary>
+        public static Sprite EdgeFade => _edgeFade != null ? _edgeFade : _edgeFade = BuildEdgeFade();
+
+        /// <summary>A faint white diagonal band on a transparent ground, stretched over a panel: its one sheen.</summary>
+        public static Sprite GlassSheen => _glassSheen != null ? _glassSheen : _glassSheen = BuildGlassSheen();
+
+        /// <summary>Pixels the <see cref="GlassShadow"/> reaches beyond the panel it lies behind.</summary>
+        public const float GlassShadowReach = 40f;
+
+        /// <summary>
+        /// A soft black shadow that lies only outside a rounded panel (its middle is empty), so a see-through panel in front
+        /// of it stays clear. Place it <see cref="GlassShadowReach"/> pixels larger than the panel on every side.
+        /// </summary>
+        public static Sprite GlassShadow => _glassShadow != null ? _glassShadow : _glassShadow = BuildGlassShadow();
+
+        private static Sprite BuildLedgerGlass()
+        {
+            const int s = 64;
+            const float r = LedgerGlassRadius;
+            var top = new Color(60f / 255f, 80f / 255f, 130f / 255f, 0.55f);
+            var middle = new Color(20f / 255f, 28f / 255f, 56f / 255f, 0.72f);
+            var bottom = new Color(14f / 255f, 20f / 255f, 40f / 255f, 0.78f);
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                var cover = Coverage(RoundedBox(x, y, s, s, r));
+                if (cover <= 0f) continue;
+                // y = 0 is the bottom row: the band between the corners carries the gradient.
+                var t = Mathf.Clamp01(1f - (y - r) / (s - 2f * r));
+                var colour = t < 0.6f ? Color.Lerp(top, middle, t / 0.6f) : Color.Lerp(middle, bottom, (t - 0.6f) / 0.4f);
+                colour.a *= cover;
+                pixels[y * s + x] = colour;
+            }
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, r);
+        }
+
+        private static Sprite BuildEdgeFade()
+        {
+            const int w = 64;
+            var pixels = new Color32[w * 2];
+            for (var x = 0; x < w; x++)
+            {
+                var u = Mathf.Abs((x + 0.5f) / w * 2f - 1f);
+                var t = Mathf.Clamp01((u - 0.05f) / 0.9f);
+                var a = 1f - t * t * (3f - 2f * t);
+                for (var y = 0; y < 2; y++) pixels[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            return WholeSprite(NewTexture(w, 2, TextureWrapMode.Clamp, pixels));
+        }
+
+        private static Sprite BuildGlassSheen()
+        {
+            const int s = 64;
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                // A band running from the top right down to the lower left, soft on both sides.
+                var u = (x + 0.5f) / s + (y + 0.5f) / s * 0.35f;
+                var a = Mathf.Clamp01(1f - Mathf.Abs(u - 0.62f) / 0.1f);
+                pixels[y * s + x] = new Color32(255, 255, 255, (byte)(a * a * 255f));
+            }
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels));
+        }
+
+        private static Sprite BuildGlassShadow()
+        {
+            const int reach = (int)GlassShadowReach;
+            const int core = 48;
+            const int s = core + 2 * reach;
+            var pixels = new Color32[s * s];
+            for (var y = 0; y < s; y++)
+            for (var x = 0; x < s; x++)
+            {
+                // Distance outside the panel's rounded rectangle, which sits in the middle of the texture.
+                var px = Mathf.Abs(x + 0.5f - s / 2f) - (core / 2f - LedgerGlassRadius);
+                var py = Mathf.Abs(y + 0.5f - s / 2f) - (core / 2f - LedgerGlassRadius);
+                var outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude + Mathf.Min(Mathf.Max(px, py), 0f) - LedgerGlassRadius;
+                var t = Mathf.Clamp01(outside / reach);
+                var fade = 1f - t * t * (3f - 2f * t);
+                var a = 0.45f * fade * fade * Mathf.Clamp01(outside + 0.5f);
+                pixels[y * s + x] = new Color32(0, 0, 0, (byte)(a * 255f));
+            }
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, reach);
+        }
 
         private static Sprite BuildHoloSheet(bool rimOnly)
         {

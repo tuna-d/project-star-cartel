@@ -1884,6 +1884,14 @@ namespace StarCartel.Presentation
         private HoloButton Tinted(string label, Color colour, Action clicked, float minWidth, bool interactable = true) =>
             Fit(_style.TintedButton(overlayArea, label, colour, () => clicked(), interactable, Tokens.Type.Caption), minWidth);
 
+        /// <summary>A button with only its label, for a low-key action such as Undo.</summary>
+        private HoloButton Quiet(string label, Action clicked, float minWidth, bool interactable = true) =>
+            Fit(_style.QuietButton(overlayArea, label, () => clicked(), interactable, Tokens.Type.Caption), minWidth);
+
+        /// <summary>A button drawn as a frame and label in <paramref name="colour"/>, ranking under a filled button.</summary>
+        private HoloButton Outlined(string label, Color colour, Action clicked, float minWidth, bool interactable = true) =>
+            Fit(_style.OutlinedButton(overlayArea, label, colour, () => clicked(), interactable, Tokens.Type.Caption), minWidth);
+
         private HoloButton CancelButton() => Plain("CANCEL", () => Cancelled?.Invoke(), DismissButtonWidth);
 
         /// <summary>Sizes a bar button: at least <paramref name="minWidth"/> wide, wider when its label needs the room.</summary>

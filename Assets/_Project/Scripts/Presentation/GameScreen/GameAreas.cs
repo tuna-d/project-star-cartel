@@ -105,8 +105,8 @@ namespace StarCartel.Presentation
         /// <summary>The Table in landscape while the viewer pays: right of the piles, left of the Vault icon, from under the Ledger to near the screen's foot.</summary>
         private const float LandscapePaymentTableLeft = 330f;
         private const float LandscapePaymentTableRight = 270f;
-        private const float LandscapePaymentTableTop = 520f;
-        private const float LandscapePaymentTableHeight = 510f;
+        private const float LandscapePaymentTableTop = 566f;
+        private const float LandscapePaymentTableHeight = 464f;
 
         /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
         private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;

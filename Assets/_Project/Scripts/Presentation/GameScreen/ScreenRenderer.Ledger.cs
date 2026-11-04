@@ -22,23 +22,25 @@ namespace StarCartel.Presentation
         private const float LedgerTop = 244f;
         private const float HandoffLedgerTop = 24f;
         private const float LedgerGutter = 24f;
-        private const float LedgerPadding = 12f;
+        private const float LedgerPadding = 18f;
         private static readonly Color LedgerStampColour = CardPalette.Hex("#E24BD8");
-        private static readonly Color LedgerSheetColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.92f);
         private const float LedgerRowHeight = 64f;
-        private const float LedgerViewerRowHeight = 96f;
-        private const float LedgerRowGap = Tokens.Space.S;
+        private const float LedgerViewerRowHeight = 132f;
+        private const float LedgerRowGap = 12f;
+
+        /// <summary>The extra room between the header and the first row.</summary>
+        private const float LedgerHeaderGap = 6f;
         private const float LedgerCardScale = 0.18f;
         private const float LedgerChosenScale = 0.24f;
         private const float LedgerPlayedScale = 0.16f;
         private const float LedgerPortraitPlayedScale = 0.24f;
         private const float LedgerNameWidth = 180f;
         private const float LedgerPortraitNameWidth = 150f;
-        private const float LedgerPaidWidth = 220f;
+        private const float LedgerUndoWidth = 100f, LedgerShieldsWidth = 230f, LedgerPayWidth = 240f;
         private const float LedgerButtonHeight = 44f;
         private const float LedgerSwatch = 36f;
+        private const float LedgerPayerInset = 12f;
         private const float LedgerCardGap = 8f;
-        private const int LedgerLeastSlots = 3;
 
         /// <summary>The room left free under the ledger: the hand's place, where the Holo Floor lies while the viewer pays.</summary>
         private const float LedgerBottomGap = 12f;
@@ -179,12 +181,12 @@ namespace StarCartel.Presentation
             var hasPlayed = ledger.PlayedCard != null;
             var playedScale = portrait ? LedgerPortraitPlayedScale : LedgerPlayedScale;
             var header = portrait ? 80f : 48f;
-            var viewerHeight = portrait ? 188f : LedgerViewerRowHeight;
+            var viewerHeight = LedgerViewerRowHeight;
             var otherCount = ledger.Rows.Count - (viewerRow != null ? 1 : 0);
             // Two pills per line on desktop; a phone keeps each payer's cards and notes readable on a full line.
             var columns = portrait ? 1 : Mathf.Min(2, Mathf.Max(1, otherCount));
             var pillLines = Mathf.CeilToInt((float)otherCount / columns);
-            var height = 2f * LedgerPadding + header + LedgerRowGap
+            var height = 2f * LedgerPadding + header + LedgerRowGap + LedgerHeaderGap
                 + (viewerRow != null ? viewerHeight + (otherCount > 0 ? LedgerRowGap : 0f) : 0f)
                 + pillLines * LedgerRowHeight + Mathf.Max(0, pillLines - 1) * LedgerRowGap;
             var top = into != null ? HandoffLedgerTop : portrait ? GameAreas.PortraitLedgerTop : LedgerTop;
@@ -192,23 +194,16 @@ namespace StarCartel.Presentation
             var room = Mathf.Max(200f, bottom - LedgerBottomGap - top);
             var fit = Mathf.Min(1f, room / height);
 
-            var panel = Ui.Panel("Payment Ledger", layer, LedgerSheetColour, roundedSprite);
-            panel.raycastTarget = true;
-            var root = panel.rectTransform;
+            var root = Ui.Rect("Payment Ledger", layer);
             Ui.Place(root, (area.width - width * fit) / 2f, top, width, height);
             root.localScale = new Vector3(fit, fit, 1f);
-            var shadow = panel.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
-            shadow.effectDistance = new Vector2(0f, -10f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             var view = new LedgerView(this, ledger, root, group, playing);
-            var rim = Ui.Stretch(Ui.Rect("Glass rim", root)).gameObject.AddComponent<GlassSlateRim>();
-            rim.EndColour = ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action;
-            rim.raycastTarget = false;
+            ShowLedgerGlass(root, width, height, ledger);
 
             ShowLedgerHeader(screen, ledger, root, width, hasPlayed ? CardWidth * playedScale + 12f : 0f, header);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
-            var rowTop = LedgerPadding + header + LedgerRowGap;
+            var rowTop = LedgerPadding + header + LedgerRowGap + LedgerHeaderGap;
             var pillWidth = (width - 2f * LedgerPadding - (columns - 1) * LedgerRowGap) / columns;
             if (!portrait) pillWidth = Mathf.Min(560f, pillWidth);
             var pill = 0;
@@ -228,6 +223,37 @@ namespace StarCartel.Presentation
                 }
             }
             return view;
+        }
+
+        /// <summary>
+        /// The Medium glass behind a ledger, drawn without blur (docs/art/v0774-polish, tab 4): an outside-only shadow, the
+        /// 55 to 78 % opaque panel lit at the top, a bright 1.5 px top edge, one faint diagonal sheen and the brighter Glass
+        /// slate rim.
+        /// </summary>
+        private void ShowLedgerGlass(RectTransform root, float width, float height, PaymentLedger ledger)
+        {
+            var reach = Surfaces.GlassShadowReach;
+            var shadow = Ui.Panel("Glass shadow", root, Color.white, Surfaces.GlassShadow);
+            Ui.Place(shadow.rectTransform, -reach, -reach, width + 2f * reach, height + 2f * reach);
+            var glass = Ui.Panel("Glass", root, Color.white, Surfaces.LedgerGlass);
+            glass.raycastTarget = true;
+            Ui.Stretch(glass.rectTransform);
+            var sheen = Ui.Panel("Glass sheen", root, CardPalette.WithAlpha(Color.white, 0.07f), Surfaces.GlassSheen);
+            sheen.type = Image.Type.Simple;
+            Ui.Place(sheen.rectTransform, Surfaces.LedgerGlassRadius, 2f, width - 2f * Surfaces.LedgerGlassRadius, height - 4f);
+            var edge = Ui.Panel("Glass top edge", root, CardPalette.WithAlpha(Color.white, 0.8f), Surfaces.EdgeFade);
+            edge.type = Image.Type.Simple;
+            Ui.Place(edge.rectTransform, Surfaces.LedgerGlassRadius, 0f, width - 2f * Surfaces.LedgerGlassRadius, 1.5f);
+            var rim = Ui.Stretch(Ui.Rect("Glass rim", root)).gameObject.AddComponent<GlassSlateRim>();
+            rim.EndColour = ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action;
+            rim.raycastTarget = false;
+        }
+
+        /// <summary>A hairline round a ledger row, so its lighter fill reads as a surface on the glass.</summary>
+        private static void AddHairline(RectTransform row)
+        {
+            var line = Ui.Panel("Hairline", row, CardPalette.WithAlpha(Color.white, 0.08f), Surfaces.StampFrame);
+            Ui.Stretch(line.rectTransform);
         }
 
         /// <summary>The compact title and the creditor, sharing a line on desktop and wrapping on a phone.</summary>
@@ -274,13 +300,13 @@ namespace StarCartel.Presentation
         {
             var swatch = Ui.Panel("Comm Pod", body, CommPodColour(payer));
             swatch.sprite = Surfaces.Disc;
-            Ui.Place(swatch.rectTransform, Tokens.Space.S, top, LedgerSwatch, LedgerSwatch);
+            Ui.Place(swatch.rectTransform, LedgerPayerInset, top, LedgerSwatch, LedgerSwatch);
             var name = screen != null ? screen.NameOf(payer) : payer.ToString();
             var initial = Ui.Text("Initial", swatch.transform, headingFont, Tokens.Type.Interface(22f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 name.Substring(0, 1).ToUpperInvariant());
             Ui.Stretch(initial.rectTransform);
 
-            var textLeft = Tokens.Space.S + LedgerSwatch + Tokens.Space.S;
+            var textLeft = LedgerPayerInset + LedgerSwatch + Tokens.Space.S;
             var label = _style.Heading("Name", body, name, Tokens.Type.Caption, colour: Tokens.Colors.Text);
             label.fontStyle = FontStyles.UpperCase;
             label.alignment = TextAlignmentOptions.Left;
@@ -297,7 +323,8 @@ namespace StarCartel.Presentation
         private void ShowLedgerRow(ScreenModel screen, PaymentLedger ledger, LedgerRow row, int index, LedgerView view, RectTransform root,
             float left, float top, float width, bool portrait, bool playing)
         {
-            var body = Ui.Panel($"Row {index}", root, new Color(1f, 1f, 1f, 0.008f), roundedSprite);
+            var body = Ui.Panel($"Row {index}", root, new Color(1f, 1f, 1f, 0.05f), roundedSprite);
+            AddHairline(body.rectTransform);
             Ui.Place(body.rectTransform, left, top, width, LedgerRowHeight);
             var nameWidth = 150f;
             ShowPayer(screen, row.Payer, body.transform, 8f, nameWidth, Notifications.PaymentOwes(row));
@@ -374,97 +401,130 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's row while they pay, highlighted: places for the cards chosen so far (a chosen card is tapped to
-        /// unchoose it), a large "Paid x / y" with a fill bar, and Pay, Undo and Raise Shields. Dropping a card on it chooses it.
+        /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name and debt,
+        /// the cards picked so far as small cards each with a × that takes it back (nothing, no empty slots, until
+        /// something is picked) and "Paid x / y" over a wide bar, gold until the picks cover the debt and green after.
+        /// Bottom, right-aligned 16 px apart: Undo, Raise Shields when it is offered and Pay, the largest, dimmed until
+        /// the picks cover the debt or every payable card is picked. Dropping a card on the row picks it.
         /// </summary>
         private void ShowViewerRow(ScreenModel screen, LedgerRow row, LedgerView view, RectTransform root, float left, float top,
             float width, float height, bool portrait)
         {
-            var body = Ui.Panel("Your row", root, new Color(1f, 1f, 1f, 0.012f), roundedSprite);
+            var body = Ui.Panel("Your row", root, new Color(1f, 1f, 1f, 0.05f), roundedSprite);
             Ui.Place(body.rectTransform, left, top, width, height);
             body.raycastTarget = true;
+            AddHairline(body.rectTransform);
             var rect = body.rectTransform;
             _paymentDropArea = rect;
             _playControls.Add(rect);
             view.ViewerRow = rect;
 
-            const float lineHeight = 80f;
+            const float edge = 16f, gap = 16f, topTier = 14f, cardTop = 6f;
             var nameWidth = portrait ? LedgerPortraitNameWidth : LedgerNameWidth;
-            var lineTop = Tokens.Space.S;
-            ShowPayer(screen, row.Payer, rect, lineTop + (lineHeight - LedgerSwatch) / 2f - 12f, nameWidth, Notifications.PaymentOwes(row));
+            ShowPayer(screen, row.Payer, rect, topTier, nameWidth, Notifications.PaymentOwes(row));
 
-            var controlsWidth = portrait ? 0f : (screen.ShieldPrompt != null ? 460f : 260f);
-            var paidWidth = portrait ? width - 24f : LedgerPaidWidth;
-            var slotsLeft = nameWidth;
-            var slotsWidth = portrait ? width - nameWidth - Tokens.Space.M : width - nameWidth - paidWidth - controlsWidth - 2f * Tokens.Space.M;
-            var cardWidth = CardWidth * LedgerChosenScale;
-            var cardHeight = CardHeight * LedgerChosenScale;
-            var slotCount = Mathf.Max(LedgerLeastSlots, row.Chosen.Count + 1);
-            var step = Mathf.Max(0f, Mathf.Min(cardWidth + LedgerCardGap, slotCount > 1 ? (slotsWidth - cardWidth) / (slotCount - 1) : 0f));
-            var scale = Mathf.Min(LedgerChosenScale, (lineHeight - 8f) / CardHeight);
-            cardWidth = CardWidth * scale;
-            cardHeight = CardHeight * scale;
-            var slots = Ui.Rect("Chosen", rect);
-            Ui.Place(slots, slotsLeft, lineTop, slotsWidth, lineHeight);
-            for (var i = 0; i < slotCount; i++)
+            // The picked cards sit between the name and "Paid", which makes room for them; with none, "Paid" starts at once.
+            var scale = Mathf.Min(LedgerChosenScale, 62f / CardHeight);
+            var cardWidth = CardWidth * scale;
+            var cardHeight = CardHeight * scale;
+            var zoneLeft = nameWidth + 16f;
+            var count = row.Chosen.Count;
+            var zoneRoom = (width - zoneLeft - edge) * 0.4f;
+            var step = count > 1 ? Mathf.Max(14f, Mathf.Min(cardWidth + LedgerCardGap, (zoneRoom - cardWidth) / (count - 1))) : 0f;
+            var paidLeft = zoneLeft + (count == 0 ? 0f : cardWidth + (count - 1) * step + 24f);
+            var paidWidth = width - paidLeft - edge - 4f;
+            for (var i = 0; i < count; i++)
             {
-                var x = i * step;
-                if (i < row.Chosen.Count)
-                {
-                    var card = row.Chosen[i];
-                    var ghost = CreateGhost(card, slots);
-                    ghost.name = $"Chosen {card}";
-                    ghost.anchorMin = ghost.anchorMax = new Vector2(0f, 0.5f);
-                    ghost.anchoredPosition = new Vector2(x + cardWidth / 2f, 0f);
-                    ghost.localScale = new Vector3(scale, scale, 1f);
-                    // A chosen card is tapped again, here as where it lies, to unchoose it.
-                    var tap = Ui.Panel($"Unchoose {card.InstanceId}", slots, Color.clear);
-                    tap.raycastTarget = true;
-                    Ui.Place(tap.rectTransform, x, (lineHeight - cardHeight) / 2f, cardWidth, cardHeight);
-                    var id = card.InstanceId;
-                    tap.gameObject.AddComponent<Button>().onClick.AddListener(() => CardClicked?.Invoke(id));
-                }
-                else
-                {
-                    var outline = Ui.Panel("Empty slot", slots, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.5f), Surfaces.DashedCardOutline);
-                    Ui.Place(outline.rectTransform, x, (lineHeight - cardHeight) / 2f, cardWidth, cardHeight);
-                }
+                var card = row.Chosen[i];
+                var x = zoneLeft + i * step;
+                var ghost = CreateGhost(card, rect);
+                ghost.name = $"Chosen {card}";
+                ghost.anchorMin = ghost.anchorMax = new Vector2(0f, 1f);
+                ghost.pivot = new Vector2(0.5f, 0.5f);
+                ghost.anchoredPosition = new Vector2(x + cardWidth / 2f, -(cardTop + cardHeight / 2f));
+                ghost.localScale = new Vector3(scale, scale, 1f);
+                var id = card.InstanceId;
+                // The card itself is tapped to take it back too, as the card lying lifted in the Table is.
+                var tap = Ui.Panel($"Unchoose {id}", rect, Color.clear);
+                tap.raycastTarget = true;
+                Ui.Place(tap.rectTransform, x, cardTop, cardWidth, cardHeight);
+                tap.gameObject.AddComponent<Button>().onClick.AddListener(() => CardClicked?.Invoke(id));
+                ShowTakeBack(rect, x + cardWidth, cardTop, id);
             }
 
             var owed = row.Owed ?? 0;
-            var paidColour = row.ChosenTotal >= owed ? CardPalette.Hex("#5FD36A") : CardPalette.Crystal;
-            var paidLeft = portrait ? 12f : width - controlsWidth - paidWidth - Tokens.Space.M;
-            var paidTop = portrait ? 84f : 14f;
-            var paid = _style.Heading("Paid", rect, Notifications.LedgerPaid(row), Tokens.Type.Lead, colour: paidColour);
+            var covered = row.ChosenTotal >= owed;
+            var paidColour = covered ? CardPalette.Hex("#5FD36A") : CardPalette.Crystal;
+            var paid = _style.Heading("Paid", rect, Notifications.LedgerPaid(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
             paid.enableAutoSizing = true;
             paid.fontSizeMin = Tokens.Type.Caption;
             paid.fontSizeMax = Tokens.Type.Lead;
-            Ui.Place(paid.rectTransform, paidLeft, paidTop, paidWidth, 36f);
-            var track = Ui.Panel("Payment progress", rect, Tokens.Colors.Background, roundedSprite);
-            Ui.Place(track.rectTransform, paidLeft, paidTop + 40f, paidWidth, 6f);
+            Ui.Place(paid.rectTransform, paidLeft, topTier, paidWidth, 36f);
+            var track = Ui.Panel("Payment progress", rect, CardPalette.Hex("#2A3354"), roundedSprite);
+            Ui.Place(track.rectTransform, paidLeft, topTier + 38f, paidWidth, 6f);
             var fill = Ui.Panel("Paid amount", track.transform, paidColour, roundedSprite);
             Ui.Place(fill.rectTransform, 0f, 0f, paidWidth * Mathf.Clamp01((float)row.ChosenTotal / Mathf.Max(1, owed)), 6f);
 
-            var buttons = new List<HoloButton>
+            // Bottom tier: right-aligned, 16 px apart, Pay widest. A phone's narrower room shrinks them together.
+            var undo = Quiet("UNDO", () => Undone?.Invoke(), LedgerUndoWidth, screen.ChosenCards.Count > 0);
+            var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), LedgerPayWidth, screen.CanConfirm);
+            if (screen.CanConfirm) ShowPayAmount(pay, row.ChosenTotal);
+            var shields = screen.ShieldPrompt != null
+                ? Outlined("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), LedgerShieldsWidth, screen.CanRaiseShields) : null;
+            var buttons = shields != null ? new[] { undo, shields, pay } : new[] { undo, pay };
+            var widths = buttons.Select(b => b == pay ? LedgerPayWidth : b == shields ? LedgerShieldsWidth : LedgerUndoWidth).ToArray();
+            var room = width - 2f * edge - (buttons.Length - 1) * gap;
+            var shrink = Mathf.Min(1f, room / widths.Sum());
+            var buttonX = width - edge;
+            for (var i = buttons.Length - 1; i >= 0; i--)
             {
-                Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), StandardButtonWidth, screen.CanConfirm),
-                Plain("UNDO", () => Undone?.Invoke(), 110f, screen.ChosenCards.Count > 0),
-            };
-            if (screen.ShieldPrompt != null) buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
-            foreach (var button in buttons) button.transform.SetParent(rect, false);
-            var buttonsLeft = portrait ? 12f : width - controlsWidth;
-            var buttonsTop = portrait ? 136f : 4f;
-            var buttonRoom = portrait ? width - 24f : controlsWidth - 12f;
-            var weights = !portrait && buttons.Count == 3 ? new[] { 1f, 1f, 2f } : buttons.Select(_ => 1f).ToArray();
-            var unit = (buttonRoom - (buttons.Count - 1) * 8f) / weights.Sum();
-            var buttonX = buttonsLeft;
-            for (var i = 0; i < buttons.Count; i++)
-            {
-                var buttonWidth = unit * weights[i];
-                Ui.Place((RectTransform)buttons[i].transform, buttonX, buttonsTop, buttonWidth, LedgerButtonHeight);
-                buttonX += buttonWidth + 8f;
+                var buttonWidth = widths[i] * shrink;
+                buttonX -= buttonWidth;
+                buttons[i].transform.SetParent(rect, false);
+                Ui.Place((RectTransform)buttons[i].transform, buttonX, height - LedgerButtonHeight - 12f, buttonWidth, LedgerButtonHeight);
+                buttonX -= gap;
             }
             view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
+        }
+
+        /// <summary>The × at the top right of a picked card in the viewer's row, which takes that card back.</summary>
+        private void ShowTakeBack(RectTransform row, float cardRight, float cardTop, int cardId)
+        {
+            const float size = 22f;
+            var button = Ui.Panel($"Take back {cardId}", row, CardPalette.Hex("#1A2440"), Surfaces.Disc);
+            button.raycastTarget = true;
+            Ui.Place(button.rectTransform, cardRight - size * 0.6f, cardTop - size * 0.4f, size, size);
+            foreach (var angle in new[] { 45f, -45f })
+            {
+                var stroke = Ui.Panel("Cross", button.transform, Tokens.Colors.Text);
+                var strokeRect = stroke.rectTransform;
+                strokeRect.anchorMin = strokeRect.anchorMax = strokeRect.pivot = new Vector2(0.5f, 0.5f);
+                strokeRect.anchoredPosition = Vector2.zero;
+                strokeRect.sizeDelta = new Vector2(10f, 2f);
+                strokeRect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+            var click = button.gameObject.AddComponent<Button>();
+            click.targetGraphic = button;
+            click.onClick.AddListener(() => CardClicked?.Invoke(cardId));
+        }
+
+        /// <summary>Lights Pay with what it pays: the picked cards' total after the word, in the button's dark label colour.</summary>
+        private void ShowPayAmount(HoloButton pay, int total)
+        {
+            var label = pay.GetComponentInChildren<TMP_Text>();
+            label.alignment = TextAlignmentOptions.Right;
+            var labelRect = label.rectTransform;
+            labelRect.anchorMin = new Vector2(0f, 0f);
+            labelRect.anchorMax = new Vector2(0.5f, 1f);
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = new Vector2(-4f, 0f);
+            var amount = Ui.Text("Amount", pay.transform, headingFont, Tokens.Type.Caption, Tokens.Colors.Background, TextAlignmentOptions.Left,
+                Crystals.Format(total));
+            var amountRect = amount.rectTransform;
+            amountRect.anchorMin = new Vector2(0.5f, 0f);
+            amountRect.anchorMax = new Vector2(1f, 1f);
+            amountRect.offsetMin = new Vector2(4f, 0f);
+            amountRect.offsetMax = Vector2.zero;
         }
 
         /// <summary>

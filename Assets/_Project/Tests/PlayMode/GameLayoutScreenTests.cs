@@ -79,7 +79,8 @@ namespace StarCartel.Tests
                 // The design system gives a button that cannot be pressed its own, faded look: gold and teal when it can.
                 Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Fill));
                 Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Label));
-                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(shields.LookFor(ButtonState.Normal).Fill));
+                Assert.AreEqual(ButtonKind.Outlined, shields.Kind, "Raise Shields in the Ledger is the outlined choice.");
+                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(shields.LookFor(ButtonState.Normal).Label));
                 Assert.AreEqual(choosePayment, pay.interactable);
                 if (choosePayment) Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
                 else Assert.AreEqual(ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Disabled).Fill), ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
