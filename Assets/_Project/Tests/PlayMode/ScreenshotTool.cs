@@ -212,6 +212,54 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves an AI Player's Bounty payment (a Draco Planet and 3 Cr) reaching the viewer, as <c>Logs/screenshot-received-held-landscape.png</c>
+        /// and <c>-portrait.png</c> while the Payment Ledger holds the cards (the Holo Floor and the Vault show nothing of them), and
+        /// <c>screenshot-received-landed-*.png</c> once the Ledger has closed and the cards have landed.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAReceivedPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return ReceivedPaymentFrames(DevicePlatform.Desktop, 800f, 1920, 1080, "landscape");
+            yield return ReceivedPaymentFrames(DevicePlatform.Mobile, 360f, 1080, 2340, "portrait");
+        }
+
+        private static IEnumerator ReceivedPaymentFrames(DevicePlatform platform, float shorterSideDp, int width, int height, string suffix)
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var game = Object.FindFirstObjectByType<GameScreen>();
+            // The AI Player waits while the window is set up.
+            game.enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return Prepare(layout, platform, shorterSideDp, width, height);
+            game.enabled = true;
+
+            var held = false;
+            for (var waited = 0f; waited < 90f && !held; waited += Time.unscaledDeltaTime)
+            {
+                var ledger = playback.Ledger;
+                held = ledger != null && ledger.HoldsCards && ledger.LandedCards(0).Count == ledger.Ledger.Rows[0].Given.Count;
+                if (!held) yield return null;
+            }
+            Assert.IsTrue(held, $"The Ledger held the AI Player cards (ledger {playback.Ledger != null}, holds {playback.Ledger?.HoldsCards}, note [{(playback.Ledger != null ? playback.Ledger.NoteText(0) : "")}], playing {playback.IsPlaying}, game {game.enabled}).");
+            Assert.IsFalse(renderer.FloorColumns.Any(c => c != null && c.name == "Column Draco"), "The Floor shows no Draco column yet.");
+            for (var i = 0; i < 10; i++) yield return null;
+            Snap(layout, width, height, $"screenshot-received-held-{suffix}.png");
+
+            for (var waited = 0f; waited < 90f && (playback.Ledger != null || playback.IsPlaying); waited += Time.unscaledDeltaTime) yield return null;
+            for (var i = 0; i < 90; i++) yield return null;
+            Assert.IsTrue(renderer.FloorColumns.Any(c => c != null && c.name == "Column Draco"), "The Draco column came with the Planet.");
+            Snap(layout, width, height, $"screenshot-received-landed-{suffix}.png");
+        }
+
+        /// <summary>
         /// Saves the staged game screen with the Vault drawer opened by a click as <c>Logs/screenshot-vault-open-landscape.png</c>
         /// and <c>Logs/screenshot-vault-open-portrait.png</c>: it lies under the Vault icon and stays on screen.
         /// </summary>
