@@ -84,7 +84,7 @@ namespace StarCartel.Presentation
     }
 
     /// <summary>Where a card lies, as far as it changes a Wildcard Planet's look.</summary>
-    public readonly struct CardPlacement
+    public readonly struct CardPlacement : IEquatable<CardPlacement>
     {
         public RoguePlanetState RoguePlanet { get; }
 
@@ -99,6 +99,13 @@ namespace StarCartel.Presentation
             System = system;
             IsInPlanetGroup = isInPlanetGroup;
         }
+
+        public bool Equals(CardPlacement other) =>
+            RoguePlanet == other.RoguePlanet && System == other.System && IsInPlanetGroup == other.IsInPlanetGroup;
+
+        public override bool Equals(object other) => other is CardPlacement placement && Equals(placement);
+
+        public override int GetHashCode() => ((int)RoguePlanet * 397 + (int)System) * 2 + (IsInPlanetGroup ? 1 : 0);
 
         public static CardPlacement Unassigned => new CardPlacement(RoguePlanetState.Unassigned, default);
 

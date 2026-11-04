@@ -40,8 +40,8 @@ namespace StarCartel.Presentation
         /// </summary>
         private void ShowPiles(ScreenModel screen, PlayerView view)
         {
-            Ui.Clear(drawPileArea);
-            Ui.Clear(playedPileArea);
+            ClearArea(drawPileArea);
+            ClearArea(playedPileArea);
             ShowDrawPile(screen, view);
             ShowPlayedPileStack(screen, view);
         }
@@ -79,7 +79,8 @@ namespace StarCartel.Presentation
                 for (var i = PlayedPileEdgeLayers; i >= 1; i--) PileEdge("Played pile edge", playedPileArea, i);
                 var top = cards[cards.Count - 1];
                 var cardScope = FrameSpikeLog.Measure(FramePart.Cards);
-                var card = Instantiate(cardPrefab, playedPileArea, false);
+                var visual = library != null ? library.Find(top.Definition.Id) : null;
+                var card = _pool.Acquire(top.InstanceId, top.Definition, visual, default, playedPileArea);
                 card.name = top.ToString();
                 var rect = (RectTransform)card.transform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
@@ -88,7 +89,8 @@ namespace StarCartel.Presentation
                 var area = playedPileArea.rect;
                 var scale = Mathf.Min(area.width / CardWidth, area.height / CardHeight);
                 rect.localScale = new Vector3(scale, scale, 1f);
-                card.Show(top.Definition, library != null ? library.Find(top.Definition.Id) : null);
+                _pool.Show(card, top.Definition, visual, default);
+                card.PlateOnTop = false;
                 cardScope.Dispose();
                 if (screen.PlayedPileTopOwner is PlayerId owner) ShowOwnerTag(screen, owner);
                 var hit = Ui.Panel("Open", playedPileArea, Color.clear);
