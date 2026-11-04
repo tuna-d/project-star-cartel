@@ -39,16 +39,16 @@ namespace StarCartel.Presentation
             var glow = Ui.Panel("Glow", root, CardPalette.WithAlpha(colour, 0.6f), Surfaces.SoftGlow);
             Ui.Place(glow.rectTransform, -0.14f * width, height - 0.06f * width, 1.28f * width, 0.3f * width);
 
-            var body = Ui.Panel("Body", root, CardPalette.WithAlpha(colour, 0.05f), rounded);
+            var body = Ui.Panel("Body", root, CardPalette.WithAlpha(colour, 0.04f), rounded);
             Ui.Stretch(body.rectTransform);
 
             // A light that rises from the bottom.
-            var light = Ui.Panel("Light", root, CardPalette.WithAlpha(colour, 0.3f), Surfaces.Reflection);
+            var light = Ui.Panel("Light", root, CardPalette.WithAlpha(colour, 0.18f), Surfaces.Reflection);
             light.type = Image.Type.Simple;
             Ui.Stretch(light.rectTransform, 1f, 1f, 1f, 1f);
             light.rectTransform.localScale = new Vector3(1f, -1f, 1f);
 
-            var lines = Ui.Panel("Scanlines", root, CardPalette.WithAlpha(colour, 0.12f), Surfaces.Scanlines);
+            var lines = Ui.Panel("Scanlines", root, CardPalette.WithAlpha(colour, 0.1f), Surfaces.Scanlines);
             lines.type = Image.Type.Tiled;
             Ui.Stretch(lines.rectTransform, 2f, 2f, 2f, 2f);
 

@@ -183,6 +183,35 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the staged game screen while a Planet is held, as <c>Logs/screenshot-landing-ghost-landscape.png</c> and
+        /// <c>Logs/screenshot-landing-ghost-portrait.png</c>: the Draco / Andromeda Dual Planet is picked up.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLandingGhosts_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+
+            void Hold()
+            {
+                // The Draco / Andromeda Dual Planet fits the Andromeda group and would start a Draco group.
+                var drag = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardDrag>().First(d => d.name.StartsWith("dual.draco-andromeda#"));
+                drag.OnBeginDrag(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 42, dragging = true });
+                Assert.AreEqual(2, renderer.HoloFloor.GetComponentsInChildren<RectTransform>(true).Count(r => r.name == "Landing ghost"));
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landing-ghost-landscape.png", Hold);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-landing-ghost-portrait.png", Hold);
+        }
+
+        /// <summary>
         /// Saves the staged game screen with the Vault drawer opened by a click as <c>Logs/screenshot-vault-open-landscape.png</c>
         /// and <c>Logs/screenshot-vault-open-portrait.png</c>: it lies under the Vault icon and stays on screen.
         /// </summary>

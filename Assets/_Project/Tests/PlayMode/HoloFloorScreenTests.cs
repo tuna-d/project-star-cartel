@@ -515,11 +515,13 @@ namespace StarCartel.Tests
         public IEnumerator TheGhosts_BreatheSlowly_AndStandStillAtTheMiddleOfTheBreathUnderReduceMotion()
         {
             yield return Open(DracoOnTheFloor(), 2, false);
-            var card = _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"));
-            var drag = card.GetComponent<CardDrag>();
-            var pointer = new PointerEventData(EventSystem.current) { pointerId = 42, position = Centre((RectTransform)card.transform), dragging = true };
+            CardDrag Phoenix() => _renderer.HandOf(new PlayerId(0)).GetComponentsInChildren<CardView>()
+                .Single(c => c.name.StartsWith("planet.phoenix#")).GetComponent<CardDrag>();
+            PointerEventData Pointer() => new PointerEventData(EventSystem.current)
+                { pointerId = 42, position = Centre((RectTransform)Phoenix().transform), dragging = true };
 
-            drag.OnBeginDrag(pointer);
+            var pointer = Pointer();
+            Phoenix().OnBeginDrag(pointer);
             var group = Ghosts().Single().GetComponent<CanvasGroup>();
             var seen = new List<float>();
             for (var frame = 0; frame < 60; frame++)
@@ -528,20 +530,19 @@ namespace StarCartel.Tests
                 yield return new WaitForSecondsRealtime(0.05f);
             }
             Assert.Greater(seen.Max() - seen.Min(), 0.2f, "It breathes.");
-            drag.OnEndDrag(pointer);
+            Phoenix().OnEndDrag(pointer);
             yield return WaitForPlayback();
 
-            GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.ApplyMotionSettings();
             _renderer.ReduceMotion = true;
-            drag.OnBeginDrag(pointer);
+            pointer = Pointer();
+            Phoenix().OnBeginDrag(pointer);
             group = Ghosts().Single().GetComponent<CanvasGroup>();
             yield return new WaitForSecondsRealtime(0.3f);
             var first = group.alpha;
             yield return new WaitForSecondsRealtime(0.7f);
             Assert.AreEqual(first, group.alpha, 0.0001f, "Reduce Motion keeps it still.");
             Assert.AreEqual(LandingGhost.StillAlpha, group.alpha, 0.0001f, "At the middle of the breath.");
-            drag.OnEndDrag(pointer);
+            Phoenix().OnEndDrag(pointer);
         }
 
         [UnityTest]
