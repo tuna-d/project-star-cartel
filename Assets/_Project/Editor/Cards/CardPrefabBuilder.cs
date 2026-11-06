@@ -178,20 +178,6 @@ namespace StarCartel.EditorTools
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
             chipContainer.gameObject.SetActive(false);
 
-            // Corner values: top-left and bottom-right, both upright, inside the frame line.
-            var corners = new TMP_Text[2];
-            for (var i = 0; i < corners.Length; i++)
-            {
-                var corner = Text("Corner" + i, face, "Orbitron-Black", 17f * scale, CardPalette.Crystal, i == 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
-                var cornerRect = (RectTransform)corner.transform;
-                var bottomRight = i == 1;
-                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
-                cornerRect.sizeDelta = new Vector2(60f, 30f) * scale;
-                cornerRect.anchoredPosition = new Vector2(bottomRight ? -46f : 46f, bottomRight ? 34f : -34f) * scale;
-                corner.textWrappingMode = TextWrappingModes.NoWrap;
-                corners[i] = corner;
-            }
-
             // The Cash Value badge: a glass pill over the top-left corner, as wide as its text. Its border, its glow and its gem
             // take the value colour; the Fill is the dark translucent glass.
             var badge = Child("CashBadge", root.transform);
@@ -237,8 +223,6 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("chipNotches").objectReferenceValue = chipNotches;
             serialized.FindProperty("chipDisc").objectReferenceValue = chipDisc;
             serialized.FindProperty("chipRim").objectReferenceValue = chipRim;
-            serialized.FindProperty("cornerValues").arraySize = corners.Length;
-            for (var i = 0; i < corners.Length; i++) serialized.FindProperty("cornerValues").GetArrayElementAtIndex(i).objectReferenceValue = corners[i];
             serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
             serialized.FindProperty("crystalValue").objectReferenceValue = crystalValue;
             serialized.FindProperty("zoomed").boolValue = zoomed;
