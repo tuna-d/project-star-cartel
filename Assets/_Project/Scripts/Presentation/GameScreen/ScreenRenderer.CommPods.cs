@@ -49,6 +49,7 @@ namespace StarCartel.Presentation
 
         /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
+        private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
         private const float CompleteFrameMargin = 3f;
         private const float CompleteFrameThickness = 1.5f;
@@ -376,20 +377,22 @@ namespace StarCartel.Presentation
             Ui.Place(floor, 4f, top, width - 8f, height);
             var padding = portrait ? 2f : 4f;
             var gap = 6f;
-            var taxHeight = portrait ? 16f : 20f;
+            var labelHeight = portrait ? 16f : 20f;
             var labelGap = portrait ? 4f : 6f;
             // Covered cards show only their Cash Value badge, so a stack is little taller than one card; the scale is as large
             // as the pod's height allows, up to MiniatureScale.
             var slots = columns.Max(c => c.Stack.Count);
             var scale = Mathf.Min(MiniatureScale,
-                (height - taxHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * MiniatureReveal));
+                (height - labelHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * MiniatureReveal));
+            var room = floor.rect.width - 2f * padding;
+            var widthScale = (room - (columns.Count - 1) * gap) / columns.Count / CardWidth;
+            scale = Mathf.Min(scale, Mathf.Clamp(widthScale, MinimumMiniatureScale, MiniatureScale));
             var cardWidth = CardWidth * scale;
             var step = MiniatureReveal * scale;
             var stackHeight = CardHeight * scale + (slots - 1) * step;
-            var columnWidth = Mathf.Max(cardWidth + 2f * CompleteFrameMargin, portrait ? 44f : 66f);
+            var columnWidth = cardWidth;
             var cardLeft = (columnWidth - cardWidth) / 2f;
-            // Columns that do not fit side by side overlap at an even step instead of shrinking.
-            var room = floor.rect.width - 2f * padding;
+            // Only overlap at an even step after reaching the minimum scale.
             var columnStep = columns.Count * columnWidth + (columns.Count - 1) * gap <= room
                 ? columnWidth + gap
                 : (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
@@ -400,7 +403,7 @@ namespace StarCartel.Presentation
                 var column = columns[i];
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
-                Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + taxHeight);
+                Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + labelHeight);
                 if (column.IsComplete) ShowCompleteFrame(root, colour, cardLeft, cardWidth, stackHeight);
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
@@ -418,29 +421,26 @@ namespace StarCartel.Presentation
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
                 }
-                var starWidth = column.IsComplete ? Mathf.Min(12f, columnWidth * 0.3f) : 0f;
-                var heldColour = column.IsComplete ? Tokens.Colors.Accent : colour;
-                string Amount(int value) => $"<color=#{ColorUtility.ToHtmlStringRGB(heldColour)}>{column.Planets}/{column.Size}</color> · {Crystals.Format(value)}";
-                var tax = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, Tokens.Type.Interface(portrait ? 11f : 14f),
-                    Tokens.Colors.Text, TextAlignmentOptions.Center,
-                    column.IsUnassigned ? $"{column.Planets} Rogue" : Amount(column.Tax));
-                tax.enableAutoSizing = true;
-                tax.fontSizeMin = Tokens.Type.Interface(6f);
-                tax.fontSizeMax = Tokens.Type.Interface(portrait ? 11f : 14f);
                 var labelLeft = (columnWidth - labelWidth) / 2f;
-                Ui.Place(tax.rectTransform, labelLeft + starWidth, stackHeight + labelGap, labelWidth - starWidth, taxHeight);
                 if (column.IsComplete)
                 {
-                    var star = Art("Star", root, Surfaces.Star, Tokens.Colors.Accent);
-                    Ui.Place(star.rectTransform, labelLeft, stackHeight + labelGap + 3f, starWidth * 0.8f, starWidth * 0.8f);
-                    star.raycastTarget = false;
+                    var pill = Ui.Panel("Complete pill", root, colour, roundedSprite);
+                    Ui.Place(pill.rectTransform, labelLeft, stackHeight + labelGap, labelWidth, labelHeight);
+                    pill.raycastTarget = false;
                 }
+                var held = Ui.Text(column.IsUnassigned ? "Held" : "Amount", root, boldFont, Tokens.Type.Interface(portrait ? 11f : 14f),
+                    column.IsComplete ? Tokens.Colors.Background : colour, TextAlignmentOptions.Center,
+                    column.IsUnassigned ? $"{column.Planets}" : $"{column.Planets}/{column.Size}");
+                held.textWrappingMode = TextWrappingModes.NoWrap;
+                held.enableAutoSizing = true;
+                held.fontSizeMin = Tokens.Type.Interface(6f);
+                held.fontSizeMax = Tokens.Type.Interface(portrait ? 11f : 14f);
+                Ui.Place(held.rectTransform, labelLeft, stackHeight + labelGap, labelWidth, labelHeight);
                 if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);
                 else
                 {
                     RememberGroupArea(table.Player, column.Group, root);
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
-                    RememberTaxLabel(table.Player, column.System.Value, column.ZoneIndex, tax, tax.text, Amount);
                 }
             }
         }
@@ -481,8 +481,9 @@ namespace StarCartel.Presentation
             var rimW = w - 2f * inset;
             var rimH = h - 2f * inset;
             var perimeter = 2f * (rimW + rimH);
-            void Place(float lap)
+            void Place()
             {
+                var lap = (float)(Time.unscaledTimeAsDouble % CometLap / CometLap);
                 for (var i = 0; i < segments.Length; i++)
                 {
                     var along = Mathf.Repeat(lap * perimeter - i * CometSegmentSpacing, perimeter);
@@ -494,8 +495,9 @@ namespace StarCartel.Presentation
                     Ui.Place(segments[i], inset + point.x - CometSegmentSize / 2f, inset + point.y - CometSegmentSize / 2f, CometSegmentSize, CometSegmentSize);
                 }
             }
-            Place(0f);
-            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(lap), Ease.Linear, cycles: -1, useUnscaledTime: true);
+            // Rebuilding a pod must not restart its arc at the top-left on every AI step.
+            Place();
+            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(), Ease.Linear, cycles: -1, useUnscaledTime: true);
         }
 
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
