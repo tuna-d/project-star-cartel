@@ -56,6 +56,61 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesTheSystemCompleteTitle_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            var effects = new GameEffects(renderer);
+            try
+            {
+                foreach (var (platform, dp, width, height, name) in new[]
+                    { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    foreach (var opponent in new[] { false, true })
+                    {
+                        renderer.Render(session.Screen, false);
+                        renderer.ReduceMotion = false;
+                        Canvas.ForceUpdateCanvases();
+                        var owner = opponent ? session.Screen.Opponents[0].Player : session.Screen.Viewer;
+                        var cues = new[]
+                        {
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, owner, GameCore.StarSystemId.Lyra, 0),
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, GameCore.StarSystemId.Lyra, 0),
+                        };
+                        effects.Begin(cues);
+                        effects.Play(cues);
+                        var title = effects.Layer.Find("System Complete").GetComponent<CanvasGroup>();
+                        for (var waited = 0f; title != null && title.alpha < 0.99f && waited < 4f; waited += Time.unscaledDeltaTime)
+                            yield return null;
+                        Assert.IsNotNull(title);
+                        Assert.GreaterOrEqual(title.alpha, 0.99f);
+                        Canvas.ForceUpdateCanvases();
+                        foreach (var text in title.GetComponentsInChildren<TMPro.TMP_Text>())
+                            Assert.IsFalse(text.isTextTruncated, $"{name}: {text.text} must fit the title card.");
+                        var corners = new Vector3[4];
+                        ((RectTransform)title.transform).GetWorldCorners(corners);
+                        foreach (var corner in corners)
+                            Assert.IsTrue(effects.Layer.rect.Contains(effects.Layer.InverseTransformPoint(corner)), "The title stays inside the viewport.");
+                        Snap(layout, width, height, $"screenshot-system-complete-{(opponent ? "opponent-" : "")}{name}.png");
+                        effects.Stop();
+                        yield return null;
+                    }
+                }
+            }
+            finally { effects.Stop(); }
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
         {
             // Reduce Motion keeps the entrance animations and the star twinkle out of the picture, so two runs match.
