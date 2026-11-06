@@ -256,15 +256,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual(Color.Lerp(colour, Color.white, 0.4f), image.color);
                     var value = card.transform.Find("Face/Chip/Value").GetComponent<TMP_Text>();
                     Assert.AreEqual(definition.CashValue.ToString(), value.text, "the Cut Gem is the emblem under the value, not a second one in the text");
-                    var cornerTexts = card.GetComponentsInChildren<TMP_Text>().Where(text => text.name.StartsWith("Corner")).ToArray();
-                    Assert.AreEqual(2, cornerTexts.Length, "top-left and bottom-right");
-                    foreach (var corner in cornerTexts)
-                    {
-                        Assert.AreEqual(0f, corner.transform.localEulerAngles.z, "upright, not turned over");
-                        Assert.AreEqual(Crystals.Format(definition.CashValue), corner.text);
-                        corner.ForceMeshUpdate(true, true);
-                        Assert.AreEqual(TMP_TextElementType.Sprite, corner.textInfo.characterInfo[corner.textInfo.characterCount - 1].elementType);
-                    }
+                    Assert.IsFalse(card.GetComponentsInChildren<TMP_Text>().Any(text => text.name.StartsWith("Corner")));
                     Assert.AreEqual(Color.white, value.color, "the value is white");
                     var chip = card.transform.Find("Face/Chip");
                     Assert.AreEqual(colour, chip.Find("Ring").GetComponent<Image>().color, "the ring is the value colour");
@@ -275,7 +267,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual(colour, card.transform.Find("Face/ChipSheen").GetComponent<Image>().color, "the face's sheen");
                     Assert.AreEqual(colour, card.GetComponent<Image>().color, "the border is the value colour");
                     StringAssert.StartsWith("Orbitron", value.font.name);
-                    Assert.IsFalse(card.transform.Find("CashBadge").gameObject.activeSelf, "the corner values replace the badge");
+                    Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf, "money uses the shared Cash Value pill");
                     Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Body").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Category").gameObject.activeSelf);
@@ -314,19 +306,11 @@ namespace StarCartel.Tests
                 var emblem = LocalRect(face, (RectTransform)card.transform.Find("Face/Chip/CrystalEmblem"));
                 Assert.IsFalse(value.Overlaps(emblem), "the value and the Cut Gem do not overlap");
 
-                // The frame line lies a few table-size pixels in from the face edge; the face is 192 wide at table size.
-                var pixel = faceRect.width / 192f;
-                var inner = (ChipFrameMesh.Inset + ChipFrameMesh.Line) * pixel;
-                var corners = card.GetComponentsInChildren<TMP_Text>().Where(t => t.name.StartsWith("Corner")).ToArray();
-                Assert.AreEqual(2, corners.Length);
-                foreach (var corner in corners)
-                {
-                    var rect = LocalRect(face, (RectTransform)corner.transform);
-                    Assert.Greater(rect.xMin, inner + 2f * pixel, corner.name);
-                    Assert.Less(rect.xMax, faceRect.xMax - inner - 2f * pixel, corner.name);
-                    Assert.Greater(rect.yMin, inner + 2f * pixel, corner.name);
-                    Assert.Less(rect.yMax, faceRect.yMax - inner - 2f * pixel, corner.name);
-                }
+                var badge = LocalRect(face, (RectTransform)card.transform.Find("CashBadge"));
+                Assert.IsFalse(badge.Overlaps(value), "the pill and chip value do not overlap");
+                Assert.IsFalse(badge.Overlaps(emblem), "the pill and chip emblem do not overlap");
+                Assert.IsTrue(faceRect.Contains(badge.min), "the pill is inside the card");
+                Assert.IsTrue(faceRect.Contains(badge.max), "the pill is inside the card");
             }
             finally { Object.DestroyImmediate(canvas); }
         }

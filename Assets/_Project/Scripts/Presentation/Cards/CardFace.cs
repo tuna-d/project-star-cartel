@@ -181,7 +181,7 @@ namespace StarCartel.Presentation
         /// <summary>Money is a Crystal chip: a dark face with a diagonal sheen, a frame line and a casino-style chip in the value colour, numbers only.</summary>
         public bool CrystalChip { get; private set; }
 
-        /// <summary>The colour of a money card's border, sheen, chip and corner numbers.</summary>
+        /// <summary>The colour of a money card's border, sheen and chip.</summary>
         public Color ChipColour { get; private set; }
 
         /// <summary>The chip's light colour (its rim and Cut Gem) and its disc, worked out from <see cref="ChipColour"/>.</summary>
