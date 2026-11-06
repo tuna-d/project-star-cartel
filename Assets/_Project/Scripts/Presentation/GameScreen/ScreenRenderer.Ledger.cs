@@ -470,13 +470,26 @@ namespace StarCartel.Presentation
             var owed = row.Owed ?? 0;
             var covered = row.ChosenTotal >= owed;
             var paidColour = covered ? CardPalette.Hex("#5FD36A") : CardPalette.Crystal;
-            var paid = _style.Heading("Paid", rect, Notifications.LedgerPaid(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
-            paid.enableAutoSizing = true;
-            paid.fontSizeMin = Tokens.Type.Caption;
-            paid.fontSizeMax = Tokens.Type.Lead;
-            Ui.Place(paid.rectTransform, paidLeft, topTier, paidWidth, 36f);
+            // "Selected x / owes y": "Paid" is only for after the payment is made. Once something is selected, a line says where
+            // it goes and what is overpaid.
+            var selected = _style.Heading("Selected", rect, Notifications.LedgerSelected(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
+            selected.enableAutoSizing = true;
+            selected.fontSizeMin = Tokens.Type.Caption;
+            selected.fontSizeMax = Tokens.Type.Lead;
+            Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, 32f);
+            var outcome = screen.PaymentOutcome;
+            if (outcome != null)
+            {
+                var line = _style.Body("Outcome", rect, outcome, Tokens.Type.Interface(14f), TextAlignmentOptions.Left, Tokens.Colors.Warning);
+                line.textWrappingMode = TextWrappingModes.NoWrap;
+                line.enableAutoSizing = true;
+                line.fontSizeMin = Tokens.Type.Interface(11f);
+                line.fontSizeMax = Tokens.Type.Interface(14f);
+                line.raycastTarget = false;
+                Ui.Place(line.rectTransform, paidLeft, topTier + 33f, paidWidth, 20f);
+            }
             var track = Ui.Panel("Payment progress", rect, CardPalette.Hex("#2A3354"), roundedSprite);
-            Ui.Place(track.rectTransform, paidLeft, topTier + 38f, paidWidth, 6f);
+            Ui.Place(track.rectTransform, paidLeft, topTier + 55f, paidWidth, 6f);
             var fill = Ui.Panel("Paid amount", track.transform, paidColour, roundedSprite);
             Ui.Place(fill.rectTransform, 0f, 0f, paidWidth * Mathf.Clamp01((float)row.ChosenTotal / Mathf.Max(1, owed)), 6f);
 

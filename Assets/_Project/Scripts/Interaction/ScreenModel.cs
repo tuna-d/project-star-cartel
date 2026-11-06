@@ -157,6 +157,12 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>
+        /// While the viewer pays and has chosen cards, the line saying where they go and what is overpaid (see
+        /// <see cref="Notifications.PaymentOutcome"/>); null otherwise.
+        /// </summary>
+        public string PaymentOutcome => ViewerPays ? Notifications.PaymentOutcome(Ledger.RowOf(Viewer), NameOf(Ledger.Creditor)) : null;
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
