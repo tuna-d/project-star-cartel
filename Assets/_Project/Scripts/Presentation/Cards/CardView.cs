@@ -51,7 +51,6 @@ namespace StarCartel.Presentation
         [SerializeField] private Image chipNotches;
         [SerializeField] private Image chipDisc;
         [SerializeField] private Image chipRim;
-        [SerializeField] private TMP_Text[] cornerValues;
 
         /// <summary>
         /// The card's layout from the top, at table size: the illustration (about 45% of the card) bleeding to the edges and fading
@@ -144,7 +143,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0 && !isChip);
+            cashBadge.SetActive(definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -288,7 +287,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
         /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
-        /// above the Cut Gem) and the value with the gem small in two opposite corners. No words.
+        /// above the Cut Gem). Its Cash Value uses the shared top-left pill. No words.
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {
@@ -308,11 +307,6 @@ namespace StarCartel.Presentation
             crystalEmblem.color = look.ChipLight;
             crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = Color.white;
-            foreach (var corner in cornerValues)
-            {
-                corner.text = Crystals.Format(definition.CashValue);
-                corner.color = colour;
-            }
         }
 
         private void LateUpdate() => UpdateIconDetail();
