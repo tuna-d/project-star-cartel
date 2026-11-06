@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEditor;
@@ -35,6 +36,14 @@ namespace StarCartel.Tests
                     foreach (var definition in deck)
                     {
                         card.Show(definition, library.Find(definition.Id));
+                        Assert.IsFalse(card.GetComponentsInChildren<TMP_Text>().Any(t => t.name.StartsWith("Corner")),
+                            definition.Id + " has no corner value");
+                        var badge = card.transform.Find("CashBadge");
+                        Assert.AreEqual(definition.CashValue > 0, badge.gameObject.activeSelf, definition.Id + " pill visibility");
+                        if (definition.CashValue > 0)
+                            Assert.AreEqual(Crystals.FormatGemFirst(definition.CashValue,
+                                ColorUtility.ToHtmlStringRGB(CardPalette.ValueColour(definition.CashValue))),
+                                badge.Find("Value").GetComponent<TMP_Text>().text, definition.Id + " pill value");
                         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);
                         Canvas.ForceUpdateCanvases();
                         foreach (var text in card.GetComponentsInChildren<TMP_Text>())

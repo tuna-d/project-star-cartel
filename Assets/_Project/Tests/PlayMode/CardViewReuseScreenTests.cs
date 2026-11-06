@@ -4,6 +4,7 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -101,6 +102,34 @@ namespace StarCartel.Tests
                 Assert.IsTrue(view.transform.IsChildOf(_renderer.HandOf(_renderer.Viewer)));
             }
             Assert.IsNull(_renderer.FindCard(first[0].InstanceId), "A card that left is no longer drawn.");
+        }
+
+        [UnityTest]
+        public IEnumerator AMoneyViewReboundToOtherKinds_ShowsOnlyTheNewCardFace()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            var deck = DeckFactory.CreateDeck();
+            var money = deck.First(d => d.Id == "money.3");
+            foreach (var kind in new[] { CardKind.Planet, CardKind.RegionalTaxLevy, CardKind.UniversalTaxLevy, CardKind.Action })
+            {
+                var oldCard = new Card(5000, money);
+                _renderer.Render(WithHand(session.Screen, new[] { oldCard }), false);
+                yield return WaitForInTheHand(new[] { oldCard });
+                var view = _renderer.FindCard(oldCard.InstanceId);
+                // Exercise rebind on the actual pooled view; the pool may otherwise prefer a parked view
+                // that already shows this definition instead of the money view.
+                view.Show(money, null);
+                view.Show(deck.First(d => d.Kind == kind), null);
+                Assert.IsFalse(view.GetComponentsInChildren<TMP_Text>().Any(t => t.name.StartsWith("Corner")),
+                    kind + " has no old money corner text");
+                Assert.IsFalse(view.transform.Find("Face/Chip").gameObject.activeSelf, kind + " has no money chip");
+                Assert.IsFalse(view.transform.Find("Face/ChipFrame").gameObject.activeSelf);
+                Assert.IsFalse(view.transform.Find("Face/ChipSheen").gameObject.activeSelf);
+                Assert.IsTrue(view.transform.Find("Face/Body").gameObject.activeSelf);
+                Assert.IsTrue(view.transform.Find("Face/Name").gameObject.activeSelf);
+            }
         }
 
         [UnityTest]
