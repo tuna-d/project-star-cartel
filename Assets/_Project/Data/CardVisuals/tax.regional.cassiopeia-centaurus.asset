@@ -20,7 +20,7 @@ MonoBehaviour:
   ribbon:
   - {r: 0.8392157, g: 0.22745098, b: 0.9764706, a: 1}
   - {r: 1, g: 0.83137256, b: 0.23137255, a: 1}
-  ruleText: Every opponent pays you the Tax of your Cassiopeia or Centaurus.
+  ruleText: All opponents pay your Cassiopeia or Centaurus Tax.
   fullRuleText: Choose Cassiopeia or Centaurus. Every opponent pays you that system's
     current Tax. Play a Double Tax with it to double the amount. Or play into your
     Vault as cash.

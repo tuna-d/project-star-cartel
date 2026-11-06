@@ -12,6 +12,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
@@ -733,6 +734,62 @@ namespace StarCartel.Tests
             Assert.AreEqual(PayerState.Paying, scene.Rows.Single().State);
             Assert.AreEqual(Notifications.Deciding, view.StateText(0));
             Assert.IsEmpty(StampsShown(view));
+            renderer.CloseLedger();
+        }
+
+        [UnityTest]
+        public IEnumerator AShieldedPayer_ShowsATealFramedStamp_AndACounteredShieldLeavesPaymentUnstamped([Values(false, true)] bool portrait)
+        {
+            yield return OpenScenario(Scenarios.ActionsToPlay);
+            if (portrait) yield return UsePhoneScreen();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var next = new PlayerId((viewer.Index + 2) % 3);
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9401, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var shield = new Card(9402, deck.First(d => d.ActionType == ActionType.RaiseShields));
+            var counter = new Card(9403, shield.Definition);
+            var action = TargetedAction.Demand(viewer, payer, gala, 2);
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new ShieldsRaised(payer, shield, action),
+                new ActionCancelled(action, new[] { shield }),
+            }, new PaymentDecision(next, viewer, 2));
+            var view = renderer.LedgerFor(breakdown.Open(viewer, null));
+            Canvas.ForceUpdateCanvases();
+
+            var stamp = StampsShown(view).Single();
+            Assert.AreEqual("SHIELDED", stamp.text);
+            Assert.AreEqual(CardPalette.Shield, stamp.color);
+            Assert.AreEqual(CardPalette.Shield, stamp.transform.Find("Stamp frame").GetComponent<Image>().color);
+            Assert.AreEqual(8f, stamp.rectTransform.localEulerAngles.z, 0.01f);
+            var icon = stamp.transform.Find("Shield icon").GetComponent<Image>();
+            Assert.IsNotNull(icon.sprite);
+            Assert.AreEqual(CardPalette.Shield, icon.color);
+            Assert.Less(GameAreas.LocalRect(stamp.rectTransform, icon.rectTransform).xMax,
+                stamp.textInfo.characterInfo[0].bottomLeft.x, "The shield precedes the word.");
+            Assert.AreEqual(Crystals.Format(0), view.TotalText(0));
+            Assert.IsEmpty(view.StateText(0));
+            Assert.IsFalse(stamp.isTextOverflowing, "The stamp fits in either orientation.");
+
+            // A counter Raise Shields restores the demand: the payer still owes the normal payment.
+            var restored = new PaymentBreakdown();
+            restored.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new ShieldsRaised(payer, shield, action),
+                new ShieldsRaised(viewer, counter, action),
+                new PaymentRequired(payer, viewer, 2),
+            }, new PaymentDecision(payer, viewer, 2));
+            view = renderer.LedgerFor(restored.Open(viewer, null));
+            Assert.IsEmpty(StampsShown(view));
+            Assert.IsFalse(stamp.gameObject.activeInHierarchy, "The old shielded row leaves the screen.");
+            Assert.AreEqual(Notifications.Deciding, view.StateText(0));
+            Assert.AreEqual(Crystals.Format(2), view.TotalText(0));
             renderer.CloseLedger();
         }
 
