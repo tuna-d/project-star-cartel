@@ -20,7 +20,7 @@ MonoBehaviour:
   ribbon:
   - {r: 0.29803923, g: 0.7882353, b: 0.9411765, a: 1}
   - {r: 0.627451, g: 0.40784314, b: 0.22745098, a: 1}
-  ruleText: Every opponent pays you the Tax of your Cygnus or Lyra.
+  ruleText: All opponents pay your Cygnus or Lyra Tax.
   fullRuleText: Choose Cygnus or Lyra. Every opponent pays you that system's current
     Tax. Play a Double Tax with it to double the amount. Or play into your Vault
     as cash.
