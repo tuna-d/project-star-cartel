@@ -67,6 +67,7 @@ namespace StarCartel.Interaction
         private static readonly int[] NoTargetCards = new int[0];
         private static readonly int?[] NoPicks = new int?[0];
         private static readonly string[] NoLines = new string[0];
+        private static readonly ActionSummary[] NoSummaries = new ActionSummary[0];
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
@@ -828,8 +829,20 @@ namespace StarCartel.Interaction
         {
             if (hidden) return NoLines;
             var log = _moveLogs[viewer.Index];
-            var playing = _eventsToPlay.Count(e => Notifications.Describe(e, _names) != null);
-            return log.Take(log.Count - playing).ToArray();
+            return log.Take(log.Count - LinesToPlay).ToArray();
+        }
+
+        /// <summary>How many of the last lines of every Move Log belong to the events still to play.</summary>
+        private int LinesToPlay => _eventsToPlay.Count(e => Notifications.Describe(e, _names) != null);
+
+        /// <summary>
+        /// The summaries of the actions against <paramref name="viewer"/> among the events to play, each pointing at its line of
+        /// their Move Log. None in the Spectator View, where no action is against the viewer.
+        /// </summary>
+        private IReadOnlyList<ActionSummary> SummariesToPlay(PlayerId viewer)
+        {
+            if (Spectating || _eventsToPlay.Count == 0) return NoSummaries;
+            return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay);
         }
 
         /// <summary>
@@ -1254,7 +1267,8 @@ namespace StarCartel.Interaction
                 endTurnRefusals: _endTurnRefusals,
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
-                vaultOnArrival: vault);
+                vaultOnArrival: vault,
+                summariesToPlay: hidden ? null : SummariesToPlay(viewer));
 
             EndTurnIfNothingElseLeft();
         }

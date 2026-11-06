@@ -57,6 +57,17 @@ namespace StarCartel.Interaction
         /// <summary>The demand a payer is still to be asked or to pay for, as of the last <see cref="Record"/>; null when there is none.</summary>
         public int? OpenDemand => _current != null && _current.Open ? _current.Id : (int?)null;
 
+        /// <summary>
+        /// The demand <paramref name="payment"/> answered and what its payer owed, as of the last <see cref="Record"/>; null
+        /// when the payment was never <see cref="Record"/>ed.
+        /// </summary>
+        public PaymentCause CauseOf(PaymentMade payment)
+        {
+            if (!_answers.TryGetValue(payment, out var answer) || answer.Demand == null) return null;
+            var demand = answer.Demand;
+            return new PaymentCause(demand.Kind, demand.Card, demand.DoubleTaxes, demand.System, answer.Owed ?? demand.Amount);
+        }
+
         /// <summary>The ledgers of <paramref name="events"/> on their own, when nothing came before them.</summary>
         public static IReadOnlyList<PaymentLedger> Of(IReadOnlyList<GameEvent> events)
         {
@@ -221,6 +232,33 @@ namespace StarCartel.Interaction
             }
             rows.AddRange(demand.Waiting.Select(p => new LedgerRow(p, PayerState.Waiting, demand.Amount)));
             return rows;
+        }
+    }
+
+    /// <summary>What a payment was for: the demand it answered, and what its payer owed.</summary>
+    public sealed class PaymentCause
+    {
+        public PaymentKind Kind { get; }
+
+        /// <summary>The Bounty, Galactic Gala or Tax Levy card; null for a demand whose start the screen did not see.</summary>
+        public Card Card { get; }
+
+        /// <summary>The Double Taxes played with a Tax Levy; null or empty for the rest.</summary>
+        public IReadOnlyList<Card> DoubleTaxes { get; }
+
+        /// <summary>The Star System a Tax Levy charged; null for the rest.</summary>
+        public StarSystemId? System { get; }
+
+        /// <summary>What the payer owed.</summary>
+        public int Owed { get; }
+
+        public PaymentCause(PaymentKind kind, Card card, IReadOnlyList<Card> doubleTaxes, StarSystemId? system, int owed)
+        {
+            Kind = kind;
+            Card = card;
+            DoubleTaxes = doubleTaxes;
+            System = system;
+            Owed = owed;
         }
     }
 }
