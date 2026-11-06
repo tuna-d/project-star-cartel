@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8 Clarity · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--amb:#F2C14E;--warn:#FF8C5A;--red:#FF4D6A;--pink:#E24BD8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:14px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+p.note{margin:0 20px 10px;color:var(--mu);font-size:16px;max-width:1500px}
+header p.note{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px;border-bottom:1px solid var(--s2);margin-bottom:10px;background:var(--bg);z-index:50}
+@media (min-width:1100px){nav{position:sticky;top:0}}
+button.t{font-family:Orbitron;font-size:11px;background:var(--s1);color:var(--tx);border:1px solid var(--s2);border-radius:8px;padding:7px 10px;cursor:pointer}
+button.t.on{border-color:var(--ac);color:var(--ac)}
+nav .grp{font-family:Orbitron;font-size:10px;color:var(--mu);align-self:center;margin:0 4px 0 10px;letter-spacing:1px}
+section{display:none;padding-bottom:30px}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px;margin:0 20px 14px;max-width:1800px}
+.grid.one{grid-template-columns:1fr}.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:1fr 1fr 1fr}
+@media (max-width:900px){.grid,.grid.two,.grid.three{grid-template-columns:1fr}}
+.cell{background:var(--s1);border:1px solid var(--s2);border-radius:10px;overflow:hidden}
+.cell.today{border-style:dashed}
+.cell .lb{padding:8px 12px 2px;font-family:Orbitron;font-size:13px;color:var(--ac)}
+.cell.today .lb{color:var(--mu)}
+.cell .ds{padding:0 12px 10px;font-size:15px;color:var(--mu)}
+.fit{position:relative;width:100%;overflow:hidden;background:#05070f}
+.fit>.in{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+.sky{background:url(../../../Assets/_Project/Art/Placeholders/space-background.png) center/cover,#070a18}
+.shot{position:absolute;inset:0;background-size:cover;background-position:center}
+.O{font-family:Orbitron}
+.abs{position:absolute}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes rot{to{--a:360deg}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:.9}}
+@keyframes redpulse{0%,100%{box-shadow:0 0 0 2px rgba(255,77,106,.5),0 0 10px rgba(255,77,106,.25)}50%{box-shadow:0 0 0 3px rgba(255,77,106,.95),0 0 26px rgba(255,77,106,.6)}}
+@keyframes sweepX{0%{left:-30%}100%{left:110%}}
+@keyframes scan{0%{top:-10%}100%{top:110%}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes tick{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes popIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}26%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@keyframes slideIn{0%{transform:translateX(120%)}12%,85%{transform:translateX(0)}100%{transform:translateX(120%)}}
+@keyframes ring{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(-50%,-50%) scale(2.4);opacity:0}}
+@keyframes beam{0%,100%{opacity:0}20%,70%{opacity:1}}
+@keyframes rise{0%{transform:translateY(20px);opacity:0}15%,80%{transform:translateY(0);opacity:1}100%{opacity:0}}
+@keyframes ribbon{0%{clip-path:inset(0 100% 0 0)}20%,80%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 100%)}}
+@keyframes flash{0%,100%{opacity:0}10%{opacity:.85}40%{opacity:0}}
+@keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+/* card */
+.cd{position:absolute;width:200px;height:280px;border-radius:12px;background:#0c1126;border:3px solid;overflow:hidden;display:flex;flex-direction:column;padding:4px;transform-origin:0 0;box-shadow:0 8px 20px rgba(0,0,0,.55)}
+.cd .art{position:relative;flex:none;height:132px;border-radius:6px 6px 0 0;overflow:hidden;background:#070a18}
+.cd .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cd .chip{position:absolute;left:8px;top:8px;height:26px;padding:0 10px 0 8px;border-radius:13px;background:#13203a;border:2px solid #7fd3e6;font-family:Orbitron;font-weight:900;font-size:16px;color:#fff;display:flex;align-items:center;gap:4px;z-index:2}
+.cd .plate{flex:none;font-family:Orbitron;font-weight:800;color:#0A0E1A;text-align:center;line-height:1.08;padding:5px 6px;text-transform:uppercase;letter-spacing:.5px;font-size:13.5px;white-space:nowrap;overflow:hidden}
+.cd .plate.split{display:flex;padding:0}
+.cd .plate.split>div{flex:1;padding:5px 3px;min-width:0}
+.cd .body{flex:1;min-height:0;padding:6px 10px 0;font-family:Rajdhani;color:#e8ecf8;position:relative;overflow:hidden}
+.cd .ty{flex:none;text-align:center;font-family:Orbitron;font-weight:700;font-size:11px;letter-spacing:2px;color:#7c86a8;padding:2px 0 4px}
+.cd .rows .sn{font-weight:700;font-size:13px}
+.cd .rows .r{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;line-height:1.25;font-size:15.6px}
+.cd .rows .r.last{color:var(--ac)}
+.cd .txt{text-align:center;line-height:1.2;font-weight:600;font-size:17px}
+.cd .duo{display:flex;gap:8px}.cd .duo>div{flex:1;min-width:0}
+.cd.money{background:linear-gradient(160deg,#1d3a3f,#0f1f28)}
+.cd .coin{position:absolute;left:50%;top:50%;width:150px;height:150px;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:62px;color:#fff}
+/* pods */
+.pod{position:absolute;width:268px;height:80px;border-radius:6px;background:rgba(18,26,48,.92);border:1px solid #2a3558}
+.pod .av{position:absolute;left:12px;top:12px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:26px;color:#fff;border:3px solid rgba(255,255,255,.25);background:#3a3f5c}
+.pod .nm{position:absolute;left:82px;top:12px;font-family:Orbitron;font-weight:800;font-size:22px}
+.pod .va{position:absolute;left:82px;top:44px;font-size:17px;color:#aab3cf}
+.pod .cc{position:absolute;right:16px;top:44px;font-size:17px;color:#dfe5f5}
+.lbl{position:absolute;font-family:Orbitron;font-weight:700;font-size:13px;white-space:nowrap;text-align:center}
+/* glass */
+.glass{position:absolute;border-radius:16px;overflow:hidden;border:1px solid rgba(160,190,255,.35)}
+.glass::before{content:"";position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,.07) 0 18%,transparent 30% 100%);pointer-events:none}
+.glass::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:700;letter-spacing:1px;border-radius:6px;white-space:nowrap}
+.stamp{position:absolute;font-family:Orbitron;font-weight:800;letter-spacing:1.5px;padding:4px 12px;border:2px solid;transform:rotate(-8deg);white-space:nowrap}
+.hint{position:absolute;font-family:Orbitron;font-weight:700;letter-spacing:2px;color:#8C97B8;text-align:center}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 20px 10px;font-size:14px;color:var(--mu)}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8 CLARITY · MOCKUPS</h1>
+<p class="note">The open look and feel items of the v0.7.8 Clarity grilling (2026-11-04). Each tab shows today (dashed frame) and the alternatives. CSS mockups at game-screen pixels (1920×1080 reference) with the real card art from <code>Assets/_Project/Art</code>. Pick one per tab, or mix.</p>
+</header>
+<nav id="tabs"></nav>
+<main id="main"></main>
+
+<script>
+const ART='../../../Assets/_Project/Art/';
+const SHOT=n=>`assets/v0775/Pasted image 20261104${n}.png`;
+const SYS={Lyra:'#C9813F',Cassiopeia:'#D63AF0',Centaurus:'#F5C518',Cygnus:'#3EC6F0',Orion:'#E9ECF4',Draco:'#3B5BF0',Aquila:'#FF6FB0',Andromeda:'#2FD06A',Pegasus:'#F08A3E',Phoenix:'#C8F03A'};
+const ROWS={Lyra:[[1,1],[2,2]],Cassiopeia:[[1,2],[2,3],[3,6]],Centaurus:[[1,2],[2,4],[3,6]],Cygnus:[[1,1],[2,2],[3,3]],Orion:[[1,1],[2,2],[3,3],[4,4]],Draco:[[1,3],[2,8]],Aquila:[[1,1],[2,2],[3,4]],Andromeda:[[1,2],[2,4],[3,7]],Pegasus:[[1,1],[2,3],[3,5]],Phoenix:[[1,1],[2,2]]};
+const SIZE={Lyra:2,Cassiopeia:3,Centaurus:3,Cygnus:3,Orion:4,Draco:2,Aquila:3,Andromeda:3,Pegasus:3,Phoenix:2};
+const PVAL={Lyra:1,Cassiopeia:3,Centaurus:3,Cygnus:1,Orion:2,Draco:4,Aquila:2,Andromeda:4,Pegasus:2,Phoenix:2};
+const hex=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const G='<span style="color:#e9f2ff">◆</span>';
+const IMG={planet:s=>`${ART}Cards/Illustrations/Systems/planet.${s.toLowerCase()}.png`,
+ dual:(a,b)=>`${ART}Cards/Illustrations/Duals/dual.${a.toLowerCase()}-${b.toLowerCase()}.png`,
+ act:n=>`${ART}Cards/Illustrations/Actions/action.${n}.png`,icon:n=>`${ART}Icons/Cards/${n}.png`,
+ rogue:`${ART}Cards/Illustrations/Special/rogue.planet.png`,uni:`${ART}Cards/Illustrations/Special/tax.universal.png`,ph:n=>`${ART}Placeholders/${n}.png`};
+const ACT={'warp-jump':['WARP JUMP','Draw 2 cards.',1],'raise-shields':['RAISE SHIELDS','Cancel an action played against you.',4],'spy-satellite':['SPY SATELLITE','Steal a Planet from a system that isn\'t complete.',3],'bounty':['BOUNTY','One player pays you 5◆.',3],'planet-swap':['PLANET SWAP','Swap a Planet with an opponent\'s.',3],'galactic-gala':['GALACTIC GALA','Every other player pays you 2◆.',2]};
+const MONEY={1:'#7FD3E6',2:'#2FE6C4',3:'#4FD07A',4:'#9B7BF0',5:'#F2C14E',10:'#FF6FB0'};
+
+function rows(sys,fs=15.6,nameFs){const R=ROWS[sys];return `<div class="rows"><div class="sn" style="color:${SYS[sys]};font-size:${nameFs||13}px">${sys}</div>`+R.map((r,i)=>`<div class="r${i==R.length-1?' last':''}" style="font-size:${fs}px"><span>${r[0]} Planet${r[0]>1?'s':''}</span><span>${r[1]}${G}</span></div>`).join('')+`</div>`}
+// o:{kind,sys,sys2,act,val,x,y,s,r,extra,titleFs,cls,style}
+function card(o){
+ const k=o.kind;let col,plate='',body='',ty='',art='',val=o.val;
+ if(k==='planet'){col=SYS[o.sys];val=val??PVAL[o.sys];art=`<img src="${IMG.planet(o.sys)}">`;plate=`<div class="plate" style="background:${col}">${o.sys}</div>`;body=rows(o.sys);ty='PLANET'}
+ else if(k==='dual'){col=SYS[o.sys];val=val??3;art=`<img src="${IMG.dual(o.sys,o.sys2)}">`;const tf=o.titleFs||13.5,ls=o.ls??.5;
+  plate=`<div class="plate split" style="font-size:${tf}px;letter-spacing:${ls}px;${o.wrap?'white-space:normal;word-break:break-all':''}"><div style="background:${col}">${o.sys}</div><div style="background:${SYS[o.sys2]}">${o.sys2}</div></div>`;
+  body=`<div class="duo"><div>${rows(o.sys,12.5,11)}</div><div>${rows(o.sys2,12.5,11)}</div></div>`;ty='DUAL PLANET';col='#b26ad0'}
+ else if(k==='rogue'){col='#ffffff';val=0;art=`<img src="${IMG.rogue}">`;plate=`<div class="plate" style="background:linear-gradient(90deg,#3EC6F0,#D63AF0,#F5C518,#2FD06A)">ROGUE PLANET</div>`;body=`<div class="txt" style="font-size:16px;margin-top:6px">Place in any Star System. Can't be used to pay.</div>`;ty='ROGUE PLANET'}
+ else if(k==='tax'){col='#F7A83A';val=val??1;art=o.art||`<div style="position:absolute;inset:0;background:url(${IMG.planet(o.sys)}) center/cover;clip-path:polygon(0 0,100% 0,0 100%)"></div><div style="position:absolute;inset:0;background:url(${IMG.planet(o.sys2)}) center/cover;clip-path:polygon(100% 0,100% 100%,0 100%)"></div><img src="${IMG.icon('TaxLevy')}" style="left:76px;top:44px;width:40px;height:40px">`;
+  plate=`<div class="plate" style="background:#F7A83A">${o.name||'REGIONAL TAX LEVY'}</div>`;body=`<div class="txt" style="font-size:15.5px;margin-top:2px">${o.text||`Every opponent pays you the Tax of your ${o.sys} or ${o.sys2}.`}</div>`;ty='TAX LEVY'}
+ else if(k==='money'){val=o.val;const c=MONEY[val]||'#7FD3E6';col=c;
+  return `<div class="cd money ${o.cls||''}" style="border-color:${c};left:${o.x||0}px;top:${o.y||0}px;transform:scale(${o.s||1}) rotate(${o.r||0}deg);${o.style||''}"><div class="chip" style="border-color:${c}"><span style="color:${c}">◆</span>${val}</div><div class="coin" style="border:14px dashed ${c};box-shadow:inset 0 0 0 10px #12262c,0 0 0 4px ${hex(c,.4)}">${val}</div>${o.extra||''}</div>`}
+ else {const a=ACT[o.act];col='#8b94b4';val=val??a[2];art=`<img src="${IMG.act(o.act)}">`;plate=`<div class="plate" style="background:#9aa3c2">${a[0]}</div>`;body=`<div class="txt" style="margin-top:12px">${a[1]}</div>`;ty='ACTION';if(o.act==='raise-shields'){col='#2FE6C4'}}
+ return `<div class="cd ${o.cls||''}" style="border-color:${col};left:${o.x||0}px;top:${o.y||0}px;transform:scale(${o.s||1}) rotate(${o.r||0}deg);${o.style||''}"><div class="art">${art}<div class="chip"><span style="color:#7fd3e6">◆</span>${val}</div></div>${plate}<div class="body">${body}</div><div class="ty">${ty}</div>${o.extra||''}</div>`;
+}
+function fitAll(){document.querySelectorAll('section.on .fit').forEach(f=>{const i=f.firstElementChild;const w=parseFloat(i.style.width);f.style.height=(f.clientWidth*parseFloat(i.style.height)/w)+'px';i.style.transform=`scale(${f.clientWidth/w})`})}
+function cell(grid,label,desc,inner,w,h,today,bg='sky'){const d=document.createElement('div');d.className='cell'+(today?' today':'');d.innerHTML=`<div class="lb">${label}</div><div class="ds">${desc}</div><div class="fit ${bg}"><div class="in" style="width:${w}px;height:${h}px">${inner}</div></div>`;grid.appendChild(d);return d}
+function shot(n,dim=0){return `<div class="shot" style="background-image:url('${SHOT(n)}')"></div>${dim?`<div class="abs" style="inset:0;background:rgba(5,8,18,${dim})"></div>`:''}`}
+function pod(name,letter,col,vault,cards,x,y,extra='',avStyle=''){return `<div class="pod" style="left:${x}px;top:${y}px">${extra}<div class="av" style="background:${col};${avStyle}">${letter}</div><div class="nm">${name}</div><div class="va">Vault ${vault}◆</div><div class="cc">${cards} cards</div></div>`}
+function miniGroup(sys,n,x,y,s,step){let h='';for(let i=0;i<n;i++)h+=card({kind:'planet',sys,x,y:y+i*step,s});return h}
+function rimPlanet(){return `<img src="${IMG.ph('planet-rim')}" class="abs" style="left:-60px;width:2040px;bottom:-130px">`}
+const TABS=[];function tab(id,group,title,note,build,ref){TABS.push({id,group,title,note,build,ref})}
+</script>
+
+<script>
+/* ===================== LOOK ===================== */
+
+/* 1 MAIN MENU stepper + crew chips */
+tab('menu','LOOK','1 · CREW STEPPER + CHIPS','Note 2: the crew size arrows and the round crew chips look cheap (thin procedural rings and flat discs). Six alternatives, each drawn as the stepper, the chip row and one crew row. All can be built procedurally in uGUI except where marked "art".',grid=>{
+ const crew=[['T','#64D2E0','YOU'],['V','#9B7BF0'],['N','#F2B24E'],['K','#4F8DF0']];
+ const panel=(inner)=>`<div class="abs" style="left:30px;top:20px;width:820px;height:300px;border:1.5px solid rgba(47,230,196,.6);background:rgba(10,18,36,.82)"></div><div class="abs O" style="left:60px;top:44px;font-size:17px;letter-spacing:2px;color:#9aa6c8;font-weight:700">CREW SIZE</div><div class="abs O" style="left:60px;top:200px;font-size:17px;letter-spacing:2px;color:#9aa6c8;font-weight:700">CREW</div>${inner}`;
+ const V=[
+ {n:'TODAY',d:'2 px ring + 8 % disc + thin chevron; chips are flat discs with an initial.',f:()=>{
+  const arr=(x,ch)=>`<div class="abs" style="left:${x}px;top:86px;width:52px;height:52px;border-radius:50%;border:2px solid #2FE6C4;background:rgba(47,230,196,.08);color:#2FE6C4;display:flex;align-items:center;justify-content:center;font-size:26px">${ch}</div>`;
+  return arr(60,'‹')+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+arr(262,'›')+crew.map((c,i)=>`<div class="abs O" style="left:${430+i*56}px;top:90px;width:44px;height:44px;border-radius:50%;background:${c[1]};display:flex;align-items:center;justify-content:center;font-weight:800;color:#0A0E1A">${c[0]}</div>`).join('')+`<div class="abs" style="left:${430+4*56}px;top:90px;width:44px;height:44px;border-radius:50%;border:1.5px dashed #5b6688"></div>`+`<div class="abs" style="left:60px;top:230px;width:56px;height:56px;border-radius:50%;background:#64D2E0;display:flex;align-items:center;justify-content:center" class="O"><b class="O" style="font-size:24px;color:#0A0E1A">T</b></div>`}},
+ {n:'A · HEX PLATES',d:'Arrows are angled hex plates with a lit edge and a filled chevron; chips become hexagons with a darker inner hex. Fits the HUD frames of the panel.',f:()=>{
+  const hx='clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)';
+  const arr=(x,ch)=>`<div class="abs" style="left:${x}px;top:84px;width:64px;height:56px;${hx};background:linear-gradient(#2FE6C4,#169e88)"></div><div class="abs" style="left:${x+3}px;top:87px;width:58px;height:50px;${hx};background:linear-gradient(#123a3a,#0b1f28);display:flex;align-items:center;justify-content:center;color:#2FE6C4;font-size:30px;font-weight:900">${ch}</div>`;
+  const chip=(x,y,c,l,sz)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz*.9}px;${hx};background:${c}"></div><div class="abs O" style="left:${x+4}px;top:${y+4}px;width:${sz-8}px;height:${sz*.9-8}px;${hx};background:linear-gradient(${hex(c,.35)},rgba(10,14,26,.9));display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:${sz*.4}px">${l}</div>`;
+  return arr(60,'◀')+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+arr(256,'▶')+crew.map((c,i)=>chip(430+i*58,88,c[1],c[0],50)).join('')+`<div class="abs" style="left:${430+4*58}px;top:88px;width:50px;height:45px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:rgba(91,102,136,.35)"></div>`+chip(60,226,'#64D2E0','T',64)}},
+ {n:'B · PLANET AVATARS',d:'Each crew chip is a small lit planet in the player colour (sphere shading, thin ring); the stepper arrows are glass orbs. Most "space", needs a sphere sprite (one grey sphere tinted per player).',f:()=>{
+  const orb=(x,y,c,l,sz)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0,${c} 18%,${hex(c,.75)} 45%,#10142a 92%);box-shadow:0 0 14px ${hex(c,.45)};display:flex;align-items:center;justify-content:center"><b class="O" style="color:#fff;font-size:${sz*.42}px;text-shadow:0 1px 4px #000">${l}</b></div><div class="abs" style="left:${x-sz*.2}px;top:${y+sz*.42}px;width:${sz*1.4}px;height:${sz*.22}px;border-radius:50%;border:2px solid ${hex(c,.8)};transform:rotate(-14deg);clip-path:inset(50% 0 0 0)"></div>`;
+  const arr=(x,ch)=>`<div class="abs" style="left:${x}px;top:84px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(47,230,196,.18) 40%,rgba(10,20,40,.9));border:1.5px solid rgba(47,230,196,.7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:900">${ch}</div>`;
+  return arr(60,'❮')+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+arr(262,'❯')+crew.map((c,i)=>orb(436+i*62,88,c[1],c[0],46)).join('')+`<div class="abs" style="left:${436+4*62}px;top:88px;width:46px;height:46px;border-radius:50%;border:1.5px dashed #5b6688;color:#5b6688;display:flex;align-items:center;justify-content:center">+</div>`+orb(62,228,'#64D2E0','T',58)}},
+ {n:'C · SEGMENT DIAL',d:'No round arrows: the crew size is a dial of four segments (2-5) with the number inside; a click on a segment or the side chevrons picks it. Chips are discs with a thick player-colour ring and a dark core.',f:()=>{
+  let seg='';for(let i=0;i<4;i++){const on=i<3;seg+=`<div class="abs" style="left:${96+i*44}px;top:150px;width:38px;height:8px;border-radius:2px;background:${on?'#2FE6C4':'rgba(140,151,184,.3)'};box-shadow:${on?'0 0 8px rgba(47,230,196,.6)':'none'}"></div><div class="abs O" style="left:${96+i*44}px;top:162px;width:38px;text-align:center;font-size:10px;color:${on?'#2FE6C4':'#5b6688'}">${i+2}</div>`}
+  const ring=(x,y,c,l,sz)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;border-radius:50%;background:#0d1428;border:5px solid ${c};box-shadow:0 0 0 2px rgba(10,14,26,1),0 0 0 3px ${hex(c,.4)};display:flex;align-items:center;justify-content:center"><b class="O" style="color:${c};font-size:${sz*.4}px">${l}</b></div>`;
+  return `<div class="abs O" style="left:60px;top:84px;color:#2FE6C4;font-size:34px">‹</div><div class="abs O" style="left:110px;top:66px;width:150px;text-align:center;font-size:62px;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(47,230,196,.6)">4</div><div class="abs O" style="left:282px;top:84px;color:#2FE6C4;font-size:34px">›</div>`+seg+crew.map((c,i)=>ring(436+i*60,88,c[1],c[0],48)).join('')+ring(62,226,'#64D2E0','T',60)}},
+ {n:'D · HOLO BADGES',d:'Chips are rounded squares with a soft hologram gradient and scanlines, initials in Orbitron; arrows are square holo keys like the END TURN Thruster key. Matches the Ledger glass.',f:()=>{
+  const sl='background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 3px)';
+  const badge=(x,y,c,l,sz)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;border-radius:12px;background:linear-gradient(160deg,${hex(c,.55)},${hex(c,.12)});border:1.5px solid ${hex(c,.9)};box-shadow:0 0 12px ${hex(c,.35)};display:flex;align-items:center;justify-content:center"><div class="abs" style="inset:0;border-radius:12px;${sl}"></div><b class="O" style="color:#fff;font-size:${sz*.42}px">${l}</b></div>`;
+  const key=(x,ch)=>`<div class="abs" style="left:${x}px;top:86px;width:54px;height:54px;border-radius:10px;background:linear-gradient(160deg,rgba(47,230,196,.35),rgba(47,230,196,.06));border:1.5px solid #2FE6C4;transform:skewX(-8deg);display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px;font-weight:900">${ch}</div>`;
+  return key(60,'‹')+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+key(262,'›')+crew.map((c,i)=>badge(436+i*60,88,c[1],c[0],48)).join('')+`<div class="abs" style="left:${436+4*60}px;top:88px;width:48px;height:48px;border-radius:12px;border:1.5px dashed #5b6688"></div>`+badge(62,226,'#64D2E0','T',60)}},
+ {n:'E · ORBIT CHIPS',d:'Each chip has a thin orbit ring with a small moon (slowly turning, still with Reduce Motion); the arrows are triangular thrusters that glow on hover. Playful, still light.',f:()=>{
+  const chip=(x,y,c,l,sz,d)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;border-radius:50%;background:radial-gradient(circle at 40% 35%,${c},${hex(c,.6)} 60%,${hex(c,.35)});display:flex;align-items:center;justify-content:center"><b class="O" style="color:#0A0E1A;font-size:${sz*.42}px">${l}</b></div><div class="abs" style="left:${x-7}px;top:${y-7}px;width:${sz+14}px;height:${sz+14}px;border-radius:50%;border:1px solid ${hex(c,.55)};animation:spin ${6+d}s linear infinite"><div class="abs" style="left:50%;top:-4px;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 6px ${c}"></div></div>`;
+  const thr=(x,dir)=>`<div class="abs" style="left:${x}px;top:90px;width:0;height:0;border-top:22px solid transparent;border-bottom:22px solid transparent;${dir<0?'border-right':'border-left'}:34px solid #2FE6C4;filter:drop-shadow(0 0 8px rgba(47,230,196,.7))"></div>`;
+  return thr(66,-1)+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+thr(266,1)+crew.map((c,i)=>chip(440+i*64,90,c[1],c[0],42,i)).join('')+chip(66,230,'#64D2E0','T',54,0)}},
+ {n:'F · INSIGNIA (art)',d:'Chips are notched shield insignias (like squadron patches) with the initial; arrows are angled chevron plates cut from the panel frame. Needs one insignia sprite (art), tinted per player.',f:()=>{
+  const sh='clip-path:polygon(50% 0,100% 18%,100% 62%,50% 100%,0 62%,0 18%)';
+  const ins=(x,y,c,l,sz)=>`<div class="abs" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz*1.1}px;${sh};background:linear-gradient(${c},${hex(c,.5)})"></div><div class="abs" style="left:${x+4}px;top:${y+4}px;width:${sz-8}px;height:${sz*1.1-9}px;${sh};background:linear-gradient(#1a2440,#0b1020);display:flex;align-items:center;justify-content:center"><b class="O" style="color:${c};font-size:${sz*.42}px">${l}</b></div>`;
+  const pl=(x,ch,flip)=>`<div class="abs" style="left:${x}px;top:86px;width:58px;height:52px;clip-path:${flip?'polygon(0 0,70% 0,100% 50%,70% 100%,0 100%,22% 50%)':'polygon(30% 0,100% 0,78% 50%,100% 100%,30% 100%,0 50%)'};background:linear-gradient(#2FE6C4,#138a77)"></div>`;
+  return pl(60,'',0)+`<div class="abs O" style="left:132px;top:72px;width:110px;text-align:center;font-size:58px;font-weight:900;color:#2FE6C4">4</div><div class="abs O" style="left:132px;top:142px;width:110px;text-align:center;font-size:11px;letter-spacing:2px;color:#9aa6c8">PLAYERS</div>`+pl(262,'',1)+crew.map((c,i)=>ins(436+i*60,82,c[1],c[0],46)).join('')+ins(62,222,'#64D2E0','T',58)}},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,`<div class="abs" style="inset:0;background:url(assets/menu-backdrop.jpg) center/cover;opacity:.5"></div>`+panel(v.f()),880,340,i===0));
+});
+
+/* 2 ACTIVE TURN indicator */
+tab('active','LOOK','2 · AI TURN ON THE COMM POD','Note 21: during an AI turn a pulsing glow disc sits behind the whole pill and smears under the name. Six alternatives that use the pod border instead. Shown on Vex (playing) next to Nyra (not playing).',grid=>{
+ const c='#9B7BF0';
+ const V=[
+ {n:'TODAY',d:'PaymentSpark sprite at 0.55, pill + 8 px, scale yoyo 1 → 1.08.',x:`<div class="abs" style="left:-8px;top:-8px;width:284px;height:96px;border-radius:50%;background:radial-gradient(ellipse,${hex(c,.55)},transparent 70%);animation:pulse 1.8s ease-in-out infinite"></div>`},
+ {n:'A · COMET BORDER',d:'A bright arc in the player colour runs around the pod border, one lap per 2.4 s (same idea as the Complete System Comet rim, faster). Reduce Motion: solid border.',x:`<div class="abs" style="inset:-2px;border-radius:8px;padding:2px;background:conic-gradient(from var(--a),transparent 0 62%,${hex(c,.3)} 75%,${c} 92%,#fff 95%,transparent 97%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rot 2.4s linear infinite"></div>`},
+ {n:'B · LIGHT BAR + PLAYING',d:'A glowing bar along the top edge in the player colour and a small "PLAYING" tag (replacing NEXT on the next pod). The bar breathes.',x:`<div class="abs" style="left:10px;right:10px;top:-2px;height:3px;border-radius:2px;background:${c};box-shadow:0 0 10px ${c},0 0 22px ${hex(c,.6)};animation:breathe 1.6s ease-in-out infinite"></div><div class="abs O" style="right:14px;top:12px;font-size:10px;font-weight:800;padding:2px 6px;border-radius:3px;background:${c};color:#0A0E1A;letter-spacing:1px">PLAYING</div>`},
+ {n:'C · AVATAR ORBIT',d:'Only the avatar moves: a dashed orbit ring in the player colour turns around it with a small satellite dot. The border turns the player colour.',x:`<div class="abs" style="inset:-1px;border-radius:7px;border:1.5px solid ${hex(c,.85)}"></div><div class="abs" style="left:4px;top:4px;width:72px;height:72px;border-radius:50%;border:2px dashed ${hex(c,.9)};animation:spin 5s linear infinite"><div class="abs" style="left:31px;top:-5px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px ${c}"></div></div>`},
+ {n:'D · LOCK-ON BRACKETS',d:'Four corner brackets in the player colour close in on the pod and breathe, like a HUD lock. Nothing covers the text.',x:(()=>{const L=16,s=`position:absolute;width:${L}px;height:${L}px;border-color:${c};border-style:solid;animation:breathe 1.4s ease-in-out infinite;filter:drop-shadow(0 0 4px ${c})`;return `<div style="${s};left:-6px;top:-6px;border-width:3px 0 0 3px"></div><div style="${s};right:-6px;top:-6px;border-width:3px 3px 0 0"></div><div style="${s};left:-6px;bottom:-6px;border-width:0 0 3px 3px"></div><div style="${s};right:-6px;bottom:-6px;border-width:0 3px 3px 0"></div>`})()},
+ {n:'E · SCAN SWEEP',d:'A soft vertical band of light sweeps across the pod every 2 s, and the border takes the player colour. Like the pod is "transmitting".',x:`<div class="abs" style="inset:-1px;border-radius:7px;border:1.5px solid ${c};overflow:hidden"><div class="abs" style="top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,${hex(c,.35)},transparent);animation:sweepX 2s linear infinite"></div></div>`},
+ {n:'F · LIFTED + UNDERLINE',d:'The playing pod rises 6 px, gets a player-colour border and a thick underline that fills from left to right during the AI\'s step delay (a progress line).',x:`<div class="abs" style="inset:-1px;border-radius:7px;border:2px solid ${c};box-shadow:0 8px 18px rgba(0,0,0,.6)"></div><div class="abs" style="left:0;bottom:-8px;height:4px;border-radius:2px;background:${c};box-shadow:0 0 8px ${c};animation:ribbon 1.2s linear infinite"></div>`,lift:true},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,`<div style="position:absolute;left:30px;top:${v.lift?24:30}px;width:268px;height:80px">${pod('VEX','V',c,3,4,0,0,v.x)}</div>`+pod('NYRA','N','#F2B24E',0,4,330,30)+`<div class="abs O" style="left:470px;top:16px;font-size:10px;padding:2px 6px;border-radius:3px;background:#2FE6C4;color:#0A0E1A;font-weight:800">NEXT</div>`,640,140,i===0));
+});
+
+/* 3 COMPLETE MARKER */
+tab('marker','LOOK','3 · COMPLETE MARKER (PLANET ICON)','Note 25 + decision 18: the ★ that marks a Complete System on the Holo Floor label and under Comm Pod miniatures becomes a small planet icon. Six planet icons, each shown on the Holo Floor label and the Comm Pod label. Colour follows the Star System.',grid=>{
+ const ic=[
+ {n:'TODAY · ★',f:(c,s)=>`<span style="color:#2FE6C4;font-size:${s}px">★</span>`},
+ {n:'A · RINGED PLANET',f:(c,s)=>`<span style="display:inline-block;position:relative;width:${s*1.5}px;height:${s}px;vertical-align:middle"><span style="position:absolute;left:${s*.25}px;top:0;width:${s}px;height:${s}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${c} 35%,${hex(c,.5)})"></span><span style="position:absolute;left:0;top:${s*.38}px;width:${s*1.5}px;height:${s*.28}px;border-radius:50%;border:${Math.max(1.5,s*.1)}px solid ${c};transform:rotate(-16deg);clip-path:inset(45% 0 0 0)"></span></span>`},
+ {n:'B · LIT SPHERE',f:(c,s)=>`<span style="display:inline-block;width:${s}px;height:${s}px;border-radius:50%;vertical-align:middle;background:radial-gradient(circle at 32% 30%,#fff 0,${c} 25%,${hex(c,.4)} 80%);box-shadow:0 0 ${s*.5}px ${hex(c,.7)}"></span>`},
+ {n:'C · PLANET + ORBIT',f:(c,s)=>`<span style="display:inline-block;position:relative;width:${s*1.3}px;height:${s*1.3}px;vertical-align:middle"><span style="position:absolute;inset:0;border-radius:50%;border:1px solid ${hex(c,.8)}"></span><span style="position:absolute;left:${s*.3}px;top:${s*.3}px;width:${s*.7}px;height:${s*.7}px;border-radius:50%;background:${c}"></span><span style="position:absolute;right:0;top:${s*.1}px;width:${s*.28}px;height:${s*.28}px;border-radius:50%;background:#fff"></span></span>`},
+ {n:'D · PLANET + CHECK',f:(c,s)=>`<span style="display:inline-flex;align-items:center;justify-content:center;width:${s*1.1}px;height:${s*1.1}px;border-radius:50%;vertical-align:middle;background:radial-gradient(circle at 35% 30%,${c},${hex(c,.55)});color:#0A0E1A;font-size:${s*.75}px;font-weight:900">✓</span>`},
+ {n:'E · CROWNED PLANET',f:(c,s)=>`<span style="display:inline-block;position:relative;width:${s}px;height:${s*1.3}px;vertical-align:middle"><span style="position:absolute;left:${s*.15}px;top:0;width:${s*.7}px;height:${s*.35}px;background:#F2C14E;clip-path:polygon(0 100%,0 20%,25% 60%,50% 0,75% 60%,100% 20%,100% 100%)"></span><span style="position:absolute;left:0;top:${s*.32}px;width:${s}px;height:${s}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${c} 35%,${hex(c,.5)})"></span></span>`},
+ {n:'F · COLOUR PILL',f:(c,s)=>null},
+ ];
+ ic.forEach((v,i)=>{
+  const c=SYS.Lyra,c2=SYS.Draco;
+  const big=v.f?v.f(c,18):null,small=v.f?v.f(c2,13):null;
+  const floorLbl=big!==null?`<div class="lbl" style="left:20px;top:26px;font-size:20px;color:${c}">${big} LYRA 2/2 <span style="background:rgba(242,193,78,.18);border:1px solid #F2C14E;color:#F2C14E;padding:0 5px;border-radius:3px">2◆</span></div>`:`<div class="lbl" style="left:20px;top:24px;font-size:20px;color:#0A0E1A;background:${c};padding:2px 12px;border-radius:14px;box-shadow:0 0 12px ${hex(c,.6)}">LYRA 2/2 · 2◆</div>`;
+  const podLbl=small!==null?`<div class="lbl" style="left:330px;top:150px;font-size:14px;color:${c2}">${small} 2/2 · 8◆</div><div class="lbl" style="left:440px;top:150px;font-size:14px;color:${SYS.Andromeda}">2/3 · 4◆</div>`:`<div class="lbl" style="left:326px;top:148px;font-size:14px;color:#0A0E1A;background:${c2};padding:1px 8px;border-radius:10px">2/2 · 8◆</div><div class="lbl" style="left:440px;top:150px;font-size:14px;color:${SYS.Andromeda}">2/3 · 4◆</div>`;
+  const desc=i===0?'Teal ★ before the label on both.':v.n.startsWith('F')?'No icon: the whole label becomes a pill filled with the system colour once complete (pill = done).':'Icon in the system colour, before the label.';
+  cell(grid,v.n,desc,floorLbl+card({kind:'planet',sys:'Lyra',x:40,y:64,s:.42})+card({kind:'planet',sys:'Lyra',x:40,y:100,s:.42})+miniGroup('Draco',2,340,40,.26,22)+miniGroup('Andromeda',2,444,40,.26,22)+podLbl,560,190,i===0);
+ });
+});
+
+/* 4 REGIONAL TAX LEVY top */
+tab('taxart','LOOK','4 · REGIONAL TAX LEVY ART','Note 31: the top of the Regional Tax Levy is busy: two system illustrations cut diagonally, the Tax Levy emblem floating in the middle, the value pill over the art. Six calmer tops, shown on Cygnus / Lyra next to a Planet card for scale. All use the existing art, no new drawing.',grid=>{
+ const a=IMG.planet('Cygnus'),b=IMG.planet('Lyra'),em=IMG.icon('TaxLevy');
+ const V=[
+ {n:'TODAY',d:'Diagonal split of two illustrations + emblem in the middle.',art:null},
+ {n:'A · EMBLEM ON TWO-TONE',d:'No planet art: a dark field lit by the two system colours from left and right, the emblem large in the middle. Reads instantly as "a Tax card for these two".',art:`<div style="position:absolute;inset:0;background:radial-gradient(circle at 0 50%,${hex(SYS.Cygnus,.55)},transparent 60%),radial-gradient(circle at 100% 50%,${hex(SYS.Lyra,.55)},transparent 60%),#0a0f22"></div><img src="${em}" style="left:62px;top:28px;width:72px;height:72px;filter:drop-shadow(0 0 10px rgba(247,168,58,.6))">`},
+ {n:'B · TWO PLANET PORTRAITS',d:'The two illustrations as round portraits side by side (cropped to the planet), the emblem small between them. Clear which systems it charges.',art:`<div style="position:absolute;inset:0;background:#0a0f22"></div><div style="position:absolute;left:12px;top:30px;width:76px;height:76px;border-radius:50%;background:url(${a}) center/180%;border:2px solid ${SYS.Cygnus}"></div><div style="position:absolute;right:12px;top:30px;width:76px;height:76px;border-radius:50%;background:url(${b}) center/180%;border:2px solid ${SYS.Lyra}"></div><img src="${em}" style="left:80px;top:46px;width:34px;height:34px">`},
+ {n:'C · CLEAN SPLIT',d:'Keep the two illustrations, cut vertically with a thin bright seam, no emblem in the art (the TAX LEVY type line already says it).',art:`<div style="position:absolute;inset:0;background:url(${a}) center/cover;clip-path:inset(0 50% 0 0)"></div><div style="position:absolute;inset:0;background:url(${b}) center/cover;clip-path:inset(0 0 0 50%)"></div><div style="position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 8px #F7A83A"></div>`},
+ {n:'D · HALF-TINTED EMBLEM',d:'One big emblem whose left half is tinted Cygnus and right half Lyra, on a faint star field. The emblem itself carries both colours.',art:`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#1a2246,#070a18 75%)"></div><div style="position:absolute;left:58px;top:24px;width:80px;height:80px;background:${SYS.Cygnus};-webkit-mask:url(${em}) center/contain no-repeat;mask:url(${em}) center/contain no-repeat;clip-path:inset(0 50% 0 0)"></div><div style="position:absolute;left:58px;top:24px;width:80px;height:80px;background:${SYS.Lyra};-webkit-mask:url(${em}) center/contain no-repeat;mask:url(${em}) center/contain no-repeat;clip-path:inset(0 0 0 50%)"></div>`},
+ {n:'E · PLANETS BELOW, EMBLEM ABOVE',d:'The two illustrations fill the bottom two thirds (vertical split), a dark band at the top holds the emblem and the value pill, so nothing overlaps.',art:`<div style="position:absolute;left:0;right:0;top:38px;bottom:0;background:url(${a}) center/cover;clip-path:inset(0 50% 0 0)"></div><div style="position:absolute;left:0;right:0;top:38px;bottom:0;background:url(${b}) center/cover;clip-path:inset(0 0 0 50%)"></div><div style="position:absolute;left:0;right:0;top:0;height:38px;background:linear-gradient(#0a0f22,#0a0f22 80%,transparent)"></div><img src="${em}" style="right:10px;top:4px;width:30px;height:30px;left:auto">`},
+ {n:'F · UNIVERSAL STYLE',d:'Like the Universal Tax Levy art (orbits of coloured planets), but with only two orbiting spheres in the two system colours around the emblem. Consistent family look for every Tax Levy.',art:`<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#1a2246,#070a18 75%)"></div><div style="position:absolute;left:38px;top:20px;width:120px;height:90px;border-radius:50%;border:1px solid rgba(255,255,255,.25)"></div><div style="position:absolute;left:36px;top:52px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${SYS.Cygnus} 40%,#0d3a4a)"></div><div style="position:absolute;left:140px;top:44px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${SYS.Lyra} 40%,#4a2a10)"></div><img src="${em}" style="left:74px;top:40px;width:48px;height:48px">`},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,card({kind:'tax',sys:'Cygnus',sys2:'Lyra',x:30,y:20,s:1.15,art:v.art||undefined})+card({kind:'planet',sys:'Lyra',x:290,y:20,s:1.15}),560,360,i===0));
+});
+
+/* 5 DUAL TITLES */
+tab('dual','LOOK','5 · DUAL PLANET TITLES','Decision 5: no mid-word breaks. One shared title size for every dual half, the largest at which the longest name (CASSIOPEIA, CENTAURUS, ANDROMEDA) fits on one line. Rendered with the real font so the fit is honest. Single-system titles stay 13.5.',grid=>{
+ const V=[['TODAY · 13.5, wraps',13.5,.5,true],['A · 11.5, letter-spacing 0',11.5,0],['B · 11, letter-spacing 0.3',11,.3],['C · 10.5, letter-spacing 0.5',10.5,.5]];
+ V.forEach((v,i)=>cell(grid,v[0],i===0?'Breaks inside the word ("CASSIOPEI/A").':'Same size on all seven dual cards.',card({kind:'dual',sys:'Cassiopeia',sys2:'Centaurus',x:20,y:20,s:1.2,titleFs:v[1],ls:v[2],wrap:v[3]})+card({kind:'dual',sys:'Draco',sys2:'Andromeda',x:280,y:20,s:1.2,titleFs:v[1],ls:v[2],wrap:v[3]})+card({kind:'planet',sys:'Pegasus',x:540,y:20,s:1.2}),800,370,i===0));
+});
+
+/* 6 SHIELD STAMP */
+tab('stamp','LOOK','6 · SHIELD STAMP','Decision 7: when a payer raises shields, their Ledger row gets a stamp in the NOTHING TO PAY style, in Raise Shields teal. Three wordings.',grid=>{
+ const row=(y,name,col,inner)=>`<div class="abs" style="left:20px;top:${y}px;width:520px;height:62px;border-radius:6px;background:rgba(26,36,64,.85);border:1px solid #2a3558"><div class="abs" style="left:12px;top:15px;width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center" class="O"><b class="O" style="font-size:15px;color:#0A0E1A">${name[0]}</b></div><div class="abs O" style="left:52px;top:8px;font-size:20px;font-weight:800">${name}</div><div class="abs" style="left:52px;top:34px;color:#9aa6c8;font-size:16px">owes 2◆</div>${inner}</div>`;
+ const W=[['NOTHING TO PAY (today, for reference)','#E24BD8'],['SHIELDED','#2FE6C4'],['SHIELDS UP','#2FE6C4'],['BLOCKED','#2FE6C4']];
+ W.forEach((w,i)=>cell(grid,i?w[0]:'TODAY',i?'Stamp in Raise Shields teal with the shield icon; total shows 0◆.':'Existing stamp the shield stamp copies.',`<div class="glass" style="left:6px;top:6px;width:568px;height:168px;background:rgba(18,26,48,.88)"></div>`+row(20,'VEX','#9B7BF0',`<div class="stamp" style="left:250px;top:14px;color:${w[1]};border-color:${w[1]};font-size:15px;background:${hex(w[1],.08)}">${i?`<img src="${IMG.icon('RaiseShields')}" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px">`:''}${w[0].split(' (')[0]}</div><div class="abs O" style="right:14px;top:18px;font-size:20px">0◆</div>`)+row(96,'NYRA','#F2B24E',`<div class="abs" style="left:300px;top:20px;color:#F2C14E;font-size:17px">deciding…</div><div class="abs O" style="right:14px;top:18px;font-size:20px">2◆</div>`),580,180,i===0));
+});
+
+/* 7 GLASS */
+tab('glass','LOOK','7 · GLASS OPACITY · LEDGER + PAUSE + SETTINGS','Decision 8 (+ note 27): one shared Ledger glass for every in-game modal. Today\'s Ledger glass is 55-78 %, Pause/Settings are flat panels. Three stronger strengths, each shown on the Ledger and on Pause over the real game screen (ships and art behind).',grid=>{
+ const L=[['TODAY',null],['80 %',.80],['87 %',.87],['93 %',.93]];
+ L.forEach((l,i)=>{
+  const a=l[1];
+  const ledger=a===null?`<div class="shot" style="background-image:url('${SHOT('153853')}')"></div>`:shot('153509')+`<div class="glass" style="left:400px;top:244px;width:1120px;height:242px;background:linear-gradient(180deg,rgba(28,38,70,${a-.06}),rgba(14,20,40,${a}));box-shadow:0 20px 50px rgba(0,0,0,.6)"><div class="abs O" style="left:60px;top:24px;font-size:38px;font-weight:800">GALACTIC GALA <span style="font-size:34px">2◆ each</span></div><div class="abs O" style="left:690px;top:36px;font-size:14px;color:#9aa6c8;letter-spacing:2px">PAYABLE TO</div><div class="abs O" style="right:20px;top:30px;font-size:28px;font-weight:800;color:#C8F03A">ZAEL</div>${[['TUNA-D','#64D2E0','paid',18,84],['VEX','#9B7BF0','paid',568,84],['NYRA','#F2B24E','deciding…',18,160],['KORR','#E0705A','waiting…',568,160]].map(r=>`<div class="abs" style="left:${r[3]}px;top:${r[4]}px;width:534px;height:64px;border-radius:6px;background:rgba(30,42,74,.9);border:1px solid #33416c"><div class="abs" style="left:12px;top:16px;width:32px;height:32px;border-radius:50%;background:${r[1]}"></div><div class="abs O" style="left:56px;top:8px;font-size:21px;font-weight:800">${r[0]}</div><div class="abs" style="left:56px;top:36px;color:#9aa6c8">owes 2◆</div><div class="abs" style="left:280px;top:20px;color:${r[2]==='paid'?'#9aa6c8':'#F2C14E'};font-size:18px">${r[2]}</div><div class="abs O" style="right:14px;top:18px;font-size:21px">2◆</div></div>`).join('')}</div>`;
+  cell(grid,'LEDGER · '+l[0],i?`Glass at ${l[0]} bottom, a little lighter at the top, same rim and sheen.`:'Ledger today: the Holo Floor and labels show through.',ledger,1920,700,i===0);
+ });
+ L.forEach((l,i)=>{
+  const a=l[1];
+  const pause=a===null?`<div class="shot" style="background-image:url('${SHOT('152526')}')"></div>`:shot('153253')+`<div class="abs" style="inset:0;background:rgba(5,8,18,.55)"></div><div class="glass" style="left:700px;top:250px;width:520px;height:560px;background:linear-gradient(180deg,rgba(28,38,70,${a-.06}),rgba(14,20,40,${a}));box-shadow:0 20px 50px rgba(0,0,0,.6)"><div class="abs O" style="left:0;right:0;top:40px;text-align:center;font-size:48px;font-weight:900;color:#2FE6C4">PAUSED</div>${['RESUME','SETTINGS','HOW TO PLAY','MAIN MENU','QUIT'].map((b,k)=>`<div class="btn" style="position:absolute;left:40px;top:${130+k*80}px;width:440px;height:60px;font-size:24px;${k===0?'background:#2FE6C4;color:#0A0E1A':'background:rgba(255,255,255,.06);border:1px solid rgba(160,190,255,.3);color:#fff'}">${b}</div>`).join('')}</div>`;
+  cell(grid,'PAUSE · '+l[0],i?`Pause on the same glass at ${l[0]}; Settings, How to Play, Leave Game and Handoff use it too.`:'Pause today: flat panel at 90-100 %.',pause,1920,1080,i===0);
+ });
+},'two');
+
+/* 8 COMM POD MINIATURES */
+tab('mini','LOOK','8 · COMM POD MINIATURES, MANY GROUPS','Decision 9: Zael has seven Planet Groups. Today columns overlap sideways at scale 0.28 (labels collide). The alternatives shrink first and overlap only below the minimum.',grid=>{
+ const groups=[['Aquila',1,3],['Andromeda',2,3],['Cygnus',1,3],['Draco',2,2],['Phoenix',1,2],['Pegasus',1,3],['Orion',1,4]];
+ const draw=(scale,mode)=>{
+  const room=344,x0=12,y0=100;let n=groups.length,cw=200*scale,step;
+  if(mode==='today'){step=(room-Math.max(cw+6,66))/(n-1)}else{step=Math.min(cw+10,(room-cw)/(n-1))}
+  let h=pod('ZAEL','Z','#7FA050',9,4,0,0)+`<div class="abs" style="left:0;top:0;width:360px;height:250px"></div>`;
+  groups.forEach((g,i)=>{const x=x0+i*step;h+=miniGroup(g[0],g[1],x,y0,scale,scale*80);const done=g[1]===g[2];
+   const lw=mode==='today'?step-1:Math.max(step,cw+8);h+=`<div class="lbl" style="left:${x-(lw-cw)/2}px;width:${lw}px;top:${y0+280*scale+(g[1]-1)*scale*80+6}px;font-size:${mode==='today'?11:Math.max(10,scale*44)}px;color:${SYS[g[0]]};overflow:hidden">${done?'● ':''}${g[1]}/${g[2]}${mode==='today'?'·'+PVAL[g[0]]+'◆':''}</div>`});
+  return `<div class="abs" style="left:20px;top:20px;width:368px;height:260px">${h}</div>`;
+ };
+ cell(grid,'TODAY · 0.28, overlap','Columns overlap at an even step (~40 px against 56 px cards); labels squeezed to 6-11 pt.',draw(.28,'today'),420,300,true);
+ cell(grid,'A · SHRINK TO 0.22','All seven fit side by side; labels show only "1/3" (Tax in the drawer).',draw(.22,'fit'),420,300);
+ cell(grid,'B · SHRINK TO 0.18 (minimum)','Smallest allowed; still no overlap with seven groups. With eight or more, they start to overlap at 0.18.',draw(.18,'fit'),420,300);
+ cell(grid,'C · 0.22 + label below only for incomplete','Same as A; Complete Systems show their mark on the column instead of a label, so labels have more room.',draw(.22,'fit').replace(/● 2\/2/g,'●'),420,300);
+},'two');
+</script>
+
+<script>
+/* ===================== FEEDBACK ===================== */
+
+/* 9 TURN TIMER */
+tab('timer','FEEDBACK','9 · TURN TIMER LAST 10 S','Decision 15: the timer ("24s" + bar under the banner) is easy to miss. In the last 10 s: the number grows, Warning colour, a tick sound per second; at zero a TIME UP stamp. Three placements, each shown at 24 s, 7 s and 0 s.',grid=>{
+ const banner=(extra)=>`<div class="abs O" style="left:0;right:0;top:20px;text-align:center;font-size:34px;font-weight:800;color:#2FE6C4">TUNA-D'S TURN</div><div class="abs" style="left:0;right:0;top:66px;text-align:center;font-size:19px">2 plays left, or end your turn.</div>${extra}`;
+ const states=[[24,'#2FE6C4'],[7,'#FF8C5A'],[0,'#FF4D6A']];
+ const V=[
+ {n:'TODAY',d:'Small "24s" and a thin bar.',f:(s,c)=>`<div class="abs" style="left:310px;top:100px;width:300px;height:4px;background:rgba(255,255,255,.12)"><div style="width:${s/60*100}%;height:100%;background:${s>10?'#2FE6C4':'#FF8C5A'}"></div></div><div class="abs" style="left:620px;top:92px;font-size:15px;color:#9aa6c8">${s}s</div>`},
+ {n:'A · NUMBER IN THE BANNER',d:'Seconds sit right of the banner title in Orbitron; under 10 s it grows to 2×, turns Warning and pops on every tick.',f:(s,c)=>s===0?`<div class="stamp" style="left:330px;top:96px;color:${c};border-color:${c};font-size:26px">TIME UP</div>`:`<div class="abs O" style="left:690px;top:${s>10?28:12}px;font-size:${s>10?22:46}px;font-weight:900;color:${c};${s<=10?'animation:tick 1s infinite;text-shadow:0 0 14px '+c:''}">${s}</div><div class="abs" style="left:310px;top:100px;width:300px;height:4px;background:rgba(255,255,255,.12)"><div style="width:${s/60*100}%;height:100%;background:${c}"></div></div>`},
+ {n:'B · RING ON END TURN',d:'The countdown moves onto END TURN: a ring that empties around the key with the seconds inside; the key flashes Warning under 10 s.',f:(s,c)=>`<div class="abs" style="left:640px;top:150px;width:220px;height:56px;transform:skewX(-14deg);border:2px solid ${s>10?'#2FE6C4':c};background:rgba(10,20,40,.8);${s<=10?'box-shadow:0 0 18px '+c:''}"></div><div class="abs O" style="left:660px;top:166px;font-size:20px;font-weight:800;color:#fff">END TURN ›››</div><div class="abs" style="left:574px;top:146px;width:62px;height:62px;border-radius:50%;background:conic-gradient(${c} ${s/60*360}deg,rgba(255,255,255,.1) 0)"></div><div class="abs O" style="left:580px;top:152px;width:50px;height:50px;border-radius:50%;background:#0b1224;display:flex;align-items:center;justify-content:center;font-size:${s<=10?22:18}px;font-weight:900;color:${c}">${s===0?'!':s}</div>${s===0?`<div class="stamp" style="left:330px;top:96px;color:${c};border-color:${c};font-size:26px">TIME UP</div>`:''}`},
+ {n:'C · BAR OVER THE HAND',d:'A wide bar across the top of the HAND strip with the number at its end; under 10 s the bar thickens, turns Warning and the hand edge glows.',f:(s,c)=>`<div class="abs" style="left:200px;top:170px;width:520px;height:${s<=10?10:5}px;border-radius:5px;background:rgba(255,255,255,.1)"><div style="width:${s/60*100}%;height:100%;border-radius:5px;background:${c};box-shadow:0 0 ${s<=10?14:4}px ${c}"></div></div><div class="abs O" style="left:732px;top:${s<=10?156:160}px;font-size:${s<=10?32:20}px;font-weight:900;color:${c}">${s===0?'':s+'s'}</div>${s===0?`<div class="stamp" style="left:330px;top:96px;color:${c};border-color:${c};font-size:26px">TIME UP</div>`:''}<div class="abs O" style="left:380px;top:196px;font-size:14px;letter-spacing:3px;color:#9aa6c8">HAND ▮▮▮▮▮▮▯ 6/7</div>`},
+ ];
+ V.forEach((v,i)=>{let h='';states.forEach((st,k)=>{h+=`<div class="abs" style="left:${k*920}px;top:0;width:900px;height:230px;overflow:hidden;border-right:1px solid #1A2440">${banner(v.f(st[0],st[1]))}<div class="abs O" style="left:10px;top:200px;font-size:12px;color:#5b6688">${st[0]} s</div></div>`});cell(grid,v.n,v.d,h,2760,230,i===0)});
+},'one');
+
+/* 10 HAND HOVER */
+tab('hover','FEEDBACK','10 · HAND HOVER ENLARGE','Decision 16: resting the mouse on a hand card for ~0.35 s enlarges it in place, above the hand, without covering the turn text. Three sizes; the neighbours stay where they are.',grid=>{
+ const hand=[{kind:'action',act:'raise-shields'},{kind:'planet',sys:'Pegasus'},{kind:'planet',sys:'Lyra'},{kind:'dual',sys:'Cassiopeia',sys2:'Centaurus',titleFs:11},{kind:'rogue'},{kind:'tax',sys:'Cygnus',sys2:'Lyra'},{kind:'money',val:2}];
+ const S=[['TODAY · 1.07',1.07,22],['A · 1.5×',1.5,120],['B · 1.7×',1.7,170],['C · 1.9×',1.9,220]];
+ S.forEach((sz,i)=>{let h=`<div class="abs O" style="left:0;right:0;top:110px;text-align:center;font-size:34px;font-weight:800;color:#2FE6C4">TUNA-D'S TURN</div><div class="abs" style="left:0;right:0;top:156px;text-align:center;font-size:19px">2 plays left, or end your turn.</div>`+rimPlanet();
+  const hov=5,base=0.86,x0=480,step=124,yb=740;
+  hand.forEach((c,k)=>{if(k===hov)return;h+=card({...c,x:x0+k*step,y:yb+Math.abs(k-3)*8,s:base,r:(k-3)*3})});
+  const s=base*sz[1],w=200*s;h+=card({...hand[hov],x:x0+hov*step+100*base-w/2,y:yb-sz[2],s,style:'box-shadow:0 0 0 2px rgba(47,230,196,.7),0 20px 40px rgba(0,0,0,.7);z-index:5'});
+  cell(grid,sz[0],i?`Card ${Math.round(200*s)}×${Math.round(280*s)} px, bottom edge stays in the fan.`:'Lift 22 px, tilt, 1.07.',h,1920,1080,i===0)});
+},'two');
+
+/* 11 HOLO FLOOR SIZE */
+tab('floor','FEEDBACK','11 · HOLO FLOOR SIZE','Decision 17: the Floor grows to fill the space between the turn text and the HAND strip. Today 0.52 scale (~105 px wide cards). Same four groups at 1.3× and 1.5×.',grid=>{
+ const groups=[['Lyra',2,2],['Cygnus',1,3],['Pegasus',1,3],['Andromeda',2,3]];
+ const draw=sc=>{const s=.52*sc,cw=200*s,gap=34*sc,step=82*s;const W=groups.length*cw+(groups.length-1)*gap;let x=960-W/2,y=420-(sc-1)*60,h='';
+  h+=`<div class="abs O" style="left:0;right:0;top:${250-(sc-1)*30}px;text-align:center;font-size:34px;font-weight:800;color:#9B7BF0">VEX'S TURN</div><div class="abs" style="left:0;right:0;top:${296-(sc-1)*30}px;text-align:center;font-size:19px">Waiting for Vex…  <b class="O">SYSTEMS 1/3</b></div>`;
+  groups.forEach(g=>{h+=`<div class="lbl" style="left:${x-20}px;width:${cw+40}px;top:${y-28*sc}px;font-size:${15*Math.min(sc,1.3)}px;color:${SYS[g[0]]}">${g[1]===g[2]?'● ':''}${g[0].toUpperCase()} ${g[1]}/${g[2]}</div>`+miniGroup(g[0],g[1],x,y,s,step);
+   for(let m=g[1];m<g[2];m++)h+=`<div class="abs" style="left:${x}px;top:${y+280*s+(m-1)*step}px;width:${cw}px;height:${step}px;border:1.5px dashed ${hex(SYS[g[0]],.5)};border-top:none;border-radius:0 0 6px 6px"></div>`;x+=cw+gap});
+  h+=`<div class="abs O" style="left:830px;top:${1080-345}px;font-size:16px;letter-spacing:3px;color:#9aa6c8;background:rgba(10,16,32,.8);padding:4px 14px;border-radius:4px">HAND ▮▮▮▮▮▮▯ 6/7</div>`+rimPlanet();
+  for(let k=0;k<6;k++)h+=card({kind:'planet',sys:['Lyra','Draco','Aquila','Orion','Phoenix','Cygnus'][k],x:560+k*130,y:780,s:.85,r:(k-2.5)*2.5});return h};
+ cell(grid,'TODAY · 1×','Cards ~104 px wide on the Floor.',draw(1),1920,1080,true);
+ cell(grid,'A · 1.3×','~135 px; leaves a gap above the HAND strip for 4-Planet columns.',draw(1.3),1920,1080);
+ cell(grid,'B · 1.5×','~156 px; uses most of the centre. Shrinks back with many groups.',draw(1.5),1920,1080);
+},'two');
+
+/* 12 MATCH POINT WARNING */
+tab('matchpoint','FEEDBACK','12 · MATCH POINT WARNING','Decision 18: when an opponent reaches 2 Complete Systems, a one-time centre warning and a red pulse on their Comm Pod that stays while they are at Match Point. Three warning styles (animated, loops for review).',grid=>{
+ const podPulse=`<div style="position:absolute;left:1060px;top:16px;width:268px;height:80px;border-radius:6px;animation:redpulse 1.4s ease-in-out infinite"></div>`;
+ const pods=pod('VEX','V','#9B7BF0',12,4,120,16)+pod('NYRA','N','#F2B24E',0,3,590,16)+podPulse+pod('KORR','K','#E0705A',6,4,1060,16,`<div class="abs O" style="left:150px;top:-1px;font-size:10px;font-weight:800;color:#fff;background:#FF4D6A;padding:1px 8px;border-radius:0 0 4px 4px;letter-spacing:1px">MATCH POINT</div>`)+pod('ZAEL','Z','#7FA050',3,6,1530,16);
+ const V=[
+ {n:'A · CENTRE BANNER',d:'A red-rimmed glass strip slides in under the turn banner for 2.5 s: "KORR IS ONE SYSTEM FROM VICTORY", then the pod keeps pulsing.',f:`<div class="glass" style="left:50%;top:420px;width:900px;height:96px;background:rgba(40,10,24,.9);border-color:#FF4D6A;box-shadow:0 0 30px rgba(255,77,106,.4);animation:popIn 3.5s ease-in-out infinite"><div class="abs O" style="left:0;right:0;top:16px;text-align:center;font-size:15px;letter-spacing:5px;color:#FF8FA2">MATCH POINT</div><div class="abs O" style="left:0;right:0;top:42px;text-align:center;font-size:30px;font-weight:900;color:#fff">KORR IS ONE SYSTEM FROM VICTORY</div></div>`},
+ {n:'B · ALARM SWEEP',d:'Thin red lines sweep the screen edges once, the text writes itself across the middle like a ribbon, no panel.',f:`<div class="abs" style="inset:0;box-shadow:inset 0 0 120px rgba(255,77,106,.35);animation:flash 3.5s ease-in-out infinite"></div><div class="abs O" style="left:0;right:0;top:440px;text-align:center;font-size:40px;font-weight:900;color:#FF4D6A;text-shadow:0 0 20px rgba(255,77,106,.7);animation:ribbon 3.5s linear infinite">⚠ KORR · MATCH POINT</div><div class="abs" style="left:0;right:0;top:494px;text-align:center;font-size:22px;color:#fff;animation:ribbon 3.5s linear infinite">One more Complete System wins the game.</div>`},
+ {n:'C · FROM THE POD',d:'No centre text: a red callout drops down from Korr\'s pod ("1 SYSTEM FROM VICTORY") and stays for 3 s, the pod keeps pulsing. Quietest.',f:`<div class="abs" style="left:1094px;top:110px;width:200px;height:70px;animation:rise 3.5s ease-in-out infinite"><div class="abs" style="left:90px;top:0;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:12px solid #FF4D6A"></div><div class="abs O" style="left:0;top:12px;width:200px;padding:8px;border-radius:6px;background:#FF4D6A;color:#fff;font-size:14px;font-weight:800;text-align:center">1 SYSTEM FROM<br>VICTORY</div></div>`},
+ ];
+ V.forEach(v=>cell(grid,v.n,v.d,pods+v.f+`<div class="abs O" style="left:0;right:0;top:280px;text-align:center;font-size:34px;font-weight:800;color:#E0705A">KORR'S TURN</div>`+rimPlanet(),1920,800));
+},'one');
+
+/* 13 SYSTEM COMPLETE */
+tab('complete','FEEDBACK','13 · SYSTEM COMPLETE MOMENT','Decision 19: completing a Star System should be the best moment of a turn. Today: a frame glow on the group and a star flying to the counter. Six moments (each loops for review). Opponents get the same moment at about half the size, at their Comm Pod. Sound and counter pulse in every option.',grid=>{
+ const base=(fx,top='')=>{const s=.62,x=860,y=380;let h=top+`<div class="abs O" style="left:0;right:0;top:120px;text-align:center;font-size:30px;font-weight:800;color:#2FE6C4">TUNA-D'S TURN</div><div class="abs O" style="left:1200px;top:126px;font-size:22px;color:#fff;animation:tick 1.2s infinite">SYSTEMS <span style="color:#2FE6C4">2</span> / 3</div>`;
+  h+=miniGroup('Lyra',2,x,y,s,82*s)+fx;return h+rimPlanet()};
+ const c=SYS.Lyra,cx=922,cy=520;
+ const V=[
+ {n:'TODAY',d:'Frame glow settles and fades; a star flies to the counter.',f:base(`<div class="abs" style="left:850px;top:370px;width:144px;height:240px;border:4px solid #2FE6C4;border-radius:10px;animation:breathe 1.6s infinite"></div>`)},
+ {n:'A · TITLE CARD',d:'The group glows in Lyra colour; "SYSTEM COMPLETE" and "LYRA" pop in the centre on a short glass strip, then the strip shrinks into the SYSTEMS counter.',f:base(`<div class="abs" style="left:850px;top:370px;width:144px;height:240px;border-radius:10px;box-shadow:0 0 0 3px ${c},0 0 40px ${hex(c,.7)}"></div><div class="glass" style="left:50%;top:300px;width:620px;height:110px;background:rgba(20,16,10,.9);border-color:${c};animation:popIn 3s ease-in-out infinite"><div class="abs O" style="left:0;right:0;top:16px;text-align:center;font-size:15px;letter-spacing:6px;color:${c}">SYSTEM COMPLETE</div><div class="abs O" style="left:0;right:0;top:40px;text-align:center;font-size:44px;font-weight:900;color:#fff">LYRA</div></div>`)},
+ {n:'B · SHOCKWAVE',d:'A ring of light in Lyra colour bursts from the group across the screen, the cards flash white once, a small "COMPLETE" tag stays on the group label.',f:base(`<div class="abs" style="left:${cx}px;top:${cy}px;width:400px;height:400px;border-radius:50%;border:6px solid ${c};animation:ring 2s ease-out infinite"></div><div class="abs" style="left:${cx}px;top:${cy}px;width:400px;height:400px;border-radius:50%;border:3px solid #fff;animation:ring 2s .25s ease-out infinite"></div><div class="lbl" style="left:830px;top:338px;width:184px;font-size:16px;color:#0A0E1A;background:${c};border-radius:12px;padding:2px 0">LYRA · COMPLETE</div>`)},
+ {n:'C · CONSTELLATION',d:'Lines of light draw between the cards like a constellation, stars twinkle at the card corners, then the whole group lifts and settles.',f:base(`<svg class="abs" style="left:840px;top:360px" width="170" height="270"><polyline points="20,20 140,60 40,140 150,200 30,250" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="400" style="animation:ribbon 2.4s linear infinite"/></svg>${[[850,370],[990,420],[860,500],[1000,560],[860,610]].map((p,k)=>`<div class="abs" style="left:${p[0]}px;top:${p[1]}px;width:18px;height:18px;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 6px ${c});animation:twinkle 1.6s ${k*.2}s infinite"></div>`).join('')}`)},
+ {n:'D · BEAM DOWN',d:'A column of light comes down from the sky onto the group (like it\'s being claimed), then fades; the counter number rolls 1 → 2.',f:base(`<div class="abs" style="left:870px;top:0;width:110px;height:620px;background:linear-gradient(${hex(c,0)},${hex(c,.55)} 70%,#fff);filter:blur(4px);animation:beam 2.4s ease-in-out infinite"></div>`)},
+ {n:'E · RIBBON + GROUP STAMP',d:'A wide ribbon in Lyra colour sweeps across the middle with "LYRA SECURED", and a round stamp with the planet icon lands on the group.',f:base(`<div class="abs" style="left:0;right:0;top:450px;height:70px;background:linear-gradient(90deg,transparent,${hex(c,.85)} 20%,${hex(c,.85)} 80%,transparent);animation:ribbon 3s ease-in-out infinite"><div class="abs O" style="left:0;right:0;top:12px;text-align:center;font-size:36px;font-weight:900;color:#0A0E1A;letter-spacing:4px">LYRA SECURED</div></div><div class="abs" style="left:980px;top:350px;width:70px;height:70px;border-radius:50%;border:3px solid ${c};background:rgba(10,14,26,.85);display:flex;align-items:center;justify-content:center;transform:rotate(-10deg)"><div style="width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${c} 40%,#4a2a10)"></div></div>`)},
+ {n:'F · CARDS FAN UP',d:'The cards of the group briefly fan out into the centre at full card size (so you see what you built), hold for a beat, then stack back onto the Floor.',f:base(card({kind:'planet',sys:'Lyra',x:760,y:300,s:.95,r:-8,style:'animation:lift 1.5s infinite'})+card({kind:'planet',sys:'Lyra',x:930,y:290,s:.95,r:6,style:'animation:lift 1.5s .2s infinite'})+`<div class="abs O" style="left:0;right:0;top:600px;text-align:center;font-size:30px;font-weight:900;color:${c};text-shadow:0 0 16px ${hex(c,.7)}">LYRA COMPLETE</div>`)},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,v.f,1920,900,i===0));
+},'two');
+
+/* 14 VAULT label + labels */
+tab('labels','FEEDBACK','14 · LABELS (VAULT, AUTO-SORT, PLAYS)','Decision 23: label style like DECK / PLAYED under the piles (Orbitron caps, grey, value below in Rajdhani). VAULT under the Vault, an Auto-sort tooltip on hover, and both plays indicators count plays left.',grid=>{
+ const piles=`<div class="abs" style="left:40px;top:480px;width:126px;height:180px;border-radius:10px;border:3px solid #2FE6C4;background:url(${IMG.ph('card-back')}) center/cover"></div><div class="hint" style="left:40px;top:704px;width:126px;font-size:22px">DECK</div><div class="abs" style="left:40px;top:736px;width:126px;text-align:center;font-size:22px;color:#9aa6c8">51 cards</div><div class="hint" style="left:186px;top:704px;width:126px;font-size:22px">PLAYED</div><div class="abs" style="left:186px;top:736px;width:126px;text-align:center;font-size:22px;color:#9aa6c8">13 cards</div>`;
+ const vault=(lbl)=>`<div class="abs" style="left:1700px;top:420px;width:156px;height:156px;background:url(${IMG.ph('vault-door')}) center/contain no-repeat"></div><div class="abs O" style="left:1700px;top:470px;width:156px;text-align:center;font-size:50px;font-weight:900">6</div>${lbl?`<div class="hint" style="left:1700px;top:590px;width:156px;font-size:22px">VAULT</div><div class="abs" style="left:1700px;top:622px;width:156px;text-align:center;font-size:22px;color:#9aa6c8">6◆ · 3 cards</div>`:''}`;
+ const sort=(tip)=>`<div class="abs" style="left:1650px;top:730px;width:52px;height:52px;border-radius:50%;background:#2FE6C4;color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900">⇆</div>${tip?`<div class="abs" style="left:1560px;top:668px;padding:6px 12px;border-radius:6px;background:rgba(18,26,48,.95);border:1px solid #2a3558;font-size:18px;white-space:nowrap">Auto-sort hand · <b style="color:#2FE6C4">ON</b></div>`:''}`;
+ const plays=(left,today)=>`<div class="abs" style="left:1078px;top:262px">${[0,1,2].map(k=>`<span style="display:inline-block;width:18px;height:18px;margin-right:6px;border:2px solid #2FE6C4;background:${today?(k<3-left?'#2FE6C4':'transparent'):(k<left?'#2FE6C4':'transparent')}"></span>`).join('')}</div>${today?'':`<div class="abs O" style="left:1078px;top:236px;font-size:12px;color:#9aa6c8;letter-spacing:2px">PLAYS LEFT</div>`}<div class="abs" style="left:1740px;top:930px;width:160px;height:56px;transform:skewX(-14deg);border:2px solid #2FE6C4;background:rgba(10,20,40,.8)"></div><div class="abs O" style="left:1760px;top:946px;font-size:20px;font-weight:800">END TURN ›››</div><div class="abs" style="left:1820px;top:900px">${[0,1,2].map(k=>`<span style="display:inline-block;width:22px;height:5px;margin-right:4px;background:${k<left?'#2FE6C4':'rgba(255,255,255,.15)'}"></span>`).join('')}</div>`;
+ const turn=`<div class="abs O" style="left:0;right:0;top:280px;text-align:center;font-size:34px;font-weight:800;color:#2FE6C4">TUNA-D'S TURN</div>`;
+ cell(grid,'TODAY','Vault is a bare number in a ring; ⇆ has no label; top boxes fill with plays used while END TURN bars show plays left.',turn+piles+vault(false)+sort(false)+plays(2,true)+rimPlanet(),1920,1080,true);
+ cell(grid,'PROPOSED','VAULT label + value and card count under the Vault, Auto-sort tooltip on hover, top boxes show plays left with a "PLAYS LEFT" caption, same as the END TURN bars.',turn+piles+vault(true)+sort(true)+plays(2,false)+rimPlanet(),1920,1080);
+},'two');
+</script>
+
+<script>
+/* ===================== CLARITY ===================== */
+
+/* 15 TARGETING */
+tab('target','CLARITY','15 · TARGETING (SPY SATELLITE / PLANET SWAP)','Decision 20: today every opponent\'s drawer opens at once and covers the screen. Six ways to pick a target: Comm Pods with valid targets light up, the rest dim; nothing opens until you choose a player (except F).',grid=>{
+ const pods=(mark)=>pod('VEX','V','#9B7BF0',3,4,120,16,mark(0))+pod('NYRA','N','#F2B24E',0,4,590,16,mark(1))+pod('KORR','K','#E0705A',0,5,1060,16,mark(2))+pod('ZAEL','Z','#7FA050',0,5,1530,16,mark(3));
+ const valid=[1,1,0,1];
+ const mk=(style)=>k=>valid[k]?style:`<div class="abs" style="inset:0;background:rgba(5,8,18,.6);border-radius:6px"></div>`;
+ const minis=()=>{let h='';[[180,[['Draco',1,2],['Andromeda',1,3]]],[650,[['Cassiopeia',1,3],['Andromeda',1,3]]],[1120,[['Cygnus',3,3]]],[1580,[['Cygnus',1,3],['Lyra',1,2],['Orion',2,4],['Pegasus',1,3]]]].forEach((p,pi)=>{p[1].forEach((g,gi)=>{h+=miniGroup(g[0],g[1],p[0]+gi*64,104,.28,22)+`<div class="abs" style="left:${p[0]+gi*64}px;top:104px;width:56px;height:${78+(g[1]-1)*22}px;${valid[pi]?'':'opacity:.25;background:rgba(5,8,18,.7)'}"></div>`})});return h};
+ const banner=t=>`<div class="abs O" style="left:0;right:0;top:300px;text-align:center;font-size:30px;font-weight:800;color:#F7A83A">SPY SATELLITE</div><div class="abs" style="left:0;right:0;top:342px;text-align:center;font-size:20px">${t}</div>`;
+ const bigPanel=(x,y)=>{let h=`<div class="glass" style="left:${x}px;top:${y}px;width:900px;height:330px;background:rgba(18,26,48,.92)"><div class="abs O" style="left:24px;top:16px;font-size:22px;font-weight:800">ZAEL'S TABLE <span style="font-size:14px;color:#9aa6c8;font-weight:600">· pick a Planet to steal</span></div></div>`;[['Cygnus',1],['Lyra',1],['Orion',2],['Pegasus',1]].forEach((g,i)=>{h+=miniGroup(g[0],g[1],x+40+i*210,y+70,.62,40)+(i===2?`<div class="abs" style="left:${x+40+i*210-4}px;top:${y+66+40}px;width:132px;height:182px;border-radius:10px;box-shadow:0 0 0 3px #2FE6C4,0 0 20px rgba(47,230,196,.6)"></div>`:'')});return h};
+ const V=[
+ {n:'TODAY',d:'All three valid drawers open together over the screen.',f:shot('153509',0)+`<div class="abs" style="left:520px;top:120px;width:1360px;height:200px;background:rgba(18,26,48,.9);border:1px solid #2a3558"></div><div class="abs" style="left:540px;top:140px;font-size:20px;color:#9aa6c8">Nyra drawer · Zael drawer · Vex drawer … (overlapping)</div>`},
+ {n:'A · LIT PODS + ONE PANEL',d:'Valid pods get a teal border and "PICK" tag, invalid ones dim. Clicking a pod opens only that table in a large centred panel, valid Planets lit.',f:pods(mk(`<div class="abs" style="inset:-2px;border:2px solid #2FE6C4;border-radius:7px;box-shadow:0 0 14px rgba(47,230,196,.5)"></div><div class="abs O" style="right:8px;top:-12px;font-size:10px;background:#2FE6C4;color:#0A0E1A;padding:1px 6px;border-radius:3px;font-weight:800">PICK</div>`))+minis()+banner('Choose an opponent.')+bigPanel(510,420)},
+ {n:'B · TARGET LIST',d:'A plain list panel: one row per valid Planet ("Zael · Orion 2/4 · 2◆ → Orion 1/4"), with the player, the group and what it leaves behind. Fast, no hunting in tiny cards.',f:pods(mk(''))+minis()+banner('Choose a Planet to steal.')+`<div class="glass" style="left:560px;top:400px;width:800px;height:340px;background:rgba(18,26,48,.94)">${[['NYRA','Cassiopeia','1/3','3◆'],['NYRA','Andromeda','1/3','4◆'],['ZAEL','Orion','2/4','2◆'],['ZAEL','Pegasus','1/3','2◆'],['VEX','Draco','1/2','4◆']].map((r,k)=>`<div class="abs" style="left:20px;top:${20+k*62}px;width:760px;height:54px;border-radius:6px;background:${k===2?'rgba(47,230,196,.15)':'rgba(30,42,74,.85)'};border:1px solid ${k===2?'#2FE6C4':'#33416c'}"><b class="abs O" style="left:16px;top:14px;font-size:18px">${r[0]}</b><span class="abs" style="left:130px;top:12px;font-size:21px;color:${SYS[r[1]]};font-weight:700">${r[1]} ${r[2]}</span><span class="abs" style="left:380px;top:12px;font-size:21px">${r[3]}</span><span class="abs" style="left:480px;top:12px;font-size:19px;color:#9aa6c8">leaves ${r[1]} ${parseInt(r[2])-1}/${r[2].split('/')[1]}</span></div>`).join('')}</div>`},
+ {n:'C · ZOOM THE POD',d:'Clicking a lit pod zooms its miniature Holo Floor in place (grows down from the pod to full card size); everything else dims. Feels like looking closer.',f:pods(mk(`<div class="abs" style="inset:-2px;border:2px solid #2FE6C4;border-radius:7px"></div>`))+`<div class="abs" style="inset:0;background:rgba(5,8,18,.55)"></div>`+banner('Pick a Planet from Zael.')+bigPanel(980,110)},
+ {n:'D · BEAMS FROM THE CARD',d:'While the Spy Satellite card is held, thin teal beams link it to every valid pod; hovering a pod brightens its beam and shows a preview of its valid Planets under the pod.',f:pods(mk(''))+minis()+banner('Drag onto an opponent, or click one.')+`<svg class="abs" style="left:0;top:0" width="1920" height="1080">${[[250,96],[720,96],[1660,96]].map(p=>`<line x1="960" y1="760" x2="${p[0]}" y2="${p[1]}" stroke="#2FE6C4" stroke-width="2" stroke-dasharray="8 6" opacity=".7"/>`).join('')}</svg>`+card({kind:'action',act:'spy-satellite',x:880,y:700,s:.9})},
+ {n:'E · SPOTLIGHT',d:'The screen goes dark except the valid pods, which sit in pools of light; the chosen pod’s table slides out as a large drawer under it.',f:`<div class="abs" style="inset:0;background:rgba(0,0,0,.72)"></div>`+[254,724,1664].map(x=>`<div class="abs" style="left:${x-200}px;top:-120px;width:400px;height:360px;border-radius:50%;background:radial-gradient(ellipse,rgba(120,200,255,.28),transparent 70%)"></div>`).join('')+pods(mk(''))+banner('Choose an opponent.')+bigPanel(980,250)},
+ {n:'F · PLANETS ONLY',d:'No player step: every valid Planet from every opponent appears as a full-size card in one row in the middle, grouped by player with a header. One click picks it.',f:pods(mk(''))+banner('Choose a Planet to steal.')+`<div class="glass" style="left:120px;top:400px;width:1680px;height:330px;background:rgba(18,26,48,.92)"></div>`+[['NYRA','Cassiopeia'],['NYRA','Andromeda'],['ZAEL','Orion'],['ZAEL','Pegasus'],['ZAEL','Cygnus'],['VEX','Draco']].map((r,k)=>`<div class="abs O" style="left:${160+k*270}px;top:416px;font-size:15px;color:#9aa6c8">${r[0]}</div>`+card({kind:'planet',sys:r[1],x:160+k*270,y:444,s:.95})).join('')},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,v.f+(i?rimPlanet():''),1920,1080,i===0));
+},'two');
+
+/* 16 WHY CAN'T I */
+tab('why','CLARITY','16 · WHY CAN\'T I?','Decision 21: options that can\'t be used stay visible, dimmed, with the reason. Shown on the card detail of a Regional Tax Levy (no Cygnus or Lyra on your table) and on END TURN over the Hand limit. Three ways to show the reason.',grid=>{
+ const detail=(opt)=>card({kind:'tax',sys:'Cygnus',sys2:'Lyra',x:600,y:120,s:1.6})+`<div class="abs" style="left:960px;top:160px;width:520px">${opt}</div>`;
+ const btn=(t,on,extra='')=>`<div class="btn" style="width:440px;height:62px;font-size:22px;margin-bottom:14px;${on?'background:#2FE6C4;color:#0A0E1A':'background:rgba(255,255,255,.05);border:1px solid rgba(160,190,255,.25);color:#5b6688'}">${t}</div>${extra}`;
+ const endT=(extra)=>`<div class="abs" style="left:1660px;top:930px;width:220px;height:60px;transform:skewX(-14deg);border:2px solid #5b6688;background:rgba(10,20,40,.8)"></div><div class="abs O" style="left:1690px;top:948px;font-size:20px;font-weight:800;color:#5b6688">END TURN ›››</div>${extra}<div class="abs O" style="left:830px;top:${1080-345}px;font-size:16px;letter-spacing:3px;color:#FF8C5A;background:rgba(10,16,32,.8);padding:4px 14px;border-radius:4px">HAND ▮▮▮▮▮▮▮▮ 8/7</div>`;
+ const V=[
+ {n:'TODAY',d:'Only Put in Vault and Cancel are shown; END TURN refuses with a toast after the click.',f:detail(btn('PUT IN VAULT (1◆)',1)+btn('CANCEL',0).replace('#5b6688','#fff'))+endT(`<div class="abs" style="left:1400px;top:860px;padding:8px 14px;background:rgba(18,26,48,.95);border:1px solid #2a3558;border-radius:6px;font-size:18px">Play 1 more card first: 8 of 7 in hand</div>`)},
+ {n:'A · REASON UNDER THE BUTTON',d:'The dimmed CHARGE TAX button has a one-line reason under it; END TURN shows its reason above the key before you click.',f:detail(btn('CHARGE TAX',0,`<div style="margin:-8px 0 16px;font-size:18px;color:#FF8C5A">⦸ You have no Cygnus or Lyra on your table.</div>`)+btn('PUT IN VAULT (1◆)',1)+btn('CANCEL',0).replace('#5b6688','#fff'))+endT(`<div class="abs" style="left:1500px;top:870px;width:390px;text-align:right;font-size:18px;color:#FF8C5A">Over the Hand limit: play 1 more card</div>`)},
+ {n:'B · LOCK ICON + HOVER',d:'Dimmed buttons carry a small lock; hovering (or a tap on mobile) opens a short tooltip with the reason. Cleaner, but the reason is one step away.',f:detail(btn('🔒 CHARGE TAX',0,`<div style="position:relative;margin:-6px 0 14px 60px;padding:8px 12px;background:rgba(18,26,48,.96);border:1px solid #FF8C5A;border-radius:6px;font-size:18px;width:380px">No Cygnus or Lyra on your table yet.</div>`)+btn('PUT IN VAULT (1◆)',1)+btn('CANCEL',0).replace('#5b6688','#fff'))+endT(`<div class="abs" style="left:1708px;top:906px;font-size:16px">🔒</div>`)},
+ {n:'C · REASON CHIP ON THE CARD',d:'The reason sits on the card itself as a chip over the art ("Needs Cygnus or Lyra"), visible in the hand too, so you know before opening the detail. END TURN shows "8/7" in Warning on the key.',f:detail(btn('CHARGE TAX',0)+btn('PUT IN VAULT (1◆)',1)+btn('CANCEL',0).replace('#5b6688','#fff'))+`<div class="abs O" style="left:640px;top:200px;padding:6px 12px;border-radius:14px;background:rgba(255,140,90,.92);color:#0A0E1A;font-size:15px;font-weight:800">NEEDS CYGNUS OR LYRA</div>`+endT(`<div class="abs O" style="left:1830px;top:900px;font-size:15px;color:#FF8C5A;font-weight:800">8/7</div>`)},
+ ];
+ V.forEach((v,i)=>cell(grid,v.n,v.d,`<div class="abs" style="inset:0;background:rgba(5,8,18,.55)"></div>`+v.f+rimPlanet(),1920,1080,i===0));
+},'two');
+
+/* 17 OUTCOMES */
+tab('outcome','CLARITY','17 · OUTCOME IN CONFIRMS','Decision 22 (owner unsure): confirmations say what will happen and what it costs. Three moments, today vs proposed: Bounty against an opponent with nothing, moving a Dual Planet, and paying in the Ledger.',grid=>{
+ const dlg=(title,lines,btns,warn)=>`<div class="glass" style="left:610px;top:330px;width:700px;height:${200+lines.length*36}px;background:rgba(18,26,48,.94)"><div class="abs O" style="left:0;right:0;top:28px;text-align:center;font-size:30px;font-weight:800">${title}</div>${lines.map((l,k)=>`<div class="abs" style="left:0;right:0;top:${84+k*36}px;text-align:center;font-size:22px;color:${warn&&k===0?'#FF8C5A':'#c6cde3'}">${l}</div>`).join('')}<div class="abs" style="left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:20px">${btns.map((b,k)=>`<div class="btn" style="width:240px;height:56px;font-size:20px;${k===0?'background:#2FE6C4;color:#0A0E1A':'border:1px solid rgba(160,190,255,.3)'}">${b}</div>`).join('')}</div></div>`;
+ cell(grid,'BOUNTY · TODAY','The confirm asks "Charge Vex 5?"; nothing says Vex has nothing.',dlg('CHARGE VEX 5◆?',[],['CHARGE','CANCEL']),1920,900,true);
+ cell(grid,'BOUNTY · PROPOSED','The confirm says the expected result. Single opponent: no player step at all, this is the only confirm.',dlg('CHARGE VEX 5◆?',['Vex has nothing to pay: you collect 0◆.','The card and a play are still spent.'],['CHARGE ANYWAY','CANCEL'],true),1920,900);
+ cell(grid,'DUAL MOVE · TODAY','"Move to Cassiopeia?" with no cost.',dlg('MOVE TO CASSIOPEIA?',[],['MOVE','CANCEL']),1920,900,true);
+ cell(grid,'DUAL MOVE · PROPOSED','The cost and what is left, plus what it does to both groups.',dlg('MOVE TO CASSIOPEIA?',['Uses 1 play · 1 play left after.','Centaurus 2/3 → 1/3 · Cassiopeia 2/3 → 3/3 ●'],['MOVE','CANCEL']),1920,900);
+ const ledgerRow=(left,right,sub)=>`<div class="glass" style="left:400px;top:240px;width:1120px;height:250px;background:rgba(18,26,48,.92)"><div class="abs O" style="left:40px;top:24px;font-size:34px;font-weight:800">BOUNTY 5◆ <span style="font-size:15px;color:#9aa6c8;margin-left:40px;letter-spacing:2px">PAYABLE TO</span> <span style="color:#9B7BF0">VEX</span></div><div class="abs" style="left:20px;top:90px;width:1080px;height:130px;border-radius:8px;background:rgba(30,42,74,.9);border:1px solid #33416c"><div class="abs O" style="left:20px;top:16px;font-size:24px;font-weight:800">TUNA-D</div><div class="abs" style="left:20px;top:52px;font-size:20px;color:#9aa6c8">owes 5◆</div><div class="abs O" style="left:360px;top:18px;font-size:28px;font-weight:800">${left}</div><div class="abs" style="left:360px;top:62px;font-size:20px;color:#FF8C5A">${sub}</div><div class="btn" style="position:absolute;right:20px;top:30px;width:200px;height:60px;background:#2FE6C4;color:#0A0E1A;font-size:22px">${right}</div></div></div>`+card({kind:'planet',sys:'Cassiopeia',x:760,y:560,s:.9,style:'box-shadow:0 0 0 4px #2FE6C4'})+card({kind:'planet',sys:'Centaurus',x:960,y:560,s:.9,style:'box-shadow:0 0 0 4px #2FE6C4'});
+ cell(grid,'LEDGER · TODAY','"Paid 6/5" before you confirm, "PAY 6".',ledgerRow('Paid 6 / 5◆','PAY 6',''),1920,900,true);
+ cell(grid,'LEDGER · PROPOSED','"Selected" until it is paid, and one line on what leaves your table.',ledgerRow('Selected 6 / owes 5◆','PAY 6','2 Planets go to Vex · overpaid 1◆, no change'),1920,900);
+},'two');
+
+/* 18 WHAT JUST HAPPENED */
+tab('recap','CLARITY','18 · WHAT JUST HAPPENED','Decision 24 (owner unsure): when an action against you resolves, a short summary stays for a few seconds. Three forms; clicking any opens the Move Log at that entry.',grid=>{
+ const msg='Vex charged you <b>5◆</b> (Bounty) · Vault empty, you gave <b style="color:#3EC6F0">Cygnus</b> and <b style="color:#C9813F">Lyra</b>';
+ const V=[
+ {n:'A · SIDE CARD',d:'A glass card slides in from the right edge under the LOG pill for 5 s, with the two cards that left as small thumbnails.',f:`<div class="glass" style="left:1400px;top:440px;width:480px;height:150px;background:rgba(18,26,48,.94);animation:slideIn 6s ease-in-out infinite"><div class="abs" style="left:18px;top:16px;width:30px;height:30px;border-radius:50%;background:#9B7BF0"></div><div class="abs" style="left:60px;top:12px;right:16px;font-size:19px;line-height:1.3">${msg}</div>${card({kind:'planet',sys:'Cygnus',x:60,y:84,s:.18})}${card({kind:'planet',sys:'Lyra',x:104,y:84,s:.18})}<div class="abs" style="right:16px;bottom:12px;font-size:15px;color:#2FE6C4">VIEW IN LOG ›</div></div>`},
+ {n:'B · LINE UNDER THE BANNER',d:'The turn banner\'s second line shows the summary for 4 s in Warning colour, then returns to "Waiting for Vex…". Least new UI.',f:`<div class="abs O" style="left:0;right:0;top:280px;text-align:center;font-size:34px;font-weight:800;color:#9B7BF0">VEX'S TURN</div><div class="abs" style="left:0;right:0;top:326px;text-align:center;font-size:21px;color:#FFC9A8;animation:rise 5s ease-in-out infinite">${msg}</div>`},
+ {n:'C · RECEIPT ON THE VAULT',d:'A receipt slip prints out from your Vault (or from the payer\'s pod when you were paid) listing what changed hands, then folds away.',f:`<div class="abs" style="left:1700px;top:420px;width:156px;height:156px;background:url(${IMG.ph('vault-door')}) center/contain no-repeat"></div><div class="abs" style="left:1380px;top:560px;width:460px;padding:16px 20px;background:#EEF1FB;color:#0A0E1A;border-radius:4px 4px 0 0;clip-path:polygon(0 0,100% 0,100% 92%,95% 100%,90% 92%,85% 100%,80% 92%,75% 100%,70% 92%,65% 100%,60% 92%,55% 100%,50% 92%,45% 100%,40% 92%,35% 100%,30% 92%,25% 100%,20% 92%,15% 100%,10% 92%,5% 100%,0 92%);animation:rise 6s ease-in-out infinite;font-size:19px;line-height:1.35"><b class="O" style="font-size:16px;letter-spacing:2px">BOUNTY · TO VEX</b><br>Cygnus · 1◆<br>Lyra · 1◆<br>Vault · 0◆<br><b>Total 2◆ of 5◆ (all you had)</b></div>`},
+ ];
+ V.forEach(v=>cell(grid,v.n,v.d,pod('VEX','V','#9B7BF0',12,4,120,16)+v.f+rimPlanet(),1920,1080));
+},'three');
+
+/* 19 SHIELDS WINDOW */
+tab('shields','CLARITY','19 · SHIELDS WINDOW','Decision 14: 5 → 8 s, a numeric countdown, opens in the centre; without Raise Shields the button is disabled and says "Not in hand" (only on that player\'s screen).',grid=>{
+ const win=(has)=>`<div class="glass" style="left:560px;top:330px;width:800px;height:300px;background:rgba(18,26,48,.94);border-color:#E0705A"><div class="abs O" style="left:30px;top:24px;font-size:15px;letter-spacing:4px;color:#FF8FA2">INCOMING · KORR</div><div class="abs O" style="left:30px;top:50px;font-size:32px;font-weight:900">SPY SATELLITE → YOUR ORION</div><div class="abs" style="left:30px;top:100px;font-size:21px;color:#c6cde3">Korr steals Orion from your Orion 2/4.</div><div class="abs" style="right:30px;top:30px;width:72px;height:72px;border-radius:50%;background:conic-gradient(#FF8C5A 220deg,rgba(255,255,255,.1) 0)"></div><div class="abs O" style="right:36px;top:36px;width:60px;height:60px;border-radius:50%;background:#0b1224;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#FF8C5A">5</div><div class="btn" style="position:absolute;left:30px;bottom:34px;width:340px;height:70px;font-size:22px;${has?'background:#2FE6C4;color:#0A0E1A':'background:rgba(255,255,255,.04);border:1px solid rgba(160,190,255,.2);color:#5b6688'}"><img src="${IMG.icon('RaiseShields')}" style="width:26px;height:26px;margin-right:10px;${has?'':'opacity:.35'}">RAISE SHIELDS</div>${has?'':`<div class="abs" style="left:30px;bottom:10px;width:340px;text-align:center;font-size:17px;color:#8C97B8">Not in hand</div>`}<div class="btn" style="position:absolute;right:30px;bottom:34px;width:340px;height:70px;font-size:22px;border:1px solid rgba(160,190,255,.35)">LET IT THROUGH</div></div>`;
+ cell(grid,'TODAY','5 s bar at the side of the screen, easy to miss in a fast AI turn.',shot('153509',.3)+`<div class="abs" style="left:1500px;top:600px;width:360px;height:120px;background:rgba(18,26,48,.9);border:1px solid #2a3558;font-size:18px;padding:14px">Raise shields? ▮▮▮▮▮▯▯</div>`,1920,1080,true);
+ cell(grid,'PROPOSED · WITH RAISE SHIELDS','Centred, says who, what and which Planet, 8 s ring.',`<div class="abs" style="inset:0;background:rgba(5,8,18,.55)"></div>`+win(true)+rimPlanet(),1920,1080);
+ cell(grid,'PROPOSED · WITHOUT','Same window and time; button dimmed with "Not in hand".',`<div class="abs" style="inset:0;background:rgba(5,8,18,.55)"></div>`+win(false)+rimPlanet(),1920,1080);
+},'three');
+
+/* 20 LEDGER MONEY BADGE */
+tab('badge','CLARITY','20 · PAYMENT VALUE BADGE','Note 17: in the payment Table every payable card gets a big gold 104×60 box with its value at the top-right corner; on money cards that repeats the chip. Three alternatives.',grid=>{
+ const cards=[{kind:'money',val:3},{kind:'money',val:3},{kind:'planet',sys:'Cassiopeia'},{kind:'action',act:'warp-jump'}];
+ const V=[
+ {n:'TODAY',d:'Gold box on every payable card.',b:(c,x,y)=>`<div class="abs" style="left:${x+130}px;top:${y-24}px;width:104px;height:60px;border-radius:8px;background:rgba(60,44,20,.94);border:3px solid #F2C14E;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:34px;color:#F2C14E">${c.kind==='money'?c.val:c.kind==='planet'?3:1}◆</div>`},
+ {n:'A · NONE ON MONEY',d:'Money cards show no badge (their chip is the value); Planets and actions keep a smaller pill-style tag at the corner.',b:(c,x,y)=>c.kind==='money'?'':`<div class="abs O" style="left:${x+150}px;top:${y-14}px;padding:2px 10px;border-radius:14px;background:#13203a;border:2px solid #F2C14E;font-size:20px;font-weight:900;color:#F2C14E">${c.kind==='planet'?3:1}◆</div>`},
+ {n:'B · NO BADGES',d:'No badge on any card; the card\'s own top-left pill is the value, and it turns gold while the card is payable.',b:(c,x,y)=>`<div class="abs" style="left:${x+8}px;top:${y+8}px;width:${c.kind==='money'?54:54}px;height:28px;border-radius:14px;box-shadow:0 0 0 3px #F2C14E,0 0 12px rgba(242,193,78,.6)"></div>`},
+ {n:'C · RUNNING TOTAL ONLY',d:'No per-card values beyond the card pill; picked cards rise and a small "+3◆" flies to the row total when picked.',b:(c,x,y)=>c.kind==='money'&&x<300?`<div class="abs O" style="left:${x+60}px;top:${y-40}px;font-size:26px;font-weight:900;color:#2FE6C4;animation:rise 2s infinite">+3◆</div>`:''},
+ ];
+ V.forEach((v,i)=>{let h='';cards.forEach((c,k)=>{const x=40+k*230,y=60;h+=card({...c,x,y,s:1})+v.b(c,x,y)});cell(grid,v.n,v.d,h,980,380,i===0)});
+},'two');
+</script>
+
+<script>
+(function(){
+ const nav=document.getElementById('tabs'),main=document.getElementById('main');let g='';
+ TABS.forEach((t,i)=>{
+  if(t.group!==g){g=t.group;const s=document.createElement('span');s.className='grp';s.textContent=g;nav.appendChild(s)}
+  const b=document.createElement('button');b.className='t'+(i===0?' on':'');b.textContent=t.title;b.dataset.t=t.id;nav.appendChild(b);
+  const sec=document.createElement('section');sec.id=t.id;if(i===0)sec.className='on';sec.innerHTML=`<p class="note">${t.note}</p>`;
+  const grid=document.createElement('div');grid.className='grid '+(t.ref||'');sec.appendChild(grid);main.appendChild(sec);t.build(grid);
+ });
+ nav.addEventListener('click',e=>{const b=e.target.closest('button.t');if(!b)return;nav.querySelectorAll('button.t').forEach(x=>x.classList.toggle('on',x===b));main.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));try{localStorage.setItem('i25tab',b.dataset.t)}catch(e){};fitAll()});
+ try{const t=location.hash.slice(1)||localStorage.getItem('i25tab');if(t){const b=nav.querySelector(`[data-t="${t}"]`);b&&b.click()}}catch(e){}
+ window.addEventListener('resize',fitAll);fitAll();setTimeout(fitAll,300);
+})();
+</script>
+</body>
+</html>
