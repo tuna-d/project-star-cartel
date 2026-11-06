@@ -93,18 +93,6 @@ namespace StarCartel.EditorTools
             var systems = Ui.Text("Systems count", middle, heading, Tokens.Type.Caption, Tokens.Colors.TextMuted,
                 TextAlignmentOptions.Left);
             systems.rectTransform.sizeDelta = new Vector2(160f, 30f);
-            var timer = Ui.Rect("Turn timer", middle);
-            timer.anchorMin = timer.anchorMax = timer.pivot = new Vector2(0.5f, 1f);
-            timer.anchoredPosition = new Vector2(0f, -92f);
-            timer.sizeDelta = new Vector2(320f, 22f);
-            var timerTrack = Ui.Panel("Track", timer, Tokens.Colors.SurfaceRaised);
-            Ui.Place(timerTrack.rectTransform, 0f, 9f, 264f, 4f);
-            var timerBar = Ui.Panel("Bar", timerTrack.transform, Tokens.Colors.Accent);
-            Ui.Stretch(timerBar.rectTransform);
-            var timerSeconds = Ui.Text("Seconds", timer, bold, Tokens.Type.Caption, Tokens.Colors.Accent,
-                TextAlignmentOptions.Right);
-            Ui.Place(timerSeconds.rectTransform, 272f, 0f, 48f, 22f);
-            timer.gameObject.SetActive(false);
             var endTurn = EndTurnButton(style, safe);
 
             // The layout places the deck and the Played Pile on the left above the rim, or in the row above the hand.
@@ -156,9 +144,6 @@ namespace StarCartel.EditorTools
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
             r.FindProperty("systemsText").objectReferenceValue = systems;
-            r.FindProperty("turnTimerArea").objectReferenceValue = timer;
-            r.FindProperty("turnTimerBar").objectReferenceValue = timerBar;
-            r.FindProperty("turnTimerSeconds").objectReferenceValue = timerSeconds;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
             r.FindProperty("playedPileArea").objectReferenceValue = playedPile;
             r.FindProperty("moveLogView").objectReferenceValue = moveLog;

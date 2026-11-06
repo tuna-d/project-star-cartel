@@ -21,7 +21,7 @@ namespace StarCartel.Presentation
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
     /// can be enlarged in the <see cref="CardZoom"/> with right click or a touch long press. While auto-play is on, a
     /// badge over everything says so. In the Spectator View every opponent's hand shows in their Comm Pod, and a badge says so.
-    /// The areas are laid out by Star Cartel → Build Game Scene.
+    /// The areas are laid out by Star Cartel â†’ Build Game Scene.
     /// </summary>
     public sealed partial class ScreenRenderer : MonoBehaviour
     {
@@ -157,9 +157,6 @@ namespace StarCartel.Presentation
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text systemsText;
-        [SerializeField] private RectTransform turnTimerArea;
-        [SerializeField] private Image turnTimerBar;
-        [SerializeField] private TMP_Text turnTimerSeconds;
         [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
@@ -322,8 +319,8 @@ namespace StarCartel.Presentation
             }
             ReturnPlayPicture();
             var badges = 0;
-            if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
-            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
+            if (autoPlaying) ShowBadge("AUTO-PLAY ON Â· A TO STOP", badges++);
+            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW Â· EVERY HAND OPEN", badges);
             _pool.Trim();
         }
 
@@ -341,7 +338,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
-        /// Turn Timer beside the turn title, without drawing anything else again: the screen is otherwise the one drawn
+        /// Turn Timer on END TURN, without drawing anything else again: the screen is otherwise the one drawn
         /// last.
         /// </summary>
         public void ShowTimeLeft(ScreenModel screen)
@@ -444,15 +441,15 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool)? _placedFor;
+        private (ScreenLayout, bool, bool)? _placedFor;
 
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -544,15 +541,7 @@ namespace StarCartel.Presentation
             var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
             GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
             RememberHudSystems(screen.ViewerCompleteSystems);
-            turnTimerArea.gameObject.SetActive(screen.TurnTimeLeft.HasValue);
-            if (screen.TurnTimeLeft is int seconds)
-            {
-                var colour = seconds <= HotSeatSession.TurnTimerWarningSeconds ? Tokens.Colors.Warning : Tokens.Colors.Accent;
-                turnTimerBar.color = turnTimerSeconds.color = colour;
-                turnTimerSeconds.text = $"{seconds}s";
-                var limit = Mathf.Max(1f, screen.TurnTimeLimit ?? seconds);
-                turnTimerBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / limit), 1f);
-            }
+            endTurnButton.GetComponent<ThrusterKey>().ShowTimer(screen, ReduceMotion);
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
@@ -772,7 +761,7 @@ namespace StarCartel.Presentation
 
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
-                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
+                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} Â· {Crystals.Format(tax)}{addOns}");
             Ui.Place(detail.rectTransform, 14f, DetailTop, width - 18f, RowHeight);
             return chip.rectTransform;
         }
@@ -853,7 +842,7 @@ namespace StarCartel.Presentation
             Ui.Place(panel.rectTransform, TopLeft(commPodsArea).x, top, width, bottom - top);
 
             var label = _style.SectionLabel("Label", panel.transform,
-                $"PLAYED PILE · {cards.Count} · TOP CARD LAST");
+                $"PLAYED PILE Â· {cards.Count} Â· TOP CARD LAST");
             Ui.Place(label.rectTransform, 20f, 22f, width - 200f, 30f);
             var close = Plain("CLOSE", () => InspectionClosed?.Invoke(), DismissButtonWidth);
             close.transform.SetParent(panel.transform, false);
@@ -1415,9 +1404,7 @@ namespace StarCartel.Presentation
 
         public TMP_Text SystemsCount => systemsText;
 
-        public Image TurnTimerBar => turnTimerBar;
 
-        public TMP_Text TurnTimerSeconds => turnTimerSeconds;
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;

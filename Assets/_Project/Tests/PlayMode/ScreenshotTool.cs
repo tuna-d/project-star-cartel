@@ -32,6 +32,48 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
         }
 
+        /// <summary>The END TURN ring at 24 s, 7 s and timeout, plus the timed payment layout.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnTimer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                && Object.FindFirstObjectByType<ScreenRenderer>().DrawCount > 0);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            foreach (var portrait in new[] { false, true })
+            {
+                var platform = portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop;
+                var dp = portrait ? 360f : 800f;
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                var suffix = portrait ? "portrait" : "landscape";
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(),
+                    openHands: true, turnTimerSeconds: 60);
+                session.TimePassed(36f);
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-24-{suffix}.png",
+                    () => renderer.Render(session.Screen, false));
+                session.TimePassed(17f);
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-7-{suffix}.png",
+                    () => renderer.Render(session.Screen, false));
+                session.TimePassed(7f);
+                renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, $"screenshot-timer-expired-{suffix}.png");
+                var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
+                    openHands: true, turnTimerSeconds: 60);
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-payment-{suffix}.png",
+                    () => renderer.Render(payment.Screen, false));
+            }
+        }
+
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()
