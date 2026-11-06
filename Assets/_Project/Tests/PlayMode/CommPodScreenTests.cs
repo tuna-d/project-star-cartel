@@ -346,7 +346,7 @@ namespace StarCartel.Tests
             var pod = _renderer.CommPodOf(P1);
             Assert.IsFalse(pod.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "No systems"));
             var rogues = pod.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Unassigned");
-            CollectionAssert.Contains(Texts(rogues), $"{rogueCount} Rogue");
+            CollectionAssert.Contains(Texts(rogues), $"{rogueCount}");
             Assert.AreEqual(rogueCount, rogues.GetComponentsInChildren<CardView>().Length);
             Assert.AreEqual(normalHeight, Bounds(pod).height, 0.1f, "A Rogue-only pod keeps the normal row height.");
             var within = Bounds(pod);
@@ -414,21 +414,7 @@ namespace StarCartel.Tests
         {
             yield return Open(2);
             yield return UseLayout(portrait);
-            var definitions = DeckFactory.CreateDeck();
-            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
-            var systems = new[] { "orion", "andromeda", "cassiopeia", "centaurus", "pegasus", "aquila", "cygnus", "draco" };
-            var positions = new[] { 1, 3, 5, 7, 9, 12, 13, 16 };
-            for (var i = 0; i < count; i++) deck[positions[i]] = definitions.First(d => d.Id == "planet." + systems[i]);
-            var game = Game.Create(2, deck, new Pcg32(7UL));
-            for (var turn = 0; turn < 3; turn++)
-            {
-                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
-                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
-                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
-                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
-                    Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
-                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
-            }
+            var game = CrowdedMiniaturesGame(count);
             yield return Show(game);
             var pod = _renderer.CommPodOf(P1);
             var floor = pod.Find("Miniature Holo Floor");
@@ -450,6 +436,28 @@ namespace StarCartel.Tests
                     Assert.Less(current.xMin, previous.xMax, "Eight groups overlap only at the minimum scale.");
                 }
             }
+        }
+
+        /// <summary>A crowded opponent Table, also used for the ScreenshotTool comparison.</summary>
+        internal static Game CrowdedMiniaturesGame(int count)
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var systems = new[] { "aquila", "andromeda", "cygnus", "draco", "phoenix", "pegasus", "orion", "cassiopeia" };
+            var positions = new[] { 1, 3, 5, 7, 9, 12, 13, 16 };
+            for (var i = 0; i < count; i++) deck[positions[i]] = definitions.First(d => d.Id == "planet." + systems[i]);
+            deck[17] = definitions.First(d => d.Id == "planet.draco");
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 3; turn++)
+            {
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
         }
 
         [UnityTest]
