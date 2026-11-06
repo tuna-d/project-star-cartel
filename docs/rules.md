@@ -101,5 +101,5 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 - Çekme destesi biterse atma destesi (Played Pile) karıştırılıp yeni çekme destesi olur.
 - Atma destesi (Played Pile) açıktır: herkes içindeki kartları atıldıkları sırayla görebilir.
 - Konuma gelme/üzerinden geçme mekaniği yoktur.
-- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
+- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur. Ödeme isteyen bir aksiyonda (vergi faturası, Zorunlu Vergi Tahsilatı, Galaktik Kutlama) ödeyebileceği hiçbir şeyi olmayan hedefe (Rogue Planet ödemede sayılmaz) kalkan sorulmaz; ödemesi boş olarak geçer (Nothing to Pay).
 - Burada belirtilmeyen her durumda resmi Monopoly Deal kuralları geçerlidir.

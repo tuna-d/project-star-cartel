@@ -209,7 +209,7 @@ A per-game choice made when the game is set up: Off (the default), 60, 90 or 120
 _Avoid_: Clock, time limit, chess clock
 
 **Shields Window**:
-The few seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the option is there but cannot be taken.
+The few seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the option is there but cannot be taken. The one exception is a payer with nothing to pay: everyone can see that, so no player, Human or AI, is asked, and the payment simply goes through as nothing.
 _Avoid_: Accept prompt, shield question, reaction window
 
 **Pause menu**:
@@ -257,8 +257,16 @@ The list of what happened in the game, as the viewer may see it. On the game scr
 _Avoid_: History, feed, notification strip
 
 **How to Play**:
-The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Six sections (Basics, Paying, Planets, Actions, Tax Levies, Fine print) of 22 short pages, each with a title, the cards it talks about and a few points, turned one page at a time with the previous and next buttons or the arrow keys and counted (`3 / 22`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
-_Avoid_: Tutorial (kept for a possible played tutorial), rulebook, help
+The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Two tabs: Basics, six pages that are enough to play (Goal, Your Turn, Planets & Star Systems, Vault & Paying, Actions & Tax Levies, Raise Shields), and Reference, everything else (the house rules for Dual and Rogue Planets, add-ons, the fine print). Each page has a title, the cards it talks about and a few points, and is turned one at a time with the previous and next buttons or the arrow keys and counted within its tab (`3 / 6`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
+_Avoid_: Tutorial (that is the Tutorial Game), rulebook, help
+
+**Tutorial Game**:
+A short scripted game against one AI Player that teaches by playing, started from the main menu and suggested on first launch. The deck is dealt in a fixed order and the opponent's moves are fixed, so every Tutorial Game is the same: a coach message asks for one move at a time (place a Planet, put money in the Vault, charge a Tax, pay, raise shields, complete a Star System) and only that move can be made. It ends at the first Complete System, not at three, and counts toward no Stats.
+_Avoid_: Tutorial mode, Training, Flight School, practice match
+
+**Tip**:
+A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again.
+_Avoid_: Hint, tooltip, contextual help
 
 ## Hot-seat play
 
