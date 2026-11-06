@@ -98,7 +98,7 @@ namespace StarCartel.Presentation
                 case CardKind.UniversalTaxLevy:
                     return new CardVisualContent(
                         "Universal Tax Levy",
-                        "One opponent pays you the Tax of any Star System you own.",
+                        "One opponent pays your Star System's Tax.",
                         "Choose any Star System you own and one opponent. They pay you that system's current Tax. " +
                         "Play a Double Tax with it to double the amount." + OrAsCash,
                         new CardColours(CardPalette.TaxLevy, NoColours, CardPalette.AllSystemColours),
@@ -158,7 +158,7 @@ namespace StarCartel.Presentation
             var b = StarSystems.Get(definition.Systems[1]).Name;
             return new CardVisualContent(
                 "Regional Tax Levy",
-                $"Every opponent pays you the Tax of your {a} or {b}.",
+                $"All opponents pay your {a} or {b} Tax.",
                 $"Choose {a} or {b}. Every opponent pays you that system's current Tax. " +
                 "Play a Double Tax with it to double the amount." + OrAsCash,
                 new CardColours(CardPalette.TaxLevy, NoColours, SystemColours(definition)),
