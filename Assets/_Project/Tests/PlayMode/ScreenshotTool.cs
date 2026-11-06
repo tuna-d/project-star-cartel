@@ -25,6 +25,21 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        /// <summary>Saves the shared modal glass on Pause in both layouts for comparison with Clarity tab 7.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePauseGlass_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-pause-glass-landscape.png", pause.Open);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-pause-glass-portrait.png", pause.Open);
+        }
+
         [TearDown]
         public void Cleanup()
         {

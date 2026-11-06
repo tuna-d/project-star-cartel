@@ -500,8 +500,8 @@ namespace StarCartel.Presentation
             var cover = Ui.Panel("Handoff cover", handoffArea, Tokens.Colors.Background);
             cover.raycastTarget = true;
             Ui.StretchOverScreen(cover.rectTransform);
-            var panel = Ui.Panel("Handoff", handoffArea, Color.clear);
-            Ui.Stretch(panel.rectTransform);
+            var panel = Ui.Stretch(Ui.Rect("Handoff", handoffArea));
+            ModalGlass.Add(panel);
 
             var name = screen.NameOf(screen.Viewer);
             var width = handoffArea.rect.width;

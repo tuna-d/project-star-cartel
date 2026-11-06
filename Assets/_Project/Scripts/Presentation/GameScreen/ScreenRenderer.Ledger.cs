@@ -199,7 +199,7 @@ namespace StarCartel.Presentation
             root.localScale = new Vector3(fit, fit, 1f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             var view = new LedgerView(this, ledger, root, group, playing);
-            ShowLedgerGlass(root, width, height, ledger);
+            ModalGlass.Add(root, ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action);
 
             ShowLedgerHeader(screen, ledger, root, width, hasPlayed ? CardWidth * playedScale + 12f : 0f, header);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
@@ -223,30 +223,6 @@ namespace StarCartel.Presentation
                 }
             }
             return view;
-        }
-
-        /// <summary>
-        /// The Medium glass behind a ledger, drawn without blur (docs/art/v0774-polish, tab 4): an outside-only shadow, the
-        /// 55 to 78 % opaque panel lit at the top, a bright 1.5 px top edge, one faint diagonal sheen and the brighter Glass
-        /// slate rim.
-        /// </summary>
-        private void ShowLedgerGlass(RectTransform root, float width, float height, PaymentLedger ledger)
-        {
-            var reach = Surfaces.GlassShadowReach;
-            var shadow = Ui.Panel("Glass shadow", root, Color.white, Surfaces.GlassShadow);
-            Ui.Place(shadow.rectTransform, -reach, -reach, width + 2f * reach, height + 2f * reach);
-            var glass = Ui.Panel("Glass", root, Color.white, Surfaces.LedgerGlass);
-            glass.raycastTarget = true;
-            Ui.Stretch(glass.rectTransform);
-            var sheen = Ui.Panel("Glass sheen", root, CardPalette.WithAlpha(Color.white, 0.07f), Surfaces.GlassSheen);
-            sheen.type = Image.Type.Simple;
-            Ui.Place(sheen.rectTransform, Surfaces.LedgerGlassRadius, 2f, width - 2f * Surfaces.LedgerGlassRadius, height - 4f);
-            var edge = Ui.Panel("Glass top edge", root, CardPalette.WithAlpha(Color.white, 0.8f), Surfaces.EdgeFade);
-            edge.type = Image.Type.Simple;
-            Ui.Place(edge.rectTransform, Surfaces.LedgerGlassRadius, 0f, width - 2f * Surfaces.LedgerGlassRadius, 1.5f);
-            var rim = Ui.Stretch(Ui.Rect("Glass rim", root)).gameObject.AddComponent<GlassSlateRim>();
-            rim.EndColour = ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action;
-            rim.raycastTarget = false;
         }
 
         /// <summary>A hairline round a ledger row, so its lighter fill reads as a surface on the glass.</summary>
