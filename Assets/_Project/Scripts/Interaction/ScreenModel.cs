@@ -663,8 +663,26 @@ namespace StarCartel.Interaction
         /// <summary>Whether the action is cancelled as the chain stands.</summary>
         public bool ActionIsCancelled { get; }
 
-        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        /// <summary>
+        /// Who the window is about: "Incoming · Player 1" when the viewer is the target of an action, "Shields raised ·
+        /// Player 2" when the viewer is the action's player and its target raised shields against it.
+        /// </summary>
+        public string Source { get; }
+
+        /// <summary>The action card played, with the Double Taxes played with it: "Spy Satellite", "Regional Tax Levy with 1 Double Tax".</summary>
+        public string Action { get; }
+
+        /// <summary>
+        /// Who or what the action is aimed at, as the viewer reads it: "your Orion Planet", "your Complete System Orion" or
+        /// "you" when they are its target, otherwise the target's name such as "Player 2".
+        /// </summary>
+        public string Target { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target)
         {
+            Source = source;
+            Action = action;
+            Target = target;
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;

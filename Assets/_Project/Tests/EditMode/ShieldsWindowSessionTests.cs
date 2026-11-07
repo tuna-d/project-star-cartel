@@ -127,7 +127,7 @@ namespace StarCartel.Tests
             var session = SpyOnP1(Nothing, Nothing);
             session.PlaybackFinished();
 
-            session.TimePassed(4.9f);
+            session.TimePassed(7.9f);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.IsEmpty(session.Screen.EventsToPlay);
 
@@ -136,6 +136,61 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<PlanetStolen>());
             Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
+        }
+
+        // --- the window itself: 8 s, and who, what and which Planet ---
+
+        [Test]
+        public void TheShieldsWindow_LastsEightSeconds()
+        {
+            Assert.AreEqual(8f, HotSeatSession.ShieldsWindowSeconds);
+            var session = SpyOnP1(Nothing, new[] { RaiseShields });
+
+            Assert.AreEqual(8f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
+            session.TimePassed(7.9f);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+
+        [Test]
+        public void TheShieldsWindow_NamesTheSourcePlayerTheActionAndTheTargetedPlanet()
+        {
+            var session = SpyOnP1(Nothing, new[] { RaiseShields });
+
+            var prompt = session.Screen.ShieldPrompt;
+            Assert.AreEqual("Incoming · Player 1", prompt.Source);
+            Assert.AreEqual("Spy Satellite", prompt.Action);
+            Assert.AreEqual("your Orion Planet", prompt.Target);
+        }
+
+        [Test]
+        public void TheShieldsWindow_ForAPlayerWithoutRaiseShields_SaysTheSameAndOnlyDisablesTheButton()
+        {
+            var with = SpyOnP1(Nothing, new[] { RaiseShields }).Screen;
+            var without = SpyOnP1(Nothing, Nothing).Screen;
+
+            Assert.AreEqual(with.ShieldPrompt.Source, without.ShieldPrompt.Source);
+            Assert.AreEqual(with.ShieldPrompt.Action, without.ShieldPrompt.Action);
+            Assert.AreEqual(with.ShieldPrompt.Target, without.ShieldPrompt.Target);
+            Assert.AreEqual(with.ShieldsWindowTimeLeft, without.ShieldsWindowTimeLeft);
+            Assert.IsTrue(with.CanRaiseShields);
+            Assert.IsFalse(without.CanRaiseShields);
+        }
+
+        [Test]
+        public void TheShieldsWindow_OfAPlayerRestoringTheirAction_NamesWhoRaisedShieldsAndAgainstWhat()
+        {
+            var game = GameOnP0sSecondTurn(new[] { Bounty }, new[] { RaiseShields }, Money5);
+            var session = HotSeatSession.Start(game, openHands: true);
+            PlayBounty(session);
+            session.PlaybackFinished();
+            session.RaiseShields();
+            session.PlaybackFinished();
+
+            var prompt = session.Screen.ShieldPrompt;
+            Assert.AreEqual("Shields raised · Player 2", prompt.Source);
+            Assert.AreEqual("Bounty", prompt.Action);
+            Assert.AreEqual("Player 2", prompt.Target);
         }
 
         [Test]
@@ -288,10 +343,10 @@ namespace StarCartel.Tests
             var session = SpyOnP1(Nothing, new[] { RaiseShields });
 
             session.TimePassed(2f);
-            Assert.AreEqual(3f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
+            Assert.AreEqual(6f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
             Assert.IsEmpty(session.Screen.EventsToPlay);
 
-            session.TimePassed(2.9f);
+            session.TimePassed(5.9f);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
 
             session.TimePassed(0.2f);
@@ -338,7 +393,7 @@ namespace StarCartel.Tests
         public void ARestoredAction_OpensAFreshShieldsWindow()
         {
             var session = SpyOnP1(new[] { RaiseShields }, new[] { RaiseShields, RaiseShields });
-            session.TimePassed(4f);
+            session.TimePassed(7f);
             session.RaiseShields();
             session.PlaybackFinished();
 
