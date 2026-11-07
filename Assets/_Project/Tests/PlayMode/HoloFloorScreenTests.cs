@@ -48,7 +48,7 @@ namespace StarCartel.Tests
             Open(Scenarios.Find(scenario), players, portrait, landscapeWidth);
 
         /// <summary>Opens the scenario on a simulated desktop (landscape) or phone (portrait) screen in world space.</summary>
-        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920)
+        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920, int portraitHeight = 1280)
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
@@ -58,7 +58,7 @@ namespace StarCartel.Tests
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : landscapeWidth;
-            var height = portrait ? 1280 : 1080;
+            var height = portrait ? portraitHeight : 1080;
             var versionBefore = _layout.Version;
             var drawsBefore = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
@@ -131,6 +131,47 @@ namespace StarCartel.Tests
         private static int CardsIn(RectTransform column) =>
             column.GetComponentsInChildren<CardView>().Count(card => card.transform.parent == column);
 
+        /// <summary>Four two-slot columns, including two Complete Lyra groups; no three distinct Complete Systems.</summary>
+        internal static Scenario FourPlanetGroups()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var ids = new[] { "planet.lyra", "planet.lyra", "planet.lyra", "planet.lyra", "planet.draco", "planet.phoenix" };
+            for (var i = 0; i < ids.Length; i++) deck[2 * i] = definitions.First(d => d.Id == ids[i]);
+            var viewer = new PlayerId(0);
+            System.Func<Game, Command> Place(string id, StarSystemId system) => g => new PlacePlanet(viewer,
+                g.ViewFor(viewer).Hand.First(c => c.Definition.Id == id).InstanceId, system);
+            return new Scenario("Four groups", "Four two-slot Planet Groups on the Floor.", 2, deck, new System.Func<Game, Command>[]
+            {
+                Place("planet.lyra", StarSystemId.Lyra), Place("planet.lyra", StarSystemId.Lyra), Place("planet.lyra", StarSystemId.Lyra),
+                g => new EndTurn(viewer), g => new EndTurn(new PlayerId(1)),
+                Place("planet.lyra", StarSystemId.Lyra), Place("planet.draco", StarSystemId.Draco),
+                g => new EndTurn(viewer),
+                g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First().InstanceId),
+                g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First().InstanceId),
+                g => new EndTurn(new PlayerId(1)), Place("planet.phoenix", StarSystemId.Phoenix),
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FourGroups_UseTheLargerBaseScale_WhenRoomAllows_AndFitAboveTheHand([Values(false, true)] bool portrait)
+        {
+            yield return Open(FourPlanetGroups(), 2, portrait);
+            Assert.AreEqual(4, _renderer.FloorColumns.Count);
+            var cards = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).ToArray();
+            if (!portrait) Assert.AreEqual(0.715f, cards[0].transform.localScale.x, 0.001f, "The landscape base scale grows from 0.55 by 1.3.");
+            else Assert.LessOrEqual(cards[0].transform.localScale.x, 0.65f, "Portrait still shrinks to fit its two rows.");
+            var strip = Bounds((RectTransform)_renderer.HandOf(new PlayerId(0)).Find("Hand pip strip"));
+            Assert.GreaterOrEqual(cards.Min(c => Bounds((RectTransform)c.transform).yMin) - strip.yMax, 16f);
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitBaseScale_GrowsByThirtyPercent_WhenOneColumnHasRoom()
+        {
+            yield return Open(DracoOnTheFloor(), 2, true, portraitHeight: 1560);
+            Assert.AreEqual(0.65f, _renderer.FloorColumns.Single().GetComponentInChildren<CardView>().transform.localScale.x, 0.001f);
+        }
+
         [UnityTest]
         public IEnumerator MissingOutlines_OnlyShowBelowTheLastCard_IncludingTheWinningHint([Values(false, true)] bool portrait)
         {
@@ -193,13 +234,39 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
             CollectionAssert.AreEqual(new[] { Crystals.Format(2 + CoreInfo.SpaceStationTax), Crystals.Format(2), Crystals.Format(StarSystems.Get(StarSystemId.Draco).TaxTable[0]) },
                 columns.Select(c => TaxOf(c).text));
-            CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Label/Star") != null), "A Complete System carries a star.");
+            Assert.IsFalse(columns.Any(c => c.Find("Label/Star") != null), "Complete labels have no star.");
+            foreach (var column in columns.Take(2))
+            {
+                var label = column.Find("Label");
+                var colour = CardPalette.SystemColour(column == columns[0] ? StarSystemId.Lyra : StarSystemId.Phoenix);
+                Assert.AreEqual(colour, label.GetComponent<Image>().color, "The whole Complete label is a Star System colour pill.");
+                Assert.IsTrue(label.GetComponentsInChildren<TMP_Text>().All(t => t.color == Tokens.Colors.Background),
+                    "Every text on the Complete pill is dark.");
+            }
+            Assert.IsNull(columns[2].Find("Label").GetComponent<Image>(), "An incomplete label stays unfilled.");
             CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete glow") != null), "A Complete System glows.");
             CollectionAssert.AreEqual(new[] { 3, 2, 1 }, columns.Select(CardsIn), "The Planets and the Space Station lie face up.");
             CollectionAssert.AreEqual(new[] { 0, 0, 1 }, columns.Select(c => Count(c, "Missing") + Count(c, "Winning outline")),
                 "One faint outline per missing Planet.");
             var lyra = columns[0].GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
             StringAssert.StartsWith("action.space-station#", lyra.Last(), "The add-on lies after the Planets.");
+        }
+
+        [UnityTest]
+        public IEnumerator OpponentDrawer_CompleteLabelsUseTheSystemColourPill([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.TablesInPlay, 3, portrait);
+            _renderer.ReduceMotion = true;
+            _renderer.ToggleCommPod(new PlayerId(1));
+            var drawer = _renderer.CommPodDrawerOf(new PlayerId(1));
+            Assert.IsNotNull(drawer);
+            var pill = drawer.GetComponentsInChildren<Image>().Single(i => i.name == "Complete pill");
+            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Lyra), pill.color);
+            var text = pill.GetComponentInChildren<TMP_Text>();
+            StringAssert.Contains("2/2", text.text);
+            StringAssert.Contains(Crystals.Format(9), text.text, "The drawer keeps the Tax including both add-ons.");
+            Assert.AreEqual(Tokens.Colors.Background, text.color);
+            Assert.IsFalse(drawer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("?")));
         }
 
         [UnityTest]

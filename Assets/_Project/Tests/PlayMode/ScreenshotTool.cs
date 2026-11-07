@@ -83,6 +83,34 @@ namespace StarCartel.Tests
                 ready: LabelsReady);
         }
 
+        /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheClarityFloorAndCompletePills_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(HoloFloorScreenTests.FourPlanetGroups(), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(HoloFloorScreenTests.FourPlanetGroups().CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool openDrawer)
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-floor-landscape.png", () => Show(floor, false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-floor-portrait.png", () => Show(floor, false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-drawer-landscape.png", () => Show(drawer, true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
+        }
+
         [TearDown]
         public void Cleanup()
         {
