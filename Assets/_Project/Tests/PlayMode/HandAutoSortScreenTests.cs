@@ -5,9 +5,10 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Accessibility;
-using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -17,6 +18,29 @@ namespace StarCartel.Tests
     {
         [TearDown]
         public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator HoverAutoSort_ShowsItsCurrentState_AndExitHidesIt([Values(false, true)] bool on)
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            session.SetAutoSort(on);
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.HandOf(renderer.Viewer).Find("AutoSort").gameObject.activeInHierarchy,
+                "the current Auto-sort control");
+            var toggle = renderer.HandOf(renderer.Viewer).Find("AutoSort");
+            Assert.IsFalse(toggle.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("Auto-sort hand")));
+            var pointer = new PointerEventData(EventSystem.current);
+            ExecuteEvents.Execute(toggle.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            var tip = toggle.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text.StartsWith("Auto-sort hand"));
+            Assert.IsNotNull(tip, "Hover explains the Auto-sort icon and state.");
+            Assert.AreEqual("Auto-sort hand · " + (on ? "ON" : "OFF"), tip.text);
+            ExecuteEvents.Execute(toggle.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            Assert.IsFalse(tip.gameObject.activeInHierarchy, "The tooltip leaves when the pointer leaves.");
+        }
 
         [UnityTest]
         public IEnumerator AutoSort_ReenabledRetainsOneAccessibleNodeAndItsAction()
@@ -59,10 +83,18 @@ namespace StarCartel.Tests
             {
                 layout.Simulate(DevicePlatform.Web, 720f, size, new Rect(0, 0, size.x, size.y));
                 layout.Refresh();
+                // Simulating a portrait device also needs a portrait canvas, independent of the batchmode Game view.
+                var canvas = layout.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(size.x / reference.x), Mathf.Log(size.y / reference.y), scaler.matchWidthOrHeight));
+                ((RectTransform)canvas.transform).sizeDelta = new Vector2(size.x, size.y) / scale;
                 Canvas.ForceUpdateCanvases();
                 var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
                 renderer.Render(session.Screen, false);
-                yield return null;
+                yield return PlayModeWait.Until(() => renderer.HandOf(renderer.Viewer).Find("AutoSort").gameObject.activeInHierarchy,
+                    "the current Auto-sort layout");
                 Canvas.ForceUpdateCanvases();
                 var toggle = (RectTransform)renderer.HandOf(session.Screen.Viewer).Find("AutoSort");
                 var endTurn = (RectTransform)renderer.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "EndTurn").transform;
@@ -71,8 +103,8 @@ namespace StarCartel.Tests
                     $"Auto-sort must leave End Turn visible and touchable at {size}.");
                 Assert.IsFalse(iconBounds.Overlaps(BoundsInSafeArea(renderer.DrawPile, layout.SafeArea)),
                     $"Auto-sort must leave the Draw portal clear at {size}.");
-                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.min));
-                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.max));
+                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.min), $"Auto-sort foot {iconBounds} stays inside {layout.SafeArea.rect} at {size}.");
+                Assert.IsTrue(layout.SafeArea.rect.Contains(iconBounds.max), $"Auto-sort head {iconBounds} stays inside {layout.SafeArea.rect} at {size}.");
                 Assert.GreaterOrEqual(toggle.rect.width, 48f);
                 Assert.GreaterOrEqual(toggle.rect.height, 48f);
             }
@@ -89,13 +121,7 @@ namespace StarCartel.Tests
         private static IEnumerator Open()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
-            yield return null;
+            yield return PlayModeWait.OpenGameScene();
         }
     }
 }
