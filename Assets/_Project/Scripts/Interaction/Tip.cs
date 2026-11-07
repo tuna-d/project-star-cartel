@@ -30,39 +30,27 @@ namespace StarCartel.Interaction
     /// <summary>The words of each <see cref="Tip"/>.</summary>
     public static class TipText
     {
-        public static string TitleOf(Tip tip)
+        private static readonly Dictionary<Tip, (string Title, string Body)> Words = new Dictionary<Tip, (string, string)>
         {
-            switch (tip)
-            {
-                case Tip.FirstPayment: return "Paying";
-                case Tip.DualPlanet: return "Dual Planet";
-                case Tip.RoguePlanet: return "Rogue Planet";
-                case Tip.HandLimit: return "Hand limit";
-                case Tip.ShieldsWindow: return "Shields Window";
-                case Tip.MatchPoint: return "Match Point";
-                default: throw new ArgumentOutOfRangeException(nameof(tip), tip, null);
-            }
-        }
+            [Tip.FirstPayment] = ("Paying",
+                "Pick cards from your Vault or Table worth at least what you owe. No change is given, so extra is lost."),
+            [Tip.DualPlanet] = ("Dual Planet",
+                "A Dual Planet fits either of the two Star Systems printed on it. You can move it later, as a play."),
+            [Tip.RoguePlanet] = ("Rogue Planet",
+                "A Rogue Planet fits any Star System with room for it, or waits on your Table. Nobody can take it on its own."),
+            [Tip.HandLimit] = ("Hand limit",
+                $"You may keep {CoreInfo.MaxHandSizeAtTurnEnd} cards when your turn ends. Play cards first, then discard the rest."),
+            [Tip.ShieldsWindow] = ("Shields Window",
+                "Raise Shields to cancel this action, or Continue to let it through. It goes through on its own when the ring runs out."),
+            [Tip.MatchPoint] = ("Match Point", "An opponent holds two Complete Systems: one more and they win."),
+        };
 
-        public static string BodyOf(Tip tip)
-        {
-            switch (tip)
-            {
-                case Tip.FirstPayment:
-                    return "Pick cards from your Vault or Table worth at least what you owe. No change is given, so extra is lost.";
-                case Tip.DualPlanet:
-                    return "A Dual Planet fits either of the two Star Systems printed on it. You can move it later, as a play.";
-                case Tip.RoguePlanet:
-                    return "A Rogue Planet fits any Star System with room for it, or waits on your Table. Nobody can take it on its own.";
-                case Tip.HandLimit:
-                    return $"You may keep {CoreInfo.MaxHandSizeAtTurnEnd} cards when your turn ends. Play cards first, then discard the rest.";
-                case Tip.ShieldsWindow:
-                    return "Raise Shields to cancel this action, or Continue to let it through. It goes through on its own when the ring runs out.";
-                case Tip.MatchPoint:
-                    return "An opponent holds two Complete Systems: one more and they win.";
-                default: throw new ArgumentOutOfRangeException(nameof(tip), tip, null);
-            }
-        }
+        public static string TitleOf(Tip tip) => WordsOf(tip).Title;
+
+        public static string BodyOf(Tip tip) => WordsOf(tip).Body;
+
+        private static (string Title, string Body) WordsOf(Tip tip) =>
+            Words.TryGetValue(tip, out var words) ? words : throw new ArgumentOutOfRangeException(nameof(tip), tip, null);
     }
 
     /// <summary>

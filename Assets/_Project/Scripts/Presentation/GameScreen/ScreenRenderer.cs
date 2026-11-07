@@ -346,7 +346,7 @@ namespace StarCartel.Presentation
         private const float SpeedUpHintHeight = 34f;
         private const float SpeedUpHintBottom = 8f;
 
-        /// <summary>A small pill centred at the foot of the screen that names how to speed an AI turn up.</summary>
+        /// <summary>A small pill centred just above the hand that names how to speed an AI turn up.</summary>
         private void ShowSpeedUpHint()
         {
             var pill = Ui.Panel(SpeedUpHintName, handoffArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
@@ -356,7 +356,15 @@ namespace StarCartel.Presentation
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + 32f;
-            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, handoffArea.rect.height - SpeedUpHintHeight - SpeedUpHintBottom, width, SpeedUpHintHeight);
+            // The fan reaches down to the screen's foot, so the pill stands above the HAND strip that sits on the fan's crest;
+            // in portrait the Vault's captions stand on the strip, so it clears the Vault crystal too.
+            var crest = handoffArea.InverseTransformPoint(
+                handArea.TransformPoint(new Vector3(0f, handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight)));
+            var clearOf = crest.y;
+            var crystal = IsPortrait ? vaultArea.Find(VaultBubble.CrystalName) as RectTransform : null;
+            if (crystal != null) clearOf = Mathf.Max(clearOf, GameAreas.LocalRect(handoffArea, crystal).yMax);
+            var top = handoffArea.rect.yMax - clearOf - SpeedUpHintBottom - SpeedUpHintHeight;
+            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, Mathf.Max(0f, top), width, SpeedUpHintHeight);
             Ui.Stretch(label.rectTransform);
         }
 

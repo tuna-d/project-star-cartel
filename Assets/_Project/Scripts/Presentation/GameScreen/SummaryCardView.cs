@@ -192,12 +192,7 @@ namespace StarCartel.Presentation
         private void Fill(ActionSummary summary)
         {
             var colour = _colourOf(summary.Actor);
-            var glass = Ui.Panel("Glass", _rect, Color.white, Surfaces.LedgerGlass);
-            glass.raycastTarget = true;
-            Ui.Stretch(glass.rectTransform);
-            var outline = glass.gameObject.AddComponent<Outline>();
-            outline.effectColor = CardPalette.WithAlpha(colour, 0.7f);
-            outline.effectDistance = Vector2.one;
+            ModalGlass.Add(_rect, colour);
 
             var avatar = Ui.Panel("Avatar", _rect, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
             Ui.Place(avatar.rectTransform, Padding, Padding, AvatarSize, AvatarSize);
