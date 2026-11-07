@@ -42,7 +42,7 @@ namespace StarCartel.Tests
             session.Screen.View.Hand.First(c => c.Definition == definition).InstanceId;
 
         /// <summary>P0 plays <paramref name="card"/> with its first "Charge" play, picking <paramref name="target"/> if asked, and confirms.</summary>
-        private static void Charge(HotSeatSession session, CardDefinition card, PlayerId? target = null, bool doubleTax = false)
+        private static void Charge(HotSeatSession session, CardDefinition card, PlayerId? target = null, bool doubleTax = false, bool finishPlayback = true)
         {
             session.SelectCard(InHandId(session, card));
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().FindIndex(l => l.StartsWith("Charge")));
@@ -50,7 +50,7 @@ namespace StarCartel.Tests
             if (target != null && session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(target.Value);
             if (doubleTax) session.ClickCard(InHandId(session, DoubleTax));
             session.Confirm();
-            session.PlaybackFinished();
+            if (finishPlayback) session.PlaybackFinished();
         }
 
         /// <summary>The viewer chooses the Vault cards of <paramref name="cards"/> and pays with them.</summary>
@@ -157,17 +157,34 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { P1, P2 }, session.Screen.Ledger.Rows.Select(r => r.Payer));
 
             Pay(session, Money3);
-            session.PlaybackFinished();
-            session.AcceptAction();
 
-            var ledger = session.Screen.LedgersToPlay.Count > 0 ? session.Screen.LedgersToPlay.Single() : null;
+            // Nothing to Pay: P2 is asked nothing, so the ledger is complete as soon as P1 has paid.
+            var ledger = session.Screen.LedgersToPlay.Single();
+            session.PlaybackFinished();
             Assert.IsNull(session.Screen.Ledger, "Every payer has paid.");
-            Assert.IsNotNull(ledger, "The last payment still plays in the ledger.");
+            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
             var nothing = ledger.Rows[1];
             Assert.AreEqual(PayerState.Paid, nothing.State);
             Assert.IsTrue(nothing.GaveNothing);
             Assert.AreEqual(CoreInfo.GalacticGalaAmount, nothing.Owed);
             Assert.AreEqual("Nothing to pay with", Notifications.PaymentNotes(nothing));
+        }
+
+        [Test]
+        public void ABounty_AgainstAPayerWithNothingToPay_OpensNoShieldsWindow_AndTheirRowIsPaidWithNothing()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { Nothing });
+
+            Charge(session, Bounty, P1, finishPlayback: false);
+
+            var row = session.Screen.LedgersToPlay.Single().Rows.Single();
+            Assert.AreEqual(PayerState.Paid, row.State);
+            Assert.IsTrue(row.GaveNothing, "Their row reads NOTHING TO PAY.");
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.IsNull(session.Screen.Ledger, "Nobody is left to pay.");
+            Assert.IsNull(session.Screen.View.PendingDecision);
         }
 
         // --- states, totals and notes ---

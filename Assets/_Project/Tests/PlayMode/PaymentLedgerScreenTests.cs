@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -799,7 +800,17 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOneLedger_ThatStaysOpenBetweenThem_AndClosesAfterTheLastPayer()
         {
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true,
+            // The scenario's third player has nothing to pay with, so they are settled with the second at once (Nothing to Pay).
+            // Here they bank a card first, so both are asked, in separate steps.
+            var actions = Scenarios.Find(Scenarios.ActionsToPlay);
+            var third = new PlayerId(2);
+            var script = actions.Script.Take(actions.Script.Count - 1).Concat(new Func<Game, Command>[]
+            {
+                game => new PlayToVault(third, game.ViewFor(third).Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId),
+                game => new EndTurn(third),
+            }).ToArray();
+            var bothCanPay = new Scenario(actions.Name, actions.Description, actions.PlayerCount, actions.Deck, script);
+            GameLaunch.Setup = new GameSetup(bothCanPay, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
             yield return LoadGame();
             var playback = Object.FindFirstObjectByType<EventPlayer>();

@@ -347,7 +347,7 @@ namespace StarCartel.Tests
             var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new[] { Money2 });
             OpponentsPrepare(game, new CardDefinition[0], new[] { Money2 });
 
-            var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
+            var events = GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
 
             var skipped = events.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, skipped.Payer);
