@@ -329,7 +329,31 @@ namespace StarCartel.Presentation
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
+            if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
             _pool.Trim();
+        }
+
+        /// <summary>The words of the speed-up hint drawn during AI turns (see <see cref="SpeedUpHint"/>); the game screen sets them.</summary>
+        public string SpeedUpHintText { get; set; } = SpeedUpHint.Text(null, touch: false);
+
+        /// <summary>Name of the speed-up hint's pill in <see cref="handoffArea"/>.</summary>
+        public const string SpeedUpHintName = "Speed-up hint";
+
+        private const float SpeedUpHintHeight = 34f;
+        private const float SpeedUpHintBottom = 8f;
+
+        /// <summary>A small pill centred at the foot of the screen that names how to speed an AI turn up.</summary>
+        private void ShowSpeedUpHint()
+        {
+            var pill = Ui.Panel(SpeedUpHintName, handoffArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
+            pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            pill.raycastTarget = false;
+            var label = Ui.Text("Label", pill.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Center, SpeedUpHintText);
+            label.raycastTarget = false;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + 32f;
+            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, handoffArea.rect.height - SpeedUpHintHeight - SpeedUpHintBottom, width, SpeedUpHintHeight);
+            Ui.Stretch(label.rectTransform);
         }
 
         /// <summary>Clears <paramref name="area"/> of everything but <paramref name="keep"/>; the card views in it are parked to be used again, not destroyed.</summary>
@@ -1418,6 +1442,8 @@ namespace StarCartel.Presentation
 
         /// <summary>The font of headings, for the text effects draw.</summary>
         public TMP_FontAsset HeadingFont => headingFont;
+
+        public TMP_FontAsset BodyFont => bodyFont;
 
         /// <summary>The layer prompts, menus and the Shields Window are drawn on; effects are placed under it.</summary>
         public RectTransform OverlayArea => overlayArea;

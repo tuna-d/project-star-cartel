@@ -359,7 +359,7 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
                 SetThinkingSignal(false);
             }
-            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
             {
                 var thinking = false;
                 Act(() => thinking = _session.BeginAIThinking());
@@ -458,6 +458,7 @@ namespace StarCartel.Presentation
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
+            screenRenderer.SpeedUpHintText = SpeedUpHint.Text(speedUp.GetBindingDisplayString(), Application.isMobilePlatform);
             using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
             eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);

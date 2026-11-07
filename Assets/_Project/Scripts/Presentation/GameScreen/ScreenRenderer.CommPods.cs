@@ -16,7 +16,8 @@ namespace StarCartel.Presentation
     /// name, avatar arcs, hand size, Vault value and a miniature Holo Floor, and opened into a drawer below the row
     /// with their Table card by card and their Vault. Opening is the viewer's choice and lives here, not in the rules:
     /// Comm Pods open independently, or one at a time (<see cref="OneCommPodAtATime"/>, on a phone). While a play chooses cards on
-    /// a Table, the Comm Pods holding them open by themselves. Only what the Player View allows is drawn: no hand cards, except
+    /// a Table, no drawer opens by itself: the Comm Pods holding them light up, the others dim, and clicking a lit one zooms its
+    /// Holo Floor down from the pod to full card size while everything else dims; a click outside or Esc shrinks it back. Only what the Player View allows is drawn: no hand cards, except
     /// the open hands of the Spectator View.
     /// </summary>
     public sealed partial class ScreenRenderer
@@ -46,7 +47,10 @@ namespace StarCartel.Presentation
         private const float CommPodVaultStep = 40f;
         private const float CommPodOpenDuration = 0.18f;
         private const float CommPodCloseDuration = 0.12f;
+        private const float CommPodZoomDuration = 0.25f;
         private const float PulseDuration = 0.9f;
+        private const float MatchPointPulseLow = 0.15f;
+        private const float MatchPointPulseHigh = 0.6f;
 
         /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
@@ -76,26 +80,33 @@ namespace StarCartel.Presentation
         private readonly HashSet<PlayerId> _foldedCommPods = new HashSet<PlayerId>();
         private readonly HashSet<PlayerId> _glowedFolds = new HashSet<PlayerId>();
 
+        /// <summary>The lit Comm Pod zoomed to choose a card of the opponent's Table in the play being made; null while none is.</summary>
+        private PlayerId? _targetZoom;
+        private const float ZoomStartScale = 0.25f;
+        private const float DimmedAlpha = 0.45f;
+        private const float ZoomMinScale = 0.35f;
+        private const float ZoomPadding = 14f;
+        private const float ZoomGap = 14f;
+        private const float ZoomLabelHeight = 22f;
+        private const float ZoomMaxTableHeight = 340f;
+
         /// <summary>
-        /// Closes the newest open drawer before the back action cancels or opens Pause. A drawer holding cards the play being
-        /// made chooses stays open; returns false when no other drawer is open.
+        /// Closes the newest open drawer before the back action cancels or opens Pause; a zoomed Comm Pod shrinks back to
+        /// choosing another opponent. Returns false when no drawer is open.
         /// </summary>
         public bool CloseNewestCommPodDrawer()
         {
-            var newest = _commPodOpenOrder.Where(p => _shownCommPods.Contains(p) && !HoldsChoice(p)).Select(p => (PlayerId?)p).LastOrDefault();
+            var newest = _commPodOpenOrder.Where(p => _shownCommPods.Contains(p)).Select(p => (PlayerId?)p).LastOrDefault();
             if (newest == null) return false;
             _openedCommPods.Remove(newest.Value);
             CloseCommPod(newest.Value, true);
             return true;
         }
 
-        /// <summary>
-        /// A click on empty space closes the open drawers, except those holding cards the play being made chooses; cards,
-        /// controls and drawers keep them open.
-        /// </summary>
+        /// <summary>A click on empty space closes the open drawers, or shrinks the zoomed Comm Pod; cards, controls and drawers keep them open.</summary>
         public void CloseCommPodDrawersOutside(Vector2 position)
         {
-            if (!_shownCommPods.Any(p => !HoldsChoice(p)) || EventSystem.current == null || zoom.IsOpen) return;
+            if (_shownCommPods.Count == 0 || EventSystem.current == null || zoom.IsOpen) return;
             _pointerHits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
             if (_pointerHits.Count > 0)
@@ -105,17 +116,15 @@ namespace StarCartel.Presentation
                     || hit.GetComponentInParent<CardPointer>() != null || hit.GetComponentInParent<CardDrag>() != null
                     || _commPods.Values.Any(p => hit.IsChildOf(p))) return;
             }
-            foreach (var player in _shownCommPods.Where(p => !HoldsChoice(p)).ToArray())
+            foreach (var player in _shownCommPods.ToArray())
             {
                 _openedCommPods.Remove(player);
                 CloseCommPod(player, true);
             }
         }
 
-        /// <summary>Whether <paramref name="player"/>'s Table holds cards the play being made chooses; their drawer stays open until the choice ends.</summary>
-        private bool HoldsChoice(PlayerId player) =>
-            _screen != null && ChoosingCards(_screen) && _screen.ChoiceSide != CardChoiceSide.Own
-            && _screen.Opponents.Any(t => t.Player == player && HoldsTargets(_screen, t));
+        /// <summary>Whether the play being made chooses cards on an opponent's Table: their Comm Pods light up or dim and open only when zoomed.</summary>
+        private static bool Targeting(ScreenModel screen) => screen.ChoiceSide == CardChoiceSide.Opponent && ChoosingCards(screen);
 
         /// <summary>The letter avatar inside <paramref name="player"/>'s Comm Pod; null when no Comm Pod is shown.</summary>
         public RectTransform AvatarOf(PlayerId player)
@@ -153,6 +162,14 @@ namespace StarCartel.Presentation
         public void ToggleCommPod(PlayerId player)
         {
             if (_screen == null || !_commPods.ContainsKey(player)) return;
+            if (Targeting(_screen))
+            {
+                // Only a lit Comm Pod zooms, one at a time; zooming it again shrinks it back.
+                if (!_screen.Opponents.Any(t => t.Player == player && HoldsTargets(_screen, t))) return;
+                _targetZoom = _targetZoom == player ? (PlayerId?)null : player;
+                ShowCommPodDrawers(_screen, animate: true);
+                return;
+            }
             if (!_openedCommPods.Remove(player))
             {
                 if (OneCommPodAtATime) _openedCommPods.Clear();
@@ -228,12 +245,13 @@ namespace StarCartel.Presentation
             var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
             Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, CommPodPillHeight);
             var outline = pill.gameObject.AddComponent<Outline>();
-            outline.effectColor = CardPalette.WithAlpha(colour, playingAI ? 1f : 0.7f);
+            outline.effectColor = table.IsMatchPoint ? CardPalette.Attack : CardPalette.WithAlpha(colour, playingAI ? 1f : 0.7f);
             outline.effectDistance = Vector2.one * (playingAI ? 2f : 1f);
             pill.raycastTarget = false;
             var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
             PlaceCommPodGlow(lit.rectTransform, pillX, pillWidth);
             lit.enabled = false;
+            if (table.IsMatchPoint) ShowMatchPointPulse(body.transform, pillX, pillWidth);
             if (table.IsActive) _activeCommPods.Add(player);
             if (playingAI)
             {
@@ -311,6 +329,7 @@ namespace StarCartel.Presentation
                 child.anchoredPosition += Vector2.down * (headerRoom - lift);
             ShowCommPodFloor(table, body.transform, width, height, portrait);
             var holdsTargets = HoldsTargets(screen, table);
+            if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
             if (screen.SelectablePlayers.Contains(player))
             {
                 Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
@@ -318,10 +337,28 @@ namespace StarCartel.Presentation
             }
             else
             {
-                if (screen.SelectablePlayers.Count > 0 || (screen.ChoiceSide == CardChoiceSide.Opponent && !holdsTargets)) Dim(body.gameObject);
-                else if (holdsTargets) Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                if (screen.SelectablePlayers.Count > 0) Dim(body.gameObject);
+                else if (holdsTargets)
+                {
+                    Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                    if (Targeting(screen)) outline.effectColor = Tokens.Colors.Accent;
+                }
                 Clickable(body, () => ToggleCommPod(player));
             }
+        }
+
+        /// <summary>
+        /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn
+        /// again each time the screen is, so it lasts exactly that long). Reduce Motion leaves it lit and still.
+        /// </summary>
+        private void ShowMatchPointPulse(Transform parent, float pillX, float pillWidth)
+        {
+            var pulse = Art("Match Point pulse", parent, PaymentSpark, CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseHigh));
+            PlaceCommPodGlow(pulse.rectTransform, pillX, pillWidth);
+            pulse.raycastTarget = false;
+            if (ReduceMotion) return;
+            pulse.color = CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseLow);
+            Tween.Alpha(pulse, MatchPointPulseLow, MatchPointPulseHigh, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
         /// <summary>Places a glow so it extends past the pill by the glow margin on every side.</summary>
@@ -529,6 +566,13 @@ namespace StarCartel.Presentation
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
         {
             if (screen.ChoiceSide == CardChoiceSide.Own) return new HashSet<PlayerId>();
+            if (Targeting(screen))
+            {
+                // Nothing opens by itself: the viewer's drawers fold away and only the zoomed lit Comm Pod shows.
+                if (_targetZoom != null && !screen.Opponents.Any(t => t.Player == _targetZoom.Value && HoldsTargets(screen, t))) _targetZoom = null;
+                return _targetZoom != null ? new HashSet<PlayerId> { _targetZoom.Value } : new HashSet<PlayerId>();
+            }
+            _targetZoom = null;
             var wanted = new HashSet<PlayerId>(_openedCommPods.Where(p => _commPods.ContainsKey(p)));
             if (OneCommPodAtATime && wanted.Count > 1)
             {
@@ -563,15 +607,36 @@ namespace StarCartel.Presentation
                 if (!_commPodOpenOrder.Contains(table.Player)) _commPodOpenOrder.Add(table.Player);
                 OpenCommPod(screen, table, animate);
             }
+            LightTargetPods(screen);
+        }
+
+        /// <summary>
+        /// While a play chooses cards on an opponent's Table, the Comm Pods holding them are lit and the others dim; once one is
+        /// zoomed, every other Comm Pod dims, so the zoomed Table stands out.
+        /// </summary>
+        private void LightTargetPods(ScreenModel screen)
+        {
+            if (screen == null || !Targeting(screen)) return;
+            foreach (var table in screen.Opponents)
+            {
+                if (!_commPods.TryGetValue(table.Player, out var pod) || pod == null) continue;
+                var lit = HoldsTargets(screen, table) && (_targetZoom == null || _targetZoom == table.Player);
+                var group = pod.TryGetComponent<CanvasGroup>(out var existing) ? existing : lit ? null : pod.gameObject.AddComponent<CanvasGroup>();
+                if (group != null) group.alpha = lit ? 1f : DimmedAlpha;
+            }
         }
 
         private void CloseCommPod(PlayerId player, bool animate)
         {
             _shownCommPods.Remove(player);
             _commPodOpenOrder.Remove(player);
+            if (_targetZoom == player) _targetZoom = null;
+            LightTargetPods(_screen);
             if (!_commPodDrawers.TryGetValue(player, out var drawer)) return;
             _commPodDrawers.Remove(player);
             if (drawer == null) return;
+            // The zoomed Table's cards go back to the pool instead of being destroyed with the drawer.
+            _pool.ParkWithin(drawer, null, ForgetParked);
             var group = drawer.gameObject.TryGetComponent<CanvasGroup>(out var existing) ? existing : drawer.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             if (!animate || ReduceMotion)
@@ -589,12 +654,17 @@ namespace StarCartel.Presentation
             var commPod = _commPods[player];
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
-            var vaultTop = headerHeight + DrawerTableHeight + 8f;
+            // A zoomed Comm Pod shows its Holo Floor at full card size, as wide as the cards need.
+            var zoomed = Targeting(screen) && !spectating && table.Floor.Count > 0;
+            var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
+            var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
+            var vaultTop = headerHeight + tableHeight + 8f;
             var height = vaultTop + 24f + MiniCardHeight + 16f;
 
             var rowLeft = TopLeftIn(commPodDrawersArea, commPodsArea);
+            var zoomWidth = zoomed ? 2f * ZoomPadding + table.Floor.Count * CardWidth * zoomScale + (table.Floor.Count - 1) * ZoomGap : 0f;
             var width = OneCommPodAtATime ? commPodsArea.rect.width
-                : Mathf.Min(Mathf.Max(commPod.rect.width, DrawerMinWidth), commPodDrawersArea.rect.width);
+                : Mathf.Min(Mathf.Max(commPod.rect.width, DrawerMinWidth, zoomWidth), commPodDrawersArea.rect.width);
             var x = OneCommPodAtATime ? rowLeft.x
                 : Mathf.Clamp(TopLeftIn(commPodDrawersArea, commPod).x + (commPod.rect.width - width) / 2f, 0f, commPodDrawersArea.rect.width - width);
             var y = rowLeft.y + commPodsArea.rect.height + 4f;
@@ -616,16 +686,75 @@ namespace StarCartel.Presentation
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);
             }
+            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale);
             else ShowOpponentTable(screen, table, drawer.rectTransform, headerHeight, width, DrawerTableHeight);
             ShowCommPodVault(screen, table, drawer.rectTransform, vaultTop, width);
 
             if (!animate || ReduceMotion) return;
             var group = drawer.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
-            drawer.rectTransform.localScale = new Vector3(1f, 0.92f, 1f);
+            // A zoomed Comm Pod grows down from the pod to full card size; its pivot is the top edge.
+            var zooming = Targeting(screen);
+            var duration = zooming ? CommPodZoomDuration : CommPodOpenDuration;
+            drawer.rectTransform.localScale = new Vector3(1f, zooming ? ZoomStartScale : 0.92f, 1f);
             Sequence.Create(useUnscaledTime: true)
-                .Group(Tween.Alpha(group, 1f, CommPodOpenDuration, Ease.OutCubic))
-                .Group(Tween.ScaleY(drawer.rectTransform, 1f, CommPodOpenDuration, Ease.OutCubic));
+                .Group(Tween.Alpha(group, 1f, duration, Ease.OutCubic))
+                .Group(Tween.ScaleY(drawer.rectTransform, 1f, duration, Ease.OutCubic));
+        }
+
+        /// <summary>The card scale of a zoomed Table: the Holo Floor's own, smaller only so that its columns fit <paramref name="room"/>, never under <see cref="ZoomMinScale"/> (it scrolls then).</summary>
+        private static float ZoomScaleFor(OpponentTable table, float room)
+        {
+            var columns = table.Floor.Count;
+            var fit = (room - 2f * ZoomPadding - (columns - 1) * ZoomGap) / columns / CardWidth;
+            return Mathf.Clamp(fit, ZoomMinScale, TableCardScale);
+        }
+
+        private static float ZoomStep(int cards, float scale) =>
+            OverlapStep(TableCardStep, ZoomMaxTableHeight - 2f * ZoomPadding - ZoomLabelHeight - CardHeight * scale, cards, scale);
+
+        private static float ZoomTableHeight(OpponentTable table, float scale)
+        {
+            var tallest = table.Floor.Max(c => c.Stack.Count);
+            return 2f * ZoomPadding + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomLabelHeight;
+        }
+
+        /// <summary>
+        /// The opponent's Holo Floor at full card size in a zoomed Comm Pod: a column of cards for every Planet Group, the cards to
+        /// choose in the play being made lit and the others dimmed; clicking a card does what clicking it does. Wide Tables scroll sideways.
+        /// </summary>
+        private void ShowZoomedTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height, float scale)
+        {
+            var columns = table.Floor;
+            var cardWidth = CardWidth * scale;
+            var contentWidth = 2f * ZoomPadding + columns.Count * cardWidth + (columns.Count - 1) * ZoomGap;
+            var content = HorizontalScroll(panel, "Table viewport", 0f, viewportTop, width, height, contentWidth);
+            var left = Mathf.Max(0f, (width - contentWidth) / 2f);
+            for (var i = 0; i < columns.Count; i++)
+            {
+                var column = columns[i];
+                var x = left + ZoomPadding + i * (cardWidth + ZoomGap);
+                var cards = column.Stack;
+                var step = ZoomStep(cards.Count, scale);
+                if (!column.IsUnassigned && column.IsComplete)
+                {
+                    var frame = Ui.Panel("Complete", content, Tokens.Colors.Accent, roundedSprite);
+                    frame.raycastTarget = false;
+                    Ui.Place(frame.rectTransform, x - 3f, ZoomPadding - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
+                }
+                for (var c = 0; c < cards.Count; c++)
+                {
+                    var card = cards[c];
+                    var placement = column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card);
+                    var view = AddCard(content, card, x, ZoomPadding + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
+                    if (screen.TargetedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, CardPalette.Action);
+                    else if (screen.HighlightedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
+                    else if (ChoosingCards(screen)) Dim(view.gameObject);
+                }
+                var label = column.IsUnassigned ? "Unassigned" : column.Label;
+                MiniCaption(content, label, column.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x,
+                    ZoomPadding + CardHeight * scale + (cards.Count - 1) * step + 4f, cardWidth);
+            }
         }
 
         /// <summary>The cards of an opponent's Vault in a row, from the highest Cash Value, scrolling sideways when they do not fit.</summary>

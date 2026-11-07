@@ -113,6 +113,10 @@ namespace StarCartel.Interaction
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+
+        /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
+        private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
+        private readonly List<PlayerId> _alertsToPlay = new List<PlayerId>();
         private PlaybackSpeed _playback;
         private string _rejection;
 
@@ -752,6 +756,7 @@ namespace StarCartel.Interaction
         {
             if (_eventsToPlay.Count == 0) return;
             _eventsToPlay = NoEvents;
+            _alertsToPlay.Clear();
             Refresh();
         }
 
@@ -857,6 +862,21 @@ namespace StarCartel.Interaction
         {
             if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
             _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
+            if (events.Count > 0) _alertsToPlay.AddRange(NewMatchPointArrivals());
+        }
+
+        /// <summary>
+        /// The opponents who arrived at Match Point since the viewer last looked, as <see cref="MatchPointWatch"/> counts
+        /// stretches. The Spectator View is told of every player, as it has no opponents of its own. None once the game is over.
+        /// </summary>
+        private IReadOnlyList<PlayerId> NewMatchPointArrivals()
+        {
+            if (_game.Outcome != null) return NoPlayers;
+            var viewer = Viewer;
+            var view = _game.ViewFor(viewer);
+            var atMatchPoint = Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
+                .Where(player => (Spectating || player != viewer) && view.IsAtMatchPoint(player));
+            return _matchPointWatch.Arrivals(Spectating ? _game.PlayerCount : viewer.Index, atMatchPoint);
         }
 
         /// <summary>
@@ -1350,7 +1370,9 @@ namespace StarCartel.Interaction
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,
-                summariesToPlay: hidden ? null : SummariesToPlay(viewer));
+                summariesToPlay: hidden ? null : SummariesToPlay(viewer),
+                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
+                aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption);
 
             EndTurnIfNothingElseLeft();
         }
