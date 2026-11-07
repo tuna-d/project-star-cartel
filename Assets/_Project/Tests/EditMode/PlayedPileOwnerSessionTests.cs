@@ -94,7 +94,7 @@ namespace StarCartel.Tests
         [Test]
         public void ARaiseShieldsPlayedInResponse_NamesTheShieldingPlayerAsTheTopCardOwner()
         {
-            var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
+            var session = HotSeatSession.Start(GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
             session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == Bounty.Id).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
             session.Confirm();

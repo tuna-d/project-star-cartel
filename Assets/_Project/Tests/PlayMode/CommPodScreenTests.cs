@@ -20,7 +20,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Comm Pods of the Game scene, with a simulated mouse: one Comm Pod per opponent in turn order, what a closed Comm Pod shows,
-    /// opening and closing (independent Comm Pods, or one at a time), the pulse of the active player's Comm Pod, and that nothing but what
+    /// opening and closing (independent Comm Pods, or one at a time), the playing AI Player's underline, and that nothing but what
     /// the Player View allows is drawn.
     /// </summary>
     public class CommPodScreenTests : PlayModeInputFixture
@@ -1056,54 +1056,106 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheCommPodOfThePlayerWhoseTurnItIs_Pulses_AndOnlyThatOne()
+        public IEnumerator ThePlayingAIPodRisesWithItsColourBorderAndUnderline_InBothLayouts(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
         {
             yield return Open();
+            yield return UseLayout(portrait);
             var game = TablesInPlay();
             game.Execute(new EndTurn(P0));
-            _renderer.ReduceMotion = false;
-
+            _renderer.ReduceMotion = reduceMotion;
             yield return Show(game, OneHuman);
 
+            var active = _renderer.CommPodOf(P1);
+            var idle = _renderer.CommPodOf(P2);
             Assert.IsTrue(_renderer.CommPodIsActive(P1));
-            Assert.IsTrue(_renderer.CommPodPulses(P1));
             Assert.IsFalse(_renderer.CommPodIsActive(P2));
-            Assert.IsFalse(_renderer.CommPodPulses(P2));
-            Assert.IsNotNull(_renderer.CommPodOf(P1).Find("Pulse"));
-            Assert.IsNull(_renderer.CommPodOf(P2).Find("Pulse"));
+            var area = (RectTransform)active.parent;
+            var activeTop = area.InverseTransformPoint(active.Find("Pill").position).y;
+            var idleTop = area.InverseTransformPoint(idle.Find("Pill").position).y;
+            Assert.AreEqual(reduceMotion || portrait ? 0f : 6f, activeTop - idleTop, 0.01f);
+            AssertWithin(Bounds(active), Bounds(area), "The playing pod stays inside its area.");
+            var border = active.Find("Pill").GetComponent<Outline>();
+            Assert.AreEqual(ScreenRenderer.CommPodColour(P1), border.effectColor);
+            Assert.AreEqual(new Vector2(2f, 2f), border.effectDistance);
+            Assert.IsNull(active.Find("Pulse"), "The old glow disc is gone.");
+            var underline = active.Find("AI step underline");
+            Assert.IsNotNull(underline);
+            Assert.IsNull(idle.Find("AI step underline"));
+            Assert.AreEqual(4f, ((RectTransform)underline).rect.height);
+            AssertWithin(Bounds((RectTransform)underline), Bounds((RectTransform)active.Find("Pill")), "The underline overlays the pill's bottom padding.");
+            Assert.IsFalse(Bounds((RectTransform)underline).Overlaps(Bounds((RectTransform)active.Find("Name"))), "The underline stays clear of the name.");
+            Assert.IsFalse(Bounds((RectTransform)underline).Overlaps(Bounds((RectTransform)active.Find("Miniature Holo Floor"))), "The underline stays above the miniatures.");
+            if (reduceMotion) Assert.AreEqual(1f, underline.GetComponent<Image>().fillAmount);
+
+            _renderer.ToggleCommPod(P1);
+            Assert.IsNotNull(_renderer.CommPodDrawerOf(P1));
+            if (reduceMotion) Assert.AreEqual(1f, _renderer.CommPodDrawerOf(P1).localScale.y);
         }
 
         [UnityTest]
-        public IEnumerator UnderReduceMotion_TheActiveCommPodGlowsSteadilyInsteadOfPulsing_AndOpensAtOnce()
+        public IEnumerator TheUnderlineFillsOverAISpeedDelay_AndRestartsForTheNextStep(
+            [Values(AISpeed.Slow, AISpeed.Normal, AISpeed.Fast)] AISpeed speed)
+        {
+            var settings = GameLaunch.Settings;
+            var previousSpeed = settings.AISpeed;
+            var previousMotion = settings.ReduceMotion;
+            try
+            {
+                settings.AISpeed = speed;
+                settings.ReduceMotion = false;
+                GameLaunch.Setup = new GameSetup(3, seed: 7UL, seats: OneHuman, startingPlayer: 1);
+                yield return PlayModeWait.LoadGameScene();
+                _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var playback = Object.FindFirstObjectByType<EventPlayer>();
+                Image Underline()
+                {
+                    var pod = _renderer.CommPodOf(P1);
+                    var line = pod != null ? pod.Find("AI step underline") : null;
+                    return line != null ? line.GetComponent<Image>() : null;
+                }
+                yield return PlayModeWait.Until(() => !playback.IsPlaying && Underline() != null
+                    && Underline().fillAmount > 0.2f && Underline().fillAmount < 0.7f, "the AI step underline to start filling");
+                var first = Underline();
+                var started = Time.unscaledTime;
+                var fillBefore = first.fillAmount;
+                yield return PlayModeWait.Until(() => first == null || first.fillAmount >= 0.8f, "the underline to fill towards the right");
+                Assert.IsNotNull(first, "The same step stays visible while the line fills.");
+                Assert.AreEqual((Time.unscaledTime - started) / Settings.StepDelayOf(speed),
+                    first.fillAmount - fillBefore, 0.04f, "The line uses the chosen AI Speed delay.");
+                yield return PlayModeWait.Until(() => !playback.IsPlaying && Underline() != null && Underline() != first
+                    && Underline().fillAmount < 0.5f, "the next AI step to restart the underline");
+            }
+            finally
+            {
+                settings.AISpeed = previousSpeed;
+                settings.ReduceMotion = previousMotion;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator UnderReduceMotion_TheUnderlineStaysFullThroughoutTheStep()
         {
             yield return Open();
             var game = TablesInPlay();
             game.Execute(new EndTurn(P0));
             _renderer.ReduceMotion = true;
-
             yield return Show(game, OneHuman);
-
-            Assert.IsTrue(_renderer.CommPodIsActive(P1));
-            Assert.IsFalse(_renderer.CommPodPulses(P1), "Nothing moves under Reduce Motion.");
-            Assert.IsNotNull(_renderer.CommPodOf(P1).Find("Pulse"), "The glow stays.");
-
-            _renderer.ToggleCommPod(P1);
-            Assert.IsNotNull(_renderer.CommPodDrawerOf(P1));
-            Assert.AreEqual(1f, _renderer.CommPodDrawerOf(P1).localScale.y);
-            _renderer.ToggleCommPod(P1);
-            yield return null;
-            Assert.IsNull(_renderer.CommPodDrawerOf(P1));
+            var line = _renderer.CommPodOf(P1).Find("AI step underline").GetComponent<Image>();
+            foreach (var remaining in new[] { 1.2f, 0.6f, 0f })
+            {
+                _renderer.ShowAIStepProgress(remaining, 1.2f);
+                Assert.AreEqual(1f, line.fillAmount);
+            }
         }
 
         [UnityTest]
-        public IEnumerator OnTheViewersTurn_NoCommPodPulses()
+        public IEnumerator OnTheViewersTurn_NoCommPodHasAnAIUnderline()
         {
             yield return Open();
-
             yield return Show(TablesInPlay());
-
-            Assert.IsFalse(_renderer.CommPodIsActive(P1));
-            Assert.IsFalse(_renderer.CommPodIsActive(P2));
+            Assert.IsNull(_renderer.CommPodOf(P1).Find("AI step underline"));
+            Assert.IsNull(_renderer.CommPodOf(P2).Find("AI step underline"));
         }
 
         [UnityTest]

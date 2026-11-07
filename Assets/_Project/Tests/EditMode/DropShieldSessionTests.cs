@@ -8,16 +8,26 @@ namespace StarCartel.Tests
 {
     public class DropShieldSessionTests
     {
-        private static HotSeatSession BountyOnP1(bool payment = false)
+        private static HotSeatSession BountyOnP1()
         {
             var game = GameWhere(new[] { Bounty, RaiseShields }, new[] { RaiseShields, Money5 });
-            if (payment)
-            {
-                GameAssert.Accepted(game, new EndTurn(P0));
-                GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money5).InstanceId));
-                GameAssert.Accepted(game, new EndTurn(P1));
-            }
+            // P1 banks Money5, so they have something to pay with and are asked about shields.
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money5).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
+            return HotSeatSession.Start(game, openHands: true);
+        }
+
+        /// <summary>P0, on their second turn, has just played Spy Satellite on P1's Orion Planet (it demands no payment); P1 holds a Raise Shields.</summary>
+        private static HotSeatSession SpyOnP1()
+        {
+            var game = GameWhere(new[] { SpySatellite }, new[] { Orion, RaiseShields });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Orion).InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var orion = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
+            GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, orion.InstanceId));
             return HotSeatSession.Start(game, openHands: true);
         }
 
@@ -27,8 +37,8 @@ namespace StarCartel.Tests
         [Test]
         public void InTheShieldsWindow_RaiseShieldsListsPlayedPile_AndADropMatchesTheButton()
         {
-            var clicked = BountyOnP1();
-            var dropped = BountyOnP1();
+            var clicked = SpyOnP1();
+            var dropped = SpyOnP1();
             Assert.AreEqual(DecisionPanel.Shields, dropped.Screen.Panel);
             var id = ShieldId(dropped);
             Assert.IsTrue(dropped.Screen.DropZones.ContainsKey(id));
@@ -47,8 +57,8 @@ namespace StarCartel.Tests
         [Test]
         public void BesideAPayment_TheHandShieldStillListsPlayedPile_AndDroppingMatchesTheButton()
         {
-            var clicked = BountyOnP1(payment: true);
-            var dropped = BountyOnP1(payment: true);
+            var clicked = BountyOnP1();
+            var dropped = BountyOnP1();
             Assert.AreEqual(DecisionPanel.Payment, dropped.Screen.Panel);
             var id = ShieldId(dropped);
             Assert.AreEqual("Raise Shields", dropped.Screen.DropZones[id].Single(o => o.Zone == DropZone.PlayedPile).Label);

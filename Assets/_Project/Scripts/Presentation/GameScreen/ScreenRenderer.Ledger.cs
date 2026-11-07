@@ -199,7 +199,7 @@ namespace StarCartel.Presentation
             root.localScale = new Vector3(fit, fit, 1f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             var view = new LedgerView(this, ledger, root, group, playing);
-            ShowLedgerGlass(root, width, height, ledger);
+            ModalGlass.Add(root, ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action);
 
             ShowLedgerHeader(screen, ledger, root, width, hasPlayed ? CardWidth * playedScale + 12f : 0f, header);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
@@ -223,30 +223,6 @@ namespace StarCartel.Presentation
                 }
             }
             return view;
-        }
-
-        /// <summary>
-        /// The Medium glass behind a ledger, drawn without blur (docs/art/v0774-polish, tab 4): an outside-only shadow, the
-        /// 55 to 78 % opaque panel lit at the top, a bright 1.5 px top edge, one faint diagonal sheen and the brighter Glass
-        /// slate rim.
-        /// </summary>
-        private void ShowLedgerGlass(RectTransform root, float width, float height, PaymentLedger ledger)
-        {
-            var reach = Surfaces.GlassShadowReach;
-            var shadow = Ui.Panel("Glass shadow", root, Color.white, Surfaces.GlassShadow);
-            Ui.Place(shadow.rectTransform, -reach, -reach, width + 2f * reach, height + 2f * reach);
-            var glass = Ui.Panel("Glass", root, Color.white, Surfaces.LedgerGlass);
-            glass.raycastTarget = true;
-            Ui.Stretch(glass.rectTransform);
-            var sheen = Ui.Panel("Glass sheen", root, CardPalette.WithAlpha(Color.white, 0.07f), Surfaces.GlassSheen);
-            sheen.type = Image.Type.Simple;
-            Ui.Place(sheen.rectTransform, Surfaces.LedgerGlassRadius, 2f, width - 2f * Surfaces.LedgerGlassRadius, height - 4f);
-            var edge = Ui.Panel("Glass top edge", root, CardPalette.WithAlpha(Color.white, 0.8f), Surfaces.EdgeFade);
-            edge.type = Image.Type.Simple;
-            Ui.Place(edge.rectTransform, Surfaces.LedgerGlassRadius, 0f, width - 2f * Surfaces.LedgerGlassRadius, 1.5f);
-            var rim = Ui.Stretch(Ui.Rect("Glass rim", root)).gameObject.AddComponent<GlassSlateRim>();
-            rim.EndColour = ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action;
-            rim.raycastTarget = false;
         }
 
         /// <summary>A hairline round a ledger row, so its lighter fill reads as a surface on the glass.</summary>
@@ -470,13 +446,26 @@ namespace StarCartel.Presentation
             var owed = row.Owed ?? 0;
             var covered = row.ChosenTotal >= owed;
             var paidColour = covered ? CardPalette.Hex("#5FD36A") : CardPalette.Crystal;
-            var paid = _style.Heading("Paid", rect, Notifications.LedgerPaid(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
-            paid.enableAutoSizing = true;
-            paid.fontSizeMin = Tokens.Type.Caption;
-            paid.fontSizeMax = Tokens.Type.Lead;
-            Ui.Place(paid.rectTransform, paidLeft, topTier, paidWidth, 36f);
+            // "Selected x / owes y": "Paid" is only for after the payment is made. Once something is selected, a line says where
+            // it goes and what is overpaid.
+            var selected = _style.Heading("Selected", rect, Notifications.LedgerSelected(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
+            selected.enableAutoSizing = true;
+            selected.fontSizeMin = Tokens.Type.Caption;
+            selected.fontSizeMax = Tokens.Type.Lead;
+            Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, 32f);
+            var outcome = screen.PaymentOutcome;
+            if (outcome != null)
+            {
+                var line = _style.Body("Outcome", rect, outcome, Tokens.Type.Interface(14f), TextAlignmentOptions.Left, Tokens.Colors.Warning);
+                line.textWrappingMode = TextWrappingModes.NoWrap;
+                line.enableAutoSizing = true;
+                line.fontSizeMin = Tokens.Type.Interface(11f);
+                line.fontSizeMax = Tokens.Type.Interface(14f);
+                line.raycastTarget = false;
+                Ui.Place(line.rectTransform, paidLeft, topTier + 33f, paidWidth, 20f);
+            }
             var track = Ui.Panel("Payment progress", rect, CardPalette.Hex("#2A3354"), roundedSprite);
-            Ui.Place(track.rectTransform, paidLeft, topTier + 38f, paidWidth, 6f);
+            Ui.Place(track.rectTransform, paidLeft, topTier + 55f, paidWidth, 6f);
             var fill = Ui.Panel("Paid amount", track.transform, paidColour, roundedSprite);
             Ui.Place(fill.rectTransform, 0f, 0f, paidWidth * Mathf.Clamp01((float)row.ChosenTotal / Mathf.Max(1, owed)), 6f);
 

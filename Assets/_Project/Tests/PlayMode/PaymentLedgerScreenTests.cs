@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,7 +20,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Payment Ledger on the real game screen: an opponent's Tax Levy opens it, the payers pay in their own row by drag
-    /// and by tap, "Paid x / y" is readable, and it stays open until the last payer has paid, then sends the cards on to the
+    /// and by tap, "Selected x / owes y" is readable, and it stays open until the last payer has paid, then sends the cards on to the
     /// receiver and closes. Also what a payer's row shows once their cards have landed.
     /// </summary>
     public class PaymentLedgerScreenTests : PlayModeInputFixture
@@ -97,10 +98,10 @@ namespace StarCartel.Tests
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
                     Assert.IsFalse(GameAreas.LocalRect(canvas, (RectTransform)button.transform).Overlaps(GameAreas.LocalRect(canvas, log)),
                         $"The Move Log {GameAreas.LocalRect(canvas, log)} must not cover payment control {button.name} {GameAreas.LocalRect(canvas, (RectTransform)button.transform)}.");
-                var paid = GameAreas.LocalRect(root, Text(root, "Paid").rectTransform);
+                var paid = GameAreas.LocalRect(root, Text(root, "Selected").rectTransform);
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
                     Assert.LessOrEqual(GameAreas.LocalRect(root, (RectTransform)button.transform).yMax, paid.yMin + 0.5f,
-                        "Controls lie on their own line below the Paid line.");
+                        "Controls lie on their own line below the Selected line.");
             }
         }
 
@@ -160,14 +161,14 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, ledger.RowCount, "A row per payer.");
             Assert.IsNotNull(ledger.ViewerRow, "The payer's own row is where they pay.");
             StringAssert.Contains("waiting", ledger.StateText(1), "Player 3 waits.");
-            var paid = Text(ledger.ViewerRow, "Paid");
-            Assert.AreEqual($"Paid {Crystals.Format(0)} / {Crystals.Format(3)}", paid.text);
+            var paid = Text(ledger.ViewerRow, "Selected");
+            Assert.AreEqual($"Selected {0} / owes {Crystals.Format(3)}", paid.text);
             Assert.IsNull(OnScreenText.WhyUnreadable(paid, (RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform),
-                "\"Paid x / y\" is readable.");
+                "\"Selected x / owes y\" is readable.");
 
             // By drag: the 5 Cr dropped on the row.
             yield return Drag(Asset("money.5"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
-            Assert.AreEqual($"Paid {Crystals.Format(5)} / {Crystals.Format(3)}", Text(renderer.Ledger.ViewerRow, "Paid").text);
+            Assert.AreEqual($"Selected {5} / owes {Crystals.Format(3)}", Text(renderer.Ledger.ViewerRow, "Selected").text);
             yield return ClickButton("PAY");
             yield return WaitForPlayback(playback);
 
@@ -204,20 +205,20 @@ namespace StarCartel.Tests
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Nothing landed in the row.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "The card is still in the Table, unchosen.");
-            StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
+            StringAssert.StartsWith("Selected " + 0, Text(renderer.Ledger.ViewerRow, "Selected").text);
 
             // Dropped on the row: it lands there and lifts in the Table.
             yield return Drag(Asset("money.3"), Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
             yield return WaitSeconds(0.6f);
             Assert.AreEqual(1, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The dropped card lies in the row.");
             Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The card lifts and ticks in the Table.");
-            StringAssert.StartsWith("Paid " + Crystals.Format(3), Text(renderer.Ledger.ViewerRow, "Paid").text);
+            StringAssert.StartsWith("Selected " + 3, Text(renderer.Ledger.ViewerRow, "Selected").text);
 
             // Tapping it in the Table takes it back.
             yield return Click(ClickablePoint(Asset("money.3")));
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The card left the row.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"), "It is back unchosen.");
-            StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
+            StringAssert.StartsWith("Selected " + 0, Text(renderer.Ledger.ViewerRow, "Selected").text);
 
             // Clicked: same result; the card in the row takes it back.
             yield return Click(ClickablePoint(Asset("money.3")));
@@ -227,7 +228,7 @@ namespace StarCartel.Tests
             var inRow = renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().First();
             yield return Click(Centre((RectTransform)inRow.transform));
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "Clicking the card in the row takes it back.");
-            StringAssert.StartsWith("Paid " + Crystals.Format(0), Text(renderer.Ledger.ViewerRow, "Paid").text);
+            StringAssert.StartsWith("Selected " + 0, Text(renderer.Ledger.ViewerRow, "Selected").text);
         }
 
         [UnityTest]
@@ -261,6 +262,11 @@ namespace StarCartel.Tests
 
             var glass = root.Find("Glass").GetComponent<UnityEngine.UI.Image>();
             Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The panel is the drawn glass sprite.");
+            var texture = glass.sprite.texture;
+            Assert.AreEqual(0.87f, texture.GetPixel(texture.width / 2, 0).a, 1f / 255f, "Glass is 87% opaque at the bottom.");
+            Assert.AreEqual(0.81f, texture.GetPixel(texture.width / 2, texture.height - 1).a, 1f / 255f,
+                "The top is slightly more transparent, as in the chosen mockup.");
+            Assert.AreEqual(Color.white, glass.color, "The texture is used untinted.");
             Assert.IsNotNull(root.Find("Glass top edge"), "A bright top edge.");
             Assert.IsNotNull(root.Find("Glass sheen"), "One faint diagonal sheen.");
             Assert.IsNull(root.GetComponent<UnityEngine.UI.Shadow>(), "A Shadow component would show through the glass.");
@@ -288,10 +294,10 @@ namespace StarCartel.Tests
             Assert.IsNull(Find("PAY").transform.Find("Amount"), "No amount on a dimmed PAY.");
             var bar = (RectTransform)row.Find("Payment progress").Find("Paid amount");
             Assert.AreEqual(0f, bar.rect.width, 0.01f);
-            Assert.AreEqual(CardPalette.Crystal, Text(row, "Paid").color, "\"Paid\" is gold while the debt is open.");
+            Assert.AreEqual(CardPalette.Crystal, Text(row, "Selected").color, "\"Selected\" is gold while the debt is open.");
 
-            // Two tiers: name and "Paid" on top, the buttons below, right-aligned 16 px apart.
-            Assert.LessOrEqual(Bounds(Find("UNDO")).yMax, Bounds(Text(row, "Paid")).yMin + 0.5f, "The buttons lie below the Paid line.");
+            // Two tiers: name and "Selected" on top, the buttons below, right-aligned 16 px apart.
+            Assert.LessOrEqual(Bounds(Find("UNDO")).yMax, Bounds(Text(row, "Selected")).yMin + 0.5f, "The buttons lie below the Selected line.");
             Assert.AreEqual(Bounds(row).xMax - 16f, Bounds(Find("PAY")).xMax, 0.6f, "PAY sits 16 px from the right edge.");
             Assert.GreaterOrEqual(Bounds(Find("PAY")).width, Bounds(Find("UNDO")).width, "PAY is the largest.");
             var left = Find("RAISE SHIELDS") != null ? Find("RAISE SHIELDS") : Find("PAY");
@@ -307,7 +313,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(Find("UNDO").interactable);
             Assert.IsFalse(Find("PAY").interactable);
             Assert.Greater(((RectTransform)row.Find("Payment progress").Find("Paid amount")).rect.width, 0f);
-            Assert.AreEqual(CardPalette.Crystal, Text(row, "Paid").color);
+            Assert.AreEqual(CardPalette.Crystal, Text(row, "Selected").color);
 
             // The × takes that card back.
             yield return Click(Centre((RectTransform)take[0].transform));
@@ -315,7 +321,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, renderer.Ledger.ViewerRow.GetComponentsInChildren<CardView>().Length, "The × took the card back.");
             Assert.IsNull(Asset("money.3").Find("Chosen check"));
 
-            // Covered: "Paid" turns green and PAY lights up with the amount.
+            // Covered: "Selected" turns green and PAY lights up with the amount.
             yield return Click(ClickablePoint(Asset("money.3")));
             yield return WaitForPickedCards(renderer, 1);
             yield return Click(ClickablePoint(Asset("planet.draco")));
@@ -325,7 +331,7 @@ namespace StarCartel.Tests
             var amount = Find("PAY").transform.Find("Amount");
             Assert.IsNotNull(amount, "PAY shows the amount.");
             Assert.AreEqual(Crystals.Format(7), amount.GetComponent<TMP_Text>().text);
-            Assert.AreEqual(CardPalette.Hex("#5FD36A"), Text(row, "Paid").color, "\"Paid\" turns green.");
+            Assert.AreEqual(CardPalette.Hex("#5FD36A"), Text(row, "Selected").color, "\"Selected\" turns green.");
 
             // UNDO takes the picks back.
             yield return Click(Centre((RectTransform)Find("UNDO").transform));
@@ -419,6 +425,8 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator WhenTheViewerReceives_TheLedgerShowsExactlyTheCardsGiven_AndTheMoneyArrivesInTheOpenedVault()
         {
+            // This scenario verifies trails, independently of the player's saved motion setting.
+            GameLaunch.Settings.ReduceMotion = false;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
             var planet = IdOf(Asset("planet.draco"));
@@ -799,7 +807,17 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator AGalacticGalaPaidByTwoAIPlayersInSeparateSteps_IsOneLedger_ThatStaysOpenBetweenThem_AndClosesAfterTheLastPayer()
         {
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true,
+            // The scenario's third player has nothing to pay with, so they are settled with the second at once (Nothing to Pay).
+            // Here they bank a card first, so both are asked, in separate steps.
+            var actions = Scenarios.Find(Scenarios.ActionsToPlay);
+            var third = new PlayerId(2);
+            var script = actions.Script.Take(actions.Script.Count - 1).Concat(new Func<Game, Command>[]
+            {
+                game => new PlayToVault(third, game.ViewFor(third).Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId),
+                game => new EndTurn(third),
+            }).ToArray();
+            var bothCanPay = new Scenario(actions.Name, actions.Description, actions.PlayerCount, actions.Deck, script);
+            GameLaunch.Setup = new GameSetup(bothCanPay, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
             yield return LoadGame();
             var playback = Object.FindFirstObjectByType<EventPlayer>();
