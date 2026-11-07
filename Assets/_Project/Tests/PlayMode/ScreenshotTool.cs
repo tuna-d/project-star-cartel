@@ -68,6 +68,8 @@ namespace StarCartel.Tests
                 renderer.Render(session.Screen, false);
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, $"screenshot-timer-expired-{suffix}.png");
+                yield return new WaitUntil(() => !renderer.GetComponentsInChildren<TMPro.TMP_Text>()
+                    .Any(t => t.text == "TIME UP"));
                 var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
                     openHands: true, turnTimerSeconds: 60);
                 yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-payment-{suffix}.png",

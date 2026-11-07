@@ -21,7 +21,7 @@ namespace StarCartel.Presentation
     /// Handoff Screen. Redraws everything on each call, holds no rules and reports clicks through its events; a card
     /// can be enlarged in the <see cref="CardZoom"/> with right click or a touch long press. While auto-play is on, a
     /// badge over everything says so. In the Spectator View every opponent's hand shows in their Comm Pod, and a badge says so.
-    /// The areas are laid out by Star Cartel â†’ Build Game Scene.
+    /// The areas are laid out by Star Cartel → Build Game Scene.
     /// </summary>
     public sealed partial class ScreenRenderer : MonoBehaviour
     {
@@ -320,8 +320,8 @@ namespace StarCartel.Presentation
             }
             ReturnPlayPicture();
             var badges = 0;
-            if (autoPlaying) ShowBadge("AUTO-PLAY ON Â· A TO STOP", badges++);
-            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW Â· EVERY HAND OPEN", badges);
+            if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
+            if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
             _pool.Trim();
         }
 
@@ -762,7 +762,7 @@ namespace StarCartel.Presentation
 
             var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
             var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
-                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} Â· {Crystals.Format(tax)}{addOns}");
+                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
             Ui.Place(detail.rectTransform, 14f, DetailTop, width - 18f, RowHeight);
             return chip.rectTransform;
         }
@@ -843,7 +843,7 @@ namespace StarCartel.Presentation
             Ui.Place(panel.rectTransform, TopLeft(commPodsArea).x, top, width, bottom - top);
 
             var label = _style.SectionLabel("Label", panel.transform,
-                $"PLAYED PILE Â· {cards.Count} Â· TOP CARD LAST");
+                $"PLAYED PILE · {cards.Count} · TOP CARD LAST");
             Ui.Place(label.rectTransform, 20f, 22f, width - 200f, 30f);
             var close = Plain("CLOSE", () => InspectionClosed?.Invoke(), DismissButtonWidth);
             close.transform.SetParent(panel.transform, false);
@@ -1404,8 +1404,6 @@ namespace StarCartel.Presentation
         public RectTransform TurnText => turnText.rectTransform;
 
         public TMP_Text SystemsCount => systemsText;
-
-
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;
