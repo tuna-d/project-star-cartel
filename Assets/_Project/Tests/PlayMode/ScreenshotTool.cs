@@ -106,6 +106,45 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// Saves a Tip (the Dual Planet one) over the staged game screen as <c>Logs/screenshot-tip-landscape.png</c> and
+        /// <c>Logs/screenshot-tip-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTip_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var tipsOn = GameLaunch.Settings.Tips.On;
+            var seen = GameLaunch.Settings.Tips.Seen.ToArray();
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.Tips.Reset();
+                GameLaunch.Settings.Tips.On = true;
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                SceneManager.LoadScene(GameLaunch.GameScene);
+                yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                    && Object.FindFirstObjectByType<ScreenRenderer>().ShowsTip);
+                // Time must not close the note while the layouts are set up.
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var screen = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+                screen.Tips = new TipBook();
+                // The note is drawn again for each layout, as the game screen does when the window changes.
+                void Redraw() => renderer.Render(screen.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tip-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tip-portrait.png", Redraw);
+            }
+            finally
+            {
+                var tips = GameLaunch.Settings.Tips;
+                tips.On = tipsOn;
+                tips.Reset();
+                foreach (var tip in seen) tips.MarkSeen(tip);
+            }
+        }
+
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()

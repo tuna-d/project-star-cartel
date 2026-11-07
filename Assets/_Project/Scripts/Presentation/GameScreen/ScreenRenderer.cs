@@ -443,6 +443,7 @@ namespace StarCartel.Presentation
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
+            ShowTip(screen);
             ShowLedger(screen);
         }
 
