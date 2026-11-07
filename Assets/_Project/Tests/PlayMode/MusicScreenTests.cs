@@ -51,7 +51,7 @@ namespace StarCartel.Tests
             finally
             {
                 GameLaunch.Setup = previousSetup;
-                Object.Destroy(service.gameObject);
+                RestoreGameAudioService();
                 var fade = Object.FindFirstObjectByType<ScreenFade>();
                 if (fade != null && fade != previousFade) Object.Destroy(fade.gameObject);
             }
