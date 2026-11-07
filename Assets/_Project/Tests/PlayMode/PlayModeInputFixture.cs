@@ -35,7 +35,7 @@ namespace StarCartel.Tests
         public static void RestoreGameAudioService()
         {
             var service = AudioService.Create(Resources.Load<AudioCueTable>("AudioCueTable"), GameLaunch.Settings, unlocked: true);
-            Object.DontDestroyOnLoad(service.gameObject);
+            UnityEngine.Object.DontDestroyOnLoad(service.gameObject);
         }
 
         /// <summary>The real input clock, which Unity keeps internal: <c>UnityEngineInternal.Input.NativeInputSystem.currentTime</c>.</summary>
