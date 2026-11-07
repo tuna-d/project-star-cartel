@@ -56,6 +56,43 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-window-portrait.png", OpenLog);
         }
 
+        /// <summary>
+        /// Saves the What just happened side card under the LOG pill as <c>Logs/screenshot-summary-card-landscape.png</c> and
+        /// <c>Logs/screenshot-summary-card-portrait.png</c>: Vex charged Player 1 with a Bounty and took two Planets.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheSummaryCard_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var deck = GameCore.DeckFactory.CreateDeck();
+            var planets = new[] { "planet.cygnus", "planet.lyra" }
+                .Select((id, i) => new GameCore.Card(900 + i, deck.First(d => d.Id == id))).ToArray();
+            var summary = new ActionSummary(new GameCore.TurnStarted(new GameCore.PlayerId(1)), new GameCore.PlayerId(1),
+                $"Vex charged you {Crystals.Format(5)} (Bounty) · Vault empty, you gave Cygnus and Lyra.", planets, 0);
+
+            foreach (var (platform, dp, width, height, file) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-summary-card-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-summary-card-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.SummaryCard.SetNames(new[] { "Player 1", "Vex", "Nyra", "Korr" });
+                renderer.SummaryCard.Clear();
+                renderer.SummaryCard.Offer(new[] { summary });
+                yield return new WaitForSecondsRealtime(0.6f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, file);
+            }
+        }
+
         /// <summary>Seven miniature groups at the minimum scale, including a Complete System colour pill.</summary>
         [UnityTest]
         public IEnumerator SavesCrowdedCommPods_InLandscapeAndPortrait()
@@ -120,6 +157,47 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves "Why can't I" (spec #451, ticket #463): the card detail of an Orbital Colony with no Space Station to go on,
+        /// its locked entry hovered, as <c>Logs/screenshot-locked-option-landscape.png</c> and <c>-portrait.png</c>; and END
+        /// TURN over the Hand limit, hovered, as <c>Logs/screenshot-locked-endturn-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLockedOptions_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var toTake = Scenarios.Find(Scenarios.PlanetsToTake);
+            GameLaunch.Setup = new GameSetup(toTake);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var menu = HotSeatSession.Start(toTake.CreateGame(), openHands: true);
+            menu.SelectCard(menu.Screen.Hand.First(c => c.Definition.Id == "action.orbital-colony").InstanceId);
+            void RedrawMenu()
+            {
+                renderer.Render(menu.Screen, false);
+                foreach (var tip in Object.FindObjectsByType<LockTip>(FindObjectsSortMode.None)) tip.OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-option-landscape.png", RedrawMenu);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-option-portrait.png", RedrawMenu);
+
+            var over = Scenarios.Find(Scenarios.OverTheHandLimit);
+            var blocked = HotSeatSession.Start(new Scenario("Blocked", "Over the Hand limit with plays left.", over.PlayerCount, over.Deck,
+                over.Script.Take(2).ToArray()).CreateGame(), openHands: true);
+            void RedrawEndTurn()
+            {
+                renderer.Render(blocked.Screen, false);
+                renderer.GetComponentInChildren<ThrusterKey>(true).OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-endturn-landscape.png", RedrawEndTurn);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-endturn-portrait.png", RedrawEndTurn);
         }
 
         /// <summary>

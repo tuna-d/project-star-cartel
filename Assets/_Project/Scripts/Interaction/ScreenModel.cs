@@ -147,6 +147,13 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PaymentLedger> LedgersToPlay { get; }
 
         /// <summary>
+        /// The summaries of the actions against the viewer among <see cref="EventsToPlay"/>, in order: the screen offers each
+        /// on the side card once its event has played. Empty when none is, while the Handoff Screen hides the game, and in
+        /// the Spectator View.
+        /// </summary>
+        public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -168,7 +175,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The play menu of <see cref="SelectedCard"/>, one entry per way to play it: the plays that use the card for what
-        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open.
+        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open. A way to play it
+        /// that is not legal now stays listed, locked, with its <see cref="PlayOption.LockReason"/>, after the plays.
         /// </summary>
         public IReadOnlyList<PlayOption> PlayOptions { get; }
 
@@ -244,6 +252,13 @@ namespace StarCartel.Interaction
         /// the cards over <see cref="HandLimit"/>, or the plays they have left when those are fewer; 0 otherwise.
         /// </summary>
         public int CardsToPlayFirst { get; }
+
+        /// <summary>
+        /// Why End Turn is locked, such as "Over the Hand limit: play 2 more cards", for the tooltip the key shows before
+        /// it is pressed; null while it is not <see cref="EndTurnBlocked"/>.
+        /// </summary>
+        public string EndTurnLockReason => EndTurnBlocked
+            ? $"Over the Hand limit: play {CardsToPlayFirst} more {(CardsToPlayFirst == 1 ? "card" : "cards")}" : null;
 
         /// <summary>
         /// A short hint for the turn status line, such as "Play 2 more cards first: 9 of 7 in hand", raised when the
@@ -448,8 +463,10 @@ namespace StarCartel.Interaction
             int endTurnRefusals = 0,
             IReadOnlyCollection<int> receivedCards = null,
             IReadOnlyList<FloorColumn> floorOnArrival = null,
-            IReadOnlyList<Card> vaultOnArrival = null)
+            IReadOnlyList<Card> vaultOnArrival = null,
+            IReadOnlyList<ActionSummary> summariesToPlay = null)
         {
+            SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
             CardsToPlayFirst = cardsToPlayFirst;
@@ -611,11 +628,21 @@ namespace StarCartel.Interaction
         /// <summary>Whether the entry plays the card for what it does or puts it in the Vault.</summary>
         public PlayKind Kind { get; }
 
-        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says.</summary>
-        public PlayOption(string label, PlayKind kind)
+        /// <summary>
+        /// Why the entry cannot be chosen now, in one plain sentence such as "No Cygnus or Lyra on your table yet."; null
+        /// when it can. The screen shows a locked entry dimmed with a lock, and the sentence in a tooltip.
+        /// </summary>
+        public string LockReason { get; }
+
+        /// <summary>Whether the entry is not a legal play now: choosing it does nothing, <see cref="LockReason"/> says why.</summary>
+        public bool IsLocked => LockReason != null;
+
+        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says, locked for <paramref name="lockReason"/> if given.</summary>
+        public PlayOption(string label, PlayKind kind, string lockReason = null)
         {
             Label = label;
             Kind = kind;
+            LockReason = lockReason;
         }
 
         public override string ToString() => Label;

@@ -215,7 +215,7 @@ namespace StarCartel.Tests
             }
 
             session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.OrbitalColony).InstanceId);
-            Assert.AreEqual(1, session.Screen.PlayOptions.Count, "An Orbital Colony needs a Space Station first.");
+            Assert.AreEqual(1, session.Screen.PlayOptions.Count(o => !o.IsLocked), "An Orbital Colony needs a Space Station first.");
 
             Assert.IsTrue(screen.View.Tables[P0].Single(g => g.System == StarSystemId.Lyra).IsComplete);
             CollectionAssert.Contains(screen.View.Tables[P1].SelectMany(g => g.Cards).Select(c => c.Definition.Kind), CardKind.DualPlanet);
