@@ -209,14 +209,24 @@ namespace StarCartel.Tests
             var deck = DeckFactory.CreateDeck().ToList();
             var bounty = deck.First(c => c.ActionType == ActionType.Bounty);
             var shields = deck.Where(c => c.ActionType == ActionType.RaiseShields).Take(2).ToList();
+            var orion = deck.First(c => c.Id == "planet.orion");
             deck.Remove(bounty);
             foreach (var shield in shields) deck.Remove(shield);
+            deck.Remove(orion);
             deck.Insert(0, bounty);
             deck.Insert(1, shields[0]);
             deck.Insert(3, shields[1]);
+            deck.Insert(5, orion);
+            // Player 2 needs something payable on the table, or Bounty asks them nothing (Nothing to Pay).
             var scenario = new Scenario("Two shields", "Player 2 answers Bounty with one of two Raise Shields.", 2, deck,
-                new Func<Game, Command>[] { game => new PlayAction(P0,
-                    game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId, P1) });
+                new Func<Game, Command>[]
+                {
+                    game => new EndTurn(P0),
+                    game => new PlacePlanet(P1, game.ViewFor(P1).Hand.First(c => c.Definition == orion).InstanceId, StarSystemId.Orion),
+                    game => new EndTurn(P1),
+                    game => new PlayAction(P0,
+                        game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId, P1),
+                });
             GameLaunch.Setup = new GameSetup(scenario, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
