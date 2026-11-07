@@ -161,6 +161,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PlayerId> MatchPointAlerts { get; }
 
         /// <summary>
+        /// The Tip the screen shows now, as a small note that closes on a click or after <see cref="HotSeatSession.TipSeconds"/>;
+        /// null when none shows, while the Handoff Screen hides the game, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        public Tip? Tip { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -403,6 +409,18 @@ namespace StarCartel.Interaction
         public bool AIThinking { get; }
 
         /// <summary>
+        /// Whether the AI Player a step is due for has a single sensible option (see <see cref="LegalMoves.HasSingleOption"/>):
+        /// the Unity layer then sends the step at once, without the AI Speed delay. Implies <see cref="AIStepDue"/>.
+        /// </summary>
+        public bool AIStepInstant { get; }
+
+        /// <summary>
+        /// Whether the "hold to speed up" hint shows: an AI Player is on the move (a decision waits on them, or the events
+        /// before it still play) and the game is neither hidden by the Handoff Screen nor over.
+        /// </summary>
+        public bool ShowsSpeedUpHint => WaitingOnAI != null && !ShowsHandoffScreen && WinnerScreen == null;
+
+        /// <summary>
         /// Every player's hand, by player, in the Spectator View of a game with no Human Player; null otherwise, when only
         /// the <see cref="Viewer"/>'s hand is open.
         /// </summary>
@@ -476,8 +494,12 @@ namespace StarCartel.Interaction
             IReadOnlyList<Card> vaultOnArrival = null,
             int turnTimerExpirations = 0,
             IReadOnlyList<ActionSummary> summariesToPlay = null,
-            IReadOnlyList<PlayerId> matchPointAlerts = null)
+            IReadOnlyList<PlayerId> matchPointAlerts = null,
+            bool aiStepInstant = false,
+            Tip? tip = null)
         {
+            Tip = tip;
+            AIStepInstant = aiStepInstant && aiStepDue;
             MatchPointAlerts = matchPointAlerts ?? new PlayerId[0];
             SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
             PlaysLeft = playsLeft;
