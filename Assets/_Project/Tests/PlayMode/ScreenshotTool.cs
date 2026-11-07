@@ -814,6 +814,45 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-card-layout-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-card-layout-portrait.png", Redraw);
         }
+
+        /// <summary>
+        /// Saves the hand hover enlarge (spec #451, ticket #457), the middle card of the hand under a resting mouse at 1.7×, as
+        /// <c>Logs/screenshot-hand-hover-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHandHoverEnlarge_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.HandSways = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+
+            foreach (var (platform, dp, width, height, name) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-hand-hover-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-hand-hover-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                for (var i = 0; i < 10; i++) yield return null;
+                var cards = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>();
+                var card = cards[cards.Length / 2];
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                card.OnPointerEnter(pointer);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Snap(layout, width, height, name);
+                card.OnPointerExit(pointer);
+            }
+        }
 #endif
 
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
