@@ -329,7 +329,7 @@ namespace StarCartel.Presentation
             var detailWidth = Mathf.Max(60f, totalLeft - detailLeft - 4f);
             var state = _style.Body("State", body.transform, "", Tokens.Type.Interface(16f), TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
             Ui.Place(state.rectTransform, detailLeft, 8f, detailWidth, 26f);
-            var stamp = ShowStamp(body.transform, detailLeft + detailWidth / 2f, 32f);
+            var stamp = ShowStamp(body.transform, detailLeft + detailWidth / 2f, 32f, row.State == PayerState.Shielded);
             stamp.enableAutoSizing = true;
             stamp.fontSizeMin = Tokens.Type.Interface(12f);
             stamp.fontSizeMax = Tokens.Type.Interface(16f);
@@ -348,6 +348,7 @@ namespace StarCartel.Presentation
             if (row.Owed != null) total.text = Crystals.Format(row.Owed.Value);
             if (paidNow) state.text = Notifications.LedgerState(PayerState.Paying);
             else if (row.State == PayerState.Paid) view.Fill(index);
+            else if (row.State == PayerState.Shielded) view.ShowNotes(index);
             else if (row.State == PayerState.Paying)
             {
                 // A payer still choosing what to pay with.
@@ -357,21 +358,35 @@ namespace StarCartel.Presentation
             else
             {
                 state.text = Notifications.LedgerState(row.State);
-                if (row.State == PayerState.Shielded) total.text = Crystals.Format(0);
             }
         }
 
-        /// <summary>A rotated "NOTHING TO PAY" stamp, hidden until a payer's row shows they had nothing to pay with.</summary>
-        private TMP_Text ShowStamp(Transform body, float centreX, float centreY)
+        /// <summary>A rotated, framed stamp for a payer who gave nothing or whose shields cancelled the demand.</summary>
+        private TMP_Text ShowStamp(Transform body, float centreX, float centreY, bool shielded)
         {
             const float stampWidth = 190f, stampHeight = 38f;
-            var stamp = Ui.Text("Stamp", body, boldFont, Tokens.Type.Caption, LedgerStampColour, TextAlignmentOptions.Center, "NOTHING TO PAY");
+            var colour = shielded ? CardPalette.Shield : LedgerStampColour;
+            var stamp = Ui.Text("Stamp", body, boldFont, Tokens.Type.Caption, colour, TextAlignmentOptions.Center,
+                shielded ? "SHIELDED" : "NOTHING TO PAY");
             stamp.characterSpacing = 4f;
             stamp.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Place(stamp.rectTransform, centreX - stampWidth / 2f, centreY - stampHeight / 2f, stampWidth, stampHeight);
             stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 8f);
-            var frame = Ui.Panel("Stamp frame", stamp.transform, LedgerStampColour, Surfaces.StampFrame);
+            var frame = Ui.Panel("Stamp frame", stamp.transform, colour, Surfaces.StampFrame);
             Ui.Stretch(frame.rectTransform, -4f, -2f, -4f, -2f);
+            if (shielded)
+            {
+                const float iconSize = 16f;
+                stamp.margin = new Vector4(iconSize + 12f, 0f, 0f, 0f);
+                var visual = library != null ? library.Find("action.raise-shields") : null;
+                var icon = Ui.Panel("Shield icon", stamp.transform, colour, visual != null ? visual.IconForSize(iconSize) : null);
+                icon.type = Image.Type.Simple;
+                icon.preserveAspect = true;
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                icon.rectTransform.anchoredPosition = new Vector2(6f, 0f);
+                icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
+            }
             stamp.gameObject.SetActive(false);
             return stamp;
         }
@@ -688,8 +703,8 @@ namespace StarCartel.Presentation
             var paid = Ledger.Rows[row];
             if (_totals[row] != null) _totals[row].text = Crystals.Format(paid.Total);
             if (_notes[row] != null) _notes[row].text = Notifications.PaymentNotes(paid);
-            // A payer with nothing to pay with gets the stamp instead of the note (the Rogue Planet note still explains why).
-            var stamped = paid.GaveNothing && _stamps[row] != null;
+            // Shields and nothing to pay use stamps instead of state text; the Rogue Planet note still explains why.
+            var stamped = (paid.GaveNothing || paid.State == PayerState.Shielded) && _stamps[row] != null;
             if (_stamps[row] != null) _stamps[row].gameObject.SetActive(stamped);
             if (stamped && _notes[row] != null) _notes[row].gameObject.SetActive(paid.HeldOnlyRoguePlanets);
             if (_states[row] != null)

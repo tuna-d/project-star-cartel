@@ -346,7 +346,7 @@ namespace StarCartel.Tests
             var pod = _renderer.CommPodOf(P1);
             Assert.IsFalse(pod.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "No systems"));
             var rogues = pod.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Unassigned");
-            CollectionAssert.Contains(Texts(rogues), $"{rogueCount} Rogue");
+            CollectionAssert.Contains(Texts(rogues), $"{rogueCount}");
             Assert.AreEqual(rogueCount, rogues.GetComponentsInChildren<CardView>().Length);
             Assert.AreEqual(normalHeight, Bounds(pod).height, 0.1f, "A Rogue-only pod keeps the normal row height.");
             var within = Bounds(pod);
@@ -410,6 +410,57 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CrowdedMiniatures_ShrinkBeforeOverlapping([Values(7, 8)] int count, [Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var game = CrowdedMiniaturesGame(count);
+            yield return Show(game);
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var cards = floor.Cast<Transform>().Select(c => c.GetComponentInChildren<CardView>()).ToArray();
+            Assert.AreEqual(count, cards.Length);
+            foreach (var card in cards)
+            {
+                Assert.That(card.transform.localScale.x, Is.InRange(0.22f - 0.0001f, 0.28f));
+                AssertWithin(Bounds((RectTransform)card.transform), Bounds(pod), "Every miniature fits its pod.");
+            }
+            for (var i = 1; i < count; i++)
+            {
+                var previous = Bounds((RectTransform)cards[i - 1].transform);
+                var current = Bounds((RectTransform)cards[i].transform);
+                if (count == 7) Assert.GreaterOrEqual(current.xMin, previous.xMax - 0.1f, "Seven groups fit without overlap.");
+                else
+                {
+                    Assert.AreEqual(0.22f, cards[i].transform.localScale.x, 0.0001f);
+                    Assert.Less(current.xMin, previous.xMax, "Eight groups overlap only at the minimum scale.");
+                }
+            }
+        }
+
+        /// <summary>A crowded opponent Table, also used for the ScreenshotTool comparison.</summary>
+        internal static Game CrowdedMiniaturesGame(int count)
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var systems = new[] { "aquila", "andromeda", "cygnus", "draco", "phoenix", "pegasus", "orion", "cassiopeia" };
+            var positions = new[] { 1, 3, 5, 7, 9, 12, 13, 16 };
+            for (var i = 0; i < count; i++) deck[positions[i]] = definitions.First(d => d.Id == "planet." + systems[i]);
+            deck[17] = definitions.First(d => d.Id == "planet.draco");
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 3; turn++)
+            {
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        [UnityTest]
         public IEnumerator MiniatureLabels_ShowHeldAndSizeInSystemColour_AndKeepThemThroughTaxPlayback([Values(false, true)] bool portrait)
         {
             yield return Open(2);
@@ -426,13 +477,14 @@ namespace StarCartel.Tests
 
             var complete = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Amount").GetComponent<TMP_Text>();
             var incomplete = _renderer.GroupAreaOf(P1, StarSystemId.Draco).Find("Amount").GetComponent<TMP_Text>();
-            var accent = ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent);
-            var system = ColorUtility.ToHtmlStringRGB(CardPalette.SystemColour(StarSystemId.Draco));
-            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
-            Assert.AreEqual($"<color=#{system}>1/2</color> · {Crystals.Format(3)}", incomplete.text);
+            Assert.AreEqual("2/2", complete.text);
+            Assert.AreEqual("1/2", incomplete.text);
             complete.ForceMeshUpdate();
             incomplete.ForceMeshUpdate();
-            Assert.AreEqual((Color32)Tokens.Colors.Accent, complete.textInfo.characterInfo[0].color);
+            Assert.AreEqual((Color32)Tokens.Colors.Background, complete.textInfo.characterInfo[0].color);
+            var pill = complete.transform.parent.Find("Complete pill").GetComponent<Image>();
+            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Lyra), pill.color);
+            Assert.IsNull(complete.transform.parent.Find("Star"));
             Assert.AreEqual((Color32)CardPalette.SystemColour(StarSystemId.Draco), incomplete.textInfo.characterInfo[0].color);
             Assert.IsFalse(complete.isTextTruncated);
             Assert.IsFalse(incomplete.isTextTruncated);
@@ -441,15 +493,15 @@ namespace StarCartel.Tests
 
             var cue = FeedbackCue.PlayTaxUpdate(P1, StarSystemId.Lyra, 0, 1, 2);
             _renderer.HoldPlayback(new[] { cue });
-            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(1)}", complete.text);
+            Assert.AreEqual("2/2", complete.text);
             _renderer.ShowTaxNow(cue);
-            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            Assert.AreEqual("2/2", complete.text);
             _renderer.ReleasePlayback();
-            Assert.AreEqual($"<color=#{accent}>2/2</color> · {Crystals.Format(2)}", complete.text);
+            Assert.AreEqual("2/2", complete.text);
         }
 
         [UnityTest]
-        public IEnumerator ArenaPods_ShowAvatarArcs_AndMiniatureCardStacksWithTax([Values(false, true)] bool portrait)
+        public IEnumerator ArenaPods_ShowAvatarArcs_AndMiniatureCardStacksWithCounts([Values(false, true)] bool portrait)
         {
             yield return Open();
             yield return UseLayout(portrait);
@@ -468,9 +520,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, pod.GetComponentsInChildren<Image>().Count(i => i.name == "Card back"));
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNotNull(group);
-            Assert.AreEqual($"<color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>2/2</color> · {Crystals.Format(game.ViewFor(P0).Tax(P1, StarSystemId.Lyra))}",
-                group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
-            Assert.IsNotNull(group.Find("Star"), "A Complete System carries a star.");
+            Assert.AreEqual("2/2", group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
+            Assert.IsNotNull(group.Find("Complete pill"), "A Complete System carries a colour pill.");
             Assert.IsNull(group.Find("Complete glow"), "The old fill-and-outline glow is gone.");
             Assert.IsNotNull(group.Find("Complete frame"));
             CollectionAssert.AreEqual(game.ViewFor(P0).Tables[P1].Single().Cards.Concat(game.ViewFor(P0).Tables[P1].Single().AddOns).Select(c => c.ToString()),
@@ -516,9 +567,9 @@ namespace StarCartel.Tests
                 Assert.AreEqual(3, floor.GetComponentsInChildren<CardView>().Length);
                 Assert.IsFalse(floor.GetComponentsInChildren<Image>().Any(i => i.sprite == Surfaces.DashedCardOutline),
                     "Miniatures have no dashed frames or missing-Planet outlines.");
-                Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Star"));
+                Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Complete pill"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
-                // Every card, Tax, star and Complete frame stays inside its pod.
+                // Every card, count pill and Complete frame stays inside its pod.
                 foreach (var graphic in floor.GetComponentsInChildren<Graphic>())
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
                 foreach (Transform column in floor)
@@ -527,7 +578,7 @@ namespace StarCartel.Tests
                     var cards = column.GetComponentsInChildren<CardView>();
                     Assert.Less(Bounds(label.rectTransform).yMax,
                         cards.Min(card => Bounds((RectTransform)card.transform).yMin),
-                        "The held count and Tax stay below every miniature column.");
+                        "The held count stays below every miniature column.");
                 }
                 if (previous.HasValue)
                 {
@@ -564,7 +615,7 @@ namespace StarCartel.Tests
             }
             foreach (var card in group.GetComponentsInChildren<CardView>())
                 AssertWithin(Bounds((RectTransform)card.transform), Bounds(frame), "The frame surrounds the stack.");
-            Assert.IsNotNull(group.Find("Star"), "The star label stays.");
+            Assert.IsNotNull(group.Find("Complete pill"), "The Complete label is a colour pill.");
         }
 
         [UnityTest]
@@ -591,6 +642,26 @@ namespace StarCartel.Tests
             var after = Head();
             AssertOnRim(after);
             Assert.Greater(Vector2.Distance(before, after), 5f, "The arc has moved on.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteMiniatureFrame_KeepsItsPhaseAcrossPodRebuild([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            _renderer.ReduceMotion = false;
+            var game = TablesInPlay();
+            yield return Show(game);
+            var screen = HotSeatSession.Start(game, openHands: true).Screen;
+            var frame = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            var head = (RectTransform)frame.Find("Comet").GetChild(0);
+            yield return PlayModeWait.Until(() => head.anchoredPosition.y < -frame.rect.height / 2f,
+                "the Comet to reach the lower half of the rim");
+            var before = head.anchoredPosition;
+            _renderer.Render(screen, false);
+            var rebuilt = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame/Comet");
+            var after = ((RectTransform)rebuilt.GetChild(0)).anchoredPosition;
+            Assert.Less(Vector2.Distance(before, after), 8f, "Rebuilding the pod preserves the travelling arc's phase.");
         }
 
         [UnityTest]
@@ -656,7 +727,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SixGroups_OverlapSidewaysAtAnEvenStep_InsideThePod_AndAboveTheTurnBanner([Values(false, true)] bool portrait)
+        public IEnumerator SixGroups_ShrinkToFit_InsideThePod_AndAboveTheTurnBanner([Values(false, true)] bool portrait)
         {
             yield return Open(2);
             yield return UseLayout(portrait);
@@ -678,10 +749,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(6, columns.Length);
             var steps = Enumerable.Range(1, 5).Select(i => columns[i].anchoredPosition.x - columns[i - 1].anchoredPosition.x).ToArray();
             foreach (var step in steps) Assert.AreEqual(steps[0], step, 0.1f, "An even step.");
-            if (!portrait) Assert.Less(steps[0], columns[0].rect.width, "Six columns do not fit side by side, so they overlap instead of shrinking.");
+            Assert.GreaterOrEqual(steps[0], columns[0].rect.width, "Six columns fit side by side before reaching the minimum scale.");
             var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
-            if (!portrait) Assert.AreEqual(0.28f, scale, 0.005f, "Three-card stacks keep the full size.");
-            else Assert.GreaterOrEqual(scale, 0.22f, "Portrait three-card stacks still beat the old 0.16.");
+            Assert.That(scale, Is.InRange(0.22f, 0.28f), "Stacks shrink to fit within the allowed range.");
             Assert.AreEqual(2, columns.Count(c => c.Find("Complete frame") != null), "Only Complete Systems carry a frame.");
         }
 
