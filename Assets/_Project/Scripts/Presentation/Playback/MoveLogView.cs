@@ -27,6 +27,8 @@ namespace StarCartel.Presentation
         private Tween _fade;
         private Tween _opening;
         private bool _isOpen;
+        private TMP_Text _marked;
+        private Color _markedColour;
 
         public bool IsOpen => _isOpen;
 
@@ -47,6 +49,7 @@ namespace StarCartel.Presentation
             PositionWindow();
             if (!opening)
             {
+                UnmarkEntry();
                 if (GameLaunch.Settings.ReduceMotion) window.gameObject.SetActive(false);
                 else _opening = Tween.Scale(window, window.localScale, Vector3.one * 0.92f, FadeDuration)
                     .OnComplete(() => window.gameObject.SetActive(false));
@@ -57,6 +60,38 @@ namespace StarCartel.Presentation
             window.localScale = Vector3.one;
             if (!GameLaunch.Settings.ReduceMotion)
                 _opening = Tween.Scale(window, Vector3.one * 0.92f, Vector3.one, FadeDuration);
+        }
+
+        /// <summary>
+        /// Opens the window scrolled to the entry at <paramref name="index"/>, centred in the view, and marks it in the accent colour
+        /// until the window closes. An index past the last entry opens the log at the bottom.
+        /// </summary>
+        public void OpenAt(int index)
+        {
+            if (!IsOpen) Toggle();
+            UnmarkEntry();
+            Layout(false);
+            if (index < 0 || index >= _lines.Count)
+            {
+                Layout(true);
+                return;
+            }
+            var maxScroll = Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height);
+            var centred = index * LineHeight - (scroll.viewport.rect.height - LineHeight) / 2f;
+            scroll.StopMovement();
+            scroll.content.anchoredPosition = new Vector2(0f, Mathf.Clamp(centred, 0f, maxScroll));
+            _marked = _lines[index];
+            _markedColour = _marked.color;
+            _marked.color = Tokens.Colors.Accent;
+        }
+
+        /// <summary>The entry <see cref="OpenAt"/> marked, which is drawn in the accent colour; null when none is.</summary>
+        public string MarkedEntry => _marked != null ? _marked.text : null;
+
+        private void UnmarkEntry()
+        {
+            if (_marked != null) _marked.color = _markedColour;
+            _marked = null;
         }
 
         /// <summary>Dismisses the window when the player clicks or taps another part of the game screen (GameScreen leaves out drags).</summary>
@@ -101,6 +136,7 @@ namespace StarCartel.Presentation
             if (!prefix)
             {
                 Ui.Clear(scroll.content);
+                _marked = null;
                 _entries.Clear();
                 _lines.Clear();
                 scroll.StopMovement();

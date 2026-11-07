@@ -140,17 +140,18 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// An entry of the open play menu, each as likely, except that putting the card in the Vault is kept rare when it
+        /// An entry of the open play menu that is not locked, each as likely, except that putting the card in the Vault is kept rare when it
         /// can be played otherwise: Vaults never go back to the draw pile, so a game that puts too much in the Vaults ends
         /// by Deck Exhaustion before anyone completes three Star Systems.
         /// </summary>
         private int ChoosePlay(ScreenModel screen)
         {
-            var options = screen.PlayOptions;
-            var vault = options.ToList().FindIndex(o => o.Kind == PlayKind.Vault);
-            if (vault < 0 || options.Count == 1) return _random.NextInt(options.Count);
-            if (_random.NextInt(VaultOneIn) == 0) return vault;
-            var plays = Enumerable.Range(0, options.Count).Where(i => i != vault).ToList();
+            // Locked entries are not plays, so they are never chosen.
+            var open = Enumerable.Range(0, screen.PlayOptions.Count).Where(i => !screen.PlayOptions[i].IsLocked).ToList();
+            var vault = open.FindIndex(i => screen.PlayOptions[i].Kind == PlayKind.Vault);
+            if (vault < 0 || open.Count == 1) return open[_random.NextInt(open.Count)];
+            if (_random.NextInt(VaultOneIn) == 0) return open[vault];
+            var plays = open.Where((_, n) => n != vault).ToList();
             return plays[_random.NextInt(plays.Count)];
         }
 

@@ -230,18 +230,17 @@ namespace StarCartel.Tests
                 foreach (var definition in CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.Money))
                 {
                     card.Show(definition, null);
-                    var colour = CardPalette.ValueColour(definition.CashValue);
                     var texts = card.GetComponentsInChildren<TMP_Text>(false);
-                    Assert.GreaterOrEqual(texts.Length, 3, "a chip value and two corner values");
+                    Assert.AreEqual(2, texts.Length, "a chip value and the shared Cash Value pill");
                     foreach (var text in texts)
                     {
                         text.ForceMeshUpdate(true, true);
                         var characters = text.textInfo.characterInfo.Take(text.textInfo.characterCount).ToArray();
                         Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
-                        Assert.AreEqual(text.name == "Value" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
-                            "the corners carry the Cut Gem in their text; the chip shows it as its own emblem");
-                        Assert.AreEqual(text.name == "Value" ? Color.white : colour, text.color, definition.Id);
+                        Assert.AreEqual(text.transform.parent.name == "Chip" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
+                            "the pill carries the Cut Gem in its text; the chip has its own emblem");
+                        Assert.AreEqual(text.transform.parent.name == "Chip" ? Color.white : CardPalette.Text, text.color, definition.Id);
                     }
                     Assert.IsTrue(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
                     Assert.IsTrue(card.transform.Find("Face/Chip").gameObject.activeSelf);

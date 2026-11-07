@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
+using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEditor;
@@ -31,12 +32,40 @@ namespace StarCartel.Tests
                     var card = Object.Instantiate(prefab, canvas.transform);
                     var dualSizes = new HashSet<float>();
                     var tightestDualRow = float.PositiveInfinity;
-                    var tallestArt = 0f;
+                    var bodyOverflows = new List<string>();
+                    var leastBodyHeadroom = float.PositiveInfinity;
                     foreach (var definition in deck)
                     {
                         card.Show(definition, library.Find(definition.Id));
+                        Assert.IsFalse(card.GetComponentsInChildren<TMP_Text>().Any(t => t.name.StartsWith("Corner")),
+                            definition.Id + " has no corner value");
+                        var badge = card.transform.Find("CashBadge");
+                        Assert.AreEqual(definition.CashValue > 0, badge.gameObject.activeSelf, definition.Id + " pill visibility");
+                        if (definition.CashValue > 0)
+                            Assert.AreEqual(Crystals.FormatGemFirst(definition.CashValue,
+                                ColorUtility.ToHtmlStringRGB(CardPalette.ValueColour(definition.CashValue))),
+                                badge.Find("Value").GetComponent<TMP_Text>().text, definition.Id + " pill value");
                         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);
                         Canvas.ForceUpdateCanvases();
+                        var art = (RectTransform)card.transform.Find("Face/ArtFirst");
+                        var plate = (RectTransform)card.transform.Find("Face/NamePlate");
+                        var scale = zoomed ? 2f : 1f;
+                        Assert.AreEqual(95.68f, CardView.ArtHeight, 0.001f, "Largest art height that leaves Orion's four-row Tax table intact");
+                        Assert.AreEqual(CardView.ArtHeight * scale, art.rect.height, 0.01f, definition.Id + " fixed art height");
+                        Assert.AreEqual(-CardView.ArtHeight * scale, plate.offsetMax.y, 0.01f, definition.Id + " fixed plate position");
+                        Assert.AreEqual(30f * scale, plate.rect.height, 0.01f, definition.Id + " fixed plate height");
+                        var body = (RectTransform)card.transform.Find("Face/Body");
+                        if (!zoomed && body.gameObject.activeSelf)
+                            leastBodyHeadroom = Mathf.Min(leastBodyHeadroom, body.rect.height - LayoutUtility.GetPreferredHeight(body));
+                        if (body.gameObject.activeSelf && LayoutUtility.GetPreferredHeight(body) > body.rect.height + 0.1f)
+                        {
+                            var naturalTextHeight = body.GetComponentsInChildren<TMP_Text>()
+                                .GroupBy(t => t.transform.parent.name == "Row" ? t.transform.parent.parent : t.transform.parent)
+                                .Select(column => column.GroupBy(t => t.transform.parent)
+                                    .Sum(row => row.Max(t => t.GetPreferredValues().y))).DefaultIfEmpty(0f).Max();
+                            bodyOverflows.Add($"{definition.Id}: body needs {LayoutUtility.GetPreferredHeight(body):F2}px, " +
+                                $"has {body.rect.height:F2}px; text alone {naturalTextHeight:F2}px");
+                        }
                         foreach (var text in card.GetComponentsInChildren<TMP_Text>())
                         {
                             text.ForceMeshUpdate();
@@ -46,7 +75,17 @@ namespace StarCartel.Tests
                             Assert.LessOrEqual(preferred.y, text.rectTransform.rect.height + 0.1f, context + " height");
                             Assert.IsFalse(text.isTextOverflowing, context);
                             if (text.name == "Name" || text.name == "NameSecond")
-                                Assert.AreEqual(zoomed ? 27f : 13.5f, text.fontSize, 0.001f, context);
+                            {
+                                var dual = definition.Kind == CardKind.DualPlanet;
+                                Assert.AreEqual((dual ? 11f : 13.5f) * scale, text.fontSize, 0.001f, context);
+                                Assert.IsFalse(text.enableAutoSizing, context);
+                                if (dual)
+                                {
+                                    Assert.AreEqual(0.3f * scale, text.characterSpacing, 0.001f, context);
+                                    Assert.AreEqual(TextWrappingModes.NoWrap, text.textWrappingMode, context);
+                                    Assert.AreEqual(1, text.textInfo.lineCount, context);
+                                }
+                            }
                             if (definition.Kind == CardKind.DualPlanet && text.transform.parent.name == "Row")
                             {
                                 Assert.IsFalse(text.enableAutoSizing, context);
@@ -70,13 +109,12 @@ namespace StarCartel.Tests
                                 tightestDualRow = Mathf.Min(tightestDualRow, ((RectTransform)row.transform).rect.width
                                     - row.GetComponentsInChildren<TMP_Text>().Sum(t => t.GetPreferredValues().x));
                         }
-                        if (!zoomed && definition.Kind != CardKind.Money)
-                            tallestArt = Mathf.Max(tallestArt, ((RectTransform)card.transform.Find("Face/ArtFirst")).rect.height);
                     }
                     Assert.AreEqual(1, dualSizes.Count, "Every dual Planet uses one row size");
+                    Assert.IsEmpty(bodyOverflows, "Card body content must stay above the ribbon/category: " + string.Join("; ", bodyOverflows));
+                    if (!zoomed) Assert.LessOrEqual(leastBodyHeadroom, 0.01f, "Art uses all space left by the tallest body");
                     if (!zoomed)
                     {
-                        Assert.AreEqual(132f, tallestArt, 0.01f, "Art grows to 132 where text leaves room");
                         Assert.Less(dualSizes.Single(), 15.6f, "Dual rows use smaller text than single-system rows");
                         Assert.LessOrEqual(tightestDualRow, 0.6f, "Use the largest shared size that fits the widest row");
                     }

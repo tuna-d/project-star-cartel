@@ -321,7 +321,7 @@ namespace StarCartel.Tests
 
             var withoutPlanet = Ready(Nothing, new[] { Orion }, Nothing, PlanetSwap);
             withoutPlanet.SelectCard(IdOf(withoutPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
         }
 
         [Test]
@@ -565,7 +565,7 @@ namespace StarCartel.Tests
             // Lyra is complete but has no Space Station for an Orbital Colony; Phoenix takes no add-ons.
             var session = Ready(new[] { Lyra, Lyra, Phoenix }, Nothing, Nothing, OrbitalColony, Phoenix, SpaceStation);
             session.SelectCard(IdOf(session, OrbitalColony));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
 
             session.Cancel();
             Play(session, Phoenix, "Place in Phoenix");

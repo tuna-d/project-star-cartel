@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using UnityEngine;
@@ -55,6 +56,60 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-window-portrait.png", OpenLog);
         }
 
+        /// <summary>
+        /// Saves the What just happened side card under the LOG pill as <c>Logs/screenshot-summary-card-landscape.png</c> and
+        /// <c>Logs/screenshot-summary-card-portrait.png</c>: Vex charged Player 1 with a Bounty and took two Planets.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheSummaryCard_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var deck = GameCore.DeckFactory.CreateDeck();
+            var planets = new[] { "planet.cygnus", "planet.lyra" }
+                .Select((id, i) => new GameCore.Card(900 + i, deck.First(d => d.Id == id))).ToArray();
+            var summary = new ActionSummary(new GameCore.TurnStarted(new GameCore.PlayerId(1)), new GameCore.PlayerId(1),
+                $"Vex charged you {Crystals.Format(5)} (Bounty) · Vault empty, you gave Cygnus and Lyra.", planets, 0);
+
+            foreach (var (platform, dp, width, height, file) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-summary-card-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-summary-card-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.SummaryCard.SetNames(new[] { "Player 1", "Vex", "Nyra", "Korr" });
+                renderer.SummaryCard.Clear();
+                renderer.SummaryCard.Offer(new[] { summary });
+                yield return new WaitForSecondsRealtime(0.6f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, file);
+            }
+        }
+
+        /// <summary>Seven miniature groups at the minimum scale, including a Complete System colour pill.</summary>
+        [UnityTest]
+        public IEnumerator SavesCrowdedCommPods_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.CrowdedMiniaturesGame(7), openHands: true).Screen;
+            void Redraw() => renderer.Render(screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-commpods-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
+        }
+
         [UnityTest]
         public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
         {
@@ -102,6 +157,47 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves "Why can't I" (spec #451, ticket #463): the card detail of an Orbital Colony with no Space Station to go on,
+        /// its locked entry hovered, as <c>Logs/screenshot-locked-option-landscape.png</c> and <c>-portrait.png</c>; and END
+        /// TURN over the Hand limit, hovered, as <c>Logs/screenshot-locked-endturn-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLockedOptions_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var toTake = Scenarios.Find(Scenarios.PlanetsToTake);
+            GameLaunch.Setup = new GameSetup(toTake);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var menu = HotSeatSession.Start(toTake.CreateGame(), openHands: true);
+            menu.SelectCard(menu.Screen.Hand.First(c => c.Definition.Id == "action.orbital-colony").InstanceId);
+            void RedrawMenu()
+            {
+                renderer.Render(menu.Screen, false);
+                foreach (var tip in Object.FindObjectsByType<LockTip>(FindObjectsSortMode.None)) tip.OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-option-landscape.png", RedrawMenu);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-option-portrait.png", RedrawMenu);
+
+            var over = Scenarios.Find(Scenarios.OverTheHandLimit);
+            var blocked = HotSeatSession.Start(new Scenario("Blocked", "Over the Hand limit with plays left.", over.PlayerCount, over.Deck,
+                over.Script.Take(2).ToArray()).CreateGame(), openHands: true);
+            void RedrawEndTurn()
+            {
+                renderer.Render(blocked.Screen, false);
+                renderer.GetComponentInChildren<ThrusterKey>(true).OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-endturn-landscape.png", RedrawEndTurn);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-endturn-portrait.png", RedrawEndTurn);
         }
 
         /// <summary>
@@ -538,6 +634,84 @@ namespace StarCartel.Tests
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", Redraw);
             }
         }
+
+        /// <summary>Saves the SHIELDED Ledger stamp beside a payer still deciding, matching clarity mockup tab 6.</summary>
+        [UnityTest]
+        public IEnumerator SavesAShieldedPayer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var next = new PlayerId((viewer.Index + 2) % 3);
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9501, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var shield = new Card(9502, deck.First(d => d.ActionType == ActionType.RaiseShields));
+            var action = TargetedAction.Demand(viewer, payer, gala, 2);
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new ShieldsRaised(payer, shield, action),
+                new ActionCancelled(action, new[] { shield }),
+            }, new PaymentDecision(next, viewer, 2));
+            void Redraw()
+            {
+                renderer.CloseLedger();
+                renderer.LedgerFor(breakdown.Open(viewer, null));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shielded-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shielded-portrait.png", Redraw);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>The approved Dual Planet title examples, plus the tallest body and rewritten Tax Levies.</summary>
+        [UnityTest]
+        public IEnumerator SavesFixedCardLayout_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = (RectTransform)layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            var gallery = Ui.Stretch(Ui.Rect("Fixed card layout gallery", canvas));
+            var title = Ui.Text("Gallery title", gallery, font, 24f, Tokens.Colors.Text,
+                TMPro.TextAlignmentOptions.Center, "FIXED CARD LAYOUT · 95.68 PX ART");
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<CardView>("Assets/_Project/Prefabs/Cards/Card.prefab");
+            var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardVisualLibrary>("Assets/_Project/Data/CardVisuals/CardVisualLibrary.asset");
+            var ids = new[] { "dual.cassiopeia-centaurus", "dual.draco-andromeda", "planet.pegasus",
+                "planet.orion", "tax.regional.cassiopeia-centaurus", "tax.universal" };
+            var deck = GameCore.DeckFactory.CreateDeck();
+            var cards = ids.Select(id =>
+            {
+                var card = Object.Instantiate(prefab, gallery);
+                card.Show(deck.First(d => d.Id == id), library.Find(id));
+                return card;
+            }).ToArray();
+            void Redraw()
+            {
+                foreach (Transform child in canvas) child.gameObject.SetActive(child == gallery);
+                var left = (canvas.rect.width - 640f) / 2f;
+                Ui.Place(title.rectTransform, left, 40f, 640f, 72f);
+                for (var i = 0; i < cards.Length; i++)
+                    Ui.Place((RectTransform)cards[i].transform, left + i % 3 * 220f, 140f + i / 3 * 320f, 200f, 280f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-card-layout-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-card-layout-portrait.png", Redraw);
+        }
+#endif
 
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)

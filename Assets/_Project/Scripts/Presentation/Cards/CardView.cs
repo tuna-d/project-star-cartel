@@ -51,13 +51,12 @@ namespace StarCartel.Presentation
         [SerializeField] private Image chipNotches;
         [SerializeField] private Image chipDisc;
         [SerializeField] private Image chipRim;
-        [SerializeField] private TMP_Text[] cornerValues;
 
         /// <summary>
-        /// The card's layout from the top, at table size: the illustration (about 45% of the card) bleeding to the edges and fading
-        /// at its bottom, the name plate right under it, then the plain body.
+        /// The fixed layout at table size: the illustration, the name plate, then the plain body. Art uses the space left
+        /// by Orion's four-row Tax table at the shared text sizes; every card keeps this height, including the zoomed variant.
         /// </summary>
-        public const float ArtHeight = 132f;
+        public const float ArtHeight = 95.68f;
         public const float PlateHeight = 30f;
         public const float BodyGap = 6f;
 
@@ -144,7 +143,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0 && !isChip);
+            cashBadge.SetActive(definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -193,22 +192,12 @@ namespace StarCartel.Presentation
         /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
         private void StackArtAndPlate()
         {
-            // Reserve the text's full preferred height before assigning the remaining space to art.
-            // This keeps long rules and split names at the shared card type size.
-            var plateHeight = Mathf.Max(PlateHeight,
-                displayName.GetPreferredValues(displayName.text, displayName.rectTransform.rect.width, Mathf.Infinity).y / scale);
-            if (displayNameSecond.gameObject.activeSelf)
-                plateHeight = Mathf.Max(plateHeight, displayNameSecond.GetPreferredValues(displayNameSecond.text,
-                    displayNameSecond.rectTransform.rect.width, Mathf.Infinity).y / scale);
+            const float plateHeight = PlateHeight;
             var ruleHeight = ruleText.gameObject.activeSelf
                 ? ruleText.GetPreferredValues(ruleText.text, body.rect.width, Mathf.Infinity).y + 1f : 0f;
             var ruleLayout = ruleText.GetComponent<LayoutElement>();
             ruleLayout.minHeight = ruleLayout.preferredHeight = ruleHeight;
-            LayoutRebuilder.ForceRebuildLayoutImmediate(body);
-            var textHeight = LayoutUtility.GetPreferredHeight(body);
-            var faceHeight = ((RectTransform)face.transform).rect.height;
-            var availableArt = (faceHeight - body.offsetMin.y - textHeight) / scale - plateHeight - BodyGap;
-            var artHeight = Mathf.Max(0f, Mathf.Min(zoomed ? 96f : ArtHeight, availableArt));
+            const float artHeight = ArtHeight;
             var shift = _plateOnTop ? plateHeight : 0f;
             var plateTop = _plateOnTop ? 0f : artHeight;
             body.offsetMax = new Vector2(body.offsetMax.x, -(artHeight + plateHeight + BodyGap) * scale);
@@ -253,6 +242,16 @@ namespace StarCartel.Presentation
             var second = displayNameSecond.rectTransform;
             second.anchorMin = new Vector2(0.5f, second.anchorMin.y);
 
+            foreach (var name in new[] { displayName, displayNameSecond })
+            {
+                name.fontSize = (split ? 11f : 13.5f) * scale;
+                name.characterSpacing = split ? 0.3f * scale : 0f;
+                name.textWrappingMode = split ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+                var inset = (split ? 3f : 6f) * scale;
+                name.rectTransform.offsetMin = new Vector2(inset, name.rectTransform.offsetMin.y);
+                name.rectTransform.offsetMax = new Vector2(-inset, name.rectTransform.offsetMax.y);
+            }
+
             displayName.color = look.NameInk(0, onFace);
             displayNameSecond.color = look.NameInk(1, onFace);
         }
@@ -288,7 +287,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
         /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
-        /// above the Cut Gem) and the value with the gem small in two opposite corners. No words.
+        /// above the Cut Gem). Its Cash Value uses the shared top-left pill. No words.
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {
@@ -308,11 +307,6 @@ namespace StarCartel.Presentation
             crystalEmblem.color = look.ChipLight;
             crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = Color.white;
-            foreach (var corner in cornerValues)
-            {
-                corner.text = Crystals.Format(definition.CashValue);
-                corner.color = colour;
-            }
         }
 
         private void LateUpdate() => UpdateIconDetail();
