@@ -78,7 +78,7 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.35f);
             Assert.IsTrue(ShowsBountyPlay());
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
             Assert.IsFalse(ShowsBountyPlay() || Shows("HOW IT WORKS"));
@@ -117,7 +117,7 @@ namespace StarCartel.Tests
 
             var middle = HowItWorksButtons().Single(b => b.GetComponentsInParent<Transform>().Any(t => t.name == "Backdrop"));
             yield return Click((RectTransform)middle.transform);
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
             Assert.IsTrue(ShowsBountyPlay(), "Only the play menu's own HOW IT WORKS gives up the selection.");
@@ -169,7 +169,7 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)card.transform, _mouse.rightButton);
             Assert.IsTrue(Shows("HOW IT WORKS"));
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
         }
@@ -186,7 +186,7 @@ namespace StarCartel.Tests
             yield return null;
             Assert.IsTrue(Shows("HOW IT WORKS"), "for " + card.name + " in " + card.parent.name + " at " + _mouse.position.ReadValue());
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("6 / 22"));
+            Assert.IsTrue(Shows("3 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
             yield return Tap(_keyboard.escapeKey);
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
@@ -202,7 +202,7 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)sample.transform, _mouse.rightButton);
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
             Assert.IsFalse(Shows("HOW IT WORKS"));
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Click("X");
             AssertReturnedToGame();
         }
@@ -219,14 +219,14 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("HOW IT WORKS"));
             yield return Click("HOW IT WORKS");
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
-            Assert.IsTrue(Shows("14 / 22") && Shows("Bounty"));
+            Assert.IsTrue(Shows("9 / 14") && Shows("Bounty"));
             Assert.IsTrue(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
             Assert.AreEqual(0f, Time.timeScale);
         }
 
         private static void AssertReturnedToGame()
         {
-            Assert.IsFalse(Shows("14 / 22") || Shows("PAUSED"));
+            Assert.IsFalse(Shows("9 / 14") || Shows("PAUSED"));
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
             Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
             Assert.AreEqual(1f, Time.timeScale);
@@ -254,7 +254,7 @@ namespace StarCartel.Tests
             var pages = new[]
             {
                 (button: "SETTINGS", marker: "AI SPEED"),
-                (button: "HOW TO PLAY", marker: "1 / 22"),
+                (button: "HOW TO PLAY", marker: "1 / 6"),
                 (button: "MAIN MENU", marker: "MAIN MENU?"),
                 (button: "QUIT", marker: "QUIT?")
             };
@@ -455,27 +455,27 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
 
-            Assert.IsTrue(Shows("Goal") && Shows("1 / 22"));
+            Assert.IsTrue(Shows("Goal") && Shows("1 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.IsTrue(Shows("2 / 22"));
+            Assert.IsTrue(Shows("2 / 6"));
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("1 / 22"));
+            Assert.IsTrue(Shows("1 / 6"));
 
             yield return Tap(_keyboard.escapeKey);
             Assert.IsTrue(Shows("PAUSED"));
-            Assert.IsFalse(Shows("1 / 22"));
+            Assert.IsFalse(Shows("1 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
 
             yield return Click("HOW TO PLAY");
-            yield return Click("Actions");
-            Assert.IsTrue(Shows("11 / 22"));
+            yield return Click("Reference");
+            Assert.IsTrue(Shows("1 / 14"));
             yield return Click("X");
             Assert.IsTrue(Shows("PAUSED"));
             Assert.AreEqual(0f, Time.timeScale);
 
             yield return Click("HOW TO PLAY");
-            Assert.IsTrue(Shows("1 / 22"), "Every opening starts at page 1.");
+            Assert.IsTrue(Shows("1 / 6"), "Every opening starts at page 1.");
             yield return Click("X");
             yield return Tap(_keyboard.escapeKey);
             Assert.AreEqual(1f, Time.timeScale);

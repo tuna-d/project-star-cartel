@@ -36,32 +36,39 @@ namespace StarCartel.Tests
             yield return Click("HOW TO PLAY");
 
             Assert.IsTrue(Shows("Goal"), "How to Play opens at its first page.");
-            Assert.IsTrue(Shows("1 / 22"), "The counter reads page 1 of 22.");
-            foreach (var section in new[] { "Basics", "Paying", "Planets", "Actions", "Tax Levies", "Fine print" })
-                Assert.IsNotNull(ButtonLabelled(section), $"The section list shows {section}.");
+            Assert.IsTrue(Shows("1 / 6"), "The counter reads page 1 of the 6 Basics pages.");
+            foreach (var tab in new[] { "Basics", "Reference" })
+                Assert.IsNotNull(ButtonLabelled(tab), $"The tab list shows {tab}.");
         }
 
         [UnityTest]
-        public IEnumerator TheNextButton_TheArrowKeys_AndTheSections_TurnThePages()
+        public IEnumerator TheNextButton_TheArrowKeys_AndTheTabs_TurnThePages()
         {
             yield return OpenMainMenu();
             yield return Click("HOW TO PLAY");
 
             yield return Click((RectTransform)ButtonNamed("Next").transform);
-            Assert.IsTrue(Shows("2 / 22") && Shows("Your turn"), "Clicking > moves to page 2.");
+            Assert.IsTrue(Shows("2 / 6") && Shows("Your Turn"), "Clicking > moves to page 2.");
 
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.IsTrue(Shows("3 / 22") && Shows("Three ways to play a card"), "The right arrow key turns to the next page.");
+            Assert.IsTrue(Shows("3 / 6") && Shows("Planets & Star Systems"), "The right arrow key turns to the next page.");
 
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("2 / 22"), "The left arrow key turns to the previous page.");
+            Assert.IsTrue(Shows("2 / 6"), "The left arrow key turns to the previous page.");
 
-            yield return Click("Actions");
-            Assert.IsTrue(Shows("11 / 22") && Shows("System Invasion"), "Clicking a section opens its first page.");
+            yield return Click("Reference");
+            Assert.IsTrue(Shows("1 / 14") && Shows("Three ways to play a card"), "Clicking a tab opens its first page, counted within the tab.");
+
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("2 / 14") && Shows("Dual Planet"), "The arrow keys page within the Reference tab.");
 
             yield return Click("Basics");
+            Assert.IsTrue(Shows("1 / 6") && Shows("Goal"), "Going back to Basics opens its first page.");
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("1 / 22"), "The first page has no page before it.");
+            Assert.IsTrue(Shows("1 / 6"), "The first page has no page before it.");
+
+            for (var i = 0; i < 8; i++) yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("6 / 6") && Shows("Raise Shields"), "Paging stops at the last Basics page and does not run on into Reference.");
         }
 
         [UnityTest]
@@ -72,14 +79,14 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)ButtonNamed("Next").transform);
 
             yield return Tap(_keyboard.escapeKey);
-            Assert.IsFalse(Shows("2 / 22"), "Escape closes How to Play.");
+            Assert.IsFalse(Shows("2 / 6"), "Escape closes How to Play.");
             Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
 
             yield return Click("HOW TO PLAY");
-            Assert.IsTrue(Shows("1 / 22"), "How to Play opens at page 1 again.");
+            Assert.IsTrue(Shows("1 / 6"), "How to Play opens at page 1 again.");
 
             yield return Click((RectTransform)ButtonNamed("Close").transform);
-            Assert.IsFalse(Shows("1 / 22"), "The X closes How to Play.");
+            Assert.IsFalse(Shows("1 / 6"), "The X closes How to Play.");
             Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
         }
 
@@ -103,7 +110,7 @@ namespace StarCartel.Tests
 
                 yield return Click(rect);
                 yield return Click(rect, _mouse.rightButton);
-                Assert.IsTrue(Shows("1 / 22") && Shows("Goal"), $"Clicking {card.name} leaves How to Play as it is.");
+                Assert.IsTrue(Shows("1 / 6") && Shows("Goal"), $"Clicking {card.name} leaves How to Play as it is.");
             }
         }
 
