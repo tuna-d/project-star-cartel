@@ -359,6 +359,53 @@ namespace StarCartel.Tests
             Assert.IsFalse(Settings.Load(store).ReduceMotion);
         }
 
+        [Test]
+        public void ByDefault_TextSizeIs100Percent()
+        {
+            Assert.AreEqual(TextSize.Percent100, new Settings().TextSize);
+            Assert.AreEqual(TextSize.Percent100, Settings.Load(new InMemorySettingsStore()).TextSize);
+            Assert.AreEqual(1f, new Settings().TextScale);
+        }
+
+        [TestCase(TextSize.Percent100, 1f)]
+        [TestCase(TextSize.Percent115, 1.15f)]
+        [TestCase(TextSize.Percent130, 1.3f)]
+        public void TextSize_Chosen_LoadsBackAndScalesText(TextSize size, float scale)
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { TextSize = size }.Save(store);
+
+            var loaded = Settings.Load(store);
+            Assert.AreEqual(size, loaded.TextSize);
+            Assert.AreEqual(scale, loaded.TextScale, 0.0001f);
+        }
+
+        [TestCase("115", TextSize.Percent115)]
+        [TestCase("130", TextSize.Percent130)]
+        [TestCase("100", TextSize.Percent100)]
+        [TestCase("120", TextSize.Percent100)]
+        [TestCase("big", TextSize.Percent100)]
+        [TestCase("", TextSize.Percent100)]
+        public void TextSize_IsStoredAsAPercentage_AndAnUnknownOneLoadsAsTheDefault(string stored, TextSize expected)
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("TextSize", stored);
+
+            Assert.AreEqual(expected, Settings.Load(store).TextSize);
+        }
+
+        [Test]
+        public void TextSize_IsSavedAsAPercentage()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { TextSize = TextSize.Percent115 }.Save(store);
+
+            store.TryGet("TextSize", out var stored);
+            Assert.AreEqual("115", stored);
+        }
+
         /// <summary>A store kept in memory, counting how often it was written out.</summary>
         private sealed class InMemorySettingsStore : ISettingsStore
         {

@@ -42,7 +42,7 @@ namespace StarCartel.Presentation
             key.label = Ui.Text("Label", key.content, font, 18f, Tokens.Colors.Accent, TextAlignmentOptions.Center, "END TURN");
             key.label.enableAutoSizing = true;
             key.label.fontSizeMin = 12f;
-            key.label.fontSizeMax = 18f;
+            key.label.fontSizeMax = Tokens.Type.Scaled(18f);
             key.label.rectTransform.anchorMin = new Vector2(0.1f, 0.18f);
             key.label.rectTransform.anchorMax = new Vector2(0.78f, 0.58f);
             key.label.rectTransform.offsetMin = key.label.rectTransform.offsetMax = Vector2.zero;

@@ -285,7 +285,7 @@ namespace StarCartel.Presentation
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
             name.fontSizeMin = Tokens.Type.Interface(10f);
-            name.fontSizeMax = Tokens.Type.Interface(portrait ? 16f : 20f);
+            name.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(portrait ? 16f : 20f));
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
@@ -303,7 +303,7 @@ namespace StarCartel.Presentation
                 table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
             hand.enableAutoSizing = true;
             hand.fontSizeMin = Tokens.Type.Interface(10f);
-            hand.fontSizeMax = Tokens.Type.Interface(14f);
+            hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(14f));
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
             // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
@@ -379,7 +379,7 @@ namespace StarCartel.Presentation
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             text.enableAutoSizing = true;
             text.fontSizeMin = Tokens.Type.Interface(7f);
-            text.fontSizeMax = Tokens.Type.Interface(11f);
+            text.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(11f));
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
@@ -464,7 +464,7 @@ namespace StarCartel.Presentation
                 held.textWrappingMode = TextWrappingModes.NoWrap;
                 held.enableAutoSizing = true;
                 held.fontSizeMin = Tokens.Type.Interface(6f);
-                held.fontSizeMax = Tokens.Type.Interface(portrait ? 11f : 14f);
+                held.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(portrait ? 11f : 14f));
                 Ui.Place(held.rectTransform, labelLeft, stackHeight + labelGap, labelWidth, labelHeight);
                 if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);
                 else

@@ -23,13 +23,19 @@ namespace StarCartel.Presentation
         /// </summary>
         public static RectTransform Place(RectTransform rect, float x, float y, float width, float height)
         {
-            if (rect.TryGetComponent<TMP_Text>(out var text) && text.textWrappingMode == TextWrappingModes.NoWrap && !text.enableAutoSizing)
+            if (rect.TryGetComponent<TMP_Text>(out var text) && text.textWrappingMode == TextWrappingModes.NoWrap
+                && (!text.enableAutoSizing || rect.TryGetComponent<ScaledText>(out _)))
                 height = Mathf.Max(height, Mathf.Ceil(text.GetPreferredValues(text.text, width, 0f).y));
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = new Vector2(x, -y);
             rect.sizeDelta = new Vector2(width, height);
             return rect;
+        }
+
+        /// <summary>Marks a text <see cref="Text"/> sized between its normal and its scaled size to fit its rect (Text Size above 100 %).</summary>
+        private sealed class ScaledText : MonoBehaviour
+        {
         }
 
         /// <summary>Stretches <paramref name="rect"/> over its parent, inset by the given margins.</summary>
@@ -65,12 +71,25 @@ namespace StarCartel.Presentation
             return image;
         }
 
+        /// <summary>
+        /// A text of an interface element: <paramref name="size"/> is drawn at the player's Text Size (see
+        /// <see cref="Tokens.Type.Scaled"/>) unless <paramref name="scaled"/> is false, which is for text that belongs to a card face.
+        /// </summary>
         public static TextMeshProUGUI Text(string name, Transform parent, TMP_FontAsset font, float size, Color colour,
-            TextAlignmentOptions alignment, string text = "")
+            TextAlignmentOptions alignment, string text = "", bool scaled = true)
         {
             var tmp = Rect(name, parent, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             tmp.font = font;
-            tmp.fontSize = size;
+            tmp.fontSize = scaled ? Tokens.Type.Scaled(size) : size;
+            // At a larger Text Size the text takes the largest size up to its scaled one that its rect holds, and never less
+            // than its normal size: layouts made for 100 % keep their room.
+            if (scaled && Tokens.Type.UserScale > 1f)
+            {
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = size;
+                tmp.fontSizeMax = tmp.fontSize;
+                tmp.gameObject.AddComponent<ScaledText>();
+            }
             tmp.color = colour;
             tmp.alignment = alignment;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;

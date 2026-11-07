@@ -117,6 +117,7 @@ namespace StarCartel.Presentation
         private TMP_InputField _seedField;
         private TMP_Text _scenarioText;
         private Vector2Int _builtForScreenSize;
+        private int _builtForTextSize = -1;
         private PlatformCapabilities _platform;
         private UiStyle _style;
         private SettingsPanel _settings;
@@ -194,7 +195,7 @@ namespace StarCartel.Presentation
             }
             if (_creditsOpen && back.WasPressedThisFrame()) ShowCredits(false);
             else if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
-            else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize) Build();
+            else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize || Tokens.Type.ScaleVersion != _builtForTextSize) Build();
         }
 
         private void OnDestroy()
@@ -240,6 +241,7 @@ namespace StarCartel.Presentation
         private void Build(Transform keep = null)
         {
             _builtForScreenSize = new Vector2Int(Screen.width, Screen.height);
+            _builtForTextSize = Tokens.Type.ScaleVersion;
             Canvas.ForceUpdateCanvases();
             Ui.Clear(root, keep);
             StopCrewMotions();
@@ -344,7 +346,8 @@ namespace StarCartel.Presentation
             var markRect = PlaceCentred(mark.rectTransform, (width - EmblemSize) / 2f, EmblemTop, EmblemSize, EmblemSize);
             mark.enabled = emblem != null;
 
-            var title = Ui.Text("Title", root, headingFont, WordmarkFontSize, Color.white, TextAlignmentOptions.Center, BrandHandoff.WordmarkText);
+            var title = Ui.Text("Title", root, headingFont, WordmarkFontSize, Color.white, TextAlignmentOptions.Center, BrandHandoff.WordmarkText,
+                scaled: false);
             if (_wordmarkMaterial == null) _wordmarkMaterial = BrandHandoff.StyleWordmark(title, headingFont, wordmarkShader);
             else
             {
@@ -470,7 +473,7 @@ namespace StarCartel.Presentation
                 {
                     text.enableAutoSizing = true;
                     text.fontSizeMin = Tokens.Type.Interface(16f);
-                    text.fontSizeMax = Tokens.Type.Interface(24f);
+                    text.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(24f));
                 }
                 field.onValueChanged.AddListener(value =>
                 {
