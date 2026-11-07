@@ -99,8 +99,8 @@ namespace StarCartel.Presentation
         public const float LedgerGlassRadius = 16f;
 
         /// <summary>
-        /// The Payment Ledger's Medium glass (docs/art/v0774-polish, tab 4), drawn without blur: a sliced rounded panel, about
-        /// 55 to 78 % opaque, lit at the top (a vertical gradient from a pale blue to dark navy). Its colours are in the
+        /// The shared in-game modal glass (docs/art/v0775-clarity, tab 7), drawn without blur: a sliced rounded panel,
+        /// 81 to 87 % opaque, lit at the top (a vertical gradient from a pale blue to dark navy). Its colours are in the
         /// pixels, so it is used untinted.
         /// </summary>
         public static Sprite LedgerGlass => _ledgerGlass != null ? _ledgerGlass : _ledgerGlass = BuildLedgerGlass();
@@ -124,9 +124,9 @@ namespace StarCartel.Presentation
         {
             const int s = 64;
             const float r = LedgerGlassRadius;
-            var top = new Color(60f / 255f, 80f / 255f, 130f / 255f, 0.55f);
-            var middle = new Color(20f / 255f, 28f / 255f, 56f / 255f, 0.72f);
-            var bottom = new Color(14f / 255f, 20f / 255f, 40f / 255f, 0.78f);
+            var top = new Color(60f / 255f, 80f / 255f, 130f / 255f, 0.81f);
+            var middle = new Color(20f / 255f, 28f / 255f, 56f / 255f, 0.85f);
+            var bottom = new Color(14f / 255f, 20f / 255f, 40f / 255f, 0.87f);
             var pixels = new Color32[s * s];
             for (var y = 0; y < s; y++)
             for (var x = 0; x < s; x++)

@@ -105,7 +105,7 @@ namespace StarCartel.Tests
             playback.Play(screen, "Space", 0f, FeedbackContext.For(screen, false, AISpeed.Normal), () => done = true);
             var sawOrbit = false;
             var sawLargeAction = false;
-            var sawArrivalStar = false;
+            var sawCompletionTitle = false;
             for (var elapsed = 0f; playback.IsPlaying && elapsed < 10f; elapsed += Time.unscaledDeltaTime)
             {
                 var orbit = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
@@ -113,20 +113,20 @@ namespace StarCartel.Tests
                 sawOrbit |= orbit != null;
                 sawLargeAction |= Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                     .Any(c => c.name == "Played System Invasion" && c.transform.localScale.x > 1.4f);
-                var star = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
-                    .FirstOrDefault(r => r.name == "Star" && r.parent != null && r.parent.name == "Effects");
-                if (star != null)
+                var title = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                    .FirstOrDefault(r => r.name == "System Complete" && r.parent != null && r.parent.name == "Effects");
+                if (title != null)
                 {
                     Assert.IsTrue(sawLargeAction, "The public action card was readable before its effect.");
-                    Assert.IsTrue(orbit == null, "The orbit settles before the arrival star flies.");
-                    sawArrivalStar = true;
+                    Assert.IsTrue(orbit == null, "The orbit settles before the completion title appears.");
+                    sawCompletionTitle = true;
                 }
                 yield return null;
             }
             Assert.IsTrue(done);
             Assert.IsTrue(sawOrbit, "The taken Complete System travels as one visible orbit.");
             Assert.IsTrue(sawLargeAction);
-            Assert.IsTrue(sawArrivalStar);
+            Assert.IsTrue(sawCompletionTitle);
             Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"));
             Assert.IsFalse(renderer.CommPodOf(victim).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Draco"));
             Assert.AreEqual("SYSTEMS 2 / 3", renderer.SystemsCount.text);

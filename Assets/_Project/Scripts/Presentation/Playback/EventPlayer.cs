@@ -175,6 +175,7 @@ namespace StarCartel.Presentation
                 var release = _payment.TakeLedgerToRelease();
                 if (release != null) yield return ReleasePayment(release);
             }
+            while (_effects.CompletionPlaying) yield return null;
             _playing = null;
             Finish(false);
         }

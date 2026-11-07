@@ -26,6 +26,29 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        /// <summary>Saves the shared modal glass on Pause in both layouts for comparison with Clarity tab 7.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePauseGlass_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            bool PauseSettled()
+            {
+                var page = layout.GetComponentsInChildren<RectTransform>().SingleOrDefault(t => t.name == "Pause page");
+                return page != null && (!page.TryGetComponent<CanvasGroup>(out var group) || Mathf.Approximately(group.alpha, 1f))
+                    && page.Find("Pause").localScale == Vector3.one;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-pause-glass-landscape.png",
+                pause.Open, ready: PauseSettled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-pause-glass-portrait.png",
+                pause.Open, ready: PauseSettled);
+        }
+
         [TearDown]
         public void Cleanup()
         {
@@ -108,6 +131,86 @@ namespace StarCartel.Tests
             void Redraw() => renderer.Render(screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-commpods-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
+        }
+
+        /// <summary>The playing AI Player's lifted pod and step underline, for comparison with mockup tab 2 F.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlayingAIPod_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var screen = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }).Screen;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-ai-pod-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheSystemCompleteTitle_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            var effects = new GameEffects(renderer);
+            try
+            {
+                foreach (var (platform, dp, width, height, name) in new[]
+                    { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    foreach (var opponent in new[] { false, true })
+                    {
+                        renderer.Render(session.Screen, false);
+                        renderer.ReduceMotion = false;
+                        Canvas.ForceUpdateCanvases();
+                        var owner = opponent ? session.Screen.Opponents[0].Player : session.Screen.Viewer;
+                        var system = opponent ? GameCore.StarSystemId.Draco : GameCore.StarSystemId.Lyra;
+                        var cues = new[]
+                        {
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, owner, system, 0),
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, system, 0),
+                        };
+                        effects.Begin(cues);
+                        effects.Play(cues);
+                        var title = effects.Layer.Find("System Complete").GetComponent<CanvasGroup>();
+                        for (var waited = 0f; title != null && title.alpha < 0.99f && waited < 4f; waited += Time.unscaledDeltaTime)
+                            yield return null;
+                        Assert.IsNotNull(title);
+                        Assert.GreaterOrEqual(title.alpha, 0.99f);
+                        Canvas.ForceUpdateCanvases();
+                        foreach (var text in title.GetComponentsInChildren<TMPro.TMP_Text>())
+                            Assert.IsFalse(text.isTextTruncated, $"{name}: {text.text} must fit the title card.");
+                        var corners = new Vector3[4];
+                        ((RectTransform)title.transform).GetWorldCorners(corners);
+                        foreach (var corner in corners)
+                            Assert.IsTrue(effects.Layer.rect.Contains(effects.Layer.InverseTransformPoint(corner)), "The title stays inside the viewport.");
+                        Snap(layout, width, height, $"screenshot-system-complete-{(opponent ? "opponent-" : "")}{name}.png");
+                        effects.Stop();
+                        yield return null;
+                    }
+                }
+            }
+            finally { effects.Stop(); }
         }
 
         [UnityTest]
@@ -774,13 +877,14 @@ namespace StarCartel.Tests
 #endif
 
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
-            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
+            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null, System.Func<bool> ready = null)
         {
             yield return Prepare(layout, platform, shorterSideDp, width, height);
             if (redraw != null)
             {
                 redraw();
-                for (var i = 0; i < 10; i++) yield return null;
+                if (ready != null) yield return PlayModeWait.Until(ready, "the screenshot panel's animation to finish");
+                else for (var i = 0; i < 10; i++) yield return null;
             }
             Snap(layout, width, height, fileName, verify);
         }

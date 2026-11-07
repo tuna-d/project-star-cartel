@@ -16,13 +16,16 @@ namespace StarCartel.Presentation
         public TMP_FontAsset BodyFont { get; }
         public TMP_FontAsset BoldFont { get; }
         public Sprite RoundedSprite { get; }
+        private readonly bool _inGameModals;
 
-        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite)
+        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite,
+            bool inGameModals = false)
         {
             HeadingFont = headingFont;
             BodyFont = bodyFont;
             BoldFont = boldFont;
             RoundedSprite = roundedSprite;
+            _inGameModals = inGameModals;
         }
 
         /// <summary>A glass panel (see <see cref="Surfaces.Glass"/>) tinted <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
@@ -38,6 +41,12 @@ namespace StarCartel.Presentation
         /// <summary>A panel of the given size in the middle of <paramref name="parent"/>, catching clicks.</summary>
         public RectTransform CentredPanel(string name, RectTransform parent, float width, float height)
         {
+            if (_inGameModals)
+            {
+                var root = Ui.Place(Ui.Rect(name, parent), (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
+                ModalGlass.Add(root);
+                return root;
+            }
             var panel = Panel(name, parent, catchesClicks: true);
             return Ui.Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
         }

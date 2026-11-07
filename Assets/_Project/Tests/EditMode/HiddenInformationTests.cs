@@ -74,7 +74,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayerView_ShowsThePendingDecisionToEveryPlayer()
         {
-            var game = GameWhereP0Holds(Bounty);
+            var game = GameWhereOpponentsHaveBanked(new[] { Bounty }, new CardDefinition[0]);
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
 
             Assert.IsInstanceOf<ShieldDecision>(game.ViewFor(P0).PendingDecision);
@@ -84,7 +84,7 @@ namespace StarCartel.Tests
         [Test]
         public void PlayerView_ShowsTheActionsStillToPutToTheirTargets()
         {
-            var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
+            var game = GameWhereOpponentsHaveBanked(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
             var gala = InHand(game, P0, GalacticGala);
             GameAssert.Accepted(game, new PlayAction(P0, gala.InstanceId));
 

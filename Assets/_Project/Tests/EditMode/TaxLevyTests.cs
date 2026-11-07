@@ -260,7 +260,7 @@ namespace StarCartel.Tests
             // P1 has nothing payable and is skipped; P2 owns less than the Tax and hands over everything.
             var game = TaxReady(new[] { Draco, Draco }, new[] { Regional }, new CardDefinition[0], new[] { Money3 });
 
-            var events = GameAssert.AcceptedUnshielded(game, Levy(game, Regional, StarSystemId.Draco)).Events;
+            var events = GameAssert.Accepted(game, Levy(game, Regional, StarSystemId.Draco)).Events;
 
             var skipped = events.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, skipped.Payer);
