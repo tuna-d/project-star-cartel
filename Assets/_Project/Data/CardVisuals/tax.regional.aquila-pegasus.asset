@@ -20,7 +20,7 @@ MonoBehaviour:
   ribbon:
   - {r: 1, g: 0.49411765, b: 0.7137255, a: 1}
   - {r: 1, g: 0.54901963, b: 0.16862746, a: 1}
-  ruleText: Every opponent pays you the Tax of your Aquila or Pegasus.
+  ruleText: All opponents pay your Aquila or Pegasus Tax.
   fullRuleText: Choose Aquila or Pegasus. Every opponent pays you that system's current
     Tax. Play a Double Tax with it to double the amount. Or play into your Vault
     as cash.
