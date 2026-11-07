@@ -108,7 +108,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
             var excess = session.Screen.View.Hand.Count - CoreInfo.MaxHandSizeAtTurnEnd;
             Assert.Greater(excess, 0);
-            Assert.AreEqual($"Choose {excess} cards to discard (0 of {excess})", session.Screen.PanelText);
+            Assert.AreEqual($"Choose {excess} {(excess == 1 ? "card" : "cards")} to discard (0 of {excess})", session.Screen.PanelText);
             foreach (var card in session.Screen.View.Hand.Take(excess).ToArray()) session.ToggleCard(card.InstanceId);
             session.Confirm();
             Assert.AreEqual(P1, game.ActivePlayer);

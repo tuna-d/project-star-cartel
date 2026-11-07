@@ -24,6 +24,24 @@ namespace StarCartel.Presentation
             /// <summary>The amber of a counter running low, such as the draw pile's below twelve cards.</summary>
             public static readonly Color Warning = CardPalette.TaxLevy;
 
+            /// <summary>The deep navy under an art field, such as a Regional Tax Levy's, and the dark of a mockup's well.</summary>
+            public static readonly Color Deep = CardPalette.Hex("#0A0F22");
+
+            /// <summary>The dark inside a disc or a well, a step above <see cref="Deep"/> (an avatar's inner disc).</summary>
+            public static readonly Color Well = CardPalette.Hex("#0D1428");
+
+            /// <summary>The slate of an empty seat, an unlit chip or a table that is not chosen.</summary>
+            public static readonly Color Slate = CardPalette.Hex("#3A4870");
+
+            /// <summary>The lit top of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassTop = CardPalette.Hex("#3C5082");
+
+            /// <summary>The middle of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassMiddle = CardPalette.Hex("#141C38");
+
+            /// <summary>The foot of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassBottom = CardPalette.Hex("#0E1428");
+
             /// <summary>The dimmed layer under a menu panel.</summary>
             public static readonly Color Overlay = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
 

@@ -106,7 +106,11 @@ namespace StarCartel.Tests
             Assert.IsNotNull(bubble);
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
             Assert.That(label.text, Does.Not.Contain("VAULT"), "Only the value sits inside the Vault door.");
-            Assert.IsNotNull(vault.Find("Vault crystal/Dial/Door"), "The painted door sits inside the turning dial.");
+            var dial = vault.Find("Vault crystal/Dial");
+            Assert.IsNotNull(dial, "The tick ring turns as the dial.");
+            Assert.IsNotEmpty(dial.GetComponentsInChildren<Image>().Where(i => i.name == "Tick"), "The dial carries the tick ring.");
+            Assert.IsNotNull(vault.Find("Vault crystal/Door"), "The painted door sits still inside the tick ring.");
+            Assert.IsNull(dial.Find("Door"), "The door does not turn with the dial.");
             label.ForceMeshUpdate();
             Assert.IsFalse(label.isTextTruncated, "The crystal keeps its full total readable.");
             Assert.AreEqual(session.Screen.View.VaultValue(session.Screen.Viewer).ToString(), label.text);

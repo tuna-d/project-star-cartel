@@ -42,16 +42,19 @@ namespace StarCartel.Presentation
         /// </summary>
         public static RectTransform Create(Transform parent, TMP_FontAsset font, string reason, float width)
         {
-            var panel = Ui.Panel("LockTip", parent, new Color(0.04f, 0.055f, 0.1f, 0.97f));
-            var outline = panel.gameObject.AddComponent<Outline>();
-            outline.effectColor = CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.6f);
-            outline.effectDistance = new Vector2(1f, -1f);
-            var label = Ui.Text("Reason", panel.transform, font, FontSize, Tokens.Colors.Text, TextAlignmentOptions.Left, reason);
+            // The shared modal glass behind the words; a CanvasGroup keeps the whole tip off the pointer, glass included.
+            var rect = Ui.Rect("LockTip", parent, typeof(CanvasGroup));
+            rect.GetComponent<CanvasGroup>().blocksRaycasts = false;
+            var label = Ui.Text("Reason", rect, font, FontSize, Tokens.Colors.Text, TextAlignmentOptions.Left, reason);
             label.textWrappingMode = TextWrappingModes.Normal;
+            label.raycastTarget = false;
             Ui.Stretch(label.rectTransform, PaddingX, PaddingY, PaddingX, PaddingY);
             var height = Mathf.Ceil(label.GetPreferredValues(reason, width - 2f * PaddingX, float.PositiveInfinity).y) + 2f * PaddingY;
-            var rect = panel.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(width, height);
+            // Sized before the glass goes in, so its rim is cut to the tip; the glass goes behind the words.
+            ModalGlass.Add(rect, Tokens.Colors.Accent);
+            for (var i = 0; i < rect.childCount - 1; i++) rect.GetChild(1 + i).SetSiblingIndex(i);
             rect.SetAsLastSibling();
             return rect;
         }

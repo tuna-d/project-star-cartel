@@ -127,11 +127,13 @@ namespace StarCartel.Tests
             }
         }
 
-        [Test]
-        public void Normal_PlacesAPlanetBeforeWarpJump_InTheSameTurn()
+        [TestCase(Difficulty.Normal)]
+        [TestCase(Difficulty.Hard)]
+        public void APlayer_PlacesAPlanetBeforeWarpJump_InTheSameTurn(Difficulty difficulty)
         {
-            var game = GameWhereP0Holds(WarpJump, Lyra, Money5, Money5, Money3, Money3, Money2);
-            var policy = new NormalPolicy();
+            var cards = new[] { WarpJump, Lyra, Money5, Money5, Money3, Money3, Money2 };
+            var game = difficulty == Difficulty.Hard ? FullDeckGameWhere(cards, new CardDefinition[0]) : GameWhereP0Holds(cards);
+            var policy = PolicyFor(difficulty);
             var played = new List<Command>();
             while (game.Outcome == null && (game.PendingDecision?.Player ?? game.ActivePlayer) == P0)
             {

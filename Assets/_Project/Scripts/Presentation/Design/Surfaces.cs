@@ -124,9 +124,9 @@ namespace StarCartel.Presentation
         {
             const int s = 64;
             const float r = LedgerGlassRadius;
-            var top = new Color(60f / 255f, 80f / 255f, 130f / 255f, 0.81f);
-            var middle = new Color(20f / 255f, 28f / 255f, 56f / 255f, 0.85f);
-            var bottom = new Color(14f / 255f, 20f / 255f, 40f / 255f, 0.87f);
+            var top = CardPalette.WithAlpha(Tokens.Colors.GlassTop, 0.81f);
+            var middle = CardPalette.WithAlpha(Tokens.Colors.GlassMiddle, 0.85f);
+            var bottom = CardPalette.WithAlpha(Tokens.Colors.GlassBottom, 0.87f);
             var pixels = new Color32[s * s];
             for (var y = 0; y < s; y++)
             for (var x = 0; x < s; x++)

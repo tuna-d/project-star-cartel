@@ -24,7 +24,7 @@ namespace StarCartel.Presentation
             const int rows = 16;
             var rect = rectTransform.rect;
             if (rect.width <= 0f || rect.height <= 0f) return;
-            var background = new Color(10f / 255f, 15f / 255f, 34f / 255f);
+            var background = Tokens.Colors.Deep;
             // Match the mockup's circular lights: radius 60% of the diagonal from the side midpoint to a corner.
             var radius = new Vector2(rect.width, rect.height / 2f).magnitude * 0.6f;
             for (var y = 0; y <= rows; y++)

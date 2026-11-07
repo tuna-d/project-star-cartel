@@ -56,7 +56,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DuringAnAITurn_ThePillNamesTheKey_AtTheFootOfTheScreen()
+        public IEnumerator DuringAnAITurn_ThePillNamesTheKey_AboveTheHand()
         {
             yield return Open();
             var session = HumanVersusAI();
@@ -74,7 +74,11 @@ namespace StarCartel.Tests
             ((RectTransform)hint).GetWorldCorners(corners);
             var bottom = canvas.InverseTransformPoint(corners[0]).y - canvas.rect.yMin;
             var centre = canvas.InverseTransformPoint((corners[0] + corners[2]) / 2f).x - canvas.rect.center.x;
-            Assert.Less(bottom, canvas.rect.height * 0.15f, "near the bottom of the screen");
+            var handCorners = new Vector3[4];
+            _renderer.HandOf(_renderer.Viewer).GetWorldCorners(handCorners);
+            var handTop = canvas.InverseTransformPoint(handCorners[1]).y - canvas.rect.yMin;
+            Assert.GreaterOrEqual(bottom, handTop, "clear of the hand cards, not over their lower edge");
+            Assert.Less(bottom, canvas.rect.height * 0.5f, "in the lower half of the screen");
             Assert.Less(Mathf.Abs(centre), 2f, "centred");
         }
 
