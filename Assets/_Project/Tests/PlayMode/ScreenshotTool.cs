@@ -672,6 +672,47 @@ namespace StarCartel.Tests
         }
 
 #if UNITY_EDITOR
+        /// <summary>All five Regional Tax Levies with the two-tone field from clarity mockup tab 4 A.</summary>
+        [UnityTest]
+        public IEnumerator SavesRegionalTaxLevies_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = (RectTransform)layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            var gallery = Ui.Stretch(Ui.Rect("Regional Tax Levy gallery", canvas));
+            var title = Ui.Text("Gallery title", gallery, font, 24f, Tokens.Colors.Text,
+                TMPro.TextAlignmentOptions.Center, "REGIONAL TAX LEVY · TWO-TONE FIELD");
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<CardView>("Assets/_Project/Prefabs/Cards/Card.prefab");
+            var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardVisualLibrary>("Assets/_Project/Data/CardVisuals/CardVisualLibrary.asset");
+            var definitions = CardVisualDefaults.DistinctDefinitions()
+                .Where(d => d.Kind == CardKind.RegionalTaxLevy || d.Id == "planet.lyra").ToArray();
+            var cards = definitions.Select(definition =>
+            {
+                var card = Object.Instantiate(prefab, gallery);
+                card.Show(definition, library.Find(definition.Id));
+                return card;
+            }).ToArray();
+            void Redraw()
+            {
+                foreach (Transform child in canvas) child.gameObject.SetActive(child == gallery);
+                var columns = canvas.rect.width < canvas.rect.height ? 2 : 3;
+                var width = columns * 220f - 20f;
+                var left = (canvas.rect.width - width) / 2f;
+                Ui.Place(title.rectTransform, left, 40f, width, 72f);
+                for (var i = 0; i < cards.Length; i++)
+                    Ui.Place((RectTransform)cards[i].transform, left + i % columns * 220f, 140f + i / columns * 300f, 200f, 280f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-regional-tax-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-regional-tax-portrait.png", Redraw);
+        }
+
         /// <summary>The approved Dual Planet title examples, plus the tallest body and rewritten Tax Levies.</summary>
         [UnityTest]
         public IEnumerator SavesFixedCardLayout_InLandscapeAndPortrait()

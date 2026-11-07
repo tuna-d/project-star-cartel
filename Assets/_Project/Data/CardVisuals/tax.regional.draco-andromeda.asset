@@ -26,5 +26,5 @@ MonoBehaviour:
     Vault as cash.
   icon: {fileID: 21300000, guid: f5239654b6924be4d973de5e8aa0383e, type: 3}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 21300000, guid: 18919c5fb1ae9ef4e877051254562d7e, type: 3}
-  secondIllustration: {fileID: 21300000, guid: 306f872de6c753e468b8ac946d51b4fe, type: 3}
+  illustration: {fileID: 0}
+  secondIllustration: {fileID: 0}
