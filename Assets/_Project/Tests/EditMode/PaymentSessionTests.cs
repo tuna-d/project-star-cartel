@@ -248,24 +248,21 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void APayerWithNothingPayable_IsOnlyAskedToLetItThrough_AndTheTurnCarriesOn()
+        public void APayerWithNothingPayable_IsAskedNothing_AndTheTurnCarriesOn()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Bounty, Money3), openHands: true);
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == Bounty).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
 
             session.Confirm();
-            session.PlaybackFinished();
-            Assert.AreEqual(P1, session.Screen.Viewer);
-            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            session.AcceptAction();
 
+            // Nothing to Pay: no Shields Window opens for P1, the payment goes through as nothing, and P0 stays on their turn.
             var screen = session.Screen;
             Assert.IsEmpty(screen.EventsToPlay.OfType<PaymentMade>().Single().Cards);
+            Assert.IsEmpty(screen.EventsToPlay.OfType<ShieldDecisionRequired>());
             session.PlaybackFinished();
-            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
-            session.PlaybackFinished();
             Assert.IsTrue(session.Screen.CanEndTurn);
             Assert.IsNotEmpty(session.Screen.SelectableCards);
         }
@@ -317,13 +314,7 @@ namespace StarCartel.Tests
             session.ClickCard(InVault(session, Money3));
             session.Confirm();
 
-            // Player 3 has nothing to pay with and no Raise Shields, but is asked to let the levy through all the same.
-            Assert.AreEqual(P2, session.Screen.Viewer);
-            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
-            session.ConfirmHandoff();
-            session.PlaybackFinished();
-            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            session.AcceptAction();
+            // Player 3 has nothing to pay with, so nobody asks them anything: the Gala goes back to Player 1 at once.
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.ConfirmHandoff();
@@ -428,9 +419,6 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             session.ClickCard(InVault(session, Money3));
             session.Confirm();
-            session.ConfirmHandoff();
-            session.PlaybackFinished();
-            session.AcceptAction();
             session.ConfirmHandoff();
 
             var scene = session.Screen.LedgersToPlay.Single();

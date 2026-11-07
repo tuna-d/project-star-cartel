@@ -64,6 +64,25 @@ namespace StarCartel.Tests
         /// </summary>
         public static Game GameWhere(params CardDefinition[][] hands) => GameWhere(hands.Length, DefaultDeckSize, hands);
 
+        /// <summary>
+        /// As <see cref="GameWhere(CardDefinition[][])"/>, advanced to P0's second turn: P0 ended their first turn and every
+        /// opponent banked a filler Money card in their Vault, so each has something to pay with (an action that demands a
+        /// payment asks no question of a target with nothing to pay with, see Nothing to Pay).
+        /// </summary>
+        public static Game GameWhereOpponentsHaveBanked(params CardDefinition[][] hands)
+        {
+            var game = GameWhere(hands);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            for (var i = 1; i < game.PlayerCount; i++)
+            {
+                var player = new PlayerId(i);
+                var money = game.ViewFor(player).Hand.First(c => c.Definition.Kind == CardKind.Money && !hands[i].Contains(c.Definition));
+                GameAssert.Accepted(game, new PlayToVault(player, money.InstanceId));
+                GameAssert.Accepted(game, new EndTurn(player));
+            }
+            return game;
+        }
+
         private static Game GameWhere(int playerCount, int deckSize, params CardDefinition[][] hands)
         {
             var deck = Enumerable.Range(0, deckSize).Select(i => new CardDefinition($"t{i}", CardKind.Money, 1)).ToList();

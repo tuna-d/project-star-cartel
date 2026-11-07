@@ -120,11 +120,20 @@ namespace StarCartel.Tests
         public void PossibleGame_PutsTheRestOfAGalacticGalaToItsRemainingTargets()
         {
             var game = FullDeckGameWhere(new[] { GalacticGala }, new CardDefinition[0], new CardDefinition[0]);
+            GameAssert.Accepted(game, new EndTurn(P0));
+            // Both opponents bank a Money card, so neither is spared the question (Nothing to Pay).
+            for (var i = 1; i <= 2; i++)
+            {
+                var player = new PlayerId(i);
+                GameAssert.Accepted(game, new PlayToVault(player, game.ViewFor(player).Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId));
+                GameAssert.Accepted(game, new EndTurn(player));
+            }
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
             var possible = Game.Determinize(game.ViewFor(P1), new Pcg32(1));
 
-            // P1 has nothing to pay with, so declining settles their part.
+            // P1 declines and pays from their Vault, which settles their part.
             GameAssert.AcceptedDecline(possible);
+            GameAssert.Accepted(possible, new PayDebt(P1, possible.ViewFor(P1).Vaults[P1].Select(c => c.InstanceId).ToArray()));
 
             Assert.IsInstanceOf<ShieldDecision>(possible.PendingDecision);
             Assert.AreEqual(P2, possible.PendingDecision.Player);
