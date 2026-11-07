@@ -331,8 +331,11 @@ namespace StarCartel.Interaction
         /// </summary>
         public int? TurnTimeLeft { get; }
 
-        /// <summary>The full duration of the timed decision, so its countdown bar can show the fraction left.</summary>
+        /// <summary>The full duration of the timed decision, so its countdown ring can show the fraction left.</summary>
         public float? TurnTimeLimit { get; }
+
+        /// <summary>Number of Turn Timer expirations in this session, so redraws do not repeat the TIME UP stamp.</summary>
+        public int TurnTimerExpirations { get; }
 
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
@@ -464,6 +467,7 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> receivedCards = null,
             IReadOnlyList<FloorColumn> floorOnArrival = null,
             IReadOnlyList<Card> vaultOnArrival = null,
+            int turnTimerExpirations = 0,
             IReadOnlyList<ActionSummary> summariesToPlay = null)
         {
             SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
@@ -517,6 +521,7 @@ namespace StarCartel.Interaction
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
+            TurnTimerExpirations = turnTimerExpirations;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;

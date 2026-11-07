@@ -163,6 +163,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
+        private int _turnTimerExpirations;
 
         /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
         private float _decisionTime;
@@ -693,6 +694,7 @@ namespace StarCartel.Interaction
                 else _decisionTime += seconds;
                 if (TimeUsed(timed) >= timed.Limit)
                 {
+                    _turnTimerExpirations++;
                     TimeRanOut();
                     return;
                 }
@@ -1336,6 +1338,7 @@ namespace StarCartel.Interaction
                 openLedger,
                 hidden ? null : _playedPileOwners.TopOwner(view.PlayedPile),
                 turnTimeLimit: _timed?.Limit,
+                turnTimerExpirations: _turnTimerExpirations,
                 winningHint: winningHint,
                 choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view),
                 usableSpecialCards: UsableSpecialCards(view, canRaiseShields),

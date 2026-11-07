@@ -157,9 +157,6 @@ namespace StarCartel.Presentation
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text systemsText;
-        [SerializeField] private RectTransform turnTimerArea;
-        [SerializeField] private Image turnTimerBar;
-        [SerializeField] private TMP_Text turnTimerSeconds;
         [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
@@ -344,7 +341,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
-        /// Turn Timer beside the turn title, without drawing anything else again: the screen is otherwise the one drawn
+        /// Turn Timer on END TURN, without drawing anything else again: the screen is otherwise the one drawn
         /// last.
         /// </summary>
         public void ShowTimeLeft(ScreenModel screen)
@@ -447,15 +444,15 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool)? _placedFor;
+        private (ScreenLayout, bool, bool)? _placedFor;
 
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -547,15 +544,7 @@ namespace StarCartel.Presentation
             var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
             GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
             RememberHudSystems(screen.ViewerCompleteSystems);
-            turnTimerArea.gameObject.SetActive(screen.TurnTimeLeft.HasValue);
-            if (screen.TurnTimeLeft is int seconds)
-            {
-                var colour = seconds <= HotSeatSession.TurnTimerWarningSeconds ? Tokens.Colors.Warning : Tokens.Colors.Accent;
-                turnTimerBar.color = turnTimerSeconds.color = colour;
-                turnTimerSeconds.text = $"{seconds}s";
-                var limit = Mathf.Max(1f, screen.TurnTimeLimit ?? seconds);
-                turnTimerBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / limit), 1f);
-            }
+            endTurnButton.GetComponent<ThrusterKey>().ShowTimer(screen, ReduceMotion);
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
@@ -1417,10 +1406,6 @@ namespace StarCartel.Presentation
         public RectTransform TurnText => turnText.rectTransform;
 
         public TMP_Text SystemsCount => systemsText;
-
-        public Image TurnTimerBar => turnTimerBar;
-
-        public TMP_Text TurnTimerSeconds => turnTimerSeconds;
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;

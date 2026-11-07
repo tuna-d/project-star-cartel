@@ -490,10 +490,12 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var seconds = renderer.TurnTimerSeconds;
+            var timer = renderer.GetComponentInChildren<TurnTimerDisplay>();
+            var seconds = timer.transform.Find("Turn timer/Seconds").GetComponent<TMP_Text>();
             var pausedTime = seconds.text;
-            Assert.IsTrue(renderer.TurnTimerBar.isActiveAndEnabled, "The Turn Timer bar is displayed.");
-            StringAssert.EndsWith("s", pausedTime, "The Turn Timer seconds are displayed.");
+            Assert.IsTrue(timer.transform.Find("Turn timer/Ring").GetComponent<Image>().isActiveAndEnabled,
+                "The Turn Timer ring is displayed.");
+            Assert.IsTrue(int.TryParse(pausedTime, out _), "The Turn Timer seconds are displayed.");
 
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.AreEqual(pausedTime, seconds.text, "Reading How to Play costs no time.");
