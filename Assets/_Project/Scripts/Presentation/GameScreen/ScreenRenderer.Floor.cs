@@ -338,7 +338,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
-        /// star when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
+        /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
         /// outline for each missing Planet, and a glow when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
