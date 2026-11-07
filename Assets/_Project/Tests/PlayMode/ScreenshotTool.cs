@@ -126,6 +126,7 @@ namespace StarCartel.Tests
             var screen = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }).Screen;
             void Redraw()
             {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 renderer.Render(screen, false);
                 renderer.ShowAIStepProgress(0.42f, 1.2f);
             }

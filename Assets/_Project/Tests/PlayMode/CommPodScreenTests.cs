@@ -1070,7 +1070,11 @@ namespace StarCartel.Tests
             var idle = _renderer.CommPodOf(P2);
             Assert.IsTrue(_renderer.CommPodIsActive(P1));
             Assert.IsFalse(_renderer.CommPodIsActive(P2));
-            Assert.AreEqual(reduceMotion ? 0f : 6f, active.anchoredPosition.y - idle.anchoredPosition.y, 0.01f);
+            var area = (RectTransform)active.parent;
+            var activeTop = area.InverseTransformPoint(active.Find("Pill").position).y;
+            var idleTop = area.InverseTransformPoint(idle.Find("Pill").position).y;
+            Assert.AreEqual(reduceMotion || portrait ? 0f : 6f, activeTop - idleTop, 0.01f);
+            AssertWithin(Bounds(active), Bounds(area), "The playing pod stays inside its area.");
             var border = active.Find("Pill").GetComponent<Outline>();
             Assert.AreEqual(ScreenRenderer.CommPodColour(P1), border.effectColor);
             Assert.AreEqual(new Vector2(2f, 2f), border.effectDistance);
@@ -1079,7 +1083,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(underline);
             Assert.IsNull(idle.Find("AI step underline"));
             Assert.AreEqual(4f, ((RectTransform)underline).rect.height);
-            Assert.IsFalse(Bounds((RectTransform)underline).Overlaps(Bounds((RectTransform)active.Find("Name"))), "The underline has its own space below the pill.");
+            AssertWithin(Bounds((RectTransform)underline), Bounds((RectTransform)active.Find("Pill")), "The underline overlays the pill's bottom padding.");
+            Assert.IsFalse(Bounds((RectTransform)underline).Overlaps(Bounds((RectTransform)active.Find("Name"))), "The underline stays clear of the name.");
             Assert.IsFalse(Bounds((RectTransform)underline).Overlaps(Bounds((RectTransform)active.Find("Miniature Holo Floor"))), "The underline stays above the miniatures.");
             if (reduceMotion) Assert.AreEqual(1f, underline.GetComponent<Image>().fillAmount);
 

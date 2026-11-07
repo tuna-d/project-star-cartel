@@ -33,11 +33,10 @@ namespace StarCartel.Presentation
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
         private const float PortraitTagGap = 6f;
-        // Use the top margin for the underline's gap, preserving the miniature floor's full height.
-        private const float PortraitPodRise = 8f;
-        private const float PortraitNameTop = 80f + PortraitPodRise;
-        private const float PortraitVaultTop = 102f + PortraitPodRise;
-        private const float PortraitFloorTop = 122f + PortraitPodRise;
+        private const float PortraitNameTop = 80f;
+        private const float PortraitVaultTop = 102f;
+        private const float PortraitFloorTop = 122f;
+        private const float PlayingPodLift = 6f;
 
         private const float DrawerMinWidth = 460f;
         private const float DrawerHeaderHeight = 38f;
@@ -220,8 +219,7 @@ namespace StarCartel.Presentation
             var body = Ui.Panel(screen.NameOf(player), commPodsArea, Color.clear);
             var playingAI = table.IsActive && screen.DifficultyOf(player).HasValue;
             var portrait = OneCommPodAtATime;
-            var rise = portrait ? PortraitPodRise : 0f;
-            Ui.Place(body.rectTransform, x, -rise - (playingAI && !ReduceMotion ? 6f : 0f), width, height + rise);
+            Ui.Place(body.rectTransform, x, 0f, width, height);
             _commPods[player] = body.rectTransform;
             var colour = CommPodColour(player);
             var pillWidth = portrait ? CommPodPillHeight : Mathf.Min(width - 8f, CommPodPillMaxWidth);
@@ -240,7 +238,7 @@ namespace StarCartel.Presentation
             if (playingAI)
             {
                 _aiStepUnderline = Ui.Panel("AI step underline", body.transform, colour, roundedSprite);
-                Ui.Place(_aiStepUnderline.rectTransform, pillX, CommPodPillHeight + (portrait ? 4f : 1f), pillWidth, 4f);
+                Ui.Place(_aiStepUnderline.rectTransform, pillX, CommPodPillHeight - 4f, pillWidth, 4f);
                 _aiStepUnderline.type = Image.Type.Filled;
                 _aiStepUnderline.fillMethod = Image.FillMethod.Horizontal;
                 _aiStepUnderline.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -305,7 +303,13 @@ namespace StarCartel.Presentation
             hand.fontSizeMax = Tokens.Type.Interface(14f);
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
-            ShowCommPodFloor(table, body.transform, width, height + rise, portrait);
+            // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
+            // Landscape has six pixels before the floor; portrait uses all its height and has no lift room.
+            var headerRoom = portrait ? 0f : PlayingPodLift;
+            var lift = playingAI && !ReduceMotion ? Mathf.Min(PlayingPodLift, headerRoom) : 0f;
+            foreach (RectTransform child in body.transform)
+                child.anchoredPosition += Vector2.down * (headerRoom - lift);
+            ShowCommPodFloor(table, body.transform, width, height, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (screen.SelectablePlayers.Contains(player))
             {
