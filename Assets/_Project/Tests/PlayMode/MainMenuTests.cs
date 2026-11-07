@@ -45,7 +45,7 @@ namespace StarCartel.Tests
             ((RectTransform)GameObject.Find("Tagline").transform).GetWorldCorners(tagline);
             ((RectTransform)GameObject.Find("Mission tab").transform).GetWorldCorners(tab);
             Assert.GreaterOrEqual(tagline[0].y - tab[1].y, 16f, "The tagline clears the mission tab.");
-            Assert.AreEqual("v0.7.7.5", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         public override void Setup()
