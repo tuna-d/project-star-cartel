@@ -78,6 +78,9 @@ namespace StarCartel.Interaction
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
 
+        /// <summary>How long a Tip stays on the screen, in seconds of <see cref="TimePassed"/>, before it closes by itself.</summary>
+        public const float TipSeconds = 6f;
+
 
         private readonly Game _game;
         private readonly IReadOnlyList<string> _names;
@@ -162,6 +165,15 @@ namespace StarCartel.Interaction
 
         private bool _autoEndTurn;
 
+        private TipBook _tips;
+        private bool _isTutorialGame;
+
+        /// <summary>The Tip the screen shows now, null when none; it counts as seen from the moment it shows.</summary>
+        private Tip? _tip;
+
+        /// <summary>The seconds the Tip showing has been up.</summary>
+        private float _tipTime;
+
         /// <summary>The seconds passed since the last accepted command, which the Shields Window counts while it is open.</summary>
         private float _shieldsWindowTime;
 
@@ -204,6 +216,40 @@ namespace StarCartel.Interaction
                 _autoEndTurn = value;
                 Refresh();
             }
+        }
+
+        /// <summary>
+        /// The Tips setting and the Tips already shown (see <see cref="Settings.Tips"/>), which the Unity layer hands over and saves
+        /// when a Tip shows; null for none, which shows no Tip. A game shows Tips to a Human Player at the screen only, one at a
+        /// time and each once, when the thing it explains is happening and the events playing have played.
+        /// </summary>
+        public TipBook Tips
+        {
+            get => _tips;
+            set
+            {
+                _tips = value;
+                Refresh();
+            }
+        }
+
+        /// <summary>Whether this is the Tutorial Game, which shows no Tips; false for a real game.</summary>
+        public bool IsTutorialGame
+        {
+            get => _isTutorialGame;
+            set
+            {
+                _isTutorialGame = value;
+                Refresh();
+            }
+        }
+
+        /// <summary>The player closes the Tip showing, which stays seen. Ignored while none shows.</summary>
+        public void DismissTip()
+        {
+            if (_tip == null) return;
+            _tip = null;
+            Refresh();
         }
 
         /// <summary>
@@ -682,6 +728,11 @@ namespace StarCartel.Interaction
         public void TimePassed(float seconds)
         {
             if (seconds <= 0f) return;
+            if (_tip != null)
+            {
+                _tipTime += seconds;
+                if (_tipTime >= TipSeconds) DismissTip();
+            }
             var shieldsWindow = Screen.ShieldsWindowTimeLeft != null;
             if (shieldsWindow)
             {
@@ -1306,6 +1357,7 @@ namespace StarCartel.Interaction
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
             var moveLog = PlayedMoveLog(viewer, hidden);
             _timed = Timed(hidden);
+            var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
 
             var ledgersToPlay = hidden ? null : _payments.LedgersOf(_eventsToPlay);
             var openLedger = _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards);
@@ -1371,9 +1423,38 @@ namespace StarCartel.Interaction
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,
                 summariesToPlay: hidden ? null : SummariesToPlay(viewer),
-                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray());
+                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
+                aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption,
+                tip: tip);
 
             EndTurnIfNothingElseLeft();
+        }
+
+        /// <summary>
+        /// The Tip the screen shows: the one already showing, or the first one due that was not shown before, which is marked seen
+        /// now. None without <see cref="Tips"/>, with Tips off, in a Tutorial Game, in the Spectator View, for an AI Player's
+        /// screen, while the game is hidden or over, while events play or the viewer cannot act yet. A Tip not shown because
+        /// another is up is shown once that one closes, as long as it is still due.
+        /// </summary>
+        private Tip? TipToShow(PlayerView view, PlayerId viewer, bool hidden, bool playing, bool shieldsWindow, bool paying)
+        {
+            if (_tips == null || !_tips.On || _isTutorialGame || Spectating || hidden || IsAI(viewer) || _game.Outcome != null)
+                return _tip = null;
+            if (_tip != null) return _tip;
+            if (playing || _moves == null) return null;
+            var happening = new List<Tip>();
+            if (shieldsWindow) happening.Add(Tip.ShieldsWindow);
+            if (paying) happening.Add(Tip.FirstPayment);
+            if (Enumerable.Range(0, _game.PlayerCount).Any(seat => seat != viewer.Index && view.IsAtMatchPoint(new PlayerId(seat))))
+                happening.Add(Tip.MatchPoint);
+            if (view.Hand.Count > CoreInfo.MaxHandSizeAtTurnEnd) happening.Add(Tip.HandLimit);
+            if (view.Hand.Any(c => c.Definition.Kind == CardKind.DualPlanet)) happening.Add(Tip.DualPlanet);
+            if (view.Hand.Any(c => c.Definition.Kind == CardKind.RoguePlanet)) happening.Add(Tip.RoguePlanet);
+            var due = happening.Where(t => !_tips.IsSeen(t)).Cast<Tip?>().FirstOrDefault();
+            if (due == null) return null;
+            _tips.MarkSeen(due.Value);
+            _tipTime = 0f;
+            return _tip = due;
         }
 
         /// <summary>
