@@ -22,43 +22,119 @@ namespace StarCartel.Tests
         [TearDown]
         public void ForgetSetup() => GameLaunch.Setup = null;
 
-        [UnityTest]
-        public IEnumerator ClickingASmallPlanetInAnOpponentsPanel_ChoosesItForASpySatellite()
+        private static readonly PlayerId Planets = new PlayerId(1);
+        private static readonly PlayerId Draco = new PlayerId(2);
+
+        /// <summary>Spy Satellite and Planet Swap pick a Planet of Player 2 (id 1); Player 3 (id 2) holds only a Complete System. System Invasion is in the Comm Pod tests, as it needs two Complete Systems to choose from.</summary>
+        private static readonly string[][] Actions =
         {
-            // Player 2 has an Andromeda Planet to take; Player 3's Draco is complete, so Player 2's Comm Pod opens by itself.
+            new[] { "action.spy-satellite", "Steal a Planet", "1" },
+            new[] { "action.planet-swap", "Swap Planets", "1" },
+        };
+
+        private IEnumerator StartChoice(int action)
+        {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
             yield return Open(GameLaunch.GameScene);
+            yield return OpenMenuOf(Actions[action][0], Actions[action][1]);
+            yield return Click(Actions[action][1]);
+            Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide);
+            yield return null;
+        }
 
-            yield return OpenMenuOf("action.spy-satellite", "Steal a Planet");
-            yield return Click("Steal a Planet");
-            Assert.IsTrue(Shows("Choose a Planet to take"));
+        private static PlayerId Holder(int action) => new PlayerId(int.Parse(Actions[action][2]));
 
-            var andromeda = SmallCard("planet.andromeda");
+        private static PlayerId Other(int action) => Holder(action) == Planets ? Draco : Planets;
+
+        private static ScreenRenderer Renderer => Object.FindFirstObjectByType<ScreenRenderer>();
+
+        private static bool IsLit(PlayerId player)
+        {
+            var group = Renderer.CommPodOf(player).GetComponent<CanvasGroup>();
+            return group == null || group.alpha == 1f;
+        }
+
+        private static HotSeatSession SceneSession() => (HotSeatSession)typeof(GameScreen)
+            .GetField("_session", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .GetValue(Object.FindFirstObjectByType<GameScreen>());
+
+        [UnityTest]
+        public IEnumerator ChoosingAnOpponentsCard_OpensNoDrawer_LightsThePodsWithTargets_AndDimsTheOthers(
+            [Values(0, 1)] int action)
+        {
+            yield return StartChoice(action);
+
+            Assert.IsFalse(Renderer.IsCommPodOpen(Planets), "No drawer opens by itself.");
+            Assert.IsFalse(Renderer.IsCommPodOpen(Draco), "No drawer opens by itself.");
+            Assert.IsTrue(IsLit(Holder(action)), "The Comm Pod with a valid target is lit.");
+            Assert.IsFalse(IsLit(Other(action)), "The Comm Pod without one is dimmed.");
+        }
+
+        [UnityTest]
+        public IEnumerator ClickingALitPod_ZoomsItsPlanets_AndPickingOneChoosesItForASpySatellite()
+        {
+            yield return StartChoice(0);
+
+            yield return ClickPod(Planets);
+            Assert.IsTrue(Renderer.IsCommPodOpen(Planets), "Clicking the lit pod zooms its Holo Floor.");
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(IsLit(Draco), "Everything else stays dimmed.");
+
+            var andromeda = ZoomedCard(Planets, "planet.andromeda");
             var outline = andromeda.GetComponent<Outline>();
             Assert.IsTrue(outline != null && outline.effectColor == CardPalette.Accent, "The Planet to take is outlined in the accent colour.");
+            Assert.IsTrue(andromeda.GetComponent<CardView>() != null && andromeda.localScale.x >= 0.3f, "The Planet is a full card, not a small caption card.");
             Assert.IsTrue(andromeda.GetComponentsInParent<CanvasGroup>().All(g => g.alpha == 1f), "The Planet to take is not dimmed.");
 
             yield return ClickTop(andromeda);
 
-            Assert.IsTrue(ShowsContaining("Andromeda Planet?"), "Clicking the small Planet asks to confirm stealing it.");
+            Assert.IsTrue(ShowsContaining("Andromeda Planet?"), "Clicking the Planet asks to confirm stealing it.");
         }
 
         [UnityTest]
-        public IEnumerator ClickingAPlanetThatCannotBeChosen_LeavesThePlayWaiting_UntilCancel()
+        public IEnumerator ClickingADimmedPod_OpensNothing_AndCancelStillCancelsThePlanetSwap()
         {
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
-            yield return Open(GameLaunch.GameScene);
+            yield return StartChoice(1);
 
-            yield return OpenMenuOf("action.planet-swap", "Swap Planets");
-            yield return Click("Swap Planets");
-            Object.FindFirstObjectByType<ScreenRenderer>().ToggleCommPod(new PlayerId(2));
-            yield return null;
-
-            yield return ClickTop(SmallCard("planet.draco"));
-            Assert.IsTrue(Shows("Choose a Planet to take"), "A Planet of a Complete System cannot be taken, and clicking it cancels nothing.");
+            yield return ClickPod(Draco);
+            Assert.IsFalse(Renderer.IsCommPodOpen(Draco), "The pod of a Complete System has no Planet to take, so it cannot be zoomed.");
+            Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "Clicking it leaves the play waiting.");
 
             yield return Click("CANCEL");
-            Assert.IsFalse(Shows("Choose a Planet to take"), "Cancel still cancels the Planet Swap.");
+            Assert.AreNotEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "Cancel still cancels the Planet Swap.");
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeAndAClickOutside_ShrinkTheZoomedPodBackToChoosing_ForEveryAction(
+            [Values(0, 1)] int action, [Values(false, true)] bool withEscape)
+        {
+            yield return StartChoice(action);
+            var holder = Holder(action);
+
+            yield return ClickPod(holder);
+            Assert.IsTrue(Renderer.IsCommPodOpen(holder));
+            if (withEscape)
+            {
+                var keyboard = InputSystem.AddDevice<Keyboard>();
+                Press(keyboard.escapeKey);
+                yield return null;
+                Release(keyboard.escapeKey);
+                yield return null;
+            }
+            else
+            {
+                // Outside the canvas is empty screen space, with no card, control or drawer under the pointer.
+                Set(_mouse.position, new Vector2(-100f, -100f));
+                yield return null;
+                Press(_mouse.leftButton);
+                yield return null;
+                Release(_mouse.leftButton);
+                yield return null;
+            }
+
+            Assert.IsFalse(Renderer.IsCommPodOpen(holder), "The zoomed pod shrinks back.");
+            Assert.IsTrue(IsLit(holder), "It is lit again, ready to be chosen or to choose another opponent.");
+            Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "The play is still choosing its target.");
         }
 
         private IEnumerator Open(string scene)
@@ -87,10 +163,16 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows(option), $"The {definitionId} menu offers \"{option}\".");
         }
 
-        /// <summary>The small card of <paramref name="definitionId"/> in a Comm Pod.</summary>
-        private static RectTransform SmallCard(string definitionId) =>
-            (RectTransform)Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
-                .First(p => p.isActiveAndEnabled && p.GetComponent<CardView>() == null && p.name.StartsWith(definitionId + "#")).transform;
+        private IEnumerator ClickPod(PlayerId player)
+        {
+            var pod = Renderer.CommPodOf(player);
+            yield return Click(pod, new Vector2(pod.rect.center.x, pod.rect.yMax - 40f));
+        }
+
+        /// <summary>The card of <paramref name="definitionId"/> in the zoomed Table of <paramref name="owner"/>, drawn at full card size.</summary>
+        private static RectTransform ZoomedCard(PlayerId owner, string definitionId) =>
+            (RectTransform)Renderer.CommPodDrawerOf(owner).GetComponentsInChildren<CardPointer>()
+                .First(p => p.isActiveAndEnabled && p.name.StartsWith(definitionId + "#")).transform;
 
         private static bool Shows(string text) =>
             Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
