@@ -48,7 +48,7 @@ namespace StarCartel.Tests
             Open(Scenarios.Find(scenario), players, portrait, landscapeWidth);
 
         /// <summary>Opens the scenario on a simulated desktop (landscape) or phone (portrait) screen in world space.</summary>
-        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920)
+        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920, int portraitHeight = 1280)
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
@@ -58,7 +58,7 @@ namespace StarCartel.Tests
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : landscapeWidth;
-            var height = portrait ? 1280 : 1080;
+            var height = portrait ? portraitHeight : 1080;
             var versionBefore = _layout.Version;
             var drawsBefore = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
@@ -168,7 +168,7 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator PortraitBaseScale_GrowsByThirtyPercent_WhenOneColumnHasRoom()
         {
-            yield return Open(DracoOnTheFloor(), 2, true);
+            yield return Open(DracoOnTheFloor(), 2, true, portraitHeight: 1560);
             Assert.AreEqual(0.65f, _renderer.FloorColumns.Single().GetComponentInChildren<CardView>().transform.localScale.x, 0.001f);
         }
 
