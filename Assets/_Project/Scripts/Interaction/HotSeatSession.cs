@@ -994,6 +994,41 @@ namespace StarCartel.Interaction
             return $"Charge {who} {amount} ({system} Tax{doubled})";
         }
 
+        private bool BountyAgainstNothing(PlayerView view) => _step == Step.Confirming
+            && _toConfirm.Command is PlayAction action && action.Target != null
+            && view.Hand.First(c => c.InstanceId == action.CardId).Definition.ActionType == ActionType.Bounty
+            && _game.PayableCards(action.Target.Value).Count == 0;
+
+        private MovePlanet DualMoveToConfirm(PlayerView view) => _step == Step.Confirming
+            && _toConfirm.Command is MovePlanet move
+            && view.Tables[view.Viewer].SelectMany(g => g.Cards)
+                .Any(c => c.InstanceId == move.CardId && c.Definition.Kind == CardKind.DualPlanet) ? move : null;
+
+        private string ConfirmationOutcome(PlayerView view)
+        {
+            if (BountyAgainstNothing(view))
+                return $"{_names[((PlayAction)_toConfirm.Command).Target.Value.Index]} has nothing to pay: you collect {Crystals.Format(0)}.\nThe card and a play are still spent.";
+            if (DualMoveToConfirm(view) == null) return null;
+            var left = view.PlaysLeft - 1;
+            return $"Uses 1 play · {left} {(left == 1 ? "play" : "plays")} left after.";
+        }
+
+        private IReadOnlyList<ConfirmationGroup> ConfirmationGroups(PlayerView view)
+        {
+            var move = DualMoveToConfirm(view);
+            if (move == null) return null;
+            var groups = view.Tables[view.Viewer];
+            var source = groups.Single(g => g.Cards.Any(c => c.InstanceId == move.CardId));
+            var after = _game.PreviewPlanetMove(move).Tables[view.Viewer];
+            var sourceAfter = after.FirstOrDefault(g => g.Cards.Any(c => c.InstanceId != move.CardId && source.Cards.Contains(c)));
+            var destination = after.Single(g => g.Cards.Any(c => c.InstanceId == move.CardId));
+            return new[]
+            {
+                new ConfirmationGroup(source.System, source.Cards.Count, sourceAfter?.Cards.Count ?? 0),
+                new ConfirmationGroup(destination.System, destination.Cards.Count - 1, destination.Cards.Count),
+            };
+        }
+
         /// <summary>
         /// While a Tax Levy waits to be confirmed, the Double Taxes that can be added to it or taken off: the ones added,
         /// and the others while the plays left allow more. Null otherwise.
@@ -1254,7 +1289,10 @@ namespace StarCartel.Interaction
                 endTurnRefusals: _endTurnRefusals,
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
-                vaultOnArrival: vault);
+                vaultOnArrival: vault,
+                confirmationOutcome: ConfirmationOutcome(view),
+                confirmLabel: BountyAgainstNothing(view) ? "CHARGE ANYWAY" : DualMoveToConfirm(view) != null ? "MOVE" : "CONFIRM",
+                confirmationGroups: ConfirmationGroups(view));
 
             EndTurnIfNothingElseLeft();
         }

@@ -30,6 +30,23 @@ namespace StarCartel.Interaction
         Skip,
     }
 
+    /// <summary>A Planet Group's count before and after a move awaiting confirmation.</summary>
+    public sealed class ConfirmationGroup
+    {
+        public StarSystemId System { get; }
+        public int Before { get; }
+        public int After { get; }
+        public bool CompleteAfter => After == StarSystems.Get(System).Size;
+        public string Text => $"{StarSystems.Get(System).Name} {Before}/{StarSystems.Get(System).Size} → {After}/{StarSystems.Get(System).Size}";
+
+        public ConfirmationGroup(StarSystemId system, int before, int after)
+        {
+            System = system;
+            Before = before;
+            After = after;
+        }
+    }
+
     /// <summary>
     /// Everything the screen shows at one moment, produced by the <see cref="HotSeatSession"/>. The Unity layer only
     /// draws it and plays <see cref="EventsToPlay"/>; it decides nothing. A snapshot: later intents do not change it.
@@ -185,6 +202,15 @@ namespace StarCartel.Interaction
         /// amount it charges, "Charge every opponent 6 Cr (Draco Tax 3 Cr, doubled)"; null unless one is.
         /// </summary>
         public string Confirmation { get; }
+
+        /// <summary>The cost and expected outcome of the confirmation, when it needs explanation.</summary>
+        public string ConfirmationOutcome { get; }
+
+        /// <summary>The confirmation button's action label.</summary>
+        public string ConfirmLabel { get; } = "CONFIRM";
+
+        /// <summary>The source and destination of a Dual Planet move awaiting confirmation.</summary>
+        public IReadOnlyList<ConfirmationGroup> ConfirmationGroups { get; } = new ConfirmationGroup[0];
 
         /// <summary>
         /// What the open decision panel asks for, with the progress so far, such as "Choose 2 cards to discard (1 of 2)",
@@ -442,8 +468,14 @@ namespace StarCartel.Interaction
             int endTurnRefusals = 0,
             IReadOnlyCollection<int> receivedCards = null,
             IReadOnlyList<FloorColumn> floorOnArrival = null,
-            IReadOnlyList<Card> vaultOnArrival = null)
+            IReadOnlyList<Card> vaultOnArrival = null,
+            string confirmationOutcome = null,
+            string confirmLabel = "CONFIRM",
+            IReadOnlyList<ConfirmationGroup> confirmationGroups = null)
         {
+            ConfirmationOutcome = confirmationOutcome;
+            ConfirmLabel = confirmLabel;
+            ConfirmationGroups = confirmationGroups ?? new ConfirmationGroup[0];
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
             CardsToPlayFirst = cardsToPlayFirst;

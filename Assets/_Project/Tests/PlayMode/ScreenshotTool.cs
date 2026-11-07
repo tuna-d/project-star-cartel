@@ -539,6 +539,28 @@ namespace StarCartel.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator SavesOutcomeConfirmations_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var dual in new[] { false, true })
+            {
+                var session = OutcomeConfirmScreenTests.CreateSession(dual);
+                void Redraw() => renderer.Render(session.Screen, false);
+                var name = dual ? "dual-move" : "bounty-empty";
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080,
+                    $"screenshot-{name}-landscape.png", Redraw, (_, __) => OutcomeConfirmScreenTests.AssertDialog(dual));
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340,
+                    $"screenshot-{name}-portrait.png", Redraw, (_, __) => OutcomeConfirmScreenTests.AssertDialog(dual));
+            }
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
         {
