@@ -31,15 +31,26 @@ namespace StarCartel.Tests
         public IEnumerator InTheShieldsWindow_DroppingRaiseShieldsOnDiscard_RaisesShields()
         {
             var deck = DeckFactory.CreateDeck().ToList();
-            var bounty = deck.First(c => c.ActionType == ActionType.Bounty);
+            // A Spy Satellite demands no payment, so its target is asked in a Shields Window (a demand asks for payment instead).
+            var spy = deck.First(c => c.ActionType == ActionType.SpySatellite);
             var shields = deck.First(c => c.ActionType == ActionType.RaiseShields);
-            deck.Remove(bounty);
+            var orion = deck.First(c => c.Id == "planet.orion");
+            deck.Remove(spy);
             deck.Remove(shields);
-            deck.Insert(0, bounty);
+            deck.Remove(orion);
+            deck.Insert(0, spy);
             deck.Insert(1, shields);
-            var scenario = new Scenario("Shield drop", "Player 2 answers Bounty with Raise Shields.", 2, deck,
-                new Func<Game, Command>[] { game => new PlayAction(P0,
-                    game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId, P1) });
+            deck.Insert(3, orion);
+            var scenario = new Scenario("Shield drop", "Player 2 answers Spy Satellite with Raise Shields.", 2, deck,
+                new Func<Game, Command>[]
+                {
+                    game => new EndTurn(P0),
+                    game => new PlacePlanet(P1, game.ViewFor(P1).Hand.First(c => c.Definition == orion).InstanceId, StarSystemId.Orion),
+                    game => new EndTurn(P1),
+                    game => new PlaySpySatellite(P0,
+                        game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite).InstanceId,
+                        game.ViewFor(P0).Tables[P1].SelectMany(g => g.Cards).First().InstanceId),
+                });
             GameLaunch.Setup = new GameSetup(scenario, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;

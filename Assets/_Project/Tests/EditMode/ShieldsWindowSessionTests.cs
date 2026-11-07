@@ -84,20 +84,19 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WithNothingToPayWith_TheTargetIsToldSo_AndTheGameGoesOn()
+        public void WithNothingToPayWith_NoShieldsWindowOpens_AndTheGameGoesOn()
         {
             var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, Nothing), openHands: true);
 
             PlayBounty(session);
-            session.PlaybackFinished();
-            // With nothing to pay with, it is a Shields Window, and letting the demand through ends it.
-            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            session.AcceptAction();
 
+            // Nothing to Pay: everyone can see P1 has nothing payable, so nobody is asked and the payment goes through as nothing.
             var paid = session.Screen.EventsToPlay.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, paid.Payer);
             Assert.IsEmpty(paid.Cards);
+            Assert.IsEmpty(session.Screen.EventsToPlay.OfType<ShieldDecisionRequired>());
             session.PlaybackFinished();
+            Assert.IsNull(session.Screen.ShieldsWindowTimeLeft, "No Shields Window opened.");
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
             Assert.IsTrue(session.Screen.CanEndTurn);
@@ -434,6 +433,26 @@ namespace StarCartel.Tests
 
             session.StepAI();
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
+        }
+
+        [Test]
+        public void AnAIPlayerWithRaiseShieldsAndNothingToPay_IsNeverAsked_AndKeepsTheirRaiseShields()
+        {
+            var game = GameWhere(new[] { Bounty }, new[] { RaiseShields });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, seats: new[] { Human, AI });
+
+            PlayBounty(session);
+            var played = session.Screen.EventsToPlay;
+            session.PlaybackFinished();
+
+            Assert.IsEmpty(played.OfType<ShieldDecisionRequired>());
+            Assert.IsEmpty(played.OfType<ShieldsRaised>());
+            Assert.IsEmpty(played.OfType<PaymentMade>().Single().Cards);
+            Assert.IsNull(session.Screen.WaitingOnAI);
+            Assert.IsNull(game.PendingDecision);
+            Assert.IsNotNull(InHand(game, P1, RaiseShields), "The AI Player's Raise Shields stays in their hand.");
         }
 
         [Test]

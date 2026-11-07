@@ -44,7 +44,8 @@ namespace StarCartel.Tests
         [TestCase(3, 1)]
         public void ShieldChainsCreditOnlyThePlayerWhoseFinalShieldCancelsTheAction(int shields, int blocked)
         {
-            var game = Ready(new[] { Bounty, RaiseShields }, new[] { RaiseShields, RaiseShields });
+            // P1 owns a Planet to pay with, so they are asked about shields.
+            var game = Ready(new[] { Bounty, RaiseShields }, new[] { RaiseShields, RaiseShields, Lyra });
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             for (var n = 0; n < shields; n++)
             {

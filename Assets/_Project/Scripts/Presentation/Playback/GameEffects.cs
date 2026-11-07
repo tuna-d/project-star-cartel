@@ -67,7 +67,9 @@ namespace StarCartel.Presentation
         private const float StarSize = 36f;
         private const float StarArc = 70f;
         private const float StarDuration = 0.7f;
-        private const float StarPulse = 0.6f;
+        private const float CompletionDuration = 1.8f;
+        private const float CompletionPopEnd = 0.15f;
+        private const float CompletionHoldEnd = 0.65f;
         private const float LitFadeDuration = 0.8f;
         private const float LandPunch = 1.25f;
         private const float LandDuration = 0.3f;
@@ -84,6 +86,7 @@ namespace StarCartel.Presentation
 
         private readonly ScreenRenderer _renderer;
         private readonly List<Sequence> _running = new List<Sequence>();
+        private readonly List<Sequence> _completing = new List<Sequence>();
         private readonly List<Sequence> _counting = new List<Sequence>();
         private readonly Dictionary<PlayerId, int> _shown = new Dictionary<PlayerId, int>();
         private readonly List<(RectTransform Area, Vector2 Home)> _shaken = new List<(RectTransform, Vector2)>();
@@ -100,6 +103,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The layer the effects are drawn on, or null before the first one.</summary>
         public RectTransform Layer => _layer;
+
+        /// <summary>A completion title still holds a counter back; playback must let it land before redrawing the screen.</summary>
+        public bool CompletionPlaying => _completing.Any(s => s.isAlive);
 
         /// <summary>
         /// Starts a playback of <paramref name="cues"/>: Vault totals show what they were before the moves that change them
@@ -163,6 +169,7 @@ namespace StarCartel.Presentation
         {
             foreach (var sequence in _running) sequence.Stop();
             _running.Clear();
+            _completing.Clear();
             StopShake();
             if (_layer != null) Ui.Clear(_layer);
             if (_topLayer != null) Ui.Clear(_topLayer);
@@ -187,7 +194,8 @@ namespace StarCartel.Presentation
                     Burst(Area(cue, player), strength, scale);
                     break;
                 case MotionCueKind.Glow:
-                    Frame(Area(cue, player), Tokens.Colors.Accent, GlowThickness, GlowFill, GlowDuration * scale, GlowStartScale, Ease.OutCubic);
+                    Frame(Area(cue, player), cue.System.HasValue ? CardPalette.SystemColour(cue.System.Value) : Tokens.Colors.Accent,
+                        GlowThickness, GlowFill, GlowDuration * scale, _renderer.ReduceMotion ? 1f : GlowStartScale, Ease.OutCubic);
                     break;
                 case MotionCueKind.Shield:
                     Frame(_renderer.TableOf(player), Tokens.Colors.Accent, ShieldThickness, ShieldFill, ShieldDuration * scale, ShieldStartScale, Ease.OutBack);
@@ -208,7 +216,7 @@ namespace StarCartel.Presentation
                     Rings(Area(cue, player), scale);
                     break;
                 case MotionCueKind.StarFlight:
-                    StarFlight(cue, Area(cue, player), scale);
+                    StarFlight(cue, scale);
                     break;
                 case MotionCueKind.TaxUpdate:
                     TaxUpdate(cue, scale, batch.Any(c => c.Motion == MotionCueKind.StarFlight && c.Player == cue.Player));
@@ -520,38 +528,67 @@ namespace StarCartel.Presentation
                 .ChainCallback(() => Destroy(root)));
         }
 
-        // A star flying from the Planet Group to its owner's Complete Systems counter, which lights when it lands.
-        private void StarFlight(FeedbackCue cue, RectTransform from, float scale)
+        // The completion title pops in, holds, then shrinks into its owner's counter. Reduce Motion only fades it.
+        private void StarFlight(FeedbackCue cue, float scale)
         {
             var owner = cue.Player ?? _renderer.Viewer;
             var layer = EnsureLayer();
-            var root = Ui.Rect("Star", layer, typeof(CanvasGroup));
+            var root = Ui.Rect("System Complete", layer, typeof(CanvasGroup));
             var canvasGroup = root.GetComponent<CanvasGroup>();
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
-            root.sizeDelta = new Vector2(StarSize, StarSize);
-            var image = Ui.Panel("Star", root, Tokens.Colors.Accent, _renderer.StarSprite);
-            image.raycastTarget = false;
-            Ui.Stretch(image.rectTransform);
-            var start = Centre(from);
+            var colour = cue.System.HasValue ? CardPalette.SystemColour(cue.System.Value) : Tokens.Colors.Accent;
+            var title = Ui.Text("Title", root, _renderer.HeadingFont, Tokens.Type.Caption, colour,
+                TextAlignmentOptions.Center, "SYSTEM COMPLETE");
+            title.characterSpacing = 6f;
+            var name = Ui.Text("System", root, _renderer.HeadingFont, Tokens.Type.Heading, Tokens.Colors.Text,
+                TextAlignmentOptions.Center, cue.System.HasValue ? StarSystems.Get(cue.System.Value).Name.ToUpperInvariant() : "");
+            var width = Mathf.Max(620f, title.preferredWidth + 48f, name.preferredWidth + 48f);
+            var titleHeight = title.preferredHeight;
+            var nameHeight = name.preferredHeight;
+            root.sizeDelta = new Vector2(width, titleHeight + nameHeight + 36f);
+            var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f));
+            Ui.Stretch(strip.rectTransform);
+            strip.transform.SetAsFirstSibling();
+            var glass = Ui.Panel("Glass", root, CardPalette.WithAlpha(colour, 0.18f), Surfaces.Glass);
+            Ui.Stretch(glass.rectTransform);
+            glass.transform.SetSiblingIndex(1);
+            AddBar(root, colour, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, BannerEdge));
+            AddBar(root, colour, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, BannerEdge));
+            Ui.Place(title.rectTransform, 24f, 12f, width - 48f, titleHeight);
+            Ui.Place(name.rectTransform, 24f, titleHeight + 18f, width - 48f, nameHeight);
+            var reduced = _renderer.ReduceMotion;
+            var size = Mathf.Min(1f, (layer.rect.width - 48f) / width) * (owner == _renderer.Viewer ? 1f : 0.5f);
+            var pod = _renderer.CommPodOf(owner);
+            var start = owner == _renderer.Viewer || pod == null ? Centre(layer) : Centre(pod);
+            // Keep an opponent's strip inside the viewport even when their Comm Pod is against an edge.
+            var local = layer.InverseTransformPoint(start);
+            var halfWidth = width * size / 2f;
+            local.x = Mathf.Clamp(local.x, layer.rect.xMin + halfWidth, layer.rect.xMax - halfWidth);
+            start = layer.TransformPoint(local);
             root.position = start;
-            var target = _renderer.CounterOf(owner);
-            var end = Centre(target);
-            var arc = Vector3.up * (StarArc * layer.lossyScale.y);
-            var duration = StarDuration * scale;
-            Run(Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
+            root.localScale = Vector3.one * size * (reduced ? 1f : 0.85f);
+            canvasGroup.alpha = 0f;
+            var duration = CompletionDuration * scale;
+            var completion = Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
                 {
                     if (root == null) return;
-                    var eased = t * t * (3f - 2f * t);
-                    root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
-                    var size = 1f + StarPulse * Mathf.Sin(t * Mathf.PI);
-                    root.localScale = new Vector3(size, size, 1f);
+                    canvasGroup.alpha = Mathf.Min(t / CompletionPopEnd, (1f - t) / (1f - CompletionHoldEnd), 1f);
+                    if (reduced) return;
+                    var flight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CompletionHoldEnd, 1f, t));
+                    var target = _renderer.CounterOf(owner);
+                    if (target != null) root.position = Vector3.Lerp(start, Centre(target), flight);
+                    var pop = Mathf.SmoothStep(0.85f, 1f, t / CompletionPopEnd);
+                    root.localScale = Vector3.one * (size * Mathf.Lerp(pop, 0.08f, flight));
                 }, Ease.Linear))
                 .ChainCallback(() =>
                 {
+                    Land(owner, _renderer.CounterOf(owner), scale);
                     Destroy(root);
-                    Land(owner, target, scale);
-                }));
+                });
+            _completing.RemoveAll(s => !s.isAlive);
+            _completing.Add(completion);
+            Run(completion);
         }
 
         // "+N Planet" rising from the Planet Group that gained the Planets.
@@ -639,7 +676,7 @@ namespace StarCartel.Presentation
             var player = cue.Player.Value;
             var system = cue.System.Value;
             var zone = cue.GroupIndex;
-            Run(Sequence.Create().ChainDelay(waitsForStar ? StarDuration * scale : 0f).ChainCallback(() =>
+            Run(Sequence.Create().ChainDelay(waitsForStar ? CompletionDuration * scale : 0f).ChainCallback(() =>
             {
                 _renderer.ShowTaxNow(cue);
                 Punch(_renderer.PlanetGroupOf(player, system, zone), scale);

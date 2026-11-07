@@ -36,9 +36,31 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>The viewer's progress while they pay, such as "Paid 3 / 5": what the chosen cards are worth against what is owed.</summary>
-        public static string LedgerPaid(LedgerRow row) =>
-            $"Paid {Crystals.Format(row.ChosenTotal)} / {Crystals.Format(row.Owed ?? 0)}";
+        /// <summary>
+        /// The viewer's progress while they pay, such as "Selected 6 / owes 5◆": what the chosen cards are worth against what is
+        /// owed. "Paid" is for after the payment is made.
+        /// </summary>
+        public static string LedgerSelected(LedgerRow row) =>
+            $"Selected {row.ChosenTotal} / owes {Crystals.Format(row.Owed ?? 0)}";
+
+        /// <summary>
+        /// The line under "Selected x / owes y◆" once something is chosen: how many Planets go to <paramref name="creditor"/>
+        /// (or, with no Planet chosen, the Crystals that do), and "overpaid z◆, no change" when the choice overpays. Null
+        /// while nothing is chosen.
+        /// </summary>
+        public static string PaymentOutcome(LedgerRow row, string creditor)
+        {
+            if (row.Chosen.Count == 0) return null;
+            var planets = row.Chosen.Count(c => c.Definition.IsPlanet);
+            var parts = new List<string>
+            {
+                planets == 0 ? $"{Crystals.Format(row.ChosenTotal)} goes to {creditor}"
+                    : planets == 1 ? $"1 Planet goes to {creditor}" : $"{planets} Planets go to {creditor}",
+            };
+            var overpaid = row.Owed != null && row.ChosenTotal > row.Owed.Value ? row.ChosenTotal - row.Owed.Value : 0;
+            if (overpaid > 0) parts.Add($"overpaid {Crystals.Format(overpaid)}, no change");
+            return string.Join(" · ", parts);
+        }
 
         /// <summary>The header of a Payment Ledger, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
         public static string PaymentTitle(PaymentLedger scene)

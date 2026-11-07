@@ -237,11 +237,12 @@ namespace StarCartel.Tests
         [Test]
         public void ThePaymentOfOneTarget_IsAskedAbout_BeforeTheNextTargetOfTheAction()
         {
-            var game = GameWhere(new[] { Rogue, GalacticGala }, new[] { Orion }, new CardDefinition[0]);
+            var game = GameWhere(new[] { Rogue, GalacticGala }, new[] { Orion }, new[] { Money1 });
             PlayUnassigned(game, P0);
             GameAssert.Accepted(game, new EndTurn(P0));
             var orion = Place(game, P1, Orion);
             GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlayToVault(P2, InHand(game, P2, Money1).InstanceId));
             GameAssert.Accepted(game, new EndTurn(P2));
             GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId));
             GameAssert.Accepted(game, new PayDebt(P1, new[] { orion.InstanceId }));

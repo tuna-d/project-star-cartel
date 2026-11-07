@@ -308,6 +308,7 @@ namespace StarCartel.Presentation
             StopPaymentMotion();
             var motion = PlanPaymentMotion(screen);
             Lights.Clear();
+            var previous = _screen;
             ForgetSummariesFor(screen);
             _screen = screen;
             _playControls.Clear();
@@ -320,6 +321,7 @@ namespace StarCartel.Presentation
             {
                 ShowGame(screen);
                 PlayPaymentMotion(screen, motion);
+                PlayPickFlights(previous, screen);
             }
             ReturnPlayPicture();
             var badges = 0;
@@ -501,8 +503,8 @@ namespace StarCartel.Presentation
             var cover = Ui.Panel("Handoff cover", handoffArea, Tokens.Colors.Background);
             cover.raycastTarget = true;
             Ui.StretchOverScreen(cover.rectTransform);
-            var panel = Ui.Panel("Handoff", handoffArea, Color.clear);
-            Ui.Stretch(panel.rectTransform);
+            var panel = Ui.Stretch(Ui.Rect("Handoff", handoffArea));
+            ModalGlass.Add(panel);
 
             var name = screen.NameOf(screen.Viewer);
             var width = handoffArea.rect.width;

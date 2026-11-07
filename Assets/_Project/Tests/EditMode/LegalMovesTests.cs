@@ -24,7 +24,7 @@ namespace StarCartel.Tests
         [Test]
         public void LegalMoves_WhileADecisionIsPendingAreTheDecidingPlayers()
         {
-            var game = GameWhere(new[] { Bounty }, new[] { RaiseShields });
+            var game = GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
 
             Assert.AreEqual(P1, game.LegalMoves().Player);
@@ -175,7 +175,7 @@ namespace StarCartel.Tests
         [Test]
         public void LegalMoves_ForAShieldDecisionAreDecliningOrEachRaiseShieldsInHand()
         {
-            var game = GameWhere(new[] { Bounty }, new[] { RaiseShields, RaiseShields });
+            var game = GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { RaiseShields, RaiseShields });
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
 
             var moves = game.LegalMoves();
@@ -189,7 +189,7 @@ namespace StarCartel.Tests
         [Test]
         public void LegalMoves_OfTheActivePlayerInAShieldChainLeaveOutRaiseShieldsOnceTheirPlaysAreUsed()
         {
-            var game = GameWhere(new[] { Money1, Money2, Bounty, RaiseShields }, new[] { RaiseShields });
+            var game = GameWhereOpponentsHaveBanked(new[] { Money1, Money2, Bounty, RaiseShields }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money1).InstanceId));
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money2).InstanceId));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
@@ -247,10 +247,10 @@ namespace StarCartel.Tests
         [Test]
         public void LegalMoves_ForAShieldDecisionNameNoPayment_WhenDecliningDemandsNone()
         {
-            // Nothing to pay with.
+            // Nothing to pay with: the target is asked nothing (Nothing to Pay), so no Shield Decision opens.
             var broke = GameWhere(new[] { Bounty }, new[] { RaiseShields });
             GameAssert.Accepted(broke, new PlayAction(P0, InHand(broke, P0, Bounty).InstanceId, P1));
-            Assert.IsNull(broke.LegalMoves().PaymentOnDecline);
+            Assert.IsNull(broke.PendingDecision);
 
             // An action that takes Planets.
             var spied = GameWhere(new[] { SpySatellite }, new[] { Orion, Money5 });
@@ -263,7 +263,7 @@ namespace StarCartel.Tests
             Assert.IsNull(spied.LegalMoves().PaymentOnDecline);
 
             // The player of a cancelled demand lets it stay cancelled.
-            var cancelled = GameWhere(new[] { Bounty, RaiseShields, Money5 }, new[] { RaiseShields });
+            var cancelled = GameWhereOpponentsHaveBanked(new[] { Bounty, RaiseShields, Money5 }, new[] { RaiseShields });
             GameAssert.Accepted(cancelled, new PlayToVault(P0, InHand(cancelled, P0, Money5).InstanceId));
             GameAssert.Accepted(cancelled, new PlayAction(P0, InHand(cancelled, P0, Bounty).InstanceId, P1));
             GameAssert.Accepted(cancelled, new PlayRaiseShields(P1, InHand(cancelled, P1, RaiseShields).InstanceId));

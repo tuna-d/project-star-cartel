@@ -21,6 +21,36 @@ namespace StarCartel.Tests
         private Mouse _mouse;
         private Keyboard _keyboard;
 
+        [UnityTest]
+        public IEnumerator PauseAndItsPages_UseTheLedgerGlass()
+        {
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.pKey);
+            AssertModalGlass("Pause");
+            yield return Click("SETTINGS");
+            AssertModalGlass("Settings");
+            yield return Click("BACK");
+            yield return Click("HOW TO PLAY");
+            AssertModalGlass("How to Play");
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("MAIN MENU");
+            AssertModalGlass("Pause");
+        }
+
+        private static void AssertModalGlass(string name)
+        {
+            var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                .Single(t => t.gameObject.activeInHierarchy && t.name == name && t.parent.name == "Pause page");
+            Assert.IsNull(panel.GetComponent<Image>(), "No flat panel behind the glass.");
+            var glass = panel.Find("Glass");
+            Assert.IsNotNull(glass, name + " uses the shared glass.");
+            Assert.AreSame(Surfaces.LedgerGlass, glass.GetComponent<Image>().sprite);
+            Assert.IsNotNull(panel.Find("Glass rim"));
+            Assert.IsNotNull(panel.Find("Glass sheen"));
+            Assert.IsNotNull(panel.Find("Glass top edge"));
+            Assert.IsNotNull(panel.Find("Glass shadow"));
+        }
+
         [TearDown]
         public void ForgetSetup()
         {
@@ -505,6 +535,9 @@ namespace StarCartel.Tests
 
             yield return Click("SETTINGS");
             Assert.IsTrue(Shows("AI SPEED") && Shows("AUTO END TURN"), "The main menu opens the Settings screen.");
+            var panel = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Single(i => i.name == "Settings");
+            Assert.AreSame(Surfaces.Glass, panel.sprite, "Main menu Settings retain their original surface.");
+            Assert.IsNull(panel.transform.Find("Glass"));
 
             yield return Click("BACK");
             Assert.IsFalse(Shows("AI SPEED"), "Back closes it.");
