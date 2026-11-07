@@ -547,9 +547,12 @@ namespace StarCartel.Presentation
             var titleHeight = title.preferredHeight;
             var nameHeight = name.preferredHeight;
             root.sizeDelta = new Vector2(width, titleHeight + nameHeight + 36f);
-            var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), Surfaces.Glass);
+            var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f));
             Ui.Stretch(strip.rectTransform);
             strip.transform.SetAsFirstSibling();
+            var glass = Ui.Panel("Glass", root, CardPalette.WithAlpha(colour, 0.18f), Surfaces.Glass);
+            Ui.Stretch(glass.rectTransform);
+            glass.transform.SetSiblingIndex(1);
             AddBar(root, colour, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, BannerEdge));
             AddBar(root, colour, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, BannerEdge));
             Ui.Place(title.rectTransform, 24f, 12f, width - 48f, titleHeight);

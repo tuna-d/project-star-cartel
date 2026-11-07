@@ -100,10 +100,11 @@ namespace StarCartel.Tests
                         renderer.ReduceMotion = false;
                         Canvas.ForceUpdateCanvases();
                         var owner = opponent ? session.Screen.Opponents[0].Player : session.Screen.Viewer;
+                        var system = opponent ? GameCore.StarSystemId.Draco : GameCore.StarSystemId.Lyra;
                         var cues = new[]
                         {
-                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, owner, GameCore.StarSystemId.Lyra, 0),
-                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, GameCore.StarSystemId.Lyra, 0),
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, owner, system, 0),
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, system, 0),
                         };
                         effects.Begin(cues);
                         effects.Play(cues);
