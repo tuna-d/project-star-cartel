@@ -305,6 +305,7 @@ namespace StarCartel.Presentation
             StopPaymentMotion();
             var motion = PlanPaymentMotion(screen);
             Lights.Clear();
+            ForgetSummariesFor(screen);
             _screen = screen;
             _playControls.Clear();
             _shieldsWindowBar = null;
