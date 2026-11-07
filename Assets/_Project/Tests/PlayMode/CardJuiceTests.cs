@@ -180,7 +180,7 @@ namespace StarCartel.Tests
             card.OnPointerEnter(new PointerEventData(EventSystem.current));
             yield return Rest(0.2f);
             Assert.Less(rect.localScale.x, 1.2f, "Before the third of a second only today's small hover shows.");
-            yield return Rest(0.9f);
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the card to finish enlarging");
 
             Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
             Assert.AreEqual(restBottom, WorldBounds(rect).yMin, 8f, "The bottom edge stays in the fan.");
@@ -192,7 +192,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(other.Value, ((RectTransform)other.Key.transform).anchoredPosition, "The other cards stay where they are.");
 
             card.OnPointerExit(new PointerEventData(EventSystem.current));
-            yield return Rest(0.6f);
+            yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
             Assert.AreEqual(1f, rect.localScale.x, 0.001f, "Leaving the card returns it.");
         }
 
@@ -254,11 +254,11 @@ namespace StarCartel.Tests
             var card = MiddleHandCard();
             var rect = (RectTransform)card.transform;
             Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
-            yield return Rest(1.2f);
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the mouse resting on the card to enlarge it");
             Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
 
             Set(mouse.position, new Vector2(5f, Screen.height - 5f));
-            yield return Rest(0.6f);
+            yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
             Assert.AreEqual(1f, rect.localScale.x, 0.001f);
         }
 
