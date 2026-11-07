@@ -5,8 +5,10 @@ using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Accessibility;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -17,6 +19,29 @@ namespace StarCartel.Tests
     {
         [TearDown]
         public void ForgetSetup() => GameLaunch.Setup = null;
+
+        [UnityTest]
+        public IEnumerator HoverAutoSort_ShowsItsCurrentState_AndExitHidesIt([Values(false, true)] bool on)
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            session.SetAutoSort(on);
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.HandOf(renderer.Viewer).Find("AutoSort").gameObject.activeInHierarchy,
+                "the current Auto-sort control");
+            var toggle = renderer.HandOf(renderer.Viewer).Find("AutoSort");
+            Assert.IsFalse(toggle.GetComponentsInChildren<TMP_Text>().Any(t => t.text.StartsWith("Auto-sort hand")));
+            var pointer = new PointerEventData(EventSystem.current);
+            ExecuteEvents.Execute(toggle.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            var tip = toggle.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text.StartsWith("Auto-sort hand"));
+            Assert.IsNotNull(tip, "Hover explains the Auto-sort icon and state.");
+            Assert.AreEqual("Auto-sort hand · " + (on ? "ON" : "OFF"), tip.text);
+            ExecuteEvents.Execute(toggle.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            Assert.IsFalse(tip.gameObject.activeInHierarchy, "The tooltip leaves when the pointer leaves.");
+        }
 
         [UnityTest]
         public IEnumerator AutoSort_ReenabledRetainsOneAccessibleNodeAndItsAction()
