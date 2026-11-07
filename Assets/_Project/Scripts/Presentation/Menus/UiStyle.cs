@@ -130,13 +130,12 @@ namespace StarCartel.Presentation
         {
             const float boxSize = Tokens.Size.CheckBox;
             var rect = Ui.Rect(label, parent);
+            // Keep the frame outside the tinted box so the unchecked state retains its contrast.
+            var frame = Ui.Panel("Frame", rect, Tokens.Colors.TextMuted, RoundedSprite);
+            Ui.Place(frame.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
             var box = Panel("Box", rect, raised: true, catchesClicks: true);
-            var frame = box.gameObject.AddComponent<Outline>();
-            frame.effectColor = Tokens.Colors.TextMuted;
-            frame.effectDistance = new Vector2(2f, -2f);
-            frame.useGraphicAlpha = false;
             box.color = Color.white; // the toggle's tints are the box's colours in full, not multiplied into SurfaceRaised again
-            Ui.Place(box.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
+            Ui.Place(box.rectTransform, 2f, (height - boxSize) / 2f + 2f, boxSize - 4f, boxSize - 4f);
             var check = Ui.Panel("Check", box.transform, Tokens.Colors.Accent, RoundedSprite);
             Ui.Stretch(check.rectTransform, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f);
             var text = Ui.Text("Label", rect, BodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, label);
