@@ -6,6 +6,7 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -144,6 +145,121 @@ namespace StarCartel.Tests
             card.OnPointerExit(data);
             yield return new WaitForSecondsRealtime(0.3f);
             Assert.AreEqual(0f, card.Hover, 0.001f);
+        }
+
+        private static Rect WorldBounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        /// <summary>The card in the hand's middle, whose centre no neighbour covers.</summary>
+        private static CardJuice MiddleHandCard()
+        {
+            var cards = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>();
+            return cards[cards.Length / 2];
+        }
+
+        private static IEnumerator Rest(float seconds)
+        {
+            for (var waited = 0f; waited < seconds; waited += Time.unscaledDeltaTime) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ARestingMouse_EnlargesTheCardTo1_7AfterAThirdOfASecond_KeepingItsBottomAndTheOtherCards()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return Open();
+            var card = MiddleHandCard();
+            var rect = (RectTransform)card.transform;
+            var others = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>()
+                .Where(c => c != card).ToDictionary(c => c, c => ((RectTransform)c.transform).anchoredPosition);
+            var restBottom = WorldBounds(rect).yMin;
+
+            card.OnPointerEnter(new PointerEventData(EventSystem.current));
+            yield return Rest(0.2f);
+            Assert.Less(rect.localScale.x, 1.2f, "Before the third of a second only today's small hover shows.");
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the card to finish enlarging");
+
+            Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
+            Assert.AreEqual(restBottom, WorldBounds(rect).yMin, 8f, "The bottom edge stays in the fan.");
+            Assert.Greater(WorldBounds(rect).height, WorldBounds(rect).width, "It stands upright.");
+            var areas = Object.FindFirstObjectByType<GameAreas>().All;
+            foreach (var banner in new[] { areas[3], areas[4] })
+                Assert.IsFalse(WorldBounds(rect).Overlaps(WorldBounds(banner)), $"{banner.name} stays uncovered.");
+            foreach (var other in others)
+                Assert.AreEqual(other.Value, ((RectTransform)other.Key.transform).anchoredPosition, "The other cards stay where they are.");
+
+            card.OnPointerExit(new PointerEventData(EventSystem.current));
+            yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
+            Assert.AreEqual(1f, rect.localScale.x, 0.001f, "Leaving the card returns it.");
+        }
+
+        [UnityTest]
+        public IEnumerator ReduceMotion_SnapsTheEnlargedCardWithoutAnimation()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.HandSways = false;
+            var card = MiddleHandCard();
+            card.OnPointerEnter(new PointerEventData(EventSystem.current));
+            var deadline = Time.unscaledTime + 2f;
+            while (card.Enlarged <= 0f && Time.unscaledTime < deadline) yield return null;
+            Assert.AreEqual(1f, card.Enlarged, "It is fully enlarged the moment it starts.");
+            yield return null;
+            Assert.AreEqual(1.7f, card.transform.localScale.x, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator ADraggedCard_IsNotEnlarged_AndAPointerGoneOrATouchNeverEnlarges()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return Open();
+            var card = MiddleHandCard();
+            card.OnPointerEnter(new PointerEventData(EventSystem.current));
+            card.OnBeginDrag(new PointerEventData(EventSystem.current));
+            yield return Rest(1f);
+            Assert.AreEqual(0f, card.Enlarged, "No enlarge while dragging.");
+            Assert.AreEqual(1f, card.transform.localScale.x, 0.001f);
+            card.OnEndDrag(new PointerEventData(EventSystem.current));
+
+            var other = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>().First();
+            var touch = new ExtendedPointerEventData(EventSystem.current) { pointerType = UIPointerType.Touch, pointerId = 7 };
+            other.OnPointerEnter(touch);
+            other.OnPointerDown(touch);
+            yield return Rest(1f);
+            Assert.AreEqual(0f, other.Enlarged, "A finger lifts the card but never enlarges it; long press zooms.");
+            other.OnPointerUp(touch);
+            other.OnPointerExit(touch);
+
+            var third = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>().Last();
+            third.OnPointerEnter(new PointerEventData(EventSystem.current));
+            yield return Rest(0.2f);
+            third.OnPointerExit(new PointerEventData(EventSystem.current));
+            yield return Rest(0.5f);
+            Assert.AreEqual(0f, third.Enlarged, "Leaving before the third of a second enlarges nothing.");
+        }
+
+        [UnityTest]
+        public IEnumerator ASimulatedMouse_RestingOnAHandCard_EnlargesIt_AndMovingAwayReturnsIt()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return Open();
+            var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            var module = Object.FindFirstObjectByType<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var card = MiddleHandCard();
+            var rect = (RectTransform)card.transform;
+            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the mouse resting on the card to enlarge it");
+            Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
+
+            Set(mouse.position, new Vector2(5f, Screen.height - 5f));
+            yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
+            Assert.AreEqual(1f, rect.localScale.x, 0.001f);
         }
 
         [UnityTest]

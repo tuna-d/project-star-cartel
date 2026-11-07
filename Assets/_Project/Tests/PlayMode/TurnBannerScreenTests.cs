@@ -24,8 +24,8 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Grace" }, seed: 7UL, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                && Object.FindFirstObjectByType<ScreenRenderer>().DrawCount > 0);
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
@@ -38,8 +38,6 @@ namespace StarCartel.Tests
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             ((RectTransform)canvas.transform).sizeDelta = new Vector2(width, height);
-            yield return null;
-            yield return null;
             Canvas.ForceUpdateCanvases();
         }
 
@@ -266,35 +264,140 @@ namespace StarCartel.Tests
             Assert.AreEqual(seat, _renderer.TurnText.GetComponent<TMP_Text>().color);
         }
         [UnityTest]
-        public IEnumerator TurnTimer_CountsDownItsBarAndSeconds_TurnsAmberForLastTenSeconds_AndHidesWhenOff()
+        public IEnumerator TurnTimer_PaymentAndDiscardUseTheSameVisibleRing(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool payment)
+        {
+            yield return Open(portrait);
+            HotSeatSession session;
+            if (payment)
+                session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
+                    openHands: true, turnTimerSeconds: 60);
+            else
+            {
+                var game = Game.Create(2, 7UL);
+                Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(0))).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(1))).Accepted);
+                session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
+                session.TimePassed(60f);
+                session.PlaybackFinished();
+            }
+            Assert.AreEqual(payment ? DecisionPanel.Payment : DecisionPanel.Discard, session.Screen.Panel);
+            _renderer.Render(session.Screen, false);
+            Canvas.ForceUpdateCanvases();
+            var timer = _renderer.GetComponentsInChildren<TurnTimerDisplay>(true).Single();
+            var ring = timer.transform.Find("Turn timer/Ring").GetComponent<Image>();
+            Assert.IsTrue(ring.isActiveAndEnabled, "Timed payment keeps END TURN and its ring visible in portrait too.");
+            var seconds = timer.transform.Find("Turn timer/Seconds").GetComponent<TMP_Text>();
+            Assert.AreEqual(payment ? "30" : "60", seconds.text);
+            session.TimePassed(payment ? 15f : 30f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual(payment ? "15" : "30", seconds.text);
+            Assert.AreEqual(0.5f, ring.fillAmount, 0.001f);
+            if (payment && portrait)
+            {
+                var canvas = (RectTransform)_renderer.transform;
+                Assert.IsFalse(GameAreas.LocalRect(canvas, _renderer.transform.Find("Safe/Table").GetComponent<RectTransform>()).Overlaps(
+                    GameAreas.LocalRect(canvas, ring.rectTransform)), "Payment cards leave room for the timer.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TurnTimer_WarningTicksOncePerSecond_AndFlashesUnlessMotionIsReduced(
+            [Values(false, true)] bool reduceMotion)
         {
             yield return Open();
             var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
             session.PlaybackFinished();
+            _renderer.ReduceMotion = reduceMotion;
             _renderer.Render(session.Screen, false);
-            var timer = _renderer.TurnText.parent.Find("Turn timer");
-            Assert.IsNotNull(timer, "The timed turn shows a countdown bar under the banner.");
-            Assert.IsTrue(timer.gameObject.activeInHierarchy);
-            var bar = _renderer.TurnTimerBar;
-            var seconds = _renderer.TurnTimerSeconds;
-            Assert.AreEqual("60s", seconds.text);
-            Assert.AreEqual(1f, bar.rectTransform.anchorMax.x, 0.001f);
-            session.TimePassed(30f);
+            var audio = AudioService.Instance;
+            var sounds = audio.EffectsStarted;
+            session.TimePassed(50f);
             _renderer.ShowTimeLeft(session.Screen);
-            Assert.AreEqual("30s", seconds.text);
-            Assert.AreEqual(0.5f, bar.rectTransform.anchorMax.x, 0.001f);
-            session.TimePassed(19f);
-            _renderer.ShowTimeLeft(session.Screen);
-            Assert.AreEqual(Tokens.Colors.Accent, bar.color, "Eleven seconds is outside the warning interval.");
+            Assert.AreEqual(sounds, audio.EffectsStarted, "No warning tick at ten seconds.");
             session.TimePassed(1f);
             _renderer.ShowTimeLeft(session.Screen);
-            Assert.AreEqual("10s", seconds.text);
-            Assert.AreEqual(Tokens.Colors.Warning, bar.color);
+            Assert.AreEqual(sounds + 1, audio.EffectsStarted);
+            _renderer.ShowTimeLeft(session.Screen);
+            _renderer.Render(session.Screen, false);
+            Assert.AreEqual(sounds + 1, audio.EffectsStarted, "Redraws do not repeat the tick.");
+            session.TimePassed(1f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual(sounds + 2, audio.EffectsStarted);
+            var face = _renderer.GetComponentInChildren<ThrusterKeyGraphic>();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var initial = face.canvasRenderer.GetMesh().colors32;
+            var changed = false;
+            var until = Time.unscaledTime + 0.6f;
+            while (Time.unscaledTime < until)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                changed |= !initial.SequenceEqual(face.canvasRenderer.GetMesh().colors32);
+            }
+            Assert.AreEqual(!reduceMotion, changed, "Reduce Motion keeps Warning steady.");
+        }
+
+        [UnityTest]
+        public IEnumerator TurnTimer_ExpiryShowsATemporaryStamp_ManualEndDoesNot([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            session.EndTurn();
+            _renderer.Render(session.Screen, false);
+            Assert.IsFalse(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "TIME UP"));
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            session.TimePassed(60f);
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<TurnEnded>());
+            _renderer.Render(session.Screen, false);
+            var stamp = _renderer.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text == "TIME UP");
+            Assert.IsNotNull(stamp, "Expiry is visible even though the session has already advanced.");
+            var until = Time.unscaledTime + 3f;
+            while (stamp.gameObject.activeInHierarchy && Time.unscaledTime < until) yield return null;
+            Assert.IsFalse(stamp.gameObject.activeInHierarchy, "The stamp clears briefly after expiry.");
+            _renderer.Render(session.Screen, false);
+            Assert.IsFalse(stamp.gameObject.activeInHierarchy, "Redrawing does not replay an old expiry.");
+        }
+
+        [UnityTest]
+        public IEnumerator TurnTimer_OnEndTurn_EmptiesItsRingAndWarnsBelowTenSeconds([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            var key = _renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn");
+            var timer = key.transform.Find("Turn timer");
+            Assert.IsNotNull(timer, "The countdown sits on END TURN.");
+            Assert.IsNull(_renderer.TurnText.parent.Find("Turn timer"), "The banner bar is removed.");
+            var ring = timer.Find("Ring").GetComponent<Image>();
+            var seconds = timer.GetComponentInChildren<TMP_Text>();
+            Assert.AreEqual(Image.FillMethod.Radial360, ring.fillMethod);
+            Assert.AreEqual("60", seconds.text);
+            Assert.AreEqual(1f, ring.fillAmount, 0.001f);
+            var normalSize = seconds.fontSize;
+            session.TimePassed(30f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual("30", seconds.text);
+            Assert.AreEqual(0.5f, ring.fillAmount, 0.001f);
+            session.TimePassed(20f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual(Tokens.Colors.Accent, seconds.color, "Ten seconds is outside the under-ten warning.");
+            session.TimePassed(1f);
+            _renderer.ShowTimeLeft(session.Screen);
+            Assert.AreEqual("9", seconds.text);
             Assert.AreEqual(Tokens.Colors.Warning, seconds.color);
+            Assert.Greater(seconds.fontSize, normalSize);
+            Assert.Less(((RectTransform)timer).TransformPoint(((RectTransform)timer).rect.center).x,
+                ((RectTransform)key.transform).TransformPoint(((RectTransform)key.transform).rect.center).x);
             var untimed = HotSeatSession.Start(2, 7UL, openHands: true);
             untimed.PlaybackFinished();
             _renderer.Render(untimed.Screen, false);
-            Assert.IsFalse(timer.gameObject.activeInHierarchy, "An untimed turn has no countdown bar or seconds.");
+            Assert.IsFalse(timer.gameObject.activeInHierarchy);
         }
     }
 }

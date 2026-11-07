@@ -154,6 +154,13 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// The opponents that arrived at Match Point (two Complete Systems) among <see cref="EventsToPlay"/>, each once per
+        /// stretch at Match Point: the screen warns of them once the events have played. Empty when none did, while the Handoff
+        /// Screen hides the game, and once the events have played. Never holds the viewer; the Spectator View hears of everyone.
+        /// </summary>
+        public IReadOnlyList<PlayerId> MatchPointAlerts { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -331,8 +338,11 @@ namespace StarCartel.Interaction
         /// </summary>
         public int? TurnTimeLeft { get; }
 
-        /// <summary>The full duration of the timed decision, so its countdown bar can show the fraction left.</summary>
+        /// <summary>The full duration of the timed decision, so its countdown ring can show the fraction left.</summary>
         public float? TurnTimeLimit { get; }
+
+        /// <summary>Number of Turn Timer expirations in this session, so redraws do not repeat the TIME UP stamp.</summary>
+        public int TurnTimerExpirations { get; }
 
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
@@ -464,8 +474,11 @@ namespace StarCartel.Interaction
             IReadOnlyCollection<int> receivedCards = null,
             IReadOnlyList<FloorColumn> floorOnArrival = null,
             IReadOnlyList<Card> vaultOnArrival = null,
-            IReadOnlyList<ActionSummary> summariesToPlay = null)
+            int turnTimerExpirations = 0,
+            IReadOnlyList<ActionSummary> summariesToPlay = null,
+            IReadOnlyList<PlayerId> matchPointAlerts = null)
         {
+            MatchPointAlerts = matchPointAlerts ?? new PlayerId[0];
             SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
@@ -517,6 +530,7 @@ namespace StarCartel.Interaction
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
+            TurnTimerExpirations = turnTimerExpirations;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
@@ -663,8 +677,26 @@ namespace StarCartel.Interaction
         /// <summary>Whether the action is cancelled as the chain stands.</summary>
         public bool ActionIsCancelled { get; }
 
-        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        /// <summary>
+        /// Who the window is about: "Incoming · Player 1" when the viewer is the target of an action, "Shields raised ·
+        /// Player 2" when the viewer is the action's player and its target raised shields against it.
+        /// </summary>
+        public string Source { get; }
+
+        /// <summary>The action card played, with the Double Taxes played with it: "Spy Satellite", "Regional Tax Levy with 1 Double Tax".</summary>
+        public string Action { get; }
+
+        /// <summary>
+        /// Who or what the action is aimed at, as the viewer reads it: "your Orion Planet", "your Complete System Orion" or
+        /// "you" when they are its target, otherwise the target's name such as "Player 2".
+        /// </summary>
+        public string Target { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target)
         {
+            Source = source;
+            Action = action;
+            Target = target;
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;

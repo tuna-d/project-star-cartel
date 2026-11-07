@@ -39,6 +39,7 @@ namespace StarCartel.Presentation
         [Header("Illustration")]
         [SerializeField] private CardIllustration artFirst;
         [SerializeField] private CardIllustration artSecond;
+        [SerializeField] private RegionalTaxField taxField;
         [SerializeField] private GameObject taxEmblem;
         [SerializeField] private Image taxEmblemIcon;
 
@@ -131,7 +132,9 @@ namespace StarCartel.Presentation
             innerFrame.SetActive(look.InnerFrame && filled);
 
             ShowArt(art, firstArt, secondArt);
-            var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
+            var emblemOverArt = look.TaxEmblemOverArt;
+            taxField.gameObject.SetActive(emblemOverArt);
+            if (emblemOverArt) taxField.Show(look.Ribbon[0], look.Ribbon[1]);
 
             var isChip = look.CrystalChip;
             var showPlate = !isChip && !filled;
@@ -159,9 +162,9 @@ namespace StarCartel.Presentation
             var sprite = visual != null ? visual.Icon : null;
             var onRibbon = look.Ribbon.Count > 0;
             taxEmblem.SetActive(emblemOverArt && sprite != null);
-            ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, look.IconColour);
+            ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, CardPalette.Text);
             // An illustration takes the place of the card's icon; without one the icon fills the art area.
-            ShowIcon(icon, hasArt || isChip ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
+            ShowIcon(icon, hasArt || isChip || emblemOverArt ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
             var iconSize = (look.LargeIcon ? LargeIconSize : IconSize) * scale;
             icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
             _iconHeight = iconSize;
@@ -203,6 +206,7 @@ namespace StarCartel.Presentation
             body.offsetMax = new Vector2(body.offsetMax.x, -(artHeight + plateHeight + BodyGap) * scale);
             SetTop(artFirst.rectTransform, shift, artHeight);
             SetTop(artSecond.rectTransform, shift, artHeight);
+            SetTop(taxField.rectTransform, shift, artHeight);
             SetTop(plate, plateTop, plateHeight);
             SetTop(displayName.rectTransform, plateTop, plateHeight);
             SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);

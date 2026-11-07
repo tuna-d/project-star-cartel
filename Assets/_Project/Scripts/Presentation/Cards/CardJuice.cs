@@ -7,8 +7,10 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The life of a card in the Human Player's hand: it sways gently, and a hovered card lifts, tilts and grows slightly
-    /// with a springy curve. Sway is skipped while the hand is told to stay still (Reduce Motion); the hover stays. A
-    /// card being dragged takes neither: it follows the pointer. Decides nothing about the game.
+    /// with a springy curve. A pointer that rests on the card for <see cref="EnlargeDwell"/> seconds enlarges it to
+    /// <see cref="EnlargeScale"/> above the fan, upright, its bottom edge staying where it was; a finger never does (a long
+    /// press zooms). Sway is skipped while the hand is told to stay still (Reduce Motion); the hover stays, and the enlarge
+    /// snaps. A card being dragged takes none of it: it follows the pointer. Decides nothing about the game.
     /// </summary>
     public sealed class CardJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IBeginDragHandler, IEndDragHandler, IPointerDownHandler, IPointerUpHandler
     {
@@ -23,6 +25,11 @@ namespace StarCartel.Presentation
         public const float HoverScale = 1.07f;
         public const float HoverDuration = 0.28f;
         public const float HoverReleaseDuration = 0.18f;
+
+        /// <summary>How large a card the pointer rests on grows, as a multiple of its size in the fan, after how many seconds of resting, and over how long.</summary>
+        public const float EnlargeScale = 1.7f;
+        public const float EnlargeDwell = 0.35f;
+        public const float EnlargeDuration = 0.22f;
 
         /// <summary>A usable special card hops once every this many seconds; several usable cards take turns within it.</summary>
         public const float HopPeriod = 5f;
@@ -41,9 +48,15 @@ namespace StarCartel.Presentation
         private bool _hovering;
         private bool _pointerInside;
         private float _hover;
-        private float _appliedLift;
+        private Vector2 _appliedOffset;
         private bool _dragging;
         private Tween _hoverTween;
+        private Tween _enlargeTween;
+        private bool _touched;
+        private float _dwell;
+
+        /// <summary>The enlarge amount, from 0 (as in the fan) to 1 (at <see cref="EnlargeScale"/>).</summary>
+        public float Enlarged { get; private set; }
 
         /// <summary>The hover amount, from 0 (resting) to 1 (fully lifted); it overshoots a little while it springs.</summary>
         public float Hover => _hover;
@@ -93,19 +106,26 @@ namespace StarCartel.Presentation
         public void OnPointerEnter(PointerEventData eventData)
         {
             _pointerInside = true;
+            _touched = eventData is ExtendedPointerEventData { pointerType: UIPointerType.Touch };
+            _dwell = 0f;
             // A held card uses its own Canvas, so raycasts can reach the hand underneath it.
             // Do not let those cards rise above the card that is about to return.
             if (CardDrag.AnyHeld) return;
             SetHovered(true);
         }
 
-        public void OnPointerDown(PointerEventData eventData) => SetHovered(true);
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData is ExtendedPointerEventData { pointerType: UIPointerType.Touch }) _touched = true;
+            SetHovered(true);
+        }
 
         public void OnPointerUp(PointerEventData eventData) => SetHovered(_pointerInside && eventData is not ExtendedPointerEventData { pointerType: UIPointerType.Touch });
 
         public void OnPointerExit(PointerEventData eventData)
         {
             _pointerInside = false;
+            _touched = false;
             SetHovered(false);
         }
 
@@ -122,6 +142,7 @@ namespace StarCartel.Presentation
         private void SetHovered(bool hovered)
         {
             if (_dragging) return;
+            if (!hovered) StopEnlarging(true);
             if (hovered && !_hovering)
             {
                 _restSibling = transform.GetSiblingIndex();
@@ -135,9 +156,51 @@ namespace StarCartel.Presentation
                 hovered ? Ease.OutBack : Ease.OutCubic, useUnscaledTime: true);
         }
 
+        /// <summary>Whether the hand is told to stay still (Reduce Motion): the enlarge then snaps.</summary>
+        private bool Still => !_handSways();
+
+        private void StartEnlarging()
+        {
+            if (_enlargeTween.isAlive) _enlargeTween.Stop();
+            if (Still)
+            {
+                Enlarged = 1f;
+                return;
+            }
+            _enlargeTween = Tween.Custom(this, Enlarged, 1f, EnlargeDuration, (juice, value) => juice.Enlarged = value,
+                Ease.OutCubic, useUnscaledTime: true);
+        }
+
+        private void StopEnlarging(bool animated)
+        {
+            _dwell = 0f;
+            if (_enlargeTween.isAlive) _enlargeTween.Stop();
+            if (!animated || Still || Enlarged <= 0f)
+            {
+                Enlarged = 0f;
+                return;
+            }
+            _enlargeTween = Tween.Custom(this, Enlarged, 0f, HoverReleaseDuration, (juice, value) => juice.Enlarged = value,
+                Ease.OutCubic, useUnscaledTime: true);
+        }
+
+        /// <summary>Counts how long a mouse has rested on the card, and enlarges it once that is <see cref="EnlargeDwell"/>.</summary>
+        private void RestOnTheCard()
+        {
+            if (!(_hovering && _pointerInside && !_touched && !CardDrag.AnyHeld))
+            {
+                _dwell = 0f;
+                return;
+            }
+            if (_dwell >= EnlargeDwell) return;
+            _dwell += Time.unscaledDeltaTime;
+            if (_dwell >= EnlargeDwell) StartEnlarging();
+        }
+
         /// <summary>Puts the card back where it rests: no hover, no sway, and the lift taken off its position.</summary>
         private void Rest()
         {
+            StopEnlarging(false);
             if (_hoverTween.isAlive) _hoverTween.Stop();
             if (_hovering) transform.SetSiblingIndex(_restSibling);
             _hovering = false;
@@ -154,28 +217,40 @@ namespace StarCartel.Presentation
             Sway = motion ? SwayAt(Time.unscaledTime, _phase) : 0f;
             // A usable card glows always but hops only while the hand is allowed to move (not under Reduce Motion).
             Hop = motion && _hopSlot >= 0 ? HopAt(Clock(), _hopSlot, _hopCount) : 0f;
+            RestOnTheCard();
             Apply(Sway, _hover);
         }
 
         private void OnDisable()
         {
             if (_hoverTween.isAlive) _hoverTween.Stop();
+            if (_enlargeTween.isAlive) _enlargeTween.Stop();
         }
 
         private void Apply(float sway, float hover)
         {
             var rect = (RectTransform)transform;
-            rect.localRotation = _fanRotation * Quaternion.Euler(0f, 0f, sway + HoverTilt * hover);
-            var scale = 1f + (HoverScale - 1f) * hover;
+            var fan = _fanRotation * Quaternion.Euler(0f, 0f, sway + HoverTilt * hover);
+            rect.localRotation = Quaternion.Slerp(fan, Quaternion.identity, Enlarged);
+            var scale = Mathf.Lerp(1f + (HoverScale - 1f) * hover, EnlargeScale, Enlarged);
             rect.localScale = new Vector3(scale, scale, 1f);
-            var lift = HoverLift * hover + Hop;
-            if (!Mathf.Approximately(lift, _appliedLift))
+            var offset = Vector2.Lerp(new Vector2(0f, HoverLift * hover + Hop), EnlargedOffset(rect), Enlarged);
+            if ((offset - _appliedOffset).sqrMagnitude > 1e-6f)
             {
-                var position = rect.anchoredPosition;
-                position.y += lift - _appliedLift;
-                rect.anchoredPosition = position;
-                _appliedLift = lift;
+                rect.anchoredPosition += offset - _appliedOffset;
+                _appliedOffset = offset;
             }
+        }
+
+        /// <summary>
+        /// How far the card's pivot moves from its place in the fan so that, enlarged to <see cref="EnlargeScale"/> and
+        /// upright, its bottom-centre sits where it sat in the fan: the card grows upwards.
+        /// </summary>
+        private Vector2 EnlargedOffset(RectTransform rect)
+        {
+            var size = rect.rect.size;
+            var bottom = new Vector3((0.5f - rect.pivot.x) * size.x, -rect.pivot.y * size.y, 0f);
+            return (Vector2)(_fanRotation * bottom) - EnlargeScale * (Vector2)bottom;
         }
     }
 }

@@ -73,7 +73,7 @@ namespace StarCartel.Interaction
         private const ulong AIStreamBase = 1000UL;
 
         /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
-        public const float ShieldsWindowSeconds = 5f;
+        public const float ShieldsWindowSeconds = 8f;
 
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
@@ -113,6 +113,10 @@ namespace StarCartel.Interaction
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+
+        /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
+        private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
+        private readonly List<PlayerId> _alertsToPlay = new List<PlayerId>();
         private PlaybackSpeed _playback;
         private string _rejection;
 
@@ -163,6 +167,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
+        private int _turnTimerExpirations;
 
         /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
         private float _decisionTime;
@@ -693,6 +698,7 @@ namespace StarCartel.Interaction
                 else _decisionTime += seconds;
                 if (TimeUsed(timed) >= timed.Limit)
                 {
+                    _turnTimerExpirations++;
                     TimeRanOut();
                     return;
                 }
@@ -750,6 +756,7 @@ namespace StarCartel.Interaction
         {
             if (_eventsToPlay.Count == 0) return;
             _eventsToPlay = NoEvents;
+            _alertsToPlay.Clear();
             Refresh();
         }
 
@@ -855,6 +862,21 @@ namespace StarCartel.Interaction
         {
             if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
             _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
+            if (events.Count > 0) _alertsToPlay.AddRange(NewMatchPointArrivals());
+        }
+
+        /// <summary>
+        /// The opponents who arrived at Match Point since the viewer last looked, as <see cref="MatchPointWatch"/> counts
+        /// stretches. The Spectator View is told of every player, as it has no opponents of its own. None once the game is over.
+        /// </summary>
+        private IReadOnlyList<PlayerId> NewMatchPointArrivals()
+        {
+            if (_game.Outcome != null) return NoPlayers;
+            var viewer = Viewer;
+            var view = _game.ViewFor(viewer);
+            var atMatchPoint = Enumerable.Range(0, _game.PlayerCount).Select(seat => new PlayerId(seat))
+                .Where(player => (Spectating || player != viewer) && view.IsAtMatchPoint(player));
+            return _matchPointWatch.Arrivals(Spectating ? _game.PlayerCount : viewer.Index, atMatchPoint);
         }
 
         /// <summary>
@@ -1312,7 +1334,7 @@ namespace StarCartel.Interaction
                 canConfirm,
                 shieldsWindow,
                 canRaiseShields,
-                shield != null ? PromptFor(shield) : null,
+                shield != null ? PromptFor(view, shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
@@ -1336,6 +1358,7 @@ namespace StarCartel.Interaction
                 openLedger,
                 hidden ? null : _playedPileOwners.TopOwner(view.PlayedPile),
                 turnTimeLimit: _timed?.Limit,
+                turnTimerExpirations: _turnTimerExpirations,
                 winningHint: winningHint,
                 choiceSide: hidden ? CardChoiceSide.Neither : ChoiceSideFor(view),
                 usableSpecialCards: UsableSpecialCards(view, canRaiseShields),
@@ -1347,7 +1370,8 @@ namespace StarCartel.Interaction
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,
-                summariesToPlay: hidden ? null : SummariesToPlay(viewer));
+                summariesToPlay: hidden ? null : SummariesToPlay(viewer),
+                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray());
 
             EndTurnIfNothingElseLeft();
         }
@@ -1734,6 +1758,20 @@ namespace StarCartel.Interaction
             return doubles == 0 ? name : $"{name} with {doubles} Double Tax{(doubles == 1 ? "" : "es")}";
         }
 
+        /// <summary>
+        /// Who or what an action is aimed at, as the viewer reads it: "you", "your Orion Planet" or "your Complete System
+        /// Orion" when they are its target, otherwise the target's name. Reads the action only, never the viewer's hand.
+        /// </summary>
+        private string AimedAt(PlayerView view, ShieldDecision shield)
+        {
+            var action = shield.Action;
+            if (shield.Player != action.Target) return _names[action.Target.Index];
+            if (action.Planet == null) return "you";
+            if (action.Card.Definition.ActionType == ActionType.SystemInvasion)
+                return $"your Complete System {StarSystems.Get(Locate(view, action.Planet.InstanceId).Group.System).Name}";
+            return $"your {Notifications.PlanetName(action.Planet.Definition)}";
+        }
+
         /// <summary>What an action takes from its target, who is the viewer: "5 Cr", "they take your Orion Planet"…</summary>
         private static string WhatItTakes(PlayerView view, TargetedAction action)
         {
@@ -1755,7 +1793,7 @@ namespace StarCartel.Interaction
         /// the action, and where the action stands. The wording never depends on whether the viewer holds a Raise Shields,
         /// so it gives nothing of their hand away.
         /// </summary>
-        private ShieldPrompt PromptFor(ShieldDecision shield)
+        private ShieldPrompt PromptFor(PlayerView view, ShieldDecision shield)
         {
             var action = shield.Action;
             var card = Notifications.CardName(action.Card);
@@ -1763,7 +1801,9 @@ namespace StarCartel.Interaction
                 $"{_names[player.Index]} raised shields: the {card} is {(player == action.Target ? "cancelled" : "restored")}").ToArray();
             var standing = shield.ActionIsCancelled ? "is cancelled" : "takes effect";
             var status = $"The {card} {standing} unless you raise shields.";
-            return new ShieldPrompt(chain, status, shield.ActionIsCancelled);
+            var answeringTarget = shield.Player == action.Target;
+            var source = answeringTarget ? $"Incoming · {_names[action.Player.Index]}" : $"Shields raised · {_names[action.Target.Index]}";
+            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
         private string Prompt(PlayerView view, WinningHint winningHint)

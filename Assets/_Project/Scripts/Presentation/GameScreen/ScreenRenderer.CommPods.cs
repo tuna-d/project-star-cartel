@@ -47,6 +47,8 @@ namespace StarCartel.Presentation
         private const float CommPodOpenDuration = 0.18f;
         private const float CommPodCloseDuration = 0.12f;
         private const float PulseDuration = 0.9f;
+        private const float MatchPointPulseLow = 0.15f;
+        private const float MatchPointPulseHigh = 0.6f;
 
         /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
@@ -228,12 +230,13 @@ namespace StarCartel.Presentation
             var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
             Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, CommPodPillHeight);
             var outline = pill.gameObject.AddComponent<Outline>();
-            outline.effectColor = CardPalette.WithAlpha(colour, playingAI ? 1f : 0.7f);
+            outline.effectColor = table.IsMatchPoint ? CardPalette.Attack : CardPalette.WithAlpha(colour, playingAI ? 1f : 0.7f);
             outline.effectDistance = Vector2.one * (playingAI ? 2f : 1f);
             pill.raycastTarget = false;
             var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
             PlaceCommPodGlow(lit.rectTransform, pillX, pillWidth);
             lit.enabled = false;
+            if (table.IsMatchPoint) ShowMatchPointPulse(body.transform, pillX, pillWidth);
             if (table.IsActive) _activeCommPods.Add(player);
             if (playingAI)
             {
@@ -322,6 +325,20 @@ namespace StarCartel.Presentation
                 else if (holdsTargets) Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
                 Clickable(body, () => ToggleCommPod(player));
             }
+        }
+
+        /// <summary>
+        /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn
+        /// again each time the screen is, so it lasts exactly that long). Reduce Motion leaves it lit and still.
+        /// </summary>
+        private void ShowMatchPointPulse(Transform parent, float pillX, float pillWidth)
+        {
+            var pulse = Art("Match Point pulse", parent, PaymentSpark, CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseHigh));
+            PlaceCommPodGlow(pulse.rectTransform, pillX, pillWidth);
+            pulse.raycastTarget = false;
+            if (ReduceMotion) return;
+            pulse.color = CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseLow);
+            Tween.Alpha(pulse, MatchPointPulseLow, MatchPointPulseHigh, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
         /// <summary>Places a glow so it extends past the pill by the glow margin on every side.</summary>

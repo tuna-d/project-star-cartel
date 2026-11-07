@@ -57,6 +57,12 @@ namespace StarCartel.Interaction
 
         /// <summary>A star leaving its owner's Complete Systems counter for the Planet Group that is no longer complete. Never left out by Reduce Motion.</summary>
         StarLoss,
+
+        /// <summary>
+        /// The alarm of an opponent arriving at Match Point: a red sweep along the screen's edges once and a ribbon naming
+        /// <see cref="FeedbackCue.Player"/> across the middle, then both fade. Reduce Motion keeps the ribbon (it only fades) and leaves out the sweep.
+        /// </summary>
+        MatchPointAlarm,
     }
 
     /// <summary>What a <see cref="FeedbackCue"/> is aimed at.</summary>
@@ -311,6 +317,18 @@ namespace StarCartel.Interaction
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Burst, CueTarget.Table, player, group.System));
                     cues.Add(FeedbackCue.PlayMotion(MotionCueKind.Glow, CueTarget.Table, player, group.System));
                 }
+            return Finish(cues, null, context);
+        }
+
+        /// <summary>
+        /// The cues of <paramref name="arrivals"/> (see <see cref="ScreenModel.MatchPointAlerts"/>): the warning sound once, and an
+        /// alarm for each player in turn. Reduce Motion keeps them all; drawing the alarm leaves out its sweep.
+        /// </summary>
+        public static IReadOnlyList<FeedbackCue> ForMatchPointAlerts(IReadOnlyList<PlayerId> arrivals, FeedbackContext context)
+        {
+            var cues = new List<FeedbackCue>();
+            if (arrivals.Count > 0) cues.Add(FeedbackCue.PlaySound(SoundCue.MatchPoint));
+            cues.AddRange(arrivals.Select(player => FeedbackCue.PlayMotion(MotionCueKind.MatchPointAlarm, CueTarget.Screen, player)));
             return Finish(cues, null, context);
         }
 
