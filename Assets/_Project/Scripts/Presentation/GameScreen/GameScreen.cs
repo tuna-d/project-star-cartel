@@ -110,6 +110,7 @@ namespace StarCartel.Presentation
         {
             _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
             Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
             _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
@@ -305,6 +306,7 @@ namespace StarCartel.Presentation
             if (eventPlayer.IsPlaying) return;
             _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             Show();
         }
 

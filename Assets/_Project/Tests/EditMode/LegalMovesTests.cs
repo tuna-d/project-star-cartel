@@ -395,5 +395,36 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, game.ActivePlayer);
             Assert.AreEqual(before.DrawPileSize, after.DrawPileSize);
         }
+
+        // --- restricting ---
+
+        [Test]
+        public void Restrict_KeepsOnlyTheAllowedCommands_AndThePlaysOfEachCard()
+        {
+            var game = GameWhereP0Holds(Lyra, Money3);
+            var lyra = InHand(game, P0, Lyra);
+            var moves = game.LegalMoves();
+
+            var restricted = moves.Restrict(c => c is PlacePlanet);
+
+            Assert.IsNotEmpty(restricted.Commands);
+            Assert.IsTrue(restricted.Commands.All(c => c is PlacePlanet));
+            CollectionAssert.AreEqual(moves.PlaysOf(lyra).OfType<PlacePlanet>(), restricted.PlaysOf(lyra));
+            Assert.IsEmpty(restricted.PlaysOf(InHand(game, P0, Money3)));
+            Assert.AreEqual(P0, restricted.Player);
+        }
+
+        [Test]
+        public void Restrict_LeavesThePaymentToChooseAsItIs()
+        {
+            var game = GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { Money5 });
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
+            GameAssert.Accepted(game, new DeclineShields(P1));
+
+            var restricted = game.LegalMoves().Restrict(c => false);
+
+            Assert.IsNotNull(restricted.Payment);
+            Assert.IsEmpty(restricted.Commands);
+        }
     }
 }
