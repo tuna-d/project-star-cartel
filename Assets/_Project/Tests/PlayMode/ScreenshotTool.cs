@@ -26,6 +26,40 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
+        [UnityTest]
+        public IEnumerator SavesSmallClarityFixes_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning));
+            yield return PlayModeWait.OpenGameScene();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            void Click(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMPro.TMP_Text>().text == label).onClick.Invoke();
+            pause.Open();
+            Click("SETTINGS");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-settings-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-settings-portrait.png");
+            pause.Back();
+            Click("HOW TO PLAY");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-how-to-play-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-how-to-play-portrait.png");
+            pause.Back();
+            pause.Toggle();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            var player = new PlayerId(0);
+            var draco = game.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(game.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
+            var screen = HotSeatSession.Start(game, openHands: true).Screen;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Redraw() => renderer.Render(screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-winner-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-winner-portrait.png", Redraw);
+        }
+
         /// <summary>Saves the shared modal glass on Pause in both layouts for comparison with Clarity tab 7.</summary>
         [UnityTest]
         public IEnumerator SavesThePauseGlass_InLandscapeAndPortrait()

@@ -131,6 +131,10 @@ namespace StarCartel.Presentation
             const float boxSize = Tokens.Size.CheckBox;
             var rect = Ui.Rect(label, parent);
             var box = Panel("Box", rect, raised: true, catchesClicks: true);
+            var frame = box.gameObject.AddComponent<Outline>();
+            frame.effectColor = Tokens.Colors.TextMuted;
+            frame.effectDistance = new Vector2(2f, -2f);
+            frame.useGraphicAlpha = false;
             box.color = Color.white; // the toggle's tints are the box's colours in full, not multiplied into SurfaceRaised again
             Ui.Place(box.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
             var check = Ui.Panel("Check", box.transform, Tokens.Colors.Accent, RoundedSprite);

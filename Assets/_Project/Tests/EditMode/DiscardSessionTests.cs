@@ -31,6 +31,24 @@ namespace StarCartel.Tests
         private static int[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.InstanceId).ToArray();
 
         [Test]
+        public void DiscardingOneCard_UsesTheSingularPrompt()
+        {
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: TurnTimer);
+            for (var i = 0; i < 2; i++)
+            {
+                session.PlaybackFinished();
+                session.EndTurn();
+            }
+            session.PlaybackFinished();
+            session.DropCard(Hand(session)[0], DropZone.Vault);
+            session.PlaybackFinished();
+            session.TimePassed(TurnTimer);
+            session.PlaybackFinished();
+            Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
+            Assert.AreEqual("Choose 1 card to discard (0 of 1)", session.Screen.PanelText);
+        }
+
+        [Test]
         public void UnmarkedHandCardsDuringADiscard_ListOnlyThePlayedPile()
         {
             var session = SessionWhereP0MustDiscardTwo();

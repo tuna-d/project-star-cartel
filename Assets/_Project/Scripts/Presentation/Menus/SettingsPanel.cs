@@ -164,12 +164,13 @@ namespace StarCartel.Presentation
             var width = PanelWidth - Padding - left;
             var choices = DisplaySettings.Choices;
             var current = DisplaySettings.Current;
-            var stepper = choices.Count > 1;
+            var windowed = settings.DisplayMode == DisplayMode.Windowed;
+            var stepper = windowed && choices.Count > 1;
 
             var previous = _style.IconButton(area, "<", () => Change(() => settings.StepResolution(choices, current, -1), true), stepper);
             Ui.Place((RectTransform)previous.transform, left, top, ArrowWidth, RowHeight);
             var shown = Ui.Text("Resolution", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Center,
-                (settings.Resolution ?? current).ToString());
+                settings.DisplayResolutionFor(DisplaySettings.Native, current, choices).ToString());
             Ui.Place(shown.rectTransform, left + ArrowWidth + Gap, top, width - 2f * (ArrowWidth + Gap), RowHeight);
             var next = _style.IconButton(area, ">", () => Change(() => settings.StepResolution(choices, current, 1), true), stepper);
             Ui.Place((RectTransform)next.transform, left + width - ArrowWidth, top, ArrowWidth, RowHeight);

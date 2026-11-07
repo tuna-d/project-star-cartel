@@ -36,6 +36,11 @@ namespace StarCartel.Tests
             yield return Click("HOW TO PLAY");
 
             Assert.IsTrue(Shows("Goal"), "How to Play opens at its first page.");
+            var heading = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Single(t => t.name == "Heading" && t.text == "HOW TO PLAY");
+            heading.ForceMeshUpdate();
+            Assert.IsFalse(heading.isTextTruncated, "The How to Play heading is shown in full.");
+            Assert.LessOrEqual(heading.preferredWidth, heading.rectTransform.rect.width + 1f);
+
             Assert.IsTrue(Shows("1 / 22"), "The counter reads page 1 of 22.");
             foreach (var section in new[] { "Basics", "Paying", "Planets", "Actions", "Tax Levies", "Fine print" })
                 Assert.IsNotNull(ButtonLabelled(section), $"The section list shows {section}.");

@@ -54,6 +54,11 @@ namespace StarCartel.Tests
             _renderer.Render(WinnerScreenModel(), false);
             yield return null;
 
+            var labels = _renderer.OverlayArea.GetComponentsInChildren<TMP_Text>();
+            Assert.IsFalse(labels.Any(t => t.text.Contains("+S") || t.text.Contains("+C")));
+            var station = _renderer.OverlayArea.GetComponentsInChildren<Image>().Single(i => i.name == "Space Station icon");
+            Assert.IsNotNull(station.sprite, "The winner's Space Station uses its existing card icon.");
+
             var cards = _renderer.OverlayArea.GetComponentsInChildren<CardView>().ToList();
             Assert.Greater(cards.Count, 1);
             foreach (var card in cards) Assert.IsTrue(card.PlateOnTop, card.name);

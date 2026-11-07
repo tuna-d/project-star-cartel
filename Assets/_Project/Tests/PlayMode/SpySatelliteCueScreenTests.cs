@@ -198,6 +198,12 @@ namespace StarCartel.Tests
                     var planet = cards.FirstOrDefault(c => c.isActiveAndEnabled && c.name == $"Ghost {stolen.Card}");
                     if (planet != null)
                     {
+                        if (satellite != null)
+                        {
+                            Assert.AreSame(planet.transform.parent, satellite.transform.parent);
+                            Assert.Greater(satellite.transform.GetSiblingIndex(), planet.transform.GetSiblingIndex(),
+                                "The Satellite stays drawn above the Planet throughout its trip.");
+                        }
                         if (planetStart == null) planetStart = planet.transform.position;
                         sawPlanetTravel |= Vector3.Distance(planetStart.Value, planet.transform.position) > 20f;
                     }

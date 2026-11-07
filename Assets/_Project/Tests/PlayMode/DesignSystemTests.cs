@@ -169,6 +169,10 @@ namespace StarCartel.Tests
             Assert.AreEqual(1, toggles.Length, "Reduce Motion is the screen's one toggle.");
             Assert.IsInstanceOf<HoloToggle>(toggles[0]);
             Assert.IsFalse(toggles[0].isOn);
+            var frame = toggles[0].transform.Find("Box").GetComponent<Outline>();
+            Assert.IsNotNull(frame, "The unchecked Reduce Motion box has a visible frame.");
+            Assert.GreaterOrEqual(frame.effectColor.a, 0.5f);
+
 
             toggles[0].isOn = true;
 
