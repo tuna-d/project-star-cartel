@@ -203,8 +203,10 @@ namespace StarCartel.Tests
                 AssertOverlayFits();
                 var targetId = cards.Screen.HighlightedCards.First();
                 var owner = cards.Screen.View.Tables.First(pair => pair.Value.Any(g => g.Cards.Any(c => c.InstanceId == targetId))).Key;
+                Assert.IsNull(_renderer.CommPodDrawerOf(owner), "No drawer opens by itself for the choice.");
+                _renderer.ToggleCommPod(owner);
                 var drawer = _renderer.CommPodDrawerOf(owner);
-                Assert.IsNotNull(drawer, "The Comm Pod holding the target opens for the choice.");
+                Assert.IsNotNull(drawer, "Zooming the Comm Pod holding the target shows its Planets for the choice.");
                 var card = drawer.GetComponentsInChildren<CardPointer>().Single(p => p.name.EndsWith($"#{targetId}"));
                 Assert.IsTrue(card.isActiveAndEnabled, "The target is visible in the opened Comm Pod.");
                 _renderer.CardClicked += cards.ClickCard;

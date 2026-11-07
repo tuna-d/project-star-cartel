@@ -133,6 +133,33 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
         }
 
+        /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTargetingZoom_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
+            var holder = new PlayerId(1);
+            void Redraw(bool zoomed)
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (renderer.IsCommPodOpen(holder) != zoomed) renderer.ToggleCommPod(holder);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-targeting-lit-landscape.png", () => Redraw(false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-targeting-zoom-landscape.png", () => Redraw(true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-targeting-lit-portrait.png", () => Redraw(false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-targeting-zoom-portrait.png", () => Redraw(true));
+        }
+
         /// <summary>The playing AI Player's lifted pod and step underline, for comparison with mockup tab 2 F.</summary>
         [UnityTest]
         public IEnumerator SavesThePlayingAIPod_InLandscapeAndPortrait()
