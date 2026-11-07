@@ -40,7 +40,12 @@ namespace StarCartel.Presentation
             }
             if (Drawing == Shape.Avatar)
             {
-                Disc(mesh, new Vector2(w / 2f, h / 2f), Mathf.Min(w, h) / 2f, color);
+                var centre = new Vector2(w / 2f, h / 2f);
+                var radius = Mathf.Min(w, h) / 2f;
+                Disc(mesh, centre, radius, CardPalette.WithAlpha(color, 0.4f));
+                Disc(mesh, centre, radius * 0.95f, Tokens.Colors.Background);
+                Disc(mesh, centre, radius * 0.9f, color);
+                Disc(mesh, centre, radius * 0.72f, new Color32(13, 20, 40, 255));
                 return;
             }
             if (Drawing == Shape.Previous || Drawing == Shape.Next || Drawing == Shape.EmptySeat)
@@ -48,7 +53,7 @@ namespace StarCartel.Presentation
                 var centre = new Vector2(w / 2f, h / 2f);
                 var radius = Mathf.Min(w, h) / 2f - 1f;
                 const int segments = 64;
-                for (var i = 0; i < segments; i++)
+                for (var i = 0; Drawing == Shape.EmptySeat && i < segments; i++)
                 {
                     if (Drawing == Shape.EmptySeat && i % 4 >= 2) continue;
                     var a = i * Mathf.PI * 2f / segments;
@@ -59,7 +64,6 @@ namespace StarCartel.Presentation
                         centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius - 2f) }, color);
                 }
                 if (Drawing == Shape.EmptySeat) return;
-                Disc(mesh, centre, radius - 2f, CardPalette.WithAlpha(color, 0.08f));
                 var direction = Drawing == Shape.Next ? 1f : -1f;
                 var tip = centre + new Vector2(direction * 4f, 0f);
                 foreach (var side in new[] { -1f, 1f })
