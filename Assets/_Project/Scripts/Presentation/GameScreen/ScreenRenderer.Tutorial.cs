@@ -14,6 +14,8 @@ namespace StarCartel.Presentation
         private const string CoachName = "Coach";
         private const string TutorialCompleteName = "Tutorial complete";
         private const float TutorialCompleteWidth = 760f;
+        private const float RealMatchButtonWidth = 400f;
+        private const float MainMenuButtonWidth = 260f;
         private const float TutorialCompletePad = 32f;
 
         /// <summary>The player chose to play a real match from the Tutorial complete panel.</summary>
@@ -30,7 +32,10 @@ namespace StarCartel.Presentation
         {
             var coach = screen.Coach;
             if (coach == null) return;
-            ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, null);
+            // While the viewer pays, the Ledger and the Table to pay from fill the middle: the note stands clear of both.
+            var place = !screen.ViewerPays ? NotePlace.Low
+                : GetComponent<DeviceLayout>() is DeviceLayout device && device.Layout == ScreenLayout.Portrait ? NotePlace.BelowLedger : NotePlace.TopLeft;
+            ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, null, place);
         }
 
         /// <summary>The panel over the table that ends the Tutorial Game: a real match, or the main menu.</summary>
@@ -62,15 +67,16 @@ namespace StarCartel.Presentation
             real.name = "PlayRealMatch";
             var menu = _style.SecondaryButton(panel, "MAIN MENU", () => MainMenuChosen?.Invoke(), size: Tokens.Type.Label);
             menu.name = "MainMenu";
-            var sideBySide = inner >= 2f * WinnerButtonWidth + Gap;
-            var buttonWidth = sideBySide ? WinnerButtonWidth : inner;
-            var left = (width - (sideBySide ? 2f * WinnerButtonWidth + Gap : buttonWidth)) / 2f;
-            Ui.Place((RectTransform)real.transform, left, top, buttonWidth, BigButtonHeight);
-            if (sideBySide) Ui.Place((RectTransform)menu.transform, left + WinnerButtonWidth + Gap, top, buttonWidth, BigButtonHeight);
+            var sideBySide = inner >= RealMatchButtonWidth + MainMenuButtonWidth + Gap;
+            var realWidth = sideBySide ? RealMatchButtonWidth : inner;
+            var menuWidth = sideBySide ? MainMenuButtonWidth : inner;
+            var left = (width - (sideBySide ? realWidth + Gap + menuWidth : inner)) / 2f;
+            Ui.Place((RectTransform)real.transform, left, top, realWidth, BigButtonHeight);
+            if (sideBySide) Ui.Place((RectTransform)menu.transform, left + realWidth + Gap, top, menuWidth, BigButtonHeight);
             else
             {
                 top += BigButtonHeight + Gap;
-                Ui.Place((RectTransform)menu.transform, left, top, buttonWidth, BigButtonHeight);
+                Ui.Place((RectTransform)menu.transform, left, top, menuWidth, BigButtonHeight);
             }
             var height = top + BigButtonHeight + TutorialCompletePad;
             Ui.Place(panel, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
