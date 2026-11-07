@@ -217,52 +217,107 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SpySatelliteKeepsTheTargetDrawerOpen_WithTheViewersFloorDimmed([Values(false, true)] bool portrait)
+        public IEnumerator ATargetChoice_FoldsTheViewersOpenDrawers_AndZoomsOnlyOnePodAtATime([Values(false, true)] bool portrait)
         {
-            yield return ChooseSpySatelliteTarget(portrait);
-            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer holding the Planets to steal opens.");
-            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
-            if (!portrait)
-            {
-                _renderer.ToggleCommPod(P2);
-                Assert.IsTrue(_renderer.IsCommPodOpen(P2));
-            }
-            Set(_mouse.position, new Vector2(-100f, -100f));
-            yield return null;
-            Press(_mouse.leftButton);
-            yield return null;
-            Release(_mouse.leftButton);
-            yield return null;
-            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "A click on empty space keeps the drawer holding the targets.");
-            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Other drawers close.");
+            yield return Open(scenario: Scenarios.Find(Scenarios.PlanetsToTake));
+            _renderer.OneCommPodAtATime = portrait;
+            _renderer.ToggleCommPod(P2);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2));
+            var session = SceneSession();
+            var spy = session.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite");
+            session.SelectCard(spy.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
             Redraw();
             yield return null;
-            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The target drawer stays open on the next redraw.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1), "No drawer opens by itself for the choice.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "A drawer the viewer had opened folds away while the choice is made.");
+            var litBefore = _renderer.CommPodOf(P1).GetComponent<CanvasGroup>();
+            Assert.IsTrue(litBefore == null || litBefore.alpha == 1f, "The Comm Pod holding the Planets to steal is lit.");
+            Assert.Less(_renderer.CommPodOf(P2).GetComponent<CanvasGroup>().alpha, 1f, "The Comm Pod with none is dimmed.");
+            Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
+
+            _renderer.ToggleCommPod(P2);
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "A Comm Pod with no target cannot be zoomed.");
+            _renderer.ToggleCommPod(P1);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "Zooming a lit Comm Pod shows its Planets.");
             Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+            Redraw();
+            yield return null;
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The zoom stays on the next redraw.");
+            _renderer.ToggleCommPod(P1);
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1), "Zooming the same Comm Pod again shrinks it.");
+        }
+
+        /// <summary>The screen of Player 1 in the Tables in play scenario, choosing the Complete Systems of both opponents as a System Invasion does.</summary>
+        private static ScreenModel ChoosingCompleteSystems()
+        {
+            var seats = Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray();
+            var screen = HotSeatSession.Start(TablesInPlay(), openHands: true, seats: seats).Screen;
+            var targets = screen.View.Tables[P1].Concat(screen.View.Tables[P2]).Where(g => g.IsComplete)
+                .SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray();
+            Assert.IsNotEmpty(targets);
+            return new ScreenModel(
+                viewer: screen.Viewer, view: screen.View, playerNames: screen.PlayerNames, difficulties: screen.Difficulties,
+                opponents: screen.Opponents, vault: screen.Vault, hand: screen.Hand, autoSort: screen.AutoSort,
+                selectableCards: screen.SelectableCards, selectedCard: screen.SelectedCard, playOptions: screen.PlayOptions,
+                selectableSystems: screen.SelectableSystems, canSelectUnassigned: screen.CanSelectUnassigned,
+                selectablePlayers: screen.SelectablePlayers, confirmation: screen.Confirmation, chosenCards: screen.ChosenCards,
+                highlightedCards: targets, targetedCards: screen.TargetedCards, targetText: screen.TargetText,
+                playedPile: screen.PlayedPile, moveLog: screen.MoveLog, canEndTurn: screen.CanEndTurn, canConfirm: screen.CanConfirm,
+                canAcceptAction: screen.CanAcceptAction, canRaiseShields: screen.CanRaiseShields, shieldPrompt: screen.ShieldPrompt,
+                canCancel: true, prompt: "Choose a Complete System to invade", panel: screen.Panel, panelText: screen.PanelText,
+                shieldsWindowTimeLeft: screen.ShieldsWindowTimeLeft, turnTimeLeft: screen.TurnTimeLeft,
+                eventsToPlay: new GameEvent[0], playback: PlaybackSpeed.Normal, showsHandoffScreen: false, inputLocked: false,
+                rejection: screen.Rejection, winnerScreen: screen.WinnerScreen, waitingOnAI: screen.WaitingOnAI,
+                aiStepDue: screen.AIStepDue, aiThinking: screen.AIThinking, hands: screen.Hands, dropZones: screen.DropZones,
+                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: CardChoiceSide.Opponent);
         }
 
         [UnityTest]
-        public IEnumerator EscapeDuringATargetChoice_ClosesOtherDrawersFirst_ThenCancelsThePlay([Values(false, true)] bool portrait)
+        public IEnumerator ASystemInvasionChoice_LightsEveryPodWithACompleteSystem_AndZoomsOneAtATime([Values(false, true)] bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
+            _renderer.OneCommPodAtATime = portrait;
+            var drawsBefore = _renderer.DrawCount;
+            _renderer.Render(ChoosingCompleteSystems(), false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the choice to be drawn");
+
+            foreach (var pod in new[] { P1, P2 })
+            {
+                Assert.IsFalse(_renderer.IsCommPodOpen(pod), "No drawer opens by itself.");
+                var group = _renderer.CommPodOf(pod).GetComponent<CanvasGroup>();
+                Assert.IsTrue(group == null || group.alpha == 1f, "A Comm Pod holding a Complete System is lit.");
+            }
+            _renderer.ToggleCommPod(P1);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
+            Assert.Less(_renderer.CommPodOf(P2).GetComponent<CanvasGroup>().alpha, 1f, "While one pod is zoomed, the others dim.");
+            _renderer.ToggleCommPod(P2);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P2), "Choosing another lit pod zooms it.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1), "Only one pod is zoomed at a time.");
+            Assert.IsTrue(_renderer.CloseNewestCommPodDrawer(), "Escape shrinks the zoomed pod.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+            Assert.IsFalse(_renderer.CloseNewestCommPodDrawer(), "With nothing zoomed Escape goes on to cancel the play.");
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeDuringATargetChoice_ShrinksTheZoomedPodFirst_ThenCancelsThePlay([Values(false, true)] bool portrait)
         {
             yield return ChooseSpySatelliteTarget(portrait);
-            if (!portrait) _renderer.ToggleCommPod(P2);
+            _renderer.ToggleCommPod(P1);
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var pause = Object.FindFirstObjectByType<PauseScreen>();
-            if (!portrait)
-            {
-                Press(keyboard.escapeKey);
-                yield return null;
-                Release(keyboard.escapeKey);
-                yield return null;
-                Assert.IsFalse(_renderer.IsCommPodOpen(P2), "Escape closes the drawer the viewer opened first.");
-                Assert.IsTrue(_renderer.IsCommPodOpen(P1));
-                Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "The play is not cancelled yet.");
-            }
             Press(keyboard.escapeKey);
             yield return null;
             Release(keyboard.escapeKey);
             yield return null;
-            Assert.AreNotEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "With only the target drawer open, Escape cancels.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1), "Escape shrinks the zoomed Comm Pod back.");
+            Assert.AreEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "The play is not cancelled yet.");
+            Press(keyboard.escapeKey);
+            yield return null;
+            Release(keyboard.escapeKey);
+            yield return null;
+            Assert.AreNotEqual(CardChoiceSide.Opponent, SceneSession().Screen.ChoiceSide, "With nothing zoomed, Escape cancels.");
             Assert.IsFalse(pause.IsPaused);
         }
 
@@ -305,6 +360,8 @@ namespace StarCartel.Tests
             session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
             _renderer.Render(session.Screen, false);
             yield return null;
+            Assert.IsFalse(_renderer.IsCommPodOpen(P1), "The opponent choice folds the opened drawers until a pod is zoomed.");
+            _renderer.ToggleCommPod(P1);
             Assert.IsTrue(_renderer.IsCommPodOpen(P1));
             Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
             Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f);
@@ -1207,7 +1264,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ACommPodHoldingTheCardsToChoose_OpensByItself_WhileAPlayChoosesThem()
+        public IEnumerator ACommPodHoldingTheCardsToChoose_IsLit_AndOpensOnlyWhenZoomed_WhilePlayChoosesThem()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
             SceneManager.LoadScene(GameLaunch.GameScene);
@@ -1229,6 +1286,11 @@ namespace StarCartel.Tests
 
             var holder = session.Screen.Opponents.Single(o => o.Floor.Where(c => !c.IsUnassigned).SelectMany(c => c.Cards).Any(c => session.Screen.HighlightedCards.Contains(c.InstanceId)));
             Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            Assert.IsFalse(_renderer.IsCommPodOpen(holder.Player), "The Comm Pod holding the cards does not open by itself.");
+            Assert.IsNull(_renderer.CommPodDrawerOf(holder.Player));
+            var group = _renderer.CommPodOf(holder.Player).GetComponent<CanvasGroup>();
+            Assert.IsTrue(group == null || group.alpha == 1f, "The Comm Pod holding the cards is lit, not dimmed.");
+            _renderer.ToggleCommPod(holder.Player);
             Assert.IsTrue(_renderer.IsCommPodOpen(holder.Player));
             Assert.IsNotNull(_renderer.CommPodDrawerOf(holder.Player));
         }
