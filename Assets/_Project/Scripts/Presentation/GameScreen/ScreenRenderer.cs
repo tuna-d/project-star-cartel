@@ -1790,9 +1790,11 @@ namespace StarCartel.Presentation
                 var index = i;
                 var option = screen.PlayOptions[i];
                 UnityEngine.Events.UnityAction chosen = () => PlayChosen?.Invoke(index);
+                var enabled = !option.IsLocked;
                 var button = option.Kind == PlayKind.Vault
-                    ? _style.TintedButton(menu.transform, option.Label, CardPalette.Crystal, chosen, size: Tokens.Type.Label, font: boldFont)
-                    : _style.PrimaryButton(menu.transform, option.Label, chosen, size: Tokens.Type.Label, font: boldFont);
+                    ? _style.TintedButton(menu.transform, option.Label, CardPalette.Crystal, chosen, enabled, Tokens.Type.Label, boldFont)
+                    : _style.PrimaryButton(menu.transform, option.Label, chosen, enabled, Tokens.Type.Label, boldFont);
+                if (option.IsLocked) MarkLocked(button);
                 buttons.Add((RectTransform)button.transform);
             }
             var cancel = CancelButton();
@@ -1802,7 +1804,7 @@ namespace StarCartel.Presentation
             var width = Mathf.Max(MenuWidth, 16f + buttons.Max(b =>
             {
                 var label = b.GetComponentInChildren<TextMeshProUGUI>();
-                return label.GetPreferredValues(label.text).x + 24f;
+                return label.GetPreferredValues(label.text).x + 24f + (b.Find("Lock") != null ? LockedLabelShift : 0f);
             }));
 
             // The enlarged card and the menu side by side, standing on the hand and centred over the selected card,
@@ -1848,9 +1850,33 @@ namespace StarCartel.Presentation
             for (var i = 0; i < buttons.Count; i++)
             {
                 Ui.Place(buttons[i], 8f, buttonTop, width - 16f, buttonHeights[i]);
+                if (i < screen.PlayOptions.Count && screen.PlayOptions[i].IsLocked)
+                    ShowLockTip(buttons[i], buttonTop + buttonHeights[i] + 2f, screen.PlayOptions[i].LockReason);
                 buttonTop += buttonHeights[i] + 8f;
             }
             LiftPlayPicture(enlarged, inHand, selected.InstanceId, menu.rectTransform);
+        }
+
+        /// <summary>How far the label of a locked play menu entry moves right to make room for its lock.</summary>
+        private const float LockedLabelShift = Tokens.Space.M + 16f;
+
+        /// <summary>Marks a play menu entry that is not legal now with a lock before its label; the button is already dimmed and cannot be pressed.</summary>
+        private static void MarkLocked(HoloButton button)
+        {
+            var glyph = LockGlyph.Create(button.transform, Tokens.Colors.DisabledButtonLabel, 16f);
+            glyph.anchoredPosition = new Vector2(Tokens.Space.M, 0f);
+            button.GetComponentInChildren<TMP_Text>().rectTransform.offsetMin = new Vector2(Tokens.Space.S + LockedLabelShift, 0f);
+        }
+
+        /// <summary>
+        /// The tooltip of the locked play menu entry <paramref name="button"/>, hidden until it is hovered or tapped: it
+        /// reads <paramref name="reason"/> and hangs <paramref name="top"/> down the menu with the button's left edge and width.
+        /// </summary>
+        private void ShowLockTip(RectTransform button, float top, string reason)
+        {
+            var tip = LockTip.Create(button.parent, boldFont, reason, button.rect.width);
+            Ui.Place(tip, button.anchoredPosition.x, top, button.rect.width, tip.rect.height);
+            LockTip.Attach(button.gameObject, tip);
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>

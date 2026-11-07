@@ -165,6 +165,47 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves "Why can't I" (spec #451, ticket #463): the card detail of an Orbital Colony with no Space Station to go on,
+        /// its locked entry hovered, as <c>Logs/screenshot-locked-option-landscape.png</c> and <c>-portrait.png</c>; and END
+        /// TURN over the Hand limit, hovered, as <c>Logs/screenshot-locked-endturn-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLockedOptions_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var toTake = Scenarios.Find(Scenarios.PlanetsToTake);
+            GameLaunch.Setup = new GameSetup(toTake);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var menu = HotSeatSession.Start(toTake.CreateGame(), openHands: true);
+            menu.SelectCard(menu.Screen.Hand.First(c => c.Definition.Id == "action.orbital-colony").InstanceId);
+            void RedrawMenu()
+            {
+                renderer.Render(menu.Screen, false);
+                foreach (var tip in Object.FindObjectsByType<LockTip>(FindObjectsSortMode.None)) tip.OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-option-landscape.png", RedrawMenu);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-option-portrait.png", RedrawMenu);
+
+            var over = Scenarios.Find(Scenarios.OverTheHandLimit);
+            var blocked = HotSeatSession.Start(new Scenario("Blocked", "Over the Hand limit with plays left.", over.PlayerCount, over.Deck,
+                over.Script.Take(2).ToArray()).CreateGame(), openHands: true);
+            void RedrawEndTurn()
+            {
+                renderer.Render(blocked.Screen, false);
+                renderer.GetComponentInChildren<ThrusterKey>(true).OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-endturn-landscape.png", RedrawEndTurn);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-endturn-portrait.png", RedrawEndTurn);
+        }
+
+        /// <summary>
         /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
         /// <c>Logs/screenshot-payment-table-portrait.png</c>: the Vault, a Draco Planet Group (picked) with a Rogue Planet in it.
         /// </summary>

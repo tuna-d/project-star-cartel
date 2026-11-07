@@ -17,7 +17,19 @@ namespace StarCartel.Presentation
         private ScreenModel _screen;
         private bool _reduceMotion, _hover, _ready, _quiet = true;
         private float _refusedUntil;
+        private float _tipUntil;
         private int _refusals;
+        private string _lockReason;
+        private string _tipReason;
+        private RectTransform _lock;
+        private RectTransform _tip;
+        private float _tipWidth;
+
+        /// <summary>How long a tap on the locked key keeps its tooltip open, as a touch screen has no hover.</summary>
+        private const float TapTipSeconds = 2.5f;
+
+        /// <summary>Whether the lock tooltip is showing: the key is locked and the pointer is over it, or it was just pressed.</summary>
+        public bool ShowsLockTip => _tip != null && _tip.gameObject.activeSelf;
 
         public static void Build(Button button, TMP_FontAsset font)
         {
@@ -54,9 +66,15 @@ namespace StarCartel.Presentation
             // A key shown for the first time only adopts the count, so a rebuilt screen does not replay an old refusal.
             var refused = _screen != null && screen.EndTurnRefusals > _refusals;
             _refusals = screen.EndTurnRefusals;
-            if (!_quiet && screen.EndTurnBlocked && refused) _refusedUntil = Time.unscaledTime + 0.45f;
+            if (!_quiet && screen.EndTurnBlocked && refused)
+            {
+                _refusedUntil = Time.unscaledTime + 0.45f;
+                _tipUntil = Time.unscaledTime + TapTipSeconds;
+            }
             if (_quiet || !screen.EndTurnBlocked) _refusedUntil = 0f;
             _screen = screen;
+            _lockReason = _quiet ? null : screen.EndTurnLockReason;
+            ShowLock();
             Paint();
         }
 
@@ -67,12 +85,49 @@ namespace StarCartel.Presentation
             _timer.Show(screen);
         }
 
+        /// <summary>
+        /// While End Turn is locked: a padlock on the key and, hovered (or just pressed, for a touch screen), a tooltip
+        /// with the reason above it, with the key's left edge and width.
+        /// </summary>
+        private void ShowLock()
+        {
+            if (_lockReason == null)
+            {
+                if (_lock != null) _lock.gameObject.SetActive(false);
+                if (_tip != null) _tip.gameObject.SetActive(false);
+                return;
+            }
+            if (_lock == null)
+            {
+                _lock = LockGlyph.Create(content, Tokens.Colors.Warning, 14f);
+                _lock.anchoredPosition = new Vector2(10f, 0f);
+            }
+            _lock.gameObject.SetActive(true);
+
+            var width = ((RectTransform)transform).rect.width;
+            if (_tip == null || _tipReason != _lockReason || !Mathf.Approximately(width, _tipWidth))
+            {
+                if (_tip != null) Destroy(_tip.gameObject);
+                _tipWidth = width;
+                _tipReason = _lockReason;
+                _tip = LockTip.Create(transform, label.font, _lockReason, width);
+                _tip.anchorMin = _tip.anchorMax = new Vector2(0f, 1f);
+                _tip.pivot = new Vector2(0f, 0f);
+                _tip.anchoredPosition = new Vector2(0f, 4f);
+            }
+            _tip.gameObject.SetActive(_hover || Time.unscaledTime < _tipUntil);
+        }
+
         public void OnPointerEnter(PointerEventData eventData) => _hover = true;
         public void OnPointerExit(PointerEventData eventData) => _hover = false;
 
         private void Update()
         {
-            if (face != null && _screen != null) Paint();
+            if (face != null && _screen != null)
+            {
+                if (_lockReason != null) ShowLock();
+                Paint();
+            }
         }
 
         private void Paint()
@@ -97,7 +152,8 @@ namespace StarCartel.Presentation
         private void OnDisable()
         {
             _hover = false;
-            _refusedUntil = 0f;
+            _refusedUntil = _tipUntil = 0f;
+            if (_tip != null) _tip.gameObject.SetActive(false);
             if (content != null) content.anchoredPosition = Vector2.zero;
         }
     }
