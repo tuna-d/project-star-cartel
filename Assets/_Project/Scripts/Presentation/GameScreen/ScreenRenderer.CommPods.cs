@@ -751,8 +751,7 @@ namespace StarCartel.Presentation
                     else if (screen.HighlightedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
                     else if (ChoosingCards(screen)) Dim(view.gameObject);
                 }
-                var label = column.IsUnassigned ? "Unassigned" : column.Label;
-                MiniCaption(content, label, column.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x,
+                GroupCaption(content, column, x,
                     ZoomPadding + CardHeight * scale + (cards.Count - 1) * step + 4f, cardWidth);
             }
         }

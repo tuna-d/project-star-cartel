@@ -660,8 +660,7 @@ namespace StarCartel.Presentation
                 var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
                 Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
-                MiniCaption(panel, column.Label,
-                    group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x, top + fan + 4f, columnWidth);
+                GroupCaption(panel, column, x, top + fan + 4f, columnWidth);
             }
         }
 
@@ -760,6 +759,26 @@ namespace StarCartel.Presentation
             rect.pivot = new Vector2(0.5f, 1f);
             rect.offsetMin = new Vector2(from == 0f ? inset : 0f, -top - height);
             rect.offsetMax = new Vector2(to == 1f ? -inset : 0f, -top);
+        }
+
+        /// <summary>The drawer's group label, filled in its Star System colour only when complete.</summary>
+        private void GroupCaption(Transform panel, FloorColumn column, float x, float top, float width)
+        {
+            if (!column.IsComplete)
+            {
+                MiniCaption(panel, column.IsUnassigned ? "Unassigned" : column.Label, Tokens.Colors.TextMuted, x, top, width);
+                return;
+            }
+            var pill = CompleteLabelPill("Complete pill", panel, CardPalette.SystemColour(column.System.Value));
+            var caption = Ui.Text("Caption", pill, boldFont, Tokens.Type.Interface(15f), Tokens.Colors.Background,
+                TextAlignmentOptions.Center, column.Label);
+            caption.raycastTarget = false;
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = Tokens.Type.Interface(10f);
+            caption.fontSizeMax = Tokens.Type.Interface(15f);
+            var height = Mathf.Max(MiniCaptionHeight, caption.GetPreferredValues(column.Label, width - 8f, Mathf.Infinity).y);
+            Ui.Place(pill, x, top, width, height);
+            Ui.Stretch(caption.rectTransform, left: 4f, right: 4f);
         }
 
         /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
