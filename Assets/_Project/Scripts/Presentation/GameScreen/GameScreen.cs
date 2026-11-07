@@ -518,6 +518,7 @@ namespace StarCartel.Presentation
         private void OnPlaybackFinished()
         {
             TakeUpAutoEndTurn();
+            screenRenderer.OfferSummaries(_session.Screen);
             _session.PlaybackFinished();
             Show();
         }

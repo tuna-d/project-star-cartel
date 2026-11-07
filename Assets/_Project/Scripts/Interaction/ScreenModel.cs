@@ -147,6 +147,13 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PaymentLedger> LedgersToPlay { get; }
 
         /// <summary>
+        /// The summaries of the actions against the viewer among <see cref="EventsToPlay"/>, in order: the screen offers each
+        /// on the side card once its event has played. Empty when none is, while the Handoff Screen hides the game, and in
+        /// the Spectator View.
+        /// </summary>
+        public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -450,8 +457,10 @@ namespace StarCartel.Interaction
             int endTurnRefusals = 0,
             IReadOnlyCollection<int> receivedCards = null,
             IReadOnlyList<FloorColumn> floorOnArrival = null,
-            IReadOnlyList<Card> vaultOnArrival = null)
+            IReadOnlyList<Card> vaultOnArrival = null,
+            IReadOnlyList<ActionSummary> summariesToPlay = null)
         {
+            SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
             CardsToPlayFirst = cardsToPlayFirst;
