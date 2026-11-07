@@ -49,6 +49,40 @@ namespace StarCartel.Tests
                 pause.Open, ready: PauseSettled);
         }
 
+        /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
+        [UnityTest]
+        public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            session.SetAutoSort(true);
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                var toggle = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<HoloButton>().Single(b => b.name == "AutoSort");
+                UnityEngine.EventSystems.ExecuteEvents.Execute(toggle.gameObject,
+                    new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+            }
+            bool LabelsReady() => renderer.HandOf(renderer.Viewer).GetComponentsInChildren<LockTip>().Any(t => t.IsShown);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-labels-landscape.png", Redraw,
+                ready: LabelsReady);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-labels-portrait.png", Redraw,
+                ready: LabelsReady);
+        }
+
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()
@@ -136,6 +170,45 @@ namespace StarCartel.Tests
                     Canvas.ForceUpdateCanvases();
                     Snap(layout, width, height, fileName);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Saves a Tip (the Dual Planet one) over the staged game screen as <c>Logs/screenshot-tip-landscape.png</c> and
+        /// <c>Logs/screenshot-tip-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTip_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var tipsOn = GameLaunch.Settings.Tips.On;
+            var seen = GameLaunch.Settings.Tips.Seen.ToArray();
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.Tips.Reset();
+                GameLaunch.Settings.Tips.On = true;
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                SceneManager.LoadScene(GameLaunch.GameScene);
+                yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                    && Object.FindFirstObjectByType<ScreenRenderer>().ShowsTip);
+                // Time must not close the note while the layouts are set up.
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var screen = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+                screen.Tips = new TipBook();
+                // The note is drawn again for each layout, as the game screen does when the window changes.
+                void Redraw() => renderer.Render(screen.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tip-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tip-portrait.png", Redraw);
+            }
+            finally
+            {
+                var tips = GameLaunch.Settings.Tips;
+                tips.On = tipsOn;
+                tips.Reset();
+                foreach (var tip in seen) tips.MarkSeen(tip);
             }
         }
 
@@ -265,6 +338,35 @@ namespace StarCartel.Tests
             }
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-ai-pod-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
+        }
+
+        /// <summary>The "Hold SPACE to speed up" hint during an AI turn (the touch wording in portrait).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheSpeedUpHint_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            var screen = session.Screen;
+            var touch = false;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.SpeedUpHintText = SpeedUpHint.Text("Space", touch);
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-landscape.png", Redraw);
+            touch = true;
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-portrait.png", Redraw);
         }
 
         /// <summary>The Match Point alarm sweep and the red pod pulse, for comparison with mockup tab 12 B.</summary>
