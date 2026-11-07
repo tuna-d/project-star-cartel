@@ -458,6 +458,13 @@ namespace StarCartel.Tests
                 yield return null;
                 AssertEveryControlInsideTheSafeArea();
                 AssertCoversTheWholeScreen("Handoff cover");
+                var handoff = _renderer.GetComponentsInChildren<Button>()
+                    .Single(b => b.name == "Confirm" && b.isActiveAndEnabled && b.transform.parent.name == "Handoff").transform.parent;
+                Assert.IsNull(handoff.GetComponent<Image>(), "No flat panel behind the Handoff glass.");
+                Assert.AreSame(Surfaces.LedgerGlass, handoff.Find("Glass").GetComponent<Image>().sprite);
+                Assert.IsNotNull(handoff.Find("Glass rim"));
+                Assert.IsNotNull(handoff.Find("Glass sheen"));
+                Assert.IsNotNull(handoff.Find("Glass top edge"));
                 Assert.IsEmpty(_renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>(),
                     "The previous hand is hidden until the new Human Player confirms.");
                 var confirmed = false;

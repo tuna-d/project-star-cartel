@@ -63,7 +63,7 @@ namespace StarCartel.Presentation
         {
             _menu = new PauseMenu(GameLaunch.Capabilities);
             _layout = GetComponent<DeviceLayout>();
-            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite, inGameModals: true);
             var style = _style;
             _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => Do(_menu.Back));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, Back);
