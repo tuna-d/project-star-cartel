@@ -36,8 +36,16 @@ namespace StarCartel.Tests
             yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var pause = Object.FindFirstObjectByType<PauseScreen>();
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-pause-glass-landscape.png", pause.Open);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-pause-glass-portrait.png", pause.Open);
+            bool PauseSettled()
+            {
+                var page = layout.GetComponentsInChildren<RectTransform>().SingleOrDefault(t => t.name == "Pause page");
+                return page != null && (!page.TryGetComponent<CanvasGroup>(out var group) || Mathf.Approximately(group.alpha, 1f))
+                    && page.Find("Pause").localScale == Vector3.one;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-pause-glass-landscape.png",
+                pause.Open, ready: PauseSettled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-pause-glass-portrait.png",
+                pause.Open, ready: PauseSettled);
         }
 
         [TearDown]
@@ -555,13 +563,14 @@ namespace StarCartel.Tests
         }
 
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
-            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null)
+            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null, System.Func<bool> ready = null)
         {
             yield return Prepare(layout, platform, shorterSideDp, width, height);
             if (redraw != null)
             {
                 redraw();
-                for (var i = 0; i < 10; i++) yield return null;
+                if (ready != null) yield return PlayModeWait.Until(ready, "the screenshot panel's animation to finish");
+                else for (var i = 0; i < 10; i++) yield return null;
             }
             Snap(layout, width, height, fileName, verify);
         }

@@ -423,6 +423,8 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator WhenTheViewerReceives_TheLedgerShowsExactlyTheCardsGiven_AndTheMoneyArrivesInTheOpenedVault()
         {
+            // This scenario verifies trails, independently of the player's saved motion setting.
+            GameLaunch.Settings.ReduceMotion = false;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
             var money = IdOf(Asset("money.3"));
             var planet = IdOf(Asset("planet.draco"));
