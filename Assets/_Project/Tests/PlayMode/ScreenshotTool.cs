@@ -157,6 +157,47 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
         }
 
+        /// <summary>The Match Point alarm sweep and the red pod pulse, for comparison with mockup tab 12 B.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointAlarm_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            session.EndTurn();
+            var screen = session.Screen;
+            var effects = new GameEffects(renderer);
+            try
+            {
+                foreach (var (platform, dp, width, height, name) in new[]
+                    { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                    renderer.ReduceMotion = false;
+                    renderer.Render(screen, false);
+                    Canvas.ForceUpdateCanvases();
+                    effects.Play(Feedback.ForMatchPointAlerts(screen.MatchPointAlerts, FeedbackContext.For(screen, false, AISpeed.Normal)));
+                    for (var waited = 0f; waited < 1.1f; waited += Time.unscaledDeltaTime) yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, $"screenshot-match-point-{name}.png");
+                    effects.Stop();
+                    yield return null;
+                }
+            }
+            finally { effects.Stop(); }
+        }
+
         [UnityTest]
         public IEnumerator SavesTheSystemCompleteTitle_InLandscapeAndPortrait()
         {

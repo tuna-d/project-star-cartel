@@ -1428,6 +1428,8 @@ namespace StarCartel.Presentation
         /// <summary>The font of headings, for the text effects draw.</summary>
         public TMP_FontAsset HeadingFont => headingFont;
 
+        public TMP_FontAsset BodyFont => bodyFont;
+
         /// <summary>The layer prompts, menus and the Shields Window are drawn on; effects are placed under it.</summary>
         public RectTransform OverlayArea => overlayArea;
 

@@ -230,6 +230,8 @@ namespace StarCartel.Presentation
             // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
             if (skipped) _effects.Stop();
             else _effects.Settle();
+            // The events have played, so the warning is about the screen as it now stands; a skip still hears it.
+            Perform(Feedback.ForMatchPointAlerts(_screen.MatchPointAlerts, _feedback));
 
             moveLog.ShowHint(null);
             foreach (var id in _hidden.Keys.ToList()) Reveal(id);
