@@ -8,7 +8,7 @@ namespace StarCartel.AI
     /// The cards every AI Player keeps in hand, Raise Shields and System Invasion, and the filter that keeps them there,
     /// shared by every Difficulty through <see cref="NormalPolicy.Rank"/> (Hard's play-outs included). An AI Player
     /// never puts one into its Vault, except the one ending the turn would make it discard while it has a play left,
-    /// and it discards them after every other card. The Random policy does not use it.
+    /// and it discards them after every other card but Planets. The Random policy does not use it.
     /// </summary>
     internal static class KeptCards
     {
