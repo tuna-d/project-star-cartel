@@ -45,6 +45,8 @@ namespace StarCartel.Presentation
         private const float FanDip = 12f;
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
+        private const float HandStripHeight = 30f;
+        private const float HandStripGap = 12f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
 
@@ -150,6 +152,8 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
         private VaultBubble _vaultBubble;
+        private TMP_Text _vaultSummary;
+        private int _vaultCardCount;
 
         /// <summary>Whether the screen is laid out for portrait; landscape when there is no <see cref="DeviceLayout"/>.</summary>
         private bool IsPortrait => TryGetComponent<DeviceLayout>(out var device) && device.Layout == ScreenLayout.Portrait;
@@ -158,7 +162,7 @@ namespace StarCartel.Presentation
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text systemsText;
-        [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
+        [Tooltip("Three play pips beside the centred turn title, filled for plays left.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform playedPileArea;
@@ -566,30 +570,42 @@ namespace StarCartel.Presentation
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }
 
-        /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>
+        /// <summary>The active player and plays left, centred as one banner row, above the viewer's progress.</summary>
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
             turnText.text = $"{screen.NameOf(view.ActivePlayer).ToUpperInvariant()}'S TURN";
             turnText.color = view.ActivePlayer == screen.Viewer ? Tokens.Colors.Accent : CommPodColour(view.ActivePlayer);
             var room = turnText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 120f;
             var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
-            GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
+            var captionTransform = playsArea.parent.Find("Plays left label");
+            var caption = captionTransform != null ? captionTransform.GetComponent<TMP_Text>()
+                : _style.Heading("Plays left label", playsArea.parent, "PLAYS LEFT", Tokens.Type.Caption,
+                    TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            var captionSize = caption.GetPreferredValues(caption.text) + new Vector2(4f, 4f);
+            GameAreas.BannerRow(turnText.rectTransform, playsArea, width, captionSize.x, 12f, 40f);
+            playsArea.anchoredPosition += new Vector2((captionSize.x - 66f) / 2f, -captionSize.y);
+            playsArea.sizeDelta = new Vector2(66f, playsArea.sizeDelta.y);
+            var captionRect = caption.rectTransform;
+            captionRect.anchorMin = captionRect.anchorMax = new Vector2(0.5f, 1f);
+            captionRect.pivot = new Vector2(0.5f, 0f);
+            captionRect.sizeDelta = captionSize;
+            captionRect.anchoredPosition = playsArea.anchoredPosition + new Vector2(33f, 4f);
             RememberHudSystems(screen.ViewerCompleteSystems);
             endTurnButton.GetComponent<ThrusterKey>().ShowTimer(screen, ReduceMotion);
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
-            Pips(playsArea, CoreInfo.MaxPlaysPerTurn - view.PlaysLeft, 0f, 0f, pip, gap);
+            Pips(playsArea, view.PlaysLeft, 0f, 0f, pip, gap);
         }
 
-        /// <summary>A pip per play, filled for each play already used.</summary>
-        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
+        /// <summary>A pip per play, filled for each play left.</summary>
+        private void Pips(Transform parent, int left, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
+                var dot = Ui.Panel(p < left ? "Left" : "Spent", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
                 dot.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                if (p >= used) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
+                if (p >= left) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
             }
         }
@@ -932,6 +948,38 @@ namespace StarCartel.Presentation
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = _showingArrived ? screen.VaultOnArrival : screen.Vault;
+            _vaultCardCount = cards.Count;
+            var title = _style.Heading("Vault label", vaultArea, "VAULT", Tokens.Type.Label,
+                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            title.characterSpacing = 6f;
+            _vaultSummary = _style.Body("Vault summary", vaultArea, VaultSummary(vaultTotal), Tokens.Type.Label,
+                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            var captionTop = 6f;
+            foreach (var caption in new[] { title, _vaultSummary })
+            {
+                var height = Mathf.Ceil(caption.GetPreferredValues(caption.text).y) + 4f;
+                var rect = caption.rectTransform;
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(1f, 0f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                rect.offsetMin = new Vector2(-12f, -captionTop - height);
+                rect.offsetMax = new Vector2(12f, -captionTop);
+                caption.textWrappingMode = TextWrappingModes.NoWrap;
+                captionTop += height;
+            }
+            if (IsPortrait || paying)
+            {
+                var safe = (RectTransform)vaultArea.parent;
+                var foot = safe.rect.yMin + Tokens.Space.M;
+                if (IsPortrait && !paying)
+                {
+                    // Leave the HAND strip its full height below both Vault captions.
+                    var handCrest = handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight;
+                    foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handCrest))).y + Tokens.Space.M;
+                }
+                var bottom = GameAreas.LocalRect(safe, _vaultSummary.rectTransform).yMin;
+                vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);
+            }
             if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,
@@ -1162,8 +1210,8 @@ namespace StarCartel.Presentation
         /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
         private void ShowHandPipStrip(ScreenModel screen)
         {
-            const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
-            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = 12f;
+            const float height = HandStripHeight, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
+            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = HandStripGap;
             var count = screen.HandCount;
             var places = Mathf.Max(count, screen.HandLimit);
             var pipsWidth = places * pipStep - (pipStep - pipWidth);
@@ -1280,6 +1328,12 @@ namespace StarCartel.Presentation
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(AutoSortSize, AutoSortSize);
             rect.anchoredPosition = centre - handArea.rect.center;
+            var tip = LockTip.Create(toggle.transform, boldFont, $"Auto-sort hand · {(on ? "ON" : "OFF")}", 280f);
+            tip.name = "Auto-sort tooltip";
+            tip.anchorMin = tip.anchorMax = new Vector2(0.5f, 1f);
+            tip.pivot = new Vector2(0.5f, 0f);
+            tip.anchoredPosition = new Vector2(0f, 8f);
+            LockTip.Attach(toggle.gameObject, tip);
         }
 
         /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>
@@ -1476,7 +1530,10 @@ namespace StarCartel.Presentation
         public void ShowVaultTotal(PlayerId player, int total)
         {
             if (_vaultReadouts.TryGetValue(player, out var readout) && readout.Label != null) readout.Label.text = readout.Format(total);
+            if (player == _viewer && _vaultSummary != null) _vaultSummary.text = VaultSummary(total);
         }
+
+        private string VaultSummary(int total) => $"{Crystals.Format(total)} · {_vaultCardCount} {(_vaultCardCount == 1 ? "card" : "cards")}";
 
         /// <summary>One Vault total's text, how it is written for a given total, and the total it was drawn with.</summary>
         private readonly struct VaultReadout

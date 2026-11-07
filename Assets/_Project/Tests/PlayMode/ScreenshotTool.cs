@@ -84,6 +84,40 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
+        [UnityTest]
+        public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            session.SetAutoSort(true);
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                var toggle = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<HoloButton>().Single(b => b.name == "AutoSort");
+                UnityEngine.EventSystems.ExecuteEvents.Execute(toggle.gameObject,
+                    new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+            }
+            bool LabelsReady() => renderer.HandOf(renderer.Viewer).GetComponentsInChildren<LockTip>().Any(t => t.IsShown);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-labels-landscape.png", Redraw,
+                ready: LabelsReady);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-labels-portrait.png", Redraw,
+                ready: LabelsReady);
+        }
+
         [TearDown]
         public void Cleanup()
         {

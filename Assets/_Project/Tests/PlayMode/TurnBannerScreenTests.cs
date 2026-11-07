@@ -42,7 +42,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ThrusterPips_EmptyAsTheViewerPlays([Values(false, true)] bool portrait)
+        public IEnumerator BannerAndThrusterPips_ShowTheSamePlaysLeft([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var session = HotSeatSession.Start(2, 7UL, openHands: true);
@@ -54,7 +54,13 @@ namespace StarCartel.Tests
             Assert.AreEqual(3, pips.childCount);
             for (var left = 3; left >= 0; left--)
             {
+                var banner = _renderer.TurnText.parent.Find("Plays");
+                yield return PlayModeWait.Until(() => banner.childCount == 3 && banner.Cast<Transform>().All(p => p.gameObject.activeSelf),
+                    "the current banner play boxes");
                 Assert.AreEqual(left, pips.Cast<Transform>().Count(p => p.GetComponent<Image>().color == Tokens.Colors.Accent));
+                Assert.AreEqual(left, banner.Cast<Transform>().Count(p => p.GetComponent<Image>().color == Tokens.Colors.Accent),
+                    "The banner and END TURN both count plays left.");
+                Assert.AreEqual("PLAYS LEFT", _renderer.TurnText.parent.Find("Plays left label").GetComponent<TMP_Text>().text);
                 if (left == 0) break;
                 session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
                 session.PlaybackFinished();
@@ -165,7 +171,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator Banner_ShowsActivePlayerUsedPlaysAndViewerSystems_WithoutHudStars([Values(false, true)] bool portrait)
+        public IEnumerator Banner_ShowsActivePlayerPlaysLeftAndViewerSystems_WithoutHudStars([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
@@ -179,14 +185,14 @@ namespace StarCartel.Tests
             Assert.IsFalse(_renderer.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "MY SYSTEMS"));
             var pips = _renderer.TurnText.parent.Find("Plays");
             Assert.AreEqual(3, pips.childCount);
-            Assert.AreEqual(0, pips.Cast<Transform>().Count(p => p.name == "Used"));
+            Assert.AreEqual(3, pips.Cast<Transform>().Count(p => p.GetComponent<Image>().color == Tokens.Colors.Accent));
             var player = new PlayerId(0);
             var card = game.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
             Assert.IsTrue(game.Execute(new PlacePlanet(player, card.InstanceId, StarSystemId.Draco)).Accepted);
             _renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
             Assert.AreEqual("SYSTEMS 3 / 3", count.GetComponent<TMP_Text>().text);
-            Assert.AreEqual(1, pips.Cast<Transform>().Count(p => p.name == "Used"));
+            Assert.AreEqual(2, pips.Cast<Transform>().Count(p => p.GetComponent<Image>().color == Tokens.Colors.Accent));
         }
         [UnityTest]
         public IEnumerator PressingEndTurnOverTheHandLimit_KeepsTheKeyPressable_AndTheStatusLineWarns(

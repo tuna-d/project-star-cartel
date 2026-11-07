@@ -168,6 +168,15 @@ namespace StarCartel.Interaction
         private TipBook _tips;
         private bool _isTutorialGame;
 
+        /// <summary>The Tutorial Game's script; null in a real game.</summary>
+        private TutorialScript _tutorial;
+
+        /// <summary>The index in the script's steps of the step now open; the step count once the Tutorial Game is complete.</summary>
+        private int _tutorialStep;
+
+        /// <summary>How many of the script's opponent moves have been played.</summary>
+        private int _scriptedOpponentMoves;
+
         /// <summary>The Tip the screen shows now, null when none; it counts as seen from the moment it shows.</summary>
         private Tip? _tip;
 
@@ -232,6 +241,33 @@ namespace StarCartel.Interaction
                 Refresh();
             }
         }
+
+        /// <summary>
+        /// Makes this session a Tutorial Game over a game with a stacked deck whose opponent is an AI Player, or a real game
+        /// again with null. The Human Player may only make the move of the current step (see <see cref="ScreenModel.Coach"/>),
+        /// the opponent plays the script's fixed moves, and once the last step's goal is met the game is complete
+        /// (<see cref="ScreenModel.TutorialComplete"/>), though nobody has won. Starts over at the first step.
+        /// </summary>
+        public TutorialScript Tutorial
+        {
+            get => _tutorial;
+            set
+            {
+                _tutorial = value;
+                _tutorialStep = 0;
+                _scriptedOpponentMoves = 0;
+                _isTutorialGame = value != null;
+                Refresh();
+            }
+        }
+
+        /// <summary>Whether the game counts toward the player's stats: a Tutorial Game counts toward none.</summary>
+        public bool CountsTowardStats => !_isTutorialGame;
+
+        private bool TutorialIsComplete => _tutorial != null && _tutorialStep >= _tutorial.Steps.Count;
+
+        /// <summary>The step of the Tutorial Game now open; null in a real game and once the Tutorial Game is complete.</summary>
+        private TutorialStep CurrentStep => _tutorial != null && !TutorialIsComplete ? _tutorial.Steps[_tutorialStep] : null;
 
         /// <summary>Whether this is the Tutorial Game, which shows no Tips; false for a real game.</summary>
         public bool IsTutorialGame
@@ -709,6 +745,11 @@ namespace StarCartel.Interaction
             if (!Screen.AIStepDue) return;
             _aiThinking = false;
             var player = Decider;
+            if (ScriptedOpponentMove() is Command scripted)
+            {
+                Execute(scripted);
+                return;
+            }
             var view = _game.ViewFor(player);
             var policy = _policies[player.Index];
             var clock = Stopwatch.StartNew();
@@ -756,6 +797,17 @@ namespace StarCartel.Interaction
             }
             // The Turn Timer shows whole seconds, so the screen only changes when one has passed.
             if (shieldsWindow || (_timed is { } shown && Screen.TurnTimeLeft != SecondsLeft(shown))) Refresh();
+        }
+
+        /// <summary>
+        /// The next fixed move of the Tutorial Game's opponent, chosen from what is legal now; null in a real game and when
+        /// the script has no move left or leaves this one to the AI Player.
+        /// </summary>
+        private Command ScriptedOpponentMove()
+        {
+            if (_tutorial == null || _scriptedOpponentMoves >= _tutorial.OpponentMoves.Count) return null;
+            var move = _tutorial.OpponentMoves[_scriptedOpponentMoves++];
+            return move(_game.LegalMoves());
         }
 
         private float TimeUsed((float Limit, bool Turn) timed) => timed.Turn ? _turnTime : _decisionTime;
@@ -826,19 +878,42 @@ namespace StarCartel.Interaction
         private void Submit(params Command[] commands)
         {
             CloseInspected();
-            Execute(commands);
+            var step = CurrentStep;
+            if (step != null && !commands.All(step.Allows))
+            {
+                _rejection = $"Not now: {step.Coach}";
+                Refresh();
+                return;
+            }
+            if (Execute(commands) && step != null) FinishTutorialStepIfMet(step);
         }
 
-        /// <summary>Submits <paramref name="commands"/> in order, stopping at the first GameCore refuses, and shows the events of those it accepted together.</summary>
-        private void Execute(params Command[] commands)
+        /// <summary>
+        /// Opens the next step of the Tutorial Game once the Human Player made <paramref name="step"/>'s move and its goal, if it
+        /// has one, is met; after the last step the Tutorial Game is complete.
+        /// </summary>
+        private void FinishTutorialStepIfMet(TutorialStep step)
+        {
+            if (step.Goal != null && !step.Goal(_game.ViewFor(_firstHuman.Value))) return;
+            _tutorialStep++;
+            Refresh();
+        }
+
+        /// <summary>Submits <paramref name="commands"/> in order, stopping at the first GameCore refuses, and shows the events of those it accepted together. Whether all were accepted.</summary>
+        private bool Execute(params Command[] commands)
         {
             ClearPlay();
             var events = new List<GameEvent>();
+            var accepted = true;
             foreach (var command in commands)
             {
                 var result = _game.Execute(command);
                 _rejection = result.RejectionReason;
-                if (!result.Accepted) break;
+                if (!result.Accepted)
+                {
+                    accepted = false;
+                    break;
+                }
                 events.AddRange(result.Events);
             }
             if (events.Count > 0)
@@ -850,6 +925,7 @@ namespace StarCartel.Interaction
                 Show(events);
             }
             Refresh();
+            return accepted;
         }
 
         /// <summary>
@@ -1328,11 +1404,12 @@ namespace StarCartel.Interaction
             var view = hidden ? null : _game.ViewFor(viewer);
             var waitingOnAI = WaitingOnAI;
             var playing = _eventsToPlay.Count > 0;
-            var inputLocked = playing || waitingOnAI != null;
-            var aiStepDue = waitingOnAI != null && !hidden && !playing;
+            var tutorialComplete = TutorialIsComplete;
+            var inputLocked = playing || waitingOnAI != null || tutorialComplete;
+            var aiStepDue = waitingOnAI != null && !hidden && !playing && !tutorialComplete;
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
-            _moves = inputLocked || hidden ? null : _game.LegalMoves();
+            _moves = inputLocked || hidden ? null : OpenMoves(_game.LegalMoves());
             var winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
             var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
@@ -1394,7 +1471,7 @@ namespace StarCartel.Interaction
                     : Prompt(view, winningHint),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
-                shieldsWindow ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
+                shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
                 _eventsToPlay, _playback, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
@@ -1425,10 +1502,15 @@ namespace StarCartel.Interaction
                 summariesToPlay: hidden ? null : SummariesToPlay(viewer),
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
                 aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption,
-                tip: tip);
+                tip: tip,
+                coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
+                tutorialComplete: tutorialComplete && !playing);
 
             EndTurnIfNothingElseLeft();
         }
+
+        /// <summary>The moves the Human Player may make now: all that are legal, or in a Tutorial Game those the current step allows.</summary>
+        private LegalMoves OpenMoves(LegalMoves legal) => CurrentStep is TutorialStep step ? legal.Restrict(step.Allows) : legal;
 
         /// <summary>
         /// The Tip the screen shows: the one already showing, or the first one due that was not shown before, which is marked seen
@@ -1483,7 +1565,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void EndTurnIfNothingElseLeft()
         {
-            if (_autoEndTurn && _moves != null && _moves.Commands.Count == 1 && _moves.Commands[0] is EndTurn endTurn) Submit(endTurn);
+            if (_autoEndTurn && _tutorial == null && _moves != null && _moves.Commands.Count == 1 && _moves.Commands[0] is EndTurn endTurn) Submit(endTurn);
         }
 
         /// <summary>

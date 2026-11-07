@@ -167,6 +167,20 @@ namespace StarCartel.Interaction
         public Tip? Tip { get; }
 
         /// <summary>
+        /// In a Tutorial Game, the coach message of the current step, which allows only its own move: every other card and
+        /// control is left out of <see cref="SelectableCards"/>, <see cref="DropZones"/>, <see cref="PlayOptions"/> and the
+        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game and once the Tutorial
+        /// Game is complete.
+        /// </summary>
+        public CoachNote Coach { get; }
+
+        /// <summary>
+        /// Whether the Tutorial Game is complete: its last step's goal is met and the events that met it have played. Input
+        /// stays locked; the screen offers "Play a real match" and the main menu.
+        /// </summary>
+        public bool TutorialComplete { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -496,9 +510,13 @@ namespace StarCartel.Interaction
             IReadOnlyList<ActionSummary> summariesToPlay = null,
             IReadOnlyList<PlayerId> matchPointAlerts = null,
             bool aiStepInstant = false,
-            Tip? tip = null)
+            Tip? tip = null,
+            CoachNote coach = null,
+            bool tutorialComplete = false)
         {
             Tip = tip;
+            Coach = coach;
+            TutorialComplete = tutorialComplete;
             AIStepInstant = aiStepInstant && aiStepDue;
             MatchPointAlerts = matchPointAlerts ?? new PlayerId[0];
             SummariesToPlay = summariesToPlay ?? new ActionSummary[0];

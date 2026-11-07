@@ -43,6 +43,7 @@ namespace StarCartel.Presentation
         private const string PageName = "Pause page";
 
         private PauseMenu _menu;
+        private bool _warnsBeforeLeaving = true;
         private RectTransform _page;
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
@@ -62,7 +63,7 @@ namespace StarCartel.Presentation
 
         private void Awake()
         {
-            _menu = new PauseMenu(GameLaunch.Capabilities);
+            _menu = new PauseMenu(GameLaunch.Capabilities) { WarnsBeforeLeaving = _warnsBeforeLeaving };
             _layout = GetComponent<DeviceLayout>();
             _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite, inGameModals: true);
             var style = _style;
@@ -130,6 +131,24 @@ namespace StarCartel.Presentation
             if (wasPaused != IsPaused) PausedChanged?.Invoke(IsPaused);
         }
 
+        /// <summary>Whether Main Menu asks before leaving the game: not in a Tutorial Game.</summary>
+        public bool WarnsBeforeLeaving
+        {
+            get => _warnsBeforeLeaving;
+            set
+            {
+                _warnsBeforeLeaving = value;
+                if (_menu != null) _menu.WarnsBeforeLeaving = value;
+            }
+        }
+
+        private void ChooseMainMenu()
+        {
+            var exit = PauseExit.None;
+            Do(() => exit = _menu.ChooseMainMenu());
+            if (exit != PauseExit.None) Exited?.Invoke(exit);
+        }
+
         private void Confirm()
         {
             var exit = PauseExit.None;
@@ -171,7 +190,7 @@ namespace StarCartel.Presentation
                         ("RESUME", ButtonStyle.Primary, () => Do(_menu.Resume)),
                         ("SETTINGS", ButtonStyle.Plain, () => Do(_menu.OpenSettings)),
                         ("HOW TO PLAY", ButtonStyle.Plain, OpenHowToPlay),
-                        ("MAIN MENU", ButtonStyle.Plain, () => Do(_menu.ChooseMainMenu)),
+                        ("MAIN MENU", ButtonStyle.Plain, ChooseMainMenu),
                     };
                     if (_menu.OffersQuit) buttons.Add(("QUIT", ButtonStyle.Plain, () => Do(_menu.ChooseQuit)));
                     Panel("PAUSED", null, buttons.ToArray());
