@@ -788,6 +788,47 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// Saves the Shields Window, matching clarity mockup tab 19, as <c>Logs/screenshot-shields-window-without-landscape.png</c>
+        /// (Player 2 holds no Raise Shields) and <c>-with-</c>, each also in portrait.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShieldsWindow_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var player = new PlayerId(0);
+            var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+            var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
+            game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId));
+            var without = HotSeatSession.Start(game, openHands: true);
+            without.TimePassed(3f);
+            void RedrawWithout() => renderer.Render(without.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-without-landscape.png", RedrawWithout);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-without-portrait.png", RedrawWithout);
+
+            // Player 2 raises shields against Player 1's Bounty; Player 1 holds a Raise Shields too and is asked to restore it.
+            var chain = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+            var p1 = new PlayerId(1);
+            var bounty = chain.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+            chain.Execute(new PlayAction(player, bounty.InstanceId, p1));
+            chain.Execute(new PlayRaiseShields(p1, chain.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields).InstanceId));
+            var with = HotSeatSession.Start(chain, openHands: true);
+            with.TimePassed(3f);
+            void RedrawWith() => renderer.Render(with.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
+        }
+
         /// <summary>Saves the SHIELDED Ledger stamp beside a payer still deciding, matching clarity mockup tab 6.</summary>
         [UnityTest]
         public IEnumerator SavesAShieldedPayer_InLandscapeAndPortrait()

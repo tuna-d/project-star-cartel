@@ -100,6 +100,7 @@ namespace StarCartel.Presentation
         private const float PlayerButtonWidth = 160f;
         private const float StandardButtonWidth = 170f;
         private const float RaiseShieldsButtonWidth = 230f;
+        private const float ShieldsWindowWidth = 800f;
         private const float RoguePlanetButtonWidth = 250f;
 
         // The big announcement screens (hand-off, game over): a small heading, a Display title and a note under it.
@@ -288,8 +289,11 @@ namespace StarCartel.Presentation
         /// <summary>Where the scene ends the prompt's row, as the prompt's right offset, without a rejection beside it.</summary>
         private float _promptRight;
 
-        /// <summary>The Shields Window's time bar, which shrinks as its time runs out; null while the window is not shown.</summary>
-        private RectTransform _shieldsWindowBar;
+        /// <summary>The Shields Window's countdown ring, which empties as its time runs out; null while the window is not shown.</summary>
+        private Image _shieldsWindowRing;
+
+        /// <summary>The whole seconds left, in the middle of <see cref="_shieldsWindowRing"/>.</summary>
+        private TMP_Text _shieldsWindowSeconds;
 
         /// <summary>The design system's components, made of the fonts and rounded sprite set up in the scene.</summary>
         private UiStyle _style;
@@ -309,7 +313,8 @@ namespace StarCartel.Presentation
             ForgetSummariesFor(screen);
             _screen = screen;
             _playControls.Clear();
-            _shieldsWindowBar = null;
+            _shieldsWindowRing = null;
+            _shieldsWindowSeconds = null;
             // A card enlarged for the last player must not stay on screen for the next.
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) zoom.CloseImmediately();
             Ui.Clear(handoffArea);
@@ -340,7 +345,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
+        /// Shows the time <paramref name="screen"/> has left, emptying the Shields Window's ring and counting the
         /// Turn Timer on END TURN, without drawing anything else again: the screen is otherwise the one drawn
         /// last.
         /// </summary>
@@ -348,9 +353,10 @@ namespace StarCartel.Presentation
         {
             _screen = screen;
             if (screen.View != null) ShowTurn(screen, screen.View);
-            if (_shieldsWindowBar == null || screen.ShieldsWindowTimeLeft == null) return;
-            var left = Mathf.Clamp01(screen.ShieldsWindowTimeLeft.Value / HotSeatSession.ShieldsWindowSeconds);
-            _shieldsWindowBar.anchorMax = new Vector2(left, 1f);
+            if (_shieldsWindowRing == null || screen.ShieldsWindowTimeLeft == null) return;
+            var left = screen.ShieldsWindowTimeLeft.Value;
+            _shieldsWindowRing.fillAmount = Mathf.Clamp01(left / HotSeatSession.ShieldsWindowSeconds);
+            _shieldsWindowSeconds.text = Mathf.Max(0, Mathf.CeilToInt(left - 1e-3f)).ToString();
         }
 
         /// <summary>
@@ -1718,54 +1724,79 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Shields Window above the hand: the action played, each Raise Shields of the chain so far, where the action
-        /// stands, the buttons to raise shields or continue, and a bar along its bottom edge that runs out with its time.
+        /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
+        /// at, a ring that counts the seconds down, where the action stands, and the buttons to raise shields or let it
+        /// through. Without a Raise Shields the first button is dimmed and says "Not in hand" under it.
         /// </summary>
         private void ShowShieldsWindow(ScreenModel screen)
         {
-            const float lineHeight = 32f;
-            const float timeBarHeight = 6f;
-            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, Tokens.Colors.Text) };
+            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, noteHeight = 24f, buttonHeight = 64f;
             var prompt = screen.ShieldPrompt;
+            var area = overlayArea.rect;
+            var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
+            var textWidth = width - 2f * pad - ringSize - Gap;
+            var root = Ui.Rect("Shields Window", overlayArea);
+            ModalGlass.Add(root, CardPalette.Action);
+
+            var source = Ui.Text("Source", root, boldFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left, prompt.Source.ToUpperInvariant());
+            Ui.Place(source.rectTransform, pad, 24f, textWidth, 26f);
+            var action = Ui.Text("Action", root, headingFont, Tokens.Type.Interface(34f), Tokens.Colors.Text, TextAlignmentOptions.Left, prompt.Action.ToUpperInvariant());
+            action.enableAutoSizing = true;
+            action.fontSizeMax = Tokens.Type.Interface(34f);
+            action.fontSizeMin = Tokens.Type.Interface(18f);
+            action.textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Place(action.rectTransform, pad, 52f, textWidth, titleHeight);
+            var top = 52f + titleHeight;
+
+            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { ($"on {prompt.Target}", boldFont, Tokens.Colors.Text) };
+            // Once shields were raised, the chain below already says who did what.
+            if (screen.PanelText != null && prompt.Chain.Count == 0) lines.Add((screen.PanelText, bodyFont, Tokens.Colors.TextMuted));
             lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, Tokens.Colors.TextMuted)));
             lines.Add((prompt.Status, boldFont, prompt.ActionIsCancelled ? CardPalette.Action : Tokens.Colors.Accent));
-
-            var area = overlayArea.rect;
-            var width = Mathf.Min(880f, area.width - 32f);
-            var panel = _style.Panel("Shields Window", overlayArea, catchesClicks: true);
-            Glow(panel.gameObject);
-
-            var top = 20f;
-            for (var i = 0; i < lines.Count; i++)
+            foreach (var line in lines)
             {
-                var text = Ui.Text("Line", panel.transform, lines[i].Font, Tokens.Type.Body, lines[i].Colour, TextAlignmentOptions.Left, lines[i].Text);
+                var text = Ui.Text("Line", root, line.Font, Tokens.Type.Body, line.Colour, TextAlignmentOptions.Left, line.Text);
                 text.textWrappingMode = TextWrappingModes.Normal;
-                var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(lines[i].Text, width - 48f, float.PositiveInfinity).y);
-                Ui.Place(text.rectTransform, 24f, top, width - 48f, heightOfLine);
+                var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(line.Text, width - 2f * pad, float.PositiveInfinity).y);
+                Ui.Place(text.rectTransform, pad, top, width - 2f * pad, heightOfLine);
                 top += heightOfLine;
             }
-            var height = top + Gap + ButtonHeight + 20f;
-            Ui.Place(panel.rectTransform, (area.width - width) / 2f,
-                Mathf.Clamp(area.height - BarBottom - height, 8f, area.height - height - 8f), width, height);
 
-            var buttons = new List<Button>();
-            buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
-            buttons.Add(Plain("CONTINUE", () => ActionAccepted?.Invoke(), StandardButtonWidth));
-            var x = width - 24f;
-            for (var i = buttons.Count - 1; i >= 0; i--)
+            var buttonsTop = top + Gap;
+            var height = buttonsTop + buttonHeight + 4f + noteHeight + 20f;
+            Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
+
+            // The ring: a faint track and, over it, the time left, with the whole seconds in the middle.
+            var track = Ui.Panel("Time track", root, CardPalette.WithAlpha(Color.white, 0.12f), Surfaces.ThickRing);
+            Ui.Place(track.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            track.raycastTarget = false;
+            _shieldsWindowRing = Ui.Panel("Time ring", root, CardPalette.Action, Surfaces.ThickRing);
+            Ui.Place(_shieldsWindowRing.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            _shieldsWindowRing.type = Image.Type.Filled;
+            _shieldsWindowRing.fillMethod = Image.FillMethod.Radial360;
+            _shieldsWindowRing.fillOrigin = (int)Image.Origin360.Top;
+            _shieldsWindowRing.fillClockwise = false;
+            _shieldsWindowRing.raycastTarget = false;
+            _shieldsWindowSeconds = Ui.Text("Seconds", root, headingFont, Tokens.Type.Interface(30f), CardPalette.Action, TextAlignmentOptions.Center, "");
+            Ui.Place(_shieldsWindowSeconds.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            _shieldsWindowSeconds.raycastTarget = false;
+
+            var buttonWidth = (width - 2f * pad - Gap) / 2f;
+            var raise = RaiseShieldsButton(screen.CanRaiseShields);
+            var letThrough = Plain("LET IT THROUGH", () => ActionAccepted?.Invoke(), buttonWidth);
+            var buttons = new[] { raise, letThrough };
+            for (var i = 0; i < buttons.Length; i++)
             {
                 var rect = (RectTransform)buttons[i].transform;
-                x -= rect.sizeDelta.x;
-                rect.SetParent(panel.transform, false);
-                Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
-                x -= Gap;
+                rect.SetParent(root, false);
+                Ui.Place(rect, pad + i * (buttonWidth + Gap), buttonsTop, buttonWidth, buttonHeight);
             }
-
-            var track = Ui.Panel("Time", panel.transform, Tokens.Colors.SurfaceRaised).rectTransform;
-            Ui.Place(track, 24f, height - 10f - timeBarHeight, width - 48f, timeBarHeight);
-            _shieldsWindowBar = Ui.Panel("Left", track, CardPalette.Shield).rectTransform;
-            _shieldsWindowBar.anchorMin = _shieldsWindowBar.pivot = Vector2.zero;
-            _shieldsWindowBar.offsetMin = _shieldsWindowBar.offsetMax = Vector2.zero;
+            if (!screen.CanRaiseShields)
+            {
+                var note = Ui.Text("Not in hand", root, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "Not in hand");
+                note.raycastTarget = false;
+                Ui.Place(note.rectTransform, pad, buttonsTop + buttonHeight + 4f, buttonWidth, noteHeight);
+            }
             ShowTimeLeft(screen);
         }
 

@@ -73,7 +73,7 @@ namespace StarCartel.Interaction
         private const ulong AIStreamBase = 1000UL;
 
         /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
-        public const float ShieldsWindowSeconds = 5f;
+        public const float ShieldsWindowSeconds = 8f;
 
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
@@ -1314,7 +1314,7 @@ namespace StarCartel.Interaction
                 canConfirm,
                 shieldsWindow,
                 canRaiseShields,
-                shield != null ? PromptFor(shield) : null,
+                shield != null ? PromptFor(view, shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
                     : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
@@ -1737,6 +1737,20 @@ namespace StarCartel.Interaction
             return doubles == 0 ? name : $"{name} with {doubles} Double Tax{(doubles == 1 ? "" : "es")}";
         }
 
+        /// <summary>
+        /// Who or what an action is aimed at, as the viewer reads it: "you", "your Orion Planet" or "your Complete System
+        /// Orion" when they are its target, otherwise the target's name. Reads the action only, never the viewer's hand.
+        /// </summary>
+        private string AimedAt(PlayerView view, ShieldDecision shield)
+        {
+            var action = shield.Action;
+            if (shield.Player != action.Target) return _names[action.Target.Index];
+            if (action.Planet == null) return "you";
+            if (action.Card.Definition.ActionType == ActionType.SystemInvasion)
+                return $"your Complete System {StarSystems.Get(Locate(view, action.Planet.InstanceId).Group.System).Name}";
+            return $"your {Notifications.PlanetName(action.Planet.Definition)}";
+        }
+
         /// <summary>What an action takes from its target, who is the viewer: "5 Cr", "they take your Orion Planet"…</summary>
         private static string WhatItTakes(PlayerView view, TargetedAction action)
         {
@@ -1758,7 +1772,7 @@ namespace StarCartel.Interaction
         /// the action, and where the action stands. The wording never depends on whether the viewer holds a Raise Shields,
         /// so it gives nothing of their hand away.
         /// </summary>
-        private ShieldPrompt PromptFor(ShieldDecision shield)
+        private ShieldPrompt PromptFor(PlayerView view, ShieldDecision shield)
         {
             var action = shield.Action;
             var card = Notifications.CardName(action.Card);
@@ -1766,7 +1780,9 @@ namespace StarCartel.Interaction
                 $"{_names[player.Index]} raised shields: the {card} is {(player == action.Target ? "cancelled" : "restored")}").ToArray();
             var standing = shield.ActionIsCancelled ? "is cancelled" : "takes effect";
             var status = $"The {card} {standing} unless you raise shields.";
-            return new ShieldPrompt(chain, status, shield.ActionIsCancelled);
+            var answeringTarget = shield.Player == action.Target;
+            var source = answeringTarget ? $"Incoming · {_names[action.Player.Index]}" : $"Shields raised · {_names[action.Target.Index]}";
+            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
         private string Prompt(PlayerView view, WinningHint winningHint)
