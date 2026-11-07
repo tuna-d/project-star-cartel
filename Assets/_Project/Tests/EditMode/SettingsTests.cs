@@ -180,6 +180,25 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void WindowedChoices_ExcludeResolutionsNotSmallerInBothDimensions()
+        {
+            var native = new DisplayResolution(1920, 1080);
+            var available = new[] { native, new DisplayResolution(1280, 720), new DisplayResolution(1600, 900),
+                new DisplayResolution(1920, 900), new DisplayResolution(1600, 1080), new DisplayResolution(2560, 1440),
+                new DisplayResolution(1280, 720) };
+            CollectionAssert.AreEqual(new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900) },
+                Settings.ResolutionChoices(available, native));
+        }
+
+        [Test]
+        public void Fullscreen_AlwaysSelectsNativeDespiteASavedWindowSize()
+        {
+            var native = new DisplayResolution(1920, 1080);
+            var settings = new Settings { Resolution = new DisplayResolution(2560, 1440) };
+            Assert.AreEqual(native, settings.DisplayResolutionFor(native, new DisplayResolution(1280, 720), new[] { new DisplayResolution(1600, 900) }));
+        }
+
+        [Test]
         public void StepResolution_ChoosesTheNextOrPreviousChoice_FromTheResolutionShowing()
         {
             var choices = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900), new DisplayResolution(1920, 1080) };

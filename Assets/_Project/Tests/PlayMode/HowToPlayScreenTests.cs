@@ -39,6 +39,11 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("1 / 6"), "The counter reads page 1 of the 6 Basics pages.");
             foreach (var tab in new[] { "Basics", "Reference" })
                 Assert.IsNotNull(ButtonLabelled(tab), $"The tab list shows {tab}.");
+            var heading = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Single(t => t.name == "Heading" && t.text == "HOW TO PLAY");
+            heading.ForceMeshUpdate();
+            Assert.IsFalse(heading.isTextTruncated, "The How to Play heading is shown in full.");
+            Assert.LessOrEqual(heading.preferredWidth, heading.rectTransform.rect.width + 1f);
+
         }
 
         [UnityTest]

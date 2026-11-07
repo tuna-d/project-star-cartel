@@ -17,13 +17,15 @@ namespace StarCartel.Presentation
 
         /// <summary>The resolutions the Settings screen offers: those the screen supports, each once, from the smallest.</summary>
         public static IReadOnlyList<DisplayResolution> Choices =>
-            Settings.ResolutionChoices(Screen.resolutions.Select(r => new DisplayResolution(r.width, r.height)));
+            Settings.ResolutionChoices(Screen.resolutions.Select(r => new DisplayResolution(r.width, r.height)), Native);
+
+        /// <summary>The monitor's native size, independent of the current game window.</summary>
+        public static DisplayResolution Native => new DisplayResolution(Display.main.systemWidth, Display.main.systemHeight);
 
         /// <summary>
         /// Sets the window to <paramref name="settings"/>' display mode and resolution, as far as <paramref name="capabilities"/>
-        /// allow. With no resolution chosen it fills
-        /// the screen at the screen's own when fullscreen, and in a window keeps the size it runs at, unless that is the
-        /// whole screen: then it takes the largest resolution smaller than the screen, so the window's title bar shows.
+        /// allow. Fullscreen always fills the monitor at native resolution. A window uses its saved size if it fits,
+        /// otherwise its current size or the largest supported smaller size, so the title bar remains visible.
         /// </summary>
         public static void Apply(Settings settings, PlatformCapabilities capabilities)
         {
@@ -35,17 +37,8 @@ namespace StarCartel.Presentation
                 Screen.fullScreenMode = mode;
                 return;
             }
-            var screen = new DisplayResolution(Display.main.systemWidth, Display.main.systemHeight);
-            var resolution = settings.Resolution ?? (fullscreen ? screen : WindowSize(screen));
+            var resolution = settings.DisplayResolutionFor(Native, Current, Choices);
             Screen.SetResolution(resolution.Width, resolution.Height, mode);
-        }
-
-        private static DisplayResolution WindowSize(DisplayResolution screen)
-        {
-            var current = Current;
-            if (current.Width < screen.Width && current.Height < screen.Height) return current;
-            var smaller = Choices.Where(r => r.Width < screen.Width && r.Height < screen.Height).ToList();
-            return smaller.Count > 0 ? smaller[smaller.Count - 1] : current;
         }
     }
 }

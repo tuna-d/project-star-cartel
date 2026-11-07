@@ -228,6 +228,22 @@ namespace StarCartel.Interaction
         public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available) =>
             available.Distinct().OrderBy(r => r.Width).ThenBy(r => r.Height).ToList();
 
+        /// <summary>The supported sizes offered for a window on the given monitor.</summary>
+        public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available, DisplayResolution native) =>
+            ResolutionChoices(available.Where(r => r.Width < native.Width && r.Height < native.Height));
+
+        /// <summary>The size to apply for the selected display mode. Fullscreen always uses native; a window must fit inside it.</summary>
+        public DisplayResolution DisplayResolutionFor(DisplayResolution native, DisplayResolution current, IReadOnlyList<DisplayResolution> choices)
+        {
+            if (DisplayMode == DisplayMode.Fullscreen) return native;
+            bool Fits(DisplayResolution size) => size.Width < native.Width && size.Height < native.Height;
+            if (Resolution.HasValue && Fits(Resolution.Value)) return Resolution.Value;
+            if (Fits(current)) return current;
+            var smaller = ResolutionChoices(choices, native);
+            return smaller.Count > 0 ? smaller[smaller.Count - 1]
+                : new DisplayResolution(Math.Max(1, native.Width * 4 / 5), Math.Max(1, native.Height * 4 / 5));
+        }
+
         /// <summary>
         /// Chooses the resolution <paramref name="step"/> places after the one showing (<see cref="Resolution"/>, or
         /// <paramref name="current"/> when none is chosen) among <paramref name="choices"/>, wrapping around; from a

@@ -88,7 +88,8 @@ namespace StarCartel.Presentation
         private void BuildTabs(RectTransform area, float width, bool portrait)
         {
             var heading = _style.Heading("Heading", area, "HOW TO PLAY", Tokens.Type.Subheading);
-            Ui.Place(heading.rectTransform, Padding, Padding - 4f, SectionsWidth, 48f);
+            Ui.Place(heading.rectTransform, Padding, Padding - 4f,
+                Mathf.Min(heading.preferredWidth + Gap, width - 2f * Padding - CloseSize - Gap), heading.preferredHeight + Gap);
 
             var top = Padding + 72f;
             var index = 0;

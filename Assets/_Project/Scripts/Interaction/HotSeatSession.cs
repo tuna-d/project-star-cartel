@@ -1922,7 +1922,7 @@ namespace StarCartel.Interaction
         private string PanelText(PlayerView view)
         {
             if (_moves?.Discard is DiscardChoice discard)
-                return $"Choose {discard.Count} cards to discard ({_chosen.Count} of {discard.Count})";
+                return $"Choose {discard.Count} {(discard.Count == 1 ? "card" : "cards")} to discard ({_chosen.Count} of {discard.Count})";
 
             if (PaymentToMake is PaymentChoice payment)
             {

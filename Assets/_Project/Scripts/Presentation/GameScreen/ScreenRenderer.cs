@@ -828,10 +828,20 @@ namespace StarCartel.Presentation
             name.fontStyle = FontStyles.UpperCase;
             Ui.Place(name.rectTransform, 14f, 2f, width - 18f, RowHeight);
 
-            var addOns = (group.SpaceStation != null ? " +S" : "") + (group.OrbitalColony != null ? " +C" : "");
+            const float iconSize = 22f;
+            var iconLeft = width - group.AddOns.Count() * (iconSize + 4f) - 4f;
+            foreach (var addOn in group.AddOns)
+            {
+                var visual = library != null ? library.Find(addOn.Definition.Id) : null;
+                var icon = Ui.Panel(addOn.Definition.ActionType == ActionType.SpaceStation ? "Space Station icon" : "Orbital Colony icon",
+                    chip.transform, Tokens.Colors.Accent, visual != null ? visual.IconForSize(iconSize) : null);
+                icon.preserveAspect = true;
+                Ui.Place(icon.rectTransform, iconLeft, DetailTop + 2f, iconSize, iconSize);
+                iconLeft += iconSize + 4f;
+            }
             var detail = Ui.Text("Detail", chip.transform, bodyFont, size, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.Text,
-                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}{addOns}");
-            Ui.Place(detail.rectTransform, 14f, DetailTop, width - 18f, RowHeight);
+                TextAlignmentOptions.Left, $"{group.Cards.Count}/{system.Size} · {Crystals.Format(tax)}");
+            Ui.Place(detail.rectTransform, 14f, DetailTop, width - 18f - group.AddOns.Count() * (iconSize + 4f), RowHeight);
             return chip.rectTransform;
         }
 
