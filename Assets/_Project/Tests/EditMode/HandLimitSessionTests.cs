@@ -57,6 +57,30 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void OverTheLimitWithPlaysLeft_EndTurnCarriesItsLockReasonBeforeAnyPress()
+        {
+            var session = HotSeatSession.Start(GameWhereP0HoldsNine(), openHands: true);
+
+            Assert.AreEqual("Over the Hand limit: play 2 more cards", session.Screen.EndTurnLockReason);
+        }
+
+        [Test]
+        public void TheLockReasonSaysCardInTheSingular_WhenOneMoreCardMustBePlayed()
+        {
+            var session = HotSeatSession.Start(GameWhereP0HoldsNineAndHasAWildcardPlanetOnTheTable(), openHands: true);
+
+            Assert.AreEqual("Over the Hand limit: play 1 more card", session.Screen.EndTurnLockReason);
+        }
+
+        [Test]
+        public void WithinTheLimit_EndTurnHasNoLockReason()
+        {
+            var session = HotSeatSession.Start(GameWhereP0Holds(Money1), openHands: true);
+
+            Assert.IsNull(session.Screen.EndTurnLockReason);
+        }
+
+        [Test]
         public void PressingEndTurnWhenBlocked_KeepsTheTurnRunning_AndRaisesTheNoticeWithTheNumbers()
         {
             var game = GameWhereP0HoldsNine();
