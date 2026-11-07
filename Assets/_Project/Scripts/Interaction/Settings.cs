@@ -152,13 +152,14 @@ namespace StarCartel.Interaction
         /// <summary>The Tips setting: on by default, and which Tips the player has been shown (see <see cref="TipBook"/>).</summary>
         public TipBook Tips { get; } = new TipBook();
 
-        private bool _tutorialOffered;
-
         /// <summary>Whether the game still offers the Tutorial Game: on the first launch only, until <see cref="MarkTutorialOffered"/> and a save remember it was offered.</summary>
-        public bool OffersTutorial => !_tutorialOffered;
+        public bool OffersTutorial => !TutorialOffered;
+
+        /// <summary>Whether the Tutorial Game was offered or started before; saved with the other settings.</summary>
+        public bool TutorialOffered { get; set; }
 
         /// <summary>Remembers that the Tutorial Game was offered or started, so it is not offered again once the settings are saved.</summary>
-        public void MarkTutorialOffered() => _tutorialOffered = true;
+        public void MarkTutorialOffered() => TutorialOffered = true;
 
         /// <summary><see cref="MusicVolume"/> as a gain from 0 (silent) to 1.</summary>
         public float MusicLevel => _musicVolume / 100f;
@@ -186,7 +187,7 @@ namespace StarCartel.Interaction
                 settings.TextSize = (TextSize)percent;
             if (store.TryGet(TipsOnKey, out var tipsOn) && bool.TryParse(tipsOn, out var tipsAreOn)) settings.Tips.On = tipsAreOn;
             if (store.TryGet(TipsSeenKey, out var tipsSeen)) settings.Tips.LoadSeen(tipsSeen);
-            if (store.TryGet(TutorialOfferedKey, out var tutorialOffered) && bool.TryParse(tutorialOffered, out var offered)) settings._tutorialOffered = offered;
+            if (store.TryGet(TutorialOfferedKey, out var tutorialOffered) && bool.TryParse(tutorialOffered, out var offered)) settings.TutorialOffered = offered;
             return settings;
         }
 
@@ -204,7 +205,7 @@ namespace StarCartel.Interaction
             store.Set(TextSizeKey, ((int)TextSize).ToString());
             store.Set(TipsOnKey, Tips.On.ToString());
             store.Set(TipsSeenKey, Tips.StoreSeen());
-            store.Set(TutorialOfferedKey, _tutorialOffered.ToString());
+            store.Set(TutorialOfferedKey, TutorialOffered.ToString());
             store.Save();
         }
 

@@ -140,6 +140,7 @@ namespace StarCartel.Presentation
             };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
+            screenRenderer.RealMatchChosen += PlayRealMatch;
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
@@ -299,6 +300,13 @@ namespace StarCartel.Presentation
         {
             if (exit == PauseExit.MainMenu) GameLaunch.ToMainMenu();
             else if (exit == PauseExit.Quit) Application.Quit();
+        }
+
+        /// <summary>A real match against Vex for the same Human Player, from the Tutorial complete panel.</summary>
+        private void PlayRealMatch()
+        {
+            if (eventPlayer.IsPlaying) return;
+            GameLaunch.FadeToGame(new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
         }
 
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
@@ -470,7 +478,7 @@ namespace StarCartel.Presentation
                 eventPlayer.DismissPayment();
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
-            AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
+            AudioService.PlayMusic(screen.WinnerScreen != null || screen.TutorialComplete ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
             screenRenderer.SpeedUpHintText = SpeedUpHint.Text(speedUp.GetBindingDisplayString(), Application.isMobilePlatform);
             using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
             eventPlayer.HidePaidCards();

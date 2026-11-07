@@ -309,6 +309,37 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// Saves the Tutorial Game's coach note at its first step and while paying, and the end panel, in both layouts. The
+        /// Clarity mockups have no tab for the Tutorial Game, so there is no frame to set beside them.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTutorialGame_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var first = TutorialGame.Start("Ada");
+            first.PlaybackFinished();
+            var paying = TutorialWalkthrough.PlayToTheEnd(6);
+            var done = TutorialWalkthrough.PlayToTheEnd();
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            foreach (var (name, session) in new[] { ("first-step", first), ("paying", paying), ("complete", done) })
+            {
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
+            }
+        }
+
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()
