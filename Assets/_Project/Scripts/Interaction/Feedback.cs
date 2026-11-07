@@ -37,7 +37,7 @@ namespace StarCartel.Interaction
         /// <summary>Rings expanding from a Planet Group that has just become a Complete System.</summary>
         Rings,
 
-        /// <summary>A star flying from the Planet Group to its owner's Complete Systems counter, which it lights. Never left out by Reduce Motion: it is a card-like move.</summary>
+        /// <summary>A Complete System title landing on its owner's counter. Reduce Motion keeps the title as a fade only.</summary>
         StarFlight,
 
         /// <summary>The Tax pill of a Planet Group changing from <see cref="FeedbackCue.TaxBefore"/> to <see cref="FeedbackCue.TaxAfter"/>.</summary>
