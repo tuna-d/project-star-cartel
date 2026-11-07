@@ -308,6 +308,7 @@ namespace StarCartel.Presentation
             StopPaymentMotion();
             var motion = PlanPaymentMotion(screen);
             Lights.Clear();
+            var previous = _screen;
             ForgetSummariesFor(screen);
             _screen = screen;
             _playControls.Clear();
@@ -320,6 +321,7 @@ namespace StarCartel.Presentation
             {
                 ShowGame(screen);
                 PlayPaymentMotion(screen, motion);
+                PlayPickFlights(previous, screen);
             }
             ReturnPlayPicture();
             var badges = 0;

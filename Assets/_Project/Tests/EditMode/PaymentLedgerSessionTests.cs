@@ -250,13 +250,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheViewersRow_HoldsTheChosenCards_AndPaidOfOwed_WhileTheyPay()
+        public void TheViewersRow_HoldsTheChosenCards_AndSelectedOfOwes_WhileTheyPay()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money1 } });
             Charge(session, Bounty, P1);
             Assert.AreEqual(P1, session.Screen.Viewer);
-            Assert.AreEqual("Paid 0<sprite=\"CutGem\" name=\"cut-gem\" tint=1> / 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>",
-                Notifications.LedgerPaid(session.Screen.Ledger.Rows.Single()));
+            Assert.AreEqual("Selected 0 / owes " + Crystals.Format(5), Notifications.LedgerSelected(session.Screen.Ledger.Rows.Single()));
 
             var money = session.Screen.Vault.First(c => c.Definition == Money3);
             session.ClickCard(money.InstanceId);
@@ -264,8 +263,7 @@ namespace StarCartel.Tests
             var row = session.Screen.Ledger.Rows.Single();
             CollectionAssert.AreEqual(new[] { money }, row.Chosen);
             Assert.AreEqual(3, row.ChosenTotal);
-            Assert.AreEqual("Paid 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> / 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>",
-                Notifications.LedgerPaid(row));
+            Assert.AreEqual("Selected 3 / owes " + Crystals.Format(5), Notifications.LedgerSelected(row));
             Assert.IsEmpty(row.Given, "Choosing gives nothing yet.");
 
             session.ClickCard(money.InstanceId);

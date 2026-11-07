@@ -266,7 +266,7 @@ namespace StarCartel.Tests
                         Assert.IsNotNull(row, "The viewer pays in their own row of the Payment Ledger.");
                         Assert.AreEqual(_renderer.DropAreaOf(DropZone.PaymentArea), row, "The row is the Drop Zone for paying.");
                         var labels = row.GetComponentsInChildren<TMP_Text>();
-                        Assert.IsTrue(labels.Any(t => t.text == $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"));
+                        Assert.IsTrue(labels.Any(t => t.text == $"Selected {0} / owes {Crystals.Format(5)}"));
                         Assert.IsTrue(labels.Any(t => t.text == $"owes {Crystals.Format(5)}"));
                         Assert.IsFalse(LedgerButton("UNDO").interactable);
                         var vault = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>();
@@ -314,7 +314,7 @@ namespace StarCartel.Tests
                         var chosenValue = session.Screen.Vault.Concat(session.Screen.View.Tables[choosingPlayer].SelectMany(g => g.Cards))
                             .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
                         Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
-                            .Any(t => t.text == $"Paid {Crystals.Format(chosenValue)} / {Crystals.Format(5)}"));
+                            .Any(t => t.text == $"Selected {chosenValue} / owes {Crystals.Format(5)}"));
                         Assert.IsTrue(LedgerButton("UNDO").interactable);
                     }
                     var confirmed = false;
@@ -390,7 +390,7 @@ namespace StarCartel.Tests
                 }
                 Assert.IsNull(Read("Name", null), "Control: the payer's name is readable.");
                 Assert.IsNull(Read("Owes", $"owes {Crystals.Format(5)}"), $"The amount owed is readable (portrait {portrait}).");
-                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(0)} / {Crystals.Format(5)}"), $"Paid x / y is readable (portrait {portrait}).");
+                Assert.IsNull(Read("Selected", $"Selected {0} / owes {Crystals.Format(5)}"), $"Selected x / owes y is readable (portrait {portrait}).");
 
                 foreach (var id in session.Screen.SelectableCards.ToArray())
                 {
@@ -402,7 +402,7 @@ namespace StarCartel.Tests
                 Canvas.ForceUpdateCanvases();
                 var chosen = session.Screen.Vault.Concat(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards))
                     .Where(c => session.Screen.ChosenCards.Contains(c.InstanceId)).Sum(c => c.Definition.CashValue);
-                Assert.IsNull(Read("Paid", $"Paid {Crystals.Format(chosen)} / {Crystals.Format(5)}"), $"Paid x / y is readable after choosing (portrait {portrait}).");
+                Assert.IsNull(Read("Selected", $"Selected {chosen} / owes {Crystals.Format(5)}"), $"Selected x / owes y is readable after choosing (portrait {portrait}).");
             }
         }
 

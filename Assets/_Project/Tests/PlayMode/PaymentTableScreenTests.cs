@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
@@ -120,7 +121,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryCardThatCanPayCarriesItsValueBadge_AndRoguePlanetsAreGreyedWithCantPay([Values(false, true)] bool portrait)
+        public IEnumerator NoCardCarriesAValueBadge_AndRoguePlanetsAreGreyedWithCantPay([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var session = Paying();
@@ -128,13 +129,13 @@ namespace StarCartel.Tests
 
             var draco = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
             var vault = _renderer.PaymentVaultColumn;
-            Assert.AreEqual(Crystals.Format(4), BadgeText(draco, CardOf(draco, "planet.draco"), "Value badge text"));
-            var vaultCard = vault.GetComponentsInChildren<CardView>().First();
-            var vaultValue = session.Screen.Vault.First(c => vaultCard.name.StartsWith(c.Definition.Id)).Definition.CashValue;
-            Assert.AreEqual(Crystals.Format(vaultValue), BadgeText(vault, vaultCard, "Value badge text"));
+            foreach (var column in new[] { draco, vault })
+            {
+                Assert.IsEmpty(column.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Badge ") || t.name == "Value badge text"),
+                    "A payable card carries no gold value badge.");
+            }
 
             var rogue = CardOf(draco, "rogue.planet");
-            Assert.IsNull(BadgeText(draco, rogue, "Value badge text"), "A Rogue Planet carries no badge.");
             Assert.AreEqual("CAN'T PAY", BadgeText(draco, rogue, "Cant pay text"));
             var pill = Bounds((RectTransform)draco.Find($"Cant pay {Id(rogue)}"));
             var own = Bounds((RectTransform)rogue.transform);
@@ -142,6 +143,146 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(pill.xMax, own.xMax + 0.5f);
             Assert.LessOrEqual(pill.yMax, own.yMax + 0.5f, "It does not reach up into the card above, picked and lifted or not.");
             Assert.Less(rogue.GetComponentInChildren<CanvasGroup>().alpha, 1f, "A Rogue Planet is greyed.");
+        }
+
+        private static void Hover(CardView card, bool on)
+        {
+            var data = new PointerEventData(EventSystem.current);
+            if (on) ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerEnterHandler);
+            else ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerExitHandler);
+        }
+
+        private static TMP_Text ValueAbove(CardView card) =>
+            card.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Hover value");
+
+        [UnityTest]
+        public IEnumerator HoveringAPayableCard_LiftsItAndShowsItsValueAbove_AndLettingGoPutsItBack([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            yield return Draw(session);
+
+            var vaultCard = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First();
+            var value = session.Screen.Vault.First(c => vaultCard.name.StartsWith(c.Definition.Id)).Definition.CashValue;
+            var rect = (RectTransform)vaultCard.transform;
+            var restY = rect.anchoredPosition.y;
+            var restTop = Bounds(rect).yMax;
+            Assert.IsNull(ValueAbove(vaultCard), "At rest a card shows no value over it.");
+
+            Hover(vaultCard, true);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Assert.Greater(rect.anchoredPosition.y, restY, "A hovered payable card lifts like a hand card.");
+            var label = ValueAbove(vaultCard);
+            Assert.IsNotNull(label, "A hovered payable card shows its value.");
+            Assert.AreEqual("+" + Crystals.Format(value), label.text);
+            Assert.GreaterOrEqual(Bounds(label.rectTransform).yMin, Bounds(rect).yMax - 1f, "The value lies above the card.");
+            Assert.Greater(Bounds(rect).yMax, restTop, "The card is lifted.");
+
+            Hover(vaultCard, false);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(restY, rect.anchoredPosition.y, 0.5f, "Letting go puts the card back.");
+            Assert.IsNull(ValueAbove(vaultCard), "The value goes with the hover.");
+        }
+
+        [UnityTest]
+        public IEnumerator HoveringACardThatCannotPay_DoesNothing()
+        {
+            yield return Open(false);
+            var session = Paying();
+            yield return Draw(session);
+
+            var rogue = CardOf(_renderer.FloorColumns.Single(c => c.name == "Column Draco"), "rogue.planet");
+            var rect = (RectTransform)rogue.transform;
+            var restY = rect.anchoredPosition.y;
+            Hover(rogue, true);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Assert.AreEqual(restY, rect.anchoredPosition.y, 0.01f, "A Rogue Planet does not lift.");
+            Assert.IsNull(ValueAbove(rogue));
+        }
+
+        /// <summary>
+        /// Taps <paramref name="card"/> and draws the session as the game screen would, the screen drawn before the tap being the
+        /// last one drawn (the scene's own game screen answers the same click with a screen of its own game, which is put right).
+        /// </summary>
+        private IEnumerator TapAndDraw(HotSeatSession session, CardView card)
+        {
+            var before = session.Screen;
+            Tap(card);
+            _renderer.Render(before, false);
+            yield return Draw(session);
+        }
+
+        private static IEnumerable<TMP_Text> PickFlights() =>
+            Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(t => t.name == "Pick value");
+
+        private static TMP_Text TextIn(RectTransform root, string name) => root.GetComponentsInChildren<TMP_Text>().First(t => t.name == name);
+
+        [UnityTest]
+        public IEnumerator PickingACard_SendsItsValueToTheRowTotal_WithNoHoverNeeded_AsOnTouch([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            _renderer.CardClicked += session.ClickCard;
+            yield return Draw(session);
+
+            var vaultCard = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First();
+            var value = session.Screen.Vault.First(c => vaultCard.name.StartsWith(c.Definition.Id)).Definition.CashValue;
+            Assert.IsEmpty(PickFlights());
+            yield return TapAndDraw(session, vaultCard);
+
+            var flight = PickFlights().Single();
+            Assert.AreEqual("+" + Crystals.Format(value), flight.text, "The picked card's value shows even without a hover (touch).");
+            var total = TextIn(_renderer.Ledger.ViewerRow, "Selected");
+            Assert.IsTrue(Bounds(total.rectTransform).Contains(Bounds(flight.rectTransform).center),
+                "With Reduce Motion the value shows at the row total.");
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.IsEmpty(PickFlights(), "The value is gone once it has landed.");
+            _renderer.CardClicked -= session.ClickCard;
+        }
+
+        [UnityTest]
+        public IEnumerator PickingACard_FliesItsValueFromTheCardToTheRowTotal()
+        {
+            yield return Open(false);
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.ApplyMotionSettings();
+            var session = Paying();
+            _renderer.CardClicked += session.ClickCard;
+            yield return Draw(session);
+            yield return new WaitForSecondsRealtime(2f);
+
+            yield return TapAndDraw(session, _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First());
+            var flight = PickFlights().Single();
+            var total = Bounds(TextIn(_renderer.Ledger.ViewerRow, "Selected").rectTransform).center;
+            var before = Vector2.Distance(Bounds(flight.rectTransform).center, total);
+            yield return new WaitForSecondsRealtime(0.15f);
+            var during = PickFlights().SingleOrDefault();
+            Assert.IsNotNull(during, "The value is still in the air.");
+            Assert.Less(Vector2.Distance(Bounds(during.rectTransform).center, total), before, "It travels toward the row total.");
+            _renderer.CardClicked -= session.ClickCard;
+        }
+
+        [UnityTest]
+        public IEnumerator SelectingCards_ShowsTheOutcomeLineUnderSelected_AndNoPaidUntilPaid([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            _renderer.CardClicked += session.ClickCard;
+            yield return Draw(session);
+            var row = _renderer.Ledger.ViewerRow;
+            Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Outcome"), "No outcome line before anything is selected.");
+            Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.text.StartsWith("Paid")), "\"Paid\" is only shown after paying.");
+
+            Tap(_renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First());
+            yield return Draw(session);
+            row = _renderer.Ledger.ViewerRow;
+            var outcome = TextIn(row, "Outcome");
+            Assert.AreEqual(session.Screen.PaymentOutcome, outcome.text);
+            Assert.IsNull(OnScreenText.WhyUnreadable(outcome, CanvasRect), "The outcome line is readable.");
+            Assert.LessOrEqual(Bounds(outcome.rectTransform).yMax, Bounds(TextIn(row, "Selected").rectTransform).yMin + 1f, "It lies under Selected.");
+            foreach (var button in row.GetComponentsInChildren<HoloButton>())
+                Assert.LessOrEqual(Bounds((RectTransform)button.transform).yMax, Bounds(outcome.rectTransform).yMin + 1f, "The buttons lie below it.");
+            _renderer.CardClicked -= session.ClickCard;
         }
 
         [UnityTest]
@@ -166,7 +307,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(Bounds((RectTransform)picked.transform).yMax, Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label")).yMin + 1f,
                 "The lifted card leaves its column header readable.");
             Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
-                .Any(t => t.text == $"Paid {Crystals.Format(value)} / {Crystals.Format(5)}"), "Its value counts into Paid.");
+                .Any(t => t.text == $"Selected {value} / owes {Crystals.Format(5)}"), "Its value counts into Selected.");
 
             Tap(picked);
             Assert.IsEmpty(session.Screen.ChosenCards);
