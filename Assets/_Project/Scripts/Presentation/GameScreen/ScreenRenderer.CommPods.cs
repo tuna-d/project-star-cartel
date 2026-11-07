@@ -84,6 +84,11 @@ namespace StarCartel.Presentation
         private PlayerId? _targetZoom;
         private const float ZoomStartScale = 0.25f;
         private const float DimmedAlpha = 0.45f;
+        private const float ZoomMinScale = 0.35f;
+        private const float ZoomPadding = 14f;
+        private const float ZoomGap = 14f;
+        private const float ZoomLabelHeight = 22f;
+        private const float ZoomMaxTableHeight = 340f;
 
         /// <summary>
         /// Closes the newest open drawer before the back action cancels or opens Pause; a zoomed Comm Pod shrinks back to
@@ -630,6 +635,8 @@ namespace StarCartel.Presentation
             if (!_commPodDrawers.TryGetValue(player, out var drawer)) return;
             _commPodDrawers.Remove(player);
             if (drawer == null) return;
+            // The zoomed Table's cards go back to the pool instead of being destroyed with the drawer.
+            _pool.ParkWithin(drawer, null, ForgetParked);
             var group = drawer.gameObject.TryGetComponent<CanvasGroup>(out var existing) ? existing : drawer.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             if (!animate || ReduceMotion)
@@ -647,12 +654,17 @@ namespace StarCartel.Presentation
             var commPod = _commPods[player];
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
-            var vaultTop = headerHeight + DrawerTableHeight + 8f;
+            // A zoomed Comm Pod shows its Holo Floor at full card size, as wide as the cards need.
+            var zoomed = Targeting(screen) && !spectating && table.Floor.Count > 0;
+            var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
+            var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
+            var vaultTop = headerHeight + tableHeight + 8f;
             var height = vaultTop + 24f + MiniCardHeight + 16f;
 
             var rowLeft = TopLeftIn(commPodDrawersArea, commPodsArea);
+            var zoomWidth = zoomed ? 2f * ZoomPadding + table.Floor.Count * CardWidth * zoomScale + (table.Floor.Count - 1) * ZoomGap : 0f;
             var width = OneCommPodAtATime ? commPodsArea.rect.width
-                : Mathf.Min(Mathf.Max(commPod.rect.width, DrawerMinWidth), commPodDrawersArea.rect.width);
+                : Mathf.Min(Mathf.Max(commPod.rect.width, DrawerMinWidth, zoomWidth), commPodDrawersArea.rect.width);
             var x = OneCommPodAtATime ? rowLeft.x
                 : Mathf.Clamp(TopLeftIn(commPodDrawersArea, commPod).x + (commPod.rect.width - width) / 2f, 0f, commPodDrawersArea.rect.width - width);
             var y = rowLeft.y + commPodsArea.rect.height + 4f;
@@ -674,6 +686,7 @@ namespace StarCartel.Presentation
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);
             }
+            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale);
             else ShowOpponentTable(screen, table, drawer.rectTransform, headerHeight, width, DrawerTableHeight);
             ShowCommPodVault(screen, table, drawer.rectTransform, vaultTop, width);
 
@@ -687,6 +700,61 @@ namespace StarCartel.Presentation
             Sequence.Create(useUnscaledTime: true)
                 .Group(Tween.Alpha(group, 1f, duration, Ease.OutCubic))
                 .Group(Tween.ScaleY(drawer.rectTransform, 1f, duration, Ease.OutCubic));
+        }
+
+        /// <summary>The card scale of a zoomed Table: the Holo Floor's own, smaller only so that its columns fit <paramref name="room"/>, never under <see cref="ZoomMinScale"/> (it scrolls then).</summary>
+        private static float ZoomScaleFor(OpponentTable table, float room)
+        {
+            var columns = table.Floor.Count;
+            var fit = (room - 2f * ZoomPadding - (columns - 1) * ZoomGap) / columns / CardWidth;
+            return Mathf.Clamp(fit, ZoomMinScale, TableCardScale);
+        }
+
+        private static float ZoomStep(int cards, float scale) =>
+            OverlapStep(TableCardStep, ZoomMaxTableHeight - 2f * ZoomPadding - ZoomLabelHeight - CardHeight * scale, cards, scale);
+
+        private static float ZoomTableHeight(OpponentTable table, float scale)
+        {
+            var tallest = table.Floor.Max(c => c.Stack.Count);
+            return 2f * ZoomPadding + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomLabelHeight;
+        }
+
+        /// <summary>
+        /// The opponent's Holo Floor at full card size in a zoomed Comm Pod: a column of cards for every Planet Group, the cards to
+        /// choose in the play being made lit and the others dimmed; clicking a card does what clicking it does. Wide Tables scroll sideways.
+        /// </summary>
+        private void ShowZoomedTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height, float scale)
+        {
+            var columns = table.Floor;
+            var cardWidth = CardWidth * scale;
+            var contentWidth = 2f * ZoomPadding + columns.Count * cardWidth + (columns.Count - 1) * ZoomGap;
+            var content = HorizontalScroll(panel, "Table viewport", 0f, viewportTop, width, height, contentWidth);
+            var left = Mathf.Max(0f, (width - contentWidth) / 2f);
+            for (var i = 0; i < columns.Count; i++)
+            {
+                var column = columns[i];
+                var x = left + ZoomPadding + i * (cardWidth + ZoomGap);
+                var cards = column.Stack;
+                var step = ZoomStep(cards.Count, scale);
+                if (!column.IsUnassigned && column.IsComplete)
+                {
+                    var frame = Ui.Panel("Complete", content, Tokens.Colors.Accent, roundedSprite);
+                    frame.raycastTarget = false;
+                    Ui.Place(frame.rectTransform, x - 3f, ZoomPadding - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
+                }
+                for (var c = 0; c < cards.Count; c++)
+                {
+                    var card = cards[c];
+                    var placement = column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card);
+                    var view = AddCard(content, card, x, ZoomPadding + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
+                    if (screen.TargetedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, CardPalette.Action);
+                    else if (screen.HighlightedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
+                    else if (ChoosingCards(screen)) Dim(view.gameObject);
+                }
+                var label = column.IsUnassigned ? "Unassigned" : column.Label;
+                MiniCaption(content, label, column.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, x,
+                    ZoomPadding + CardHeight * scale + (cards.Count - 1) * step + 4f, cardWidth);
+            }
         }
 
         /// <summary>The cards of an opponent's Vault in a row, from the highest Cash Value, scrolling sideways when they do not fit.</summary>

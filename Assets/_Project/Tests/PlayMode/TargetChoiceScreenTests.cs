@@ -80,9 +80,10 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsFalse(IsLit(Draco), "Everything else stays dimmed.");
 
-            var andromeda = SmallCard("planet.andromeda");
+            var andromeda = ZoomedCard(Planets, "planet.andromeda");
             var outline = andromeda.GetComponent<Outline>();
             Assert.IsTrue(outline != null && outline.effectColor == CardPalette.Accent, "The Planet to take is outlined in the accent colour.");
+            Assert.IsTrue(andromeda.GetComponent<CardView>() != null && andromeda.localScale.x >= 0.3f, "The Planet is a full card, not a small caption card.");
             Assert.IsTrue(andromeda.GetComponentsInParent<CanvasGroup>().All(g => g.alpha == 1f), "The Planet to take is not dimmed.");
 
             yield return ClickTop(andromeda);
@@ -162,16 +163,16 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows(option), $"The {definitionId} menu offers \"{option}\".");
         }
 
-        /// <summary>The small card of <paramref name="definitionId"/> in a Comm Pod.</summary>
         private IEnumerator ClickPod(PlayerId player)
         {
             var pod = Renderer.CommPodOf(player);
             yield return Click(pod, new Vector2(pod.rect.center.x, pod.rect.yMax - 40f));
         }
 
-        private static RectTransform SmallCard(string definitionId) =>
-            (RectTransform)Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
-                .First(p => p.isActiveAndEnabled && p.GetComponent<CardView>() == null && p.name.StartsWith(definitionId + "#")).transform;
+        /// <summary>The card of <paramref name="definitionId"/> in the zoomed Table of <paramref name="owner"/>, drawn at full card size.</summary>
+        private static RectTransform ZoomedCard(PlayerId owner, string definitionId) =>
+            (RectTransform)Renderer.CommPodDrawerOf(owner).GetComponentsInChildren<CardPointer>()
+                .First(p => p.isActiveAndEnabled && p.name.StartsWith(definitionId + "#")).transform;
 
         private static bool Shows(string text) =>
             Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);
