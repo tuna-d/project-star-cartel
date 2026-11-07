@@ -33,9 +33,11 @@ namespace StarCartel.Presentation
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
         private const float PortraitTagGap = 6f;
-        private const float PortraitNameTop = 92f;
-        private const float PortraitVaultTop = 114f;
-        private const float PortraitFloorTop = 134f;
+        // Use the top margin for the underline's gap, preserving the miniature floor's full height.
+        private const float PortraitPodRise = 8f;
+        private const float PortraitNameTop = 80f + PortraitPodRise;
+        private const float PortraitVaultTop = 102f + PortraitPodRise;
+        private const float PortraitFloorTop = 122f + PortraitPodRise;
 
         private const float DrawerMinWidth = 460f;
         private const float DrawerHeaderHeight = 38f;
@@ -217,10 +219,11 @@ namespace StarCartel.Presentation
             var player = table.Player;
             var body = Ui.Panel(screen.NameOf(player), commPodsArea, Color.clear);
             var playingAI = table.IsActive && screen.DifficultyOf(player).HasValue;
-            Ui.Place(body.rectTransform, x, playingAI && !ReduceMotion ? -6f : 0f, width, height);
+            var portrait = OneCommPodAtATime;
+            var rise = portrait ? PortraitPodRise : 0f;
+            Ui.Place(body.rectTransform, x, -rise - (playingAI && !ReduceMotion ? 6f : 0f), width, height + rise);
             _commPods[player] = body.rectTransform;
             var colour = CommPodColour(player);
-            var portrait = OneCommPodAtATime;
             var pillWidth = portrait ? CommPodPillHeight : Mathf.Min(width - 8f, CommPodPillMaxWidth);
             var pillX = (width - pillWidth) / 2f;
             var avatarX = pillX + AvatarPadding;
@@ -237,7 +240,7 @@ namespace StarCartel.Presentation
             if (playingAI)
             {
                 _aiStepUnderline = Ui.Panel("AI step underline", body.transform, colour, roundedSprite);
-                Ui.Place(_aiStepUnderline.rectTransform, pillX, CommPodPillHeight + 4f, pillWidth, 4f);
+                Ui.Place(_aiStepUnderline.rectTransform, pillX, CommPodPillHeight + (portrait ? 4f : 1f), pillWidth, 4f);
                 _aiStepUnderline.type = Image.Type.Filled;
                 _aiStepUnderline.fillMethod = Image.FillMethod.Horizontal;
                 _aiStepUnderline.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -302,7 +305,7 @@ namespace StarCartel.Presentation
             hand.fontSizeMax = Tokens.Type.Interface(14f);
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
-            ShowCommPodFloor(table, body.transform, width, height, portrait);
+            ShowCommPodFloor(table, body.transform, width, height + rise, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (screen.SelectablePlayers.Contains(player))
             {
@@ -370,8 +373,8 @@ namespace StarCartel.Presentation
         {
             var columns = table.Floor;
             // In portrait the floor takes all the height under the Vault row down to the pod's bottom edge.
-            var top = portrait ? PortraitFloorTop : 94f;
-            var height = podHeight - top;
+            var top = portrait ? PortraitFloorTop : 86f;
+            var height = portrait ? podHeight - PortraitFloorTop : 140f;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
