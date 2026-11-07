@@ -472,6 +472,7 @@ namespace StarCartel.Presentation
             ShowHand(screen);
             ShowOverlay(screen);
             ShowTip(screen);
+            ShowCoach(screen);
             ShowLedger(screen);
         }
 
@@ -1661,6 +1662,7 @@ namespace StarCartel.Presentation
             }
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
+            ShowTutorialComplete(screen);
         }
 
         /// <summary>A confirmation that explains the play's cost and outcome before committing it.</summary>

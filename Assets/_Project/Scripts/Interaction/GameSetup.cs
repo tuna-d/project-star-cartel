@@ -76,6 +76,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool LogAIReasoning { get; }
 
+        /// <summary>Whether this setup starts the Tutorial Game: the fixed deck and script, against Vex, counting toward no Stats.</summary>
+        public bool IsTutorialGame { get; private set; }
+
         /// <summary>The named scenario every game of this setup starts from, or null for a shuffled deck.</summary>
         public Scenario Scenario { get; }
 
@@ -120,6 +123,10 @@ namespace StarCartel.Interaction
             Scenario = scenario;
         }
 
+        /// <summary>The Tutorial Game for the Human Player <paramref name="playerName"/> (blank for the default name).</summary>
+        public static GameSetup ForTutorialGame(string playerName) =>
+            new GameSetup(CoreInfo.MinPlayers, new[] { playerName, TutorialGame.OpponentName }) { IsTutorialGame = true };
+
         /// <summary>The kind of the seat <paramref name="seat"/> (from 0) until the player chooses: a Human Player first, AI Players after.</summary>
         public static SeatKind DefaultSeat(int seat) => seat == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer;
 
@@ -143,13 +150,14 @@ namespace StarCartel.Interaction
         /// The same seats and settings for "Play again", with the next seat as Starting Player, wrapping around.
         /// Developer scenarios replay their scripted situation instead of starting a new shuffled game.
         /// </summary>
-        public GameSetup ForNextGame() => Scenario != null ? this
+        public GameSetup ForNextGame() => Scenario != null || IsTutorialGame ? this
             : new GameSetup(PlayerCount, PlayerNames, Seed, OpenHands, AutoPlay, Seats, Difficulties, AIPlayersOnly,
                 LogAIReasoning, TurnTimer, (StartingPlayer + 1) % PlayerCount);
 
         /// <summary>A new game of this setup; a shuffled one uses <see cref="SeedFor"/> <paramref name="randomSeed"/>.</summary>
         /// <remarks>The AI Players of a scenario decide with <paramref name="randomSeed"/>, as its deck is never shuffled.</remarks>
-        public HotSeatSession Start(ulong randomSeed) => Scenario != null
+        public HotSeatSession Start(ulong randomSeed) => IsTutorialGame ? TutorialGame.Start(PlayerNames[0])
+            : Scenario != null
             ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed, Difficulties, TurnTimer)
             : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats, Difficulties, TurnTimer, StartingPlayer);
 

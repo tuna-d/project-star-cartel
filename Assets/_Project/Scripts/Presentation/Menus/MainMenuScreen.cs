@@ -40,6 +40,7 @@ namespace StarCartel.Presentation
         private const string CreditsPage = "Credits page";
         private const string SettingsPage = "Settings page";
         private const string HowToPlayPage = "How to Play page";
+        private const string TutorialOfferPage = "Tutorial offer page";
 
         [Header("Style")]
         [SerializeField] private TMP_FontAsset headingFont;
@@ -128,6 +129,8 @@ namespace StarCartel.Presentation
         private bool _howToPlayOpen;
         private CreditsPanel _credits;
         private bool _creditsOpen;
+        private TutorialOfferPanel _tutorialOffer;
+        private bool _tutorialOfferOpen;
         private Material _wordmarkMaterial;
         private BrandHandoff.Left? _handoff;
         private Tween _rise;
@@ -136,7 +139,7 @@ namespace StarCartel.Presentation
         {
             AudioService.PlayMusic(MusicTrack.MenuTheme);
             _handoff = BrandHandoff.Take();
-            if (GameLaunch.Setup is GameSetup last)
+            if (GameLaunch.Setup is GameSetup last && !last.IsTutorialGame)
             {
                 _playerCount = last.PlayerCount;
                 _turnTimer = last.TurnTimer;
@@ -161,6 +164,14 @@ namespace StarCartel.Presentation
             _settings = new SettingsPanel(style, GameLaunch.Settings, _platform, () => ShowSettings(false));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, () => ShowHowToPlay(false));
             _credits = new CreditsPanel(style, Resources.Load<CreditsData>("Credits"), () => ShowCredits(false));
+            _tutorialOffer = new TutorialOfferPanel(style, StartTutorialGame, () => ShowTutorialOffer(false));
+            // The first launch offers the Tutorial Game once; offered or not, the offer is remembered.
+            if (GameLaunch.Settings.OffersTutorial)
+            {
+                GameLaunch.Settings.MarkTutorialOffered();
+                GameLaunch.SaveSettings();
+                _tutorialOfferOpen = true;
+            }
             Build();
         }
 
@@ -195,7 +206,8 @@ namespace StarCartel.Presentation
                 if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
                 if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
             }
-            if (_creditsOpen && back.WasPressedThisFrame()) ShowCredits(false);
+            if (_tutorialOfferOpen && back.WasPressedThisFrame()) ShowTutorialOffer(false);
+            else if (_creditsOpen && back.WasPressedThisFrame()) ShowCredits(false);
             else if (_settingsOpen && back.WasPressedThisFrame()) ShowSettings(false);
             else if (new Vector2Int(Screen.width, Screen.height) != _builtForScreenSize || Tokens.Type.ScaleVersion != _builtForTextSize) Build();
         }
@@ -209,6 +221,20 @@ namespace StarCartel.Presentation
 
         /// <summary>Builds the menu again for the canvas size it has now.</summary>
         internal void Rebuild() => Build();
+
+        /// <summary>Opens the first-launch offer of the Tutorial Game over the menu, or closes it back to the menu.</summary>
+        private void ShowTutorialOffer(bool open)
+        {
+            _tutorialOfferOpen = open;
+            Transition(TutorialOfferPage, open);
+        }
+
+        /// <summary>Starts the Tutorial Game for the name the menu has for the first Human Player.</summary>
+        private void StartTutorialGame()
+        {
+            GameLaunch.Settings.MarkTutorialOffered();
+            GameLaunch.FadeToGame(GameSetup.ForTutorialGame(_names[0]));
+        }
 
         private void ShowCredits(bool open)
         {
@@ -320,8 +346,18 @@ namespace StarCartel.Presentation
             Ui.Place((RectTransform)howToPlay.transform, settingsLeft - TopGap - howToPlayWidth, topY, howToPlayWidth, topHeight);
 
             var credits = _style.SecondaryButton(root, "CREDITS", () => ShowCredits(true), size: topFont);
-            Ui.Place((RectTransform)credits.transform, settingsLeft - TopGap * 2f - howToPlayWidth - creditsWidth, topY, creditsWidth, topHeight);
+            var creditsLeft = settingsLeft - TopGap * 2f - howToPlayWidth - creditsWidth;
+            Ui.Place((RectTransform)credits.transform, creditsLeft, topY, creditsWidth, topHeight);
+
+            // TUTORIAL GAME continues the row to the left where it fits; a narrow screen puts it on a row of its own below.
+            const float tutorialWidth = 300f * 2f / 3f;
+            var tutorial = _style.SecondaryButton(root, "TUTORIAL GAME", () => StartTutorialGame(), size: topFont);
+            tutorial.name = "Tutorial Game";
+            var fitsInRow = creditsLeft - TopGap - tutorialWidth >= 32f;
+            Ui.Place((RectTransform)tutorial.transform, fitsInRow ? creditsLeft - TopGap - tutorialWidth : width - 32f - tutorialWidth,
+                fitsInRow ? topY : topY + topHeight + TopGap, tutorialWidth, topHeight);
             if (_creditsOpen) _credits.Build(Ui.Stretch(Ui.Rect(CreditsPage, root)));
+            if (_tutorialOfferOpen) _tutorialOffer.Build(Ui.Stretch(Ui.Rect(TutorialOfferPage, root)));
 
             if (_settingsOpen) _settings.Build(Ui.Stretch(Ui.Rect(SettingsPage, root)));
             if (_howToPlayOpen) _howToPlay.Build(Ui.Stretch(Ui.Rect(HowToPlayPage, root)));
