@@ -13,6 +13,7 @@ namespace StarCartel.Presentation
         [SerializeField] private ThrusterKeyGraphic face;
         [SerializeField] private TMP_Text label;
         [SerializeField] private Image[] pips;
+        private TurnTimerDisplay _timer;
         private ScreenModel _screen;
         private bool _reduceMotion, _hover, _ready, _quiet = true;
         private float _refusedUntil;
@@ -77,6 +78,13 @@ namespace StarCartel.Presentation
             Paint();
         }
 
+        public void ShowTimer(ScreenModel screen, bool reduceMotion)
+        {
+            _reduceMotion = reduceMotion;
+            if (_timer == null) _timer = TurnTimerDisplay.Build(transform, label.font);
+            _timer.Show(screen);
+        }
+
         /// <summary>
         /// While End Turn is locked: a padlock on the key and, hovered (or just pressed, for a touch screen), a tooltip
         /// with the reason above it, with the key's left edge and width.
@@ -130,6 +138,10 @@ namespace StarCartel.Presentation
                 ? new Vector2(Mathf.Sin(remaining * 85f) * 7f * remaining / 0.45f, 0f) : Vector2.zero;
             var ink = _quiet ? (Color)new Color32(86, 98, 138, 255)
                 : refused ? Tokens.Colors.Warning : Tokens.Colors.Accent;
+            if (_timer != null && _timer.Warning)
+                ink = _reduceMotion ? Tokens.Colors.Warning
+                    : Color.Lerp(Tokens.Colors.Warning, Tokens.Colors.SurfaceRaised,
+                        (1f + Mathf.Cos(Time.unscaledTime * Mathf.PI * 2f)) * 0.25f);
             face.Draw(ink, _ready, !_quiet && _hover, refused, _quiet,
                 _ready && !_reduceMotion ? Mathf.Repeat(Time.unscaledTime / 2.6f, 1f) : -1f);
             label.color = _ready && !refused ? Tokens.Colors.Background : ink;

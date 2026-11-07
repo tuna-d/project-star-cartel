@@ -126,11 +126,15 @@ namespace StarCartel.Presentation
         /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, Played Pile and End Turn gives way and
         /// the Vault icon shrinks into the corner.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false)
         {
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
-            endTurn.gameObject.SetActive(!portraitPayment);
+            endTurn.gameObject.SetActive(!portraitPayment || timed);
+            if (portraitPayment && timed)
+                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 140f), new Vector2(152f, 120f));
+            else if (layout == ScreenLayout.Portrait)
+                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
             if (layout == ScreenLayout.Portrait)
             {
                 if (viewerPays)
@@ -140,7 +144,8 @@ namespace StarCartel.Presentation
                     table.anchorMin = Vector2.zero;
                     table.anchorMax = Vector2.one;
                     table.pivot = new Vector2(0.5f, 0.5f);
-                    table.offsetMin = new Vector2(16f, PortraitPaymentTableBottom);
+                    // A timed payment reserves a row above the Vault for END TURN and its ring.
+                    table.offsetMin = new Vector2(16f, timed ? 260f : PortraitPaymentTableBottom);
                     table.offsetMax = new Vector2(-16f, -PortraitPaymentTableTop);
                     Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 24f), PortraitPaymentVaultSize);
                     BottomStretch(hand, 16f, -SunkHandBottom, 16f, HandHeight);

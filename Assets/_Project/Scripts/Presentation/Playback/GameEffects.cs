@@ -39,6 +39,22 @@ namespace StarCartel.Presentation
         private const float BannerEdge = 3f;
         private const float BannerTextSize = 52f * Tokens.Type.InterfaceScale;
         private const float BannerLetterSpacing = 12f;
+        private const float AlarmDuration = 3.2f;
+        private const float AlarmFadeIn = 0.1f;
+        private const float AlarmHoldEnd = 0.7f;
+        private const float AlarmSweepEnd = 0.3f;
+        private const float AlarmSweepFadeEnd = 0.6f;
+        private const float AlarmWriteEnd = 0.25f;
+        private const float AlarmLine = 4f;
+        private const float AlarmHalo = 18f;
+        private const float AlarmHaloOpacity = 0.25f;
+        private const float AlarmTitleSize = 40f * Tokens.Type.InterfaceScale;
+        private const float AlarmLetterSpacing = 8f;
+        private const float AlarmTextGap = 8f;
+        private const float AlarmMargin = 16f;
+
+        /// <summary>The room the warning sign takes at each side of the title, in title heights.</summary>
+        private const float AlarmSignRoom = 2f;
         private const int ConfettiPieces = 48;
         private const float ConfettiDuration = 3.6f;
         private const float ConfettiStagger = 0.35f;
@@ -226,6 +242,10 @@ namespace StarCartel.Presentation
                     break;
                 case MotionCueKind.StarLoss:
                     StarLoss(cue, Area(cue, player), scale);
+                    break;
+                case MotionCueKind.MatchPointAlarm:
+                    // Several arrivals warn one after another, not on top of each other.
+                    MatchPointAlarm(player, scale, batch.Where(c => c.Motion == MotionCueKind.MatchPointAlarm).ToList().IndexOf(cue) * AlarmDuration * scale);
                     break;
             }
         }
@@ -456,6 +476,128 @@ namespace StarCartel.Presentation
                 .ChainDelay(duration * 0.5f)
                 .Chain(Tween.Alpha(group, 1f, 0f, duration * 0.3f, Ease.InQuad))
                 .ChainCallback(() => Destroy(root)));
+        }
+
+        // An opponent arriving at Match Point: thin red lines sweep the screen's edges once while the ribbon writes itself across the
+        // middle, then both fade. Reduce Motion leaves out the sweep and the writing: the text only fades.
+        private void MatchPointAlarm(PlayerId player, float scale, float delay)
+        {
+            if (delay > 0f) Run(Sequence.Create().ChainDelay(delay).ChainCallback(() => MatchPointAlarm(player, scale, 0f)));
+            else DrawMatchPointAlarm(player, scale);
+        }
+
+        private void DrawMatchPointAlarm(PlayerId player, float scale)
+        {
+            var layer = EnsureLayer();
+            var root = Ui.Stretch(Ui.Rect("Match Point alarm", layer, typeof(CanvasGroup)));
+            var group = root.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            group.alpha = 0f;
+            var reduced = _renderer.ReduceMotion;
+
+            var ribbon = Ui.Rect("Ribbon", root);
+            ribbon.anchorMin = new Vector2(0f, 0.5f);
+            ribbon.anchorMax = new Vector2(1f, 0.5f);
+            ribbon.pivot = new Vector2(0.5f, 0.5f);
+            ribbon.anchoredPosition = Vector2.zero;
+            var title = Ui.Text("Title", ribbon, _renderer.HeadingFont, AlarmTitleSize, CardPalette.Attack, TextAlignmentOptions.Center,
+                $"{_renderer.NameOf(player).ToUpperInvariant()} · MATCH POINT");
+            title.characterSpacing = AlarmLetterSpacing;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Overflow;
+            var subtitle = Ui.Text("Subtitle", ribbon, _renderer.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.Center,
+                "One more Complete System wins the game.");
+            subtitle.textWrappingMode = TextWrappingModes.NoWrap;
+            subtitle.overflowMode = TextOverflowModes.Overflow;
+            // On a narrow screen the title shrinks so it and the warning sign beside it fit the width.
+            var room = layer.rect.width - 2f * AlarmMargin - 2f * AlarmSignRoom * AlarmTitleSize;
+            if (title.preferredWidth > room) title.fontSize = Mathf.Max(AlarmTitleSize * room / title.preferredWidth, Tokens.Type.Caption);
+            subtitle.fontSize = Mathf.Min(subtitle.fontSize, title.fontSize * 0.7f);
+            var titleHeight = title.preferredHeight;
+            var subtitleHeight = subtitle.preferredHeight;
+            ribbon.sizeDelta = new Vector2(0f, titleHeight + AlarmTextGap + subtitleHeight);
+            PlaceInRibbon(title.rectTransform, 1f, titleHeight);
+            PlaceInRibbon(subtitle.rectTransform, 0f, subtitleHeight);
+            AddWarningSign(ribbon, title.preferredWidth, titleHeight);
+
+            var lines = new List<(RectTransform Line, bool Horizontal)>();
+            CanvasGroup sweepGroup = null;
+            if (!reduced)
+            {
+                var sweep = Ui.Stretch(Ui.Rect("Sweep", root, typeof(CanvasGroup)));
+                sweepGroup = sweep.GetComponent<CanvasGroup>();
+                sweepGroup.blocksRaycasts = false;
+                sweepGroup.interactable = false;
+                lines.Add((SweepLine(sweep, new Vector2(0f, 1f), Vector2.down), true));
+                lines.Add((SweepLine(sweep, new Vector2(1f, 1f), Vector2.left), false));
+                lines.Add((SweepLine(sweep, new Vector2(1f, 0f), Vector2.up), true));
+                lines.Add((SweepLine(sweep, new Vector2(0f, 0f), Vector2.right), false));
+            }
+
+            Run(Sequence.Create(Tween.Custom(0f, 1f, AlarmDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    group.alpha = Mathf.Min(t / AlarmFadeIn, (1f - t) / (1f - AlarmHoldEnd), 1f);
+                    if (reduced) return;
+                    var progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / AlarmSweepEnd));
+                    var size = layer.rect.size;
+                    foreach (var (line, horizontal) in lines)
+                        if (line != null) line.sizeDelta = horizontal ? new Vector2(size.x * progress, AlarmLine) : new Vector2(AlarmLine, size.y * progress);
+                    sweepGroup.alpha = Mathf.Clamp01((AlarmSweepFadeEnd - t) / (AlarmSweepFadeEnd - AlarmSweepEnd));
+                    title.maxVisibleCharacters = Mathf.CeilToInt(title.text.Length * Mathf.Clamp01(t / AlarmWriteEnd));
+                }, Ease.Linear))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        private static void PlaceInRibbon(RectTransform text, float edge, float height)
+        {
+            text.anchorMin = new Vector2(0f, edge);
+            text.anchorMax = new Vector2(1f, edge);
+            text.pivot = new Vector2(0.5f, edge);
+            text.anchoredPosition = Vector2.zero;
+            text.sizeDelta = new Vector2(0f, height);
+        }
+
+        // A warning sign beside the title: the fonts have no warning glyph, so it is a red diamond with a mark in it.
+        private void AddWarningSign(RectTransform ribbon, float titleWidth, float titleHeight)
+        {
+            var sign = Ui.Rect("Warning", ribbon);
+            sign.anchorMin = sign.anchorMax = new Vector2(0.5f, 1f);
+            sign.pivot = new Vector2(0.5f, 0.5f);
+            sign.sizeDelta = new Vector2(titleHeight, titleHeight);
+            sign.anchoredPosition = new Vector2(-(titleWidth / 2f + titleHeight), -titleHeight / 2f);
+            var diamond = Ui.Panel("Diamond", sign, CardPalette.Attack);
+            Ui.Stretch(diamond.rectTransform, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f);
+            diamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var mark = Ui.Text("Mark", sign, _renderer.HeadingFont, AlarmTitleSize * 0.7f, Tokens.Colors.Background, TextAlignmentOptions.Center, "!");
+            mark.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(mark.rectTransform);
+        }
+
+        // One edge line of the sweep with its soft halo, growing from the corner it starts at along the edge; inward points into the screen.
+        private static RectTransform SweepLine(RectTransform parent, Vector2 corner, Vector2 inward)
+        {
+            var line = Ui.Panel("Line", parent, CardPalette.Attack);
+            var rect = line.rectTransform;
+            rect.anchorMin = rect.anchorMax = corner;
+            rect.pivot = corner;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0f, AlarmLine);
+            var halo = Ui.Panel("Halo", rect, CardPalette.WithAlpha(CardPalette.Attack, AlarmHaloOpacity));
+            Ui.Stretch(halo.rectTransform);
+            // The halo reaches into the screen from the line: along the edge's width for a top or bottom line, its height for a side line.
+            if (inward.y != 0f)
+            {
+                halo.rectTransform.offsetMin = new Vector2(0f, inward.y < 0f ? -AlarmHalo : 0f);
+                halo.rectTransform.offsetMax = new Vector2(0f, inward.y > 0f ? AlarmHalo : 0f);
+            }
+            else
+            {
+                halo.rectTransform.offsetMin = new Vector2(inward.x < 0f ? -AlarmHalo : 0f, 0f);
+                halo.rectTransform.offsetMax = new Vector2(inward.x > 0f ? AlarmHalo : 0f, 0f);
+            }
+            return rect;
         }
 
         // Confetti falling over the whole screen from above its top edge, each piece with its own start, speed, sway and spin.
