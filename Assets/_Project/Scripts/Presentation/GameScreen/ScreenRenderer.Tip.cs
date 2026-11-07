@@ -1,0 +1,69 @@
+using System;
+using StarCartel.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// The Tip in <see cref="ScreenRenderer"/>: a small note on the shared modal glass, low in the middle of the table, over the empty part of the Holo Floor, with a
+    /// title, its words and "Tap to close". Clicking it anywhere reports <see cref="TipDismissed"/>; the session closes it by
+    /// itself after <see cref="HotSeatSession.TipSeconds"/>.
+    /// </summary>
+    public sealed partial class ScreenRenderer
+    {
+        private const string TipName = "Tip";
+        private const float TipWidth = 640f;
+        private const float TipPad = 20f;
+
+        /// <summary>Where the note's top edge lies, as a share of the overlay's height: the band between the Holo Floor's columns and the hand, which holds only outlines of missing Planets.</summary>
+        private const float TipTopShare = 0.5f;
+
+        /// <summary>The player clicked the Tip showing.</summary>
+        public event Action TipDismissed;
+
+        /// <summary>Whether a Tip is drawn.</summary>
+        public bool ShowsTip => overlayArea != null && overlayArea.Find(TipName) != null;
+
+        private void ShowTip(ScreenModel screen)
+        {
+            if (screen.Tip == null) return;
+            var tip = screen.Tip.Value;
+            var title = TipText.TitleOf(tip);
+            var body = TipText.BodyOf(tip);
+            var area = overlayArea.rect;
+            var width = Mathf.Min(TipWidth, area.width - 32f);
+            var textWidth = width - 2f * TipPad;
+
+            var root = Ui.Rect(TipName, overlayArea);
+            var heading = Ui.Text("Title", root, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left,
+                "TIP · " + title.ToUpperInvariant());
+            heading.raycastTarget = false;
+            var headingHeight = Mathf.Ceil(heading.GetPreferredValues(heading.text, textWidth, float.PositiveInfinity).y);
+            Ui.Place(heading.rectTransform, TipPad, 14f, textWidth, headingHeight);
+            var bodyTop = 14f + headingHeight + 6f;
+
+            var text = Ui.Text("Body", root, bodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, body);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.raycastTarget = false;
+            var bodyHeight = Mathf.Ceil(text.GetPreferredValues(body, textWidth, float.PositiveInfinity).y);
+            Ui.Place(text.rectTransform, TipPad, bodyTop, textWidth, bodyHeight);
+
+            var close = Ui.Text("Close", root, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Right, "Tap to close");
+            close.raycastTarget = false;
+            var closeHeight = Mathf.Ceil(close.GetPreferredValues(close.text, textWidth, float.PositiveInfinity).y);
+            Ui.Place(close.rectTransform, TipPad, bodyTop + bodyHeight + 8f, textWidth, closeHeight);
+            var height = bodyTop + bodyHeight + 8f + closeHeight + 14f;
+
+            // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
+            Ui.Place(root, (area.width - width) / 2f, area.height * TipTopShare, width, height);
+            var words = root.childCount;
+            ModalGlass.Add(root, Tokens.Colors.Accent);
+            for (var i = 0; i < root.childCount - words; i++) root.GetChild(words + i).SetSiblingIndex(i);
+            var button = root.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => TipDismissed?.Invoke());
+        }
+    }
+}

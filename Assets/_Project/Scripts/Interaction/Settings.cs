@@ -67,7 +67,7 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
     /// Player's name, which the main menu prefills and remembers when a game starts, Auto end turn, AI speed, and the
-    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, and Reduce Motion.
+    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, and Reduce Motion, and the Tips setting with the Tips already shown.
     /// </summary>
     public sealed class Settings
     {
@@ -79,6 +79,8 @@ namespace StarCartel.Interaction
         private const string MusicVolumeKey = "MusicVolume";
         private const string SoundVolumeKey = "SoundVolume";
         private const string ReduceMotionKey = "ReduceMotion";
+        private const string TipsOnKey = "TipsOn";
+        private const string TipsSeenKey = "TipsSeen";
 
         private int _musicVolume = 60;
         private int _soundVolume = 80;
@@ -130,6 +132,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool ReduceMotion { get; set; }
 
+        /// <summary>The Tips setting: on by default, and which Tips the player has been shown (see <see cref="TipBook"/>).</summary>
+        public TipBook Tips { get; } = new TipBook();
+
         /// <summary><see cref="MusicVolume"/> as a gain from 0 (silent) to 1.</summary>
         public float MusicLevel => _musicVolume / 100f;
 
@@ -152,6 +157,8 @@ namespace StarCartel.Interaction
             if (store.TryGet(MusicVolumeKey, out var music) && int.TryParse(music, out var musicVolume)) settings.MusicVolume = musicVolume;
             if (store.TryGet(SoundVolumeKey, out var sound) && int.TryParse(sound, out var soundVolume)) settings.SoundVolume = soundVolume;
             if (store.TryGet(ReduceMotionKey, out var reduceMotion) && bool.TryParse(reduceMotion, out var reduced)) settings.ReduceMotion = reduced;
+            if (store.TryGet(TipsOnKey, out var tipsOn) && bool.TryParse(tipsOn, out var tipsAreOn)) settings.Tips.On = tipsAreOn;
+            if (store.TryGet(TipsSeenKey, out var tipsSeen)) settings.Tips.LoadSeen(tipsSeen);
             return settings;
         }
 
@@ -166,6 +173,8 @@ namespace StarCartel.Interaction
             store.Set(MusicVolumeKey, MusicVolume.ToString());
             store.Set(SoundVolumeKey, SoundVolume.ToString());
             store.Set(ReduceMotionKey, ReduceMotion.ToString());
+            store.Set(TipsOnKey, Tips.On.ToString());
+            store.Set(TipsSeenKey, Tips.StoreSeen());
             store.Save();
         }
 
