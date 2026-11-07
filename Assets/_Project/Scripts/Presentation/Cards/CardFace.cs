@@ -175,7 +175,7 @@ namespace StarCartel.Presentation
         /// <summary>The illustration the card family wants; <see cref="ResolveArt"/> says what is left of it when art is missing.</summary>
         public CardArtKind Art { get; private set; }
 
-        /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its split art.</summary>
+        /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its two-tone field.</summary>
         public bool TaxEmblemOverArt { get; private set; }
 
         /// <summary>Money is a Crystal chip: a dark face with a diagonal sheen, a frame line and a casino-style chip in the value colour, numbers only.</summary>
@@ -281,9 +281,9 @@ namespace StarCartel.Presentation
         {
             switch (definition.Kind)
             {
-                case CardKind.Money: return CardArtKind.None;
+                case CardKind.Money:
+                case CardKind.RegionalTaxLevy: return CardArtKind.None;
                 case CardKind.DualPlanet: return CardArtKind.Blend;
-                case CardKind.RegionalTaxLevy: return CardArtKind.Split;
                 default: return CardArtKind.Single;
             }
         }

@@ -336,6 +336,7 @@ namespace StarCartel.Presentation
             }
             if (pauseScreen.IsPaused) return;
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
+            ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -433,6 +434,7 @@ namespace StarCartel.Presentation
             var nextAIStep = _nextAIStep;
             Show();
             _nextAIStep = nextAIStep;
+            ShowAIStepProgress();
         }
 
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
@@ -463,12 +465,16 @@ namespace StarCartel.Presentation
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
+            ShowAIStepProgress();
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
             {
                 CountAITurns(screen);
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
         }
+
+        private void ShowAIStepProgress() =>
+            screenRenderer.ShowAIStepProgress(_nextAIStep - Time.unscaledTime, GameLaunch.Settings.AIStepDelay);
 
         /// <summary>Tells the frame-spike log (development builds) about each AI Player's turn that starts in <paramref name="screen"/>'s events.</summary>
         private void CountAITurns(ScreenModel screen)

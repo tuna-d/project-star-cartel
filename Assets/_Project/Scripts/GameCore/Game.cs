@@ -216,7 +216,7 @@ namespace StarCartel.GameCore
                         : new (Card, Command)[0];
                     // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
                     var payable = PayableCards(player);
-                    var paymentOnDecline = !shield.ActionIsCancelled && shield.Action.Planet == null && payable.Count > 0
+                    var paymentOnDecline = !shield.ActionIsCancelled && DemandsPayment(shield.Action) && payable.Count > 0
                         ? new PaymentChoice(payable.ToArray(), shield.Action.Amount)
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
@@ -970,12 +970,26 @@ namespace StarCartel.GameCore
                 events.Add(new RoguePlanetDecisionRequired(received.Player, received.Planet, received.System));
                 return;
             }
-            if (_actionsToResolve.Count == 0) return;
-
-            var decision = new ShieldDecision(_actionsToResolve.Dequeue(), new Card[0]);
-            PendingDecision = decision;
-            events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
+            while (_actionsToResolve.Count > 0)
+            {
+                var action = _actionsToResolve.Dequeue();
+                if (DemandsPayment(action) && PayableCards(action.Target).Count == 0)
+                {
+                    // Nothing to Pay: everyone can see the target has nothing payable, so nobody is asked anything and
+                    // the payment goes through as nothing, as if the target had declined to raise shields (see TakeEffect).
+                    events.Add(new ActionAccepted(action, new Card[0]));
+                    events.Add(new PaymentMade(action.Target, action.Player, new Card[0], _tables[action.Target.Index].Cards.Any()));
+                    continue;
+                }
+                var decision = new ShieldDecision(action, new Card[0]);
+                PendingDecision = decision;
+                events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
+                return;
+            }
         }
+
+        /// <summary>Whether the action makes its target pay Crystals (Bounty, Galactic Gala, Tax Levy) rather than move Planets.</summary>
+        private static bool DemandsPayment(TargetedAction action) => action.Planet == null;
 
         /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
         private List<Card> PayableCards(PlayerId player) =>

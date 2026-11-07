@@ -13,7 +13,7 @@ namespace StarCartel.Presentation
     /// The switch between the Holo Floor and the Table laid out under the Payment Ledger never pops. Opening: the Ledger
     /// glides down while the hand sinks and the Holo Floor's labels fade; the glass tray fades in; the Vault pulses and its
     /// Crystals fly out first, then each Planet flies from its Holo Floor spot to its place, left to right, a short stagger
-    /// apart, settling with a slight overshoot; each badge pops in as its card lands; the headers fade in last. Closing
+    /// apart, settling with a slight overshoot; each "CAN'T PAY" pill pops in as its card lands; the headers fade in last. Closing
     /// plays it back faster, the cards first. With Reduce Motion the two layouts only crossfade.
     /// <para>
     /// The screen is drawn anew every time, so the motion plays over the layout already drawn: each flying card is a copy
@@ -207,7 +207,7 @@ namespace StarCartel.Presentation
             }
             Pulse(OpenVaultPulseStart);
 
-            // The cards fly in order, each badge pops as its card lands, the headers fade in last.
+            // The cards fly in order, each "CAN'T PAY" pill pops as its card lands, the headers fade in last.
             for (var i = 0; i < count; i++)
             {
                 var (card, view) = cards[i];
@@ -223,7 +223,7 @@ namespace StarCartel.Presentation
                     Fly(card, view, vaultCentre, view.transform.lossyScale * VaultFlightScale, delay, OpenFlight, Ease.OutBack, fadeIn: true);
                     landed = delay + OpenFlight * BadgePopShare;
                 }
-                PopBadge(view, card.InstanceId, landed);
+                PopCantPay(view, card.InstanceId, landed);
             }
             var headers = OpenCardsStart + count * OpenCardStagger + OpenHeadersGap;
             foreach (var header in Headers()) Fade(header, 0f, 1f, headers, HeaderFade, restore: 1f);
@@ -235,9 +235,9 @@ namespace StarCartel.Presentation
             var cards = TableCards(screen);
             var vaultIds = new HashSet<int>(screen.Vault.Select(c => c.InstanceId));
 
-            // The old Table's badges shrink, then what is left of it fades; the hand rises, the floor's labels return.
+            // The old Table's pills shrink, then what is left of it fades; the hand rises, the floor's labels return.
             foreach (var badge in plan.OldFloor.GetComponentsInChildren<RectTransform>(true)
-                .Where(r => r.name.StartsWith("Badge ") || r.name.StartsWith("Cant pay ")).ToList())
+                .Where(r => r.name.StartsWith("Cant pay ")).ToList())
                 Scale(badge, badge.localScale, Vector3.zero, 0f, CloseBadges);
             Fade(GroupOf(plan.OldFloor), 1f, 0f, CloseGhostFadeStart, CloseGhostFade);
             Glide(handArea, handArea.anchoredPosition - new Vector2(0f, GameAreas.HandTravel), handArea.anchoredPosition, CloseHandStart, OpenHand, Ease.InOutCubic);
@@ -260,7 +260,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// What stands on the Table besides its cards and their badges: its title and each column's label, glow and reflection
+        /// What stands on the Table besides its cards and their "CAN'T PAY" pills: its title and each column's label, glow and reflection
         /// (the Vault column's too). They fade in last, and fade back in when the Holo Floor returns.
         /// </summary>
         private IEnumerable<CanvasGroup> Headers()
@@ -272,7 +272,7 @@ namespace StarCartel.Presentation
             foreach (var column in columns)
                 foreach (Transform child in column)
                     if (child is RectTransform part && child.GetComponentInChildren<CardView>(true) == null
-                        && !child.name.StartsWith("Badge ") && !child.name.StartsWith("Cant pay ")) parts.Add(part);
+                        && !child.name.StartsWith("Cant pay ")) parts.Add(part);
             return parts.Select(GroupOf);
         }
 
@@ -354,13 +354,10 @@ namespace StarCartel.Presentation
 
         private static Vector3 Divide(Vector3 a, Vector3 b) => new Vector3(a.x / Mathf.Max(b.x, 0.0001f), a.y / Mathf.Max(b.y, 0.0001f), 1f);
 
-        /// <summary>The badge of the card with <paramref name="id"/> (its value, or "CAN'T PAY") lies hidden until it pops in at <paramref name="at"/>.</summary>
-        private void PopBadge(CardView view, int id, float at)
+        /// <summary>The "CAN'T PAY" pill of the card with <paramref name="id"/>, if it has one, lies hidden until it pops in at <paramref name="at"/>.</summary>
+        private void PopCantPay(CardView view, int id, float at)
         {
-            var column = view.transform.parent;
-            var badgeTransform = column.Find($"Badge {id}");
-            if (badgeTransform == null) badgeTransform = column.Find($"Cant pay {id}");
-            var badge = badgeTransform as RectTransform;
+            var badge = view.transform.parent.Find($"Cant pay {id}") as RectTransform;
             if (badge == null) return;
             var rest = badge.localScale;
             badge.localScale = new Vector3(0f, 0f, 1f);

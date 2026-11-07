@@ -21,6 +21,36 @@ namespace StarCartel.Tests
         private Mouse _mouse;
         private Keyboard _keyboard;
 
+        [UnityTest]
+        public IEnumerator PauseAndItsPages_UseTheLedgerGlass()
+        {
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.pKey);
+            AssertModalGlass("Pause");
+            yield return Click("SETTINGS");
+            AssertModalGlass("Settings");
+            yield return Click("BACK");
+            yield return Click("HOW TO PLAY");
+            AssertModalGlass("How to Play");
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("MAIN MENU");
+            AssertModalGlass("Pause");
+        }
+
+        private static void AssertModalGlass(string name)
+        {
+            var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                .Single(t => t.gameObject.activeInHierarchy && t.name == name && t.parent.name == "Pause page");
+            Assert.IsNull(panel.GetComponent<Image>(), "No flat panel behind the glass.");
+            var glass = panel.Find("Glass");
+            Assert.IsNotNull(glass, name + " uses the shared glass.");
+            Assert.AreSame(Surfaces.LedgerGlass, glass.GetComponent<Image>().sprite);
+            Assert.IsNotNull(panel.Find("Glass rim"));
+            Assert.IsNotNull(panel.Find("Glass sheen"));
+            Assert.IsNotNull(panel.Find("Glass top edge"));
+            Assert.IsNotNull(panel.Find("Glass shadow"));
+        }
+
         [TearDown]
         public void ForgetSetup()
         {
@@ -460,10 +490,12 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var seconds = renderer.TurnTimerSeconds;
+            var timer = renderer.GetComponentInChildren<TurnTimerDisplay>();
+            var seconds = timer.transform.Find("Turn timer/Seconds").GetComponent<TMP_Text>();
             var pausedTime = seconds.text;
-            Assert.IsTrue(renderer.TurnTimerBar.isActiveAndEnabled, "The Turn Timer bar is displayed.");
-            StringAssert.EndsWith("s", pausedTime, "The Turn Timer seconds are displayed.");
+            Assert.IsTrue(timer.transform.Find("Turn timer/Ring").GetComponent<Image>().isActiveAndEnabled,
+                "The Turn Timer ring is displayed.");
+            Assert.IsTrue(int.TryParse(pausedTime, out _), "The Turn Timer seconds are displayed.");
 
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.AreEqual(pausedTime, seconds.text, "Reading How to Play costs no time.");
@@ -505,6 +537,9 @@ namespace StarCartel.Tests
 
             yield return Click("SETTINGS");
             Assert.IsTrue(Shows("AI SPEED") && Shows("AUTO END TURN"), "The main menu opens the Settings screen.");
+            var panel = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Single(i => i.name == "Settings");
+            Assert.AreSame(Surfaces.Glass, panel.sprite, "Main menu Settings retain their original surface.");
+            Assert.IsNull(panel.transform.Find("Glass"));
 
             yield return Click("BACK");
             Assert.IsFalse(Shows("AI SPEED"), "Back closes it.");
