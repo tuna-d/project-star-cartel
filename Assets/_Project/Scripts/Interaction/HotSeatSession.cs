@@ -361,12 +361,14 @@ namespace StarCartel.Interaction
             IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
             new HotSeatSession(scenario.CreateGame(), playerNames, openHands, seats, difficulties, aiSeed, false, turnTimerSeconds);
 
-        /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first.</summary>
+        /// <summary>A session over <paramref name="game"/> as it is now, with nothing to play first unless <paramref name="playOpeningEvents"/> says to play the deal.</summary>
         /// <param name="aiSeed">Seeds the decisions of AI Players whose Difficulty uses randomness; Normal uses none.</param>
         /// <param name="turnTimerSeconds">The Turn Timer, in seconds for each Human Player's turn; 0 for none.</param>
+        /// <param name="playOpeningEvents">Play the deal and the first turn's start, as a new shuffled game does.</param>
         public static HotSeatSession Start(Game game, IReadOnlyList<string> playerNames = null, bool openHands = false,
-            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0) =>
-            new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, false, turnTimerSeconds);
+            IReadOnlyList<SeatKind> seats = null, ulong aiSeed = 0, IReadOnlyList<Difficulty> difficulties = null, int turnTimerSeconds = 0,
+            bool playOpeningEvents = false) =>
+            new HotSeatSession(game, playerNames, openHands, seats, difficulties, aiSeed, playOpeningEvents, turnTimerSeconds);
 
         /// <summary>
         /// The actions still to be put to their targets. Every player sees the same list (who is charged, how much), so any
