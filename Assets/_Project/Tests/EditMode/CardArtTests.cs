@@ -10,7 +10,7 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>Card faces with illustrations: which art a card wants, its fade and diagonal cut, the Crystal chip, the icon fallback.</summary>
+    /// <summary>Card illustrations and procedural fields, their geometry, the Crystal chip and icon fallback.</summary>
     public class CardArtTests
     {
         private static CardFace Face(CardDefinition definition) =>
@@ -22,7 +22,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(CardArtKind.Single, Face(Andromeda).Art);
             Assert.AreEqual(CardArtKind.Blend, Face(PhoenixOrion).Art);
             Assert.AreEqual(CardArtKind.Single, Face(Rogue).Art);
-            Assert.AreEqual(CardArtKind.Split, Face(Regional).Art);
+            Assert.AreEqual(CardArtKind.None, Face(Regional).Art);
             Assert.AreEqual(CardArtKind.Single, Face(Universal).Art);
             Assert.AreEqual(CardArtKind.Single, Face(Bounty).Art);
             Assert.AreEqual(CardArtKind.Single, Face(RaiseShields).Art);
@@ -60,6 +60,39 @@ namespace StarCartel.Tests
                 Assert.AreEqual(CardPalette.ValueColour(definition.CashValue), face.ChipColour, definition.Id);
             }
             Assert.IsFalse(Face(Andromeda).CrystalChip);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AllRegionalTaxLevies_ShowAFieldAndLargeCentredEmblem_WithoutPlanetArt(bool zoomed)
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+                var library = AssetDatabase.LoadAssetAtPath<CardVisualLibrary>(CardVisualGenerator.LibraryPath);
+                var card = Object.Instantiate(prefab, canvas.transform);
+                var levies = CardVisualDefaults.DistinctDefinitions().Where(d => d.Kind == CardKind.RegionalTaxLevy).ToArray();
+                Assert.AreEqual(5, levies.Length);
+                foreach (var levy in levies)
+                {
+                    card.Show(levy, library.Find(levy.Id));
+                    Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, levy.Id);
+                    Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf, levy.Id);
+                    Assert.IsFalse(card.transform.Find("Face/Icon").gameObject.activeSelf, levy.Id);
+                    var field = card.transform.Find("Face/TaxField");
+                    Assert.IsNotNull(field, levy.Id);
+                    Assert.IsTrue(field.gameObject.activeSelf, levy.Id);
+                    var emblem = (RectTransform)card.transform.Find("Face/TaxEmblem");
+                    Assert.IsTrue(emblem.gameObject.activeSelf, levy.Id);
+                    Assert.AreEqual(Vector2.zero, emblem.anchoredPosition - new Vector2(0f, -CardView.ArtHeight / 2f) * (zoomed ? 2f : 1f));
+                    Assert.AreEqual(72f * (zoomed ? 2f : 1f), emblem.rect.width);
+                }
+                card.Show(Andromeda, library.Find(Andromeda.Id));
+                Assert.IsFalse(card.transform.Find("Face/TaxField").gameObject.activeSelf, "a reused view clears the field");
+                Assert.IsFalse(card.transform.Find("Face/TaxEmblem").gameObject.activeSelf);
+            }
+            finally { Object.DestroyImmediate(canvas); }
         }
 
         [Test]
@@ -171,7 +204,7 @@ namespace StarCartel.Tests
                         card.Show(definition, visual);
                         Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf, definition.Id);
                         Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf, definition.Id);
-                        var expectsIcon = visual != null && visual.Icon != null;
+                        var expectsIcon = definition.Kind != CardKind.RegionalTaxLevy && visual != null && visual.Icon != null;
                         var icon = card.transform.Find("Face/Icon").gameObject.activeSelf;
                         Assert.AreEqual(expectsIcon, icon, definition.Id);
                     }
@@ -181,7 +214,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void Illustrations_ReplaceTheIcon_AndSplitArtNeedsBoth()
+        public void Illustrations_ReplaceTheIcon_ButRegionalTaxLeviesIgnorePlanetArt()
         {
             var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             var visuals = new CardVisual[2];
@@ -202,8 +235,8 @@ namespace StarCartel.Tests
                 visuals[1].EditLook(CardVisualDefaults.For(Regional).Colours, sprite);
                 visuals[1].EditArt(sprite, sprite);
                 card.Show(Regional, visuals[1]);
-                Assert.IsTrue(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
-                Assert.IsTrue(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/ArtFirst").gameObject.activeSelf);
+                Assert.IsFalse(card.transform.Find("Face/ArtSecond").gameObject.activeSelf);
                 Assert.IsTrue(card.transform.Find("Face/TaxEmblem").gameObject.activeSelf);
 
                 card.Show(Money5, visuals[1]);
@@ -270,7 +303,7 @@ namespace StarCartel.Tests
             var root = "Assets/_Project/Art/Cards/Illustrations";
             CollectionAssert.AreEqual(new[] { root + "/Systems/planet.orion.png" }, CardArtFiles.For(Orion));
             CollectionAssert.AreEqual(new[] { root + "/Systems/planet.phoenix.png", root + "/Systems/planet.orion.png" }, CardArtFiles.For(PhoenixOrion));
-            CollectionAssert.AreEqual(new[] { root + "/Systems/planet.draco.png", root + "/Systems/planet.andromeda.png" }, CardArtFiles.For(Regional));
+            CollectionAssert.IsEmpty(CardArtFiles.For(Regional));
             CollectionAssert.AreEqual(new[] { root + "/Special/rogue.planet.png" }, CardArtFiles.For(Rogue));
             CollectionAssert.AreEqual(new[] { root + "/Special/tax.universal.png" }, CardArtFiles.For(Universal));
             CollectionAssert.AreEqual(new[] { root + "/Actions/action.warp-jump.png" }, CardArtFiles.For(WarpJump));
