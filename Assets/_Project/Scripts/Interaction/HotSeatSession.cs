@@ -1371,7 +1371,8 @@ namespace StarCartel.Interaction
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,
                 summariesToPlay: hidden ? null : SummariesToPlay(viewer),
-                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray());
+                matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
+                aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption);
 
             EndTurnIfNothingElseLeft();
         }
