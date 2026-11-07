@@ -173,6 +173,9 @@ namespace StarCartel.Presentation
         public Vector3? PlanetGroupBefore(PlayerId player, StarSystemId? system, int zone) =>
             _planetGroupsBefore.TryGetValue(new GroupKey(player, system, zone), out var position) ? position : (Vector3?)null;
 
+        /// <summary>The name of <paramref name="player"/> as the screen last drawn shows it.</summary>
+        public string NameOf(PlayerId player) => _screen.NameOf(player);
+
         /// <summary>The ring and star shapes the cues are drawn with.</summary>
         public Sprite RingSprite => Surfaces.Ring;
 
