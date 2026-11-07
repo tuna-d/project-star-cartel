@@ -49,6 +49,41 @@ namespace StarCartel.Tests
                 pause.Open, ready: PauseSettled);
         }
 
+        /// <summary>The game screen and the Settings screen at Text Size 130 %, for comparison with Clarity tab 28 (Text Size).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTextSize_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = TextSize.Percent130;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                SceneManager.LoadScene(GameLaunch.GameScene);
+                yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-text-size-game-landscape.png");
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-text-size-game-portrait.png");
+                void OpenSettings()
+                {
+                    if (!pause.IsPaused) pause.Open();
+                    var settings = layout.GetComponentsInChildren<Button>()
+                        .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == "SETTINGS");
+                    if (settings != null) settings.onClick.Invoke();
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-text-size-settings-landscape.png", OpenSettings);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-text-size-settings-portrait.png", OpenSettings);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
         [UnityTest]
         public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()

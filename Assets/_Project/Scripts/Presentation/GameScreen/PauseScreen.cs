@@ -49,6 +49,7 @@ namespace StarCartel.Presentation
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
         private int _drawnForLayout = -1;
+        private int _drawnForTextSize = -1;
         private DeviceLayout _layout;
         private UiStyle _style;
 
@@ -110,7 +111,8 @@ namespace StarCartel.Presentation
                 if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
                 if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
             }
-            if (IsPaused && (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || (_layout != null && _layout.Version != _drawnForLayout))) Draw();
+            if (IsPaused && (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || (_layout != null && _layout.Version != _drawnForLayout)
+                || Tokens.Type.ScaleVersion != _drawnForTextSize)) Draw();
         }
 
         private void OpenHowToPlay()
@@ -162,6 +164,7 @@ namespace StarCartel.Presentation
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = _layout != null ? _layout.Version : -1;
+            _drawnForTextSize = Tokens.Type.ScaleVersion;
             Canvas.ForceUpdateCanvases();
             var changed = from.HasValue && from.Value != _menu.Page;
             var closing = changed && _menu.Page == PausePage.Closed && _page != null ? PanelMotion.Close(_page) : null;

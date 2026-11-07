@@ -93,6 +93,7 @@ namespace StarCartel.Presentation
         private bool _celebrated;
         private Vector2Int _drawnForScreenSize;
         private int _drawnForLayout = -1;
+        private int _drawnForTextSize = -1;
         private Vector2 _drawnForAreaSize;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
@@ -377,7 +378,7 @@ namespace StarCartel.Presentation
             }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
             else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || deviceLayout.Version != _drawnForLayout
-                     || deviceLayout.SafeArea.rect.size != _drawnForAreaSize) Redraw();
+                     || deviceLayout.SafeArea.rect.size != _drawnForAreaSize || Tokens.Type.ScaleVersion != _drawnForTextSize) Redraw();
         }
 
         /// <summary>
@@ -453,7 +454,9 @@ namespace StarCartel.Presentation
             // since the last draw (and on the first). Between two steps nothing moves an area, and rebuilding every text mesh and layout
             // synchronously at each step is what made a step hitch.
             var sizeChanged = _drawnForScreenSize != new Vector2Int(Screen.width, Screen.height) || _drawnForLayout != deviceLayout.Version
-                || _drawnForAreaSize != deviceLayout.SafeArea.rect.size;
+                || _drawnForAreaSize != deviceLayout.SafeArea.rect.size
+                || _drawnForTextSize != Tokens.Type.ScaleVersion;
+            _drawnForTextSize = Tokens.Type.ScaleVersion;
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = deviceLayout.Version;
             _drawnForAreaSize = deviceLayout.SafeArea.rect.size;

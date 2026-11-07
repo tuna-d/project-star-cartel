@@ -192,10 +192,37 @@ namespace StarCartel.Presentation
             }
         }
 
+        private float _ruleBaseSize;
+
+        /// <summary>
+        /// The zoomed card's rule text follows the player's Text Size (the rest of the card face keeps its size): it grows with
+        /// it, and shrinks back only as far as the body of the card needs to hold the whole text.
+        /// </summary>
+        private void ScaleZoomedRule()
+        {
+            if (_ruleBaseSize <= 0f) _ruleBaseSize = ruleText.fontSize;
+            var size = Tokens.Type.Scaled(_ruleBaseSize);
+            body.offsetMax = new Vector2(body.offsetMax.x, -(ArtHeight + PlateHeight + BodyGap) * scale);
+            var room = body.rect.height;
+            var width = body.rect.width;
+            var ruleLayout = ruleText.GetComponent<LayoutElement>();
+            ruleText.fontSize = size;
+            while (true)
+            {
+                // The body holds the rule text and, on a Tax Levy, its Tax tables; shrink the text until they all fit.
+                ruleLayout.minHeight = ruleLayout.preferredHeight = ruleText.GetPreferredValues(ruleText.text, width, Mathf.Infinity).y + 1f;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(body);
+                if (size <= _ruleBaseSize || LayoutUtility.GetPreferredHeight(body) <= room) break;
+                size = Mathf.Max(_ruleBaseSize, size - 1f);
+                ruleText.fontSize = size;
+            }
+        }
+
         /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
         private void StackArtAndPlate()
         {
             const float plateHeight = PlateHeight;
+            if (zoomed) ScaleZoomedRule();
             var ruleHeight = ruleText.gameObject.activeSelf
                 ? ruleText.GetPreferredValues(ruleText.text, body.rect.width, Mathf.Infinity).y + 1f : 0f;
             var ruleLayout = ruleText.GetComponent<LayoutElement>();

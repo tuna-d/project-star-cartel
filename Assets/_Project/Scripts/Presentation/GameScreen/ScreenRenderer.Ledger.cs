@@ -243,7 +243,7 @@ namespace StarCartel.Presentation
             heading.alignment = TextAlignmentOptions.Left;
             heading.enableAutoSizing = true;
             heading.fontSizeMin = Tokens.Type.Caption;
-            heading.fontSizeMax = Tokens.Type.Lead;
+            heading.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Lead);
             Ui.Place(heading.rectTransform, contentLeft, LedgerPadding, titleWidth, portrait ? 38f : height);
             var payableLeft = portrait ? contentLeft : contentLeft + titleWidth + 8f;
             var payableTop = LedgerPadding + (portrait ? 42f : 0f);
@@ -256,7 +256,7 @@ namespace StarCartel.Presentation
             receiver.fontStyle = FontStyles.UpperCase;
             receiver.enableAutoSizing = true;
             receiver.fontSizeMin = Tokens.Type.Caption;
-            receiver.fontSizeMax = Tokens.Type.Label;
+            receiver.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Label);
             Ui.Place(receiver.rectTransform, payableLeft + 120f, payableTop, payableWidth - 120f, portrait ? 30f : height);
         }
 
@@ -288,7 +288,7 @@ namespace StarCartel.Presentation
             label.alignment = TextAlignmentOptions.Left;
             label.enableAutoSizing = true;
             label.fontSizeMin = Tokens.Type.Interface(12f);
-            label.fontSizeMax = Tokens.Type.Caption;
+            label.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Caption);
             Ui.Place(label.rectTransform, textLeft, top + (owes == null ? 6f : 0f), nameWidth - textLeft, 24f);
             if (owes == null) return;
             var owing = _style.Body("Owes", body, owes, Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
@@ -332,14 +332,14 @@ namespace StarCartel.Presentation
             var stamp = ShowStamp(body.transform, detailLeft + detailWidth / 2f, 32f, row.State == PayerState.Shielded);
             stamp.enableAutoSizing = true;
             stamp.fontSizeMin = Tokens.Type.Interface(12f);
-            stamp.fontSizeMax = Tokens.Type.Interface(16f);
+            stamp.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(16f));
             Ui.Place(stamp.rectTransform, detailLeft, 8f, detailWidth, 44f);
             var note = _style.Body("Note", body.transform, "", Tokens.Type.Interface(14f), TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
             note.textWrappingMode = TextWrappingModes.Normal;
             note.overflowMode = TextOverflowModes.Truncate;
             note.fontSizeMin = Tokens.Type.Interface(12f);
             note.enableAutoSizing = true;
-            note.fontSizeMax = Tokens.Type.Interface(14f);
+            note.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(14f));
             Ui.Place(note.rectTransform, detailLeft, 6f, detailWidth, 52f);
             view.AddRow(slots, LedgerCardScale, total, note, state, stamp);
 
@@ -451,7 +451,7 @@ namespace StarCartel.Presentation
             var selected = _style.Heading("Selected", rect, Notifications.LedgerSelected(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
             selected.enableAutoSizing = true;
             selected.fontSizeMin = Tokens.Type.Caption;
-            selected.fontSizeMax = Tokens.Type.Lead;
+            selected.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Lead);
             Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, 32f);
             var outcome = screen.PaymentOutcome;
             if (outcome != null)
@@ -460,7 +460,7 @@ namespace StarCartel.Presentation
                 line.textWrappingMode = TextWrappingModes.NoWrap;
                 line.enableAutoSizing = true;
                 line.fontSizeMin = Tokens.Type.Interface(11f);
-                line.fontSizeMax = Tokens.Type.Interface(14f);
+                line.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(14f));
                 line.raycastTarget = false;
                 Ui.Place(line.rectTransform, paidLeft, topTier + 33f, paidWidth, 20f);
             }

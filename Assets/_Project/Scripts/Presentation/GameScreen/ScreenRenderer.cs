@@ -733,7 +733,7 @@ namespace StarCartel.Presentation
             {
                 var ink = look.CrystalChip ? look.ChipColour : look.NameInk(n, filled);
                 var name = Ui.Text("Name", face.transform, boldFont, MiniNameSize, ink,
-                    names.Length > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, names[n]);
+                    names.Length > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, names[n], scaled: false);
                 name.fontStyle = FontStyles.UpperCase;
                 name.enableAutoSizing = true;
                 name.fontSizeMin = MiniNameMinSize;
@@ -787,7 +787,7 @@ namespace StarCartel.Presentation
             var caption = Ui.Text("Caption", panel, boldFont, Tokens.Type.Interface(15f), colour, TextAlignmentOptions.Left, text);
             caption.enableAutoSizing = true;
             caption.fontSizeMin = Tokens.Type.Interface(10f);
-            caption.fontSizeMax = Tokens.Type.Interface(15f);
+            caption.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(15f));
             Ui.Place(caption.rectTransform, x, top, width, MiniCaptionHeight);
         }
 
@@ -960,7 +960,7 @@ namespace StarCartel.Presentation
             label.rectTransform.sizeDelta = new Vector2(88f, 52f);
             label.enableAutoSizing = true;
             label.fontSizeMin = Tokens.Type.Interface(18f);
-            label.fontSizeMax = Tokens.Type.Interface(34f);
+            label.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(34f));
             label.rectTransform.anchoredPosition = Vector2.zero;
             var shadow = label.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.95f);
@@ -1923,7 +1923,7 @@ namespace StarCartel.Presentation
             Ui.Place(source.rectTransform, pad, 24f, textWidth, 26f);
             var action = Ui.Text("Action", root, headingFont, Tokens.Type.Interface(34f), Tokens.Colors.Text, TextAlignmentOptions.Left, prompt.Action.ToUpperInvariant());
             action.enableAutoSizing = true;
-            action.fontSizeMax = Tokens.Type.Interface(34f);
+            action.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(34f));
             action.fontSizeMin = Tokens.Type.Interface(18f);
             action.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Place(action.rectTransform, pad, 52f, textWidth, titleHeight);

@@ -87,7 +87,8 @@ namespace StarCartel.Presentation
             _area.gameObject.SetActive(_left.HasValue);
             if (!_left.HasValue) return;
             _seconds.text = _left.Value.ToString();
-            _seconds.fontSize = Warning ? 24f : 18f;
+            if (_seconds.enableAutoSizing) _seconds.fontSizeMax = Tokens.Type.Scaled(Warning ? 24f : 18f);
+            else _seconds.fontSize = Warning ? 24f : 18f;
             _ring.color = _seconds.color = Warning ? Tokens.Colors.Warning : Tokens.Colors.Accent;
             _ring.fillAmount = Mathf.Clamp01(_left.Value / Mathf.Max(1f, screen.TurnTimeLimit ?? _left.Value));
         }

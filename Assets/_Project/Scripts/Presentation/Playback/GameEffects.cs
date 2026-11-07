@@ -503,16 +503,18 @@ namespace StarCartel.Presentation
             ribbon.anchoredPosition = Vector2.zero;
             var title = Ui.Text("Title", ribbon, _renderer.HeadingFont, AlarmTitleSize, CardPalette.Attack, TextAlignmentOptions.Center,
                 $"{_renderer.NameOf(player).ToUpperInvariant()} · MATCH POINT");
+            title.enableAutoSizing = false;
             title.characterSpacing = AlarmLetterSpacing;
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.overflowMode = TextOverflowModes.Overflow;
             var subtitle = Ui.Text("Subtitle", ribbon, _renderer.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.Center,
                 "One more Complete System wins the game.");
+            subtitle.enableAutoSizing = false;
             subtitle.textWrappingMode = TextWrappingModes.NoWrap;
             subtitle.overflowMode = TextOverflowModes.Overflow;
             // On a narrow screen the title shrinks so it and the warning sign beside it fit the width.
             var room = layer.rect.width - 2f * AlarmMargin - 2f * AlarmSignRoom * AlarmTitleSize;
-            if (title.preferredWidth > room) title.fontSize = Mathf.Max(AlarmTitleSize * room / title.preferredWidth, Tokens.Type.Caption);
+            if (title.preferredWidth > room) title.fontSize = Mathf.Max(title.fontSize * room / title.preferredWidth, Tokens.Type.Caption);
             subtitle.fontSize = Mathf.Min(subtitle.fontSize, title.fontSize * 0.7f);
             var titleHeight = title.preferredHeight;
             var subtitleHeight = subtitle.preferredHeight;
@@ -570,7 +572,8 @@ namespace StarCartel.Presentation
             var diamond = Ui.Panel("Diamond", sign, CardPalette.Attack);
             Ui.Stretch(diamond.rectTransform, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f);
             diamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            var mark = Ui.Text("Mark", sign, _renderer.HeadingFont, AlarmTitleSize * 0.7f, Tokens.Colors.Background, TextAlignmentOptions.Center, "!");
+            var mark = Ui.Text("Mark", sign, _renderer.HeadingFont, AlarmTitleSize * 0.7f, Tokens.Colors.Background, TextAlignmentOptions.Center, "!",
+                scaled: false);
             mark.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(mark.rectTransform);
         }

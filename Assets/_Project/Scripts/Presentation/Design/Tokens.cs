@@ -81,6 +81,27 @@ namespace StarCartel.Presentation
             /// <summary>Scales a specialised interface size with the shared type scale.</summary>
             public static float Interface(float size) => size * InterfaceScale;
 
+            /// <summary>
+            /// The player's Text Size as a factor (1, 1.15 or 1.3), which every interface text except card faces is drawn at.
+            /// Set when the game starts and when the Settings screen changes it; <see cref="ScaleVersion"/> counts the changes
+            /// so a screen drawn at another size can draw again.
+            /// </summary>
+            public static float UserScale { get; private set; } = 1f;
+
+            /// <summary>Counts the changes of <see cref="UserScale"/>.</summary>
+            public static int ScaleVersion { get; private set; }
+
+            /// <summary>Makes interface texts drawn from now on <paramref name="scale"/> times their size.</summary>
+            public static void SetUserScale(float scale)
+            {
+                if (Mathf.Approximately(scale, UserScale)) return;
+                UserScale = scale;
+                ScaleVersion++;
+            }
+
+            /// <summary>A font size as the player's Text Size draws it; card faces keep their size and do not use this.</summary>
+            public static float Scaled(float size) => size * UserScale;
+
             public const float Caption = 18f * InterfaceScale;
             public const float Label = 22f * InterfaceScale;
             public const float Body = 24f * InterfaceScale;
