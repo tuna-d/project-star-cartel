@@ -202,17 +202,17 @@ namespace StarCartel.Presentation
         {
             if (_ruleBaseSize <= 0f) _ruleBaseSize = ruleText.fontSize;
             var size = Tokens.Type.Scaled(_ruleBaseSize);
-            var room = ((RectTransform)transform).rect.height - (ArtHeight + PlateHeight + BodyGap) * scale - body.offsetMin.y;
-            // A Tax Levy's zoomed card shows its Tax tables under the rule text.
-            if (taxTables.gameObject.activeSelf)
-            {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(taxTables);
-                room -= LayoutUtility.GetPreferredHeight(taxTables) + body.GetComponent<VerticalLayoutGroup>().spacing;
-            }
-            var width = ((RectTransform)transform).rect.width - body.offsetMin.x - Mathf.Abs(body.offsetMax.x);
+            body.offsetMax = new Vector2(body.offsetMax.x, -(ArtHeight + PlateHeight + BodyGap) * scale);
+            var room = body.rect.height;
+            var width = body.rect.width;
+            var ruleLayout = ruleText.GetComponent<LayoutElement>();
             ruleText.fontSize = size;
-            while (size > _ruleBaseSize && ruleText.GetPreferredValues(ruleText.text, width, Mathf.Infinity).y > room)
+            while (true)
             {
+                // The body holds the rule text and, on a Tax Levy, its Tax tables; shrink the text until they all fit.
+                ruleLayout.minHeight = ruleLayout.preferredHeight = ruleText.GetPreferredValues(ruleText.text, width, Mathf.Infinity).y + 1f;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(body);
+                if (size <= _ruleBaseSize || LayoutUtility.GetPreferredHeight(body) <= room) break;
                 size = Mathf.Max(_ruleBaseSize, size - 1f);
                 ruleText.fontSize = size;
             }

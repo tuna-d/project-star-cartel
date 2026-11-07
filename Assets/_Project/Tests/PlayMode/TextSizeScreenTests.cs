@@ -129,6 +129,32 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ATip_KeepsItsTextInItsNote([Values(false, true)] bool portrait)
+        {
+            var tipsOn = GameLaunch.Settings.Tips.On;
+            GameLaunch.Settings.Tips.Reset();
+            GameLaunch.Settings.Tips.On = true;
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                yield return PlayModeWait.OpenGameScene();
+                _layout = Object.FindFirstObjectByType<DeviceLayout>();
+                _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                yield return Layout(portrait);
+                Assert.IsTrue(_renderer.ShowsTip, "The Dual Planet in hand shows its Tip.");
+                var note = (RectTransform)_renderer.OverlayArea.Find("Tip");
+                Check(note, "Tip");
+                AssertInside(note, "Tip note");
+                Assert.IsEmpty(string.Join("\n", _overflows.Distinct()), "Texts that do not fit at 130 %.");
+            }
+            finally
+            {
+                GameLaunch.Settings.Tips.Reset();
+                GameLaunch.Settings.Tips.On = tipsOn;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PauseAndSettings_KeepEveryTextInItsRoom([Values(false, true)] bool portrait)
         {
             yield return OpenGame();
@@ -217,7 +243,7 @@ namespace StarCartel.Tests
                 var ruleBounds = Bounds(rule.rectTransform, (RectTransform)card.transform);
                 // A rule text that grew has to fit the body; one that shrank back to its 100 % size is as the card was before.
                 if (rule.fontSize > 31.2f + 0.01f)
-                    Assert.GreaterOrEqual(ruleBounds.yMin, bodyBounds.yMin - 1f, $"{definition.Id}: the rule text ends inside the card's body.");
+                    Assert.GreaterOrEqual(ruleBounds.yMin, bodyBounds.yMin - 1f, $"{definition.Id}: the rule text ends inside the card's body. font {rule.fontSize}, body {bodyBounds}, rule {ruleBounds}, children {string.Join("; ", body.Cast<RectTransform>().Where(c => c.gameObject.activeSelf).Select(c => c.name + " " + Bounds(c, (RectTransform)card.transform)))}, preferred {LayoutUtility.GetPreferredHeight(body)}");
                 zoom.CloseImmediately();
             }
         }
