@@ -113,6 +113,37 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void BountyAgainstNothing_WarnsThatTheCardAndPlayAreSpent()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
+
+            Assert.AreEqual("Player 2 has nothing to pay: you collect 0<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.\nThe card and a play are still spent.", session.Screen.ConfirmationOutcome);
+            Assert.AreEqual("CHARGE ANYWAY", session.Screen.ConfirmLabel);
+            Assert.IsEmpty(session.Screen.SelectablePlayers);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BountyWarning_DependsOnPayableCards_NotAnEmptyVaultAlone(bool onlyRogue)
+        {
+            var planet = onlyRogue ? Rogue : Orion;
+            var game = GameWhere(new[] { Bounty }, new[] { planet });
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, planet).InstanceId,
+                onlyRogue ? (StarSystemId?)null : StarSystemId.Orion));
+            GameAssert.Accepted(game, new EndTurn(P1, forced: true));
+            var session = HotSeatSession.Start(game, openHands: true);
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
+
+            Assert.AreEqual(onlyRogue ? "CHARGE ANYWAY" : "CONFIRM", session.Screen.ConfirmLabel);
+            if (onlyRogue) StringAssert.Contains("nothing to pay", session.Screen.ConfirmationOutcome);
+            else Assert.IsNull(session.Screen.ConfirmationOutcome);
+        }
+
+        [Test]
         public void ConfirmingABounty_PlaysItAgainstTheChosenPlayer()
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);

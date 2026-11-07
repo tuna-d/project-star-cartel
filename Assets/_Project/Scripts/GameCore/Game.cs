@@ -371,6 +371,16 @@ namespace StarCartel.GameCore
         /// </summary>
         internal Game Copy(IRandom random) => new Game(this, random);
 
+        /// <summary>
+        /// The player's view after a proposed Planet move, or null if it is illegal. Runs the normal command on a copy;
+        /// neither this game's state nor its random source changes.
+        /// </summary>
+        public PlayerView PreviewPlanetMove(MovePlanet command)
+        {
+            var preview = Copy(new Pcg32(0));
+            return preview.Execute(command).Accepted ? preview.ViewFor(command.Player) : null;
+        }
+
         private Game(Game original, IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
@@ -992,7 +1002,7 @@ namespace StarCartel.GameCore
         private static bool DemandsPayment(TargetedAction action) => action.Planet == null;
 
         /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
-        private List<Card> PayableCards(PlayerId player) =>
+        public IReadOnlyList<Card> PayableCards(PlayerId player) =>
             _vaults[player.Index]
                 .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))

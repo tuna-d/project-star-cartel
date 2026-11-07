@@ -1616,7 +1616,8 @@ namespace StarCartel.Presentation
 
             if (screen.Confirmation != null)
             {
-                ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
+                if (screen.ConfirmationOutcome != null) ShowOutcomeConfirmation(screen);
+                else ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
             else if (screen.HighlightedCards.Count > 0)
             {
@@ -1650,6 +1651,83 @@ namespace StarCartel.Presentation
             }
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
+        }
+
+        /// <summary>A confirmation that explains the play's cost and outcome before committing it.</summary>
+        private void ShowOutcomeConfirmation(ScreenModel screen)
+        {
+            var backdrop = Ui.Panel("Confirmation backdrop", overlayArea, Tokens.Colors.Overlay);
+            Ui.Stretch(backdrop.rectTransform);
+            backdrop.raycastTarget = true;
+            var panel = Ui.Rect("Outcome confirmation", backdrop.transform);
+            ModalGlass.Add(panel);
+            _playControls.Add(panel);
+            var width = Mathf.Min(800f, overlayArea.rect.width - 32f);
+            var inner = width - 48f;
+            var top = 24f;
+
+            var title = _style.Heading("Confirmation title", panel.transform, $"{screen.Confirmation.ToUpperInvariant()}?", Tokens.Type.Label);
+            PlaceText(title);
+            top += 12f;
+            var outcome = _style.Body("Confirmation outcome", panel.transform, screen.ConfirmationOutcome);
+            PlaceText(outcome);
+            foreach (var group in screen.ConfirmationGroups)
+            {
+                top += 12f;
+                var row = _style.Body("Group outcome", panel.transform, group.Text);
+                var pillWidth = 0f;
+                TMP_Text complete = null;
+                if (group.CompleteAfter)
+                {
+                    var pill = Ui.Panel("Complete pill", panel.transform, CardPalette.SystemColour(group.System), roundedSprite);
+                    pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+                    complete = _style.Body("Complete", pill.transform, "COMPLETE", Tokens.Type.Caption,
+                        TextAlignmentOptions.Center, Tokens.Colors.Background);
+                    pillWidth = complete.GetPreferredValues().x + 24f;
+                    var pillHeight = complete.GetPreferredValues().y + 8f;
+                    Ui.Place(pill.rectTransform, width - 24f - pillWidth, top, pillWidth, pillHeight);
+                    Ui.Stretch(complete.rectTransform, 8f, 4f, 8f, 4f);
+                }
+                var rowHeight = Mathf.Max(row.GetPreferredValues(group.Text, inner - pillWidth - 12f, float.PositiveInfinity).y,
+                    complete != null ? complete.GetPreferredValues().y + 8f : 0f);
+                row.textWrappingMode = TextWrappingModes.Normal;
+                Ui.Place(row.rectTransform, 24f, top, inner - pillWidth - 12f, rowHeight);
+                top += rowHeight;
+            }
+
+            var confirm = Primary(screen.ConfirmLabel, () => Confirmed?.Invoke(), screen.CanConfirm);
+            var cancel = CancelButton();
+            top += 24f;
+            var buttons = new[] { confirm, cancel };
+            var x = 24f;
+            var rowBottom = top;
+            foreach (var button in buttons)
+            {
+                button.transform.SetParent(panel.transform, false);
+                var buttonWidth = Mathf.Min(((RectTransform)button.transform).sizeDelta.x, inner);
+                if (x > 24f && x + buttonWidth > width - 24f)
+                {
+                    x = 24f;
+                    top = rowBottom + Gap;
+                }
+                var label = button.GetComponentInChildren<TMP_Text>();
+                label.textWrappingMode = TextWrappingModes.Normal;
+                var height = Mathf.Max(ButtonHeight, label.GetPreferredValues(label.text, buttonWidth - 32f, float.PositiveInfinity).y + 16f);
+                Ui.Place((RectTransform)button.transform, x, top, buttonWidth, height);
+                rowBottom = Mathf.Max(rowBottom, top + height);
+                x += buttonWidth + Gap;
+            }
+            var panelHeight = rowBottom + 24f;
+            Ui.Place(panel, (overlayArea.rect.width - width) / 2f,
+                (overlayArea.rect.height - panelHeight) / 2f, width, panelHeight);
+
+            void PlaceText(TMP_Text text)
+            {
+                text.textWrappingMode = TextWrappingModes.Normal;
+                var height = text.GetPreferredValues(text.text, inner, float.PositiveInfinity).y + 4f;
+                Ui.Place(text.rectTransform, 24f, top, inner, height);
+                top += height;
+            }
         }
 
         /// <summary>
