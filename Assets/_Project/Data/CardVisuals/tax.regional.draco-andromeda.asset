@@ -20,11 +20,11 @@ MonoBehaviour:
   ribbon:
   - {r: 0.2627451, g: 0.38039216, b: 0.93333334, a: 1}
   - {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
-  ruleText: Every opponent pays you the Tax of your Draco or Andromeda.
+  ruleText: All opponents pay your Draco or Andromeda Tax.
   fullRuleText: Choose Draco or Andromeda. Every opponent pays you that system's
     current Tax. Play a Double Tax with it to double the amount. Or play into your
     Vault as cash.
   icon: {fileID: 21300000, guid: f5239654b6924be4d973de5e8aa0383e, type: 3}
   smallIcon: {fileID: 0}
-  illustration: {fileID: 21300000, guid: 18919c5fb1ae9ef4e877051254562d7e, type: 3}
-  secondIllustration: {fileID: 21300000, guid: 306f872de6c753e468b8ac946d51b4fe, type: 3}
+  illustration: {fileID: 0}
+  secondIllustration: {fileID: 0}

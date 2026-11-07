@@ -199,7 +199,7 @@ namespace StarCartel.Presentation
             root.localScale = new Vector3(fit, fit, 1f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             var view = new LedgerView(this, ledger, root, group, playing);
-            ShowLedgerGlass(root, width, height, ledger);
+            ModalGlass.Add(root, ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action);
 
             ShowLedgerHeader(screen, ledger, root, width, hasPlayed ? CardWidth * playedScale + 12f : 0f, header);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
@@ -223,30 +223,6 @@ namespace StarCartel.Presentation
                 }
             }
             return view;
-        }
-
-        /// <summary>
-        /// The Medium glass behind a ledger, drawn without blur (docs/art/v0774-polish, tab 4): an outside-only shadow, the
-        /// 55 to 78 % opaque panel lit at the top, a bright 1.5 px top edge, one faint diagonal sheen and the brighter Glass
-        /// slate rim.
-        /// </summary>
-        private void ShowLedgerGlass(RectTransform root, float width, float height, PaymentLedger ledger)
-        {
-            var reach = Surfaces.GlassShadowReach;
-            var shadow = Ui.Panel("Glass shadow", root, Color.white, Surfaces.GlassShadow);
-            Ui.Place(shadow.rectTransform, -reach, -reach, width + 2f * reach, height + 2f * reach);
-            var glass = Ui.Panel("Glass", root, Color.white, Surfaces.LedgerGlass);
-            glass.raycastTarget = true;
-            Ui.Stretch(glass.rectTransform);
-            var sheen = Ui.Panel("Glass sheen", root, CardPalette.WithAlpha(Color.white, 0.07f), Surfaces.GlassSheen);
-            sheen.type = Image.Type.Simple;
-            Ui.Place(sheen.rectTransform, Surfaces.LedgerGlassRadius, 2f, width - 2f * Surfaces.LedgerGlassRadius, height - 4f);
-            var edge = Ui.Panel("Glass top edge", root, CardPalette.WithAlpha(Color.white, 0.8f), Surfaces.EdgeFade);
-            edge.type = Image.Type.Simple;
-            Ui.Place(edge.rectTransform, Surfaces.LedgerGlassRadius, 0f, width - 2f * Surfaces.LedgerGlassRadius, 1.5f);
-            var rim = Ui.Stretch(Ui.Rect("Glass rim", root)).gameObject.AddComponent<GlassSlateRim>();
-            rim.EndColour = ledger.ChargedSystem.HasValue ? CardPalette.SystemColour(ledger.ChargedSystem.Value) : CardPalette.Action;
-            rim.raycastTarget = false;
         }
 
         /// <summary>A hairline round a ledger row, so its lighter fill reads as a surface on the glass.</summary>
@@ -353,7 +329,7 @@ namespace StarCartel.Presentation
             var detailWidth = Mathf.Max(60f, totalLeft - detailLeft - 4f);
             var state = _style.Body("State", body.transform, "", Tokens.Type.Interface(16f), TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
             Ui.Place(state.rectTransform, detailLeft, 8f, detailWidth, 26f);
-            var stamp = ShowStamp(body.transform, detailLeft + detailWidth / 2f, 32f);
+            var stamp = ShowStamp(body.transform, detailLeft + detailWidth / 2f, 32f, row.State == PayerState.Shielded);
             stamp.enableAutoSizing = true;
             stamp.fontSizeMin = Tokens.Type.Interface(12f);
             stamp.fontSizeMax = Tokens.Type.Interface(16f);
@@ -372,6 +348,7 @@ namespace StarCartel.Presentation
             if (row.Owed != null) total.text = Crystals.Format(row.Owed.Value);
             if (paidNow) state.text = Notifications.LedgerState(PayerState.Paying);
             else if (row.State == PayerState.Paid) view.Fill(index);
+            else if (row.State == PayerState.Shielded) view.ShowNotes(index);
             else if (row.State == PayerState.Paying)
             {
                 // A payer still choosing what to pay with.
@@ -381,21 +358,35 @@ namespace StarCartel.Presentation
             else
             {
                 state.text = Notifications.LedgerState(row.State);
-                if (row.State == PayerState.Shielded) total.text = Crystals.Format(0);
             }
         }
 
-        /// <summary>A rotated "NOTHING TO PAY" stamp, hidden until a payer's row shows they had nothing to pay with.</summary>
-        private TMP_Text ShowStamp(Transform body, float centreX, float centreY)
+        /// <summary>A rotated, framed stamp for a payer who gave nothing or whose shields cancelled the demand.</summary>
+        private TMP_Text ShowStamp(Transform body, float centreX, float centreY, bool shielded)
         {
             const float stampWidth = 190f, stampHeight = 38f;
-            var stamp = Ui.Text("Stamp", body, boldFont, Tokens.Type.Caption, LedgerStampColour, TextAlignmentOptions.Center, "NOTHING TO PAY");
+            var colour = shielded ? CardPalette.Shield : LedgerStampColour;
+            var stamp = Ui.Text("Stamp", body, boldFont, Tokens.Type.Caption, colour, TextAlignmentOptions.Center,
+                shielded ? "SHIELDED" : "NOTHING TO PAY");
             stamp.characterSpacing = 4f;
             stamp.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Place(stamp.rectTransform, centreX - stampWidth / 2f, centreY - stampHeight / 2f, stampWidth, stampHeight);
             stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 8f);
-            var frame = Ui.Panel("Stamp frame", stamp.transform, LedgerStampColour, Surfaces.StampFrame);
+            var frame = Ui.Panel("Stamp frame", stamp.transform, colour, Surfaces.StampFrame);
             Ui.Stretch(frame.rectTransform, -4f, -2f, -4f, -2f);
+            if (shielded)
+            {
+                const float iconSize = 16f;
+                stamp.margin = new Vector4(iconSize + 12f, 0f, 0f, 0f);
+                var visual = library != null ? library.Find("action.raise-shields") : null;
+                var icon = Ui.Panel("Shield icon", stamp.transform, colour, visual != null ? visual.IconForSize(iconSize) : null);
+                icon.type = Image.Type.Simple;
+                icon.preserveAspect = true;
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                icon.rectTransform.anchoredPosition = new Vector2(6f, 0f);
+                icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
+            }
             stamp.gameObject.SetActive(false);
             return stamp;
         }
@@ -455,13 +446,26 @@ namespace StarCartel.Presentation
             var owed = row.Owed ?? 0;
             var covered = row.ChosenTotal >= owed;
             var paidColour = covered ? CardPalette.Hex("#5FD36A") : CardPalette.Crystal;
-            var paid = _style.Heading("Paid", rect, Notifications.LedgerPaid(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
-            paid.enableAutoSizing = true;
-            paid.fontSizeMin = Tokens.Type.Caption;
-            paid.fontSizeMax = Tokens.Type.Lead;
-            Ui.Place(paid.rectTransform, paidLeft, topTier, paidWidth, 36f);
+            // "Selected x / owes y": "Paid" is only for after the payment is made. Once something is selected, a line says where
+            // it goes and what is overpaid.
+            var selected = _style.Heading("Selected", rect, Notifications.LedgerSelected(row), Tokens.Type.Lead, TextAlignmentOptions.Left, paidColour);
+            selected.enableAutoSizing = true;
+            selected.fontSizeMin = Tokens.Type.Caption;
+            selected.fontSizeMax = Tokens.Type.Lead;
+            Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, 32f);
+            var outcome = screen.PaymentOutcome;
+            if (outcome != null)
+            {
+                var line = _style.Body("Outcome", rect, outcome, Tokens.Type.Interface(14f), TextAlignmentOptions.Left, Tokens.Colors.Warning);
+                line.textWrappingMode = TextWrappingModes.NoWrap;
+                line.enableAutoSizing = true;
+                line.fontSizeMin = Tokens.Type.Interface(11f);
+                line.fontSizeMax = Tokens.Type.Interface(14f);
+                line.raycastTarget = false;
+                Ui.Place(line.rectTransform, paidLeft, topTier + 33f, paidWidth, 20f);
+            }
             var track = Ui.Panel("Payment progress", rect, CardPalette.Hex("#2A3354"), roundedSprite);
-            Ui.Place(track.rectTransform, paidLeft, topTier + 38f, paidWidth, 6f);
+            Ui.Place(track.rectTransform, paidLeft, topTier + 55f, paidWidth, 6f);
             var fill = Ui.Panel("Paid amount", track.transform, paidColour, roundedSprite);
             Ui.Place(fill.rectTransform, 0f, 0f, paidWidth * Mathf.Clamp01((float)row.ChosenTotal / Mathf.Max(1, owed)), 6f);
 
@@ -712,8 +716,8 @@ namespace StarCartel.Presentation
             var paid = Ledger.Rows[row];
             if (_totals[row] != null) _totals[row].text = Crystals.Format(paid.Total);
             if (_notes[row] != null) _notes[row].text = Notifications.PaymentNotes(paid);
-            // A payer with nothing to pay with gets the stamp instead of the note (the Rogue Planet note still explains why).
-            var stamped = paid.GaveNothing && _stamps[row] != null;
+            // Shields and nothing to pay use stamps instead of state text; the Rogue Planet note still explains why.
+            var stamped = (paid.GaveNothing || paid.State == PayerState.Shielded) && _stamps[row] != null;
             if (_stamps[row] != null) _stamps[row].gameObject.SetActive(stamped);
             if (stamped && _notes[row] != null) _notes[row].gameObject.SetActive(paid.HeldOnlyRoguePlanets);
             if (_states[row] != null)

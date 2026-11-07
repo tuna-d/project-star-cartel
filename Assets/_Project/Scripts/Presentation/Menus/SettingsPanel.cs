@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, Reduce Motion, and where the platform allows it
+    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, Reduce Motion, Tips on or off with a button to show them all again, and where the platform allows it
     /// the display mode and resolution. Each change is saved at once, and a display change applied to the window. Built
     /// in code over a dimmed backdrop that keeps clicks from what lies behind; the screen that opens it builds it again
     /// when the window is resized.
@@ -30,6 +30,7 @@ namespace StarCartel.Presentation
         private readonly PlatformCapabilities _platform;
         private readonly Action _back;
         private RectTransform _parent;
+        private bool _tipsReset;
 
         /// <param name="settings">The player's settings the screen changes; each change is saved through <see cref="GameLaunch"/>.</param>
         /// <param name="back">Runs when the player leaves the Settings screen.</param>
@@ -50,7 +51,7 @@ namespace StarCartel.Presentation
             Ui.Backdrop(parent);
 
             var settings = _settings;
-            var rows = 5 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
+            var rows = 7 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + TitleBlock + rows * (RowHeight + RowGap) + RowGap + Tokens.Size.BigButton + Padding;
             var area = _style.CentredPanel("Settings", parent, PanelWidth, height);
 
@@ -65,6 +66,8 @@ namespace StarCartel.Presentation
             Volume(area, ref top, "MUSIC VOLUME", settings.MusicVolume, percent => settings.MusicVolume = percent);
             Volume(area, ref top, "SOUND VOLUME", settings.SoundVolume, percent => settings.SoundVolume = percent);
             ReduceMotion(area, ref top, settings);
+            Choices(area, ref top, "TIPS", new[] { (true, "ON"), (false, "OFF") }, settings.Tips.On, on => settings.Tips.On = on);
+            ResetTips(area, ref top, settings);
             if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
@@ -84,6 +87,21 @@ namespace StarCartel.Presentation
                 GameLaunch.ApplyMotionSettings();
             });
             Ui.Place((RectTransform)toggle.transform, Padding, top, PanelWidth - 2f * Padding, RowHeight);
+            top += RowHeight + RowGap;
+        }
+
+        /// <summary>The Reset tips row: one button that makes every Tip show again; it reads TIPS RESET once pressed.</summary>
+        private void ResetTips(RectTransform area, ref float top, Settings settings)
+        {
+            Label(area, "RESET TIPS", top);
+            var left = Padding + LabelWidth;
+            var button = _style.SecondaryButton(area, _tipsReset ? "TIPS RESET" : "RESET", () => Change(() =>
+            {
+                settings.Tips.Reset();
+                _tipsReset = true;
+            }, false), size: Tokens.Type.Label, font: _style.BoldFont);
+            button.Chosen = _tipsReset;
+            Ui.Place((RectTransform)button.transform, left, top, PanelWidth - Padding - left, RowHeight);
             top += RowHeight + RowGap;
         }
 

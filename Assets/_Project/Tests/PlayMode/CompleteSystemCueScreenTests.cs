@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
 {
-    /// <summary>A Planet Group becoming a Complete System: its cue plays on the right Holo Floor column, a star lights the counter, the Tax pill updates.</summary>
+    /// <summary>A Complete System presents its title card, lights its owner's counter and updates the Tax pill.</summary>
     public class CompleteSystemCueScreenTests : PlayModeInputFixture
     {
         private static readonly PlayerId Viewer = new PlayerId(0);
@@ -33,8 +33,7 @@ namespace StarCartel.Tests
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<EventPlayer>() != null);
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
@@ -52,10 +51,81 @@ namespace StarCartel.Tests
 
         private static FeedbackCue[] CompletionOfLyra() => new[]
         {
+            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, Viewer, StarSystemId.Lyra, 0),
             FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, Viewer, StarSystemId.Lyra, 0),
             FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, Viewer, StarSystemId.Lyra, 0),
             FeedbackCue.PlayTaxUpdate(Viewer, StarSystemId.Lyra, 0, 1, LyraTaxNow),
         };
+
+        [UnityTest]
+        public IEnumerator Completion_ShowsTheNamedTitleCard_ThenShrinksIntoTheCounterAndPulses()
+        {
+            yield return Open();
+            var cues = CompletionOfLyra();
+            _effects.Begin(cues);
+            _effects.Play(cues);
+            var strip = _effects.Layer.Find("System Complete") as RectTransform;
+            Assert.IsNotNull(strip, "Completion presents the title card instead of a flying star.");
+            Assert.AreEqual("SYSTEM COMPLETE", strip.Find("Title").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("LYRA", strip.Find("System").GetComponent<TMP_Text>().text);
+            var centre = _effects.Layer.TransformPoint(_effects.Layer.rect.center);
+            Assert.Less(Vector3.Distance(centre, strip.position), 1f);
+            var largest = 0f;
+            var smallest = 1f;
+            var counterPulse = 1f;
+            var arrived = false;
+            for (var waited = 0f; waited < 4f && (strip != null || counterPulse <= 1.05f); waited += Time.unscaledDeltaTime)
+            {
+                if (strip != null)
+                {
+                    largest = Mathf.Max(largest, strip.localScale.x);
+                    if (largest >= 0.99f) smallest = Mathf.Min(smallest, strip.localScale.x);
+                    arrived |= Vector3.Distance(strip.position, _renderer.CounterOf(Viewer).TransformPoint(_renderer.CounterOf(Viewer).rect.center)) < 2f;
+                }
+                yield return null;
+                counterPulse = Mathf.Max(counterPulse, _renderer.CounterOf(Viewer).localScale.x);
+            }
+            Assert.GreaterOrEqual(largest, 0.99f, "The title holds at full size.");
+            Assert.Less(smallest, 0.3f, "The title shrinks as it lands.");
+            Assert.IsTrue(arrived, "The strip reaches SYSTEMS.");
+            Assert.Greater(counterPulse, 1.05f, "SYSTEMS pulses on arrival.");
+            Assert.IsTrue(strip == null, "The title cleans itself up.");
+        }
+
+        [UnityTest]
+        public IEnumerator ARealCompletion_PlaysItsSound_AndFinishesPlaybackAfterTheTitleLands()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            var planet = session.Screen.Hand.Single(c => c.Definition.Id == "planet.draco");
+            session.DropCard(planet.InstanceId, DropZone.OfPlanetGroup(StarSystemId.Draco));
+            if (session.Screen.CanConfirm) session.Confirm();
+            var screen = session.Screen;
+            Assert.IsNotEmpty(screen.EventsToPlay);
+            _renderer.Render(screen, false);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            var finishedEarly = false;
+            playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Normal), () =>
+            {
+                var title = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).FirstOrDefault(r => r.name == "System Complete");
+                finishedEarly = title != null && title.localScale.x > 0.2f;
+            });
+            var clip = Resources.Load<AudioCueTable>("AudioCueTable").Find(SoundCue.CompleteSystem);
+            Assert.IsNotNull(clip, "The completion sound is replaceable through AudioCueTable.");
+            var heard = false;
+            for (var waited = 0f; playback.IsPlaying && waited < 8f; waited += Time.unscaledDeltaTime)
+            {
+                heard |= Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Any(s => s.clip == clip && s.isPlaying);
+                yield return null;
+            }
+            Assert.IsFalse(playback.IsPlaying);
+            Assert.IsTrue(heard, "The GameCore completion routes its sound through AudioService.");
+            Assert.IsFalse(finishedEarly, "Playback must hold the completion count until the title lands.");
+            Assert.AreEqual(3, SystemsCount(_renderer));
+        }
 
         [UnityTest]
         public IEnumerator ThePlanetGroupCue_FindsTheFloorColumnOfThatGroup()
@@ -67,7 +137,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheCompletionCue_PlaysOnTheColumn_LightsTheCounterWhenTheStarLands_AndUpdatesTheTaxPill()
+        public IEnumerator TheCompletionCue_GlowsInSystemColour_AndUpdatesTheCounterAndTaxOnArrival()
         {
             yield return Open();
             var node = _renderer.FloorColumns[0];
@@ -83,6 +153,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(lit - 1, SystemsCount(_renderer), "The count is held back while the star flies.");
             Assert.AreEqual(Crystals.Format(1), TaxOf(node), "The pill still shows the old Tax.");
             Assert.IsNotNull(_effects.Layer.Find("Rings"), "The rings expand from the group.");
+            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Lyra),
+                _effects.Layer.Find("Frame/Edge").GetComponent<Image>().color);
 
             for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
@@ -93,20 +165,35 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WithReduceMotion_TheStarStillFlies_AndTheCounterLights()
+        public IEnumerator WithReduceMotion_TheTitleOnlyFades_AndTheCounterLightsWithoutAPulse()
         {
             yield return Open();
             _renderer.ReduceMotion = true;
             var lit = SystemsCount(_renderer);
-            var cues = CompletionOfLyra().Skip(1).ToArray();
+            var cues = CompletionOfLyra().Where(c => c.Motion != MotionCueKind.Rings).ToArray();
 
             _effects.Begin(cues);
             _effects.Play(cues);
-            yield return null;
-            Assert.IsNotNull(_effects.Layer.Find("Star"));
+            var strip = _effects.Layer.Find("System Complete") as RectTransform;
+            Assert.IsNotNull(strip);
             Assert.IsNull(_effects.Layer.Find("Rings"));
-
-            for (var waited = 0f; waited < 4f && SystemsCount(_renderer) < lit; waited += Time.unscaledDeltaTime) yield return null;
+            Assert.IsNull(_effects.Layer.Find("Star"));
+            var position = strip.position;
+            var size = strip.localScale;
+            var brightest = 0f;
+            var faded = false;
+            for (var waited = 0f; waited < 4f && strip != null; waited += Time.unscaledDeltaTime)
+            {
+                Assert.AreEqual(position, strip.position, "Reduce Motion never flies to the counter.");
+                Assert.AreEqual(size, strip.localScale, "Reduce Motion never pops or shrinks.");
+                Assert.AreEqual(Vector3.one, _renderer.CounterOf(Viewer).localScale);
+                var alpha = strip.GetComponent<CanvasGroup>().alpha;
+                brightest = Mathf.Max(brightest, alpha);
+                faded |= brightest > 0.9f && alpha < 0.2f;
+                yield return null;
+            }
+            Assert.Greater(brightest, 0.9f);
+            Assert.IsTrue(faded);
             Assert.AreEqual(lit, SystemsCount(_renderer));
         }
 
@@ -151,9 +238,19 @@ namespace StarCartel.Tests
 
             Assert.AreEqual("0/3", SystemsOf(commPod), "The count is held back while the star flies.");
             Assert.IsFalse(LitGlowOf(commPod).enabled);
-            Assert.IsNotNull(_effects.Layer.Find("Star"));
+            var strip = _effects.Layer.Find("System Complete") as RectTransform;
+            Assert.IsNotNull(strip);
+            Assert.AreEqual("PHOENIX", strip.Find("System").GetComponent<TMP_Text>().text);
+            var atPod = _renderer.CommPodOf(Opponent).TransformPoint(_renderer.CommPodOf(Opponent).rect.center);
+            Assert.Less(Vector3.Distance(atPod, strip.position), 1f);
+            var largest = 0f;
 
-            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime) yield return null;
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime)
+            {
+                if (strip != null) largest = Mathf.Max(largest, strip.localScale.x);
+                yield return null;
+            }
+            Assert.AreEqual(0.5f, largest, 0.01f, "An opponent gets a half-size title at their Comm Pod.");
 
             Assert.AreEqual("1/3", SystemsOf(commPod), "The star landed and the count shows.");
             var glow = LitGlowOf(commPod);

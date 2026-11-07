@@ -45,6 +45,8 @@ namespace StarCartel.Presentation
         private const float FanDip = 12f;
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
+        private const float HandStripHeight = 30f;
+        private const float HandStripGap = 12f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
 
@@ -100,6 +102,7 @@ namespace StarCartel.Presentation
         private const float PlayerButtonWidth = 160f;
         private const float StandardButtonWidth = 170f;
         private const float RaiseShieldsButtonWidth = 230f;
+        private const float ShieldsWindowWidth = 800f;
         private const float RoguePlanetButtonWidth = 250f;
 
         // The big announcement screens (hand-off, game over): a small heading, a Display title and a note under it.
@@ -149,6 +152,8 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
         private VaultBubble _vaultBubble;
+        private TMP_Text _vaultSummary;
+        private int _vaultCardCount;
 
         /// <summary>Whether the screen is laid out for portrait; landscape when there is no <see cref="DeviceLayout"/>.</summary>
         private bool IsPortrait => TryGetComponent<DeviceLayout>(out var device) && device.Layout == ScreenLayout.Portrait;
@@ -157,10 +162,7 @@ namespace StarCartel.Presentation
         [Header("Middle")]
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text systemsText;
-        [SerializeField] private RectTransform turnTimerArea;
-        [SerializeField] private Image turnTimerBar;
-        [SerializeField] private TMP_Text turnTimerSeconds;
-        [Tooltip("Three play pips beside the centred turn title, filled for plays used.")]
+        [Tooltip("Three play pips beside the centred turn title, filled for plays left.")]
         [SerializeField] private RectTransform playsArea;
         [SerializeField] private RectTransform drawPileArea;
         [SerializeField] private RectTransform playedPileArea;
@@ -291,8 +293,11 @@ namespace StarCartel.Presentation
         /// <summary>Where the scene ends the prompt's row, as the prompt's right offset, without a rejection beside it.</summary>
         private float _promptRight;
 
-        /// <summary>The Shields Window's time bar, which shrinks as its time runs out; null while the window is not shown.</summary>
-        private RectTransform _shieldsWindowBar;
+        /// <summary>The Shields Window's countdown ring, which empties as its time runs out; null while the window is not shown.</summary>
+        private Image _shieldsWindowRing;
+
+        /// <summary>The whole seconds left, in the middle of <see cref="_shieldsWindowRing"/>.</summary>
+        private TMP_Text _shieldsWindowSeconds;
 
         /// <summary>The design system's components, made of the fonts and rounded sprite set up in the scene.</summary>
         private UiStyle _style;
@@ -308,9 +313,12 @@ namespace StarCartel.Presentation
             StopPaymentMotion();
             var motion = PlanPaymentMotion(screen);
             Lights.Clear();
+            var previous = _screen;
+            ForgetSummariesFor(screen);
             _screen = screen;
             _playControls.Clear();
-            _shieldsWindowBar = null;
+            _shieldsWindowRing = null;
+            _shieldsWindowSeconds = null;
             // A card enlarged for the last player must not stay on screen for the next.
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) zoom.CloseImmediately();
             Ui.Clear(handoffArea);
@@ -319,12 +327,37 @@ namespace StarCartel.Presentation
             {
                 ShowGame(screen);
                 PlayPaymentMotion(screen, motion);
+                PlayPickFlights(previous, screen);
             }
             ReturnPlayPicture();
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
+            if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
             _pool.Trim();
+        }
+
+        /// <summary>The words of the speed-up hint drawn during AI turns (see <see cref="SpeedUpHint"/>); the game screen sets them.</summary>
+        public string SpeedUpHintText { get; set; } = SpeedUpHint.Text(null, touch: false);
+
+        /// <summary>Name of the speed-up hint's pill in <see cref="handoffArea"/>.</summary>
+        public const string SpeedUpHintName = "Speed-up hint";
+
+        private const float SpeedUpHintHeight = 34f;
+        private const float SpeedUpHintBottom = 8f;
+
+        /// <summary>A small pill centred at the foot of the screen that names how to speed an AI turn up.</summary>
+        private void ShowSpeedUpHint()
+        {
+            var pill = Ui.Panel(SpeedUpHintName, handoffArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
+            pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            pill.raycastTarget = false;
+            var label = Ui.Text("Label", pill.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Center, SpeedUpHintText);
+            label.raycastTarget = false;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + 32f;
+            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, handoffArea.rect.height - SpeedUpHintHeight - SpeedUpHintBottom, width, SpeedUpHintHeight);
+            Ui.Stretch(label.rectTransform);
         }
 
         /// <summary>Clears <paramref name="area"/> of everything but <paramref name="keep"/>; the card views in it are parked to be used again, not destroyed.</summary>
@@ -340,17 +373,18 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Shows the time <paramref name="screen"/> has left, shrinking the Shields Window's time bar and counting the
-        /// Turn Timer beside the turn title, without drawing anything else again: the screen is otherwise the one drawn
+        /// Shows the time <paramref name="screen"/> has left, emptying the Shields Window's ring and counting the
+        /// Turn Timer on END TURN, without drawing anything else again: the screen is otherwise the one drawn
         /// last.
         /// </summary>
         public void ShowTimeLeft(ScreenModel screen)
         {
             _screen = screen;
             if (screen.View != null) ShowTurn(screen, screen.View);
-            if (_shieldsWindowBar == null || screen.ShieldsWindowTimeLeft == null) return;
-            var left = Mathf.Clamp01(screen.ShieldsWindowTimeLeft.Value / HotSeatSession.ShieldsWindowSeconds);
-            _shieldsWindowBar.anchorMax = new Vector2(left, 1f);
+            if (_shieldsWindowRing == null || screen.ShieldsWindowTimeLeft == null) return;
+            var left = screen.ShieldsWindowTimeLeft.Value;
+            _shieldsWindowRing.fillAmount = Mathf.Clamp01(left / HotSeatSession.ShieldsWindowSeconds);
+            _shieldsWindowSeconds.text = Mathf.Max(0, Mathf.CeilToInt(left - 1e-3f)).ToString();
         }
 
         /// <summary>
@@ -437,6 +471,7 @@ namespace StarCartel.Presentation
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
+            ShowTip(screen);
             ShowLedger(screen);
         }
 
@@ -444,15 +479,15 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool)? _placedFor;
+        private (ScreenLayout, bool, bool)? _placedFor;
 
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -500,8 +535,8 @@ namespace StarCartel.Presentation
             var cover = Ui.Panel("Handoff cover", handoffArea, Tokens.Colors.Background);
             cover.raycastTarget = true;
             Ui.StretchOverScreen(cover.rectTransform);
-            var panel = Ui.Panel("Handoff", handoffArea, Color.clear);
-            Ui.Stretch(panel.rectTransform);
+            var panel = Ui.Stretch(Ui.Rect("Handoff", handoffArea));
+            ModalGlass.Add(panel);
 
             var name = screen.NameOf(screen.Viewer);
             var width = handoffArea.rect.width;
@@ -535,38 +570,42 @@ namespace StarCartel.Presentation
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }
 
-        /// <summary>The active player and plays used, centred as one banner row, above the viewer's progress.</summary>
+        /// <summary>The active player and plays left, centred as one banner row, above the viewer's progress.</summary>
         private void ShowTurn(ScreenModel screen, PlayerView view)
         {
             turnText.text = $"{screen.NameOf(view.ActivePlayer).ToUpperInvariant()}'S TURN";
             turnText.color = view.ActivePlayer == screen.Viewer ? Tokens.Colors.Accent : CommPodColour(view.ActivePlayer);
             var room = turnText.rectTransform.parent.GetComponent<RectTransform>().rect.width - 120f;
             var width = Mathf.Min(turnText.GetPreferredValues(turnText.text).x + 4f, Mathf.Min(620f, room));
-            GameAreas.BannerRow(turnText.rectTransform, playsArea, width, 66f, 12f, 40f);
+            var captionTransform = playsArea.parent.Find("Plays left label");
+            var caption = captionTransform != null ? captionTransform.GetComponent<TMP_Text>()
+                : _style.Heading("Plays left label", playsArea.parent, "PLAYS LEFT", Tokens.Type.Caption,
+                    TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            var captionSize = caption.GetPreferredValues(caption.text) + new Vector2(4f, 4f);
+            GameAreas.BannerRow(turnText.rectTransform, playsArea, width, captionSize.x, 12f, 40f);
+            playsArea.anchoredPosition += new Vector2((captionSize.x - 66f) / 2f, -captionSize.y);
+            playsArea.sizeDelta = new Vector2(66f, playsArea.sizeDelta.y);
+            var captionRect = caption.rectTransform;
+            captionRect.anchorMin = captionRect.anchorMax = new Vector2(0.5f, 1f);
+            captionRect.pivot = new Vector2(0.5f, 0f);
+            captionRect.sizeDelta = captionSize;
+            captionRect.anchoredPosition = playsArea.anchoredPosition + new Vector2(33f, 4f);
             RememberHudSystems(screen.ViewerCompleteSystems);
-            turnTimerArea.gameObject.SetActive(screen.TurnTimeLeft.HasValue);
-            if (screen.TurnTimeLeft is int seconds)
-            {
-                var colour = seconds <= HotSeatSession.TurnTimerWarningSeconds ? Tokens.Colors.Warning : Tokens.Colors.Accent;
-                turnTimerBar.color = turnTimerSeconds.color = colour;
-                turnTimerSeconds.text = $"{seconds}s";
-                var limit = Mathf.Max(1f, screen.TurnTimeLimit ?? seconds);
-                turnTimerBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / limit), 1f);
-            }
+            endTurnButton.GetComponent<ThrusterKey>().ShowTimer(screen, ReduceMotion);
             Ui.Clear(playsArea);
             var pip = playsArea.sizeDelta.y;
             var gap = (playsArea.sizeDelta.x - CoreInfo.MaxPlaysPerTurn * pip) / (CoreInfo.MaxPlaysPerTurn - 1);
-            Pips(playsArea, CoreInfo.MaxPlaysPerTurn - view.PlaysLeft, 0f, 0f, pip, gap);
+            Pips(playsArea, view.PlaysLeft, 0f, 0f, pip, gap);
         }
 
-        /// <summary>A pip per play, filled for each play already used.</summary>
-        private void Pips(Transform parent, int used, float x, float y, float size, float gap)
+        /// <summary>A pip per play, filled for each play left.</summary>
+        private void Pips(Transform parent, int left, float x, float y, float size, float gap)
         {
             for (var p = 0; p < CoreInfo.MaxPlaysPerTurn; p++)
             {
-                var dot = Ui.Panel(p < used ? "Used" : "Left", parent, p < used ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
+                var dot = Ui.Panel(p < left ? "Left" : "Spent", parent, p < left ? Tokens.Colors.Accent : Tokens.Colors.SurfaceRaised, roundedSprite);
                 dot.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                if (p >= used) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
+                if (p >= left) Highlight(dot.gameObject, 1f, Tokens.Colors.TextMuted);
                 Ui.Place(dot.rectTransform, x + p * (size + gap), y, size, size);
             }
         }
@@ -909,6 +948,38 @@ namespace StarCartel.Presentation
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = _showingArrived ? screen.VaultOnArrival : screen.Vault;
+            _vaultCardCount = cards.Count;
+            var title = _style.Heading("Vault label", vaultArea, "VAULT", Tokens.Type.Label,
+                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            title.characterSpacing = 6f;
+            _vaultSummary = _style.Body("Vault summary", vaultArea, VaultSummary(vaultTotal), Tokens.Type.Label,
+                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            var captionTop = 6f;
+            foreach (var caption in new[] { title, _vaultSummary })
+            {
+                var height = Mathf.Ceil(caption.GetPreferredValues(caption.text).y) + 4f;
+                var rect = caption.rectTransform;
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(1f, 0f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                rect.offsetMin = new Vector2(-12f, -captionTop - height);
+                rect.offsetMax = new Vector2(12f, -captionTop);
+                caption.textWrappingMode = TextWrappingModes.NoWrap;
+                captionTop += height;
+            }
+            if (IsPortrait || paying)
+            {
+                var safe = (RectTransform)vaultArea.parent;
+                var foot = safe.rect.yMin + Tokens.Space.M;
+                if (IsPortrait && !paying)
+                {
+                    // Leave the HAND strip its full height below both Vault captions.
+                    var handCrest = handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight;
+                    foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handCrest))).y + Tokens.Space.M;
+                }
+                var bottom = GameAreas.LocalRect(safe, _vaultSummary.rectTransform).yMin;
+                vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);
+            }
             if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,
@@ -1139,8 +1210,8 @@ namespace StarCartel.Presentation
         /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
         private void ShowHandPipStrip(ScreenModel screen)
         {
-            const float height = 30f, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
-            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = 12f;
+            const float height = HandStripHeight, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
+            const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = HandStripGap;
             var count = screen.HandCount;
             var places = Mathf.Max(count, screen.HandLimit);
             var pipsWidth = places * pipStep - (pipStep - pipWidth);
@@ -1257,6 +1328,12 @@ namespace StarCartel.Presentation
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(AutoSortSize, AutoSortSize);
             rect.anchoredPosition = centre - handArea.rect.center;
+            var tip = LockTip.Create(toggle.transform, boldFont, $"Auto-sort hand · {(on ? "ON" : "OFF")}", 280f);
+            tip.name = "Auto-sort tooltip";
+            tip.anchorMin = tip.anchorMax = new Vector2(0.5f, 1f);
+            tip.pivot = new Vector2(0.5f, 0f);
+            tip.anchoredPosition = new Vector2(0f, 8f);
+            LockTip.Attach(toggle.gameObject, tip);
         }
 
         /// <summary>Whether <paramref name="screenPoint"/> is over the viewer's hand, where a dropped card only changes the Hand order.</summary>
@@ -1415,15 +1492,13 @@ namespace StarCartel.Presentation
 
         public TMP_Text SystemsCount => systemsText;
 
-        public Image TurnTimerBar => turnTimerBar;
-
-        public TMP_Text TurnTimerSeconds => turnTimerSeconds;
-
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;
 
         /// <summary>The font of headings, for the text effects draw.</summary>
         public TMP_FontAsset HeadingFont => headingFont;
+
+        public TMP_FontAsset BodyFont => bodyFont;
 
         /// <summary>The layer prompts, menus and the Shields Window are drawn on; effects are placed under it.</summary>
         public RectTransform OverlayArea => overlayArea;
@@ -1455,7 +1530,10 @@ namespace StarCartel.Presentation
         public void ShowVaultTotal(PlayerId player, int total)
         {
             if (_vaultReadouts.TryGetValue(player, out var readout) && readout.Label != null) readout.Label.text = readout.Format(total);
+            if (player == _viewer && _vaultSummary != null) _vaultSummary.text = VaultSummary(total);
         }
+
+        private string VaultSummary(int total) => $"{Crystals.Format(total)} · {_vaultCardCount} {(_vaultCardCount == 1 ? "card" : "cards")}";
 
         /// <summary>One Vault total's text, how it is written for a given total, and the total it was drawn with.</summary>
         private readonly struct VaultReadout
@@ -1807,54 +1885,79 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Shields Window above the hand: the action played, each Raise Shields of the chain so far, where the action
-        /// stands, the buttons to raise shields or continue, and a bar along its bottom edge that runs out with its time.
+        /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
+        /// at, a ring that counts the seconds down, where the action stands, and the buttons to raise shields or let it
+        /// through. Without a Raise Shields the first button is dimmed and says "Not in hand" under it.
         /// </summary>
         private void ShowShieldsWindow(ScreenModel screen)
         {
-            const float lineHeight = 32f;
-            const float timeBarHeight = 6f;
-            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { (screen.PanelText, boldFont, Tokens.Colors.Text) };
+            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, noteHeight = 24f, buttonHeight = 64f;
             var prompt = screen.ShieldPrompt;
+            var area = overlayArea.rect;
+            var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
+            var textWidth = width - 2f * pad - ringSize - Gap;
+            var root = Ui.Rect("Shields Window", overlayArea);
+            ModalGlass.Add(root, CardPalette.Action);
+
+            var source = Ui.Text("Source", root, boldFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left, prompt.Source.ToUpperInvariant());
+            Ui.Place(source.rectTransform, pad, 24f, textWidth, 26f);
+            var action = Ui.Text("Action", root, headingFont, Tokens.Type.Interface(34f), Tokens.Colors.Text, TextAlignmentOptions.Left, prompt.Action.ToUpperInvariant());
+            action.enableAutoSizing = true;
+            action.fontSizeMax = Tokens.Type.Interface(34f);
+            action.fontSizeMin = Tokens.Type.Interface(18f);
+            action.textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Place(action.rectTransform, pad, 52f, textWidth, titleHeight);
+            var top = 52f + titleHeight;
+
+            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { ($"on {prompt.Target}", boldFont, Tokens.Colors.Text) };
+            // Once shields were raised, the chain below already says who did what.
+            if (screen.PanelText != null && prompt.Chain.Count == 0) lines.Add((screen.PanelText, bodyFont, Tokens.Colors.TextMuted));
             lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, Tokens.Colors.TextMuted)));
             lines.Add((prompt.Status, boldFont, prompt.ActionIsCancelled ? CardPalette.Action : Tokens.Colors.Accent));
-
-            var area = overlayArea.rect;
-            var width = Mathf.Min(880f, area.width - 32f);
-            var panel = _style.Panel("Shields Window", overlayArea, catchesClicks: true);
-            Glow(panel.gameObject);
-
-            var top = 20f;
-            for (var i = 0; i < lines.Count; i++)
+            foreach (var line in lines)
             {
-                var text = Ui.Text("Line", panel.transform, lines[i].Font, Tokens.Type.Body, lines[i].Colour, TextAlignmentOptions.Left, lines[i].Text);
+                var text = Ui.Text("Line", root, line.Font, Tokens.Type.Body, line.Colour, TextAlignmentOptions.Left, line.Text);
                 text.textWrappingMode = TextWrappingModes.Normal;
-                var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(lines[i].Text, width - 48f, float.PositiveInfinity).y);
-                Ui.Place(text.rectTransform, 24f, top, width - 48f, heightOfLine);
+                var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(line.Text, width - 2f * pad, float.PositiveInfinity).y);
+                Ui.Place(text.rectTransform, pad, top, width - 2f * pad, heightOfLine);
                 top += heightOfLine;
             }
-            var height = top + Gap + ButtonHeight + 20f;
-            Ui.Place(panel.rectTransform, (area.width - width) / 2f,
-                Mathf.Clamp(area.height - BarBottom - height, 8f, area.height - height - 8f), width, height);
 
-            var buttons = new List<Button>();
-            buttons.Add(RaiseShieldsButton(screen.CanRaiseShields));
-            buttons.Add(Plain("CONTINUE", () => ActionAccepted?.Invoke(), StandardButtonWidth));
-            var x = width - 24f;
-            for (var i = buttons.Count - 1; i >= 0; i--)
+            var buttonsTop = top + Gap;
+            var height = buttonsTop + buttonHeight + 4f + noteHeight + 20f;
+            Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
+
+            // The ring: a faint track and, over it, the time left, with the whole seconds in the middle.
+            var track = Ui.Panel("Time track", root, CardPalette.WithAlpha(Color.white, 0.12f), Surfaces.ThickRing);
+            Ui.Place(track.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            track.raycastTarget = false;
+            _shieldsWindowRing = Ui.Panel("Time ring", root, CardPalette.Action, Surfaces.ThickRing);
+            Ui.Place(_shieldsWindowRing.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            _shieldsWindowRing.type = Image.Type.Filled;
+            _shieldsWindowRing.fillMethod = Image.FillMethod.Radial360;
+            _shieldsWindowRing.fillOrigin = (int)Image.Origin360.Top;
+            _shieldsWindowRing.fillClockwise = false;
+            _shieldsWindowRing.raycastTarget = false;
+            _shieldsWindowSeconds = Ui.Text("Seconds", root, headingFont, Tokens.Type.Interface(30f), CardPalette.Action, TextAlignmentOptions.Center, "");
+            Ui.Place(_shieldsWindowSeconds.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+            _shieldsWindowSeconds.raycastTarget = false;
+
+            var buttonWidth = (width - 2f * pad - Gap) / 2f;
+            var raise = RaiseShieldsButton(screen.CanRaiseShields);
+            var letThrough = Plain("LET IT THROUGH", () => ActionAccepted?.Invoke(), buttonWidth);
+            var buttons = new[] { raise, letThrough };
+            for (var i = 0; i < buttons.Length; i++)
             {
                 var rect = (RectTransform)buttons[i].transform;
-                x -= rect.sizeDelta.x;
-                rect.SetParent(panel.transform, false);
-                Ui.Place(rect, x, height - 20f - ButtonHeight, rect.sizeDelta.x, ButtonHeight);
-                x -= Gap;
+                rect.SetParent(root, false);
+                Ui.Place(rect, pad + i * (buttonWidth + Gap), buttonsTop, buttonWidth, buttonHeight);
             }
-
-            var track = Ui.Panel("Time", panel.transform, Tokens.Colors.SurfaceRaised).rectTransform;
-            Ui.Place(track, 24f, height - 10f - timeBarHeight, width - 48f, timeBarHeight);
-            _shieldsWindowBar = Ui.Panel("Left", track, CardPalette.Shield).rectTransform;
-            _shieldsWindowBar.anchorMin = _shieldsWindowBar.pivot = Vector2.zero;
-            _shieldsWindowBar.offsetMin = _shieldsWindowBar.offsetMax = Vector2.zero;
+            if (!screen.CanRaiseShields)
+            {
+                var note = Ui.Text("Not in hand", root, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "Not in hand");
+                note.raycastTarget = false;
+                Ui.Place(note.rectTransform, pad, buttonsTop + buttonHeight + 4f, buttonWidth, noteHeight);
+            }
             ShowTimeLeft(screen);
         }
 
@@ -1880,9 +1983,11 @@ namespace StarCartel.Presentation
                 var index = i;
                 var option = screen.PlayOptions[i];
                 UnityEngine.Events.UnityAction chosen = () => PlayChosen?.Invoke(index);
+                var enabled = !option.IsLocked;
                 var button = option.Kind == PlayKind.Vault
-                    ? _style.TintedButton(menu.transform, option.Label, CardPalette.Crystal, chosen, size: Tokens.Type.Label, font: boldFont)
-                    : _style.PrimaryButton(menu.transform, option.Label, chosen, size: Tokens.Type.Label, font: boldFont);
+                    ? _style.TintedButton(menu.transform, option.Label, CardPalette.Crystal, chosen, enabled, Tokens.Type.Label, boldFont)
+                    : _style.PrimaryButton(menu.transform, option.Label, chosen, enabled, Tokens.Type.Label, boldFont);
+                if (option.IsLocked) MarkLocked(button);
                 buttons.Add((RectTransform)button.transform);
             }
             var cancel = CancelButton();
@@ -1892,7 +1997,7 @@ namespace StarCartel.Presentation
             var width = Mathf.Max(MenuWidth, 16f + buttons.Max(b =>
             {
                 var label = b.GetComponentInChildren<TextMeshProUGUI>();
-                return label.GetPreferredValues(label.text).x + 24f;
+                return label.GetPreferredValues(label.text).x + 24f + (b.Find("Lock") != null ? LockedLabelShift : 0f);
             }));
 
             // The enlarged card and the menu side by side, standing on the hand and centred over the selected card,
@@ -1938,9 +2043,33 @@ namespace StarCartel.Presentation
             for (var i = 0; i < buttons.Count; i++)
             {
                 Ui.Place(buttons[i], 8f, buttonTop, width - 16f, buttonHeights[i]);
+                if (i < screen.PlayOptions.Count && screen.PlayOptions[i].IsLocked)
+                    ShowLockTip(buttons[i], buttonTop + buttonHeights[i] + 2f, screen.PlayOptions[i].LockReason);
                 buttonTop += buttonHeights[i] + 8f;
             }
             LiftPlayPicture(enlarged, inHand, selected.InstanceId, menu.rectTransform);
+        }
+
+        /// <summary>How far the label of a locked play menu entry moves right to make room for its lock.</summary>
+        private const float LockedLabelShift = Tokens.Space.M + 16f;
+
+        /// <summary>Marks a play menu entry that is not legal now with a lock before its label; the button is already dimmed and cannot be pressed.</summary>
+        private static void MarkLocked(HoloButton button)
+        {
+            var glyph = LockGlyph.Create(button.transform, Tokens.Colors.DisabledButtonLabel, 16f);
+            glyph.anchoredPosition = new Vector2(Tokens.Space.M, 0f);
+            button.GetComponentInChildren<TMP_Text>().rectTransform.offsetMin = new Vector2(Tokens.Space.S + LockedLabelShift, 0f);
+        }
+
+        /// <summary>
+        /// The tooltip of the locked play menu entry <paramref name="button"/>, hidden until it is hovered or tapped: it
+        /// reads <paramref name="reason"/> and hangs <paramref name="top"/> down the menu with the button's left edge and width.
+        /// </summary>
+        private void ShowLockTip(RectTransform button, float top, string reason)
+        {
+            var tip = LockTip.Create(button.parent, boldFont, reason, button.rect.width);
+            Ui.Place(tip, button.anchoredPosition.x, top, button.rect.width, tip.rect.height);
+            LockTip.Attach(button.gameObject, tip);
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>

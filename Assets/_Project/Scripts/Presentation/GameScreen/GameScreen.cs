@@ -110,6 +110,7 @@ namespace StarCartel.Presentation
         {
             _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
             Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
             _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
@@ -128,6 +129,7 @@ namespace StarCartel.Presentation
             screenRenderer.Undone += () => Act(_session.UnchooseAll);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
+            screenRenderer.TipDismissed += () => Act(_session.DismissTip);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayedPileInspected += InspectPlayedPile;
@@ -256,13 +258,14 @@ namespace StarCartel.Presentation
                     session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
+            session.Tips = GameLaunch.Settings.Tips;
             FrameSpikeLog.GameStarted();
             return session;
         }
 
         /// <summary>
         /// Stops game time while the pause menu is open. On resuming, draws the screen again with any changed Auto end turn
-        /// setting taken up, which also drops a card left mid-drag back into place; while events play it leaves them
+        /// and Tips settings taken up, which also drops a card left mid-drag back into place; while events play it leaves them
         /// be, and the setting is taken up once they are played.
         /// </summary>
         private void OnPausedChanged(bool paused)
@@ -270,7 +273,12 @@ namespace StarCartel.Presentation
             Time.timeScale = paused ? 0f : 1f;
             // The page's spinner is for a search about to run; it must not sit there over the pause menu.
             if (paused) SetThinkingSignal(false);
-            else Act(TakeUpAutoEndTurn);
+            else Act(() =>
+            {
+                TakeUpAutoEndTurn();
+                // Tips turned off or reset on the Settings screen from the pause menu.
+                _session.Tips = GameLaunch.Settings.Tips;
+            });
         }
 
         private bool _signalledThinking;
@@ -298,6 +306,7 @@ namespace StarCartel.Presentation
             if (eventPlayer.IsPlaying) return;
             _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             Show();
         }
 
@@ -336,6 +345,7 @@ namespace StarCartel.Presentation
             }
             if (pauseScreen.IsPaused) return;
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
+            ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -358,7 +368,7 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
                 SetThinkingSignal(false);
             }
-            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
             {
                 var thinking = false;
                 Act(() => thinking = _session.BeginAIThinking());
@@ -382,7 +392,7 @@ namespace StarCartel.Presentation
             var after = _session.Screen;
             if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
             var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == before.Rejection
-                && after.Viewer == before.Viewer && after.Panel == before.Panel;
+                && after.Viewer == before.Viewer && after.Panel == before.Panel && after.Tip == before.Tip;
             if (onlyTimePassed) screenRenderer.ShowTimeLeft(after);
             else Show();
         }
@@ -433,6 +443,7 @@ namespace StarCartel.Presentation
             var nextAIStep = _nextAIStep;
             Show();
             _nextAIStep = nextAIStep;
+            ShowAIStepProgress();
         }
 
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
@@ -450,12 +461,14 @@ namespace StarCartel.Presentation
             if (sizeChanged)
                 using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
+            RememberTip(screen);
             // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
             if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)
                 eventPlayer.DismissPayment();
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
             AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
+            screenRenderer.SpeedUpHintText = SpeedUpHint.Text(speedUp.GetBindingDisplayString(), Application.isMobilePlatform);
             using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
             eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
@@ -463,12 +476,26 @@ namespace StarCartel.Presentation
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
+            ShowAIStepProgress();
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
             {
                 CountAITurns(screen);
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
         }
+
+        private Tip? _lastTip;
+
+        /// <summary>A Tip that just showed is seen for good: the settings are saved, so it is not shown again in another run.</summary>
+        private void RememberTip(ScreenModel screen)
+        {
+            if (screen.Tip == _lastTip) return;
+            _lastTip = screen.Tip;
+            if (_lastTip != null) GameLaunch.SaveSettings();
+        }
+
+        private void ShowAIStepProgress() =>
+            screenRenderer.ShowAIStepProgress(_nextAIStep - Time.unscaledTime, GameLaunch.Settings.AIStepDelay);
 
         /// <summary>Tells the frame-spike log (development builds) about each AI Player's turn that starts in <paramref name="screen"/>'s events.</summary>
         private void CountAITurns(ScreenModel screen)
@@ -512,6 +539,7 @@ namespace StarCartel.Presentation
         private void OnPlaybackFinished()
         {
             TakeUpAutoEndTurn();
+            screenRenderer.OfferSummaries(_session.Screen);
             _session.PlaybackFinished();
             Show();
         }

@@ -106,7 +106,8 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" },
+                session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
         }
 
         [Test]
@@ -427,7 +428,7 @@ namespace StarCartel.Tests
             var rogue = IdOf(session, Rogue);
             session.SelectCard(rogue);
 
-            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
             Choose(session, "Place unassigned");
 
             var screen = session.Screen;

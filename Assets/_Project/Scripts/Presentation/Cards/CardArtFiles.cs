@@ -15,17 +15,17 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The illustration files of <paramref name="definition"/>, first to second: its own for a Planet, Rogue Planet,
-        /// Universal Tax Levy or action card; both Star Systems' for a Dual Planet and Regional Tax Levy; none for money.
+        /// Universal Tax Levy or action card; both Star Systems' for a Dual Planet; none for money or a Regional Tax Levy.
         /// </summary>
         public static IReadOnlyList<string> For(CardDefinition definition)
         {
             switch (definition.Kind)
             {
                 case CardKind.Money:
+                case CardKind.RegionalTaxLevy:
                     return Array.Empty<string>();
                 case CardKind.Planet:
                 case CardKind.DualPlanet:
-                case CardKind.RegionalTaxLevy:
                     return definition.Systems.Select(SystemFile).ToArray();
                 case CardKind.RoguePlanet:
                 case CardKind.UniversalTaxLevy:

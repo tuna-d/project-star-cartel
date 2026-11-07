@@ -173,13 +173,13 @@ namespace StarCartel.AI
             if (excess <= 0) return position;
             var after = position.Copy();
             var seat = after.Edit(Me);
-            foreach (var card in FirstDiscarded(seat.Hand, excess)) seat.TakeFromHand(card.InstanceId);
+            foreach (var card in FirstDiscarded(seat.Hand, excess, position)) seat.TakeFromHand(card.InstanceId);
             return after;
         }
 
         /// <summary>The <paramref name="count"/> cards the viewer gives up first (see <see cref="KeptCards.DiscardOrder"/>).</summary>
-        public static List<Card> FirstDiscarded(IEnumerable<Card> hand, int count) =>
-            KeptCards.DiscardOrder(hand).Take(count).ToList();
+        public static List<Card> FirstDiscarded(IEnumerable<Card> hand, int count, Position position) =>
+            KeptCards.DiscardOrder(hand, position).Take(count).ToList();
 
         private double ScoreAction(PlayAction play)
         {

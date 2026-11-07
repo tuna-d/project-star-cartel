@@ -164,6 +164,40 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PaymentLedger> LedgersToPlay { get; }
 
         /// <summary>
+        /// The summaries of the actions against the viewer among <see cref="EventsToPlay"/>, in order: the screen offers each
+        /// on the side card once its event has played. Empty when none is, while the Handoff Screen hides the game, and in
+        /// the Spectator View.
+        /// </summary>
+        public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
+
+        /// <summary>
+        /// The opponents that arrived at Match Point (two Complete Systems) among <see cref="EventsToPlay"/>, each once per
+        /// stretch at Match Point: the screen warns of them once the events have played. Empty when none did, while the Handoff
+        /// Screen hides the game, and once the events have played. Never holds the viewer; the Spectator View hears of everyone.
+        /// </summary>
+        public IReadOnlyList<PlayerId> MatchPointAlerts { get; }
+
+        /// <summary>
+        /// The Tip the screen shows now, as a small note that closes on a click or after <see cref="HotSeatSession.TipSeconds"/>;
+        /// null when none shows, while the Handoff Screen hides the game, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        public Tip? Tip { get; }
+
+        /// <summary>
+        /// In a Tutorial Game, the coach message of the current step, which allows only its own move: every other card and
+        /// control is left out of <see cref="SelectableCards"/>, <see cref="DropZones"/>, <see cref="PlayOptions"/> and the
+        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game and once the Tutorial
+        /// Game is complete.
+        /// </summary>
+        public CoachNote Coach { get; }
+
+        /// <summary>
+        /// Whether the Tutorial Game is complete: its last step's goal is met and the events that met it have played. Input
+        /// stays locked; the screen offers "Play a real match" and the main menu.
+        /// </summary>
+        public bool TutorialComplete { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -174,12 +208,19 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>
+        /// While the viewer pays and has chosen cards, the line saying where they go and what is overpaid (see
+        /// <see cref="Notifications.PaymentOutcome"/>); null otherwise.
+        /// </summary>
+        public string PaymentOutcome => ViewerPays ? Notifications.PaymentOutcome(Ledger.RowOf(Viewer), NameOf(Ledger.Creditor)) : null;
+
         /// <summary>The card being played or moved: the one whose play menu is open, or whose target is being chosen. Null otherwise.</summary>
         public int? SelectedCard { get; }
 
         /// <summary>
         /// The play menu of <see cref="SelectedCard"/>, one entry per way to play it: the plays that use the card for what
-        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open.
+        /// it does first, then putting it in the Vault when it can go there; empty while no menu is open. A way to play it
+        /// that is not legal now stays listed, locked, with its <see cref="PlayOption.LockReason"/>, after the plays.
         /// </summary>
         public IReadOnlyList<PlayOption> PlayOptions { get; }
 
@@ -266,6 +307,13 @@ namespace StarCartel.Interaction
         public int CardsToPlayFirst { get; }
 
         /// <summary>
+        /// Why End Turn is locked, such as "Over the Hand limit: play 2 more cards", for the tooltip the key shows before
+        /// it is pressed; null while it is not <see cref="EndTurnBlocked"/>.
+        /// </summary>
+        public string EndTurnLockReason => EndTurnBlocked
+            ? $"Over the Hand limit: play {CardsToPlayFirst} more {(CardsToPlayFirst == 1 ? "card" : "cards")}" : null;
+
+        /// <summary>
         /// A short hint for the turn status line, such as "Play 2 more cards first: 9 of 7 in hand", raised when the
         /// viewer presses End Turn while <see cref="EndTurnBlocked"/>; null until then, and again after their next play.
         /// </summary>
@@ -336,8 +384,11 @@ namespace StarCartel.Interaction
         /// </summary>
         public int? TurnTimeLeft { get; }
 
-        /// <summary>The full duration of the timed decision, so its countdown bar can show the fraction left.</summary>
+        /// <summary>The full duration of the timed decision, so its countdown ring can show the fraction left.</summary>
         public float? TurnTimeLimit { get; }
+
+        /// <summary>Number of Turn Timer expirations in this session, so redraws do not repeat the TIME UP stamp.</summary>
+        public int TurnTimerExpirations { get; }
 
         /// <summary>
         /// Events to play in order, as the <see cref="Viewer"/> may see them; empty once played. <see cref="View"/>
@@ -396,6 +447,18 @@ namespace StarCartel.Interaction
         /// <see cref="Prompt"/> then says they are thinking. The Unity layer draws it, then sends the step a frame later.
         /// </summary>
         public bool AIThinking { get; }
+
+        /// <summary>
+        /// Whether the AI Player a step is due for has a single sensible option (see <see cref="LegalMoves.HasSingleOption"/>):
+        /// the Unity layer then sends the step at once, without the AI Speed delay. Implies <see cref="AIStepDue"/>.
+        /// </summary>
+        public bool AIStepInstant { get; }
+
+        /// <summary>
+        /// Whether the "hold to speed up" hint shows: an AI Player is on the move (a decision waits on them, or the events
+        /// before it still play) and the game is neither hidden by the Handoff Screen nor over.
+        /// </summary>
+        public bool ShowsSpeedUpHint => WaitingOnAI != null && !ShowsHandoffScreen && WinnerScreen == null;
 
         /// <summary>
         /// Every player's hand, by player, in the Spectator View of a game with no Human Player; null otherwise, when only
@@ -471,11 +534,24 @@ namespace StarCartel.Interaction
             IReadOnlyList<Card> vaultOnArrival = null,
             string confirmationOutcome = null,
             string confirmLabel = "CONFIRM",
-            IReadOnlyList<ConfirmationGroup> confirmationGroups = null)
+            IReadOnlyList<ConfirmationGroup> confirmationGroups = null,
+            int turnTimerExpirations = 0,
+            IReadOnlyList<ActionSummary> summariesToPlay = null,
+            IReadOnlyList<PlayerId> matchPointAlerts = null,
+            bool aiStepInstant = false,
+            Tip? tip = null,
+            CoachNote coach = null,
+            bool tutorialComplete = false)
         {
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;
             ConfirmationGroups = confirmationGroups ?? new ConfirmationGroup[0];
+            Tip = tip;
+            Coach = coach;
+            TutorialComplete = tutorialComplete;
+            AIStepInstant = aiStepInstant && aiStepDue;
+            MatchPointAlerts = matchPointAlerts ?? new PlayerId[0];
+            SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
             PlaysLeft = playsLeft;
             EndTurnBlocked = endTurnBlocked;
             CardsToPlayFirst = cardsToPlayFirst;
@@ -526,6 +602,7 @@ namespace StarCartel.Interaction
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
+            TurnTimerExpirations = turnTimerExpirations;
             EventsToPlay = eventsToPlay;
             Playback = playback;
             ShowsHandoffScreen = showsHandoffScreen;
@@ -637,11 +714,21 @@ namespace StarCartel.Interaction
         /// <summary>Whether the entry plays the card for what it does or puts it in the Vault.</summary>
         public PlayKind Kind { get; }
 
-        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says.</summary>
-        public PlayOption(string label, PlayKind kind)
+        /// <summary>
+        /// Why the entry cannot be chosen now, in one plain sentence such as "No Cygnus or Lyra on your table yet."; null
+        /// when it can. The screen shows a locked entry dimmed with a lock, and the sentence in a tooltip.
+        /// </summary>
+        public string LockReason { get; }
+
+        /// <summary>Whether the entry is not a legal play now: choosing it does nothing, <see cref="LockReason"/> says why.</summary>
+        public bool IsLocked => LockReason != null;
+
+        /// <summary>An entry reading <paramref name="label"/> that does what <paramref name="kind"/> says, locked for <paramref name="lockReason"/> if given.</summary>
+        public PlayOption(string label, PlayKind kind, string lockReason = null)
         {
             Label = label;
             Kind = kind;
+            LockReason = lockReason;
         }
 
         public override string ToString() => Label;
@@ -662,8 +749,26 @@ namespace StarCartel.Interaction
         /// <summary>Whether the action is cancelled as the chain stands.</summary>
         public bool ActionIsCancelled { get; }
 
-        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled)
+        /// <summary>
+        /// Who the window is about: "Incoming · Player 1" when the viewer is the target of an action, "Shields raised ·
+        /// Player 2" when the viewer is the action's player and its target raised shields against it.
+        /// </summary>
+        public string Source { get; }
+
+        /// <summary>The action card played, with the Double Taxes played with it: "Spy Satellite", "Regional Tax Levy with 1 Double Tax".</summary>
+        public string Action { get; }
+
+        /// <summary>
+        /// Who or what the action is aimed at, as the viewer reads it: "your Orion Planet", "your Complete System Orion" or
+        /// "you" when they are its target, otherwise the target's name such as "Player 2".
+        /// </summary>
+        public string Target { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target)
         {
+            Source = source;
+            Action = action;
+            Target = target;
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;

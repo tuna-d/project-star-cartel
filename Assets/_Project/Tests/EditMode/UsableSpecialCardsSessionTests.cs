@@ -12,6 +12,10 @@ namespace StarCartel.Tests
         private static HotSeatSession BountyOnP1()
         {
             var game = GameWhere(new[] { Bounty, RaiseShields }, new[] { RaiseShields, Money5 });
+            // P1 banks Money5, so they have something to pay with and are asked about shields.
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money5).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             return HotSeatSession.Start(game, openHands: true);
         }

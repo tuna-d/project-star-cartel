@@ -42,17 +42,17 @@ namespace StarCartel.Presentation
     /// <summary>
     /// The viewer's Table while they pay: instead of the Holo Floor, its cards (the Vault first, then each Planet Group as a
     /// cascade under a header, the Unassigned Rogue Planets last) lie in one row under the Payment Ledger, in a four-column
-    /// grid in portrait. Every card that can pay carries a large value badge, a Rogue Planet is greyed with "CAN'T PAY", and a
-    /// picked card lifts and turns teal. Draws what <see cref="ScreenModel"/> states and decides nothing.
+    /// grid in portrait. A card that can pay carries no badge: the pointer resting on it lifts it and shows its "+N◆" above
+    /// it, and picking it sends that "+N◆" to the Ledger row's total (see <see cref="PlayPickFlights"/>). A Rogue Planet is
+    /// greyed with "CAN'T PAY", and a picked card lifts and turns teal. Draws what <see cref="ScreenModel"/> states and decides nothing.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
         private const float PaymentCardScaleLandscape = 0.85f;
         private const float PaymentCardScalePortrait = 0.65f;
 
-        /// <summary>The caption's band above the columns, and the width and height of a value badge (card pixels).</summary>
+        /// <summary>The caption's band above the columns (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
-        private const float BadgeWidth = 104f, BadgeHeight = 60f, BadgeOverhang = 34f, BadgeRise = 0f;
         private const float CantPayHeight = 36f, CantPayWidth = 124f, CantPayInset = 4f;
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
@@ -143,7 +143,7 @@ namespace StarCartel.Presentation
             return rect;
         }
 
-        /// <summary>The cards of one column in a cascade, each marked for the payment, with their badges over the whole cascade.</summary>
+        /// <summary>The cards of one column in a cascade, each marked for the payment, with "CAN'T PAY" over those that cannot pay.</summary>
         private void ShowPaymentCards(ScreenModel screen, RectTransform column, IReadOnlyList<Card> cards, FloorGeometry geometry,
             Func<Card, CardPlacement> placementOf)
         {
@@ -156,13 +156,15 @@ namespace StarCartel.Presentation
                 MarkPaymentCard(screen, view, card);
                 shown.Add((view, card));
             }
-            // The badges lie in the column over every card, so a card below does not hide them.
-            foreach (var (view, card) in shown) ShowPaymentBadge(screen, column, (RectTransform)view.transform, card, geometry.Scale);
+            // The pills lie in the column over every card, so a card below does not hide them.
+            foreach (var (view, card) in shown)
+                if (!screen.ChosenCards.Contains(card.InstanceId) && !screen.SelectableCards.Contains(card.InstanceId))
+                    ShowCantPay(column, (RectTransform)view.transform, card, geometry.Scale);
         }
 
         /// <summary>
         /// A card of the Table while paying: picked it lifts and turns teal; one that cannot pay is greyed; one that can can
-        /// be dragged to the Ledger's row.
+        /// be dragged to the Ledger's row, and lifts with its value over it while the pointer rests on it.
         /// </summary>
         private void MarkPaymentCard(ScreenModel screen, CardView view, Card card)
         {
@@ -173,36 +175,20 @@ namespace StarCartel.Presentation
                 Highlight(view.gameObject, 4f, Tokens.Colors.Accent);
             }
             else if (!screen.SelectableCards.Contains(id)) Dim(view.gameObject);
-            if (screen.SelectableCards.Contains(id)) EnableAssetDrag(screen, view, card);
+            if (!screen.SelectableCards.Contains(id)) return;
+            EnableAssetDrag(screen, view, card);
+            if (!screen.ChosenCards.Contains(id))
+                view.gameObject.AddComponent<PaymentCardHover>().Init("+" + Crystals.Format(card.Definition.CashValue), boldFont, CardPalette.Crystal, CardWidth);
         }
 
         /// <summary>
-        /// The value badge at the top right of a card that can pay (teal and solid once it is picked), or "CAN'T PAY" on one
-        /// that cannot. It lies in <paramref name="column"/>, at the card's place, and catches no clicks.
+        /// "CAN'T PAY" on a card that cannot pay. It lies in <paramref name="column"/>, at the card's place, and catches no clicks.
         /// </summary>
-        private void ShowPaymentBadge(ScreenModel screen, RectTransform column, RectTransform card, Card data, float scale)
+        private void ShowCantPay(RectTransform column, RectTransform card, Card data, float scale)
         {
             var id = data.InstanceId;
-            var chosen = screen.ChosenCards.Contains(id);
-            var pays = chosen || screen.SelectableCards.Contains(id);
             var origin = card.anchoredPosition;
-            var left = origin.x + (CardWidth - BadgeWidth + BadgeOverhang) * scale;
-            var top = -origin.y - BadgeRise * scale;
-            if (pays)
-            {
-                var badge = Ui.Panel($"Badge {id}", column, chosen ? Tokens.Colors.Accent : CardPalette.WithAlpha(Tokens.Colors.Background, 0.94f), roundedSprite);
-                badge.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-                badge.raycastTarget = false;
-                Highlight(badge.gameObject, 3f, chosen ? Tokens.Colors.Background : CardPalette.Crystal);
-                Ui.Place(badge.rectTransform, left, top, BadgeWidth, BadgeHeight);
-                badge.rectTransform.localScale = new Vector3(scale, scale, 1f);
-                var value = Ui.Text("Value badge text", badge.transform, boldFont, 40f, chosen ? Tokens.Colors.Background : CardPalette.Crystal,
-                    TextAlignmentOptions.Center, Crystals.Format(data.Definition.CashValue));
-                value.raycastTarget = false;
-                value.overflowMode = TextOverflowModes.Overflow;
-                Ui.Stretch(value.rectTransform);
-                return;
-            }
+            var top = -origin.y;
             var pill = Ui.Panel($"Cant pay {id}", column, CardPalette.WithAlpha(Tokens.Colors.Background, 0.94f), roundedSprite);
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             pill.raycastTarget = false;
