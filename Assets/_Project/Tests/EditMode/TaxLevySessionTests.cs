@@ -72,7 +72,8 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, Regional));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" },
+                session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
         }
 
         // --- choosing the Star System and the player ---

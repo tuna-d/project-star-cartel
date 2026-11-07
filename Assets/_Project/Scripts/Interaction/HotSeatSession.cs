@@ -355,7 +355,7 @@ namespace StarCartel.Interaction
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             if (inHand != null)
             {
-                _options = OptionsFor(inHand, Screen.View);
+                _options = MenuFor(inHand, Screen.View);
                 _step = Step.Menu;
             }
             else
@@ -421,12 +421,13 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
-        /// <summary>The player chooses entry <paramref name="index"/> of <see cref="ScreenModel.PlayOptions"/>. Ignored without an open menu.</summary>
+        /// <summary>The player chooses entry <paramref name="index"/> of <see cref="ScreenModel.PlayOptions"/>. Ignored without an open menu, and for a locked entry.</summary>
         public void ChoosePlay(int index)
         {
             if (_step != Step.Menu || index < 0 || index >= _options.Count) return;
 
             var option = _options[index];
+            if (option.Option.IsLocked) return;
             if (option.Command != null)
             {
                 Submit(option.Command);
@@ -841,6 +842,84 @@ namespace StarCartel.Interaction
         {
             if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
             _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
+        }
+
+        /// <summary>
+        /// The play menu a card in hand opens: its legal plays as <see cref="OptionsFor"/> has them, with each way to play
+        /// it that is not legal now listed locked between the plays and the Vault entry, with its reason.
+        /// </summary>
+        private IReadOnlyList<MenuEntry> MenuFor(Card card, PlayerView view)
+        {
+            var legal = OptionsFor(card, view);
+            var locked = LockedEntriesFor(card, view, _moves.PlaysOf(card));
+            if (legal.Count == 0 || locked.Count == 0) return legal;
+            return legal.Where(e => e.Option.Kind == PlayKind.Primary).Concat(locked)
+                .Concat(legal.Where(e => e.Option.Kind == PlayKind.Vault)).ToArray();
+        }
+
+        /// <summary>
+        /// The ways to play <paramref name="card"/> for what it does that none of its <paramref name="plays"/> offers, each
+        /// as a locked entry with its reason in one plain sentence. A Planet, Crystal card, Bounty, Galactic Gala or Warp Jump
+        /// has no such way: whenever it can be played at all, each of its entries can.
+        /// </summary>
+        private List<MenuEntry> LockedEntriesFor(Card card, PlayerView view, IReadOnlyList<Command> plays)
+        {
+            var locked = new List<MenuEntry>();
+            var definition = card.Definition;
+            var me = view.ActivePlayer;
+            var mine = view.Tables[me];
+            var theirs = view.Tables.Where(t => !t.Key.Equals(me)).SelectMany(t => t.Value).ToArray();
+
+            void Lock(string label, string reason) => locked.Add(new MenuEntry(label, PlayKind.Primary, reason));
+
+            if (definition.Kind == CardKind.RoguePlanet)
+            {
+                if (!plays.OfType<PlacePlanet>().Any(p => p.System != null))
+                    Lock("Place in a Star System", "No Planet of yours has room for a Rogue Planet.");
+                return locked;
+            }
+            if (definition.Kind == CardKind.RegionalTaxLevy)
+            {
+                if (!plays.OfType<PlayTaxLevy>().Any())
+                    Lock("Charge every opponent Tax", $"No {string.Join(" or ", definition.Systems.Select(s => StarSystems.Get(s).Name))} on your table yet.");
+                return locked;
+            }
+            if (definition.Kind == CardKind.UniversalTaxLevy)
+            {
+                if (!plays.OfType<PlayTaxLevy>().Any()) Lock("Charge a player Tax", "You have no Planet on your table to charge Tax for.");
+                return locked;
+            }
+
+            switch (definition.ActionType)
+            {
+                case ActionType.SpySatellite when !plays.OfType<PlaySpySatellite>().Any():
+                    Lock("Steal a Planet", "No opponent has a Planet outside a Complete System.");
+                    break;
+                case ActionType.PlanetSwap when !plays.OfType<PlayPlanetSwap>().Any():
+                    Lock("Swap Planets", mine.Count == 0 ? "You have no Planet to give."
+                        : theirs.Any(g => !g.IsComplete && g.Cards.Any(c => c.Definition.Kind != CardKind.RoguePlanet))
+                            ? "You have no Planet you can give." : "No opponent has a Planet outside a Complete System.");
+                    break;
+                case ActionType.SystemInvasion when !plays.OfType<PlaySystemInvasion>().Any():
+                    Lock("Invade a Complete System", "No opponent has a Complete System.");
+                    break;
+                case ActionType.SpaceStation when !plays.OfType<PlaceAddOn>().Any():
+                    Lock("Place on a Complete System", mine.Any(g => g.IsComplete) ? "Every Complete System of yours that can take a Space Station has one."
+                        : "You have no Complete System yet.");
+                    break;
+                case ActionType.OrbitalColony when !plays.OfType<PlaceAddOn>().Any():
+                    Lock("Place on a Space Station", mine.Any(g => g.SpaceStation != null) ? "Every Space Station of yours already has an Orbital Colony."
+                        : "You have no Space Station yet.");
+                    break;
+                case ActionType.DoubleTax:
+                    Lock("Add to a Tax Levy", view.Hand.Any(c => c.Definition.Kind == CardKind.RegionalTaxLevy || c.Definition.Kind == CardKind.UniversalTaxLevy)
+                        ? "Add it while you charge a Tax Levy." : "You have no Tax Levy in hand.");
+                    break;
+                case ActionType.RaiseShields:
+                    Lock("Raise Shields", "Only in answer to an action played against you.");
+                    break;
+            }
+            return locked;
         }
 
         /// <summary>
@@ -1768,6 +1847,12 @@ namespace StarCartel.Interaction
             {
                 Option = new PlayOption(label, kind);
                 Command = command;
+            }
+
+            /// <summary>A locked entry: not a play now, so it has no command or targets.</summary>
+            public MenuEntry(string label, PlayKind kind, string lockReason)
+            {
+                Option = new PlayOption(label, kind, lockReason);
             }
 
             public MenuEntry(string label, IReadOnlyList<Target> targets)
