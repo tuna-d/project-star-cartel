@@ -111,6 +111,39 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            var deck = DeckFactory.CreateDeck();
+            var planet = deck.First(card => card.Kind == CardKind.Planet);
+            var bounty = deck.First(card => card.ActionType == ActionType.Bounty);
+
+            void BasicsYourTurn()
+            {
+                // The Planet's own page is Basics 3 (Planets & Star Systems); one page back is Your Turn.
+                if (pause.IsPaused) pause.Toggle();
+                pause.OpenHowToPlay(planet);
+                var previous = layout.GetComponentsInChildren<Button>().First(button => button.name == "Previous");
+                previous.onClick.Invoke();
+            }
+
+            bool Settled() => layout.GetComponentsInChildren<RectTransform>().Any(t => t.name == "Page viewport");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-howtoplay-basics-landscape.png", BasicsYourTurn, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-howtoplay-basics-portrait.png", BasicsYourTurn, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-howtoplay-reference-landscape.png",
+                () => { if (pause.IsPaused) pause.Toggle(); pause.OpenHowToPlay(bounty); }, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-howtoplay-reference-portrait.png",
+                () => { if (pause.IsPaused) pause.Toggle(); pause.OpenHowToPlay(bounty); }, ready: Settled);
+        }
+
         [TearDown]
         public void Cleanup()
         {
