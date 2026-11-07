@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>A dark art field lit from either side by a Regional Tax Levy's two Star System colours.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class RegionalTaxField : MaskableGraphic
     {
         private Color _left;
