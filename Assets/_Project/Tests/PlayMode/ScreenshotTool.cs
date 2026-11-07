@@ -207,6 +207,35 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
         }
 
+        /// <summary>The "Hold SPACE to speed up" hint during an AI turn (the touch wording in portrait).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheSpeedUpHint_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            var screen = session.Screen;
+            var touch = false;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.SpeedUpHintText = SpeedUpHint.Text("Space", touch);
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-landscape.png", Redraw);
+            touch = true;
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-portrait.png", Redraw);
+        }
+
         /// <summary>The Match Point alarm sweep and the red pod pulse, for comparison with mockup tab 12 B.</summary>
         [UnityTest]
         public IEnumerator SavesTheMatchPointAlarm_InLandscapeAndPortrait()
