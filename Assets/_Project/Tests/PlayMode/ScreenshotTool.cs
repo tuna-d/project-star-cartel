@@ -73,6 +73,29 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
         }
 
+        /// <summary>The playing AI Player's lifted pod and step underline, for comparison with mockup tab 2 F.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlayingAIPod_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var screen = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }).Screen;
+            void Redraw()
+            {
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-ai-pod-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
+        }
+
         [UnityTest]
         public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
         {

@@ -33,9 +33,9 @@ namespace StarCartel.Presentation
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
         private const float PortraitTagGap = 6f;
-        private const float PortraitNameTop = 80f;
-        private const float PortraitVaultTop = 102f;
-        private const float PortraitFloorTop = 122f;
+        private const float PortraitNameTop = 92f;
+        private const float PortraitVaultTop = 114f;
+        private const float PortraitFloorTop = 134f;
 
         private const float DrawerMinWidth = 460f;
         private const float DrawerHeaderHeight = 38f;
@@ -69,7 +69,7 @@ namespace StarCartel.Presentation
         private readonly HashSet<PlayerId> _shownCommPods = new HashSet<PlayerId>();
         private readonly HashSet<PlayerId> _activeCommPods = new HashSet<PlayerId>();
         private readonly Dictionary<PlayerId, RectTransform> _commPodDrawers = new Dictionary<PlayerId, RectTransform>();
-        private readonly Dictionary<PlayerId, Tween> _commPodPulses = new Dictionary<PlayerId, Tween>();
+        private Image _aiStepUnderline;
         private PlayerId? _commPodViewer;
         private readonly List<PlayerId> _commPodOpenOrder = new List<PlayerId>();
         private readonly HashSet<PlayerId> _foldedCommPods = new HashSet<PlayerId>();
@@ -141,8 +141,12 @@ namespace StarCartel.Presentation
         /// <summary>Whether it is <paramref name="player"/>'s turn and their Comm Pod marks it.</summary>
         public bool CommPodIsActive(PlayerId player) => _activeCommPods.Contains(player);
 
-        /// <summary>Whether the active Comm Pod of <paramref name="player"/> is pulsing now; false under Reduce Motion, when it glows steadily.</summary>
-        public bool CommPodPulses(PlayerId player) => _commPodPulses.TryGetValue(player, out var pulse) && pulse.isAlive;
+        /// <summary>Fills the playing AI Player's underline using the same remaining delay as the step scheduler.</summary>
+        public void ShowAIStepProgress(float secondsLeft, float stepDelay)
+        {
+            if (_aiStepUnderline == null) return;
+            _aiStepUnderline.fillAmount = ReduceMotion || stepDelay <= 0f ? 1f : Mathf.Clamp01(1f - secondsLeft / stepDelay);
+        }
 
         /// <summary>Opens the Comm Pod of <paramref name="player"/> if it is closed and closes it if it is open.</summary>
         public void ToggleCommPod(PlayerId player)
@@ -167,7 +171,7 @@ namespace StarCartel.Presentation
             _commPodDrawers.Clear();
             _shownCommPods.Clear();
             _activeCommPods.Clear();
-            _commPodPulses.Clear();
+            _aiStepUnderline = null;
         }
 
         /// <summary>
@@ -212,7 +216,8 @@ namespace StarCartel.Presentation
         {
             var player = table.Player;
             var body = Ui.Panel(screen.NameOf(player), commPodsArea, Color.clear);
-            Ui.Place(body.rectTransform, x, 0f, width, height);
+            var playingAI = table.IsActive && screen.DifficultyOf(player).HasValue;
+            Ui.Place(body.rectTransform, x, playingAI && !ReduceMotion ? -6f : 0f, width, height);
             _commPods[player] = body.rectTransform;
             var colour = CommPodColour(player);
             var portrait = OneCommPodAtATime;
@@ -222,21 +227,22 @@ namespace StarCartel.Presentation
             var pill = Ui.Panel("Pill", body.transform, Tokens.Colors.Surface, roundedSprite);
             Ui.Place(pill.rectTransform, pillX, 0f, pillWidth, CommPodPillHeight);
             var outline = pill.gameObject.AddComponent<Outline>();
-            outline.effectColor = CardPalette.WithAlpha(colour, 0.7f);
-            outline.effectDistance = Vector2.one;
+            outline.effectColor = CardPalette.WithAlpha(colour, playingAI ? 1f : 0.7f);
+            outline.effectDistance = Vector2.one * (playingAI ? 2f : 1f);
             pill.raycastTarget = false;
             var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
             PlaceCommPodGlow(lit.rectTransform, pillX, pillWidth);
             lit.enabled = false;
-            if (table.IsActive)
+            if (table.IsActive) _activeCommPods.Add(player);
+            if (playingAI)
             {
-                _activeCommPods.Add(player);
-                var pulse = Art("Pulse", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, 0.55f));
-                PlaceCommPodGlow(pulse.rectTransform, pillX, pillWidth);
-                pulse.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                pulse.rectTransform.anchoredPosition += new Vector2(pulse.rectTransform.sizeDelta.x / 2f, -pulse.rectTransform.sizeDelta.y / 2f);
-                if (!ReduceMotion)
-                    _commPodPulses[player] = Tween.Scale(pulse.transform, 1f, 1.08f, PulseDuration, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
+                _aiStepUnderline = Ui.Panel("AI step underline", body.transform, colour, roundedSprite);
+                Ui.Place(_aiStepUnderline.rectTransform, pillX, CommPodPillHeight + 4f, pillWidth, 4f);
+                _aiStepUnderline.type = Image.Type.Filled;
+                _aiStepUnderline.fillMethod = Image.FillMethod.Horizontal;
+                _aiStepUnderline.fillOrigin = (int)Image.OriginHorizontal.Left;
+                _aiStepUnderline.fillAmount = ReduceMotion ? 1f : 0f;
+                _aiStepUnderline.raycastTarget = false;
             }
             // A folded drawer's pod glows once, as the drawer folds into it; Reduce Motion leaves the glow out.
             if (screen.ChoiceSide == CardChoiceSide.Own && _foldedCommPods.Contains(player) && _glowedFolds.Add(player) && !ReduceMotion)
@@ -364,8 +370,8 @@ namespace StarCartel.Presentation
         {
             var columns = table.Floor;
             // In portrait the floor takes all the height under the Vault row down to the pod's bottom edge.
-            var top = portrait ? PortraitFloorTop : 86f;
-            var height = portrait ? podHeight - PortraitFloorTop : 140f;
+            var top = portrait ? PortraitFloorTop : 94f;
+            var height = podHeight - top;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
