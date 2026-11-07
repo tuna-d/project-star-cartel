@@ -82,11 +82,9 @@ namespace StarCartel.Tests
                 var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(),
                     openHands: true, turnTimerSeconds: 60);
                 session.TimePassed(36f);
-                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-24-{suffix}.png",
-                    () => renderer.Render(session.Screen, false));
+                yield return CaptureTimer(session.Screen, $"screenshot-timer-24-{suffix}.png");
                 session.TimePassed(17f);
-                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-7-{suffix}.png",
-                    () => renderer.Render(session.Screen, false));
+                yield return CaptureTimer(session.Screen, $"screenshot-timer-7-{suffix}.png");
                 session.TimePassed(7f);
                 renderer.Render(session.Screen, false);
                 Canvas.ForceUpdateCanvases();
@@ -95,8 +93,16 @@ namespace StarCartel.Tests
                     .Any(t => t.text == "TIME UP"));
                 var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
                     openHands: true, turnTimerSeconds: 60);
-                yield return Capture(layout, platform, dp, width, height, $"screenshot-timer-payment-{suffix}.png",
-                    () => renderer.Render(payment.Screen, false));
+                yield return CaptureTimer(payment.Screen, $"screenshot-timer-payment-{suffix}.png");
+
+                IEnumerator CaptureTimer(ScreenModel screen, string fileName)
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.Render(screen, false);
+                    yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, fileName);
+                }
             }
         }
 
