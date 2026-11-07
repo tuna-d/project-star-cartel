@@ -1640,8 +1640,9 @@ namespace StarCartel.Presentation
             var backdrop = Ui.Panel("Confirmation backdrop", overlayArea, Tokens.Colors.Overlay);
             Ui.Stretch(backdrop.rectTransform);
             backdrop.raycastTarget = true;
-            var panel = _style.Panel("Outcome confirmation", backdrop.transform, catchesClicks: true);
-            _playControls.Add(panel.rectTransform);
+            var panel = Ui.Rect("Outcome confirmation", backdrop.transform);
+            ModalGlass.Add(panel);
+            _playControls.Add(panel);
             var width = Mathf.Min(800f, overlayArea.rect.width - 32f);
             var inner = width - 48f;
             var top = 24f;
@@ -1698,7 +1699,7 @@ namespace StarCartel.Presentation
                 x += buttonWidth + Gap;
             }
             var panelHeight = rowBottom + 24f;
-            Ui.Place(panel.rectTransform, (overlayArea.rect.width - width) / 2f,
+            Ui.Place(panel, (overlayArea.rect.width - width) / 2f,
                 (overlayArea.rect.height - panelHeight) / 2f, width, panelHeight);
 
             void PlaceText(TMP_Text text)
