@@ -161,6 +161,12 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PlayerId> MatchPointAlerts { get; }
 
         /// <summary>
+        /// The Tip the screen shows now, as a small note that closes on a click or after <see cref="HotSeatSession.TipSeconds"/>;
+        /// null when none shows, while the Handoff Screen hides the game, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        public Tip? Tip { get; }
+
+        /// <summary>
         /// The Payment Ledger still open once the events have played: a payer of its demand is still to be asked or to
         /// pay. While the viewer pays, their row holds the cards chosen so far. Null when no payer is awaited, so the
         /// ledger closes. The Handoff Screen shows it too, in the form every viewer may see: the rows, their states, the cards
@@ -489,8 +495,10 @@ namespace StarCartel.Interaction
             int turnTimerExpirations = 0,
             IReadOnlyList<ActionSummary> summariesToPlay = null,
             IReadOnlyList<PlayerId> matchPointAlerts = null,
-            bool aiStepInstant = false)
+            bool aiStepInstant = false,
+            Tip? tip = null)
         {
+            Tip = tip;
             AIStepInstant = aiStepInstant && aiStepDue;
             MatchPointAlerts = matchPointAlerts ?? new PlayerId[0];
             SummariesToPlay = summariesToPlay ?? new ActionSummary[0];
