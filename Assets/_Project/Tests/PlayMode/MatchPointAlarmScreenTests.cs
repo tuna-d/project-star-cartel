@@ -180,7 +180,7 @@ namespace StarCartel.Tests
             _renderer.Render(screen, false);
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             var clip = Resources.Load<AudioCueTable>("AudioCueTable").Find(SoundCue.MatchPoint);
-            Assert.IsNotNull(clip, "The placeholder Match Point sound is routed through AudioCueTable, for the art ticket to replace.");
+            Assert.IsNotNull(clip, "The Match Point sound is routed through AudioCueTable.");
 
             var finished = false;
             playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Normal), () => finished = true);
