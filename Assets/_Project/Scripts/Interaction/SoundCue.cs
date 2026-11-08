@@ -30,5 +30,8 @@ namespace StarCartel.Interaction
         GalacticGala,
         CompleteSystem,
         TurnStart,
+
+        /// <summary>An opponent arrived at Match Point. Placeholder clip until the final one is made.</summary>
+        MatchPoint,
     }
 }

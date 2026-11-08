@@ -4,7 +4,6 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -18,13 +17,69 @@ namespace StarCartel.Tests
         private static IEnumerator Open()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var elapsed = 0f; playback.IsPlaying && elapsed < 30f; elapsed += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(playback.IsPlaying);
+            yield return PlayModeWait.OpenGameScene();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault crystal").gameObject.activeInHierarchy,
+                "the rebuilt Vault door to replace the previous draw");
+        }
+
+        [UnityTest]
+        public IEnumerator VaultCaption_StaysInsideTheSafeAreaWhilePaying([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                size, new Rect(0, 0, size.x, size.y));
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            Assert.IsTrue(session.Screen.ViewerPays);
+            renderer.Render(session.Screen, false);
+            var vault = renderer.VaultOf(renderer.Viewer);
+            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the paying viewer's Vault draw");
+            Canvas.ForceUpdateCanvases();
+            var summary = (RectTransform)vault.Find("Vault summary");
+            var bounds = GameAreas.LocalRect(layout.SafeArea, summary);
+            Assert.IsTrue(layout.SafeArea.rect.Contains(bounds.min), "The lower Vault caption stays above the safe area's foot.");
+            Assert.IsTrue(layout.SafeArea.rect.Contains(bounds.max));
+        }
+
+        [UnityTest]
+        public IEnumerator VaultCaption_ShowsValueAndCardCountBelowTheDoor([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                size, new Rect(0, 0, size.x, size.y));
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault crystal").gameObject.activeInHierarchy,
+                "the current Vault draw");
+            var vault = renderer.VaultOf(renderer.Viewer);
+            var title = vault.Find("Vault label");
+            Assert.IsNotNull(title, "The closed Vault has a visible VAULT label.");
+            Assert.AreEqual("VAULT", title.GetComponent<TMP_Text>().text);
+            var summary = vault.Find("Vault summary").GetComponent<TMP_Text>();
+            Assert.AreEqual(Crystals.Format(0) + " · 0 cards", summary.text);
+            Assert.Less(vault.InverseTransformPoint(title.position).y, vault.rect.yMin);
+            var value = session.Screen.Hand[0].Definition.CashValue;
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the updated Vault draw");
+            summary = vault.Find("Vault summary").GetComponent<TMP_Text>();
+            Assert.AreEqual(Crystals.Format(value) + " · 1 card", summary.text);
+            renderer.ShowVaultTotal(renderer.Viewer, 23);
+            Assert.AreEqual(Crystals.Format(23) + " · 1 card", summary.text, "The lower readout follows the door count.");
+            summary.ForceMeshUpdate();
+            Assert.IsFalse(summary.isTextTruncated);
+            var handStrip = (RectTransform)renderer.HandOf(renderer.Viewer).Find("Hand pip strip");
+            Assert.IsFalse(GameAreas.LocalRect(layout.SafeArea, summary.rectTransform).Overlaps(GameAreas.LocalRect(layout.SafeArea, handStrip)),
+                "The HAND strip must leave the value and card count readable.");
         }
 
         [UnityTest]
@@ -44,15 +99,15 @@ namespace StarCartel.Tests
             yield return null;
             Canvas.ForceUpdateCanvases();
             var vault = renderer.VaultOf(renderer.Viewer);
-            var paintedDoor = vault.Find("Vault crystal/Dial/Door");
-            Assert.IsNotNull(paintedDoor, "The Vault shows the painted door inside its turning dial.");
+            var paintedDoor = vault.Find("Vault crystal/Door");
+            Assert.IsNotNull(paintedDoor, "The Vault shows a stationary painted door.");
             var door = paintedDoor.GetComponent<Image>();
-            Assert.IsNotNull(door, "The Vault shows the painted door inside its turning dial.");
+            Assert.IsNotNull(door, "The Vault shows a stationary painted door.");
             Assert.IsNotNull(door.sprite);
             Assert.AreEqual("vault-door", door.sprite.name);
             Assert.IsTrue(door.preserveAspect, "The round painted door must not stretch.");
             Assert.IsFalse(door.raycastTarget, "The Vault button handles clicks through the art.");
-            Assert.IsNotNull(vault.Find("Vault crystal/Dial"), "The door has its own turning dial.");
+            Assert.IsNotNull(vault.Find("Vault crystal/Dial"), "A separate tick ring turns around the door.");
             var label = vault.Find("Vault total").GetComponent<TMP_Text>();
             Assert.That(label.font.name, Does.Contain("Orbitron"));
             foreach (var total in new[] { 0, 7, 23, 100, 250 })
@@ -78,21 +133,27 @@ namespace StarCartel.Tests
             Assert.IsNotNull(Dial(), "Receipt feedback needs a dial to turn.");
             var effects = new GameEffects(renderer);
             FeedbackCue Count(int amount) => FeedbackCue.PlayMotion(MotionCueKind.Count, CueTarget.Vault, renderer.Viewer, amount: amount);
+            var door = renderer.VaultOf(renderer.Viewer).Find("Vault crystal/Door");
+            Assert.IsNotNull(door, "The painted door is a sibling of the turning ring.");
+            Assert.AreEqual(24, Dial().childCount, "The ring has 24 visible ticks.");
             var before = Dial().localEulerAngles.z;
             effects.Play(new[] { Count(5) });
-            yield return new WaitForSecondsRealtime(0.7f);
+            Assert.AreEqual(Tokens.Colors.Accent, door.GetComponent<Image>().color, "A receipt briefly lights the stationary door.");
+            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault total").GetComponent<TMP_Text>().text == "5"
+                && Mathf.Abs(Mathf.DeltaAngle(before, Dial().localEulerAngles.z)) >= 14.99f, "the receipt count and ring turn");
             Assert.AreEqual(15f, Mathf.Abs(Mathf.DeltaAngle(before, Dial().localEulerAngles.z)), 0.1f,
                 "One receipt turns the 24-tick dial exactly one notch.");
-            Assert.IsNotNull(Dial().Find("Door").GetComponent<Image>().sprite, "The painted art turns with the dial.");
+            Assert.AreEqual(Color.white, door.GetComponent<Image>().color, "The brief flash settles.");
+            Assert.AreEqual(0f, Mathf.DeltaAngle(0f, door.localEulerAngles.z), 0.1f, "The painted door remains upright.");
             Assert.AreEqual(0f, renderer.VaultOf(renderer.Viewer).Find("Vault total").localEulerAngles.z, 0.1f,
                 "The live total stays upright while the painted door turns.");
             before = Dial().localEulerAngles.z;
             effects.Play(new[] { Count(-2) });
-            yield return new WaitForSecondsRealtime(0.7f);
+            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault total").GetComponent<TMP_Text>().text == "3", "the payment count");
             Assert.AreEqual(before, Dial().localEulerAngles.z, 0.1f, "Paying does not turn the dial.");
             renderer.ReduceMotion = true;
             effects.Play(new[] { Count(3) });
-            yield return new WaitForSecondsRealtime(0.7f);
+            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault total").GetComponent<TMP_Text>().text == "6", "the reduced-motion receipt count");
             Assert.AreEqual(before, Dial().localEulerAngles.z, 0.1f, "Reduce Motion suppresses turning.");
             effects.Stop();
         }

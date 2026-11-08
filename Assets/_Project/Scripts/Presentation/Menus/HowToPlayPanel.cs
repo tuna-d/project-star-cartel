@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The How to Play screen, which draws the <see cref="HowToPlay"/> model: the six sections on the left with the current
-    /// one highlighted, and on the right the current page's title, the real cards it shows (drawn with the game's card
+    /// The How to Play screen, which draws the <see cref="HowToPlay"/> model: the two tabs (Basics and Reference) on the left
+    /// with the open one highlighted, and on the right the current page's title, the real cards it shows (drawn with the game's card
     /// view, catching no clicks so they never enlarge), its points, on the Star Systems & Tax page every Star System's
     /// size and Tax, and below them the previous and next buttons with the page counter; an X at the top right closes it.
     /// Built in code over a dimmed backdrop that keeps clicks from what lies behind, like the <see cref="SettingsPanel"/>;
@@ -57,8 +57,8 @@ namespace StarCartel.Presentation
         /// <summary>Turns to the previous page, if any (the left arrow key and the previous button).</summary>
         public void Previous() => Change(Model.Previous);
 
-        /// <summary>Opens the first page of <paramref name="section"/>.</summary>
-        public void GoTo(HowToPlaySection section) => Change(() => Model.GoTo(section));
+        /// <summary>Opens the first page of <paramref name="tab"/>.</summary>
+        public void GoTo(HowToPlayTab tab) => Change(() => Model.GoTo(tab));
 
         /// <summary>Builds the How to Play screen at its current page over <paramref name="parent"/>, clearing it first.</summary>
         public void Build(RectTransform parent)
@@ -72,7 +72,7 @@ namespace StarCartel.Presentation
             var area = _style.CentredPanel("How to Play", parent, width, height);
 
             var portrait = width < 1000f;
-            BuildSections(area, width, portrait);
+            BuildTabs(area, width, portrait);
 
             var close = _style.IconButton(area, "X", () => _close());
             close.name = "Close";
@@ -80,31 +80,32 @@ namespace StarCartel.Presentation
 
             var left = portrait ? Padding : Padding + SectionsWidth + Padding;
             var pageWidth = width - left - Padding;
-            BuildPage(area, left, pageWidth, height, portrait ? 280f : Padding + 80f);
+            BuildPage(area, left, pageWidth, height, portrait ? Padding + 72f + SectionHeight + Gap * 2f : Padding + 80f);
             BuildNavigation(area, left, pageWidth, height);
         }
 
-        /// <summary>The heading and a button per section, the current page's section in the accent colour.</summary>
-        private void BuildSections(RectTransform area, float width, bool portrait)
+        /// <summary>The heading and a button per tab, the open tab in the accent colour.</summary>
+        private void BuildTabs(RectTransform area, float width, bool portrait)
         {
             var heading = _style.Heading("Heading", area, "HOW TO PLAY", Tokens.Type.Subheading);
-            Ui.Place(heading.rectTransform, Padding, Padding - 4f, SectionsWidth, 48f);
+            Ui.Place(heading.rectTransform, Padding, Padding - 4f,
+                Mathf.Min(heading.preferredWidth + Gap, width - 2f * Padding - CloseSize - Gap), heading.preferredHeight + Gap);
 
             var top = Padding + 72f;
             var index = 0;
-            var sectionWidth = portrait ? (width - Padding * 2f - Gap * 2f) / 3f : SectionsWidth;
-            foreach (var section in HowToPlay.Sections)
+            var tabWidth = portrait ? (width - Padding * 2f - Gap) / HowToPlay.Tabs.Count : SectionsWidth;
+            foreach (var tab in HowToPlay.Tabs)
             {
-                var chosen = section;
-                var current = section == Model.Section;
-                var name = HowToPlay.SectionName(section);
+                var chosen = tab;
+                var current = tab == Model.Tab;
+                var name = HowToPlay.TabName(tab);
                 var button = _style.SecondaryButton(area, name, () => GoTo(chosen), size: Tokens.Type.Lead, font: _style.BoldFont);
                 button.Chosen = current;
                 var label = button.GetComponentInChildren<TMP_Text>();
                 label.alignment = TextAlignmentOptions.Left;
                 Ui.Stretch(label.rectTransform, 24f, 0f, 16f, 0f);
-                Ui.Place((RectTransform)button.transform, Padding + (portrait ? index % 3 * (sectionWidth + Gap) : 0f),
-                    top + (portrait ? index / 3 * (SectionHeight + Gap) : index * (SectionHeight + Gap)), sectionWidth, SectionHeight);
+                Ui.Place((RectTransform)button.transform, Padding + (portrait ? index * (tabWidth + Gap) : 0f),
+                    top + (portrait ? 0f : index * (SectionHeight + Gap)), tabWidth, SectionHeight);
                 index++;
             }
         }

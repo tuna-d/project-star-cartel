@@ -43,11 +43,13 @@ namespace StarCartel.Presentation
         private const string PageName = "Pause page";
 
         private PauseMenu _menu;
+        private bool _warnsBeforeLeaving = true;
         private RectTransform _page;
         private SettingsPanel _settings;
         private HowToPlayPanel _howToPlay;
         private Vector2Int _drawnForScreenSize;
         private int _drawnForLayout = -1;
+        private int _drawnForTextSize = -1;
         private DeviceLayout _layout;
         private UiStyle _style;
 
@@ -61,9 +63,9 @@ namespace StarCartel.Presentation
 
         private void Awake()
         {
-            _menu = new PauseMenu(GameLaunch.Capabilities);
+            _menu = new PauseMenu(GameLaunch.Capabilities) { WarnsBeforeLeaving = _warnsBeforeLeaving };
             _layout = GetComponent<DeviceLayout>();
-            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite);
+            _style = new UiStyle(headingFont, bodyFont, boldFont, roundedSprite, inGameModals: true);
             var style = _style;
             _settings = new SettingsPanel(style, GameLaunch.Settings, GameLaunch.Capabilities, () => Do(_menu.Back));
             _howToPlay = new HowToPlayPanel(style, cardPrefab, library, Back);
@@ -109,7 +111,8 @@ namespace StarCartel.Presentation
                 if (previousPage.WasPressedThisFrame()) _howToPlay.Previous();
                 if (nextPage.WasPressedThisFrame()) _howToPlay.Next();
             }
-            if (IsPaused && (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || (_layout != null && _layout.Version != _drawnForLayout))) Draw();
+            if (IsPaused && (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || (_layout != null && _layout.Version != _drawnForLayout)
+                || Tokens.Type.ScaleVersion != _drawnForTextSize)) Draw();
         }
 
         private void OpenHowToPlay()
@@ -128,6 +131,24 @@ namespace StarCartel.Presentation
             if (wasPaused != IsPaused) PausedChanged?.Invoke(IsPaused);
         }
 
+        /// <summary>Whether Main Menu asks before leaving the game: not in a Tutorial Game.</summary>
+        public bool WarnsBeforeLeaving
+        {
+            get => _warnsBeforeLeaving;
+            set
+            {
+                _warnsBeforeLeaving = value;
+                if (_menu != null) _menu.WarnsBeforeLeaving = value;
+            }
+        }
+
+        private void ChooseMainMenu()
+        {
+            var exit = PauseExit.None;
+            Do(() => exit = _menu.ChooseMainMenu());
+            if (exit != PauseExit.None) Exited?.Invoke(exit);
+        }
+
         private void Confirm()
         {
             var exit = PauseExit.None;
@@ -143,6 +164,7 @@ namespace StarCartel.Presentation
         {
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
             _drawnForLayout = _layout != null ? _layout.Version : -1;
+            _drawnForTextSize = Tokens.Type.ScaleVersion;
             Canvas.ForceUpdateCanvases();
             var changed = from.HasValue && from.Value != _menu.Page;
             var closing = changed && _menu.Page == PausePage.Closed && _page != null ? PanelMotion.Close(_page) : null;
@@ -168,7 +190,7 @@ namespace StarCartel.Presentation
                         ("RESUME", ButtonStyle.Primary, () => Do(_menu.Resume)),
                         ("SETTINGS", ButtonStyle.Plain, () => Do(_menu.OpenSettings)),
                         ("HOW TO PLAY", ButtonStyle.Plain, OpenHowToPlay),
-                        ("MAIN MENU", ButtonStyle.Plain, () => Do(_menu.ChooseMainMenu)),
+                        ("MAIN MENU", ButtonStyle.Plain, ChooseMainMenu),
                     };
                     if (_menu.OffersQuit) buttons.Add(("QUIT", ButtonStyle.Plain, () => Do(_menu.ChooseQuit)));
                     Panel("PAUSED", null, buttons.ToArray());

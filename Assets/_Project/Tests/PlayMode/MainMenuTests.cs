@@ -45,7 +45,7 @@ namespace StarCartel.Tests
             ((RectTransform)GameObject.Find("Tagline").transform).GetWorldCorners(tagline);
             ((RectTransform)GameObject.Find("Mission tab").transform).GetWorldCorners(tab);
             Assert.GreaterOrEqual(tagline[0].y - tab[1].y, 16f, "The tagline clears the mission tab.");
-            Assert.AreEqual("v0.7.7.5", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         public override void Setup()
@@ -67,6 +67,30 @@ namespace StarCartel.Tests
             var fade = Object.FindFirstObjectByType<ScreenFade>();
             if (fade != null) Object.DestroyImmediate(fade.gameObject);
             base.TearDown();
+        }
+
+        [UnityTest]
+        public IEnumerator CrewDial_SegmentClicksSelectTheCrewAndSurviveRebuild()
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Player count") != null,
+                "the crew size dial to appear");
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            foreach (var count in new[] { 5, 2, 4, 3 })
+            {
+                var segment = GameObject.Find("Crew size " + count);
+                Assert.IsNotNull(segment, "Every crew size has a selectable dial segment.");
+                yield return Click(mouse, (RectTransform)segment.transform);
+                yield return PlayModeWait.Until(() => Object.FindObjectsByType<TMP_InputField>(FindObjectsSortMode.None)
+                    .Count(field => field.transform.parent.name == "Name") == count, "the selected crew rows to settle");
+                Assert.AreEqual(count.ToString(), GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+            }
+            Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
+            yield return PlayModeWait.Until(() => GameObject.Find("Crew size 3") != null, "the dial to rebuild");
+            Assert.AreEqual("3", GameObject.Find("Player count").GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]

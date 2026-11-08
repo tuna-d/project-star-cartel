@@ -114,7 +114,7 @@ namespace StarCartel.Presentation
                 TextAlignmentOptions.Center, screen.NameOf(owner).ToUpperInvariant());
             label.enableAutoSizing = true;
             label.fontSizeMin = Tokens.Type.Caption * 0.6f;
-            label.fontSizeMax = Tokens.Type.Caption;
+            label.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Caption);
             Ui.Stretch(label.rectTransform, 4f, 0f, 4f, 0f);
         }
 

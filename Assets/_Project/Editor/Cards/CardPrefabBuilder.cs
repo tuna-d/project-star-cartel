@@ -50,10 +50,18 @@ namespace StarCartel.EditorTools
             faceImage.raycastTarget = false;
 
             // The illustration bleeds from the card's top edge and fades at its bottom; Dual Planets without an illustration of
-            // their own and Regional Tax Levies layer a second illustration over the first.
+            // their own layer a second illustration over the first.
             var material = IllustrationMaterial();
             var artFirst = Illustration("ArtFirst", face, material, scale);
             var artSecond = Illustration("ArtSecond", face, material, scale);
+            var taxFieldRect = Child("TaxField", face, typeof(RegionalTaxField));
+            taxFieldRect.anchorMin = new Vector2(0f, 1f);
+            taxFieldRect.anchorMax = Vector2.one;
+            taxFieldRect.offsetMin = new Vector2(0f, -CardView.ArtHeight * scale);
+            taxFieldRect.offsetMax = Vector2.zero;
+            var taxField = taxFieldRect.GetComponent<RegionalTaxField>();
+            taxField.raycastTarget = false;
+            taxField.gameObject.SetActive(false);
 
             // A money card's sheen (the value colour fading diagonally into the dark face) and its thin frame line.
             var chipSheen = Stretch(Child("ChipSheen", face, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
@@ -133,16 +141,12 @@ namespace StarCartel.EditorTools
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
-            // A Regional Tax Levy's Tax emblem in the middle of its split art.
-            var taxEmblem = Child("TaxEmblem", face, typeof(Image));
+            // A large Tax emblem centred over the Regional Tax Levy's two-tone field.
+            var taxEmblem = Child("TaxEmblem", face);
             taxEmblem.anchorMin = taxEmblem.anchorMax = new Vector2(0.5f, 1f);
-            taxEmblem.sizeDelta = new Vector2(40f, 40f) * scale;
+            taxEmblem.sizeDelta = new Vector2(72f, 72f) * scale;
             taxEmblem.anchoredPosition = new Vector2(0f, -CardView.ArtHeight / 2f) * scale;
-            var emblemDisc = taxEmblem.GetComponent<Image>();
-            emblemDisc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            emblemDisc.color = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
-            emblemDisc.raycastTarget = false;
-            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 7f * scale, 7f * scale, 7f * scale, 7f * scale).GetComponent<Image>();
+            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
             taxEmblemIcon.preserveAspect = true;
             taxEmblemIcon.raycastTarget = false;
             taxEmblem.gameObject.SetActive(false);
@@ -177,20 +181,6 @@ namespace StarCartel.EditorTools
             crystalValue.fontSizeMax = 38f * scale * Tokens.Type.CardScale;
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
             chipContainer.gameObject.SetActive(false);
-
-            // Corner values: top-left and bottom-right, both upright, inside the frame line.
-            var corners = new TMP_Text[2];
-            for (var i = 0; i < corners.Length; i++)
-            {
-                var corner = Text("Corner" + i, face, "Orbitron-Black", 17f * scale, CardPalette.Crystal, i == 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
-                var cornerRect = (RectTransform)corner.transform;
-                var bottomRight = i == 1;
-                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
-                cornerRect.sizeDelta = new Vector2(60f, 30f) * scale;
-                cornerRect.anchoredPosition = new Vector2(bottomRight ? -46f : 46f, bottomRight ? 34f : -34f) * scale;
-                corner.textWrappingMode = TextWrappingModes.NoWrap;
-                corners[i] = corner;
-            }
 
             // The Cash Value badge: a glass pill over the top-left corner, as wide as its text. Its border, its glow and its gem
             // take the value colour; the Fill is the dark translucent glass.
@@ -227,6 +217,7 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
             serialized.FindProperty("artFirst").objectReferenceValue = artFirst;
             serialized.FindProperty("artSecond").objectReferenceValue = artSecond;
+            serialized.FindProperty("taxField").objectReferenceValue = taxField;
             serialized.FindProperty("taxEmblem").objectReferenceValue = taxEmblem.gameObject;
             serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
             serialized.FindProperty("chipFrame").objectReferenceValue = chipFrame;
@@ -237,8 +228,6 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("chipNotches").objectReferenceValue = chipNotches;
             serialized.FindProperty("chipDisc").objectReferenceValue = chipDisc;
             serialized.FindProperty("chipRim").objectReferenceValue = chipRim;
-            serialized.FindProperty("cornerValues").arraySize = corners.Length;
-            for (var i = 0; i < corners.Length; i++) serialized.FindProperty("cornerValues").GetArrayElementAtIndex(i).objectReferenceValue = corners[i];
             serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
             serialized.FindProperty("crystalValue").objectReferenceValue = crystalValue;
             serialized.FindProperty("zoomed").boolValue = zoomed;

@@ -39,6 +39,22 @@ namespace StarCartel.Presentation
         private const float BannerEdge = 3f;
         private const float BannerTextSize = 52f * Tokens.Type.InterfaceScale;
         private const float BannerLetterSpacing = 12f;
+        private const float AlarmDuration = 3.2f;
+        private const float AlarmFadeIn = 0.1f;
+        private const float AlarmHoldEnd = 0.7f;
+        private const float AlarmSweepEnd = 0.3f;
+        private const float AlarmSweepFadeEnd = 0.6f;
+        private const float AlarmWriteEnd = 0.25f;
+        private const float AlarmLine = 4f;
+        private const float AlarmHalo = 18f;
+        private const float AlarmHaloOpacity = 0.25f;
+        private const float AlarmTitleSize = 40f * Tokens.Type.InterfaceScale;
+        private const float AlarmLetterSpacing = 8f;
+        private const float AlarmTextGap = 8f;
+        private const float AlarmMargin = 16f;
+
+        /// <summary>The room the warning sign takes at each side of the title, in title heights.</summary>
+        private const float AlarmSignRoom = 2f;
         private const int ConfettiPieces = 48;
         private const float ConfettiDuration = 3.6f;
         private const float ConfettiStagger = 0.35f;
@@ -67,7 +83,9 @@ namespace StarCartel.Presentation
         private const float StarSize = 36f;
         private const float StarArc = 70f;
         private const float StarDuration = 0.7f;
-        private const float StarPulse = 0.6f;
+        private const float CompletionDuration = 1.8f;
+        private const float CompletionPopEnd = 0.15f;
+        private const float CompletionHoldEnd = 0.65f;
         private const float LitFadeDuration = 0.8f;
         private const float LandPunch = 1.25f;
         private const float LandDuration = 0.3f;
@@ -84,6 +102,7 @@ namespace StarCartel.Presentation
 
         private readonly ScreenRenderer _renderer;
         private readonly List<Sequence> _running = new List<Sequence>();
+        private readonly List<Sequence> _completing = new List<Sequence>();
         private readonly List<Sequence> _counting = new List<Sequence>();
         private readonly Dictionary<PlayerId, int> _shown = new Dictionary<PlayerId, int>();
         private readonly List<(RectTransform Area, Vector2 Home)> _shaken = new List<(RectTransform, Vector2)>();
@@ -100,6 +119,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The layer the effects are drawn on, or null before the first one.</summary>
         public RectTransform Layer => _layer;
+
+        /// <summary>A completion title still holds a counter back; playback must let it land before redrawing the screen.</summary>
+        public bool CompletionPlaying => _completing.Any(s => s.isAlive);
 
         /// <summary>
         /// Starts a playback of <paramref name="cues"/>: Vault totals show what they were before the moves that change them
@@ -163,6 +185,7 @@ namespace StarCartel.Presentation
         {
             foreach (var sequence in _running) sequence.Stop();
             _running.Clear();
+            _completing.Clear();
             StopShake();
             if (_layer != null) Ui.Clear(_layer);
             if (_topLayer != null) Ui.Clear(_topLayer);
@@ -187,7 +210,8 @@ namespace StarCartel.Presentation
                     Burst(Area(cue, player), strength, scale);
                     break;
                 case MotionCueKind.Glow:
-                    Frame(Area(cue, player), Tokens.Colors.Accent, GlowThickness, GlowFill, GlowDuration * scale, GlowStartScale, Ease.OutCubic);
+                    Frame(Area(cue, player), cue.System.HasValue ? CardPalette.SystemColour(cue.System.Value) : Tokens.Colors.Accent,
+                        GlowThickness, GlowFill, GlowDuration * scale, _renderer.ReduceMotion ? 1f : GlowStartScale, Ease.OutCubic);
                     break;
                 case MotionCueKind.Shield:
                     Frame(_renderer.TableOf(player), Tokens.Colors.Accent, ShieldThickness, ShieldFill, ShieldDuration * scale, ShieldStartScale, Ease.OutBack);
@@ -208,7 +232,7 @@ namespace StarCartel.Presentation
                     Rings(Area(cue, player), scale);
                     break;
                 case MotionCueKind.StarFlight:
-                    StarFlight(cue, Area(cue, player), scale);
+                    StarFlight(cue, scale);
                     break;
                 case MotionCueKind.TaxUpdate:
                     TaxUpdate(cue, scale, batch.Any(c => c.Motion == MotionCueKind.StarFlight && c.Player == cue.Player));
@@ -218,6 +242,10 @@ namespace StarCartel.Presentation
                     break;
                 case MotionCueKind.StarLoss:
                     StarLoss(cue, Area(cue, player), scale);
+                    break;
+                case MotionCueKind.MatchPointAlarm:
+                    // Several arrivals warn one after another, not on top of each other.
+                    MatchPointAlarm(player, scale, batch.Where(c => c.Motion == MotionCueKind.MatchPointAlarm).ToList().IndexOf(cue) * AlarmDuration * scale);
                     break;
             }
         }
@@ -450,6 +478,131 @@ namespace StarCartel.Presentation
                 .ChainCallback(() => Destroy(root)));
         }
 
+        // An opponent arriving at Match Point: thin red lines sweep the screen's edges once while the ribbon writes itself across the
+        // middle, then both fade. Reduce Motion leaves out the sweep and the writing: the text only fades.
+        private void MatchPointAlarm(PlayerId player, float scale, float delay)
+        {
+            if (delay > 0f) Run(Sequence.Create().ChainDelay(delay).ChainCallback(() => MatchPointAlarm(player, scale, 0f)));
+            else DrawMatchPointAlarm(player, scale);
+        }
+
+        private void DrawMatchPointAlarm(PlayerId player, float scale)
+        {
+            var layer = EnsureLayer();
+            var root = Ui.Stretch(Ui.Rect("Match Point alarm", layer, typeof(CanvasGroup)));
+            var group = root.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            group.alpha = 0f;
+            var reduced = _renderer.ReduceMotion;
+
+            var ribbon = Ui.Rect("Ribbon", root);
+            ribbon.anchorMin = new Vector2(0f, 0.5f);
+            ribbon.anchorMax = new Vector2(1f, 0.5f);
+            ribbon.pivot = new Vector2(0.5f, 0.5f);
+            ribbon.anchoredPosition = Vector2.zero;
+            var title = Ui.Text("Title", ribbon, _renderer.HeadingFont, AlarmTitleSize, CardPalette.Attack, TextAlignmentOptions.Center,
+                $"{_renderer.NameOf(player).ToUpperInvariant()} · MATCH POINT");
+            title.enableAutoSizing = false;
+            title.characterSpacing = AlarmLetterSpacing;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Overflow;
+            var subtitle = Ui.Text("Subtitle", ribbon, _renderer.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.Center,
+                "One more Complete System wins the game.");
+            subtitle.enableAutoSizing = false;
+            subtitle.textWrappingMode = TextWrappingModes.NoWrap;
+            subtitle.overflowMode = TextOverflowModes.Overflow;
+            // On a narrow screen the title shrinks so it and the warning sign beside it fit the width.
+            var room = layer.rect.width - 2f * AlarmMargin - 2f * AlarmSignRoom * AlarmTitleSize;
+            if (title.preferredWidth > room) title.fontSize = Mathf.Max(title.fontSize * room / title.preferredWidth, Tokens.Type.Caption);
+            subtitle.fontSize = Mathf.Min(subtitle.fontSize, title.fontSize * 0.7f);
+            var titleHeight = title.preferredHeight;
+            var subtitleHeight = subtitle.preferredHeight;
+            ribbon.sizeDelta = new Vector2(0f, titleHeight + AlarmTextGap + subtitleHeight);
+            PlaceInRibbon(title.rectTransform, 1f, titleHeight);
+            PlaceInRibbon(subtitle.rectTransform, 0f, subtitleHeight);
+            AddWarningSign(ribbon, title.preferredWidth, titleHeight);
+
+            var lines = new List<(RectTransform Line, bool Horizontal)>();
+            CanvasGroup sweepGroup = null;
+            if (!reduced)
+            {
+                var sweep = Ui.Stretch(Ui.Rect("Sweep", root, typeof(CanvasGroup)));
+                sweepGroup = sweep.GetComponent<CanvasGroup>();
+                sweepGroup.blocksRaycasts = false;
+                sweepGroup.interactable = false;
+                lines.Add((SweepLine(sweep, new Vector2(0f, 1f), Vector2.down), true));
+                lines.Add((SweepLine(sweep, new Vector2(1f, 1f), Vector2.left), false));
+                lines.Add((SweepLine(sweep, new Vector2(1f, 0f), Vector2.up), true));
+                lines.Add((SweepLine(sweep, new Vector2(0f, 0f), Vector2.right), false));
+            }
+
+            Run(Sequence.Create(Tween.Custom(0f, 1f, AlarmDuration * scale, t =>
+                {
+                    if (root == null) return;
+                    group.alpha = Mathf.Min(t / AlarmFadeIn, (1f - t) / (1f - AlarmHoldEnd), 1f);
+                    if (reduced) return;
+                    var progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / AlarmSweepEnd));
+                    var size = layer.rect.size;
+                    foreach (var (line, horizontal) in lines)
+                        if (line != null) line.sizeDelta = horizontal ? new Vector2(size.x * progress, AlarmLine) : new Vector2(AlarmLine, size.y * progress);
+                    sweepGroup.alpha = Mathf.Clamp01((AlarmSweepFadeEnd - t) / (AlarmSweepFadeEnd - AlarmSweepEnd));
+                    title.maxVisibleCharacters = Mathf.CeilToInt(title.text.Length * Mathf.Clamp01(t / AlarmWriteEnd));
+                }, Ease.Linear))
+                .ChainCallback(() => Destroy(root)));
+        }
+
+        private static void PlaceInRibbon(RectTransform text, float edge, float height)
+        {
+            text.anchorMin = new Vector2(0f, edge);
+            text.anchorMax = new Vector2(1f, edge);
+            text.pivot = new Vector2(0.5f, edge);
+            text.anchoredPosition = Vector2.zero;
+            text.sizeDelta = new Vector2(0f, height);
+        }
+
+        // A warning sign beside the title: the fonts have no warning glyph, so it is a red diamond with a mark in it.
+        private void AddWarningSign(RectTransform ribbon, float titleWidth, float titleHeight)
+        {
+            var sign = Ui.Rect("Warning", ribbon);
+            sign.anchorMin = sign.anchorMax = new Vector2(0.5f, 1f);
+            sign.pivot = new Vector2(0.5f, 0.5f);
+            sign.sizeDelta = new Vector2(titleHeight, titleHeight);
+            sign.anchoredPosition = new Vector2(-(titleWidth / 2f + titleHeight), -titleHeight / 2f);
+            var diamond = Ui.Panel("Diamond", sign, CardPalette.Attack);
+            Ui.Stretch(diamond.rectTransform, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f, titleHeight * 0.15f);
+            diamond.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var mark = Ui.Text("Mark", sign, _renderer.HeadingFont, AlarmTitleSize * 0.7f, Tokens.Colors.Background, TextAlignmentOptions.Center, "!",
+                scaled: false);
+            mark.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(mark.rectTransform);
+        }
+
+        // One edge line of the sweep with its soft halo, growing from the corner it starts at along the edge; inward points into the screen.
+        private static RectTransform SweepLine(RectTransform parent, Vector2 corner, Vector2 inward)
+        {
+            var line = Ui.Panel("Line", parent, CardPalette.Attack);
+            var rect = line.rectTransform;
+            rect.anchorMin = rect.anchorMax = corner;
+            rect.pivot = corner;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0f, AlarmLine);
+            var halo = Ui.Panel("Halo", rect, CardPalette.WithAlpha(CardPalette.Attack, AlarmHaloOpacity));
+            Ui.Stretch(halo.rectTransform);
+            // The halo reaches into the screen from the line: along the edge's width for a top or bottom line, its height for a side line.
+            if (inward.y != 0f)
+            {
+                halo.rectTransform.offsetMin = new Vector2(0f, inward.y < 0f ? -AlarmHalo : 0f);
+                halo.rectTransform.offsetMax = new Vector2(0f, inward.y > 0f ? AlarmHalo : 0f);
+            }
+            else
+            {
+                halo.rectTransform.offsetMin = new Vector2(inward.x < 0f ? -AlarmHalo : 0f, 0f);
+                halo.rectTransform.offsetMax = new Vector2(inward.x > 0f ? AlarmHalo : 0f, 0f);
+            }
+            return rect;
+        }
+
         // Confetti falling over the whole screen from above its top edge, each piece with its own start, speed, sway and spin.
         // One tween moves them all; the pieces are plain images, so it stays cheap on WebGL and mobile.
         private void Confetti(float scale)
@@ -520,38 +673,67 @@ namespace StarCartel.Presentation
                 .ChainCallback(() => Destroy(root)));
         }
 
-        // A star flying from the Planet Group to its owner's Complete Systems counter, which lights when it lands.
-        private void StarFlight(FeedbackCue cue, RectTransform from, float scale)
+        // The completion title pops in, holds, then shrinks into its owner's counter. Reduce Motion only fades it.
+        private void StarFlight(FeedbackCue cue, float scale)
         {
             var owner = cue.Player ?? _renderer.Viewer;
             var layer = EnsureLayer();
-            var root = Ui.Rect("Star", layer, typeof(CanvasGroup));
+            var root = Ui.Rect("System Complete", layer, typeof(CanvasGroup));
             var canvasGroup = root.GetComponent<CanvasGroup>();
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
-            root.sizeDelta = new Vector2(StarSize, StarSize);
-            var image = Ui.Panel("Star", root, Tokens.Colors.Accent, _renderer.StarSprite);
-            image.raycastTarget = false;
-            Ui.Stretch(image.rectTransform);
-            var start = Centre(from);
+            var colour = cue.System.HasValue ? CardPalette.SystemColour(cue.System.Value) : Tokens.Colors.Accent;
+            var title = Ui.Text("Title", root, _renderer.HeadingFont, Tokens.Type.Caption, colour,
+                TextAlignmentOptions.Center, "SYSTEM COMPLETE");
+            title.characterSpacing = 6f;
+            var name = Ui.Text("System", root, _renderer.HeadingFont, Tokens.Type.Heading, Tokens.Colors.Text,
+                TextAlignmentOptions.Center, cue.System.HasValue ? StarSystems.Get(cue.System.Value).Name.ToUpperInvariant() : "");
+            var width = Mathf.Max(620f, title.preferredWidth + 48f, name.preferredWidth + 48f);
+            var titleHeight = title.preferredHeight;
+            var nameHeight = name.preferredHeight;
+            root.sizeDelta = new Vector2(width, titleHeight + nameHeight + 36f);
+            var strip = Ui.Panel("Strip", root, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f));
+            Ui.Stretch(strip.rectTransform);
+            strip.transform.SetAsFirstSibling();
+            var glass = Ui.Panel("Glass", root, CardPalette.WithAlpha(colour, 0.18f), Surfaces.Glass);
+            Ui.Stretch(glass.rectTransform);
+            glass.transform.SetSiblingIndex(1);
+            AddBar(root, colour, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, BannerEdge));
+            AddBar(root, colour, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, BannerEdge));
+            Ui.Place(title.rectTransform, 24f, 12f, width - 48f, titleHeight);
+            Ui.Place(name.rectTransform, 24f, titleHeight + 18f, width - 48f, nameHeight);
+            var reduced = _renderer.ReduceMotion;
+            var size = Mathf.Min(1f, (layer.rect.width - 48f) / width) * (owner == _renderer.Viewer ? 1f : 0.5f);
+            var pod = _renderer.CommPodOf(owner);
+            var start = owner == _renderer.Viewer || pod == null ? Centre(layer) : Centre(pod);
+            // Keep an opponent's strip inside the viewport even when their Comm Pod is against an edge.
+            var local = layer.InverseTransformPoint(start);
+            var halfWidth = width * size / 2f;
+            local.x = Mathf.Clamp(local.x, layer.rect.xMin + halfWidth, layer.rect.xMax - halfWidth);
+            start = layer.TransformPoint(local);
             root.position = start;
-            var target = _renderer.CounterOf(owner);
-            var end = Centre(target);
-            var arc = Vector3.up * (StarArc * layer.lossyScale.y);
-            var duration = StarDuration * scale;
-            Run(Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
+            root.localScale = Vector3.one * size * (reduced ? 1f : 0.85f);
+            canvasGroup.alpha = 0f;
+            var duration = CompletionDuration * scale;
+            var completion = Sequence.Create(Tween.Custom(0f, 1f, duration, t =>
                 {
                     if (root == null) return;
-                    var eased = t * t * (3f - 2f * t);
-                    root.position = Vector3.Lerp(start, end, eased) + arc * Mathf.Sin(t * Mathf.PI);
-                    var size = 1f + StarPulse * Mathf.Sin(t * Mathf.PI);
-                    root.localScale = new Vector3(size, size, 1f);
+                    canvasGroup.alpha = Mathf.Min(t / CompletionPopEnd, (1f - t) / (1f - CompletionHoldEnd), 1f);
+                    if (reduced) return;
+                    var flight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CompletionHoldEnd, 1f, t));
+                    var target = _renderer.CounterOf(owner);
+                    if (target != null) root.position = Vector3.Lerp(start, Centre(target), flight);
+                    var pop = Mathf.SmoothStep(0.85f, 1f, t / CompletionPopEnd);
+                    root.localScale = Vector3.one * (size * Mathf.Lerp(pop, 0.08f, flight));
                 }, Ease.Linear))
                 .ChainCallback(() =>
                 {
+                    Land(owner, _renderer.CounterOf(owner), scale);
                     Destroy(root);
-                    Land(owner, target, scale);
-                }));
+                });
+            _completing.RemoveAll(s => !s.isAlive);
+            _completing.Add(completion);
+            Run(completion);
         }
 
         // "+N Planet" rising from the Planet Group that gained the Planets.
@@ -639,7 +821,7 @@ namespace StarCartel.Presentation
             var player = cue.Player.Value;
             var system = cue.System.Value;
             var zone = cue.GroupIndex;
-            Run(Sequence.Create().ChainDelay(waitsForStar ? StarDuration * scale : 0f).ChainCallback(() =>
+            Run(Sequence.Create().ChainDelay(waitsForStar ? CompletionDuration * scale : 0f).ChainCallback(() =>
             {
                 _renderer.ShowTaxNow(cue);
                 Punch(_renderer.PlanetGroupOf(player, system, zone), scale);

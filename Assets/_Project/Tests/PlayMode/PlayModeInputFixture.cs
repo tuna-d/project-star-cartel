@@ -1,5 +1,8 @@
 using System;
 using System.Reflection;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace StarCartel.Tests
@@ -22,6 +25,17 @@ namespace StarCartel.Tests
             var realInputTime = RealInputTime();
             base.Setup();
             currentTime = realInputTime;
+        }
+
+        /// <summary>
+        /// Puts the game's own <see cref="AudioService"/> back (the one the game creates before the first scene loads), replacing
+        /// whatever service exists. A test that makes or destroys a service calls this when it ends, or every later test in the
+        /// run finds no service and hears no sound.
+        /// </summary>
+        public static void RestoreGameAudioService()
+        {
+            var service = AudioService.Create(Resources.Load<AudioCueTable>("AudioCueTable"), GameLaunch.Settings, unlocked: true);
+            UnityEngine.Object.DontDestroyOnLoad(service.gameObject);
         }
 
         /// <summary>The real input clock, which Unity keeps internal: <c>UnityEngineInternal.Input.NativeInputSystem.currentTime</c>.</summary>

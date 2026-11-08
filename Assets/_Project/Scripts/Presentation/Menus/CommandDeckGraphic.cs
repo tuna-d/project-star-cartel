@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
-        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Avatar, Previous, Next, EmptySeat }
+        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Avatar, Previous, Next, EmptySeat, Segment }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
         private bool _selected;
@@ -25,7 +25,7 @@ namespace StarCartel.Presentation
             if (w <= 0f || h <= 0f) return;
             if (Drawing == Shape.Table)
             {
-                var tint = Selected ? Tokens.Colors.Accent : (Color)new Color32(58, 72, 112, 255);
+                var tint = Selected ? Tokens.Colors.Accent : Tokens.Colors.Slate;
                 var centre = new Vector2(w / 2f, h / 2f);
                 var scale = Mathf.Min(w, h) / 74f;
                 if (Selected) Disc(mesh, centre, 24f * scale, CardPalette.WithAlpha(tint, 0.12f));
@@ -38,9 +38,23 @@ namespace StarCartel.Presentation
                 }
                 return;
             }
+            if (Drawing == Shape.Segment)
+            {
+                // A crew size chip's bar, chamfered at its corners, on the chip's top edge; the rest of the rect only takes the click.
+                const float side = 1f, barHeight = 8f, chamfer = 2f;
+                Polygon(mesh, new[] { new Vector2(side + chamfer, 0f), new Vector2(w - side - chamfer, 0f), new Vector2(w - side, chamfer),
+                    new Vector2(w - side, barHeight - chamfer), new Vector2(w - side - chamfer, barHeight),
+                    new Vector2(side + chamfer, barHeight), new Vector2(side, barHeight - chamfer), new Vector2(side, chamfer) }, color);
+                return;
+            }
             if (Drawing == Shape.Avatar)
             {
-                Disc(mesh, new Vector2(w / 2f, h / 2f), Mathf.Min(w, h) / 2f, color);
+                var centre = new Vector2(w / 2f, h / 2f);
+                var radius = Mathf.Min(w, h) / 2f;
+                Disc(mesh, centre, radius, CardPalette.WithAlpha(color, 0.4f));
+                Disc(mesh, centre, radius * 0.95f, Tokens.Colors.Background);
+                Disc(mesh, centre, radius * 0.9f, color);
+                Disc(mesh, centre, radius * 0.72f, Tokens.Colors.Well);
                 return;
             }
             if (Drawing == Shape.Previous || Drawing == Shape.Next || Drawing == Shape.EmptySeat)
@@ -48,7 +62,7 @@ namespace StarCartel.Presentation
                 var centre = new Vector2(w / 2f, h / 2f);
                 var radius = Mathf.Min(w, h) / 2f - 1f;
                 const int segments = 64;
-                for (var i = 0; i < segments; i++)
+                for (var i = 0; Drawing == Shape.EmptySeat && i < segments; i++)
                 {
                     if (Drawing == Shape.EmptySeat && i % 4 >= 2) continue;
                     var a = i * Mathf.PI * 2f / segments;
@@ -59,7 +73,6 @@ namespace StarCartel.Presentation
                         centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius - 2f) }, color);
                 }
                 if (Drawing == Shape.EmptySeat) return;
-                Disc(mesh, centre, radius - 2f, CardPalette.WithAlpha(color, 0.08f));
                 var direction = Drawing == Shape.Next ? 1f : -1f;
                 var tip = centre + new Vector2(direction * 4f, 0f);
                 foreach (var side in new[] { -1f, 1f })

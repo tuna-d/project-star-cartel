@@ -24,6 +24,24 @@ namespace StarCartel.Presentation
             /// <summary>The amber of a counter running low, such as the draw pile's below twelve cards.</summary>
             public static readonly Color Warning = CardPalette.TaxLevy;
 
+            /// <summary>The deep navy under an art field, such as a Regional Tax Levy's, and the dark of a mockup's well.</summary>
+            public static readonly Color Deep = CardPalette.Hex("#0A0F22");
+
+            /// <summary>The dark inside a disc or a well, a step above <see cref="Deep"/> (an avatar's inner disc).</summary>
+            public static readonly Color Well = CardPalette.Hex("#0D1428");
+
+            /// <summary>The slate of an empty seat, an unlit chip or a table that is not chosen.</summary>
+            public static readonly Color Slate = CardPalette.Hex("#3A4870");
+
+            /// <summary>The lit top of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassTop = CardPalette.Hex("#3C5082");
+
+            /// <summary>The middle of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassMiddle = CardPalette.Hex("#141C38");
+
+            /// <summary>The foot of the shared modal glass, before its opacity.</summary>
+            public static readonly Color GlassBottom = CardPalette.Hex("#0E1428");
+
             /// <summary>The dimmed layer under a menu panel.</summary>
             public static readonly Color Overlay = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
 
@@ -80,6 +98,27 @@ namespace StarCartel.Presentation
 
             /// <summary>Scales a specialised interface size with the shared type scale.</summary>
             public static float Interface(float size) => size * InterfaceScale;
+
+            /// <summary>
+            /// The player's Text Size as a factor (1, 1.15 or 1.3), which every interface text except card faces is drawn at.
+            /// Set when the game starts and when the Settings screen changes it; <see cref="ScaleVersion"/> counts the changes
+            /// so a screen drawn at another size can draw again.
+            /// </summary>
+            public static float UserScale { get; private set; } = 1f;
+
+            /// <summary>Counts the changes of <see cref="UserScale"/>.</summary>
+            public static int ScaleVersion { get; private set; }
+
+            /// <summary>Makes interface texts drawn from now on <paramref name="scale"/> times their size.</summary>
+            public static void SetUserScale(float scale)
+            {
+                if (Mathf.Approximately(scale, UserScale)) return;
+                UserScale = scale;
+                ScaleVersion++;
+            }
+
+            /// <summary>A font size as the player's Text Size draws it; card faces keep their size and do not use this.</summary>
+            public static float Scaled(float size) => size * UserScale;
 
             public const float Caption = 18f * InterfaceScale;
             public const float Label = 22f * InterfaceScale;

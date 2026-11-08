@@ -16,6 +16,8 @@ namespace StarCartel.Presentation
         private RectTransform _dial;
         private Tween _dialMotion;
         private float _dialAngle;
+        private Image _door;
+        private Tween _flash;
         private int _viewer = -1;
         private bool _paying;
         private bool _reduceMotion;
@@ -30,6 +32,7 @@ namespace StarCartel.Presentation
         {
             _motion.Stop();
             _dialMotion.Stop();
+            _flash.Stop();
             if (_viewer != viewer) _dialAngle = 0f;
             if (_viewer != viewer || paying) IsOpen = false;
             _viewer = viewer;
@@ -41,8 +44,24 @@ namespace StarCartel.Presentation
             Ui.Stretch((RectTransform)button.transform);
             _dial = Ui.Stretch(Ui.Rect("Dial", button.transform));
             _dial.localEulerAngles = Vector3.forward * _dialAngle;
-            var door = Ui.Rect("Door", _dial, typeof(Image)).GetComponent<Image>();
-            Ui.Stretch(door.rectTransform);
+            // The artwork stays upright; only the separate outer ticks turn on a receipt.
+            var diameter = Mathf.Min(((RectTransform)transform).rect.width, ((RectTransform)transform).rect.height);
+            _dial.anchorMin = _dial.anchorMax = _dial.pivot = new Vector2(0.5f, 0.5f);
+            _dial.sizeDelta = new Vector2(diameter, diameter);
+            _dial.anchoredPosition = Vector2.zero;
+            for (var tick = 0; tick < 24; tick++)
+            {
+                var angle = tick * 15f * Mathf.Deg2Rad;
+                var mark = Ui.Panel("Tick", _dial, CardPalette.WithAlpha(Tokens.Colors.Accent, tick % 4 == 0 ? 0.9f : 0.55f));
+                var rect = mark.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = new Vector2(2f, tick % 4 == 0 ? 7f : 4f);
+                rect.anchoredPosition = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * (diameter / 2f - 3f);
+                rect.localEulerAngles = Vector3.back * tick * 15f;
+            }
+            var door = Ui.Rect("Door", button.transform, typeof(Image)).GetComponent<Image>();
+            _door = door;
+            Ui.Stretch(door.rectTransform, 8f, 8f, 8f, 8f);
             door.sprite = doorSprite;
             door.preserveAspect = true;
             door.raycastTarget = false;
@@ -97,6 +116,9 @@ namespace StarCartel.Presentation
         {
             if (reduceMotion || _dial == null) return;
             _dialMotion.Stop();
+            _flash.Stop();
+            _door.color = Tokens.Colors.Accent;
+            _flash = Tween.Color(_door, Tokens.Colors.Accent, Color.white, 0.32f, Ease.OutCubic, useUnscaledTime: true);
             var from = _dialAngle + Mathf.DeltaAngle(_dialAngle, _dial.localEulerAngles.z);
             _dialAngle += 15f;
             _dialMotion = Tween.Custom(from, _dialAngle, 0.32f,
@@ -139,6 +161,7 @@ namespace StarCartel.Presentation
         {
             _motion.Stop();
             _dialMotion.Stop();
+            _flash.Stop();
         }
     }
 }

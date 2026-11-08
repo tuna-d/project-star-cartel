@@ -92,7 +92,7 @@ namespace StarCartel.Presentation
             _emblemImage.type = Image.Type.Simple;
             _emblemImage.preserveAspect = true;
             _wordmark = Ui.Text("Wordmark", _brand, wordmarkFont, WordmarkSize, Color.white,
-                TextAlignmentOptions.Center, BrandHandoff.WordmarkText);
+                TextAlignmentOptions.Center, BrandHandoff.WordmarkText, scaled: false);
             _wordmarkMaterial = BrandHandoff.StyleWordmark(_wordmark, wordmarkFont, wordmarkShader);
             Fit();
 

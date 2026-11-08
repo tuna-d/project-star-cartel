@@ -16,13 +16,16 @@ namespace StarCartel.Presentation
         public TMP_FontAsset BodyFont { get; }
         public TMP_FontAsset BoldFont { get; }
         public Sprite RoundedSprite { get; }
+        private readonly bool _inGameModals;
 
-        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite)
+        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite,
+            bool inGameModals = false)
         {
             HeadingFont = headingFont;
             BodyFont = bodyFont;
             BoldFont = boldFont;
             RoundedSprite = roundedSprite;
+            _inGameModals = inGameModals;
         }
 
         /// <summary>A glass panel (see <see cref="Surfaces.Glass"/>) tinted <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
@@ -38,6 +41,12 @@ namespace StarCartel.Presentation
         /// <summary>A panel of the given size in the middle of <paramref name="parent"/>, catching clicks.</summary>
         public RectTransform CentredPanel(string name, RectTransform parent, float width, float height)
         {
+            if (_inGameModals)
+            {
+                var root = Ui.Place(Ui.Rect(name, parent), (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
+                ModalGlass.Add(root);
+                return root;
+            }
             var panel = Panel(name, parent, catchesClicks: true);
             return Ui.Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
         }
@@ -121,9 +130,12 @@ namespace StarCartel.Presentation
         {
             const float boxSize = Tokens.Size.CheckBox;
             var rect = Ui.Rect(label, parent);
+            // Keep the frame outside the tinted box so the unchecked state retains its contrast.
+            var frame = Ui.Panel("Frame", rect, Tokens.Colors.TextMuted, RoundedSprite);
+            Ui.Place(frame.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
             var box = Panel("Box", rect, raised: true, catchesClicks: true);
             box.color = Color.white; // the toggle's tints are the box's colours in full, not multiplied into SurfaceRaised again
-            Ui.Place(box.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
+            Ui.Place(box.rectTransform, 2f, (height - boxSize) / 2f + 2f, boxSize - 4f, boxSize - 4f);
             var check = Ui.Panel("Check", box.transform, Tokens.Colors.Accent, RoundedSprite);
             Ui.Stretch(check.rectTransform, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f);
             var text = Ui.Text("Label", rect, BodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, label);

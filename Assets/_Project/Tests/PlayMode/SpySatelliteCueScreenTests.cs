@@ -143,9 +143,9 @@ namespace StarCartel.Tests
             }
             var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
                 : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
-            // A Comm Pod miniature leads with held/size; a viewer's Tax pill is the Tax alone.
+            // A Comm Pod miniature shows only held/size; Tax stays in the drawer.
             if (owner == _renderer.Viewer) Assert.AreEqual(Crystals.Format(tax), amount.text);
-            else Assert.That(amount.text, Does.EndWith($"</color> · {Crystals.Format(tax)}"));
+            else Assert.AreEqual($"{count}/4", amount.text);
         }
 
         [UnityTest]
@@ -198,6 +198,12 @@ namespace StarCartel.Tests
                     var planet = cards.FirstOrDefault(c => c.isActiveAndEnabled && c.name == $"Ghost {stolen.Card}");
                     if (planet != null)
                     {
+                        if (satellite != null)
+                        {
+                            Assert.AreSame(planet.transform.parent, satellite.transform.parent);
+                            Assert.Greater(satellite.transform.GetSiblingIndex(), planet.transform.GetSiblingIndex(),
+                                "The Satellite stays drawn above the Planet throughout its trip.");
+                        }
                         if (planetStart == null) planetStart = planet.transform.position;
                         sawPlanetTravel |= Vector3.Distance(planetStart.Value, planet.transform.position) > 20f;
                     }

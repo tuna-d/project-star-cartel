@@ -136,12 +136,13 @@ namespace StarCartel.Tests
         [Category(Tournament.Category)]
         [Timeout(HardTournamentTimeoutMs)]
         [Test]
-        public void HardVsNormal_TwoPlayers_HardWinsAtLeast60Percent_AndDecidesInTime()
+        public void HardVsNormal_TwoPlayers_HardWinsAtLeast55Percent_AndDecidesInTime()
         {
             var report = Tournament.Play(HardContender, NormalContender, 2, HardGameCount);
 
             EveryGameEndsWithAResult(report);
-            Assert.GreaterOrEqual(report.First.Wins, HardGameCount * 0.6);
+            // 55 %, not 60 %: #470 made Normal stronger (Planets discarded last, Planet before Warp Jump), which narrows Hard's lead.
+            Assert.GreaterOrEqual(report.First.Wins, HardGameCount * 0.55);
             DecidesInTime(report.First, HardDecisionBudgetMs);
             DecidesInTime(report.Second);
         }

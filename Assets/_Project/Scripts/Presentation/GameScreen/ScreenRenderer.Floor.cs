@@ -19,8 +19,8 @@ namespace StarCartel.Presentation
     public sealed partial class ScreenRenderer
     {
         /// <summary>The largest scale a floor card is drawn at; columns shrink below it to fit the floor.</summary>
-        private const float FloorCardScaleLandscape = 0.55f;
-        private const float FloorCardScalePortrait = 0.5f;
+        private const float FloorCardScaleLandscape = 0.55f * 1.3f;
+        private const float FloorCardScalePortrait = 0.5f * 1.3f;
 
         /// <summary>The smallest scale a floor card shrinks to, so a crowded floor stays readable rather than vanishing.</summary>
         private const float FloorMinCardScale = 0.2f;
@@ -338,7 +338,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
-        /// star when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
+        /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
         /// outline for each missing Planet, and a glow when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
@@ -534,7 +534,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The standing label over a column, centred on it and allowed the column's pitch: a star when complete, the
+        /// The standing label over a column, centred on it and allowed the column's pitch: a colour pill when complete, the
         /// Star System's name in its colour, "held / size" and the Tax pill; the Unassigned Rogue Planets' column reads
         /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
         /// </summary>
@@ -543,32 +543,26 @@ namespace StarCartel.Presentation
         {
             var height = geometry.LabelHeight;
             var size = Tokens.Type.Interface(height * 0.62f);
-            var label = Ui.Rect("Label", column);
+            var label = data.IsComplete ? CompleteLabelPill("Label", column, colour) : Ui.Rect("Label", column);
             var parts = new List<(RectTransform Rect, float Width)>();
 
-            if (data.IsComplete)
-            {
-                var star = Ui.Panel("Star", label, Tokens.Colors.Accent, Surfaces.Star);
-                star.raycastTarget = false;
-                parts.Add((star.rectTransform, size));
-            }
             var name = data.IsUnassigned ? "Unassigned" : StarSystems.Get(data.System.Value).Name + (data.Number != null ? $" #{data.Number}" : "");
             // Written in capitals rather than styled so, as its width is measured from the text itself, nothing overflows.
             name = name.ToUpperInvariant();
-            var nameText = Ui.Text("System", label, headingFont, size, colour, TextAlignmentOptions.Center, name);
+            var nameText = Ui.Text("System", label, headingFont, size, data.IsComplete ? Tokens.Colors.Background : colour, TextAlignmentOptions.Center, name);
             parts.Add((nameText.rectTransform, nameText.GetPreferredValues(nameText.text).x));
             if (!data.IsUnassigned)
             {
-                var held = Ui.Text("Held", label, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
+                var held = Ui.Text("Held", label, boldFont, size, data.IsComplete ? Tokens.Colors.Background : Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
                 parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
             }
             if (!data.IsUnassigned && withTax)
             {
-                var pill = Ui.Panel("Tax", label, Tokens.Colors.SurfaceRaised, roundedSprite);
+                var pill = Ui.Panel("Tax", label, data.IsComplete ? Color.clear : Tokens.Colors.SurfaceRaised, roundedSprite);
                 pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
                 pill.raycastTarget = false;
-                Highlight(pill.gameObject, 1f, CardPalette.WithAlpha(CardPalette.Crystal, 0.6f));
-                var tax = Ui.Text("Amount", pill.transform, boldFont, size, CardPalette.Crystal, TextAlignmentOptions.Center, Crystals.Format(data.Tax));
+                if (!data.IsComplete) Highlight(pill.gameObject, 1f, CardPalette.WithAlpha(CardPalette.Crystal, 0.6f));
+                var tax = Ui.Text("Amount", pill.transform, boldFont, size, data.IsComplete ? Tokens.Colors.Background : CardPalette.Crystal, TextAlignmentOptions.Center, Crystals.Format(data.Tax));
                 Ui.Stretch(tax.rectTransform);
                 parts.Add((pill.rectTransform, tax.GetPreferredValues(tax.text).x + 2f * FloorTaxPillPadding));
                 RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, tax, tax.text);
@@ -580,12 +574,12 @@ namespace StarCartel.Presentation
                 text.overflowMode = TextOverflowModes.Overflow;
             }
 
-            var total = parts.Sum(p => p.Width) + (parts.Count - 1) * FloorLabelSpacing;
-            var x = 0f;
+            var padding = data.IsComplete ? FloorTaxPillPadding : 0f;
+            var total = parts.Sum(p => p.Width) + (parts.Count - 1) * FloorLabelSpacing + 2f * padding;
+            var x = padding;
             foreach (var part in parts)
             {
-                var partHeight = part.Rect.name == "Star" ? size : height;
-                Ui.Place(part.Rect, x, (height - partHeight) / 2f, part.Width, partHeight);
+                Ui.Place(part.Rect, x, 0f, part.Width, height);
                 x += part.Width + FloorLabelSpacing;
             }
             // The Unassigned column's label stays inside its column; the others may use the pitch beside it.
@@ -593,6 +587,15 @@ namespace StarCartel.Presentation
             var shrink = total > room ? room / total : 1f;
             Ui.Place(label, (column.rect.width - total * shrink) / 2f, 0f, total, height);
             label.localScale = new Vector3(shrink, shrink, 1f);
+        }
+
+        /// <summary>The shared Complete System label: a Star System colour fill behind dark text.</summary>
+        private RectTransform CompleteLabelPill(string name, Transform parent, Color colour)
+        {
+            var pill = Ui.Panel(name, parent, colour, roundedSprite);
+            pill.pixelsPerUnitMultiplier = Tokens.Radius.Panel;
+            pill.raycastTarget = false;
+            return pill.rectTransform;
         }
 
         /// <summary>

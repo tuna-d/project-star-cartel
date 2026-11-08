@@ -13,15 +13,15 @@ namespace StarCartel.Tests
             HotSeatSession.Start(GameWhereP0Holds(cards), openHands: true);
 
         /// <summary>
-        /// A three-player session on P0's first turn, P0 holding <paramref name="cards"/> and each opponent a Raise
+        /// A three-player session on P0's second turn, P0 holding <paramref name="cards"/> and each opponent a Raise
         /// Shields, so they are asked to answer an action.
         /// </summary>
         private static HotSeatSession ThreePlayerSessionWhereP0Holds(params CardDefinition[] cards) =>
-            HotSeatSession.Start(GameWhere(cards, new[] { RaiseShields }, new[] { RaiseShields }), openHands: true);
+            HotSeatSession.Start(GameWhereOpponentsHaveBanked(cards, new[] { RaiseShields }, new[] { RaiseShields }), openHands: true);
 
-        /// <summary>A two-player session on P0's first turn, P0 holding a Bounty and P1 a Raise Shields.</summary>
+        /// <summary>A two-player session on P0's second turn, P0 holding a Bounty and P1 a Raise Shields.</summary>
         private static HotSeatSession BountyAgainstRaiseShields() =>
-            HotSeatSession.Start(GameWhere(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
+            HotSeatSession.Start(GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { RaiseShields }), openHands: true);
 
         private static int IdOf(HotSeatSession session, CardDefinition definition) =>
             session.Screen.View.Hand.First(c => c.Definition == definition).InstanceId;
@@ -113,6 +113,37 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void BountyAgainstNothing_WarnsThatTheCardAndPlayAreSpent()
+        {
+            var session = SessionWhereP0Holds(Bounty);
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
+
+            Assert.AreEqual("Player 2 has nothing to pay: you collect 0<sprite=\"CutGem\" name=\"cut-gem\" tint=1>.\nThe card and a play are still spent.", session.Screen.ConfirmationOutcome);
+            Assert.AreEqual("CHARGE ANYWAY", session.Screen.ConfirmLabel);
+            Assert.IsEmpty(session.Screen.SelectablePlayers);
+            Assert.AreEqual(3, session.Screen.View.PlaysLeft);
+            Assert.IsEmpty(session.Screen.EventsToPlay);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BountyWarning_DependsOnPayableCards_NotAnEmptyVaultAlone(bool onlyRogue)
+        {
+            var planet = onlyRogue ? Rogue : Orion;
+            var game = GameWhere(new[] { Bounty }, new[] { planet });
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, planet).InstanceId,
+                onlyRogue ? (StarSystemId?)null : StarSystemId.Orion));
+            GameAssert.Accepted(game, new EndTurn(P1, forced: true));
+            var session = HotSeatSession.Start(game, openHands: true);
+            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
+
+            Assert.AreEqual(onlyRogue ? "CHARGE ANYWAY" : "CONFIRM", session.Screen.ConfirmLabel);
+            if (onlyRogue) StringAssert.Contains("nothing to pay", session.Screen.ConfirmationOutcome);
+            else Assert.IsNull(session.Screen.ConfirmationOutcome);
+        }
+
+        [Test]
         public void ConfirmingABounty_PlaysItAgainstTheChosenPlayer()
         {
             var session = ThreePlayerSessionWhereP0Holds(Bounty);
@@ -185,28 +216,32 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheTargetOfAnAction_SeesWhatWasPlayedOnThem_AndCanLetItThrough()
+        public void TheTargetOfADemand_SeesWhatWasPlayedOnThem_AsAPaymentBesideRaiseShields()
         {
             var session = BountyAgainstRaiseShields();
             Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
             session.Confirm();
             session.PlaybackFinished();
 
+            // P1 has something to pay with, so the payment is asked beside Raise Shields.
             var screen = session.Screen;
-            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
-            Assert.AreEqual("Player 1 played Bounty on you: 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.PanelText);
-            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.AreEqual(DecisionPanel.Payment, screen.Panel);
+            StringAssert.StartsWith("Pay Player 1 5", screen.PanelText);
             Assert.IsFalse(screen.CanEndTurn);
-            Assert.IsEmpty(screen.SelectableCards);
         }
 
         [Test]
         public void AcceptAction_LetsTheActionTakeEffect()
         {
-            var session = BountyAgainstRaiseShields();
-            Play(session, Bounty, "Charge a player 5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
-            session.Confirm();
-            session.PlaybackFinished();
+            // A Spy Satellite demands no payment, so its target is asked in a Shields Window.
+            var game = GameWhere(new[] { SpySatellite }, new[] { Orion, RaiseShields });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Orion).InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var orion = game.ViewFor(P0).Tables[P1].Single().Cards.Single();
+            GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, orion.InstanceId));
+            var session = HotSeatSession.Start(game, openHands: true);
+            Assert.IsTrue(session.Screen.CanAcceptAction);
 
             session.AcceptAction();
 

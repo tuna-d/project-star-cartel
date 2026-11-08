@@ -120,8 +120,10 @@ namespace StarCartel.Tests
         public void SeededGames_HaveHardAnswerEveryKindOfDecisionWithAnAcceptedCommand()
         {
             // Hard sits in the even seats and the Random policy in the odd ones, so Hard faces every kind of decision.
+            // Seeds are tried until every kind has come up (a received Planet is the rarest), and at most 150.
+            var wanted = new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(RoguePlanetDecision) };
             var kinds = new HashSet<string>();
-            for (var seed = 1UL; seed <= 30; seed++)
+            for (var seed = 1UL; seed <= 150 && !wanted.All(kinds.Contains); seed++)
             {
                 var outcome = Simulation.Play(seed, game =>
                 {
@@ -132,8 +134,7 @@ namespace StarCartel.Tests
                 if (outcome.Failure != null) Assert.Fail(outcome.Failure);
             }
 
-            CollectionAssert.IsSubsetOf(
-                new[] { "Turn", nameof(ShieldDecision), nameof(PaymentDecision), nameof(DiscardDecision), nameof(RoguePlanetDecision) }, kinds);
+            CollectionAssert.IsSubsetOf(wanted, kinds);
         }
 
         [TestCase(21UL)]

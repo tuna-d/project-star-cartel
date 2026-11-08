@@ -70,6 +70,7 @@ namespace StarCartel.Presentation
             var satellite = screenRenderer.CreateSatellite(flightLayer);
             var beam = screenRenderer.CreateBeam(flightLayer);
             var planet = screenRenderer.CreateGhost(stolen.Card, flightLayer);
+            satellite.SetAsLastSibling();
             var landing = Target(stolen.Card, screenRenderer.PlanetGroupOf(stolen.Player, stolen.System, cue.GroupIndex));
             var up = Vector3.up * flightLayer.lossyScale.y;
             var hover = SatelliteHover * up;

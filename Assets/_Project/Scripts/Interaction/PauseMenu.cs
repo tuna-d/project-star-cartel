@@ -69,8 +69,27 @@ namespace StarCartel.Interaction
             Page = PausePage.HowToPlay;
         }
 
-        /// <summary>Asks whether to leave the game for the main menu.</summary>
-        public void ChooseMainMenu() => FromMenu(PausePage.ConfirmMainMenu);
+        /// <summary>
+        /// Whether Main Menu asks first, because leaving loses a game in progress; false in a Tutorial Game, which has no
+        /// progress worth a warning. Quit always asks.
+        /// </summary>
+        public bool WarnsBeforeLeaving { get; set; } = true;
+
+        /// <summary>
+        /// Chooses Main Menu: asks whether to leave and returns none, or when <see cref="WarnsBeforeLeaving"/> is off closes
+        /// the menu and returns the exit to the main menu. Ignored unless the menu shows its first page.
+        /// </summary>
+        public PauseExit ChooseMainMenu()
+        {
+            if (Page != PausePage.Menu) return PauseExit.None;
+            if (WarnsBeforeLeaving)
+            {
+                Page = PausePage.ConfirmMainMenu;
+                return PauseExit.None;
+            }
+            Page = PausePage.Closed;
+            return PauseExit.MainMenu;
+        }
 
         /// <summary>Asks whether to quit the game.</summary>
         public void ChooseQuit()
