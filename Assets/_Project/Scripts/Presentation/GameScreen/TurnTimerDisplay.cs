@@ -82,8 +82,7 @@ namespace StarCartel.Presentation
             _expirations = screen.TurnTimerExpirations;
             var previous = _left;
             _left = screen.TurnTimeLeft;
-            // Placeholder tick: reuse the short UI hover cue until the final timer sound is supplied.
-            if (Warning && previous.HasValue && previous != _left) AudioService.Play(SoundCue.ButtonHover);
+            if (Warning && previous.HasValue && previous != _left) AudioService.Play(SoundCue.TurnTimerTick);
             _area.gameObject.SetActive(_left.HasValue);
             if (!_left.HasValue) return;
             _seconds.text = _left.Value.ToString();

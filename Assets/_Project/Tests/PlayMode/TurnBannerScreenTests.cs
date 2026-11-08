@@ -310,6 +310,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             _renderer.ReduceMotion = reduceMotion;
             _renderer.Render(session.Screen, false);
+            Assert.IsNotNull(Resources.Load<AudioCueTable>("AudioCueTable").Find(SoundCue.TurnTimerTick), "The tick has a clip of its own.");
             var audio = AudioService.Instance;
             var sounds = audio.EffectsStarted;
             session.TimePassed(50f);

@@ -31,7 +31,10 @@ namespace StarCartel.Interaction
         CompleteSystem,
         TurnStart,
 
-        /// <summary>An opponent arrived at Match Point. Placeholder clip until the final one is made.</summary>
+        /// <summary>An opponent arrived at Match Point.</summary>
         MatchPoint,
+
+        /// <summary>One second of the Turn Timer's last ten went by.</summary>
+        TurnTimerTick,
     }
 }

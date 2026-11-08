@@ -49,6 +49,8 @@ MonoBehaviour:
     Clip: {fileID: 8300000, guid: afbb9724dabdfc1478bb8d84484122a3, type: 3}
   - Cue: 17
     Clip: {fileID: 8300000, guid: d68c4ffeb0cb42644b391e6619442bfd, type: 3}
+  - Cue: 18
+    Clip: {fileID: 8300000, guid: 509b35766ab44404a7b615279bafd044, type: 3}
   music:
   - Track: 0
     Clip: {fileID: 8300000, guid: 967e0a48e2fd68d40b68ff4ebea2ced3, type: 3}
