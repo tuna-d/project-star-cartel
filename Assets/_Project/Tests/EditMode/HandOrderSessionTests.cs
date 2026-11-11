@@ -156,7 +156,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WhileEventsPlay_MovingACard_IsIgnored()
+        public void WhileEventsPlay_MovingACard_IsAccepted()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(), openHands: true);
             var ids = HandIds(session);
@@ -166,7 +166,7 @@ namespace StarCartel.Tests
 
             session.MoveHandCard(before[3], 0);
 
-            CollectionAssert.AreEqual(before, HandIds(session));
+            CollectionAssert.AreEqual(new[] { before[3] }.Concat(before.Where(id => id != before[3])), HandIds(session));
         }
 
         [Test]
