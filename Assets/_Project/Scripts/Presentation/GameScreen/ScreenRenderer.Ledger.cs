@@ -272,7 +272,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The payer's Comm Pod colour with their initial, and their name, at the left of a row.</summary>
-        private void ShowPayer(ScreenModel screen, PlayerId payer, Transform body, float top, float nameWidth, string owes)
+        private void ShowPayer(ScreenModel screen, PlayerId payer, Transform body, float top, float nameWidth)
         {
             var name = screen != null ? screen.NameOf(payer) : payer.ToString();
             var avatar = PlayerAvatar.Create("Comm Pod", body, headingFont, CommPodColour(payer), PlayerAvatar.InitialOf(name), LedgerSwatch);
@@ -285,10 +285,8 @@ namespace StarCartel.Presentation
             label.enableAutoSizing = true;
             label.fontSizeMin = Tokens.Type.Interface(12f);
             label.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Caption);
-            Ui.Place(label.rectTransform, textLeft, top + (owes == null ? 6f : 0f), nameWidth - textLeft, 24f);
-            if (owes == null) return;
-            var owing = _style.Body("Owes", body, owes, Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(owing.rectTransform, textLeft, top + 24f, nameWidth - textLeft, 22f);
+            Ui.Place(label.rectTransform, textLeft, top + 6f, nameWidth - textLeft, 24f);
+
         }
 
         /// <summary>A payer's row as everyone sees it: their state, the cards they gave in places, their total and notes.</summary>
@@ -299,7 +297,7 @@ namespace StarCartel.Presentation
             AddHairline(body.rectTransform);
             Ui.Place(body.rectTransform, left, top, width, LedgerRowHeight);
             var nameWidth = 150f;
-            ShowPayer(screen, row.Payer, body.transform, 8f, nameWidth, Notifications.PaymentOwes(row));
+            ShowPayer(screen, row.Payer, body.transform, 8f, nameWidth);
             const float totalWidth = 62f;
             var totalLeft = width - totalWidth - 8f;
             var slotsWidth = Mathf.Max(40f, width * 0.22f);
@@ -388,7 +386,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name and debt,
+        /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name,
         /// the cards picked so far as small cards each with a × that takes it back (nothing, no empty slots, until
         /// something is picked) and "Paid x / y" over a wide bar, gold until the picks cover the debt and green after.
         /// Bottom, right-aligned 16 px apart: Undo, Raise Shields when it is offered and Pay, the largest, dimmed until
@@ -408,7 +406,7 @@ namespace StarCartel.Presentation
 
             const float edge = 16f, gap = 16f, topTier = 14f, cardTop = 6f;
             var nameWidth = portrait ? LedgerPortraitNameWidth : LedgerNameWidth;
-            ShowPayer(screen, row.Payer, rect, topTier, nameWidth, Notifications.PaymentOwes(row));
+            ShowPayer(screen, row.Payer, rect, topTier, nameWidth);
 
             // The picked cards sit between the name and "Paid", which makes room for them; with none, "Paid" starts at once.
             var scale = Mathf.Min(LedgerChosenScale, 62f / CardHeight);

@@ -391,7 +391,6 @@ namespace StarCartel.Tests
                     return OnScreenText.WhyUnreadable(text, screen);
                 }
                 Assert.IsNull(Read("Name", null), "Control: the payer's name is readable.");
-                Assert.IsNull(Read("Owes", $"owes {Crystals.Format(5)}"), $"The amount owed is readable (portrait {portrait}).");
                 Assert.IsNull(Read("Selected", $"Selected {0} / owes {Crystals.Format(5)}"), $"Selected x / owes y is readable (portrait {portrait}).");
 
                 foreach (var id in session.Screen.SelectableCards.ToArray())
