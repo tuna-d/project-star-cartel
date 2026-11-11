@@ -245,6 +245,9 @@ namespace StarCartel.Presentation
             public float CardWidthScaled => CardWidth * Scale;
             public float CardHeightScaled => CardHeight * Scale;
 
+            /// <summary>How far the cards in front of a hovered card slide down in the payment layout: what a hovered (grown) card covers of them.</summary>
+            public float AccordionShift => CardHeightScaled * CardJuice.HoverScale - Step;
+
             /// <summary>Where the cards of a column start, below its label.</summary>
             public float StackTop => LabelHeight + LabelGap;
 
@@ -271,25 +274,34 @@ namespace StarCartel.Presentation
                 var portrait = layout == ScreenLayout.Portrait;
                 var cell = PaymentTableGrid.CellOf(0, columns, layout);
                 return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
-                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift);
+                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift, accordion: true);
             }
 
             private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale,
-                float extraGap = 0f)
+                float extraGap = 0f, bool accordion = false)
             {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var labelGap = FloorLabelGap + extraGap;
                 var stackRoom = rowHeight - labelHeight - labelGap;
-                var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                // With the accordion a column also has room for the tail its last cards slide to when the first is hovered:
+                // a hovered card (grown) and a whole card, and the strips between.
+                var accordionTail = accordion && mostSlots > 1;
+                var hovered = CardHeight * CardJuice.HoverScale;
+                var byHeight = accordionTail
+                    ? stackRoom / (CardHeight + hovered + (mostSlots - 2) * CardView.PlateOnTopReveal)
+                    : stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
-                var step = mostSlots > 1
-                    ? Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale
-                    : 0f;
+                float step;
+                if (mostSlots <= 1) step = 0f;
+                else if (accordionTail)
+                    step = (mostSlots == 2 ? FloorCardStep
+                        : Mathf.Clamp((stackRoom / scale - CardHeight - hovered) / (mostSlots - 2), CardView.PlateOnTopReveal, FloorCardStep)) * scale;
+                else step = Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale;
                 // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
                 // before the cards do, which is why the scale above only reckons with the minimum gap.
                 var columnWidth = CardWidth * scale;
@@ -299,7 +311,8 @@ namespace StarCartel.Presentation
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
-                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step;
+                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step
+                    + (accordionTail ? hovered * scale - step : 0f);
                 var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
                 return new FloorGeometry(scale, step, pitch, labelHeight, content, top, labelGap);

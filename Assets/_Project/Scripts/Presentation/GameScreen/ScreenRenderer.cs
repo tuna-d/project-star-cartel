@@ -1036,8 +1036,14 @@ namespace StarCartel.Presentation
                     ClickFor(screen, cards[c]), plateOnTop: true);
                 if (ChoosingCards(screen)) Dim(card.gameObject);
                 else MarkForPayment(screen, card, cards[c]);
+                // Hovering or holding a covered card shows it whole; the first has no room above it to rise into.
+                if (c < cards.Count - 1)
+                    card.gameObject.AddComponent<CoveredCardLift>().Init(c == 0 ? 0f : VaultShelfLift, () => ReduceMotion);
             }
         }
+
+        /// <summary>How far a covered card of the Vault Shelf rises while hovered or held, in the shelf's pixels.</summary>
+        private const float VaultShelfLift = 10f;
 
         /// <summary>
         /// How far each of <paramref name="count"/> overlapping cards lies below the one before: <paramref name="preferred"/>, closer

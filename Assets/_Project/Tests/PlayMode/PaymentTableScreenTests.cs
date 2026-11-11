@@ -209,6 +209,104 @@ namespace StarCartel.Tests
             Assert.IsNull(ValueAbove(vaultCard), "The value goes with the hover.");
         }
 
+        private static IEnumerable<RectTransform> InFrontOf(RectTransform column, CardView card)
+        {
+            var behind = card.transform.GetSiblingIndex();
+            for (var i = behind + 1; i < column.childCount; i++)
+            {
+                var child = column.GetChild(i);
+                if (child.GetComponent<CardView>() != null || (child.name.StartsWith("Cant pay") && !child.name.EndsWith(Id(card))))
+                    yield return (RectTransform)child;
+            }
+        }
+
+        private static IEnumerable<RectTransform> StackedColumns(ScreenRenderer renderer) =>
+            new[] { renderer.PaymentVaultColumn }.Concat(renderer.FloorColumns).Where(c => c != null && c.GetComponentsInChildren<CardView>().Length > 1);
+
+        [UnityTest]
+        public IEnumerator HoveringACoveredCard_SlidesTheCardsInFrontOfItDown_SoItShowsWhole_AndTheOrderIsKept([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            yield return Draw(session);
+
+            var checkedColumns = 0;
+            foreach (var column in StackedColumns(_renderer).ToArray())
+            {
+                var cards = column.GetComponentsInChildren<CardView>();
+                var orderBefore = Enumerable.Range(0, column.childCount).Select(i => column.GetChild(i).name).ToArray();
+                var restBottoms = cards.Select(c => Mathf.RoundToInt(Bounds((RectTransform)c.transform).yMin)).ToArray();
+                var hovered = cards[0];
+                Hover(hovered, true);
+                yield return new WaitForSecondsRealtime(0.45f);
+
+                var whole = Bounds((RectTransform)hovered.transform);
+                foreach (var over in InFrontOf(column, hovered))
+                    Assert.LessOrEqual(Bounds(over).yMax, whole.yMin + 1f, $"{column.name}: {over.name} no longer covers the hovered card.");
+                CollectionAssert.AreEqual(orderBefore, Enumerable.Range(0, column.childCount).Select(i => column.GetChild(i).name).ToArray(),
+                    "Nothing changes sibling order.");
+
+                Hover(hovered, false);
+                yield return new WaitForSecondsRealtime(0.45f);
+                CollectionAssert.AreEqual(restBottoms, cards.Select(c => Mathf.RoundToInt(Bounds((RectTransform)c.transform).yMin)).ToArray(),
+                    $"{column.name}: leaving slides them back.");
+                checkedColumns++;
+            }
+            Assert.Greater(checkedColumns, 0, "At least one stacked column was checked.");
+        }
+
+        [UnityTest]
+        public IEnumerator DuringTheSlide_NoCardLeavesTheScreen([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            yield return Draw(session);
+            var screen = CanvasRect.rect;
+
+            foreach (var column in StackedColumns(_renderer).ToArray())
+            {
+                var first = column.GetComponentsInChildren<CardView>()[0];
+                Hover(first, true);
+                yield return new WaitForSecondsRealtime(0.45f);
+                foreach (var card in column.GetComponentsInChildren<CardView>())
+                {
+                    var bounds = Bounds((RectTransform)card.transform);
+                    Assert.GreaterOrEqual(bounds.yMin, screen.yMin - 1f, $"{column.name}: {card.name} stays on screen.");
+                    Assert.LessOrEqual(bounds.yMax, screen.yMax + 1f);
+                }
+                Hover(first, false);
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheCantPayPill_SlidesWithItsCard()
+        {
+            yield return Open(false);
+            var session = Paying();
+            yield return Draw(session);
+            var draco = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
+            var rogue = CardOf(draco, "rogue.planet");
+            var first = draco.GetComponentsInChildren<CardView>()[0];
+            Assume.That(first != rogue, "The Rogue Planet is not the first card.");
+            Hover(first, true);
+            yield return new WaitForSecondsRealtime(0.45f);
+            var own = Bounds((RectTransform)rogue.transform);
+            var pill = Bounds((RectTransform)draco.Find($"Cant pay {Id(rogue)}"));
+            Assert.GreaterOrEqual(pill.xMin, own.xMin - 0.5f);
+            Assert.GreaterOrEqual(pill.yMin, own.yMin - 0.5f, "The pill went down with its card.");
+            Assert.LessOrEqual(pill.yMax, own.yMax + 0.5f);
+        }
+
+        [Test]
+        public void ReduceMotion_MovesWithoutEasing()
+        {
+            Assert.AreEqual(0.5f, CardReveal.Shape(0.5f, reduceMotion: true), 1e-5f, "Evenly.");
+            Assert.Greater(CardReveal.Shape(0.5f, reduceMotion: false), 0.5f, "Otherwise eased out.");
+            Assert.AreEqual(0f, CardReveal.Shape(0f, true));
+            Assert.AreEqual(1f, CardReveal.Shape(1f, false));
+        }
+
         [UnityTest]
         public IEnumerator HoveringACardThatCannotPay_DoesNothing()
         {
@@ -266,9 +364,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator PickingACard_FliesItsValueFromTheCardToTheRowTotal()
+        public IEnumerator PickingACard_RisesItsValueBesideTheRowTotal_InsideTheViewersLedgerRow([Values(false, true)] bool portrait)
         {
-            yield return Open(false);
+            yield return Open(portrait);
             GameLaunch.Settings.ReduceMotion = false;
             GameLaunch.ApplyMotionSettings();
             var session = Paying();
@@ -276,14 +374,22 @@ namespace StarCartel.Tests
             yield return Draw(session);
             yield return new WaitForSecondsRealtime(2f);
 
+            // The first card of a column lies right under its heading: the value must not come up over it.
             yield return TapAndDraw(session, _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First());
-            var flight = PickFlights().Single();
-            var total = Bounds(TextIn(_renderer.Ledger.ViewerRow, "Selected").rectTransform).center;
-            var before = Vector2.Distance(Bounds(flight.rectTransform).center, total);
-            yield return new WaitForSecondsRealtime(0.15f);
-            var during = PickFlights().SingleOrDefault();
-            Assert.IsNotNull(during, "The value is still in the air.");
-            Assert.Less(Vector2.Distance(Bounds(during.rectTransform).center, total), before, "It travels toward the row total.");
+            var row = Bounds(_renderer.Ledger.ViewerRow);
+            var heading = Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label"));
+            var seen = 0;
+            for (var look = 0; look < 4; look++)
+            {
+                var flight = PickFlights().SingleOrDefault();
+                if (flight == null) break;
+                seen++;
+                var at = Bounds(flight.rectTransform).center;
+                Assert.IsTrue(row.Contains(at), "The value stays inside the viewer's Ledger row while it rises.");
+                Assert.IsFalse(heading.Contains(at), "It never lies over a column heading.");
+                yield return new WaitForSecondsRealtime(0.15f);
+            }
+            Assert.Greater(seen, 0, "The value showed.");
             _renderer.CardClicked -= session.ClickCard;
         }
 
