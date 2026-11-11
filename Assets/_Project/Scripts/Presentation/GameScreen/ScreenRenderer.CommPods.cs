@@ -45,6 +45,7 @@ namespace StarCartel.Presentation
         private const float DrawerTableHeight = 176f;
         private const float DrawerCloseWidth = 110f;
         private const float CommPodVaultStep = 40f;
+        private const float CommPodVaultLift = 4f;
         private const float CommPodOpenDuration = 0.18f;
         private const float CommPodCloseDuration = 0.12f;
         private const float CommPodZoomDuration = 0.25f;
@@ -715,6 +716,8 @@ namespace StarCartel.Presentation
             {
                 var card = MiniCard(content, cards[c], default, ClickFor(screen, cards[c]));
                 Ui.Place(card, MiniPadding + c * CommPodVaultStep, 4f, MiniCardWidth, MiniCardHeight);
+                // Hovering or holding a covered card lifts it into the row's top margin and in front of the next card.
+                if (c < cards.Count - 1) card.gameObject.AddComponent<CoveredCardLift>().Init(CommPodVaultLift, () => ReduceMotion);
             }
         }
 

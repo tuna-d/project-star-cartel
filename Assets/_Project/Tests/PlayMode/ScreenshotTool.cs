@@ -724,6 +724,46 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.09 s into the Accordion (halfway), as
+        /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheAccordionMidReveal_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+
+            foreach (var (platform, dp, width, height, name) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-accordion-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-accordion-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                yield return new WaitForSecondsRealtime(0.3f);
+                var column = renderer.FloorColumns.First(c => c.name == "Column Draco");
+                var first = column.GetComponentsInChildren<CardView>()[0];
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                yield return new WaitForSecondsRealtime(0.09f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, name);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+            }
+        }
+
+        /// <summary>
         /// Saves the Table switching to its layout under the Payment Ledger as frames,
         /// <c>Logs/screenshot-payment-motion-landscape-1.png</c> to <c>-5.png</c> (and <c>-portrait-</c>): the same Bounty payment
         /// drawn from the quiet screen and sampled 0.15, 0.45, 0.8, 1.15 and 1.8 s later (motion on). <c>-close-</c> frames show the way back.

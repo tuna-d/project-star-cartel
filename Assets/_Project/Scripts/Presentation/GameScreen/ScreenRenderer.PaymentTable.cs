@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
     /// The viewer's Table while they pay: instead of the Holo Floor, its cards (the Vault first, then each Planet Group as a
     /// cascade under a header, the Unassigned Rogue Planets last) lie in one row under the Payment Ledger, in a four-column
     /// grid in portrait. A card that can pay carries no badge: the pointer resting on it lifts it and shows its "+N◆" above
-    /// it, and picking it sends that "+N◆" to the Ledger row's total (see <see cref="PlayPickFlights"/>). A Rogue Planet is
+    /// it (and slides the cards in front of a covered card down, see <see cref="PaymentAccordion"/>), and picking it sends that "+N◆" to the Ledger row's total (see <see cref="PlayPickFlights"/>). A Rogue Planet is
     /// greyed with "CAN'T PAY", and a picked card lifts and turns teal. Draws what <see cref="ScreenModel"/> states and decides nothing.
     /// </summary>
     public sealed partial class ScreenRenderer
@@ -158,9 +158,29 @@ namespace StarCartel.Presentation
                 shown.Add((view, card));
             }
             // The pills lie in the column over every card, so a card below does not hide them.
+            var pills = new Dictionary<int, RectTransform>();
             foreach (var (view, card) in shown)
                 if (!screen.ChosenCards.Contains(card.InstanceId) && !screen.SelectableCards.Contains(card.InstanceId))
-                    ShowCantPay(column, (RectTransform)view.transform, card, geometry.Scale);
+                    pills[card.InstanceId] = ShowCantPay(column, (RectTransform)view.transform, card, geometry.Scale);
+            AddAccordion(screen, column, shown, pills, geometry);
+        }
+
+        /// <summary>
+        /// Lets the pointer on any card of the column slide the cards in front of it down until it shows whole. A hovered card is
+        /// <see cref="CardJuice.HoverScale"/> times its size, and the cards in front slide by what it covers of them.
+        /// </summary>
+        private void AddAccordion(ScreenModel screen, RectTransform column, List<(CardView View, Card Card)> shown,
+            Dictionary<int, RectTransform> pills, FloorGeometry geometry)
+        {
+            var accordion = column.gameObject.AddComponent<PaymentAccordion>();
+            accordion.Init(geometry.AccordionShift, CardJuice.HoverLift * geometry.Scale, () => ReduceMotion);
+            foreach (var (view, card) in shown)
+            {
+                pills.TryGetValue(card.InstanceId, out var pill);
+                var canLift = screen.SelectableCards.Contains(card.InstanceId) && !screen.ChosenCards.Contains(card.InstanceId);
+                var index = accordion.Add((RectTransform)view.transform, canLift, pill);
+                view.gameObject.AddComponent<PaymentAccordionTrigger>().Init(accordion, index);
+            }
         }
 
         /// <summary>
@@ -185,7 +205,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// "CAN'T PAY" on a card that cannot pay. It lies in <paramref name="column"/>, at the card's place, and catches no clicks.
         /// </summary>
-        private void ShowCantPay(RectTransform column, RectTransform card, Card data, float scale)
+        private RectTransform ShowCantPay(RectTransform column, RectTransform card, Card data, float scale)
         {
             var id = data.InstanceId;
             var origin = card.anchoredPosition;
@@ -203,6 +223,7 @@ namespace StarCartel.Presentation
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
+            return pill.rectTransform;
         }
     }
 }
