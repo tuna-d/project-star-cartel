@@ -83,43 +83,90 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void SpeedingUp_GoesFromFastToSkipping()
+        public void HoldingTheSpeedUpKey_PlaysTheRunningEventsAtFast_AndLettingGoReturnsToNormalAtOnce()
         {
             var session = SessionPlayingAVaultPlay();
 
-            session.SpeedUpPlayback();
+            session.SetSpeedUpHeld(true);
             Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback);
-            Assert.IsTrue(session.Screen.InputLocked);
-
-            session.SpeedUpPlayback();
-            Assert.AreEqual(PlaybackSpeed.Skip, session.Screen.Playback);
-
-            session.SpeedUpPlayback();
-            Assert.AreEqual(PlaybackSpeed.Skip, session.Screen.Playback);
             Assert.IsTrue(session.Screen.InputLocked, "Only the screen reporting the playback finished unlocks input.");
+
+            session.SetSpeedUpHeld(false);
+            Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback);
+            Assert.IsTrue(session.Screen.InputLocked);
         }
 
         [Test]
-        public void SpeedingUp_WithNothingPlaying_IsIgnored()
+        public void HoldingTheSpeedUpKey_StaysFastForEverySpeedUpReport()
+        {
+            var session = SessionPlayingAVaultPlay();
+
+            session.SetSpeedUpHeld(true);
+            session.SetSpeedUpHeld(true);
+
+            Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback);
+        }
+
+        [Test]
+        public void ReportingTheKeyAsHeldAgain_ChangesNothing()
+        {
+            var session = SessionPlayingAVaultPlay();
+            session.SetSpeedUpHeld(true);
+            var screen = session.Screen;
+
+            session.SetSpeedUpHeld(true);
+
+            Assert.AreSame(screen, session.Screen, "A frame that reports the same state does not make a new screen.");
+        }
+
+        [Test]
+        public void HoldingTheSpeedUpKey_WithNothingPlaying_PlaysNothingFast()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Money3), openHands: true);
 
-            session.SpeedUpPlayback();
+            session.SetSpeedUpHeld(true);
 
             Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback);
         }
 
         [Test]
-        public void TheNextEvents_PlayAtNormalSpeedAgain()
+        public void ANewEventQueue_StartsAtFast_WhileTheKeyIsHeld()
         {
             var session = SessionPlayingAVaultPlay();
-            session.SpeedUpPlayback();
             session.PlaybackFinished();
+            session.SetSpeedUpHeld(true);
+
+            session.EndTurn();
+
+            Assert.IsTrue(session.Screen.InputLocked);
+            Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback);
+        }
+
+        [Test]
+        public void ANewEventQueue_StartsAtNormal_AfterTheKeyWasLetGo()
+        {
+            var session = SessionPlayingAVaultPlay();
+            session.SetSpeedUpHeld(true);
+            session.PlaybackFinished();
+            session.SetSpeedUpHeld(false);
 
             session.EndTurn();
 
             Assert.IsTrue(session.Screen.InputLocked);
             Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback);
+        }
+
+        [Test]
+        public void TheKeyStaysHeld_AcrossQueues()
+        {
+            var session = SessionPlayingAVaultPlay();
+            session.SetSpeedUpHeld(true);
+            session.PlaybackFinished();
+            Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback, "Nothing plays, so nothing is fast.");
+
+            session.EndTurn();
+
+            Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback);
         }
 
         [Test]

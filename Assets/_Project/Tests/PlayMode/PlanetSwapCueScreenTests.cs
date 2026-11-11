@@ -235,31 +235,28 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SpeedUpAndSkip_SettleTheSwap_AndRemoveEveryGhost()
+        public IEnumerator SpeedUp_SettlesTheSwap_AndRemovesEveryGhost()
         {
             yield return Open();
-            foreach (var skip in new[] { false, true })
+            var game = ReadyGame();
+            _renderer.Render(Snapshot(game, 2), false);
+            yield return null;
+            var events = Swap(game, new PlayerId(2), StarSystemId.Lyra, StarSystemId.Phoenix);
+            var screen = WithEvents(Snapshot(game, 2), events);
+            _renderer.Render(screen, false);
+            _playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Fast), () => { });
+            for (var time = 0f; _playback.IsPlaying && time < 3f; time += Time.unscaledDeltaTime)
             {
-                var game = ReadyGame();
-                _renderer.Render(Snapshot(game, 2), false);
+                if (Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.isActiveAndEnabled && c.name.StartsWith("Ghost "))) break;
                 yield return null;
-                var events = Swap(game, new PlayerId(2), StarSystemId.Lyra, StarSystemId.Phoenix);
-                var screen = WithEvents(Snapshot(game, 2), events);
-                _renderer.Render(screen, false);
-                _playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Fast), () => { });
-                for (var time = 0f; _playback.IsPlaying && time < 3f; time += Time.unscaledDeltaTime)
-                {
-                    if (Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.isActiveAndEnabled && c.name.StartsWith("Ghost "))) break;
-                    yield return null;
-                }
-                _playback.SetSpeed(skip ? PlaybackSpeed.Skip : PlaybackSpeed.Fast);
-                for (var time = 0f; _playback.IsPlaying && time < 8f; time += Time.unscaledDeltaTime) yield return null;
-                yield return null;
-                Assert.IsFalse(_playback.IsPlaying);
-                AssertGroup(new PlayerId(0), StarSystemId.Phoenix, 1);
-                AssertGroup(new PlayerId(1), StarSystemId.Lyra, 1);
-                Assert.IsFalse(Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.name.StartsWith("Ghost ")));
             }
+            _playback.SetSpeed(PlaybackSpeed.Fast);
+            for (var time = 0f; _playback.IsPlaying && time < 8f; time += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            Assert.IsFalse(_playback.IsPlaying);
+            AssertGroup(new PlayerId(0), StarSystemId.Phoenix, 1);
+            AssertGroup(new PlayerId(1), StarSystemId.Lyra, 1);
+            Assert.IsFalse(Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.name.StartsWith("Ghost ")));
         }
 
         private static Vector3 Centre(RectTransform rect) => rect.TransformPoint(rect.rect.center);

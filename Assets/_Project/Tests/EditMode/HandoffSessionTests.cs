@@ -75,7 +75,7 @@ namespace StarCartel.Tests
 
             session.EndTurn();
             session.PlaybackFinished();
-            session.SpeedUpPlayback();
+            session.SetSpeedUpHeld(true);
             session.Confirm();
             session.Cancel();
 

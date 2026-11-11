@@ -120,7 +120,9 @@ namespace StarCartel.Interaction
         /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
         private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
         private readonly List<PlayerId> _alertsToPlay = new List<PlayerId>();
-        private PlaybackSpeed _playback;
+
+        /// <summary>Whether the speed-up key is held, as the screen last reported (see <see cref="SetSpeedUpHeld"/>).</summary>
+        private bool _speedUpHeld;
         private string _rejection;
 
         /// <summary>The Hand limit hint the viewer last earned by pressing End Turn while it was blocked; null after their next move.</summary>
@@ -867,13 +869,16 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player asks for the events playing to go faster: at <see cref="PlaybackSpeed.Fast"/> first, then skipped
-        /// to the end. The screen still reports when it has finished. Ignored when nothing plays.
+        /// The screen reports, every frame, whether the speed-up key is held. While it is, a due AI step needs no pause
+        /// (<see cref="ScreenModel.AIStepInstant"/>) and the events playing play at <see cref="PlaybackSpeed.Fast"/>, as does
+        /// every queue that starts; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
+        /// answers nothing: a question that waits for the viewer (a payment, the Shields Window, the Handoff Screen) stays
+        /// as it is. Reporting the state it already has changes nothing.
         /// </summary>
-        public void SpeedUpPlayback()
+        public void SetSpeedUpHeld(bool held)
         {
-            if (_eventsToPlay.Count == 0 || _playback == PlaybackSpeed.Skip) return;
-            _playback = _playback == PlaybackSpeed.Normal ? PlaybackSpeed.Fast : PlaybackSpeed.Skip;
+            if (held == _speedUpHeld) return;
+            _speedUpHeld = held;
             Refresh();
         }
 
@@ -987,13 +992,12 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
+        /// Adds <paramref name="events"/> to the queue to play; it plays fast while the speed-up key is held. Every
         /// intent is ignored while events play, so the queue is only still playing here when the session declined
         /// shields for a Human Player right after the command that asked them.
         /// </summary>
         private void Enqueue(IReadOnlyList<GameEvent> events)
         {
-            if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
             _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
             if (events.Count > 0) _alertsToPlay.AddRange(NewMatchPointArrivals());
         }
@@ -1514,7 +1518,7 @@ namespace StarCartel.Interaction
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
-                _eventsToPlay, _playback, hidden, inputLocked, _rejection,
+                _eventsToPlay, playing && _speedUpHeld ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
                 aiStepDue,
@@ -1545,7 +1549,7 @@ namespace StarCartel.Interaction
                 confirmationGroups: ConfirmationGroups(view),
                 summariesToPlay: hidden ? null : SummariesToPlay(viewer),
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
-                aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption,
+                aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
                 coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing);

@@ -25,9 +25,6 @@ namespace StarCartel.Interaction
     {
         Normal,
         Fast,
-
-        /// <summary>Straight to the end: the screen shows the outcome at once.</summary>
-        Skip,
     }
 
     /// <summary>A Planet Group's count before and after a move awaiting confirmation.</summary>
@@ -396,7 +393,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyList<GameEvent> EventsToPlay { get; }
 
-        /// <summary>How fast to play <see cref="EventsToPlay"/>; the player may speed it up while they play.</summary>
+        /// <summary>How fast to play <see cref="EventsToPlay"/>: <see cref="PlaybackSpeed.Fast"/> while the player holds the speed-up key.</summary>
         public PlaybackSpeed Playback { get; }
 
         /// <summary>Whether the Handoff Screen hides the game until the next player confirms they are at the screen.</summary>
@@ -449,8 +446,9 @@ namespace StarCartel.Interaction
         public bool AIThinking { get; }
 
         /// <summary>
-        /// Whether the AI Player a step is due for has a single sensible option (see <see cref="LegalMoves.HasSingleOption"/>):
-        /// the Unity layer then sends the step at once, without the AI Speed delay. Implies <see cref="AIStepDue"/>.
+        /// Whether the AI Player a step is due for has a single sensible option (see <see cref="LegalMoves.HasSingleOption"/>),
+        /// or the speed-up key is held (see <see cref="HotSeatSession.SetSpeedUpHeld"/>): the Unity layer then sends the step
+        /// at once, without the AI Speed delay. Implies <see cref="AIStepDue"/>.
         /// </summary>
         public bool AIStepInstant { get; }
 
