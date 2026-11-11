@@ -132,10 +132,10 @@ namespace StarCartel.Tests
             column.GetComponentsInChildren<CardView>().Count(card => card.transform.parent == column);
 
         /// <summary>Four two-slot columns, including two Complete Lyra groups; no three distinct Complete Systems.</summary>
-        internal static Scenario FourPlanetGroups()
+        internal static Scenario FourPlanetGroups(string filler = "money.1")
         {
             var definitions = DeckFactory.CreateDeck();
-            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == filler), 60).ToArray();
             var ids = new[] { "planet.lyra", "planet.lyra", "planet.lyra", "planet.lyra", "planet.draco", "planet.phoenix" };
             for (var i = 0; i < ids.Length; i++) deck[2 * i] = definitions.First(d => d.Id == ids[i]);
             var viewer = new PlayerId(0);
@@ -151,6 +151,57 @@ namespace StarCartel.Tests
                 g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First().InstanceId),
                 g => new EndTurn(new PlayerId(1)), Place("planet.phoenix", StarSystemId.Phoenix),
             });
+        }
+
+        [UnityTest]
+        public IEnumerator SelectableCompleteSystem_KeepsItsRimAndAccentHighlight([Values(false, true)] bool portrait)
+        {
+            yield return Open(FourPlanetGroups("tax.universal"), 2, portrait);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(FourPlanetGroups("tax.universal").CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.universal").InstanceId, DropZone.PlayedPile);
+            CollectionAssert.Contains(session.Screen.SelectableSystems, StarSystemId.Lyra);
+            _renderer.Render(session.Screen, false);
+            Canvas.ForceUpdateCanvases();
+            var column = _renderer.FloorColumns.First(c => c.name == "Column Lyra");
+            Assert.IsNotNull(column.Find("Complete frame"));
+            Assert.AreEqual(Tokens.Colors.Accent, column.GetComponent<Outline>().effectColor);
+            Assert.Greater(column.GetComponent<Image>().color.a, 0f, "The choice highlight is still visible.");
+        }
+
+        [UnityTest]
+        public IEnumerator PaymentCompleteSystem_HasARim_WhichGoesWhenItsPlanetIsPaid([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.PaymentDue, 2, portrait);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var complete = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
+            Assert.IsNotNull(complete.Find("Complete frame"), "The rim remains under the Payment Ledger.");
+            session.ClickCard(session.Screen.SelectableCards.Single(id => session.Screen.Floor.SelectMany(c => c.Stack)
+                .Any(c => c.InstanceId == id && c.Definition.Id == "planet.draco")));
+            session.ClickCard(session.Screen.Vault.First().InstanceId);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            session.Confirm();
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            Assert.IsFalse(_renderer.FloorColumns.Any(c => c.Find("Complete frame") != null), "Breaking the Complete System removes its rim.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteSystems_HaveSystemColouredRimsWithoutAccentFill([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            var column = _renderer.FloorColumns[0];
+            var frame = column.Find("Complete frame");
+            Assert.IsNotNull(frame, "The complete Lyra stack has a rim.");
+            Assert.IsNull(column.Find("Complete glow"));
+            var expected = CardPalette.SystemColour(StarSystemId.Lyra);
+            expected.a = 0.7f;
+            Assert.AreEqual(expected, frame.Find("Top").GetComponent<Image>().color);
+            Assert.IsNull(frame.GetComponent<Image>(), "The rim has no fill.");
+            Assert.AreEqual(0f, column.GetComponent<Image>().color.a, "An idle complete column has no accent fill.");
+            Assert.IsNull(_renderer.FloorColumns[2].Find("Complete frame"), "An incomplete system has no rim.");
         }
 
         [UnityTest]
@@ -244,7 +295,7 @@ namespace StarCartel.Tests
                     "Every text on the Complete pill is dark.");
             }
             Assert.IsNull(columns[2].Find("Label").GetComponent<Image>(), "An incomplete label stays unfilled.");
-            CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete glow") != null), "A Complete System glows.");
+            CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete frame") != null), "A Complete System has a Comet rim.");
             CollectionAssert.AreEqual(new[] { 3, 2, 1 }, columns.Select(CardsIn), "The Planets and the Space Station lie face up.");
             CollectionAssert.AreEqual(new[] { 0, 0, 1 }, columns.Select(c => Count(c, "Missing") + Count(c, "Winning outline")),
                 "One faint outline per missing Planet.");
