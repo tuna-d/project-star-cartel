@@ -1127,6 +1127,10 @@ namespace StarCartel.Presentation
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
+            // A pointer resting on a hand card is carried over to the card's new juice: the pointer never learns the hand was drawn again.
+            var pointerOn = new Dictionary<int, CardJuice.PointerState>();
+            foreach (var pair in _handCards)
+                if (pair.Value != null && pair.Value.TryGetComponent<CardJuice>(out var old) && old.Capture() is { } state) pointerOn[pair.Key] = state;
             ClearArea(handArea, held != null ? held.transform : null);
 
             if (!screen.IsSpectatorView && !screen.ViewerPays) ShowAutoSortToggle(screen);
@@ -1141,6 +1145,7 @@ namespace StarCartel.Presentation
             // Usable special cards, in hand order: they glow, and hop in turn.
             var usableInHand = hand.Where(c => screen.UsableSpecialCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToList();
             _handCards.Clear();
+            var resumes = new List<(CardJuice Juice, CardJuice.PointerState State)>();
             for (var i = 0; i < hand.Count; i++)
             {
                 var id = hand[i].InstanceId;
@@ -1181,6 +1186,7 @@ namespace StarCartel.Presentation
                         juice.Init(() => HandSways, i * 0.37f);
                         var slot = usableInHand.IndexOf(id);
                         if (slot >= 0) juice.HopInTurn(slot, usableInHand.Count);
+                        if (pointerOn.TryGetValue(id, out var resting)) resumes.Add((juice, resting));
                     }
                 }
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
@@ -1243,6 +1249,8 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+            // Last, so a hovered card draws above the cards added after it.
+            foreach (var (juice, state) in resumes) juice.Resume(state);
         }
 
         /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>

@@ -10,7 +10,9 @@ namespace StarCartel.Presentation
     /// with a springy curve. A pointer that rests on the card for <see cref="EnlargeDwell"/> seconds enlarges it to
     /// <see cref="EnlargeScale"/> above the fan, upright, its bottom edge staying where it was; a finger never does (a long
     /// press zooms). Sway is skipped while the hand is told to stay still (Reduce Motion); the hover stays, and the enlarge
-    /// snaps. A card being dragged takes none of it: it follows the pointer. Decides nothing about the game.
+    /// snaps. A card being dragged takes none of it: it follows the pointer. The hand is drawn again at every step and a card
+    /// gets a new juice each time, so a pointer resting on a card is carried over by card with <see cref="Capture"/> and
+    /// <see cref="Resume"/>. Decides nothing about the game.
     /// </summary>
     public sealed class CardJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IBeginDragHandler, IEndDragHandler, IPointerDownHandler, IPointerUpHandler
     {
@@ -28,7 +30,7 @@ namespace StarCartel.Presentation
 
         /// <summary>How large a card the pointer rests on grows, as a multiple of its size in the fan, after how many seconds of resting, and over how long.</summary>
         public const float EnlargeScale = 1.7f;
-        public const float EnlargeDwell = 0.35f;
+        public const float EnlargeDwell = 0.6f;
         public const float EnlargeDuration = 0.22f;
 
         /// <summary>A usable special card hops once every this many seconds; several usable cards take turns within it.</summary>
@@ -89,6 +91,39 @@ namespace StarCartel.Presentation
         {
             var into = Mathf.Repeat(seconds - slot * HopPeriod / Mathf.Max(1, count), HopPeriod);
             return into < HopDuration ? HopHeight * Mathf.Sin(Mathf.PI * into / HopDuration) : 0f;
+        }
+
+        /// <summary>What a pointer has done to a card so far: carried from one juice to the next when the hand is drawn again.</summary>
+        public readonly struct PointerState
+        {
+            public readonly bool Touched;
+            public readonly float Hover, Dwell, Enlarged;
+
+            public PointerState(bool touched, float hover, float dwell, float enlarged)
+            {
+                Touched = touched;
+                Hover = hover;
+                Dwell = dwell;
+                Enlarged = enlarged;
+            }
+        }
+
+        /// <summary>The pointer's state on this card, or null when no pointer is on it.</summary>
+        public PointerState? Capture() => _hovering && _pointerInside ? new PointerState(_touched, _hover, _dwell, Enlarged) : null;
+
+        /// <summary>
+        /// Carries on from <paramref name="state"/>, taken from this card's earlier juice: the pointer is on the card, which
+        /// is lifted and enlarged as it was, with no new rest. The pointer leaving ends it as usual. Call it once the card
+        /// has its place among its siblings: a hovered card draws above them.
+        /// </summary>
+        public void Resume(PointerState state)
+        {
+            _pointerInside = true;
+            _touched = state.Touched;
+            _hover = state.Hover;
+            _dwell = state.Dwell;
+            Enlarged = state.Enlarged;
+            SetHovered(true);
         }
 
         /// <param name="handSways">Whether the hand sways right now.</param>
