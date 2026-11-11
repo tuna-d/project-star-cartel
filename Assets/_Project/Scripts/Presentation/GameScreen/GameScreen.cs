@@ -121,9 +121,9 @@ namespace StarCartel.Presentation
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
-            screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.HandCardMoved += (cardId, index) => ActOnHand(() => _session.MoveHandCard(cardId, index));
             screenRenderer.CardDropped += (cardId, zone) => Act(() => _session.DropCard(cardId, zone));
-            screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
+            screenRenderer.AutoSortToggled += on => ActOnHand(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);
@@ -449,6 +449,20 @@ namespace StarCartel.Presentation
             // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             Show();
+        }
+
+        /// <summary>
+        /// Like <see cref="Act"/> for a change of the Hand order or Auto-sort, which is also welcome while events play: the
+        /// hand alone is drawn again then, so the events carry on over it.
+        /// </summary>
+        private void ActOnHand(Action intent)
+        {
+            if (!eventPlayer.IsPlaying) { Act(intent); return; }
+            if (pauseScreen.IsPaused) return;
+            var before = _session.Screen;
+            intent();
+            if (!ReferenceEquals(before, _session.Screen)) screenRenderer.RedrawHand(_session.Screen);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
         /// <summary>Draws the screen again for a new window size, keeping the AI Player's pause where it was.</summary>

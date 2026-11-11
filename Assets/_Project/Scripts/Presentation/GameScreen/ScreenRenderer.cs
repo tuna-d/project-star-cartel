@@ -337,6 +337,14 @@ namespace StarCartel.Presentation
             _pool.Trim();
         }
 
+        /// <summary>Draws the viewer's hand again from <paramref name="screen"/> and nothing else, while events play over the rest.</summary>
+        public void RedrawHand(ScreenModel screen)
+        {
+            if (screen.ShowsHandoffScreen || screen.View == null) return;
+            _screen = screen;
+            ShowHand(screen);
+        }
+
         /// <summary>The words of the speed-up hint drawn during AI turns (see <see cref="SpeedUpHint"/>); the game screen sets them.</summary>
         public string SpeedUpHintText { get; set; } = SpeedUpHint.Text(null, touch: false);
 
@@ -1127,9 +1135,17 @@ namespace StarCartel.Presentation
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
+            // A pointer resting on a hand card is carried over to the card's new juice: the pointer never learns the hand was drawn again.
+            var pointerOn = new Dictionary<int, CardJuice.PointerState>();
+            foreach (var pair in _handCards)
+                if (pair.Value != null && pair.Value.TryGetComponent<CardJuice>(out var old) && old.Capture() is { } state) pointerOn[pair.Key] = state;
+            // The Auto-sort button outlives the redraw: a click already begun on it still lands on the same object.
+            var showsToggle = !screen.IsSpectatorView && !screen.ViewerPays;
+            var toggleKept = showsToggle && handArea.Find("AutoSort") is { } found ? found.GetComponent<HoloButton>() : null;
+            if (toggleKept != null) toggleKept.transform.SetParent(transform, false);
             ClearArea(handArea, held != null ? held.transform : null);
 
-            if (!screen.IsSpectatorView && !screen.ViewerPays) ShowAutoSortToggle(screen);
+            if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen);
 
             var hand = screen.Hand;
@@ -1141,6 +1157,7 @@ namespace StarCartel.Presentation
             // Usable special cards, in hand order: they glow, and hop in turn.
             var usableInHand = hand.Where(c => screen.UsableSpecialCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToList();
             _handCards.Clear();
+            var resumes = new List<(CardJuice Juice, CardJuice.PointerState State)>();
             for (var i = 0; i < hand.Count; i++)
             {
                 var id = hand[i].InstanceId;
@@ -1181,6 +1198,7 @@ namespace StarCartel.Presentation
                         juice.Init(() => HandSways, i * 0.37f);
                         var slot = usableInHand.IndexOf(id);
                         if (slot >= 0) juice.HopInTurn(slot, usableInHand.Count);
+                        if (pointerOn.TryGetValue(id, out var resting)) resumes.Add((juice, resting));
                     }
                 }
                 if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
@@ -1243,6 +1261,8 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
+            // Last, so a hovered card draws above the cards added after it.
+            foreach (var (juice, state) in resumes) juice.Resume(state);
         }
 
         /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
@@ -1317,16 +1337,37 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Auto-sort icon beside the hand in landscape, or between the Played Pile and Vault in portrait; it waits while events play.
+        /// The Auto-sort icon beside the hand in landscape, or between the Played Pile and Vault in portrait; it can be used
+        /// whenever it is shown. A <paramref name="kept"/> button from the last draw is reused, so a click survives a redraw.
         /// </summary>
-        private void ShowAutoSortToggle(ScreenModel screen)
+        private void ShowAutoSortToggle(ScreenModel screen, HoloButton kept)
         {
             var on = screen.AutoSort;
-            var toggle = _style.SecondaryButton(handArea, "", () => AutoSortToggled?.Invoke(!on),
-                screen.EventsToPlay.Count == 0, Tokens.Type.Caption, boldFont);
-            toggle.name = "AutoSort";
-            toggle.Chosen = on;
-            toggle.gameObject.AddComponent<HandAutoSortAccessibility>().Init(on);
+            HoloButton toggle;
+            if (kept != null)
+            {
+                toggle = kept;
+                toggle.transform.SetParent(handArea, false);
+                for (var i = toggle.transform.childCount - 1; i >= 0; i--)
+                {
+                    var child = toggle.transform.GetChild(i);
+                    if (child.name != "Sort arrow" && child.name != "Arrow head" && child.name != "Auto-sort tooltip") continue;
+                    child.gameObject.SetActive(false);
+                    Destroy(child.gameObject);
+                }
+                toggle.onClick.RemoveAllListeners();
+                toggle.onClick.AddListener(() => AutoSortToggled?.Invoke(!on));
+                toggle.interactable = true;
+                toggle.Chosen = on;
+                toggle.GetComponent<HandAutoSortAccessibility>().Init(on);
+            }
+            else
+            {
+                toggle = _style.SecondaryButton(handArea, "", () => AutoSortToggled?.Invoke(!on), true, Tokens.Type.Caption, boldFont);
+                toggle.name = "AutoSort";
+                toggle.Chosen = on;
+                toggle.gameObject.AddComponent<HandAutoSortAccessibility>().Init(on);
+            }
             // The round surface and horizontal arrows follow the row of hand cards.
             var surface = toggle.GetComponent<Image>();
             surface.sprite = Surfaces.Disc;

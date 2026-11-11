@@ -118,6 +118,49 @@ namespace StarCartel.Tests
             var max = (Vector2)safeArea.InverseTransformPoint(corners[2]);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
+        [UnityTest]
+        public IEnumerator ClickingAutoSort_DuringPlayback_AndOnAnAITurn_SortsTheHand([Values(true, false)] bool duringPlayback)
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            yield return PlayModeWait.OpenGameScene();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = Object.FindFirstObjectByType<GameScreen>();
+            var session = (HotSeatSession)typeof(GameScreen).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(screen);
+            var endTurn = renderer.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "EndTurn");
+            yield return PlayModeWait.Until(() => endTurn.interactable, "End Turn");
+            endTurn.onClick.Invoke();
+            yield return PlayModeWait.Until(
+                () => duringPlayback ? session.Screen.EventsToPlay.Count > 0 : session.Screen.WaitingOnAI != null && session.Screen.EventsToPlay.Count == 0,
+                duringPlayback ? "events playing" : "the AI Player deciding");
+
+            var toggle = renderer.HandOf(new PlayerId(0)).Find("AutoSort").GetComponent<HoloButton>();
+            Assert.IsTrue(toggle.interactable, "The button is clickable whenever it is shown.");
+            toggle.onClick.Invoke();
+            yield return null;
+
+            Assert.IsTrue(session.Screen.AutoSort);
+            Assert.IsTrue(renderer.HandOf(new PlayerId(0)).Find("AutoSort").GetComponent<HoloButton>().Chosen);
+        }
+
+        [UnityTest]
+        public IEnumerator AutoSortButton_IsTheSameObject_AfterTheHandIsDrawnAgain()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            var before = renderer.HandOf(renderer.Viewer).Find("AutoSort").gameObject;
+
+            session.SetAutoSort(true);
+            renderer.Render(session.Screen, false);
+
+            var after = renderer.HandOf(renderer.Viewer).Find("AutoSort").gameObject;
+            Assert.AreSame(before, after, "A click begun on the button still lands after a redraw.");
+            Assert.IsTrue(after.GetComponent<HoloButton>().Chosen);
+        }
+
         private static IEnumerator Open()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
