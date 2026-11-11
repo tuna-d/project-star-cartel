@@ -47,7 +47,7 @@ namespace StarCartel.Presentation
         {
             public Image Glow;
             public TMP_Text Label;
-            public Image[] Arcs;
+            public PlayerAvatar Avatar;
             public int Drawn;
             public int Held;
 
@@ -148,8 +148,8 @@ namespace StarCartel.Presentation
         private void RememberTaxLabel(PlayerId owner, StarSystemId system, int zone, TMP_Text label, string drawn, Func<int, string> format = null) =>
             _taxLabels[new GroupKey(owner, system, zone)] = (label, drawn, format ?? Crystals.Format);
 
-        private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn, Image[] arcs) =>
-            _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn, Arcs = arcs };
+        private void RememberCommPodCounter(PlayerId owner, Image glow, TMP_Text label, int drawn, PlayerAvatar avatar) =>
+            _commPodCounters[owner] = new CommPodCounter { Glow = glow, Label = label, Drawn = drawn, Avatar = avatar };
 
         /// <summary>
         /// Where <paramref name="player"/>'s <paramref name="zone"/>th Planet Group of <paramref name="system"/> is drawn: the
@@ -276,9 +276,8 @@ namespace StarCartel.Presentation
         private static void ShowCommPodCount(CommPodCounter commPod, int count)
         {
             commPod.Label.text = $"{count}/{CoreInfo.CompleteSystemsToWin}";
-            for (var i = 0; i < commPod.Arcs.Length; i++)
-                if (commPod.Arcs[i] != null)
-                    commPod.Arcs[i].color = i < count ? Tokens.Colors.Accent : Tokens.Colors.TextMuted;
+            if (commPod.Avatar == null) return;
+            for (var i = 0; i < PlayerAvatar.SegmentCount; i++) commPod.Avatar.SetSegment(i, i < count);
         }
 
         /// <summary>A star reaches the viewer's banner: reveal the held Complete System.</summary>

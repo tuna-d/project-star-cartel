@@ -234,6 +234,12 @@ namespace StarCartel.Tests
             var litBefore = _renderer.CommPodOf(P1).GetComponent<CanvasGroup>();
             Assert.IsTrue(litBefore == null || litBefore.alpha == 1f, "The Comm Pod holding the Planets to steal is lit.");
             Assert.Less(_renderer.CommPodOf(P2).GetComponent<CanvasGroup>().alpha, 1f, "The Comm Pod with none is dimmed.");
+            var highlight = _renderer.CommPodOf(P1).Find("Avatar highlight");
+            Assert.IsNotNull(highlight, "The lit Comm Pod's avatar is wrapped in the teal highlight.");
+            Assert.AreEqual(Tokens.Colors.Accent, highlight.GetComponent<Image>().color);
+            Assert.Greater(Bounds((RectTransform)highlight).width, Bounds(_renderer.AvatarOf(P1)).width, "The highlight sits outside the Dial.");
+            Assert.IsNull(_renderer.CommPodOf(P2).Find("Avatar highlight"), "A Comm Pod with nothing to choose has none.");
+            Assert.IsNull(_renderer.AvatarOf(P1).GetComponent<Outline>(), "The Dial carries no outline of its own.");
             Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
 
             _renderer.ToggleCommPod(P2);
@@ -569,7 +575,13 @@ namespace StarCartel.Tests
             var avatar = pod.Find("Avatar");
             Assert.IsNotNull(avatar, "A letter avatar replaces the sphere.");
             Assert.AreEqual("P", avatar.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Initial").text);
-            Assert.AreEqual(3, avatar.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("Complete System ")));
+            var dial = avatar.GetComponent<PlayerAvatar>();
+            Assert.IsNotNull(dial, "The avatar is the shared Dial.");
+            Assert.IsEmpty(avatar.GetComponentsInChildren<Image>(true), "The pod draws no disc or arcs of its own.");
+            Assert.AreEqual(1, Enumerable.Range(0, PlayerAvatar.SegmentCount).Count(dial.IsSegmentFull),
+                "The full segments are the player's Complete Systems.");
+            Assert.AreEqual(ScreenRenderer.CommPodColour(P1), dial.Colour, "An earned segment is the player's colour, not the accent colour.");
+            Assert.AreNotEqual(Tokens.Colors.Accent, dial.Colour);
             Assert.IsNull(pod.Find("Sphere"));
             Assert.IsFalse(Texts(pod).Contains("SYSTEMS"));
             Assert.IsNull(pod.Find("Hand icon"));
