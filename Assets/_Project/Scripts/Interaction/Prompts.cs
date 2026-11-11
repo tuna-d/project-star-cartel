@@ -38,6 +38,8 @@ namespace StarCartel.Interaction
             return $"{string.Join(", ", winners.Take(winners.Count - 1))} and {winners[winners.Count - 1]} tie!";
         }
 
+        private static string Plays(int count) => count == 1 ? "1 play" : $"{count} plays";
+
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
     }
 }
