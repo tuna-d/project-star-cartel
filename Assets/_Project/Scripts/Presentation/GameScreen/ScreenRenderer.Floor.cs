@@ -13,8 +13,8 @@ namespace StarCartel.Presentation
 {
     /// <summary>
     /// The viewer's Holo Floor in the middle of the screen: clear space with no wash behind the cards (its surface is
-    /// the Drop Zone that starts a new Planet Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label, and the popover
-    /// of the column that is open. Draws what <see cref="ScreenModel.Floor"/> and <see cref="ScreenModel.FloorRows"/> state.
+    /// the Drop Zone that starts a new Planet Group) with the Planet Groups lying face up on it as columns of cards, each under a standing label.
+    /// Draws what <see cref="ScreenModel.Floor"/> and <see cref="ScreenModel.FloorRows"/> state.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
@@ -44,18 +44,7 @@ namespace StarCartel.Presentation
         private const float FloorLabelSpacing = 6f;
         private const float FloorTaxPillPadding = 8f;
 
-        private const float PopoverCardColumn = CardWidth * TableCardScale;
-        private const float PopoverLadderWidth = 190f;
-        private const float PopoverPadding = Tokens.Space.M;
-        private const float PopoverMaxCardsHeight = 330f;
-        private const float PopoverRow = 26f;
-        private const float PopoverGap = Tokens.Space.S;
-
-        /// <summary>The column whose popover is open: its Star System (-1 for the Unassigned Rogue Planets) and its Drop Zone index.</summary>
-        private (int System, int Zone)? _openColumn;
-
         private readonly List<RectTransform> _floorColumns = new List<RectTransform>();
-        private RectTransform _floorPopover;
         private RectTransform _floor;
         private RectTransform _floorSurface;
 
@@ -64,9 +53,6 @@ namespace StarCartel.Presentation
 
         /// <summary>The columns of the Holo Floor as last drawn, in the order of <see cref="ScreenModel.Floor"/>.</summary>
         public IReadOnlyList<RectTransform> FloorColumns => _floorColumns;
-
-        /// <summary>The open column's popover, or null while none is open.</summary>
-        public RectTransform FloorPopover => _floorPopover;
 
         /// <summary>Whether the Floor and Vault are being drawn as they are once the cards a Payment Ledger holds for the viewer have landed.</summary>
         private bool _showingArrived;
@@ -131,37 +117,6 @@ namespace StarCartel.Presentation
             foreach (var id in received) _heldColumnParts[id] = group;
         }
 
-        private static (int, int) KeyOf(FloorColumn column) => (column.System.HasValue ? (int)column.System.Value : -1, column.ZoneIndex);
-
-        /// <summary>Opens the popover of <paramref name="column"/>, or closes it when it is the open one.</summary>
-        private void ToggleColumn(FloorColumn column)
-        {
-            var key = KeyOf(column);
-            _openColumn = _openColumn.HasValue && _openColumn.Value == key ? null : ((int, int)?)key;
-            if (_screen != null && _screen.View != null) ShowFloor(_screen);
-        }
-
-        /// <summary>
-        /// Closes the open popover when a click lands anywhere but on it or on a column (a column's own touch opens or
-        /// closes its popover). Only the popover is taken down, so the click goes on to whatever lies under it.
-        /// </summary>
-        public void CloseFloorPopoverOutside(Vector2 position)
-        {
-            if (_floorPopover == null || zoom.IsOpen || EventSystem.current == null) return;
-            _pointerHits.Clear();
-            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, _pointerHits);
-            if (_pointerHits.Count > 0)
-            {
-                var hit = _pointerHits[0].gameObject.transform;
-                if (hit.IsChildOf(_floorPopover) || _floorColumns.Any(column => column != null && hit.IsChildOf(column))) return;
-            }
-            _openColumn = null;
-            ForgetCardsOf(_floorPopover);
-            _floorPopover.gameObject.SetActive(false);
-            Destroy(_floorPopover.gameObject);
-            _floorPopover = null;
-        }
-
         /// <summary>The cards drawn under <paramref name="root"/> are no longer on screen.</summary>
         private void ForgetCardsOf(RectTransform root) => _pool.ParkWithin(root, null, ForgetParked);
 
@@ -173,7 +128,6 @@ namespace StarCartel.Presentation
             dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
             ClearArea(tableArea);
             _floorColumns.Clear();
-            _floorPopover = null;
             _paymentVaultColumn = null;
             _heldColumnParts.Clear();
 
@@ -195,8 +149,6 @@ namespace StarCartel.Presentation
             var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height, _showingArrived);
             var rows = _showingArrived ? screen.FloorRowsOnArrival(layout) : screen.FloorRows(layout);
             var index = 0;
-            FloorColumn open = null;
-            RectTransform openRect = null;
             for (var r = 0; r < rows.Count; r++)
             {
                 var row = rows[r];
@@ -209,21 +161,10 @@ namespace StarCartel.Presentation
                     if (!column.IsUnassigned && (_showingArrived || screen.ReceivedCards.Count == 0)
                         && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
                     _floorColumns.Add(rect);
-                    if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
-                    {
-                        open = column;
-                        openRect = rect;
-                    }
                     index++;
                 }
             }
 
-            if (open == null)
-            {
-                _openColumn = null;
-                return;
-            }
-            ShowPopover(screen, open, openRect);
         }
 
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
@@ -244,6 +185,9 @@ namespace StarCartel.Presentation
 
             public float CardWidthScaled => CardWidth * Scale;
             public float CardHeightScaled => CardHeight * Scale;
+
+            /// <summary>How far the cards in front of a hovered card slide down in the payment layout: what a hovered (grown) card covers of them.</summary>
+            public float AccordionShift => CardHeightScaled * CardJuice.HoverScale - Step;
 
             /// <summary>Where the cards of a column start, below its label.</summary>
             public float StackTop => LabelHeight + LabelGap;
@@ -271,25 +215,34 @@ namespace StarCartel.Presentation
                 var portrait = layout == ScreenLayout.Portrait;
                 var cell = PaymentTableGrid.CellOf(0, columns, layout);
                 return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
-                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift);
+                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift, accordion: true);
             }
 
             private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale,
-                float extraGap = 0f)
+                float extraGap = 0f, bool accordion = false)
             {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var labelGap = FloorLabelGap + extraGap;
                 var stackRoom = rowHeight - labelHeight - labelGap;
-                var byHeight = stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                // With the accordion a column also has room for the tail its last cards slide to when the first is hovered:
+                // a hovered card (grown) and a whole card, and the strips between.
+                var accordionTail = accordion && mostSlots > 1;
+                var hovered = CardHeight * CardJuice.HoverScale;
+                var byHeight = accordionTail
+                    ? stackRoom / (CardHeight + hovered + (mostSlots - 2) * CardView.PlateOnTopReveal)
+                    : stackRoom / (CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
-                var step = mostSlots > 1
-                    ? Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale
-                    : 0f;
+                float step;
+                if (mostSlots <= 1) step = 0f;
+                else if (accordionTail)
+                    step = (mostSlots == 2 ? FloorCardStep
+                        : Mathf.Clamp((stackRoom / scale - CardHeight - hovered) / (mostSlots - 2), CardView.PlateOnTopReveal, FloorCardStep)) * scale;
+                else step = Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale;
                 // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
                 // before the cards do, which is why the scale above only reckons with the minimum gap.
                 var columnWidth = CardWidth * scale;
@@ -299,7 +252,8 @@ namespace StarCartel.Presentation
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
-                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step;
+                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step
+                    + (accordionTail ? hovered * scale - step : 0f);
                 var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
                 return new FloorGeometry(scale, step, pitch, labelHeight, content, top, labelGap);
@@ -339,7 +293,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
         /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
-        /// outline for each missing Planet, and a Comet rim when complete. Centred on <paramref name="centreX"/>.
+        /// outline for each missing Planet, and a breathing rim with a sheen when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
             bool paying = false)
@@ -357,9 +311,10 @@ namespace StarCartel.Presentation
             Ui.Place(rect, centreX - width / 2f, top, width, height);
             back.raycastTarget = true;
 
+            RectTransform rim = null;
             if (column.IsComplete)
             {
-                ShowCompleteFrame(rect, colour, 0f, width, height - geometry.StackTop,
+                rim = ShowCompleteFrame(rect, colour, 0f, width, height - geometry.StackTop,
                     geometry.StackTop, geometry.Scale / MiniatureScale);
             }
 
@@ -377,11 +332,12 @@ namespace StarCartel.Presentation
                 back.raycastTarget = false;
                 ShowPaymentCards(screen, rect, column.Stack, geometry,
                     card => unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                if (rim != null) rim.SetAsLastSibling();
                 RegisterColumn(screen, column, rect);
                 return rect;
             }
 
-            // What touching it does: choose its Star System while one is asked for, else open its popover.
+            // What touching it does: choose its Star System while one is asked for, otherwise do nothing.
             Action chosen = null;
             if (!unassigned && screen.SelectableSystems.Contains(system.Value)) chosen = () => SystemChosen?.Invoke(system.Value);
             else if (unassigned && screen.CanSelectUnassigned) chosen = () => UnassignedChosen?.Invoke();
@@ -407,12 +363,10 @@ namespace StarCartel.Presentation
                     Highlight(back.gameObject, 3f, Tokens.Colors.Accent);
                     back.GetComponent<Outline>().useGraphicAlpha = false;
                 }
-                touched = () => ToggleColumn(column);
+                touched = null;
             }
-            Clickable(back, touched);
-            if (_openColumn.HasValue && KeyOf(column) == _openColumn.Value)
-                back.color = CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, 0.55f);
-
+            if (touched != null) Clickable(back, touched);
+            else back.raycastTarget = false;
             var cards = column.Stack;
             for (var c = 0; c < cards.Count; c++)
             {
@@ -439,6 +393,8 @@ namespace StarCartel.Presentation
                 outline.transform.SetSiblingIndex(0);
             }
 
+            // The sheen crosses the cards, so the frame goes on top of them.
+            if (rim != null) rim.SetAsLastSibling();
             HoldColumnParts(screen, rect, column);
             RegisterColumn(screen, column, rect);
             return rect;
@@ -614,79 +570,5 @@ namespace StarCartel.Presentation
             if (screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id)) EnableAssetDrag(screen, view, card);
         }
 
-        /// <summary>
-        /// The open column's popover above it: its cards and its Tax ladder, the Tax for each number of Planets with the
-        /// current one highlighted, its add-ons and the Tax now. A touch anywhere else closes it.
-        /// </summary>
-        private void ShowPopover(ScreenModel screen, FloorColumn column, RectTransform columnRect)
-        {
-            var cards = column.Stack;
-            var cardHeight = CardHeight * TableCardScale;
-            var step = OverlapStep(TableCardStep, PopoverMaxCardsHeight - cardHeight, cards.Count, TableCardScale);
-            var cardsHeight = cardHeight + Mathf.Max(0, cards.Count - 1) * step;
-
-            var ladderRows = column.TaxLadder.Count + (column.HasAddOns ? column.AddOns.Count : 0) + 2;
-            var ladderHeight = ladderRows * PopoverRow;
-            var width = PopoverPadding * 2f + PopoverCardColumn + PopoverGap + PopoverLadderWidth;
-            var height = PopoverPadding * 2f + Mathf.Max(cardsHeight, ladderHeight);
-
-            var panel = _style.Panel("Popover", tableArea, raised: true, catchesClicks: true);
-            Glow(panel.gameObject);
-            // Above the column, centred on it and kept inside the floor's width.
-            var local = tableArea.InverseTransformPoint(columnRect.TransformPoint(new Vector3(columnRect.rect.center.x, columnRect.rect.yMax, 0f)));
-            var areaWidth = tableArea.rect.width;
-            var left = Mathf.Clamp(local.x - tableArea.rect.xMin - width / 2f, 0f, Mathf.Max(0f, areaWidth - width));
-            var topY = tableArea.rect.yMax - local.y - Tokens.Space.S - height;
-            Ui.Place(panel.rectTransform, left, topY, width, height);
-            _floorPopover = panel.rectTransform;
-
-            for (var c = 0; c < cards.Count; c++)
-            {
-                var card = cards[c];
-                var view = AddCard(panel.rectTransform, card, PopoverPadding, PopoverPadding + c * step, TableCardScale,
-                    ClickFor(screen, card), column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card),
-                    plateOnTop: true);
-                MarkTableCard(screen, view, card);
-            }
-
-            ShowLadder(panel.rectTransform, column, PopoverPadding + PopoverCardColumn + PopoverGap, PopoverPadding);
-        }
-
-        /// <summary>The Tax ladder of <paramref name="column"/> with the step it is on highlighted, then its add-ons and the Tax now.</summary>
-        private void ShowLadder(RectTransform panel, FloorColumn column, float x, float y)
-        {
-            var title = Ui.Text("Title", panel, boldFont, Tokens.Type.Caption, column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value),
-                TextAlignmentOptions.Left, column.IsUnassigned ? "UNASSIGNED ROGUE PLANETS" : $"{column.System.ToString().ToUpperInvariant()} TAX");
-            Ui.Place(title.rectTransform, x, y, PopoverLadderWidth, PopoverRow);
-            if (column.IsUnassigned)
-            {
-                var none = Ui.Text("None", panel, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Left, "No Tax");
-                Ui.Place(none.rectTransform, x, y + PopoverRow, PopoverLadderWidth, PopoverRow);
-                return;
-            }
-
-            var row = 1;
-            for (var step = 0; step < column.TaxLadder.Count; step++)
-            {
-                var current = step == column.LadderStep;
-                var line = Ui.Panel(current ? "Current" : "Step", panel, current ? CardPalette.WithAlpha(Tokens.Colors.Accent, 0.28f) : Color.clear, roundedSprite);
-                Ui.Place(line.rectTransform, x, y + row * PopoverRow, PopoverLadderWidth, PopoverRow - 2f);
-                var text = Ui.Text("Amount", line.transform, bodyFont, Tokens.Type.Caption, current ? Tokens.Colors.Accent : Tokens.Colors.Text,
-                    TextAlignmentOptions.Left, $"{step + 1} {(step == 0 ? "Planet" : "Planets")}  {Crystals.Format(column.TaxLadder[step])}");
-                Ui.Stretch(text.rectTransform, 8f, 0f, 4f, 0f);
-                row++;
-            }
-            foreach (var addOn in column.AddOns)
-            {
-                var amount = CoreInfo.AddOnTaxOf(addOn.Definition);
-                var text = Ui.Text("Add-on", panel, bodyFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left,
-                    $"+ {(addOn.Definition.ActionType == ActionType.SpaceStation ? "Space Station" : "Orbital Colony")}  {Crystals.Format(amount)}");
-                Ui.Place(text.rectTransform, x + 8f, y + row * PopoverRow, PopoverLadderWidth - 8f, PopoverRow);
-                row++;
-            }
-            var now = Ui.Text("Now", panel, boldFont, Tokens.Type.Caption + 2f, Tokens.Colors.Text, TextAlignmentOptions.Left,
-                $"Tax now  {Crystals.Format(column.Tax)}");
-            Ui.Place(now.rectTransform, x + 8f, y + row * PopoverRow + 4f, PopoverLadderWidth - 8f, PopoverRow);
-        }
     }
 }

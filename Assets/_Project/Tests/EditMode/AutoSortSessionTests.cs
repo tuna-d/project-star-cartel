@@ -156,6 +156,75 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(Ids(RaiseShields, SystemInvasion, Orion, Lyra, Bounty), HandIds(session).Take(5));
         }
 
+        private static HotSeatSession SessionAtAnAITurn()
+        {
+            var session = HotSeatSession.Start(
+                GameWhereP0Holds(Money5, Bounty, Lyra, SystemInvasion, Orion, Money2, RaiseShields),
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            session.EndTurn();
+            return session;
+        }
+
+        [Test]
+        public void WhileEventsPlay_SwitchingAutoSort_IsAccepted()
+        {
+            var session = SessionAtAnAITurn();
+            Assert.IsTrue(session.Screen.EventsToPlay.Count > 0, "events should be playing after End Turn");
+
+            session.SetAutoSort(true);
+
+            Assert.IsTrue(session.Screen.AutoSort);
+            CollectionAssert.AreEqual(Ids(RaiseShields, SystemInvasion, Orion, Lyra, Bounty, Money2, Money5), HandIds(session).Take(7));
+        }
+
+        [Test]
+        public void WhileEventsPlay_MovingAHandCard_IsAccepted()
+        {
+            var session = SessionAtAnAITurn();
+            var before = HandInstanceIds(session);
+
+            session.MoveHandCard(before[6], 0);
+
+            CollectionAssert.AreEqual(before.Take(6).Prepend(before[6]), HandInstanceIds(session).Take(7));
+        }
+
+        [Test]
+        public void OnAnAIPlayersTurn_SwitchingAndMoving_AreAccepted()
+        {
+            var session = SessionAtAnAITurn();
+            session.PlaybackFinished();
+            Assert.IsNotNull(session.Screen.WaitingOnAI, "an AI Player should be deciding");
+            var before = HandInstanceIds(session);
+
+            session.MoveHandCard(before[6], 0);
+            Assert.AreEqual(before[6], HandInstanceIds(session)[0]);
+
+            session.SetAutoSort(true);
+            Assert.IsTrue(session.Screen.AutoSort);
+            CollectionAssert.AreEqual(Ids(RaiseShields, SystemInvasion, Orion, Lyra, Bounty, Money2, Money5), HandIds(session).Take(7));
+        }
+
+        [Test]
+        public void ACardArrivingByPlayback_AfterTheSwitch_TakesItsSortedPlace()
+        {
+            var session = HotSeatSession.Start(
+                GameWhereP0Holds(Money5, Bounty, Lyra, Orion, Money2, Money1, Andromeda, RaiseShields, Money3),
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.SetAutoSort(true);
+
+            while (session.Screen.Viewer != P0 || session.Screen.EventsToPlay.Count > 0 || session.Screen.WaitingOnAI != null)
+            {
+                if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+                else session.StepAI();
+            }
+
+            Assert.IsTrue(session.Screen.AutoSort);
+            CollectionAssert.AreEqual(Ids(RaiseShields, Orion, Andromeda, Lyra, Bounty, Money1, Money2, Money3, Money5), HandIds(session));
+        }
+
         [Test]
         public void WhileTheHandoffScreenHidesTheGame_TurningItOn_IsIgnored()
         {

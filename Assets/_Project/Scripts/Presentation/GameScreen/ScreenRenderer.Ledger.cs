@@ -147,7 +147,7 @@ namespace StarCartel.Presentation
         private void SetBannerUnderLedger(bool ledgerUp)
         {
             var hidden = ledgerUp && !IsPortrait;
-            if (promptText != null) promptText.gameObject.SetActive(!hidden);
+            if (promptText != null) promptText.gameObject.SetActive(!hidden && !string.IsNullOrEmpty(promptText.text));
             if (systemsText != null) systemsText.gameObject.SetActive(!hidden);
             if (turnText != null) turnText.gameObject.SetActive(!hidden);
             if (playsArea != null) playsArea.gameObject.SetActive(!hidden);

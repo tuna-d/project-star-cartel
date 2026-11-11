@@ -26,6 +26,30 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        [UnityTest]
+        public IEnumerator SavesChoiceOnlyBanner_IdleAndAI()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            void Redraw() => renderer.Render(session.Screen, false);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-idle.png", Redraw);
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.IsNotNull(session.Screen.WaitingOnAI);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-ai.png", Redraw);
+        }
+
+
         /// <summary>Ticket #489: incomplete, Complete and Add-on column headings in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheFloorTaxHeadings_InLandscapeAndPortrait()
@@ -192,6 +216,43 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-floor-portrait.png", () => Show(floor, false));
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-drawer-landscape.png", () => Show(drawer, true));
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
+        }
+
+        /// <summary>Ticket #512: the Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool reduceMotion, bool openDrawer)
+            {
+                renderer.ReduceMotion = reduceMotion;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            bool MidSheen()
+            {
+                var sheen = renderer.FloorColumns[0].Find("Complete frame/Sheen");
+                if (sheen == null) return false;
+                var band = (RectTransform)sheen.GetChild(0);
+                var frame = (RectTransform)band.parent;
+                var x = frame.InverseTransformPoint(band.TransformPoint(band.rect.center)).x;
+                return Mathf.Abs(x - frame.rect.center.x) < frame.rect.width * 0.1f;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-still.png", () => Show(floor, true, false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-sheen.png", () => Show(floor, false, false), ready: MidSheen);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-pod-landscape.png", () => Show(drawer, true, true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-512-pod-portrait.png", () => Show(drawer, true, true));
         }
 
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
@@ -429,6 +490,26 @@ namespace StarCartel.Tests
             void Redraw() => renderer.Render(screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-commpods-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
+        }
+
+        /// <summary>The Choose a player rings around playing and idle opponents, in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlayerChoiceRings_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(TargetChoiceScreenTests.PlayerChoice(), false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-player-choice-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-player-choice-portrait.png", Redraw);
         }
 
         /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
@@ -721,6 +802,46 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.09 s into the Accordion (halfway), as
+        /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheAccordionMidReveal_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+
+            foreach (var (platform, dp, width, height, name) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-accordion-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-accordion-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                yield return new WaitForSecondsRealtime(0.3f);
+                var column = renderer.FloorColumns.First(c => c.name == "Column Draco");
+                var first = column.GetComponentsInChildren<CardView>()[0];
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                yield return new WaitForSecondsRealtime(0.09f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, name);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+            }
         }
 
         /// <summary>

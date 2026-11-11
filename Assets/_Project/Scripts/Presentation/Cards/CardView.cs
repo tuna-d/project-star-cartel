@@ -398,7 +398,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The Tax tables of <paramref name="systems"/> side by side. The small card writes each row as a Planet count
-        /// and its Tax, naming the systems only when there are two; the zoomed card names them and spells the rows out.
+        /// and its Tax, naming the systems only when there are two; the zoomed card spells the rows out.
         /// </summary>
         private void ShowTaxTables(IReadOnlyList<StarSystemId> systems)
         {
@@ -413,7 +413,8 @@ namespace StarCartel.Presentation
                 var column = table.gameObject.AddComponent<LayoutElement>();
                 column.minWidth = column.preferredWidth = 0f;
                 column.flexibleWidth = 1f;
-                CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                if (systems.Count > 1)
+                    CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));

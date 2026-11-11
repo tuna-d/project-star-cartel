@@ -6,8 +6,8 @@ using UnityEngine.EventSystems;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// A card of the Table that can pay, while the viewer pays: the pointer resting on it lifts and grows it the way a hand
-    /// card lifts, and a "+N◆" rises above it. Picking the card sends that value to the row total (see
+    /// A card of the Table that can pay, while the viewer pays: the pointer resting on it grows it the way a hand card grows
+    /// (its lift and the cards in front making way belong to the column's <see cref="PaymentAccordion"/>), and a "+N◆" rises above it. Picking the card sends that value to the row total (see
     /// <see cref="ScreenRenderer"/>); a touch has no resting pointer, so it only sees the value on pick. A card being
     /// dragged takes none of it. Decides nothing about the payment.
     /// </summary>
@@ -35,8 +35,6 @@ namespace StarCartel.Presentation
         private bool _hovering;
         private bool _dragging;
         private float _hover;
-        private int _restSibling;
-        private Vector2 _restPosition;
         private Vector3 _restScale;
 
         /// <param name="cardWidth">The card's width in its own pixels, which the value is centred over.</param>
@@ -79,10 +77,7 @@ namespace StarCartel.Presentation
             _rect = (RectTransform)transform;
             if (_hover <= 0f)
             {
-                _restPosition = _rect.anchoredPosition;
                 _restScale = _rect.localScale;
-                _restSibling = transform.GetSiblingIndex();
-                transform.SetAsLastSibling();
             }
             if (_label == null) CreateLabel();
         }
@@ -114,22 +109,19 @@ namespace StarCartel.Presentation
         private void Apply()
         {
             var eased = 1f - (1f - _hover) * (1f - _hover);
-            _rect.anchoredPosition = _restPosition + new Vector2(0f, Lift * _restScale.y * eased);
             var grown = 1f + Growth * eased;
             _rect.localScale = new Vector3(_restScale.x * grown, _restScale.y * grown, 1f);
             if (_labelGroup != null) _labelGroup.alpha = eased;
         }
 
-        /// <summary>Puts the card back where it rests and takes the value away.</summary>
+        /// <summary>Puts the card back to its size and takes the value away.</summary>
         private void Settle()
         {
             if (_rect == null) return;
             if (_hover > 0f || _label != null)
             {
                 _hover = 0f;
-                _rect.anchoredPosition = _restPosition;
                 _rect.localScale = _restScale;
-                transform.SetSiblingIndex(_restSibling);
             }
             if (_label != null)
             {

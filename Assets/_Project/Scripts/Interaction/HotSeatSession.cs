@@ -657,13 +657,14 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
-        /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
-        /// not in their hand, while the game is hidden, while events play and in the Spectator View.
+        /// turns their Auto-sort off and keeps the hand as it is. Allowed at any moment the hand is on screen, while an AI
+        /// Player decides and while events play; ignored for a card not in their hand, while the game is hidden and in the
+        /// Spectator View.
         /// During a discard, landing back inside the hand also unmarks the card, even at its original index.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
-            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            if (Screen.View == null || Spectating) return;
             var seat = Screen.Viewer.Index;
             var order = _handOrders[seat];
             var from = order.IndexOf(cardId);
@@ -679,12 +680,12 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player at the screen turns their Auto-sort on or off: while it is on, their hand is kept in
-        /// <see cref="AutoSort"/>'s order, and turning it off leaves the hand as it is. Allowed while an AI Player decides;
-        /// ignored while the game is hidden, while events play and in the Spectator View.
+        /// <see cref="AutoSort"/>'s order, and turning it off leaves the hand as it is. Allowed at any moment the hand is on
+        /// screen, while an AI Player decides and while events play; ignored while the game is hidden and in the Spectator View.
         /// </summary>
         public void SetAutoSort(bool on)
         {
-            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            if (Screen.View == null || Spectating) return;
             var seat = Screen.Viewer.Index;
             if (_autoSorts[seat] == on) return;
             _autoSorts[seat] = on;
@@ -1511,9 +1512,8 @@ namespace StarCartel.Interaction
                 shield != null ? PromptFor(view, shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
-                    : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
-                    : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
-                    : Prompt(view, winningHint),
+                    : waitingOnAI != null ? ""
+                    : Prompt(view),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
@@ -2017,7 +2017,7 @@ namespace StarCartel.Interaction
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
-        private string Prompt(PlayerView view, WinningHint winningHint)
+        private string Prompt(PlayerView view)
         {
             var name = _names[Viewer.Index];
             switch (_step)
@@ -2037,9 +2037,7 @@ namespace StarCartel.Interaction
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
-            var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
-            if (freePlay && view.IsAtMatchPoint(Viewer))
-                return winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
+            if (view.PendingDecision != null && view.PendingDecision.Player != Viewer) return "";
             return Prompts.For(view, _names);
         }
 
