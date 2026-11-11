@@ -103,6 +103,9 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+
+        /// <summary>The speed the event player was last told to play at after the speed-up key changed; the event player only hears about changes.</summary>
+        private PlaybackSpeed _playbackSpeed;
         private InputAction _pointerClick;
         private readonly Dictionary<InputControl, Vector2> _pointerPresses = new Dictionary<InputControl, Vector2>();
 
@@ -353,6 +356,8 @@ namespace StarCartel.Presentation
                 return;
             }
             if (pauseScreen.IsPaused) return;
+            // Holding the key speeds up the AI Players and the playback; the session decides what that means.
+            _session.SetSpeedUpHeld(speedUp.IsPressed());
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
             ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
@@ -363,10 +368,10 @@ namespace StarCartel.Presentation
             }
             if (eventPlayer.IsPlaying)
             {
-                if (speedUp.WasPressedThisFrame())
+                if (_session.Screen.Playback != _playbackSpeed)
                 {
-                    _session.SpeedUpPlayback();
-                    eventPlayer.SetSpeed(_session.Screen.Playback);
+                    _playbackSpeed = _session.Screen.Playback;
+                    eventPlayer.SetSpeed(_playbackSpeed);
                 }
                 return;
             }
@@ -377,7 +382,7 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
                 SetThinkingSignal(false);
             }
-            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || Time.unscaledTime >= _nextAIStep))
             {
                 var thinking = false;
                 Act(() => thinking = _session.BeginAIThinking());

@@ -252,35 +252,31 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ASecondGroupOfTheSameSystem_LeavesFromItsOwnOrbit_AndSkipOrDisableRestoresTheDestination()
+        public IEnumerator ASecondGroupOfTheSameSystem_LeavesFromItsOwnOrbit_AndDisablingRestoresTheDestination()
         {
-            foreach (var disable in new[] { false, true })
-            {
-                yield return OpenScene();
-                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-                var game = TwoDracoGroups();
-                renderer.Render(Snapshot(game, 0), false);
-                yield return null;
-                var victim = new PlayerId(2);
-                var group = game.ViewFor(new PlayerId(0)).Tables[victim].Where(g => g.System == StarSystemId.Draco).Last();
-                var source = renderer.PlanetGroupOf(victim, StarSystemId.Draco, 1);
-                var centre = source.TransformPoint(source.rect.center);
-                var events = Invade(game, group);
-                var screen = WithEvents(Snapshot(game, 0), events);
-                renderer.Render(screen, false);
-                var playback = Object.FindFirstObjectByType<EventPlayer>();
-                playback.Play(screen, "Space", 0f, FeedbackContext.For(screen, false, AISpeed.Normal), () => { });
-                var orbit = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(r => r.name == "System Invasion orbit");
-                Assert.Less(Vector3.Distance(centre, orbit.position), 1f);
-                var destination = renderer.PlanetGroupOf(new PlayerId(0), StarSystemId.Draco, 0);
-                Assert.AreEqual(0f, destination.GetComponent<CanvasGroup>().alpha);
-                if (disable) playback.enabled = false;
-                else playback.SetSpeed(PlaybackSpeed.Skip);
-                yield return null;
-                Assert.IsFalse(playback.IsPlaying);
-                Assert.AreEqual(1f, destination.GetComponent<CanvasGroup>().alpha);
-                Assert.IsFalse(Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Any(r => r.name == "System Invasion orbit"));
-            }
+            yield return OpenScene();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = TwoDracoGroups();
+            renderer.Render(Snapshot(game, 0), false);
+            yield return null;
+            var victim = new PlayerId(2);
+            var group = game.ViewFor(new PlayerId(0)).Tables[victim].Where(g => g.System == StarSystemId.Draco).Last();
+            var source = renderer.PlanetGroupOf(victim, StarSystemId.Draco, 1);
+            var centre = source.TransformPoint(source.rect.center);
+            var events = Invade(game, group);
+            var screen = WithEvents(Snapshot(game, 0), events);
+            renderer.Render(screen, false);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            playback.Play(screen, "Space", 0f, FeedbackContext.For(screen, false, AISpeed.Normal), () => { });
+            var orbit = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(r => r.name == "System Invasion orbit");
+            Assert.Less(Vector3.Distance(centre, orbit.position), 1f);
+            var destination = renderer.PlanetGroupOf(new PlayerId(0), StarSystemId.Draco, 0);
+            Assert.AreEqual(0f, destination.GetComponent<CanvasGroup>().alpha);
+            playback.enabled = false;
+            yield return null;
+            Assert.IsFalse(playback.IsPlaying);
+            Assert.AreEqual(1f, destination.GetComponent<CanvasGroup>().alpha);
+            Assert.IsFalse(Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Any(r => r.name == "System Invasion orbit"));
         }
 
         [UnityTest]

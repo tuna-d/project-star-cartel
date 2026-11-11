@@ -6,7 +6,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The pace of an AI Player's turn in a <see cref="HotSeatSession"/>: the speed-up hint shows during AI turns only, and
-    /// a decision with a single sensible option is not waited on.
+    /// a decision with a single sensible option is not waited on, nor is any step while the speed-up key is held.
     /// </summary>
     public class AIPaceSessionTests
     {
@@ -135,6 +135,82 @@ namespace StarCartel.Tests
         {
             var session = HumanThenAI();
 
+            Assert.IsFalse(session.Screen.AIStepInstant);
+        }
+
+        // --- holding the speed-up key ---
+
+        /// <summary>A session whose next AI step is due and takes a real choice, so it keeps the pause (see <see cref="SomeAIDecisionsAreInstant_AndOthersAreNot"/>).</summary>
+        private static HotSeatSession WithAPacedStepDue()
+        {
+            var session = AIPlayersOnly(Difficulty.Easy);
+            for (var step = 0; step < 4000 && session.Screen.WinnerScreen == null; step++)
+            {
+                if (session.Screen.AIStepDue)
+                {
+                    if (!session.Screen.AIStepInstant) return session;
+                    session.StepAI();
+                }
+                else session.PlaybackFinished();
+            }
+            Assert.Fail("no paced AI step came up");
+            return session;
+        }
+
+        [Test]
+        public void HoldingTheSpeedUpKey_RunsADueAIStepAtOnce()
+        {
+            var session = WithAPacedStepDue();
+            Assert.IsFalse(session.Screen.AIStepInstant, "the pause applies before the key is held");
+
+            session.SetSpeedUpHeld(true);
+
+            Assert.IsTrue(session.Screen.AIStepDue);
+            Assert.IsTrue(session.Screen.AIStepInstant);
+        }
+
+        [Test]
+        public void LettingGoOfTheSpeedUpKey_BringsTheAIPauseBackAtOnce()
+        {
+            var session = WithAPacedStepDue();
+            session.SetSpeedUpHeld(true);
+
+            session.SetSpeedUpHeld(false);
+
+            Assert.IsTrue(session.Screen.AIStepDue);
+            Assert.IsFalse(session.Screen.AIStepInstant);
+        }
+
+        [Test]
+        public void HoldingTheSpeedUpKey_KeepsEveryAIStepOfATurnInstant_AndTheEventsFast()
+        {
+            var session = AIPlayersOnly(Difficulty.Easy);
+            session.SetSpeedUpHeld(true);
+            var steps = 0;
+
+            for (var step = 0; step < 4000 && session.Screen.WinnerScreen == null; step++)
+            {
+                if (session.Screen.AIStepDue)
+                {
+                    Assert.IsTrue(session.Screen.AIStepInstant, "step " + step);
+                    session.StepAI();
+                    steps++;
+                    if (session.Screen.EventsToPlay.Count > 0) Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback, "step " + step);
+                }
+                else session.PlaybackFinished();
+            }
+
+            Assert.Greater(steps, 10);
+        }
+
+        [Test]
+        public void HoldingTheSpeedUpKey_WaitsForNoOneWhenNoStepIsDue()
+        {
+            var session = HumanThenAI();
+
+            session.SetSpeedUpHeld(true);
+
+            Assert.IsFalse(session.Screen.AIStepDue);
             Assert.IsFalse(session.Screen.AIStepInstant);
         }
     }

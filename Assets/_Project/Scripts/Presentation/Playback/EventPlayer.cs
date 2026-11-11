@@ -144,13 +144,12 @@ namespace StarCartel.Presentation
             _playing = StartCoroutine(PlayAll());
         }
 
-        /// <summary>Plays the rest faster, or skips straight to the end.</summary>
+        /// <summary>Plays the rest at <paramref name="speed"/>.</summary>
         public void SetSpeed(PlaybackSpeed speed)
         {
             _speed = speed == PlaybackSpeed.Fast ? FastSpeed : 1f;
             if (_animation.isAlive) _animation.timeScale = _speed;
             _effects?.SetSpeed(_speed);
-            if (speed == PlaybackSpeed.Skip && IsPlaying) Finish(true);
         }
 
         private IEnumerator PlayAll()
@@ -177,7 +176,7 @@ namespace StarCartel.Presentation
             }
             while (_effects.CompletionPlaying) yield return null;
             _playing = null;
-            Finish(false);
+            Finish();
         }
 
         /// <summary>
@@ -215,22 +214,18 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Ends playback at once: every card shows in its place. The lines of the events skipped join the Move Log as the
-        /// screen is drawn again once playback is reported finished.
+        /// Ends playback once every event has played: the last effects fade out over the finished screen, which is drawn
+        /// again once playback is reported finished.
         /// </summary>
-        private void Finish(bool skipped)
+        private void Finish()
         {
             if (_playing != null) StopCoroutine(_playing);
             _playing = null;
             _animation.Stop();
             EndInvasions();
-            // Skipped, the ledger goes at once (it is drawn again as it stands); one left open for a demand that goes on stays.
-            if (skipped) EndPayment();
-            else _sparks?.Stop();
-            // Skipped, every effect ends at once; played to the end, the last ones fade out over the finished screen.
-            if (skipped) _effects.Stop();
-            else _effects.Settle();
-            // The events have played, so the warning is about the screen as it now stands; a skip still hears it.
+            _sparks?.Stop();
+            _effects.Settle();
+            // The events have played, so the warning is about the screen as it now stands.
             Perform(Feedback.ForMatchPointAlerts(_screen.MatchPointAlerts, _feedback));
 
             moveLog.ShowHint(null);

@@ -252,32 +252,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SpeedUpAndSkip_SettleThePlanet_AndRemoveEverySatelliteDrawing()
+        public IEnumerator SpeedUp_SettlesThePlanet_AndRemovesEverySatelliteDrawing()
         {
             yield return Open();
-            foreach (var skip in new[] { false, true })
+            var game = ReadyGame();
+            _renderer.Render(Snapshot(game, 2), false);
+            yield return null;
+            var events = Steal(game, new PlayerId(2));
+            var screen = WithEvents(Snapshot(game, 2), events);
+            _renderer.Render(screen, false);
+            _playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Fast), () => { });
+            for (var time = 0f; _playback.IsPlaying && time < 3f; time += Time.unscaledDeltaTime)
             {
-                var game = ReadyGame();
-                _renderer.Render(Snapshot(game, 2), false);
+                if (Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" && i.isActiveAndEnabled)) break;
                 yield return null;
-                var events = Steal(game, new PlayerId(2));
-                var screen = WithEvents(Snapshot(game, 2), events);
-                _renderer.Render(screen, false);
-                _playback.Play(screen, "Space", 0.4f, FeedbackContext.For(screen, false, AISpeed.Fast), () => { });
-                for (var time = 0f; _playback.IsPlaying && time < 3f; time += Time.unscaledDeltaTime)
-                {
-                    if (Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" && i.isActiveAndEnabled)) break;
-                    yield return null;
-                }
-                _playback.SetSpeed(skip ? PlaybackSpeed.Skip : PlaybackSpeed.Fast);
-                for (var time = 0f; _playback.IsPlaying && time < 5f; time += Time.unscaledDeltaTime) yield return null;
-                yield return null;
-                Assert.IsFalse(_playback.IsPlaying);
-                AssertGroup(new PlayerId(0), 2);
-                AssertGroup(new PlayerId(1), 1);
-                Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" || i.name == "Spy Satellite beam"));
-                Assert.IsFalse(Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.name.StartsWith("Ghost ")));
             }
+            _playback.SetSpeed(PlaybackSpeed.Fast);
+            for (var time = 0f; _playback.IsPlaying && time < 5f; time += Time.unscaledDeltaTime) yield return null;
+            yield return null;
+            Assert.IsFalse(_playback.IsPlaying);
+            AssertGroup(new PlayerId(0), 2);
+            AssertGroup(new PlayerId(1), 1);
+            Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" || i.name == "Spy Satellite beam"));
+            Assert.IsFalse(Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.name.StartsWith("Ghost ")));
         }
     }
 }

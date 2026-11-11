@@ -174,7 +174,7 @@ namespace StarCartel.Tests
                     var before = session.Screen;
                     if (before.InputLocked)
                     {
-                        if (intents % 3 == 0) session.SpeedUpPlayback();
+                        session.SetSpeedUpHeld(intents % 3 == 0);
                         session.PlaybackFinished();
                         continue;
                     }
