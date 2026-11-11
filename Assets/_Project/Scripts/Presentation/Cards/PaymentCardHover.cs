@@ -108,7 +108,7 @@ namespace StarCartel.Presentation
 
         private void Apply()
         {
-            var eased = 1f - (1f - _hover) * (1f - _hover);
+            var eased = CardReveal.Shape(_hover, reduceMotion: false);
             var grown = 1f + Growth * eased;
             _rect.localScale = new Vector3(_restScale.x * grown, _restScale.y * grown, 1f);
             if (_labelGroup != null) _labelGroup.alpha = eased;

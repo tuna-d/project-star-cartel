@@ -325,7 +325,7 @@ namespace StarCartel.Presentation
             {
                 ShowGame(screen);
                 PlayPaymentMotion(screen, motion);
-                PlayPickFlights(previous, screen);
+                PlayPickRises(previous, screen);
             }
             ReturnPlayPicture();
             var badges = 0;

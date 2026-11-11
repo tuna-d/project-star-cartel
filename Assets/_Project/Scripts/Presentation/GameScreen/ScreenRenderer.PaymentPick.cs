@@ -15,14 +15,14 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        private const float PickFlight = 0.6f, PickHold = 0.9f, PickRise = 10f, PickWidth = 160f, PickHeight = 44f;
+        private const float PickRiseTime = 0.6f, PickHold = 0.9f, PickRise = 10f, PickGap = 12f, PickHeight = 44f;
 
         /// <summary>The name of the "+N◆" in the air.</summary>
         internal const string PickValueName = "Pick value";
 
         private RectTransform _pickLayer;
 
-        /// <summary>The layer the picked values fly on: right over the Ledger, so they stay in view when they land in it.</summary>
+        /// <summary>The layer the picked values rise on: right over the Ledger, so they stay in view beside its total.</summary>
         private RectTransform PickLayer()
         {
             var parent = (RectTransform)tableArea.parent;
@@ -33,9 +33,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// After the screen is drawn: sends the value of every card <paramref name="screen"/> has picked that <paramref name="previous"/>
-        /// had not, while the same viewer pays in both, to the Ledger row's total.
+        /// had not, while the same viewer pays in both, rising beside the Ledger row's total.
         /// </summary>
-        private void PlayPickFlights(ScreenModel previous, ScreenModel screen)
+        private void PlayPickRises(ScreenModel previous, ScreenModel screen)
         {
             if (!screen.ViewerPays)
             {
@@ -48,35 +48,40 @@ namespace StarCartel.Presentation
             var row = screen.Ledger.RowOf(screen.Viewer);
             foreach (var card in row.Chosen.Where(c => !previous.ChosenCards.Contains(c.InstanceId)))
             {
-                // Over the total's start, where the number it adds to is.
-                var into = total.rectTransform;
-                var at = into.TransformPoint(new Vector3(into.rect.xMin + Mathf.Min(into.rect.width / 2f, 90f), into.rect.center.y, 0f));
-                RiseValue("+" + Crystals.Format(card.Definition.CashValue), at);
+                RiseValue("+" + Crystals.Format(card.Definition.CashValue), total);
             }
         }
 
-        /// <summary>A "+N◆" at <paramref name="at"/> (a world point) that rises a little and fades, gone once it has.</summary>
-        private void RiseValue(string text, Vector3 at)
+        /// <summary>
+        /// A "+N◆" that rises a little and fades, gone once it has, beside <paramref name="total"/>: just after where its text
+        /// ends, never on the text itself, and inside the box the text has.
+        /// </summary>
+        private void RiseValue(string text, TMP_Text total)
         {
-            var label = Ui.Text(PickValueName, PickLayer(), boldFont, Tokens.Type.Lead, CardPalette.Crystal, TextAlignmentOptions.Center, text);
+            var label = Ui.Text(PickValueName, PickLayer(), boldFont, Tokens.Type.Lead, CardPalette.Crystal, TextAlignmentOptions.Left, text);
             label.raycastTarget = false;
             label.overflowMode = TextOverflowModes.Overflow;
             label.textWrappingMode = TextWrappingModes.NoWrap;
+            var width = Mathf.Ceil(label.GetPreferredValues(text).x);
             var rect = label.rectTransform;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(PickWidth, PickHeight);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = new Vector2(width, PickHeight);
             var group = label.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             var move = !ReduceMotion;
+            total.ForceMeshUpdate();
+            var box = total.rectTransform;
+            var left = Mathf.Min(total.textBounds.max.x + PickGap, box.rect.xMax - width);
+            var at = box.TransformPoint(new Vector3(left, box.rect.center.y, 0f));
             rect.position = at;
             var rise = rect.parent.TransformVector(Vector3.up * PickRise);
-            var length = move ? PickFlight : PickHold;
+            var length = move ? PickRiseTime : PickHold;
             Tween.Custom(0f, 1f, length, k =>
             {
                 if (label == null) return;
                 if (move)
                 {
-                    rect.position = at + rise * (1f - (1f - k) * (1f - k));
+                    rect.position = at + rise * CardReveal.Shape(k, reduceMotion: false);
                     group.alpha = 1f - Mathf.Clamp01((k - 0.5f) / 0.5f);
                 }
                 else group.alpha = 1f - Mathf.Clamp01((k - 0.4f) / 0.6f);

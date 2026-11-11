@@ -26,7 +26,7 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
-        /// <summary>Ticket #502: a Galactic Gala between payments, with the paid total and remaining debt.</summary>
+        /// <summary>A Galactic Gala between payments, with the paid total and remaining debt.</summary>
         [UnityTest]
         public IEnumerator SavesAGalacticGalaMidPayment_InLandscapeAndPortrait()
         {
@@ -253,7 +253,7 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
-        /// <summary>Ticket #512: the Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
+        /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
         [UnityTest]
         public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
         {

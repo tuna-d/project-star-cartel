@@ -67,7 +67,7 @@ namespace StarCartel.Presentation
             bandRect.sizeDelta = new Vector2(bandWidth, h * 2.2f);
             bandRect.localRotation = Quaternion.Euler(0f, 0f, SheenTilt);
 
-            void Update()
+            void AnimateRim()
             {
                 var time = Time.unscaledTimeAsDouble;
                 var breath = 0.5f + 0.5f * Mathf.Cos((float)(time % RimBreathPeriod / RimBreathPeriod) * 2f * Mathf.PI);
@@ -76,8 +76,8 @@ namespace StarCartel.Presentation
                 var sweep = Mathf.Clamp01((float)(time % SheenPeriod) / SheenSweep);
                 bandRect.anchoredPosition = new Vector2(Mathf.Lerp(-bandWidth, w + bandWidth, sweep), 0f);
             }
-            Update();
-            Tween.Custom(frame, 0f, 1f, 1f, (_, _) => Update(), Ease.Linear, cycles: -1, useUnscaledTime: true);
+            AnimateRim();
+            Tween.Custom(frame, 0f, 1f, 1f, (_, _) => AnimateRim(), Ease.Linear, cycles: -1, useUnscaledTime: true);
             return frame;
         }
     }

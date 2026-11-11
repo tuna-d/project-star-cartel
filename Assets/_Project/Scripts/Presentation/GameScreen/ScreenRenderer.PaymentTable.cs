@@ -43,7 +43,7 @@ namespace StarCartel.Presentation
     /// The viewer's Table while they pay: instead of the Holo Floor, its cards (the Vault first, then each Planet Group as a
     /// cascade under a header, the Unassigned Rogue Planets last) lie in one row under the Payment Ledger, in a four-column
     /// grid in portrait. A card that can pay carries no badge: the pointer resting on it lifts it and shows its "+N◆" above
-    /// it (and slides the cards in front of a covered card down, see <see cref="PaymentAccordion"/>), and picking it sends that "+N◆" to the Ledger row's total (see <see cref="PlayPickFlights"/>). A Rogue Planet is
+    /// it (and slides the cards in front of a covered card down, see <see cref="PaymentAccordion"/>), and picking it makes that "+N◆" rise beside the Ledger row's total (see <see cref="PlayPickRises"/>). A Rogue Planet is
     /// greyed with "CAN'T PAY", and a picked card lifts and turns teal. Draws what <see cref="ScreenModel"/> states and decides nothing.
     /// </summary>
     public sealed partial class ScreenRenderer
