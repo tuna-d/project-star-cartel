@@ -153,7 +153,7 @@ namespace StarCartel.Presentation
                 var view = AddCard(column, card, 0f, geometry.StackTop + c * geometry.Step, geometry.Scale, ClickFor(screen, card), placementOf(card),
                     plateOnTop: true);
                 view.PaymentValueOnTop = true;
-                MarkPaymentCard(screen, view, card);
+                MarkPaymentCard(screen, view, card, (geometry.StackTop + c * geometry.Step - geometry.LabelHeight) / geometry.Scale);
                 shown.Add((view, card));
             }
             // The pills lie in the column over every card, so a card below does not hide them.
@@ -184,9 +184,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// A card of the Table while paying: picked it lifts and turns teal; one that cannot pay is greyed; one that can can
-        /// be dragged to the Ledger's row, and lifts with its value over it while the pointer rests on it.
+        /// be dragged to the Ledger's row, and lifts with its value over it while the pointer rests on it. <paramref name="roomAbove"/> is the room, in card pixels, between the card's rest top and the bottom of its column heading, which the value must not cover.
         /// </summary>
-        private void MarkPaymentCard(ScreenModel screen, CardView view, Card card)
+        private void MarkPaymentCard(ScreenModel screen, CardView view, Card card, float roomAbove)
         {
             var id = card.InstanceId;
             if (screen.ChosenCards.Contains(id))
@@ -198,7 +198,7 @@ namespace StarCartel.Presentation
             if (!screen.SelectableCards.Contains(id)) return;
             EnableAssetDrag(screen, view, card);
             if (!screen.ChosenCards.Contains(id))
-                view.gameObject.AddComponent<PaymentCardHover>().Init("+" + Crystals.Format(card.Definition.CashValue), boldFont, CardPalette.Crystal, CardWidth);
+                view.gameObject.AddComponent<PaymentCardHover>().Init("+" + Crystals.Format(card.Definition.CashValue), boldFont, CardPalette.Crystal, CardWidth, CardHeight, roomAbove);
         }
 
         /// <summary>

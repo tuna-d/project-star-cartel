@@ -1012,11 +1012,12 @@ namespace StarCartel.Presentation
                 var foot = safe.rect.yMin + Tokens.Space.M;
                 if (IsPortrait && !paying)
                 {
-                    // Leave the HAND strip its full height below the Vault label.
+                    // Leave the HAND strip its full height below the Vault label (and the room reserved under it).
                     var handCrest = handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight;
                     foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handCrest))).y + Tokens.Space.M;
                 }
-                var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin;
+                // The ring and its label keep the place they had with the caption that used to lie under the label: its room stays reserved.
+                var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin - VaultCaptionRoom();
                 vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);
             }
             if (paying) return;
@@ -1037,6 +1038,19 @@ namespace StarCartel.Presentation
 
         /// <summary>How far a covered card of the Vault Shelf rises while hovered or held, in the shelf's pixels.</summary>
         private const float VaultShelfLift = 10f;
+
+        /// <summary>
+        /// The height the line "x · n cards" under the VAULT label took before the label stood alone (its text height and four
+        /// pixels), which the Vault keeps free below the label so the ring and the label keep their place on every layout.
+        /// </summary>
+        private float VaultCaptionRoom()
+        {
+            var probe = _style.Body("Vault caption room", vaultArea, Crystals.Format(0) + " · 0 cards", Tokens.Type.Label,
+                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
+            var room = Mathf.Ceil(probe.GetPreferredValues(probe.text).y) + 4f;
+            DestroyImmediate(probe.gameObject);
+            return room;
+        }
 
         /// <summary>
         /// How far each of <paramref name="count"/> overlapping cards lies below the one before: <paramref name="preferred"/>, closer
@@ -1122,8 +1136,9 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The viewer's hand in their order, centred and overlapping when it is wide. Cards that cannot be clicked now are
         /// dimmed, except while events play; the selected card is raised and outlined, the cards chosen to discard or the
-        /// Double Taxes added to a Tax Levy are raised and tagged. Unless events play, a card dragged along the hand moves
-        /// to the place nearest where it is let go, even while an AI Player decides; not in the Spectator View.
+        /// Double Taxes added to a Tax Levy are raised and tagged. A card dragged along the hand moves
+        /// to the place nearest where it is let go, even while an AI Player decides and while events play; it can be played by
+        /// dropping it only while no events play. Not in the Spectator View.
         /// </summary>
         private void ShowHand(ScreenModel screen)
         {
@@ -1132,7 +1147,7 @@ namespace StarCartel.Presentation
             // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment), so it needs no dimming.
             handGroup.alpha = 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
-            var held = _held != null && screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView
+            var held = _held != null && !screen.IsSpectatorView
                 && screen.Hand.Any(c => c.InstanceId == _heldId) ? _held : null;
             // A pointer resting on a hand card is carried over to the card's new juice: the pointer never learns the hand was drawn again.
             var pointerOn = new Dictionary<int, CardJuice.PointerState>();
@@ -1200,12 +1215,13 @@ namespace StarCartel.Presentation
                         if (pointerOn.TryGetValue(id, out var resting)) resumes.Add((juice, resting));
                     }
                 }
-                if (screen.EventsToPlay.Count == 0 && !screen.IsSpectatorView)
+                if (!screen.IsSpectatorView)
                 {
                     var from = i;
                     var previewIndex = i;
                     var drag = keeps ? held : card.gameObject.AddComponent<CardDrag>();
-                    screen.DropZones.TryGetValue(id, out var offers);
+                    IReadOnlyList<DropOffer> offers = null;
+                    if (screen.EventsToPlay.Count == 0) screen.DropZones.TryGetValue(id, out offers);
                     int LandingIndex(Vector2 position) =>
                         step > 0f ? Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1) : 0;
                     drag.Init(dropped =>

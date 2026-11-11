@@ -356,7 +356,8 @@ namespace StarCartel.Presentation
             }
             if (pauseScreen.IsPaused) return;
             // Holding the key speeds up the AI Players and the playback; the session decides what that means.
-            _session.SetSpeedUpHeld(speedUp.IsPressed());
+            // A tap that goes down and up between two frames is still a brief hold: the frame it went down counts as held.
+            _session.SetSpeedUpHeld(speedUp.IsPressed() || speedUp.WasPressedThisFrame());
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
             ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())

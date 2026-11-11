@@ -28,9 +28,10 @@ namespace StarCartel.Presentation
         private string _value;
         private TMP_FontAsset _font;
         private Color _colour;
-        private float _cardWidth;
+        private float _cardWidth, _cardHeight, _roomAbove;
         private RectTransform _rect;
         private TMP_Text _label;
+        private GameObject _box;
         private CanvasGroup _labelGroup;
         private bool _hovering;
         private bool _dragging;
@@ -38,13 +39,17 @@ namespace StarCartel.Presentation
         private Vector3 _restScale;
 
         /// <param name="cardWidth">The card's width in its own pixels, which the value is centred over.</param>
+        /// <param name="cardHeight">The card's height in its own pixels.</param>
+        /// <param name="roomAbove">The room, in card pixels, between the card's rest top and the bottom of its column heading. The value rises above the card when it fits there, so it never covers the heading; otherwise it lies on the card's face.</param>
         /// <param name="value">What the card is worth, as shown over it, such as "+3◆".</param>
-        public void Init(string value, TMP_FontAsset font, Color colour, float cardWidth)
+        public void Init(string value, TMP_FontAsset font, Color colour, float cardWidth, float cardHeight, float roomAbove)
         {
             _value = value;
             _font = font;
             _colour = colour;
             _cardWidth = cardWidth;
+            _cardHeight = cardHeight;
+            _roomAbove = roomAbove;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -82,17 +87,27 @@ namespace StarCartel.Presentation
             if (_label == null) CreateLabel();
         }
 
+        /// <summary>
+        /// The value rises above the card; where the heading of its column is too near for that (the first card of a column, or a
+        /// tight stack) it lies on the card's face instead, on a plate, so it never covers the heading.
+        /// </summary>
         private void CreateLabel()
         {
-            var text = Ui.Text(ValueName, transform, _font, ValueSize, _colour, TextAlignmentOptions.Center, _value);
+            var height = ValueSize * 1.25f;
+            var needed = height + ValueGap + Lift + _cardHeight * Growth / 2f;
+            var above = _roomAbove >= needed;
+            var box = Ui.Rect("Hover value box", transform, typeof(CanvasGroup));
+            Ui.Place(box, 0f, above ? -(height + ValueGap) : (_cardHeight - height) / 2f, _cardWidth, height);
+            _box = box.gameObject;
+            _labelGroup = box.GetComponent<CanvasGroup>();
+            _labelGroup.blocksRaycasts = false;
+            _labelGroup.alpha = 0f;
+            if (!above) Ui.Stretch(Ui.Panel("Hover value plate", box, CardPalette.WithAlpha(Tokens.Colors.Background, 0.8f)).rectTransform);
+            var text = Ui.Text(ValueName, box, _font, ValueSize, _colour, TextAlignmentOptions.Center, _value);
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            var height = ValueSize * 1.25f;
-            Ui.Place(text.rectTransform, 0f, -(height + ValueGap), _cardWidth, height);
-            _labelGroup = text.gameObject.AddComponent<CanvasGroup>();
-            _labelGroup.blocksRaycasts = false;
-            _labelGroup.alpha = 0f;
+            Ui.Stretch(text.rectTransform);
             _label = text;
         }
 
@@ -125,7 +140,8 @@ namespace StarCartel.Presentation
             }
             if (_label != null)
             {
-                Destroy(_label.gameObject);
+                Destroy(_box);
+                _box = null;
                 _label = null;
                 _labelGroup = null;
             }

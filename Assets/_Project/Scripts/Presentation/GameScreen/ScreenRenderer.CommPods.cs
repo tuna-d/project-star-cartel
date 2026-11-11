@@ -130,6 +130,9 @@ namespace StarCartel.Presentation
         }
 
         private const string AvatarName = "Avatar";
+        
+        /// <summary>The layer of a Comm Pod over its miniature Holo Floor that holds the Complete Systems' rims, each named <see cref="RimNamePrefix"/> and its Star System.</summary>
+        internal const string RimLayerName = "Miniature rims", RimNamePrefix = "Complete frame ";
         private const string FoldGlowName = "Fold glow";
 
         /// <summary>Whether opening a Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
@@ -440,6 +443,7 @@ namespace StarCartel.Presentation
                 ? columnWidth + gap
                 : (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
             var left = (floor.rect.width - ((columns.Count - 1) * columnStep + columnWidth)) / 2f;
+            var rims = new List<RectTransform>();
             var labelWidth = Mathf.Min(columnWidth, columnStep - 1f);
             for (var i = 0; i < columns.Count; i++)
             {
@@ -466,7 +470,11 @@ namespace StarCartel.Presentation
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
                 }
-                if (rim != null) rim.SetAsLastSibling();
+                if (rim != null)
+                {
+                    rim.name = RimNamePrefix + root.name;
+                    rims.Add(rim);
+                }
                 var labelLeft = (columnWidth - labelWidth) / 2f;
                 if (column.IsComplete)
                 {
@@ -489,8 +497,12 @@ namespace StarCartel.Presentation
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
                 }
             }
-            // Overlapping neighbours must never cover a Complete System's rim: those columns are drawn last.
-            foreach (var root in floor.Cast<Transform>().Where(c => c.Find("Complete frame") != null).ToArray()) root.SetAsLastSibling();
+            // The rims lie in a layer over all the columns: overlapping neighbours, complete or not, never cover a Complete
+            // System's rim, whichever column is drawn first.
+            if (rims.Count == 0) return;
+            var layer = Ui.Rect(RimLayerName, parent);
+            Ui.Place(layer, 4f, top, width - 8f, height);
+            foreach (var rim in rims) rim.SetParent(layer, true);
         }
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
@@ -527,13 +539,18 @@ namespace StarCartel.Presentation
                 wanted.IntersectWith(new[] { first });
             }
             if (!ChoosingCards(screen)) return wanted;
-            if (screen.TargetedCards.Count > 0)
+            // At the confirm step (the choice side is Neither: every pick is made) only the drawer of the opponent whose card was
+            // picked stays open. Until then, and when no pick lies on an opponent's Table, the opponents holding cards to choose
+            // keep their drawers.
+            if (screen.ChoiceSide == CardChoiceSide.Neither && screen.TargetedCards.Count > 0)
             {
-                // Every pick is made and the play waits to be confirmed: only the drawer of the opponent whose card was picked stays open.
                 var picked = screen.Opponents.Where(t => HoldsPicked(screen, t)).Select(t => t.Player).ToList();
-                if (OneCommPodAtATime && picked.Count > 1) picked.RemoveRange(1, picked.Count - 1);
-                _openedCommPods.IntersectWith(picked);
-                return new HashSet<PlayerId>(picked);
+                if (picked.Count > 0)
+                {
+                    if (OneCommPodAtATime && picked.Count > 1) picked.RemoveRange(1, picked.Count - 1);
+                    _openedCommPods.IntersectWith(picked);
+                    return new HashSet<PlayerId>(picked);
+                }
             }
             var holding = screen.Opponents.Where(t => HoldsTargets(screen, t)).Select(t => t.Player).ToList();
             if (!OneCommPodAtATime)
