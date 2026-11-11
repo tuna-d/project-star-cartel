@@ -68,6 +68,7 @@ namespace StarCartel.Tests
             var card = Renderer.SummaryCard;
             var summary = Summary("Vex charged you 5 Cr (Bounty) · you paid 3 Cr and 2 Cr.", 0);
 
+            card.SetNames(GameLaunch.Setup.PlayerNames);
             card.Offer(new[] { summary });
             yield return null;
             yield return null;
@@ -77,6 +78,11 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.6f);
             Canvas.ForceUpdateCanvases();
             Assert.IsTrue(Shows(summary.Text), "The summary line is on the card.");
+            var avatar = card.Rect.GetComponentInChildren<PlayerAvatar>();
+            Assert.IsNotNull(avatar, "The acting player is shown as the shared Dial.");
+            Assert.AreEqual(PlayerAvatar.InitialOf(GameLaunch.Setup.PlayerNames[summary.Actor.Index]), avatar.Initial);
+            Assert.AreEqual(Color.HSVToRGB(0.69f, 0.5f, 0.85f), avatar.Colour);
+            Assert.IsTrue(Enumerable.Range(0, PlayerAvatar.SegmentCount).All(avatar.IsSegmentFull));
             var canvas = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
             var pill = BoxIn(canvas, (RectTransform)Log.GetComponentInChildren<Button>().transform);
             var box = BoxIn(canvas, card.Rect);

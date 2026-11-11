@@ -274,13 +274,9 @@ namespace StarCartel.Presentation
         /// <summary>The payer's Comm Pod colour with their initial, and their name, at the left of a row.</summary>
         private void ShowPayer(ScreenModel screen, PlayerId payer, Transform body, float top, float nameWidth, string owes)
         {
-            var swatch = Ui.Panel("Comm Pod", body, CommPodColour(payer));
-            swatch.sprite = Surfaces.Disc;
-            Ui.Place(swatch.rectTransform, LedgerPayerInset, top, LedgerSwatch, LedgerSwatch);
             var name = screen != null ? screen.NameOf(payer) : payer.ToString();
-            var initial = Ui.Text("Initial", swatch.transform, headingFont, Tokens.Type.Interface(22f), Tokens.Colors.Background, TextAlignmentOptions.Center,
-                name.Substring(0, 1).ToUpperInvariant());
-            Ui.Stretch(initial.rectTransform);
+            var avatar = PlayerAvatar.Create("Comm Pod", body, headingFont, CommPodColour(payer), PlayerAvatar.InitialOf(name), LedgerSwatch);
+            Ui.Place(avatar.rectTransform, LedgerPayerInset, top, LedgerSwatch, LedgerSwatch);
 
             var textLeft = LedgerPayerInset + LedgerSwatch + Tokens.Space.S;
             var label = _style.Heading("Name", body, name, Tokens.Type.Caption, colour: Tokens.Colors.Text);
