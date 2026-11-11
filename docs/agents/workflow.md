@@ -87,6 +87,10 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    - Effort is never below `medium`, and never `xhigh` or `max`.
    - The ticket's scope comes from the files it is expected to touch. When unsure, take
      `high`.
+   - The orchestrator may raise a `medium` row to `high` when the ticket is genuinely hard
+     despite its scope (complex state logic, several interacting systems, an unclear bug).
+     Write the reason in one sentence in the brief and repeat it in the final summary. It
+     never lowers a `high` row to `medium`.
    - After a ticket fails twice at `high`, never raise effort further. Move it to a stronger
      model under the approval rules of rules 4 and 5.
 7. **Worktrees and tests.**
