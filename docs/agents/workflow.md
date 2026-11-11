@@ -58,7 +58,7 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    the background.
 4. **Codex subagents.** Call `orchestrator_capabilities` once, before the first
    `delegate_task`. Start each with `target: {providerInstanceId: "codex", model,
-   options: {reasoningEffort: "medium"}}` and `isolation: "worktree"`. The child gets no
+   options: {reasoningEffort}}` (effort from rule 6) and `isolation: "worktree"`. The child gets no
    history: the brief holds pointers only (ticket and spec issue numbers, the integration
    branch, and "follow `AGENTS.md`, section 'As an implement-spec subagent'"). Choose the
    model by ticket:
@@ -72,8 +72,24 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
      (Agent tool `model: "haiku"`).
    - Default for implementers and review fixes: Sonnet 5.5.
    - Opus only with the repo owner's approval, asked the same way as `gpt-6-astra`.
-   - Subagents inherit the session's effort level; don't change it.
-6. **Worktrees and tests.**
+6. **Subagent effort.** Every subagent gets an explicit effort from this table, set on the
+   call (Agent tool `effort`, Codex `options.reasoningEffort`). It never depends on the
+   orchestrator's own effort. Take the first row that matches:
+
+   | Condition | Effort |
+   |---|---|
+   | Retry of a ticket that failed once | `high` |
+   | Ticket changes `GameCore` or `AI` (rules, game state, bot decisions) | `high` |
+   | Review subagents of `/code-review` (Standards, Spec) | `high` |
+   | Any subagent on Opus or `gpt-6-astra` | `high` |
+   | Everything else (Presentation/Editor/PlayMode tickets, review fixes, merges, conflict resolution, mechanical tickets, exploration) | `medium` |
+
+   - Effort is never below `medium`, and never `xhigh` or `max`.
+   - The ticket's scope comes from the files it is expected to touch. When unsure, take
+     `high`.
+   - After a ticket fails twice at `high`, never raise effort further. Move it to a stronger
+     model under the approval rules of rules 4 and 5.
+7. **Worktrees and tests.**
    - Run at most five Unity worktrees at once: each Library is about 5 GB, drive C: is
      small, and RAM and the providers' rate limits run out past that. Start the next
      ticket when one lands.
@@ -87,22 +103,22 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
      is found while the next tickets build. After every ticket has landed, it runs the
      full EditMode and PlayMode suites there once and reports the actual result. The
      integration worktree is not open in the Editor, so the owner keeps working.
-7. **Review.**
+8. **Review.**
    - A Codex subagent cannot start subagents, so it cannot run `/code-review`: it reviews
      its own diff against the ticket and fixes what it finds.
    - A `ready-for-codex` ticket with `needs-claude-review`: its subagent skips even that.
    - After all tickets land, the orchestrator runs the skill's `code-review` once over the
      integration branch (`medium` at most, never `ultra`). That review covers the
      `needs-claude-review` tickets.
-8. **Getting stuck.** Don't guess. If a subagent hits a gap or contradiction in the
+9. **Getting stuck.** Don't guess. If a subagent hits a gap or contradiction in the
    spec, a conflict with an ADR or `docs/rules.md`, a test that stays red after two
    attempts, or a design choice with more than one reasonable answer, ask the repo
    owner, naming the ticket and the options briefly. Unrelated tickets keep going
    meanwhile.
-9. **Finishing.** Open one PR from the integration branch into `development` that lists
+10. **Finishing.** Open one PR from the integration branch into `development` that lists
    the spec issue and every ticket it implements. After the code review, merge it without
    asking, then close the implemented tickets with `gh issue close`, and the spec issue
    too unless a `needs-art` ticket or a blocked ticket of the spec is still open.
-10. **Summary.** End with one short Turkish summary as bullet points: what each ticket
+11. **Summary.** End with one short Turkish summary as bullet points: what each ticket
     did, decisions, open points, the `needs-art` tickets left for the repo owner, and the
     actual test results. Keep it brief.
