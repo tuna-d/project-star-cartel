@@ -194,13 +194,9 @@ namespace StarCartel.Presentation
             var colour = _colourOf(summary.Actor);
             ModalGlass.Add(_rect, colour);
 
-            var avatar = Ui.Panel("Avatar", _rect, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
-            Ui.Place(avatar.rectTransform, Padding, Padding, AvatarSize, AvatarSize);
             var name = _names != null && summary.Actor.Index < _names.Count ? _names[summary.Actor.Index] : "?";
-            var initial = Ui.Text("Initial", avatar.transform, _headingFont, Tokens.Type.Interface(24f), Tokens.Colors.Text,
-                TextAlignmentOptions.Center, name.Substring(0, 1).ToUpperInvariant());
-            Ui.Stretch(initial.rectTransform);
-            initial.overflowMode = TextOverflowModes.Overflow;
+            var avatar = PlayerAvatar.Create("Avatar", _rect, _headingFont, colour, PlayerAvatar.InitialOf(name), AvatarSize);
+            Ui.Place(avatar.rectTransform, Padding, Padding, AvatarSize, AvatarSize);
 
             var textLeft = Padding + AvatarSize + 12f;
             var text = Ui.Text("Summary", _rect, _bodyFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.TopLeft, summary.Text);

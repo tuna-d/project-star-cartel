@@ -78,6 +78,16 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
             var ledger = renderer.Ledger;
             var root = ledger.Root;
+            var avatars = root.GetComponentsInChildren<PlayerAvatar>();
+            Assert.AreEqual(ledger.Ledger.Rows.Count, avatars.Length, "Every payer is shown as the shared Dial.");
+            foreach (var row in ledger.Ledger.Rows)
+            {
+                var initial = PlayerAvatar.InitialOf(session.Screen.NameOf(row.Payer));
+                var colour = Color.HSVToRGB((0.52f + 0.17f * row.Payer.Index) % 1f, 0.5f, 0.85f);
+                var avatar = avatars.Single(a => a.Colour == colour);
+                Assert.AreEqual(initial, avatar.Initial);
+                Assert.IsTrue(Enumerable.Range(0, PlayerAvatar.SegmentCount).All(avatar.IsSegmentFull));
+            }
             Assert.LessOrEqual(root.rect.height, portrait ? 380f : 320f, "The Ledger leaves the Table visible below it.");
             Assert.Less(ledger.ViewerRow.anchoredPosition.y * -1f,
                 ((RectTransform)root.Find("Row 0")).anchoredPosition.y * -1f, "Your pane comes before the other payers.");

@@ -56,12 +56,7 @@ namespace StarCartel.Presentation
         private const float MiniatureScale = 0.28f;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
-        private const float CompleteFrameMargin = 3f;
-        private const float CompleteFrameThickness = 1.5f;
-        private const float CometLap = 4f;
-        private const int CometSegments = 8;
-        private const float CometSegmentSpacing = 4f;
-        private const float CometSegmentSize = 4f;
+
 
         [Header("Comm Pods")]
         [Tooltip("Holds the drawers the Comm Pods open into, over the screen's middle and under the overlay.")]
@@ -271,31 +266,15 @@ namespace StarCartel.Presentation
                 fold.raycastTarget = false;
                 Tween.Alpha(fold, 0f, 0.6f, useUnscaledTime: true);
             }
-            var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
+            // The shared Dial; its three segments are the Complete Systems, a segment not yet earned drawn dim.
+            var avatar = PlayerAvatar.Create(AvatarName, body.transform, headingFont, colour, PlayerAvatar.InitialOf(screen.NameOf(player)), AvatarSize);
             Ui.Place(avatar.rectTransform, avatarX, AvatarPadding, AvatarSize, AvatarSize);
-            var initial = Ui.Text("Initial", avatar.transform, headingFont, Tokens.Type.Interface(28f), Tokens.Colors.Text, TextAlignmentOptions.Center,
-                screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
-            Ui.Stretch(initial.rectTransform);
-            initial.overflowMode = TextOverflowModes.Overflow;
-            var arcs = new Image[CoreInfo.CompleteSystemsToWin];
-            for (var i = 0; i < arcs.Length; i++)
-            {
-                var arc = Ui.Panel($"Complete System {i + 1}", avatar.transform,
-                    i < table.CompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, Surfaces.Ring);
-                Ui.Stretch(arc.rectTransform);
-                arc.type = Image.Type.Filled;
-                arc.fillMethod = Image.FillMethod.Radial360;
-                arc.fillOrigin = (int)Image.Origin360.Top;
-                arc.fillAmount = 0.30f;
-                arc.rectTransform.localRotation = Quaternion.Euler(0, 0, -120f * i);
-                arc.raycastTarget = false;
-                arcs[i] = arc;
-            }
-            // Playback owns when the arcs advance; keep its counter beside the avatar without drawing a second counter.
+            for (var i = 0; i < PlayerAvatar.SegmentCount; i++) avatar.SetSegment(i, i < table.CompleteSystems);
+            // Playback owns when the segments advance; keep its counter beside the avatar without drawing a second counter.
             var systems = Ui.Text("Systems", avatar.transform, boldFont, Tokens.Type.Interface(12f), Color.clear, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
             systems.enabled = false;
-            RememberCommPodCounter(player, lit, systems, table.CompleteSystems, arcs);
+            RememberCommPodCounter(player, lit, systems, table.CompleteSystems, avatar);
             var name = _style.Heading("Name", body.transform, screen.NameOf(player), Tokens.Type.Interface(portrait ? 16f : 20f), colour: Tokens.Colors.Text);
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
@@ -332,7 +311,7 @@ namespace StarCartel.Presentation
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
             if (screen.SelectablePlayers.Contains(player))
             {
-                Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
                 Clickable(body, () => PlayerChosen?.Invoke(player));
             }
             else
@@ -340,12 +319,31 @@ namespace StarCartel.Presentation
                 if (screen.SelectablePlayers.Count > 0) Dim(body.gameObject);
                 else if (holdsTargets)
                 {
-                    Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                    HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
                     if (Targeting(screen)) outline.effectColor = Tokens.Colors.Accent;
                 }
                 Clickable(body, () => ToggleCommPod(player));
             }
         }
+
+        /// <summary>
+        /// The accent ring around a Comm Pod's avatar that marks a player to choose or one holding cards to choose. It is a disc
+        /// behind the Dial, wider by the highlight width on every side, with the pill's colour on top so only the ring shows
+        /// and the Dial itself is not outlined.
+        /// </summary>
+        private void HighlightAvatar(Transform parent, RectTransform avatar, float avatarX)
+        {
+            const string highlightName = "Avatar highlight";
+            var outer = Surfaces.DiscRect(AvatarSize + 2f * AvatarHighlightWidth);
+            var ring = Ui.Panel(highlightName, parent, Tokens.Colors.Accent, Surfaces.Disc);
+            Ui.Place(ring.rectTransform, avatarX + (AvatarSize - outer) / 2f, AvatarPadding + (AvatarSize - outer) / 2f, outer, outer);
+            var inner = Ui.Panel("Avatar backing", ring.transform, Tokens.Colors.Surface, Surfaces.Disc);
+            var inset = (outer - Surfaces.DiscRect(AvatarSize)) / 2f;
+            Ui.Stretch(inner.rectTransform, inset, inset, inset, inset);
+            ring.rectTransform.SetSiblingIndex(avatar.GetSiblingIndex());
+        }
+
+        private const float AvatarHighlightWidth = 4f;
 
         /// <summary>
         /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn
@@ -494,62 +492,6 @@ namespace StarCartel.Presentation
                 }
             }
         }
-        /// <summary>
-        /// The Comet rim of a Complete System's miniature: a thin frame in the Star System's colour around the stack, no fill, with
-        /// one bright arc that travels around it every <see cref="CometLap"/> seconds. Reduce Motion leaves the still frame.
-        /// </summary>
-        private void ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight)
-        {
-            var frame = Ui.Rect("Complete frame", column);
-            var w = cardWidth + 2f * CompleteFrameMargin;
-            var h = stackHeight + 2f * CompleteFrameMargin;
-            Ui.Place(frame, cardLeft - CompleteFrameMargin, -CompleteFrameMargin, w, h);
-            var line = CardPalette.WithAlpha(colour, 0.7f);
-            void Edge(string name, float x, float y, float edgeWidth, float edgeHeight)
-            {
-                var edge = Ui.Panel(name, frame, line);
-                Ui.Place(edge.rectTransform, x, y, edgeWidth, edgeHeight);
-                edge.raycastTarget = false;
-            }
-            Edge("Top", 0f, 0f, w, CompleteFrameThickness);
-            Edge("Bottom", 0f, h - CompleteFrameThickness, w, CompleteFrameThickness);
-            Edge("Left", 0f, 0f, CompleteFrameThickness, h);
-            Edge("Right", w - CompleteFrameThickness, 0f, CompleteFrameThickness, h);
-            if (ReduceMotion) return;
-
-            var comet = Ui.Stretch(Ui.Rect("Comet", frame));
-            var segments = new RectTransform[CometSegments];
-            for (var i = 0; i < segments.Length; i++)
-            {
-                var fade = 1f - (float)i / segments.Length;
-                var segment = Ui.Panel($"Comet {i}", comet, i == 0 ? CardPalette.WithAlpha(Color.white, 0.95f) : CardPalette.WithAlpha(colour, 0.15f + 0.75f * fade));
-                segment.raycastTarget = false;
-                segments[i] = segment.rectTransform;
-            }
-            // The arc runs along the frame's centre line, clockwise from its top-left corner; the head leads, the tail follows.
-            var inset = CompleteFrameThickness / 2f;
-            var rimW = w - 2f * inset;
-            var rimH = h - 2f * inset;
-            var perimeter = 2f * (rimW + rimH);
-            void Place()
-            {
-                var lap = (float)(Time.unscaledTimeAsDouble % CometLap / CometLap);
-                for (var i = 0; i < segments.Length; i++)
-                {
-                    var along = Mathf.Repeat(lap * perimeter - i * CometSegmentSpacing, perimeter);
-                    Vector2 point;
-                    if (along < rimW) point = new Vector2(along, 0f);
-                    else if (along < rimW + rimH) point = new Vector2(rimW, along - rimW);
-                    else if (along < 2f * rimW + rimH) point = new Vector2(rimW - (along - rimW - rimH), rimH);
-                    else point = new Vector2(0f, rimH - (along - 2f * rimW - rimH));
-                    Ui.Place(segments[i], inset + point.x - CometSegmentSize / 2f, inset + point.y - CometSegmentSize / 2f, CometSegmentSize, CometSegmentSize);
-                }
-            }
-            // Rebuilding a pod must not restart its arc at the top-left on every AI step.
-            Place();
-            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(), Ease.Linear, cycles: -1, useUnscaledTime: true);
-        }
-
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, parent, colour);

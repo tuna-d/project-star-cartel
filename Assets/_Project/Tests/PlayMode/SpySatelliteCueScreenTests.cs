@@ -126,26 +126,25 @@ namespace StarCartel.Tests
             Assert.IsFalse(_playback.IsPlaying);
         }
 
-        private void AssertGroup(PlayerId owner, int count, int tax)
+        private void AssertGroup(PlayerId owner, int count)
         {
             var group = _renderer.PlanetGroupOf(owner, StarSystemId.Orion, 0);
             Assert.IsNotNull(group);
-            // A Holo Floor column's label, not its face-up cards, states what it holds and its Tax.
-            var labels = (owner == _renderer.Viewer ? group.Find("Label") : group).GetComponentsInChildren<TMP_Text>();
             if (owner == _renderer.Viewer)
-                Assert.AreEqual($"{count}/4", labels.Single(t => t.name == "Held").text);
-            else
             {
-                Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
-                    "The Comm Pod shows each held Planet as a card.");
-                Assert.AreEqual(0, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
-                    "A Comm Pod miniature draws no missing-Planet ghosts.");
+                // A Holo Floor column's label states what it holds; it shows Tax only for a Complete System carrying Add-ons, and
+                // these groups carry none.
+                var label = group.Find("Label");
+                Assert.AreEqual($"{count}/4", label.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+                Assert.IsNull(label.Find("Tax"), "A group without Add-ons shows no Tax in its heading.");
+                return;
             }
-            var amount = owner == _renderer.Viewer ? labels.Single(t => t.name == "Amount" && t.transform.parent.name == "Tax")
-                : labels.Single(t => t.name == "Amount" && t.transform.parent == group);
+            Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
+                "The Comm Pod shows each held Planet as a card.");
+            Assert.AreEqual(0, group.GetComponentsInChildren<Image>().Count(i => i.name == "Missing"),
+                "A Comm Pod miniature draws no missing-Planet ghosts.");
             // A Comm Pod miniature shows only held/size; Tax stays in the drawer.
-            if (owner == _renderer.Viewer) Assert.AreEqual(Crystals.Format(tax), amount.text);
-            else Assert.AreEqual($"{count}/4", amount.text);
+            Assert.AreEqual($"{count}/4", group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount" && t.transform.parent == group).text);
         }
 
         [UnityTest]
@@ -220,8 +219,8 @@ namespace StarCartel.Tests
                 Assert.IsTrue(sawPopup);
                 Assert.IsTrue(sawBeam, "The beam shows with Reduce Motion too; only its flicker is left out.");
                 Assert.AreEqual(!reduced, sawSpark);
-                AssertGroup(actor, 2, 2);
-                AssertGroup(victim, 1, 1);
+                AssertGroup(actor, 2);
+                AssertGroup(victim, 1);
                 foreach (var opponent in screen.Opponents)
                     CollectionAssert.AreEquivalent(
                         screen.View.Tables[opponent.Player].SelectMany(g => g.Cards.Concat(g.AddOns))
@@ -247,7 +246,7 @@ namespace StarCartel.Tests
             Assert.IsFalse(_playback.IsPlaying);
             // The completion star lands and the Tax pill changes after playback ended: effects never hold the game back.
             for (var time = 0f; time < 2f; time += Time.unscaledDeltaTime) yield return null;
-            AssertGroup(new PlayerId(0), 4, 4);
+            AssertGroup(new PlayerId(0), 4);
             Assert.IsFalse(_renderer.CommPodOf(new PlayerId(1)).GetComponentsInChildren<RectTransform>().Any(t => t.name == "Orion"),
                 "The Orion mini card disappears after its last Planet is taken.");
         }
@@ -274,8 +273,8 @@ namespace StarCartel.Tests
                 for (var time = 0f; _playback.IsPlaying && time < 5f; time += Time.unscaledDeltaTime) yield return null;
                 yield return null;
                 Assert.IsFalse(_playback.IsPlaying);
-                AssertGroup(new PlayerId(0), 2, 2);
-                AssertGroup(new PlayerId(1), 1, 1);
+                AssertGroup(new PlayerId(0), 2);
+                AssertGroup(new PlayerId(1), 1);
                 Assert.IsFalse(Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Any(i => i.name == "Spy Satellite" || i.name == "Spy Satellite beam"));
                 Assert.IsFalse(Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Any(c => c.name.StartsWith("Ghost ")));
             }

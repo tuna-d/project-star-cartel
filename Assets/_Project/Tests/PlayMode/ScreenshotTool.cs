@@ -26,6 +26,20 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        /// <summary>Ticket #489: incomplete, Complete and Add-on column headings in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheFloorTaxHeadings_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return PlayModeWait.OpenGameScene();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-489-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-489-portrait.png");
+        }
+
         /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
         [UnityTest]
         public IEnumerator SavesSmallClarityFixes_InLandscapeAndPortrait()

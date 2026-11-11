@@ -3,11 +3,11 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>Resolution-independent Command deck frame, keys, tables and crew avatars.</summary>
+    /// <summary>Resolution-independent Command deck frame, keys, tables and empty crew seats.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
-        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Avatar, Previous, Next, EmptySeat, Segment }
+        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
         private bool _selected;
@@ -45,16 +45,6 @@ namespace StarCartel.Presentation
                 Polygon(mesh, new[] { new Vector2(side + chamfer, 0f), new Vector2(w - side - chamfer, 0f), new Vector2(w - side, chamfer),
                     new Vector2(w - side, barHeight - chamfer), new Vector2(w - side - chamfer, barHeight),
                     new Vector2(side + chamfer, barHeight), new Vector2(side, barHeight - chamfer), new Vector2(side, chamfer) }, color);
-                return;
-            }
-            if (Drawing == Shape.Avatar)
-            {
-                var centre = new Vector2(w / 2f, h / 2f);
-                var radius = Mathf.Min(w, h) / 2f;
-                Disc(mesh, centre, radius, CardPalette.WithAlpha(color, 0.4f));
-                Disc(mesh, centre, radius * 0.95f, Tokens.Colors.Background);
-                Disc(mesh, centre, radius * 0.9f, color);
-                Disc(mesh, centre, radius * 0.72f, Tokens.Colors.Well);
                 return;
             }
             if (Drawing == Shape.Previous || Drawing == Shape.Next || Drawing == Shape.EmptySeat)

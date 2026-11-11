@@ -24,6 +24,10 @@ namespace StarCartel.EditorTools
         private const string FontsFolder = "Assets/_Project/Art/Fonts";
         private static readonly Vector2 CardSize = new Vector2(200f, 280f);
 
+        /// <summary>How wide the card's frame is and how round its corners are at table size (the face sprite's corner is 5 units).</summary>
+        private const float FrameThickness = 4f;
+        private const float CornerRadius = 5f;
+
         [MenuItem("Star Cartel/Cards/Build Card Prefabs", priority = 1)]
         public static void BuildAll()
         {
@@ -37,17 +41,23 @@ namespace StarCartel.EditorTools
 
         private static void Build(string path, float scale, bool zoomed)
         {
-            var root = new GameObject(zoomed ? "CardZoomed" : "Card", typeof(RectTransform), typeof(Image), typeof(CardView));
+            var root = new GameObject(zoomed ? "CardZoomed" : "Card", typeof(RectTransform), typeof(CardEdge), typeof(CardView));
             var rootRect = (RectTransform)root.transform;
             rootRect.sizeDelta = zoomed ? new Vector2(480f, 760f) : CardSize * scale;
-            var frame = root.GetComponent<Image>();
-            Rounded(frame, scale);
+            // The frame and, over the face, a rim in its colour draw the card's edges soft (CardEdgeMesh): a card tilted in the
+            // hand's fan, dragged or enlarged shows no stairs, and the game is drawn without multisampling.
+            var frame = root.GetComponent<CardEdge>();
+            frame.Configure(CardEdge.Part.Frame, FrameThickness * scale, CornerRadius * scale);
 
-            var face = Stretch(Child("Face", root.transform, typeof(Image)), 4f * scale, 4f * scale, 4f * scale, 4f * scale);
+            var face = Stretch(Child("Face", root.transform, typeof(Image)), FrameThickness * scale, FrameThickness * scale, FrameThickness * scale, FrameThickness * scale);
             var faceImage = face.GetComponent<Image>();
             Rounded(faceImage, scale);
             faceImage.color = CardPalette.Surface;
             faceImage.raycastTarget = false;
+            var rimRect = Stretch(Child("Rim", root.transform, typeof(CardEdge)), 0f, 0f, 0f, 0f);
+            var rim = rimRect.GetComponent<CardEdge>();
+            rim.Configure(CardEdge.Part.Rim, FrameThickness * scale, (CornerRadius + FrameThickness) * scale);
+            rim.raycastTarget = false;
 
             // The illustration bleeds from the card's top edge and fades at its bottom; Dual Planets without an illustration of
             // their own layer a second illustration over the first.
@@ -199,6 +209,7 @@ namespace StarCartel.EditorTools
             var view = root.GetComponent<CardView>();
             var serialized = new SerializedObject(view);
             serialized.FindProperty("frame").objectReferenceValue = frame;
+            serialized.FindProperty("rim").objectReferenceValue = rim;
             serialized.FindProperty("face").objectReferenceValue = faceImage;
             serialized.FindProperty("innerFrame").objectReferenceValue = innerFrame.gameObject;
             serialized.FindProperty("plate").objectReferenceValue = plate;

@@ -52,7 +52,13 @@ namespace StarCartel.Presentation
         public static Sprite DashedCardOutline => _dashedCardOutline != null ? _dashedCardOutline : _dashedCardOutline = BuildDashedCardOutline();
 
         /// <summary>A white disc on a transparent ground, tinted by its colour: a Planet, an avatar badge, a spark.</summary>
-        public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(0.9f - Mathf.Sqrt(x * x + y * y)));
+        public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(DiscFill - Mathf.Sqrt(x * x + y * y)));
+
+        /// <summary>How much of its rect the <see cref="Disc"/> fills across: a disc drawn at a wanted size needs a rect this much larger.</summary>
+        public const float DiscFill = 0.9f;
+
+        /// <summary>The rect side a <see cref="Disc"/> needs to be drawn <paramref name="drawnSize"/> across.</summary>
+        public static float DiscRect(float drawnSize) => drawnSize / DiscFill;
 
         /// <summary>A white disc that fades smoothly to nothing at its edge, tinted by its colour: a soft glow; stretched it is an ellipse of light.</summary>
         public static Sprite SoftGlow => _softGlow != null ? _softGlow : _softGlow = BuildShape(64, (x, y, edge) =>

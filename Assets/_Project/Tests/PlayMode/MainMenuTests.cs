@@ -45,7 +45,7 @@ namespace StarCartel.Tests
             ((RectTransform)GameObject.Find("Tagline").transform).GetWorldCorners(tagline);
             ((RectTransform)GameObject.Find("Mission tab").transform).GetWorldCorners(tab);
             Assert.GreaterOrEqual(tagline[0].y - tab[1].y, 16f, "The tagline clears the mission tab.");
-            Assert.AreEqual("v0.7.8", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.1", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         public override void Setup()
@@ -165,6 +165,62 @@ namespace StarCartel.Tests
             Assert.AreEqual("A", GameObject.Find("Crew seat 1").GetComponentInChildren<TMP_Text>().text);
             Assert.AreEqual("YOU", GameObject.Find("You label").GetComponent<TMP_Text>().text);
             Assert.AreEqual("+", GameObject.Find("Crew seat 3").GetComponentInChildren<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator CrewAvatars_AreDials_InTheStripAndOnTheCards_AndAnEmptySeatKeepsItsDashedRing([Values(false, true)] bool portrait)
+        {
+            var previous = Object.FindFirstObjectByType<MainMenuScreen>();
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() =>
+            {
+                var shown = Object.FindFirstObjectByType<MainMenuScreen>();
+                return shown != null && shown != previous && GameObject.Find("Mission tab") != null;
+            }, "the main menu to be drawn");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var root = (RectTransform)canvas.transform;
+            root.sizeDelta = portrait ? new Vector2(720f, 1280f) : new Vector2(1920f, 1080f);
+            root.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+            menu.Rebuild();
+            yield return PlayModeWait.Until(() => GameObject.Find("Crew seat 5") != null, "the rebuilt crew strip");
+            Canvas.ForceUpdateCanvases();
+
+            // Two seats in play: a Dial in the strip and on each card, an empty seat is a dashed ring with a "+" and no Dial.
+            var colours = new[] { new Color32(113, 216, 227, 255), new Color32(164, 139, 250, 255), new Color32(245, 190, 102, 255) };
+            GameObject.Find("Seat 1").GetComponentInChildren<TMP_InputField>().text = "ada";
+            for (var seat = 1; seat <= 2; seat++)
+            {
+                var dial = GameObject.Find("Crew seat " + seat).GetComponentInChildren<PlayerAvatar>();
+                var card = GameObject.Find("Seat " + seat).transform.Find("Avatar").GetComponent<PlayerAvatar>();
+                Assert.IsNotNull(dial, $"Crew seat {seat} is a Dial.");
+                Assert.IsNotNull(card, $"Seat {seat}'s card has a Dial.");
+                Assert.AreEqual((Color)colours[seat - 1], dial.Colour);
+                Assert.AreEqual((Color)colours[seat - 1], card.Colour);
+                Assert.AreEqual(dial.Initial, card.Initial, "The strip and the card show the same initial.");
+                Assert.IsTrue(Enumerable.Range(0, PlayerAvatar.SegmentCount).All(dial.IsSegmentFull), "All three segments are full on New Mission.");
+                Assert.GreaterOrEqual(dial.GetComponentInChildren<TMP_Text>().fontSize, 16f, "The initial is readable in the strip.");
+            }
+            Assert.AreEqual("A", GameObject.Find("Crew seat 1").GetComponentInChildren<TMP_Text>().text);
+            var empty = GameObject.Find("Crew seat 3");
+            Assert.IsNull(empty.GetComponentInChildren<PlayerAvatar>(), "An empty seat is not a Dial.");
+            Assert.AreEqual("+", empty.GetComponentInChildren<TMP_Text>().text);
+            Assert.IsNotNull(empty.GetComponentInChildren<CommandDeckGraphic>());
+
+            // Five seats: the cards shrink to their smallest size, and the initial is still readable.
+            GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+            yield return PlayModeWait.Until(() =>
+            {
+                var fifth = GameObject.Find("Seat 5");
+                return fifth != null && fifth.GetComponent<CanvasGroup>().alpha >= 1f;
+            }, "the fifth crew card to finish sliding in");
+            Canvas.ForceUpdateCanvases();
+            Assert.IsNull(GameObject.Find("Crew seat 5").GetComponentInChildren<CommandDeckGraphic>(), "A filled seat no longer draws the dashed ring.");
+            var compact = GameObject.Find("Seat 5").transform.Find("Avatar").GetComponent<PlayerAvatar>();
+            Assert.AreEqual(48f, compact.rectTransform.rect.width, 0.01f);
+            Assert.GreaterOrEqual(compact.GetComponentInChildren<TMP_Text>().fontSize, 16f, "The initial is readable on the smallest card.");
         }
 
         [UnityTest]

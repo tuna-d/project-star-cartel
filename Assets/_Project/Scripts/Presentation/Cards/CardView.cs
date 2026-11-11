@@ -17,6 +17,7 @@ namespace StarCartel.Presentation
     public sealed class CardView : MonoBehaviour
     {
         [SerializeField] private Image frame;
+        [SerializeField] private Image rim;
         [SerializeField] private Image face;
         [SerializeField] private GameObject innerFrame;
         [SerializeField] private RectTransform plate;
@@ -100,6 +101,7 @@ namespace StarCartel.Presentation
 
         private CardVisual _visual;
         private bool _plateOnTop;
+        private bool _paymentValueOnTop;
         private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
@@ -128,6 +130,7 @@ namespace StarCartel.Presentation
             var fullColourWithArt = look.Layout == CardLayout.FullColourAction && hasArt;
 
             frame.color = fullColourWithArt ? look.FaceColour : look.FrameColour;
+            rim.color = frame.color;
             face.color = fullColourWithArt ? CardPalette.Surface : look.FaceColour;
             innerFrame.SetActive(look.InnerFrame && filled);
 
@@ -192,6 +195,18 @@ namespace StarCartel.Presentation
             }
         }
 
+        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. A card worth nothing shows no value either way.</summary>
+        public bool PaymentValueOnTop
+        {
+            get => _paymentValueOnTop;
+            set
+            {
+                if (_paymentValueOnTop == value) return;
+                _paymentValueOnTop = value;
+                StackArtAndPlate();
+            }
+        }
+
         private float _ruleBaseSize;
 
         /// <summary>
@@ -239,7 +254,7 @@ namespace StarCartel.Presentation
             SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
             icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
-            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
+            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + (_paymentValueOnTop ? 0f : shift))) * scale;
         }
 
         /// <summary>Lays a top-anchored strip <paramref name="top"/> below the card's top edge and <paramref name="height"/> tall (table-size pixels).</summary>
