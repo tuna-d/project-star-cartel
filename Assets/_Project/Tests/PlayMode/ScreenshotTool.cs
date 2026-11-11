@@ -1325,6 +1325,30 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>Saves the Planet Swap confirm, with only the picked Planet's owner's drawer open, as <c>Logs/screenshot-planet-swap-confirm-landscape.png</c> and <c>-portrait.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlanetSwapConfirm_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            var viewer = session.Screen.Viewer;
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(session.Screen.View.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First().InstanceId);
+            session.ClickCard(session.Screen.View.Tables[viewer].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-planet-swap-confirm-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-planet-swap-confirm-portrait.png", Redraw);
+        }
+
         /// <summary>
         /// Saves the Shields Window, matching clarity mockup tab 19, as <c>Logs/screenshot-shields-window-without-landscape.png</c>
         /// (Player 2 holds no Raise Shields) and <c>-with-</c>, each also in portrait.
