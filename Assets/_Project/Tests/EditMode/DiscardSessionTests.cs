@@ -46,6 +46,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Discard, session.Screen.Panel);
             Assert.AreEqual("Choose 1 card to discard (0 of 1)", session.Screen.PanelText);
+            Assert.AreEqual("Player 1: discard 1 card to end your turn.", session.Screen.Prompt);
         }
 
         [Test]

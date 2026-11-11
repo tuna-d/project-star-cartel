@@ -26,6 +26,30 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        [UnityTest]
+        public IEnumerator SavesChoiceOnlyBanner_IdleAndAI()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            void Redraw() => renderer.Render(session.Screen, false);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-idle.png", Redraw);
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.IsNotNull(session.Screen.WaitingOnAI);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-ai.png", Redraw);
+        }
+
+
         /// <summary>Ticket #489: incomplete, Complete and Add-on column headings in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheFloorTaxHeadings_InLandscapeAndPortrait()

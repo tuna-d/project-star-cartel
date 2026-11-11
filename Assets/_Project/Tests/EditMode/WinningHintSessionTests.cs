@@ -134,11 +134,10 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheBanner_SaysOnePlanetFromVictory_OnlyWhileAWinningGroupExists()
+        public void TheBanner_HasNoIdlePrompt_EvenAtMatchPoint()
         {
-            Assert.AreEqual("One Planet from victory", Prompts.OnePlanetFromVictory);
-            Assert.AreEqual(Prompts.OnePlanetFromVictory, ScreenOf(AtMatchPointOneDracoShort(Draco)).Prompt);
-            Assert.AreEqual(Prompts.OneSystemFromVictory, ScreenOf(AtMatchPointOneDracoShort(Orion)).Prompt);
+            Assert.IsEmpty(ScreenOf(AtMatchPointOneDracoShort(Draco)).Prompt);
+            Assert.IsEmpty(ScreenOf(AtMatchPointOneDracoShort(Orion)).Prompt);
         }
 
         [Test]

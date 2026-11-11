@@ -6,7 +6,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The "thinking" state of a <see cref="HotSeatSession"/>: before an AI Player's decision that takes a real search the
-    /// Unity layer sends "begin AI thinking", the screen says they are thinking, and the "step AI" intent comes a frame later.
+    /// Unity layer sends "begin AI thinking", the screen exposes the thinking state, and the "step AI" intent comes a frame later.
     /// </summary>
     public class AIThinkingSessionTests
     {
@@ -21,12 +21,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void BeforeAnyThinking_TheStatusLineSaysWaiting()
+        public void BeforeAnyThinking_TheBannerHasNoPrompt()
         {
             var session = AIPlayersOnly(Difficulty.Hard);
 
             Assert.IsFalse(session.Screen.AIThinking);
-            Assert.AreEqual("Waiting for Ada...", session.Screen.Prompt);
+            Assert.IsEmpty(session.Screen.Prompt);
         }
 
         [Test]
@@ -38,7 +38,7 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(thinking, "The first decision of a game has many options to search.");
             Assert.IsTrue(session.Screen.AIThinking);
-            Assert.AreEqual("Ada is thinking…", session.Screen.Prompt);
+            Assert.IsEmpty(session.Screen.Prompt);
             Assert.IsTrue(session.Screen.AIStepDue);
         }
 
@@ -94,7 +94,7 @@ namespace StarCartel.Tests
                 {
                     var thinking = session.BeginAIThinking();
                     Assert.AreEqual(thinking, session.Screen.AIThinking);
-                    StringAssert.Contains(thinking ? "is thinking" : "Waiting for", session.Screen.Prompt);
+                    Assert.IsEmpty(session.Screen.Prompt);
                     if (thinking) searched++; else instant++;
                     session.StepAI();
                 }
