@@ -333,7 +333,6 @@ namespace StarCartel.Presentation
             var badges = 0;
             if (autoPlaying) ShowBadge("AUTO-PLAY ON · A TO STOP", badges++);
             if (screen.IsSpectatorView) ShowBadge("SPECTATOR VIEW · EVERY HAND OPEN", badges);
-            if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
             _pool.Trim();
         }
 
@@ -348,7 +347,7 @@ namespace StarCartel.Presentation
         /// <summary>The words of the speed-up hint drawn during AI turns (see <see cref="SpeedUpHint"/>); the game screen sets them.</summary>
         public string SpeedUpHintText { get; set; } = SpeedUpHint.Text(null, touch: false);
 
-        /// <summary>Name of the speed-up hint's pill in <see cref="handoffArea"/>.</summary>
+        /// <summary>Name of the speed-up hint's pill in <see cref="handArea"/>.</summary>
         public const string SpeedUpHintName = "Speed-up hint";
 
         private const float SpeedUpHintHeight = 34f;
@@ -374,6 +373,8 @@ namespace StarCartel.Presentation
             var top = handoffArea.rect.yMax - clearOf - SpeedUpHintBottom - SpeedUpHintHeight;
             Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, Mathf.Max(0f, top), width, SpeedUpHintHeight);
             Ui.Stretch(label.rectTransform);
+            // Keep the screen position, but draw with the hand so a raised card can cover the hint.
+            pill.transform.SetParent(handArea, true);
         }
 
         /// <summary>Clears <paramref name="area"/> of everything but <paramref name="keep"/>; the card views in it are parked to be used again, not destroyed.</summary>
@@ -1261,7 +1262,8 @@ namespace StarCartel.Presentation
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
                 else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
             }
-            // Last, so a hovered card draws above the cards added after it.
+            if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
+            // Last, so a hovered card draws above the cards and hint added after it.
             foreach (var (juice, state) in resumes) juice.Resume(state);
         }
 
