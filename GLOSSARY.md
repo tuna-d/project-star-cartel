@@ -233,11 +233,11 @@ A place on the game screen where a dragged card can be let go to act on it: the 
 _Avoid_: Target area, slot, drop target
 
 **Holo Floor**:
-The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System, how many Planets it holds of how many and its Tax, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System and how many Planets it holds of how many, with a faint outline for each missing Planet; its Tax is written on its cards, and in the heading only for a Complete System that carries an Add-on; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
 _Avoid_: Orbit Rail, orbit map, board, mat, slots
 
 **Comm Pod**:
-The badge at the top of the game screen that stands for one opponent: their name, a ring of their Complete Systems, their hand size, their Vault value and a small Holo Floor of their Planet Groups, each with its Tax. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
+The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value and a small Holo Floor of their Planet Groups, each with its Tax. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
@@ -265,8 +265,12 @@ A short scripted game against one AI Player that teaches by playing, started fro
 _Avoid_: Tutorial mode, Training, Flight School, practice match
 
 **Tip**:
-A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again.
+A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again. Turning Tips off also turns the Action Summary off.
 _Avoid_: Hint, tooltip, contextual help
+
+**Action Summary**:
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. With the Tips setting off it is not shown, and what happened is in the Move Log only.
+_Avoid_: Log window, toast, notification, summary card
 
 ## Hot-seat play
 
