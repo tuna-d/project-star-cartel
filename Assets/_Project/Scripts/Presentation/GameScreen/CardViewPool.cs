@@ -188,6 +188,7 @@ namespace StarCartel.Presentation
         {
             var view = slot.View;
             slot.InUse = false;
+            view.PaymentValueOnTop = false;
             var rect = (RectTransform)view.transform;
             rect.SetParent(_parking, false);
 
