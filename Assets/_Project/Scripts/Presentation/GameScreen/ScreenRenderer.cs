@@ -542,7 +542,6 @@ namespace StarCartel.Presentation
             ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
-            _openColumn = null;
             _floorColumns.Clear();
             _paymentDropArea = null;
             if (!LedgerInPlayback) CloseLedger();

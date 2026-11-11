@@ -783,47 +783,12 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TouchingAColumn_OpensItsPopoverWithCardsAndTaxLadder_TouchingItAgainOrElsewhereClosesIt()
+        public IEnumerator TouchingAColumnOutsideAChoice_OpensNothing()
         {
             yield return OpenWithMouse(Scenarios.TablesInPlay, 3);
-            Assert.IsNull(_renderer.FloorPopover);
-
             yield return Click(LabelPoint(_renderer.FloorColumns[0]));
-
-            var popover = _renderer.FloorPopover;
-            Assert.IsNotNull(popover);
-            Assert.AreEqual(3, popover.GetComponentsInChildren<CardView>().Count(), "Its Planets are shown.");
-            Assert.AreEqual("3 Planets  " + Crystals.Format(3), TextNamed(popover.Find("Current"), "Amount").text);
-            var steps = popover.GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Amount").Select(t => t.text).ToArray();
-            Assert.AreEqual(4, steps.Length);
-            for (var step = 0; step < 4; step++) StringAssert.EndsWith(Crystals.Format(step + 1), steps[step]);
-            Assert.AreEqual($"Tax now  {Crystals.Format(3)}", TextNamed(popover, "Now").text);
-
-            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
-            Assert.IsNull(_renderer.FloorPopover, "Touching the column again closes it.");
-
-            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
-            Assert.IsNotNull(_renderer.FloorPopover);
-            var background = (RectTransform)_renderer.GetComponent<Canvas>().transform;
-            var elsewhere = RectTransformUtility.WorldToScreenPoint(null, background.TransformPoint(
-                new Vector2(background.rect.xMin + 8f, background.rect.yMin + 8f)));
-            Assert.IsFalse(RectTransformUtility.RectangleContainsScreenPoint(_renderer.FloorPopover, elsewhere));
-            Assert.IsFalse(_renderer.FloorColumns.Any(column => RectTransformUtility.RectangleContainsScreenPoint(column, elsewhere)));
-            yield return Click(elsewhere);
-            Assert.IsNull(_renderer.FloorPopover, "Touching elsewhere closes it.");
-        }
-
-        [UnityTest]
-        public IEnumerator ThePopoverOfAColumnWithAddOns_ListsThemInTheTaxLadder()
-        {
-            yield return OpenWithMouse(Scenarios.OneMoveFromWinning);
-
-            yield return Click(LabelPoint(_renderer.FloorColumns[0]));
-
-            var popover = _renderer.FloorPopover;
-            Assert.AreEqual(3, popover.GetComponentsInChildren<CardView>().Count(), "Two Planets and the Space Station.");
-            StringAssert.Contains("Space Station", TextNamed(popover, "Add-on").text);
-            Assert.AreEqual($"Tax now  {Crystals.Format(2 + CoreInfo.SpaceStationTax)}", TextNamed(popover, "Now").text);
+            Assert.IsNull(_renderer.transform.Find("Popover"));
+            Assert.IsFalse(_renderer.GetComponentsInChildren<RectTransform>().Any(r => r.name == "Popover"));
         }
 
         [UnityTest]
