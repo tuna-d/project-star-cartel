@@ -45,7 +45,52 @@ namespace StarCartel.Tests
             ((RectTransform)GameObject.Find("Tagline").transform).GetWorldCorners(tagline);
             ((RectTransform)GameObject.Find("Mission tab").transform).GetWorldCorners(tab);
             Assert.GreaterOrEqual(tagline[0].y - tab[1].y, 16f, "The tagline clears the mission tab.");
+            var online = new Vector3[4];
+            var panel = new Vector3[4];
+            ((RectTransform)GameObject.Find("Online tab").transform).GetWorldCorners(online);
+            ((RectTransform)GameObject.Find("Players").transform).GetWorldCorners(panel);
+            Assert.GreaterOrEqual(online[0].x, tab[2].x);
+            Assert.LessOrEqual(online[2].x, panel[2].x);
+            Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
+
             Assert.AreEqual("v0.7.8.1", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlineTab_AnswersWithoutChangingCrew([Values(false, true)] bool reduced)
+        {
+            var original = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = reduced;
+            try
+            {
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Mission tab") != null, "the menu");
+                var online = GameObject.Find("Online tab");
+                Assert.IsNotNull(online, "ONLINE sits beside NEW MISSION.");
+                var count = GameObject.Find("Player count").GetComponent<TMP_Text>().text;
+                Assert.IsTrue(online.GetComponent<Button>().IsInteractable());
+                var mouse = InputSystem.AddDevice<Mouse>();
+                yield return Click(mouse, (RectTransform)online.transform);
+                Assert.AreEqual("Online play is coming soon.", GameObject.Find("Online note").GetComponent<TMP_Text>().text);
+                var home = ((RectTransform)GameObject.Find("Online lock").transform).anchoredPosition;
+                var moved = false;
+                var until = Time.unscaledTime + 0.4f;
+                while (Time.unscaledTime < until)
+                {
+                    moved |= ((RectTransform)GameObject.Find("Online lock").transform).anchoredPosition != home;
+                    yield return null;
+                }
+                Assert.AreEqual(!reduced, moved, "Only normal motion shakes the lock.");
+                yield return PlayModeWait.Until(() => GameObject.Find("Online note") == null, "the note to dismiss", 3f);
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(online);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(online,
+                    new UnityEngine.EventSystems.BaseEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.submitHandler);
+                Assert.IsNotNull(GameObject.Find("Online note"), "Navigation submit answers too.");
+                Assert.AreEqual(count, GameObject.Find("Player count").GetComponent<TMP_Text>().text);
+                Assert.IsNotNull(GameObject.Find("NEW MISSION"));
+            }
+            finally { GameLaunch.Settings.ReduceMotion = original; }
         }
 
         public override void Setup()
@@ -478,7 +523,10 @@ namespace StarCartel.Tests
                 foreach (var corner in corners)
                 {
                     Assert.IsTrue(root.rect.Contains(root.InverseTransformPoint(corner)), control.name + " stays on screen.");
-                    Assert.IsTrue(panel.rect.Contains(panel.InverseTransformPoint(corner)), control.name + " stays in the Command deck.");
+                    var local = panel.InverseTransformPoint(corner);
+                    Assert.That(local.x, Is.InRange(panel.rect.xMin - 0.01f, panel.rect.xMax + 0.01f), control.name);
+                    Assert.That(local.y, Is.InRange(panel.rect.yMin - 0.01f, panel.rect.yMax + 0.01f),
+                        control.name + " stays in the Command deck, including its header edge.");
                 }
             }
             var lastCard = (RectTransform)GameObject.Find("Seat 5").transform;
