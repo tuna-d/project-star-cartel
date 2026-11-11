@@ -56,12 +56,7 @@ namespace StarCartel.Presentation
         private const float MiniatureScale = 0.28f;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
-        private const float CompleteFrameMargin = 3f;
-        private const float CompleteFrameThickness = 1.5f;
-        private const float CometLap = 4f;
-        private const int CometSegments = 8;
-        private const float CometSegmentSpacing = 4f;
-        private const float CometSegmentSize = 4f;
+
 
         [Header("Comm Pods")]
         [Tooltip("Holds the drawers the Comm Pods open into, over the screen's middle and under the overlay.")]
@@ -494,62 +489,6 @@ namespace StarCartel.Presentation
                 }
             }
         }
-        /// <summary>
-        /// The Comet rim of a Complete System's miniature: a thin frame in the Star System's colour around the stack, no fill, with
-        /// one bright arc that travels around it every <see cref="CometLap"/> seconds. Reduce Motion leaves the still frame.
-        /// </summary>
-        private void ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight)
-        {
-            var frame = Ui.Rect("Complete frame", column);
-            var w = cardWidth + 2f * CompleteFrameMargin;
-            var h = stackHeight + 2f * CompleteFrameMargin;
-            Ui.Place(frame, cardLeft - CompleteFrameMargin, -CompleteFrameMargin, w, h);
-            var line = CardPalette.WithAlpha(colour, 0.7f);
-            void Edge(string name, float x, float y, float edgeWidth, float edgeHeight)
-            {
-                var edge = Ui.Panel(name, frame, line);
-                Ui.Place(edge.rectTransform, x, y, edgeWidth, edgeHeight);
-                edge.raycastTarget = false;
-            }
-            Edge("Top", 0f, 0f, w, CompleteFrameThickness);
-            Edge("Bottom", 0f, h - CompleteFrameThickness, w, CompleteFrameThickness);
-            Edge("Left", 0f, 0f, CompleteFrameThickness, h);
-            Edge("Right", w - CompleteFrameThickness, 0f, CompleteFrameThickness, h);
-            if (ReduceMotion) return;
-
-            var comet = Ui.Stretch(Ui.Rect("Comet", frame));
-            var segments = new RectTransform[CometSegments];
-            for (var i = 0; i < segments.Length; i++)
-            {
-                var fade = 1f - (float)i / segments.Length;
-                var segment = Ui.Panel($"Comet {i}", comet, i == 0 ? CardPalette.WithAlpha(Color.white, 0.95f) : CardPalette.WithAlpha(colour, 0.15f + 0.75f * fade));
-                segment.raycastTarget = false;
-                segments[i] = segment.rectTransform;
-            }
-            // The arc runs along the frame's centre line, clockwise from its top-left corner; the head leads, the tail follows.
-            var inset = CompleteFrameThickness / 2f;
-            var rimW = w - 2f * inset;
-            var rimH = h - 2f * inset;
-            var perimeter = 2f * (rimW + rimH);
-            void Place()
-            {
-                var lap = (float)(Time.unscaledTimeAsDouble % CometLap / CometLap);
-                for (var i = 0; i < segments.Length; i++)
-                {
-                    var along = Mathf.Repeat(lap * perimeter - i * CometSegmentSpacing, perimeter);
-                    Vector2 point;
-                    if (along < rimW) point = new Vector2(along, 0f);
-                    else if (along < rimW + rimH) point = new Vector2(rimW, along - rimW);
-                    else if (along < 2f * rimW + rimH) point = new Vector2(rimW - (along - rimW - rimH), rimH);
-                    else point = new Vector2(0f, rimH - (along - 2f * rimW - rimH));
-                    Ui.Place(segments[i], inset + point.x - CometSegmentSize / 2f, inset + point.y - CometSegmentSize / 2f, CometSegmentSize, CometSegmentSize);
-                }
-            }
-            // Rebuilding a pod must not restart its arc at the top-left on every AI step.
-            Place();
-            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(), Ease.Linear, cycles: -1, useUnscaledTime: true);
-        }
-
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
             var image = Ui.Panel(name, parent, colour);

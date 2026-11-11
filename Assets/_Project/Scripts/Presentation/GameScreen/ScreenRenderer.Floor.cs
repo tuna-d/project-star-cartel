@@ -75,7 +75,7 @@ namespace StarCartel.Presentation
         private readonly Dictionary<int, CanvasGroup> _heldColumnParts = new Dictionary<int, CanvasGroup>();
 
         /// <summary>Names of the parts of a column that come with its cards: they wait for a received card to land.</summary>
-        private static readonly string[] ColumnPartNames = { "Complete glow", "Label", "Reflection", "Missing" };
+        private static readonly string[] ColumnPartNames = { "Complete frame", "Label", "Reflection", "Missing" };
 
         /// <summary>How long the parts of a column take to appear once a received card has landed.</summary>
         private const float ColumnPartsFade = 0.25f;
@@ -83,7 +83,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The Payment Ledger holding cards for the viewer closes: the Holo Floor and the Vault are drawn again as they are once
         /// those cards have landed. The received cards are drawn in their places for the caller to hide, and the label, Tax,
-        /// outlines, reflection and Complete glow of every column that gains one are held back until
+        /// outlines, reflection and Complete frame of every column that gains one are held back until
         /// <see cref="ShowColumnParts"/>.
         /// </summary>
         internal void ShowReceived(ScreenModel screen)
@@ -339,7 +339,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
         /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
-        /// outline for each missing Planet, and a glow when complete. Centred on <paramref name="centreX"/>.
+        /// outline for each missing Planet, and a Comet rim when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
             bool paying = false)
@@ -359,10 +359,8 @@ namespace StarCartel.Presentation
 
             if (column.IsComplete)
             {
-                var glow = Ui.Panel("Complete glow", rect, CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), roundedSprite);
-                glow.raycastTarget = false;
-                Ui.Place(glow.rectTransform, -6f, geometry.StackTop - 6f, width + 12f, height - geometry.StackTop + 12f);
-                Glow(glow.gameObject);
+                ShowCompleteFrame(rect, colour, 0f, width, height - geometry.StackTop,
+                    geometry.StackTop, geometry.Scale / MiniatureScale);
             }
 
             ShowColumnLabel(screen, rect, column, colour, geometry, withTax: !paying);
@@ -535,7 +533,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The standing label over a column, centred on it and allowed the column's pitch: a colour pill when complete, the
-        /// Star System's name in its colour, "held / size" and the Tax pill; the Unassigned Rogue Planets' column reads
+        /// Star System's name in its colour, "held / size", with Tax only for a Complete System carrying Add-ons; the Unassigned Rogue Planets' column reads
         /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
         /// </summary>
         private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry,
@@ -556,7 +554,7 @@ namespace StarCartel.Presentation
                 var held = Ui.Text("Held", label, boldFont, size, data.IsComplete ? Tokens.Colors.Background : Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
                 parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
             }
-            if (!data.IsUnassigned && withTax)
+            if (data.IsComplete && data.HasAddOns && withTax)
             {
                 var pill = Ui.Panel("Tax", label, data.IsComplete ? Color.clear : Tokens.Colors.SurfaceRaised, roundedSprite);
                 pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;

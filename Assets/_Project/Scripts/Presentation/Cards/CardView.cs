@@ -101,6 +101,7 @@ namespace StarCartel.Presentation
 
         private CardVisual _visual;
         private bool _plateOnTop;
+        private bool _paymentValueOnTop;
         private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
@@ -148,7 +149,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0);
+            cashBadge.SetActive(_paymentValueOnTop || definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -190,6 +191,19 @@ namespace StarCartel.Presentation
             {
                 if (_plateOnTop == value) return;
                 _plateOnTop = value;
+                StackArtAndPlate();
+            }
+        }
+
+        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger.</summary>
+        public bool PaymentValueOnTop
+        {
+            get => _paymentValueOnTop;
+            set
+            {
+                if (_paymentValueOnTop == value) return;
+                _paymentValueOnTop = value;
+                if (Definition != null) cashBadge.SetActive(value || Definition.CashValue > 0);
                 StackArtAndPlate();
             }
         }
@@ -241,7 +255,7 @@ namespace StarCartel.Presentation
             SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
             icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
-            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
+            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + (_paymentValueOnTop ? 0f : shift))) * scale;
         }
 
         /// <summary>Lays a top-anchored strip <paramref name="top"/> below the card's top edge and <paramref name="height"/> tall (table-size pixels).</summary>

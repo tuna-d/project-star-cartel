@@ -45,6 +45,29 @@ namespace StarCartel.Tests
         private static int CardViewsInTheScene() => Resources.FindObjectsOfTypeAll<CardView>().Count(c => c.gameObject.scene.IsValid());
 
         [UnityTest]
+        public IEnumerator AViewLeavingPayment_RestoresItsHoloFloorValuePosition()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var planet = session.Screen.Floor.SelectMany(c => c.Stack).First(c => c.Definition.Kind == CardKind.Planet);
+            var view = _renderer.FindCard(planet.InstanceId);
+            var badge = (RectTransform)view.transform.Find("CashBadge");
+            var payingPosition = badge.anchoredPosition;
+            foreach (var id in session.Screen.SelectableCards.ToArray())
+            {
+                session.ClickCard(id);
+                if (session.Screen.CanConfirm) break;
+            }
+            session.Confirm();
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            Assert.AreSame(view, _renderer.FindCard(planet.InstanceId), "The same Planet view returns to the Holo Floor.");
+            Assert.Less(badge.anchoredPosition.y, -CardView.BadgeInset, "The Holo Floor value returns below the name band.");
+            Assert.AreEqual(-CardView.BadgeInset, payingPosition.y, 0.01f);
+        }
+
+        [UnityTest]
         public IEnumerator ACardUnchangedBetweenTwoRenders_KeepsTheSameView()
         {
             yield return Open();
