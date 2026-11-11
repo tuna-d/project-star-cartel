@@ -533,7 +533,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The standing label over a column, centred on it and allowed the column's pitch: a colour pill when complete, the
-        /// Star System's name in its colour, "held / size" and the Tax pill; the Unassigned Rogue Planets' column reads
+        /// Star System's name in its colour, "held / size", with Tax only for a Complete System carrying Add-ons; the Unassigned Rogue Planets' column reads
         /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
         /// </summary>
         private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry,
@@ -554,7 +554,7 @@ namespace StarCartel.Presentation
                 var held = Ui.Text("Held", label, boldFont, size, data.IsComplete ? Tokens.Colors.Background : Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
                 parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
             }
-            if (!data.IsUnassigned && withTax)
+            if (data.IsComplete && data.HasAddOns && withTax)
             {
                 var pill = Ui.Panel("Tax", label, data.IsComplete ? Color.clear : Tokens.Colors.SurfaceRaised, roundedSprite);
                 pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
