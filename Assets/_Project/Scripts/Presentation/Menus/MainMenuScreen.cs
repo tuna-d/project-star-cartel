@@ -97,8 +97,8 @@ namespace StarCartel.Presentation
         private readonly string[] _names = new string[CoreInfo.MaxPlayers];
         private readonly SeatKind[] _seats = Enumerable.Range(0, CoreInfo.MaxPlayers).Select(GameSetup.DefaultSeat).ToArray();
         private readonly Difficulty[] _difficulties = Enumerable.Repeat(Difficulties.Default, CoreInfo.MaxPlayers).ToArray();
-        private readonly List<CommandDeckGraphic> _crewSeats = new List<CommandDeckGraphic>();
-        private readonly List<TMP_Text> _crewInitials = new List<TMP_Text>();
+        private readonly List<PlayerAvatar> _crewDials = new List<PlayerAvatar>();
+        private readonly List<GameObject> _crewEmptySeats = new List<GameObject>();
         private readonly List<CommandDeckGraphic> _crewSegments = new List<CommandDeckGraphic>();
         private readonly List<TMP_Text> _crewSegmentLabels = new List<TMP_Text>();
         private readonly List<Tween> _crewMotions = new List<Tween>();
@@ -111,7 +111,7 @@ namespace StarCartel.Presentation
         private readonly List<HoloButton> _difficultyButtons = new List<HoloButton>();
         private readonly List<RectTransform> _nameAreas = new List<RectTransform>();
         private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
-        private readonly List<TMP_Text> _avatars = new List<TMP_Text>();
+        private readonly List<PlayerAvatar> _avatars = new List<PlayerAvatar>();
         private RectTransform _crewPanel;
         private RectTransform _developerPanel;
         private RectTransform _clock;
@@ -275,8 +275,8 @@ namespace StarCartel.Presentation
             StopCrewMotions();
             _crewShown = false;
             _developerPanel = null;
-            _crewSeats.Clear();
-            _crewInitials.Clear();
+            _crewDials.Clear();
+            _crewEmptySeats.Clear();
             _crewSegments.Clear();
             _crewSegmentLabels.Clear();
             _turnTimerButtons.Clear();
@@ -484,17 +484,22 @@ namespace StarCartel.Presentation
             for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
             {
                 var index = seat;
-                var disc = DeckGraphic("Crew seat " + (seat + 1), seats, CommandDeckGraphic.Shape.Avatar, CrewColour(seat));
-                disc.raycastTarget = true;
-                Ui.Place(disc.rectTransform, seat * 52f, 0f, 40f, 40f);
-                var button = disc.gameObject.AddComponent<Button>();
-                button.targetGraphic = disc;
+                // The seat takes the click through whichever child is shown: the Dial of a seat in play, or the empty seat's dashed ring.
+                var chair = Ui.Rect("Crew seat " + (seat + 1), seats);
+                Ui.Place(chair, seat * 52f, 0f, 40f, 40f);
+                var button = chair.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() => SetPlayerCount(index + 1));
-                _crewSeats.Add(disc);
-                var initial = _style.Heading("Seat initial", disc.transform, "", Tokens.Type.Interface(16f), TextAlignmentOptions.Center);
-                Ui.Stretch(initial.rectTransform);
-                _crewInitials.Add(initial);
+                var dial = PlayerAvatar.Create("Dial", chair, _style.HeadingFont, CrewColour(seat), "", 40f);
+                Ui.Stretch(dial.rectTransform);
+                dial.raycastTarget = true;
+                _crewDials.Add(dial);
+                var empty = DeckGraphic("Empty seat", chair, CommandDeckGraphic.Shape.EmptySeat, Tokens.Colors.Slate);
+                Ui.Stretch(empty.rectTransform);
+                empty.raycastTarget = true;
+                var plus = _style.Heading("Plus", empty.transform, "+", Tokens.Type.Interface(16f), TextAlignmentOptions.Center, Tokens.Colors.Slate);
+                Ui.Stretch(plus.rectTransform);
+                _crewEmptySeats.Add(empty.gameObject);
                 if (seat != 0) continue;
                 var you = _style.Heading("You label", seats, "YOU", Tokens.Type.Interface(9f), TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
                 you.characterSpacing = 2f;
@@ -509,11 +514,9 @@ namespace StarCartel.Presentation
                 var tint = CrewColour(seat);
                 var card = DeckGraphic($"Seat {seat + 1}", panel, CommandDeckGraphic.Shape.Card, tint);
                 var row = card.rectTransform;
-                var avatar = DeckGraphic("Avatar", row, CommandDeckGraphic.Shape.Avatar, tint);
+                var avatar = PlayerAvatar.Create("Avatar", row, _style.HeadingFont, tint, "", 62f);
                 Ui.Place(avatar.rectTransform, 14f, 24f, 62f, 62f);
-                var initial = _style.Heading("Initial", avatar.transform, "", Tokens.Type.Interface(28f), TextAlignmentOptions.Center, tint);
-                Ui.Stretch(initial.rectTransform);
-                _avatars.Add(initial);
+                _avatars.Add(avatar);
 
                 var nameArea = Ui.Rect("Name", row);
                 Ui.Place(nameArea, 86f, 14f, cardWidth - 100f, 40f);
@@ -586,8 +589,9 @@ namespace StarCartel.Presentation
         private void ShowAvatar(int seat)
         {
             var name = string.IsNullOrWhiteSpace(_names[seat]) ? GameSetup.DefaultNames(_seats)[seat] : _names[seat];
-            _avatars[seat].text = name.Trim().Substring(0, 1).ToUpperInvariant();
-            _crewInitials[seat].text = seat < _playerCount ? _avatars[seat].text : "+";
+            var initial = PlayerAvatar.InitialOf(name);
+            _avatars[seat].Initial = initial;
+            _crewDials[seat].Initial = initial;
         }
 
         private Button StepperArrow(Transform parent, string name, CommandDeckGraphic.Shape shape, int delta)
@@ -748,13 +752,11 @@ namespace StarCartel.Presentation
                 _crewSegments[i].color = tint;
                 _crewSegmentLabels[i].color = tint;
             }
-            for (var i = 0; i < _crewSeats.Count; i++)
+            for (var i = 0; i < _crewDials.Count; i++)
             {
                 var filled = i < _playerCount;
-                _crewSeats[i].Drawing = filled ? CommandDeckGraphic.Shape.Avatar : CommandDeckGraphic.Shape.EmptySeat;
-                _crewSeats[i].color = filled ? CrewColour(i) : Tokens.Colors.Slate;
-                _crewSeats[i].SetVerticesDirty();
-                _crewInitials[i].color = filled ? CrewColour(i) : Tokens.Colors.Slate;
+                _crewDials[i].gameObject.SetActive(filled);
+                _crewEmptySeats[i].SetActive(!filled);
                 ShowAvatar(i);
             }
             var width = _crewPanel.rect.width;
