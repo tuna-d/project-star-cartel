@@ -26,6 +26,41 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        /// <summary>Ticket #502: a Galactic Gala between payments, with the paid total and remaining debt.</summary>
+        [UnityTest]
+        public IEnumerator SavesAGalacticGalaMidPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9601, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var money = new Card(9602, deck.First(d => d.Id == "money.3"));
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var next = new PlayerId((viewer.Index + 2) % 3);
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new PaymentRequired(payer, viewer, 2),
+                new PaymentMade(payer, viewer, new[] { money }),
+            }, new PaymentDecision(next, viewer, 2));
+            void Redraw()
+            {
+                renderer.CloseLedger();
+                renderer.LedgerFor(breakdown.Open(viewer, null));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-502-gala-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-502-gala-portrait.png", Redraw);
+        }
+
         [UnityTest]
         public IEnumerator SavesChoiceOnlyBanner_IdleAndAI()
         {
