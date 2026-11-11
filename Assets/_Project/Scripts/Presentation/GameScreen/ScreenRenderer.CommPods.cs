@@ -311,7 +311,7 @@ namespace StarCartel.Presentation
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
             if (screen.SelectablePlayers.Contains(player))
             {
-                HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
+                HighlightAvatar(avatar.rectTransform);
                 Clickable(body, () => PlayerChosen?.Invoke(player));
             }
             else
@@ -319,7 +319,7 @@ namespace StarCartel.Presentation
                 if (screen.SelectablePlayers.Count > 0) Dim(body.gameObject);
                 else if (holdsTargets)
                 {
-                    HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
+                    HighlightAvatar(avatar.rectTransform);
                     if (Targeting(screen)) outline.effectColor = Tokens.Colors.Accent;
                 }
                 Clickable(body, () => ToggleCommPod(player));
@@ -327,23 +327,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The accent ring around a Comm Pod's avatar that marks a player to choose or one holding cards to choose. It is a disc
-        /// behind the Dial, wider by the highlight width on every side, with the pill's colour on top so only the ring shows
-        /// and the Dial itself is not outlined.
+        /// A transparent accent ring outside the Dial. Parenting it to the avatar keeps their centres together through
+        /// every header shift; its clear centre leaves the Dial's segment gaps untouched.
         /// </summary>
-        private void HighlightAvatar(Transform parent, RectTransform avatar, float avatarX)
+        private static void HighlightAvatar(RectTransform avatar)
         {
-            const string highlightName = "Avatar highlight";
-            var outer = Surfaces.DiscRect(AvatarSize + 2f * AvatarHighlightWidth);
-            var ring = Ui.Panel(highlightName, parent, Tokens.Colors.Accent, Surfaces.Disc);
-            Ui.Place(ring.rectTransform, avatarX + (AvatarSize - outer) / 2f, AvatarPadding + (AvatarSize - outer) / 2f, outer, outer);
-            var inner = Ui.Panel("Avatar backing", ring.transform, Tokens.Colors.Surface, Surfaces.Disc);
-            var inset = (outer - Surfaces.DiscRect(AvatarSize)) / 2f;
-            Ui.Stretch(inner.rectTransform, inset, inset, inset, inset);
-            ring.rectTransform.SetSiblingIndex(avatar.GetSiblingIndex());
+            var ring = Ui.Panel("Avatar highlight", avatar, Tokens.Colors.Accent, Surfaces.Ring);
+            // At 80 px the ring's inner radius is 35.2 px, clear of the Dial's 31 px outer segments.
+            const float margin = 8f;
+            Ui.Stretch(ring.rectTransform, -margin, -margin, -margin, -margin);
+            ring.raycastTarget = false;
         }
-
-        private const float AvatarHighlightWidth = 4f;
 
         /// <summary>
         /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn

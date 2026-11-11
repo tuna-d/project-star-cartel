@@ -272,11 +272,11 @@ namespace StarCartel.Tests
             var litBefore = _renderer.CommPodOf(P1).GetComponent<CanvasGroup>();
             Assert.IsTrue(litBefore == null || litBefore.alpha == 1f, "The Comm Pod holding the Planets to steal is lit.");
             Assert.Less(_renderer.CommPodOf(P2).GetComponent<CanvasGroup>().alpha, 1f, "The Comm Pod with none is dimmed.");
-            var highlight = _renderer.CommPodOf(P1).Find("Avatar highlight");
+            var highlight = _renderer.AvatarOf(P1).Find("Avatar highlight");
             Assert.IsNotNull(highlight, "The lit Comm Pod's avatar is wrapped in the teal highlight.");
             Assert.AreEqual(Tokens.Colors.Accent, highlight.GetComponent<Image>().color);
             Assert.Greater(Bounds((RectTransform)highlight).width, Bounds(_renderer.AvatarOf(P1)).width, "The highlight sits outside the Dial.");
-            Assert.IsNull(_renderer.CommPodOf(P2).Find("Avatar highlight"), "A Comm Pod with nothing to choose has none.");
+            Assert.IsNull(_renderer.AvatarOf(P2).Find("Avatar highlight"), "A Comm Pod with nothing to choose has none.");
             Assert.IsNull(_renderer.AvatarOf(P1).GetComponent<Outline>(), "The Dial carries no outline of its own.");
             Assert.Less(_renderer.GroupAreaOf(P0, StarSystemId.Lyra).GetComponentInParent<CanvasGroup>().alpha, 1f, "The viewer's floor dims.");
 
