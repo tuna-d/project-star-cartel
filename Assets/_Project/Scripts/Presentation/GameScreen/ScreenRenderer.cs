@@ -152,8 +152,6 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform tableArea;
         [SerializeField] private RectTransform vaultArea;
         private VaultBubble _vaultBubble;
-        private TMP_Text _vaultSummary;
-        private int _vaultCardCount;
 
         /// <summary>Whether the screen is laid out for portrait; landscape when there is no <see cref="DeviceLayout"/>.</summary>
         private bool IsPortrait => TryGetComponent<DeviceLayout>(out var device) && device.Layout == ScreenLayout.Portrait;
@@ -996,36 +994,28 @@ namespace StarCartel.Presentation
             shadow.effectDistance = new Vector2(2f, -3f);
             _vaultReadouts[screen.Viewer] = new VaultReadout(label, total => total.ToString(), vaultTotal);
             var cards = _showingArrived ? screen.VaultOnArrival : screen.Vault;
-            _vaultCardCount = cards.Count;
             var title = _style.Heading("Vault label", vaultArea, "VAULT", Tokens.Type.Label,
                 TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
             title.characterSpacing = 6f;
-            _vaultSummary = _style.Body("Vault summary", vaultArea, VaultSummary(vaultTotal), Tokens.Type.Label,
-                TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            var captionTop = 6f;
-            foreach (var caption in new[] { title, _vaultSummary })
-            {
-                var height = Mathf.Ceil(caption.GetPreferredValues(caption.text).y) + 4f;
-                var rect = caption.rectTransform;
-                rect.anchorMin = new Vector2(0f, 0f);
-                rect.anchorMax = new Vector2(1f, 0f);
-                rect.pivot = new Vector2(0.5f, 1f);
-                rect.offsetMin = new Vector2(-12f, -captionTop - height);
-                rect.offsetMax = new Vector2(12f, -captionTop);
-                caption.textWrappingMode = TextWrappingModes.NoWrap;
-                captionTop += height;
-            }
+            var height = Mathf.Ceil(title.GetPreferredValues(title.text).y) + 4f;
+            var rect = title.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.offsetMin = new Vector2(-12f, -6f - height);
+            rect.offsetMax = new Vector2(12f, -6f);
+            title.textWrappingMode = TextWrappingModes.NoWrap;
             if (IsPortrait || paying)
             {
                 var safe = (RectTransform)vaultArea.parent;
                 var foot = safe.rect.yMin + Tokens.Space.M;
                 if (IsPortrait && !paying)
                 {
-                    // Leave the HAND strip its full height below both Vault captions.
+                    // Leave the HAND strip its full height below the Vault label.
                     var handCrest = handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight;
                     foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handCrest))).y + Tokens.Space.M;
                 }
-                var bottom = GameAreas.LocalRect(safe, _vaultSummary.rectTransform).yMin;
+                var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin;
                 vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);
             }
             if (paying) return;
@@ -1617,10 +1607,7 @@ namespace StarCartel.Presentation
         public void ShowVaultTotal(PlayerId player, int total)
         {
             if (_vaultReadouts.TryGetValue(player, out var readout) && readout.Label != null) readout.Label.text = readout.Format(total);
-            if (player == _viewer && _vaultSummary != null) _vaultSummary.text = VaultSummary(total);
         }
-
-        private string VaultSummary(int total) => $"{Crystals.Format(total)} · {_vaultCardCount} {(_vaultCardCount == 1 ? "card" : "cards")}";
 
         /// <summary>One Vault total's text, how it is written for a given total, and the total it was drawn with.</summary>
         private readonly struct VaultReadout

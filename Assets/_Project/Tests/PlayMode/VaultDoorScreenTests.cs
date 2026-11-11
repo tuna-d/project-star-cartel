@@ -25,7 +25,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator VaultCaption_StaysInsideTheSafeAreaWhilePaying([Values(false, true)] bool portrait)
+        public IEnumerator Vault_ShowsLabelWithoutCaption([Values(false, true)] bool portrait, [Values(false, true)] bool paying)
         {
             yield return Open();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -33,53 +33,13 @@ namespace StarCartel.Tests
             var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 size, new Rect(0, 0, size.x, size.y));
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
-            Assert.IsTrue(session.Screen.ViewerPays);
+            var session = paying ? HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true)
+                : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);
             var vault = renderer.VaultOf(renderer.Viewer);
-            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the paying viewer's Vault draw");
-            Canvas.ForceUpdateCanvases();
-            var summary = (RectTransform)vault.Find("Vault summary");
-            var bounds = GameAreas.LocalRect(layout.SafeArea, summary);
-            Assert.IsTrue(layout.SafeArea.rect.Contains(bounds.min), "The lower Vault caption stays above the safe area's foot.");
-            Assert.IsTrue(layout.SafeArea.rect.Contains(bounds.max));
-        }
-
-        [UnityTest]
-        public IEnumerator VaultCaption_ShowsValueAndCardCountBelowTheDoor([Values(false, true)] bool portrait)
-        {
-            yield return Open();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var layout = Object.FindFirstObjectByType<DeviceLayout>();
-            var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
-            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
-                size, new Rect(0, 0, size.x, size.y));
-            var session = HotSeatSession.Start(2, 7UL, openHands: true);
-            session.PlaybackFinished();
-            renderer.Render(session.Screen, false);
-            yield return PlayModeWait.Until(() => renderer.VaultOf(renderer.Viewer).Find("Vault crystal").gameObject.activeInHierarchy,
-                "the current Vault draw");
-            var vault = renderer.VaultOf(renderer.Viewer);
-            var title = vault.Find("Vault label");
-            Assert.IsNotNull(title, "The closed Vault has a visible VAULT label.");
-            Assert.AreEqual("VAULT", title.GetComponent<TMP_Text>().text);
-            var summary = vault.Find("Vault summary").GetComponent<TMP_Text>();
-            Assert.AreEqual(Crystals.Format(0) + " · 0 cards", summary.text);
-            Assert.Less(vault.InverseTransformPoint(title.position).y, vault.rect.yMin);
-            var value = session.Screen.Hand[0].Definition.CashValue;
-            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
-            session.PlaybackFinished();
-            renderer.Render(session.Screen, false);
-            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the updated Vault draw");
-            summary = vault.Find("Vault summary").GetComponent<TMP_Text>();
-            Assert.AreEqual(Crystals.Format(value) + " · 1 card", summary.text);
-            renderer.ShowVaultTotal(renderer.Viewer, 23);
-            Assert.AreEqual(Crystals.Format(23) + " · 1 card", summary.text, "The lower readout follows the door count.");
-            summary.ForceMeshUpdate();
-            Assert.IsFalse(summary.isTextTruncated);
-            var handStrip = (RectTransform)renderer.HandOf(renderer.Viewer).Find("Hand pip strip");
-            Assert.IsFalse(GameAreas.LocalRect(layout.SafeArea, summary.rectTransform).Overlaps(GameAreas.LocalRect(layout.SafeArea, handStrip)),
-                "The HAND strip must leave the value and card count readable.");
+            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
+            Assert.AreEqual("VAULT", vault.Find("Vault label").GetComponent<TMP_Text>().text);
+            Assert.IsNull(vault.Find("Vault summary"), "The total is already shown in the Vault ring.");
         }
 
         [UnityTest]
