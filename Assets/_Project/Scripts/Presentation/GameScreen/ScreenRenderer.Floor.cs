@@ -352,7 +352,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour, "held / size" and the Tax pill, with a
         /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
-        /// outline for each missing Planet, and a Comet rim when complete. Centred on <paramref name="centreX"/>.
+        /// outline for each missing Planet, and a breathing rim with a sheen when complete. Centred on <paramref name="centreX"/>.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
             bool paying = false)
@@ -370,9 +370,10 @@ namespace StarCartel.Presentation
             Ui.Place(rect, centreX - width / 2f, top, width, height);
             back.raycastTarget = true;
 
+            RectTransform rim = null;
             if (column.IsComplete)
             {
-                ShowCompleteFrame(rect, colour, 0f, width, height - geometry.StackTop,
+                rim = ShowCompleteFrame(rect, colour, 0f, width, height - geometry.StackTop,
                     geometry.StackTop, geometry.Scale / MiniatureScale);
             }
 
@@ -390,6 +391,7 @@ namespace StarCartel.Presentation
                 back.raycastTarget = false;
                 ShowPaymentCards(screen, rect, column.Stack, geometry,
                     card => unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
+                if (rim != null) rim.SetAsLastSibling();
                 RegisterColumn(screen, column, rect);
                 return rect;
             }
@@ -452,6 +454,8 @@ namespace StarCartel.Presentation
                 outline.transform.SetSiblingIndex(0);
             }
 
+            // The sheen crosses the cards, so the frame goes on top of them.
+            if (rim != null) rim.SetAsLastSibling();
             HoldColumnParts(screen, rect, column);
             RegisterColumn(screen, column, rect);
             return rect;

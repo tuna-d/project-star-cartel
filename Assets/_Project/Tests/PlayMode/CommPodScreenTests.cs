@@ -521,7 +521,7 @@ namespace StarCartel.Tests
             yield return Show(game);
             var pod = _renderer.CommPodOf(P1);
             var floor = pod.Find("Miniature Holo Floor");
-            var cards = floor.Cast<Transform>().Select(c => c.GetComponentInChildren<CardView>()).ToArray();
+            var cards = floor.Cast<Transform>().OrderBy(c => ((RectTransform)c).anchoredPosition.x).Select(c => c.GetComponentInChildren<CardView>()).ToArray();
             Assert.AreEqual(count, cards.Length);
             foreach (var card in cards)
             {
@@ -686,7 +686,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Complete pill"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
                 // Every card, count pill and Complete frame stays inside its pod.
-                foreach (var graphic in floor.GetComponentsInChildren<Graphic>())
+                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
                 foreach (Transform column in floor)
                 {
@@ -734,8 +734,13 @@ namespace StarCartel.Tests
             Assert.IsNotNull(group.Find("Complete pill"), "The Complete label is a colour pill.");
         }
 
+        private RectTransform SheenBand(StarSystemId system) =>
+            (RectTransform)_renderer.GroupAreaOf(P1, system).Find("Complete frame/Sheen").GetChild(0);
+
+        private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find("Rim glow").GetComponent<Image>();
+
         [UnityTest]
-        public IEnumerator CompleteMiniatureFrame_CarriesAnArcAroundIt_ThatMoves([Values(false, true)] bool portrait)
+        public IEnumerator CompleteMiniatureFrame_Breathes_AndSweepsASheen_WithNoComet([Values(false, true)] bool portrait)
         {
             yield return Open();
             yield return UseLayout(portrait);
@@ -743,21 +748,28 @@ namespace StarCartel.Tests
             var game = TablesInPlay();
             game.Execute(new EndTurn(P0));
             yield return Show(game, OneHuman);
-            var frame = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
-            var head = (RectTransform)frame.Find("Comet").GetChild(0);
-            Vector2 Head() => frame.InverseTransformPoint(Bounds(head).center);
-            void AssertOnRim(Vector2 p)
+            var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
+            Assert.IsNull(group.Find("Complete frame/Comet"), "No travelling comet.");
+            Assert.IsEmpty(group.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Comet")), "No comet panels remain.");
+            var glow = RimGlow(StarSystemId.Lyra);
+            var colour = CardPalette.SystemColour(StarSystemId.Lyra);
+            Assert.AreEqual(colour.r, glow.color.r, 0.01f, "The glow is in the Star System's colour.");
+            var low = float.MaxValue;
+            var high = 0f;
+            var band = SheenBand(StarSystemId.Lyra);
+            var frame = (RectTransform)band.parent.parent;
+            var xs = new System.Collections.Generic.List<float>();
+            for (var waited = 0f; waited < 4.2f; waited += Time.unscaledDeltaTime)
             {
-                var r = frame.rect;
-                var distance = Mathf.Min(Mathf.Abs(p.x - r.xMin), Mathf.Abs(p.x - r.xMax), Mathf.Abs(p.y - r.yMin), Mathf.Abs(p.y - r.yMax));
-                Assert.Less(distance, 3f, "The arc travels on the frame.");
+                low = Mathf.Min(low, glow.color.a);
+                high = Mathf.Max(high, glow.color.a);
+                xs.Add(frame.InverseTransformPoint(Bounds(band).center).x);
+                yield return null;
             }
-            var before = Head();
-            AssertOnRim(before);
-            yield return PlayModeWait.Until(() => Vector2.Distance(before, Head()) > 5f, "the arc to move on along the frame");
-            var after = Head();
-            AssertOnRim(after);
-            Assert.Greater(Vector2.Distance(before, after), 5f, "The arc has moved on.");
+            Assert.Less(low, high * 0.6f, "The glow breathes down to roughly half strength.");
+            Assert.Greater(xs.Max() - xs.Min(), frame.rect.width * 0.5f, "The sheen sweeps across the frame.");
+            Assert.IsNotNull(band.parent.GetComponent<RectMask2D>(), "The sheen is clipped to the frame.");
+            Assert.IsFalse(band.GetComponent<Image>().raycastTarget);
         }
 
         [UnityTest]
@@ -770,18 +782,19 @@ namespace StarCartel.Tests
             yield return Show(game);
             var screen = HotSeatSession.Start(game, openHands: true).Screen;
             var frame = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
-            var head = (RectTransform)frame.Find("Comet").GetChild(0);
-            yield return PlayModeWait.Until(() => head.anchoredPosition.y < -frame.rect.height / 2f,
-                "the Comet to reach the lower half of the rim");
-            var before = head.anchoredPosition;
+            float BandX() => frame.InverseTransformPoint(Bounds(SheenBand(StarSystemId.Lyra)).center).x;
+            yield return PlayModeWait.Until(() => BandX() > frame.rect.center.x, "the sheen to cross the middle of the frame", 6f);
+            var before = BandX();
+            var glowBefore = RimGlow(StarSystemId.Lyra).color.a;
             _renderer.Render(screen, false);
-            var rebuilt = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame/Comet");
-            var after = ((RectTransform)rebuilt.GetChild(0)).anchoredPosition;
-            Assert.Less(Vector2.Distance(before, after), 8f, "Rebuilding the pod preserves the travelling arc's phase.");
+            var rebuilt = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            Assert.Less(Mathf.Abs(before - rebuilt.InverseTransformPoint(Bounds(SheenBand(StarSystemId.Lyra)).center).x), frame.rect.width * 0.1f,
+                "Rebuilding the pod preserves the sheen's phase.");
+            Assert.AreEqual(glowBefore, RimGlow(StarSystemId.Lyra).color.a, 0.1f, "Rebuilding the pod preserves the breath's phase.");
         }
 
         [UnityTest]
-        public IEnumerator CompleteMiniatureFrame_IsStill_UnderReduceMotion()
+        public IEnumerator CompleteMiniatureFrame_IsStillAtFullStrength_UnderReduceMotion()
         {
             yield return Open();
             _renderer.ReduceMotion = true;
@@ -790,7 +803,37 @@ namespace StarCartel.Tests
             yield return Show(game, OneHuman);
             var frame = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
             Assert.IsNotNull(frame, "The frame stays.");
-            Assert.IsNull(frame.Find("Comet"), "No travelling arc.");
+            Assert.IsNull(frame.Find("Sheen"), "No sheen.");
+            var glow = RimGlow(StarSystemId.Lyra);
+            var first = glow.color.a;
+            Assert.Greater(first, 0f, "The glow stays.");
+            for (var i = 0; i < 40; i++) yield return null;
+            Assert.AreEqual(first, glow.color.a, 0f, "No breath.");
+            Assert.AreEqual(first, RimGlow(StarSystemId.Lyra).color.a);
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteMiniatureFrames_FitTheirOwnColumn_AndNoNeighbourCoversThem([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            var game = SixGroups();
+            yield return Show(game);
+            var floor = _renderer.CommPodOf(P1).Find("Miniature Holo Floor");
+            var complete = floor.Cast<Transform>().Where(c => c.Find("Complete frame") != null).ToArray();
+            Assert.IsNotEmpty(complete);
+            foreach (var root in complete)
+            {
+                var frame = (RectTransform)root.Find("Complete frame");
+                var cards = root.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                var bottom = cards.Min(c => c.yMin);
+                var top = cards.Max(c => c.yMax);
+                var margin = Bounds(frame).yMax - top;
+                Assert.AreEqual(margin, bottom - Bounds(frame).yMin, 0.5f, "The frame hugs its own cards, equal margin at both ends.");
+                Assert.Less(margin, 10f * frame.lossyScale.y + 1f, "No room beyond the thin margin.");
+                foreach (var other in floor.Cast<Transform>().Where(o => o.GetSiblingIndex() > root.GetSiblingIndex() && o != root))
+                    Assert.IsNotNull(other.Find("Complete frame"), "A column drawn over this one is a Complete System too, never a plain column covering the rim.");
+            }
         }
 
         [UnityTest]
@@ -855,13 +898,13 @@ namespace StarCartel.Tests
             var floor = pod.Find("Miniature Holo Floor");
             var pods = Bounds(pod);
             var banner = Bounds((RectTransform)_renderer.TurnText.parent);
-            foreach (var graphic in floor.GetComponentsInChildren<Graphic>())
+            foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
             {
                 var bounds = Bounds(graphic.rectTransform);
                 AssertWithin(bounds, pods, $"{graphic.name} lies inside the pod.");
                 Assert.GreaterOrEqual(bounds.yMin, banner.yMax, $"{graphic.name} stays above the turn banner.");
             }
-            var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).ToArray();
+            var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).OrderBy(c => c.anchoredPosition.x).ToArray();
             Assert.AreEqual(6, columns.Length);
             var steps = Enumerable.Range(1, 5).Select(i => columns[i].anchoredPosition.x - columns[i - 1].anchoredPosition.x).ToArray();
             foreach (var step in steps) Assert.AreEqual(steps[0], step, 0.1f, "An even step.");

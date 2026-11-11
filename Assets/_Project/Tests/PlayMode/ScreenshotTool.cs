@@ -194,6 +194,43 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        /// <summary>Ticket #512: the Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool reduceMotion, bool openDrawer)
+            {
+                renderer.ReduceMotion = reduceMotion;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            bool MidSheen()
+            {
+                var sheen = renderer.FloorColumns[0].Find("Complete frame/Sheen");
+                if (sheen == null) return false;
+                var band = (RectTransform)sheen.GetChild(0);
+                var frame = (RectTransform)band.parent;
+                var x = frame.InverseTransformPoint(band.TransformPoint(band.rect.center)).x;
+                return Mathf.Abs(x - frame.rect.center.x) < frame.rect.width * 0.1f;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-still.png", () => Show(floor, true, false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-sheen.png", () => Show(floor, false, false), ready: MidSheen);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-pod-landscape.png", () => Show(drawer, true, true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-512-pod-portrait.png", () => Show(drawer, true, true));
+        }
+
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()
