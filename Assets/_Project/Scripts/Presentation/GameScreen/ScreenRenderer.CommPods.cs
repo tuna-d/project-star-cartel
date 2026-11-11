@@ -52,7 +52,7 @@ namespace StarCartel.Presentation
         private const float MatchPointPulseLow = 0.15f;
         private const float MatchPointPulseHigh = 0.6f;
 
-        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
+        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the breathing rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
@@ -452,7 +452,9 @@ namespace StarCartel.Presentation
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
                 Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + labelHeight);
-                if (column.IsComplete) ShowCompleteFrame(root, colour, cardLeft, cardWidth, stackHeight);
+                // Each rim wraps its own column's cards (add-ons included), not the tallest column's.
+                var ownHeight = CardHeight * scale + (column.Stack.Count - 1) * step;
+                var rim = column.IsComplete ? ShowCompleteFrame(root, colour, cardLeft, cardWidth, ownHeight) : null;
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
                     var card = column.Stack[c];
@@ -469,6 +471,7 @@ namespace StarCartel.Presentation
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
                 }
+                if (rim != null) rim.SetAsLastSibling();
                 var labelLeft = (columnWidth - labelWidth) / 2f;
                 if (column.IsComplete)
                 {
@@ -491,6 +494,8 @@ namespace StarCartel.Presentation
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
                 }
             }
+            // Overlapping neighbours must never cover a Complete System's rim: those columns are drawn last.
+            foreach (var root in floor.Cast<Transform>().Where(c => c.Find("Complete frame") != null).ToArray()) root.SetAsLastSibling();
         }
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {

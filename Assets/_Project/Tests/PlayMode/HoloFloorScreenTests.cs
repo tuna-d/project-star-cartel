@@ -205,6 +205,58 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompleteSystemRim_BreathesAndSweepsASheen_WithNoComet([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            _renderer.ReduceMotion = false;
+            var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            var session = HotSeatSession.Start(game, openHands: true);
+            _renderer.Render(session.Screen, false);
+            var column = _renderer.FloorColumns[0];
+            Assert.IsEmpty(column.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Comet")), "No comet panels remain.");
+            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var band = (RectTransform)column.Find("Complete frame/Sheen").GetChild(0);
+            Assert.IsNotNull(band.parent.GetComponent<RectMask2D>(), "The sheen is clipped to the frame.");
+            var low = float.MaxValue;
+            var high = 0f;
+            var xs = new System.Collections.Generic.List<float>();
+            for (var waited = 0f; waited < 4.2f; waited += Time.unscaledDeltaTime)
+            {
+                low = Mathf.Min(low, glow.color.a);
+                high = Mathf.Max(high, glow.color.a);
+                xs.Add(band.parent.InverseTransformPoint(band.TransformPoint(band.rect.center)).x);
+                yield return null;
+            }
+            Assert.Less(low, high * 0.6f, "The glow breathes.");
+            Assert.Greater(xs.Max() - xs.Min(), ((RectTransform)band.parent).rect.width * 0.5f, "The sheen sweeps across the frame.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteSystemRim_IsStill_UnderReduceMotion_AndKeepsItsPhaseAcrossRebuilds()
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, false);
+            _renderer.ReduceMotion = true;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var column = _renderer.FloorColumns[0];
+            Assert.IsNotNull(column.Find("Complete frame"), "The frame stays.");
+            Assert.IsNull(column.Find("Complete frame/Sheen"), "No sheen.");
+            var first = column.Find("Rim glow").GetComponent<Image>().color.a;
+            Assert.Greater(first, 0f);
+            for (var i = 0; i < 40; i++) yield return null;
+            Assert.AreEqual(first, column.Find("Rim glow").GetComponent<Image>().color.a, 0f, "No breath.");
+
+            _renderer.ReduceMotion = false;
+            _renderer.Render(session.Screen, false);
+            var glow = _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>();
+            yield return null;
+            var before = glow.color.a;
+            _renderer.Render(session.Screen, false);
+            Assert.AreEqual(before, _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>().color.a, 0.1f,
+                "A rebuilt column does not restart its breath.");
+        }
+
+        [UnityTest]
         public IEnumerator FourGroups_UseTheLargerBaseScale_WhenRoomAllows_AndFitAboveTheHand([Values(false, true)] bool portrait)
         {
             yield return Open(FourPlanetGroups(), 2, portrait);
@@ -299,7 +351,7 @@ namespace StarCartel.Tests
                     "Every text on the Complete pill is dark.");
             }
             Assert.IsNull(columns[2].Find("Label").GetComponent<Image>(), "An incomplete label stays unfilled.");
-            CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete frame") != null), "A Complete System has a Comet rim.");
+            CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete frame") != null), "A Complete System has a rim.");
             CollectionAssert.AreEqual(new[] { 3, 2, 1 }, columns.Select(CardsIn), "The Planets and the Space Station lie face up.");
             CollectionAssert.AreEqual(new[] { 0, 0, 1 }, columns.Select(c => Count(c, "Missing") + Count(c, "Winning outline")),
                 "One faint outline per missing Planet.");
