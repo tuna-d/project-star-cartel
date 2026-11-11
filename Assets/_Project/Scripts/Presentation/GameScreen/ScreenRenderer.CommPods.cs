@@ -266,31 +266,15 @@ namespace StarCartel.Presentation
                 fold.raycastTarget = false;
                 Tween.Alpha(fold, 0f, 0.6f, useUnscaledTime: true);
             }
-            var avatar = Ui.Panel(AvatarName, body.transform, Color.Lerp(Tokens.Colors.Surface, colour, 0.45f), Surfaces.Disc);
+            // The shared Dial; its three segments are the Complete Systems, a segment not yet earned drawn dim.
+            var avatar = PlayerAvatar.Create(AvatarName, body.transform, headingFont, colour, PlayerAvatar.InitialOf(screen.NameOf(player)), AvatarSize);
             Ui.Place(avatar.rectTransform, avatarX, AvatarPadding, AvatarSize, AvatarSize);
-            var initial = Ui.Text("Initial", avatar.transform, headingFont, Tokens.Type.Interface(28f), Tokens.Colors.Text, TextAlignmentOptions.Center,
-                screen.NameOf(player).Substring(0, 1).ToUpperInvariant());
-            Ui.Stretch(initial.rectTransform);
-            initial.overflowMode = TextOverflowModes.Overflow;
-            var arcs = new Image[CoreInfo.CompleteSystemsToWin];
-            for (var i = 0; i < arcs.Length; i++)
-            {
-                var arc = Ui.Panel($"Complete System {i + 1}", avatar.transform,
-                    i < table.CompleteSystems ? Tokens.Colors.Accent : Tokens.Colors.TextMuted, Surfaces.Ring);
-                Ui.Stretch(arc.rectTransform);
-                arc.type = Image.Type.Filled;
-                arc.fillMethod = Image.FillMethod.Radial360;
-                arc.fillOrigin = (int)Image.Origin360.Top;
-                arc.fillAmount = 0.30f;
-                arc.rectTransform.localRotation = Quaternion.Euler(0, 0, -120f * i);
-                arc.raycastTarget = false;
-                arcs[i] = arc;
-            }
-            // Playback owns when the arcs advance; keep its counter beside the avatar without drawing a second counter.
+            for (var i = 0; i < PlayerAvatar.SegmentCount; i++) avatar.SetSegment(i, i < table.CompleteSystems);
+            // Playback owns when the segments advance; keep its counter beside the avatar without drawing a second counter.
             var systems = Ui.Text("Systems", avatar.transform, boldFont, Tokens.Type.Interface(12f), Color.clear, TextAlignmentOptions.Center,
                 $"{table.CompleteSystems}/{CoreInfo.CompleteSystemsToWin}");
             systems.enabled = false;
-            RememberCommPodCounter(player, lit, systems, table.CompleteSystems, arcs);
+            RememberCommPodCounter(player, lit, systems, table.CompleteSystems, avatar);
             var name = _style.Heading("Name", body.transform, screen.NameOf(player), Tokens.Type.Interface(portrait ? 16f : 20f), colour: Tokens.Colors.Text);
             name.fontStyle = FontStyles.UpperCase;
             name.enableAutoSizing = true;
@@ -327,7 +311,7 @@ namespace StarCartel.Presentation
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
             if (screen.SelectablePlayers.Contains(player))
             {
-                Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
                 Clickable(body, () => PlayerChosen?.Invoke(player));
             }
             else
@@ -335,12 +319,32 @@ namespace StarCartel.Presentation
                 if (screen.SelectablePlayers.Count > 0) Dim(body.gameObject);
                 else if (holdsTargets)
                 {
-                    Highlight(avatar.gameObject, 4f, Tokens.Colors.Accent);
+                    HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
                     if (Targeting(screen)) outline.effectColor = Tokens.Colors.Accent;
                 }
                 Clickable(body, () => ToggleCommPod(player));
             }
         }
+
+        /// <summary>
+        /// The accent ring around a Comm Pod's avatar that marks a player to choose or one holding cards to choose. It is a disc
+        /// behind the Dial, wider by the highlight width on every side, with the pill's colour on top so only the ring shows
+        /// and the Dial itself is not outlined.
+        /// </summary>
+        private void HighlightAvatar(Transform parent, RectTransform avatar, float avatarX)
+        {
+            const string highlightName = "Avatar highlight";
+            // Surfaces.Disc fills 0.9 of its rect, so the rects are widened to make the drawn discs the wanted size.
+            var outer = (AvatarSize + 2f * AvatarHighlightWidth) / Surfaces.DiscFill;
+            var ring = Ui.Panel(highlightName, parent, Tokens.Colors.Accent, Surfaces.Disc);
+            Ui.Place(ring.rectTransform, avatarX + (AvatarSize - outer) / 2f, AvatarPadding + (AvatarSize - outer) / 2f, outer, outer);
+            var inner = Ui.Panel("Avatar backing", ring.transform, Tokens.Colors.Surface, Surfaces.Disc);
+            var inset = (outer - AvatarSize / Surfaces.DiscFill) / 2f;
+            Ui.Stretch(inner.rectTransform, inset, inset, inset, inset);
+            ring.rectTransform.SetSiblingIndex(avatar.GetSiblingIndex());
+        }
+
+        private const float AvatarHighlightWidth = 4f;
 
         /// <summary>
         /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn

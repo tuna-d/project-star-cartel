@@ -215,6 +215,13 @@ namespace StarCartel.Tests
 
         private static string SystemsOf(RectTransform commPod) => commPod.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Systems").text;
 
+        /// <summary>How many of the three segments of the avatar's Dial are full: the Complete Systems the pod shows.</summary>
+        private static int FullSegmentsOf(RectTransform commPod)
+        {
+            var avatar = commPod.Find("Avatar").GetComponent<PlayerAvatar>();
+            return Enumerable.Range(0, PlayerAvatar.SegmentCount).Count(avatar.IsSegmentFull);
+        }
+
         private static Image LitGlowOf(RectTransform commPod) => commPod.GetComponentsInChildren<Image>(true).Single(i => i.name == "Lit");
 
         private static FeedbackCue[] CompletionOfPhoenixByTheOpponent() => new[]
@@ -229,6 +236,7 @@ namespace StarCartel.Tests
             yield return Show(TablesInPlay());
             var commPod = _renderer.CommPodOf(Opponent);
             Assert.AreEqual("1/3", SystemsOf(commPod), "Test setup: the opponent counts a Complete System.");
+            Assert.AreEqual(1, FullSegmentsOf(commPod), "Test setup: one segment of the Dial is full.");
             Assert.IsFalse(LitGlowOf(commPod).enabled, "The commPod is not lit at rest.");
 
             var cues = CompletionOfPhoenixByTheOpponent();
@@ -237,6 +245,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.AreEqual("0/3", SystemsOf(commPod), "The count is held back while the star flies.");
+            Assert.AreEqual(0, FullSegmentsOf(commPod), "The segment is not lit before playback reaches the completion.");
             Assert.IsFalse(LitGlowOf(commPod).enabled);
             var strip = _effects.Layer.Find("System Complete") as RectTransform;
             Assert.IsNotNull(strip);
@@ -253,6 +262,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(0.5f, largest, 0.01f, "An opponent gets a half-size title at their Comm Pod.");
 
             Assert.AreEqual("1/3", SystemsOf(commPod), "The star landed and the count shows.");
+            Assert.AreEqual(1, FullSegmentsOf(commPod), "The segment lights when the star lands.");
             var glow = LitGlowOf(commPod);
             Assert.IsTrue(glow.enabled, "The commPod is lit.");
             Assert.Greater(glow.color.a, 0.1f);
