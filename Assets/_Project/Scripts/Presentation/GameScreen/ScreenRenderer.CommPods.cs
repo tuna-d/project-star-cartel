@@ -52,7 +52,7 @@ namespace StarCartel.Presentation
         private const float MatchPointPulseLow = 0.15f;
         private const float MatchPointPulseHigh = 0.6f;
 
-        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the breathing rim of a Complete System.</summary>
+        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (the top strip; Crystals have no Cash Value badge), and the breathing rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
@@ -427,7 +427,7 @@ namespace StarCartel.Presentation
             var gap = 6f;
             var labelHeight = portrait ? 16f : 20f;
             var labelGap = portrait ? 4f : 6f;
-            // Covered cards show only their Cash Value badge, so a stack is little taller than one card; the scale is as large
+            // Covered cards show only their top strip; Crystal values stay in their centre chip. A stack is little taller than one card; the scale is as large
             // as the pod's height allows, up to MiniatureScale.
             var slots = columns.Max(c => c.Stack.Count);
             var scale = Mathf.Min(MiniatureScale,
