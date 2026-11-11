@@ -121,6 +121,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator EveryPaymentCardShowsItsValueOverTheTopLeftNameBand([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            yield return Draw(Paying());
+            var columns = _renderer.FloorColumns.Concat(new[] { _renderer.PaymentVaultColumn });
+            foreach (var column in columns)
+            foreach (var card in column.GetComponentsInChildren<CardView>())
+            {
+                var badge = card.GetComponentsInChildren<Transform>(true).Single(t => t.name == "CashBadge");
+                Assert.IsTrue(badge.gameObject.activeInHierarchy, card.name + " shows its value, including zero.");
+                var own = Bounds((RectTransform)card.transform);
+                var pill = Bounds((RectTransform)badge);
+                var scale = own.width / 200f;
+                Assert.AreEqual(own.xMin + CardView.BadgeInset * scale, pill.xMin, 1f, card.name);
+                Assert.AreEqual(own.yMax - CardView.BadgeInset * scale, pill.yMax, 1f, card.name);
+                var below = column.GetComponentsInChildren<CardView>().Where(c => c != card)
+                    .Select(c => Bounds((RectTransform)c.transform)).Where(b => b.yMax < own.yMax - 1f);
+                foreach (var coveredBy in below)
+                    Assert.GreaterOrEqual(pill.yMin, coveredBy.yMax - 1f, "Covered cards keep their value visible.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NoCardCarriesAValueBadge_AndRoguePlanetsAreGreyedWithCantPay([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
