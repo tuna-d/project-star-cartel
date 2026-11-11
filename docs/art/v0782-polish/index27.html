@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.2 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--well:#0E1528;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--warn:#F2C14E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px;margin-top:12px;max-width:1800px}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.lab{font-family:Orbitron;font-size:10px;letter-spacing:1.5px;color:var(--mu)}
+button.replay{font-family:Orbitron;font-size:10px;letter-spacing:1px;background:var(--s2);color:var(--tx);border:0;padding:5px 10px;border-radius:4px;cursor:pointer}
+
+/* ---------- cards ---------- */
+.card{position:absolute;width:96px;height:134px;border-radius:7px;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 32%,#121A30),#0D1328 70%);
+  border:2px solid var(--c);box-shadow:0 4px 12px rgba(0,0,0,.55);cursor:pointer;
+  transition:top .2s cubic-bezier(.2,.8,.3,1),left .2s cubic-bezier(.2,.8,.3,1),transform .2s cubic-bezier(.2,.8,.3,1),box-shadow .2s,opacity .2s}
+.card .chip{position:absolute;left:50%;top:58%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;border:7px dashed var(--c);
+  background:radial-gradient(circle,color-mix(in srgb,var(--c) 35%,#0D1328) 60%,transparent 61%);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.card .chip b{font-family:Orbitron;font-weight:900;font-size:20px;line-height:1;color:#fff}
+.card .chip i{font-style:normal;font-size:9px;color:#fff;opacity:.8}
+.card.act{--c:#8A94B0}
+.card.act .band{position:absolute;left:0;right:0;top:54px;height:18px;background:#5D6788;font-family:Orbitron;font-size:9px;letter-spacing:1px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.card.act .txt{position:absolute;left:6px;right:6px;top:82px;font-size:12px;text-align:center;line-height:1.1}
+.card .pill{position:absolute;left:5px;top:5px;font-family:Orbitron;font-size:10px;font-weight:700;background:#0D1328;border:1.5px solid #5EE0F0;border-radius:9px;padding:0 6px;color:#fff}
+.card.cant{filter:saturate(.25) brightness(.6);cursor:default}
+.cantpill{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:1px;color:#FF6FA8;border:1px solid #FF6FA8;background:#1A0F22;padding:1px 5px;border-radius:3px;pointer-events:none;white-space:nowrap}
+
+/* ---------- payment ---------- */
+.pay{position:relative;display:flex;gap:18px;align-items:flex-start;min-height:330px}
+.ledger{position:relative;background:rgba(26,36,64,.7);border:1px solid #2A3760;border-radius:8px;padding:8px 10px;margin-bottom:12px;display:flex;align-items:center;gap:10px;min-height:44px}
+.ledger .sum{font-family:Orbitron;font-size:13px;color:var(--warn);white-space:nowrap}
+.ledger .tray{display:flex;gap:4px;flex:1;min-width:0;flex-wrap:wrap}
+.ledger .tray span{font-family:Orbitron;font-size:10px;font-weight:700;border:1.5px solid var(--c);border-radius:4px;padding:2px 6px;cursor:pointer;background:#0D1328}
+.ledger .plus{position:absolute;right:12px;top:-4px;font-family:Orbitron;font-weight:800;font-size:16px;color:var(--warn);opacity:0;pointer-events:none}
+.ledger .plus.go{animation:plus .7s ease-out}
+@keyframes plus{0%{opacity:0;transform:translateY(10px)}25%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.colhead{font-family:Orbitron;font-size:11px;letter-spacing:1.5px;color:var(--mu);margin-bottom:8px;white-space:nowrap}
+.colhead b{color:var(--tx)}
+.stack{position:relative;width:96px}
+.preview{position:relative;width:122px;height:170px;opacity:0;transition:opacity .15s}
+.preview .card{width:122px;height:170px;cursor:default}
+.preview .card .chip{width:78px;height:78px;margin:-39px 0 0 -39px;border-width:9px}
+.preview .card .chip b{font-size:26px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;max-width:330px}
+.flow .card{position:relative;width:78px;height:109px}
+.flow .card .chip{width:50px;height:50px;margin:-25px 0 0 -25px;border-width:6px}
+.flow .card .chip b{font-size:16px}
+.flow .card.act .band{top:42px;height:15px;font-size:8px}
+.flow .card.act .txt{top:64px;font-size:10px}
+.flow .card:hover{transform:translateY(-8px) scale(1.05);box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 2px var(--ac)}
+.flow .card.cant:hover{transform:none;box-shadow:0 4px 12px rgba(0,0,0,.55)}
+.count{position:absolute;right:-6px;top:-6px;font-family:Orbitron;font-size:11px;font-weight:800;background:var(--ac);color:var(--bg);border-radius:10px;padding:1px 7px;transition:transform .15s}
+.count.bump{transform:scale(1.3)}
+.ghost{position:absolute;inset:0;border-radius:7px;border:2px solid var(--c);opacity:.45;transform:translate(4px,4px);pointer-events:none}
+.ghost.g2{transform:translate(8px,8px);opacity:.25}
+
+/* ---------- comet rim ---------- */
+.floor{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.colwrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.colabel{font-family:Orbitron;font-size:12px;font-weight:800;letter-spacing:1px}
+.pcol{position:relative}
+.pcard{position:absolute;left:0;width:96px;height:134px;border-radius:7px;background:#0D1328;border:2px solid var(--c);overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.pcard .art{height:52px;background:radial-gradient(circle at 60% 55%,color-mix(in srgb,var(--c) 70%,#fff) 0 9px,transparent 10px),radial-gradient(ellipse at 40% 40%,#1b2550,#0b1024)}
+.pcard .band{height:17px;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-size:9px;font-weight:800;letter-spacing:1px;display:flex;align-items:center;justify-content:center}
+.pcard .rows{padding:5px 7px;font-size:10px;line-height:1.35;color:#c9d2ee}
+.pcard .rows .on{color:var(--ac)}
+.mini .pcard{width:38px;height:53px;border-width:1px;border-radius:3px}
+.mini .pcard .art{height:20px}.mini .pcard .band{height:7px;font-size:0}.mini .pcard .rows{display:none}
+svg.rim{position:absolute;overflow:visible;pointer-events:none}
+.sheen{position:absolute;pointer-events:none;overflow:hidden;border-radius:9px}
+.sheen::after{content:"";position:absolute;top:-40%;bottom:-40%;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg);animation:sheen 4s ease-in-out infinite}
+@keyframes sheen{0%,55%{left:-60%}85%,100%{left:130%}}
+@keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+.rmtoggle{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--mu);font-size:15px}
+body.rm svg.rim .moving,body.rm .sheen{display:none}
+body.rm svg.rim .breath{animation:none!important;opacity:.8}
+
+/* ---------- main menu ---------- */
+.menu{position:relative;height:300px;border-radius:8px;overflow:hidden;background:
+  radial-gradient(ellipse at 15% 40%,rgba(47,230,196,.22),transparent 45%),radial-gradient(ellipse at 88% 45%,rgba(170,90,230,.32),transparent 40%),
+  radial-gradient(circle at 93% 30%,#7a46c9 0 22px,transparent 23px),linear-gradient(180deg,#0b1030,#0a0e1a 70%,#10245a)}
+.menu .top{position:absolute;right:8px;top:6px;display:flex;gap:4px}
+.mb{font-family:Orbitron;font-size:7px;font-weight:700;letter-spacing:.3px;background:rgba(18,26,48,.9);border:1px solid #2A3760;color:var(--tx);padding:4px 4px;border-radius:2px;cursor:pointer;white-space:nowrap;position:relative}
+.mb:hover{border-color:var(--ac)}
+.menu .title{position:absolute;left:0;right:0;top:34px;text-align:center;font-family:Orbitron;font-weight:500;font-size:28px;letter-spacing:7px;color:transparent;-webkit-text-stroke:1px var(--ac)}
+.menu .sub{position:absolute;left:0;right:0;top:72px;text-align:center;font-size:11px;color:#c7cde6}
+.menu .panel{position:absolute;left:50%;top:112px;width:200px;margin-left:-100px;height:168px;border:1px solid rgba(47,230,196,.6);background:rgba(10,14,30,.75)}
+.menu .tabs{position:absolute;left:50%;margin-left:-100px;top:96px;display:flex;gap:3px}
+.tab{font-family:Orbitron;font-size:8px;font-weight:700;letter-spacing:1px;padding:4px 10px 3px;background:var(--ac);color:var(--bg);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 100%,0 100%);white-space:nowrap;position:relative}
+.tab.off{background:#1A2440;color:#7F89A8;cursor:pointer}
+.tab.off:hover{color:#AEB7D2}
+.menu .lines{position:absolute;left:10px;right:10px;top:12px}
+.menu .lines div{height:14px;margin-bottom:6px;border:1px solid #2A3760;border-radius:2px;background:rgba(14,21,40,.9)}
+.menu .launch{position:absolute;left:10px;right:24px;bottom:12px;height:24px;background:var(--ac);color:var(--bg);font-family:Orbitron;font-weight:800;font-size:11px;letter-spacing:2px;display:flex;align-items:center;justify-content:center;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.soon{font-family:Orbitron;font-size:6px;font-weight:800;letter-spacing:.5px;background:var(--warn);color:#0A0E1A;padding:1px 3px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.lock{display:inline-block;transform-origin:50% 0;width:7px;height:6px;border:1px solid currentColor;border-radius:1px;position:relative;margin-right:4px;vertical-align:-1px}
+.lock::before{content:"";position:absolute;left:1px;top:-5px;width:3px;height:4px;border:1px solid currentColor;border-bottom:0;border-radius:3px 3px 0 0}
+.dim{opacity:.6}
+.toast{position:absolute;left:50%;bottom:14px;transform:translate(-50%,20px);opacity:0;background:rgba(18,26,48,.96);border:1px solid var(--ac);color:var(--tx);font-size:12px;font-weight:600;padding:6px 12px;border-radius:4px;white-space:nowrap;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.9,.3,1.3);z-index:5}
+.toast b{font-family:Orbitron;font-size:9px;letter-spacing:1px;color:var(--ac);margin-right:6px}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.tip{position:absolute;left:70px;top:calc(100% + 6px);background:rgba(18,26,48,.97);border:1px solid var(--warn);font-family:Rajdhani;font-size:11px;font-weight:600;letter-spacing:0;color:var(--tx);padding:5px 8px;border-radius:3px;white-space:nowrap;opacity:0;transform:translateY(-4px);transition:.2s;pointer-events:none;z-index:6}
+.tip.on{opacity:1;transform:none}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+.shake{animation:shake .35s}
+.ghostbtn{position:absolute;left:10px;right:24px;bottom:-30px;height:20px;border:1px dashed #5D6788;color:#8C97B8;font-family:Orbitron;font-size:8px;font-weight:700;letter-spacing:1.5px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.2s;background:rgba(10,14,30,.7)}
+.ghostbtn:hover{border-color:var(--warn);color:#D9C38A}
+.side{position:absolute;left:calc(50% + 106px);top:112px;width:68px;height:104px;border:1px dashed rgba(242,193,78,.6);background:rgba(10,14,30,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:.2s}
+.side:hover{border-style:solid;background:rgba(26,36,64,.8)}
+.side .h{font-family:Orbitron;font-size:9px;font-weight:800;letter-spacing:1px;color:#D9C38A}
+.side .s{font-size:10px;color:var(--mu);text-align:center;line-height:1.1}
+.sig{width:26px;height:26px;position:relative}
+.sig i{position:absolute;left:50%;bottom:0;border:2px solid #D9C38A;border-color:#D9C38A transparent transparent transparent;border-radius:50%;transform:translateX(-50%);opacity:.25}
+.sig i:nth-child(1){width:8px;height:8px}.sig i:nth-child(2){width:16px;height:16px;bottom:-4px}.sig i:nth-child(3){width:26px;height:26px;bottom:-9px}
+.side:hover .sig i{animation:sig 1.2s infinite}
+.side:hover .sig i:nth-child(2){animation-delay:.2s}.side:hover .sig i:nth-child(3){animation-delay:.4s}
+@keyframes sig{0%,100%{opacity:.25}40%{opacity:1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>v0.7.8.2 POLISH · MOCKUPS</h1>
+  <p class="note">Three open questions from the owner's v0.7.8.1 notes, drawn so they can be picked by trying them: hover and click everything. Crystal cards have no corner value anywhere (round 1, Q1); only a card that is not a Crystal (here Warp Jump paid as cash) keeps its value pill.</p>
+  <nav><a href="#pay">1 · PAYING FROM A STACK</a><a href="#rim">2 · COMET RIM</a><a href="#online">3 · ONLINE BUTTON</a></nav>
+</header>
+
+<section id="pay">
+  <h2>1 · PAYING FROM THE VAULT STACK</h2>
+  <p class="note">Under the Payment Ledger the viewer's Vault is a column, highest value at the back. Hover a card at the back, click to pay with it, click a card in the Ledger row to take it back. The "+N" now rises next to the Selected total, never over the VAULT heading. You owe 7◆.</p>
+  <div class="grid" id="paygrid"></div>
+</section>
+
+<section id="rim">
+  <h2>2 · COMET RIM ON A COMPLETE SYSTEM</h2>
+  <p class="note">Each style on the viewer's Holo Floor (left) and on a Comm Pod miniature (right), in the Star System's colour. Every one can be drawn in Unity UI: soft trails are one stretched glow sprite (or a small UI shader) moved along the frame, not square panels.</p>
+  <label class="rmtoggle"><input type="checkbox" id="rm"> Reduce Motion (every style keeps its still frame)</label>
+  <div class="grid" id="rimgrid"></div>
+</section>
+
+<section id="online">
+  <h2>3 · ONLINE BUTTON ON THE MAIN MENU</h2>
+  <p class="note">A disabled way into online play. Hover it, then click it: each shows that it is coming soon in its own way. The menu is drawn small; the real one is 1920×1080.</p>
+  <div class="grid" id="ongrid"></div>
+</section>
+
+<script>
+const CR={1:'#8FD8F2',2:'#2FD9B0',3:'#86E07A',4:'#8B7BF0',5:'#EC5FCF',10:'#F2C14E'};
+const VAULT=[{v:10},{v:5},{v:4},{v:3},{v:2},{v:2},{v:1},{v:1,act:true}];
+const OWES=7;
+const gem='◆';
+function cardHTML(c){
+  if(c.act) return `<div class="card act" style="--c:#8A94B0"><span class="pill">${c.v}${gem}</span><div class="band">WARP JUMP</div><div class="txt">Draw 2 cards.</div></div>`;
+  return `<div class="card" style="--c:${CR[c.v]}"><div class="chip"><b>${c.v}</b><i>${gem}</i></div></div>`;
+}
+function el(html){const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild}
+
+/* -------- payment cells -------- */
+const PAY=[
+ {k:'now',cur:true,t:'TODAY',d:'The hovered card is pulled to the front: its whole body pops over the cards in front of it and over the CAN\'T PAY pills.'},
+ {k:'A',t:'A · ACCORDION',d:'The cards in front of the hovered one slide down until it shows whole. Nothing changes order; the column grows for a moment.'},
+ {k:'B',t:'B · SIDE BY SIDE',d:'While paying, the Vault cards are laid side by side in rows instead of a column. Nothing overlaps, so nothing has to move; with many cards they get smaller.'},
+ {k:'C',t:'C · GROUPED BY VALUE',d:'Crystal cards of the same value are one card with a count. A click takes one; the count drops. Other cards (Warp Jump) stand alone.'},
+ {k:'D',t:'D · HIGHLIGHT + PREVIEW',d:'The card stays where it is; its visible strip lights up and the whole card shows beside the column.'}
+];
+const STEP=34,H=134;
+function payCell(cfg){
+  const cell=el(`<div class="cell ${cfg.cur?'cur':''}"><h3>${cfg.t}</h3><p>${cfg.d}</p>
+    <div class="ledger"><span class="lab">YOU</span><div class="tray"></div><span class="sum"></span><span class="plus"></span></div>
+    <div class="pay"><div><div class="colhead">VAULT <b></b></div><div class="body"></div></div><div class="preview"></div></div></div>`);
+  const st={chosen:new Set()};
+  const items=VAULT.map((c,i)=>({...c,id:i}));
+  const tray=cell.querySelector('.tray'),sum=cell.querySelector('.sum'),plus=cell.querySelector('.plus'),body=cell.querySelector('.body'),head=cell.querySelector('.colhead b'),prev=cell.querySelector('.preview');
+  const paid=()=>[...st.chosen].reduce((a,id)=>a+items[id].v,0);
+  function choose(id){if(st.chosen.has(id))return;st.chosen.add(id);plus.textContent='+'+items[id].v+gem;plus.classList.remove('go');void plus.offsetWidth;plus.classList.add('go');draw()}
+  function unchoose(id){st.chosen.delete(id);draw()}
+  function drawLedger(){
+    tray.innerHTML='';
+    [...st.chosen].forEach(id=>{const c=items[id];const s=el(`<span style="--c:${c.act?'#8A94B0':CR[c.v]}">${c.act?'WARP JUMP ':''}${c.v}${gem}</span>`);s.title='Take back';s.onclick=()=>unchoose(id);tray.appendChild(s)});
+    if(!st.chosen.size) tray.innerHTML='<span style="border:0;background:none;color:#8C97B8;font-family:Rajdhani;font-size:13px;cursor:default">tap a card to pay with it</span>';
+    sum.textContent=`Selected ${paid()} / owes ${OWES}${gem}`;
+    const left=items.filter(c=>!st.chosen.has(c.id));
+    head.textContent=left.reduce((a,c)=>a+c.v,0)+gem;
+  }
+  function draw(){drawLedger();(LAY[cfg.k]||LAY.col)(cfg.k)}
+  const LAY={
+    col(mode){
+      body.innerHTML='';const st2=el('<div class="stack"></div>');body.appendChild(st2);
+      const left=items.filter(c=>!st.chosen.has(c.id));
+      const cards=left.map((c,i)=>{const e=el(cardHTML(c));e.style.top=(i*STEP)+'px';e.style.left='0px';e.style.zIndex=i+1;st2.appendChild(e);return e});
+      const base=(left.length-1)*STEP+H;
+      st2.style.height=(mode==='A'?base+H-STEP:base)+'px';
+      cards.forEach((e,i)=>{
+        const c=left[i];
+        e.onclick=()=>choose(c.id);
+        e.onmouseenter=()=>{
+          if(mode==='now'){e.style.zIndex=99;e.style.transform='translateY(-22px) scale(1.07)'}
+          if(mode==='A'){cards.forEach((o,j)=>{if(j>i)o.style.top=(j*STEP+H-STEP+6)+'px'});e.style.transform='scale(1.04)';e.style.boxShadow='0 8px 18px rgba(0,0,0,.6),0 0 0 2px #2FE6C4'}
+          if(mode==='D'){e.style.boxShadow='0 4px 12px rgba(0,0,0,.55),0 0 0 2px #2FE6C4,0 0 16px rgba(47,230,196,.6)';prev.innerHTML='<div class="lab" style="margin-bottom:8px">'+(c.act?'WARP JUMP':'CRYSTAL')+'</div>';const p=el(cardHTML(c));p.style.position='relative';prev.appendChild(p);prev.style.opacity=1}
+        };
+        e.onmouseleave=()=>{
+          e.style.zIndex=i+1;e.style.transform='';e.style.boxShadow='';
+          if(mode==='A')cards.forEach((o,j)=>o.style.top=(j*STEP)+'px');
+          if(mode==='D')prev.style.opacity=0;
+        };
+      });
+    },
+    B(){
+      body.innerHTML='';const f=el('<div class="flow"></div>');body.appendChild(f);
+      items.filter(c=>!st.chosen.has(c.id)).forEach(c=>{const e=el(cardHTML(c));e.onclick=()=>choose(c.id);f.appendChild(e)});
+    },
+    C(){
+      body.innerHTML='';const f=el('<div class="flow"></div>');body.appendChild(f);
+      const groups=[];items.filter(c=>!st.chosen.has(c.id)).forEach(c=>{const key=c.act?'a'+c.id:'v'+c.v;let g=groups.find(x=>x.key===key);if(!g){g={key,c,ids:[]};groups.push(g)}g.ids.push(c.id)});
+      groups.forEach(g=>{const e=el(cardHTML(g.c));
+        if(g.ids.length>1){e.insertAdjacentHTML('afterbegin','<span class="ghost g2"></span><span class="ghost"></span>');e.insertAdjacentHTML('beforeend',`<span class="count">×${g.ids.length}</span>`)}
+        e.onclick=()=>choose(g.ids[g.ids.length-1]);f.appendChild(e)});
+    }
+  };
+  LAY.now=LAY.A=LAY.D=LAY.col;
+  draw();
+  return cell;
+}
+const pg=document.getElementById('paygrid');PAY.forEach(c=>pg.appendChild(payCell(c)));
+
+/* -------- comet rim cells -------- */
+const SYS={c:'#C94FE0',n:'CASSIOPEIA'};
+const mix=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+let uid=0;
+function column(mini){
+  const w=mini?38:96,h=mini?53:134,step=mini?11:26,n=3;
+  const H=h+(n-1)*step;
+  const col=el(`<div class="pcol ${mini?'mini':''}" style="width:${w}px;height:${H}px;--c:${SYS.c}"></div>`);
+  for(let i=0;i<n;i++)col.appendChild(el(`<div class="pcard" style="top:${i*step}px"><div class="art"></div><div class="band">${SYS.n}</div><div class="rows">1 Planet 1${gem}<br>2 Planets 2${gem}<br><span class="on">3 Planets 3${gem}</span></div></div>`));
+  return {col,w,H};
+}
+// soft trail: layered dashes along a rounded rect, front ends aligned, so the head leads and the tail fades
+function trail(len,lap,phase,head,tail,width,blur,fid){
+  const layers=[[len*.12,1,head,width*1.25],[len*.35,.75,tail,width],[len*.65,.42,tail,width*.9],[len,.18,tail,width*.8]];
+  return layers.map(([l,o,c,sw])=>{const name='k'+(++uid);
+    const css=`@keyframes ${name}{from{stroke-dashoffset:${l+phase}}to{stroke-dashoffset:${l+phase-100}}}`;
+    return `<style>${css}</style><rect class="moving rr" pathLength="100" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" opacity="${o}"
+      stroke-dasharray="${l} ${100-l}" style="animation:${name} ${lap}s linear infinite" ${blur?`filter="url(#${fid})"`:''}/>`}).join('');
+}
+const RIMS=[
+ {k:'now',cur:true,t:'TODAY',d:'A thin frame and eight square panels; the head is pure white. Reads as a white square chasing a dotted tail.'},
+ {k:'R1',t:'R1 · GLOW TRAIL',d:'Rounded frame in the system colour at half strength. One soft light trail circles it every 4 s: a bright tint of the system colour at the head (never white), fading into the colour behind.'},
+ {k:'R2',t:'R2 · TWIN SPARKS',d:'Two short, softer trails on opposite sides, slower (6 s a lap), over a faint outer glow. Calmer; the frame always shows movement on two edges.'},
+ {k:'R3',t:'R3 · BREATHE + SHEEN',d:'Nothing travels round. The frame glows softly and breathes; every 4 s a sheen of light sweeps across the cards inside.'},
+ {k:'R4',t:'R4 · ORBIT BEADS',d:'Three small round beads of light, evenly spaced, orbit the frame with a short glow each. Reads as the Dial avatar\'s three segments moving.'}
+];
+function rim(kind,w,H,mini){
+  const m=mini?3:6,sc=mini?.45:1,W=w+2*m,HH=H+2*m,r=mini?4:9,fid='f'+(++uid);
+  const c=SYS.c,head=mix(c,'#FFFFFF',.55);
+  let inner='';
+  const rr=(sw,col,op,extra='')=>`<rect class="rr" pathLength="100" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}" ${extra}/>`;
+  if(kind==='now'){inner=rr(1.5*sc,c,.7)+`<g class="moving sq"></g>`}
+  if(kind==='R1'){inner=rr(1.6*sc,c,.5)+rr(5*sc,c,.12,`filter="url(#${fid})"`)+trail(24,4,0,head,c,4.5*sc,true,fid)+trail(24,4,0,head,c,2.2*sc,false)}
+  if(kind==='R2'){inner=rr(6*sc,c,.16,`filter="url(#${fid})"`)+rr(1.3*sc,c,.45)+trail(12,6,0,head,c,3.6*sc,true,fid)+trail(12,6,50,head,c,3.6*sc,true,fid)+trail(11,6,0,head,c,1.4*sc,false)+trail(11,6,50,head,c,1.4*sc,false)}
+  if(kind==='R3'){inner=rr(8*sc,c,.35,`class="rr breath" filter="url(#${fid})" style="animation:breathe 2.6s ease-in-out infinite"`)+rr(1.8*sc,mix(c,'#FFFFFF',.2),.9)}
+  if(kind==='R4'){inner=rr(1.4*sc,c,.45)+[0,33.33,66.66].map(p=>{const n='k'+(++uid);return `<style>@keyframes ${n}{from{stroke-dashoffset:${.01-p}}to{stroke-dashoffset:${.01-p-100}}}</style>
+     <rect class="moving rr" pathLength="100" fill="none" stroke="${head}" stroke-width="${7*sc}" stroke-linecap="round" stroke-dasharray="0.01 99.99" filter="url(#${fid})" style="animation:${n} 5s linear infinite" opacity=".9"/>
+     <rect class="moving rr" pathLength="100" fill="none" stroke="#fff" stroke-width="${3.2*sc}" stroke-linecap="round" stroke-dasharray="0.01 99.99" style="animation:${n} 5s linear infinite;opacity:.85;stroke:${mix(c,'#FFFFFF',.7)}"/>`}).join('')}
+  const svg=el(`<svg class="rim" width="${W}" height="${HH}" style="left:${-m}px;top:${-m}px"><defs><filter id="${fid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${mini?1.4:2.6}"/></filter></defs>${inner}</svg>`);
+  svg.querySelectorAll('.rr').forEach(e=>{e.setAttribute('x',m/2);e.setAttribute('y',m/2);e.setAttribute('width',W-m);e.setAttribute('height',HH-m);e.setAttribute('rx',r)});
+  if(kind==='now'){
+    const g=svg.querySelector('.sq'),N=8,size=4*sc,inset=m/2,rw=W-m,rh=HH-m,per=2*(rw+rh);
+    const sq=[...Array(N)].map((_,i)=>{const e=document.createElementNS('http://www.w3.org/2000/svg','rect');e.setAttribute('width',size);e.setAttribute('height',size);
+      e.setAttribute('fill',i===0?'#fff':c);e.setAttribute('opacity',i===0?.95:.15+.75*(1-i/N));g.appendChild(e);return e});
+    const pt=a=>{a=((a%per)+per)%per;if(a<rw)return[a,0];if(a<rw+rh)return[rw,a-rw];if(a<2*rw+rh)return[rw-(a-rw-rh),rh];return[0,rh-(a-2*rw-rh)]};
+    (function tick(){const lap=(performance.now()/1000%4)/4;sq.forEach((e,i)=>{const[x,y]=pt(lap*per-i*4*sc);e.setAttribute('x',inset+x-size/2);e.setAttribute('y',inset+y-size/2)});requestAnimationFrame(tick)})();
+  }
+  return svg;
+}
+function rimCell(cfg){
+  const cell=el(`<div class="cell ${cfg.cur?'cur':''}"><h3>${cfg.t}</h3><p>${cfg.d}</p><div class="floor"></div></div>`);
+  const fl=cell.querySelector('.floor');
+  [false,true].forEach(mini=>{
+    const {col,w,H}=column(mini);
+    col.appendChild(rim(cfg.k,w,H,mini));
+    if(cfg.k==='R3'){const s=el(`<div class="sheen" style="left:0;top:0;width:${w}px;height:${H}px"></div>`);col.appendChild(s)}
+    const wrap=el(`<div class="colwrap"><div class="colabel" style="color:${SYS.c};font-size:${mini?9:12}px">${SYS.n} <span style="color:#EEF1FB">3/3</span></div></div>`);
+    wrap.appendChild(col);
+    wrap.appendChild(el(`<div class="lab" style="margin-top:${mini?2:8}px">${mini?'COMM POD':'HOLO FLOOR'}</div>`));
+    fl.appendChild(wrap);
+  });
+  return cell;
+}
+const rg=document.getElementById('rimgrid');RIMS.forEach(c=>rg.appendChild(rimCell(c)));
+document.getElementById('rm').onchange=e=>document.body.classList.toggle('rm',e.target.checked);
+
+/* -------- online cells -------- */
+const ON=[
+ {k:'A',t:'A · TOP BAR BUTTON',d:'ONLINE joins the top row, left of TUTORIAL GAME, dimmed with a small SOON tag. A click shows a short message at the bottom of the screen.'},
+ {k:'B',t:'B · LOCKED TAB',d:'An ONLINE tab beside NEW MISSION, greyed with a lock. A click shakes the lock and a note drops under the tab. Puts online where the game mode is chosen.'},
+ {k:'C',t:'C · UNDER LAUNCH',d:'A dashed PLAY ONLINE button under LAUNCH. A click swaps its text to COMING SOON for a moment, then back.'},
+ {k:'D',t:'D · SIDE CARD',d:'A small locked card next to the NEW MISSION panel with a signal icon that pulses on hover. A click shows the bottom message.'}
+];
+const TOP=['TUTORIAL GAME','CREDITS','HOW TO PLAY','SETTINGS','QUIT'];
+function onCell(cfg){
+  const cell=el(`<div class="cell"><h3>${cfg.t}</h3><p>${cfg.d}</p>
+   <div class="menu"><div class="top"></div><div class="title">STAR CARTEL</div><div class="sub">Collect three Complete Systems to rule the galaxy.</div>
+   <div class="tabs"><span class="tab">NEW MISSION</span></div>
+   <div class="panel"><div class="lines"><div></div><div></div><div></div><div></div><div></div></div><div class="launch">LAUNCH ›››</div></div>
+   <div class="toast"><b>ONLINE</b>Online play is coming soon.</div></div></div>`);
+  const menu=cell.querySelector('.menu'),top=cell.querySelector('.top'),toast=cell.querySelector('.toast'),tabs=cell.querySelector('.tabs'),panel=cell.querySelector('.panel');
+  let tt;const show=()=>{toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),2200)};
+  if(cfg.k==='A'){const b=el('<span class="mb dim">ONLINE<span class="soon">SOON</span></span>');b.onclick=()=>{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');show()};top.appendChild(b)}
+  TOP.forEach(n=>top.appendChild(el(`<span class="mb">${n}</span>`)));
+  if(cfg.k==='B'){
+    const t=el('<span class="tab off"><span class="lock"></span>ONLINE</span>');const tip=el('<span class="tip">Online play is coming soon.</span>');
+    t.onclick=()=>{const l=t.querySelector('.lock');l.classList.remove('shake');void l.offsetWidth;l.classList.add('shake');tip.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>tip.classList.remove('on'),2200)};
+    tabs.appendChild(t);tabs.appendChild(tip);
+  }
+  if(cfg.k==='C'){
+    panel.style.height='150px';
+    const g=el('<div class="ghostbtn">PLAY ONLINE</div>');
+    g.onclick=()=>{g.textContent='COMING SOON';g.style.borderColor='#F2C14E';g.style.color='#F2C14E';g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');clearTimeout(g._h);g._h=setTimeout(()=>{g.textContent='PLAY ONLINE';g.style.borderColor='';g.style.color=''},1800)};
+    panel.appendChild(g);
+  }
+  if(cfg.k==='D'){
+    const s=el('<div class="side"><div class="sig"><i></i><i></i><i></i></div><div class="h">ONLINE</div><div class="s">Play with friends<br>Coming soon</div></div>');
+    s.onclick=()=>{s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');show()};
+    menu.appendChild(s);
+  }
+  return cell;
+}
+const og=document.getElementById('ongrid');ON.forEach(c=>og.appendChild(onCell(c)));
+</script>
+</body>
+</html>

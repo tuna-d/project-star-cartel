@@ -13,7 +13,7 @@ The Crystal's symbol: a cut gem seen from the side, drawn after every Crystal am
 _Avoid_: Diamond, currency icon
 
 **Cash Value**:
-The Crystal amount a card is worth when it sits in a Vault or is used for payment.
+The Crystal amount a card is worth when it sits in a Vault or is used for payment. A Crystal card shows it once, in the middle of the card; every other card shows it in a small pill.
 _Avoid_: Price, worth
 
 **Vault**:
@@ -197,7 +197,7 @@ A setting, on by default: a Human Player's turn ends on its own once ending it i
 _Avoid_: Auto pass, auto skip
 
 **AI speed**:
-A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
+A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. Holding the speed-up key makes AI Players move at once and plays everything fast until it is let go.
 _Avoid_: Game speed, animation speed
 
 **Reduce Motion**:
@@ -221,11 +221,11 @@ The seven cards a player may keep at the end of their turn. While they still hav
 _Avoid_: Max hand, card cap
 
 **Hand order**:
-The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
 _Avoid_: Sorting, hand layout
 
 **Auto-sort**:
-A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dropping a dragged card back inside the hand turns it off and leaves the hand as it is, which becomes the Hand order; dragging a card out to play it does not.
+A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. It can be switched at any time the hand is on screen, also on an AI Player's turn. Dropping a dragged card back inside the hand turns it off and leaves the hand as it is, which becomes the Hand order; dragging a card out to play it does not.
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
@@ -241,7 +241,7 @@ The badge at the top of the game screen that stands for one opponent: their name
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and their total. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room, a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Vault Shelf**:
