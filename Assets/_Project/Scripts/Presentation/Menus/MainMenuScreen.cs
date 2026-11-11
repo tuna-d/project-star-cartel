@@ -134,6 +134,11 @@ namespace StarCartel.Presentation
         private Material _wordmarkMaterial;
         private BrandHandoff.Left? _handoff;
         private Tween _rise;
+        private Tween _onlineShake;
+        private Tween _onlineDrop;
+        private RectTransform _onlineLock;
+        private TMP_Text _onlineNote;
+        private float _onlineUntil;
 
         private void Start()
         {
@@ -196,6 +201,13 @@ namespace StarCartel.Presentation
         /// </summary>
         private void Update()
         {
+            if (_onlineNote != null && _onlineNote.gameObject.activeSelf && Time.unscaledTime >= _onlineUntil)
+                _onlineNote.gameObject.SetActive(false);
+            if (GameLaunch.Settings.ReduceMotion && _onlineLock != null && _onlineShake.isAlive)
+            {
+                _onlineShake.Stop();
+                _onlineLock.anchoredPosition = new Vector2(20f, -12f);
+            }
             if (_howToPlayOpen)
             {
                 if (back.WasPressedThisFrame())
@@ -214,6 +226,8 @@ namespace StarCartel.Presentation
 
         private void OnDestroy()
         {
+            _onlineShake.Stop();
+            _onlineDrop.Stop();
             _rise.Stop();
             StopCrewMotions();
             if (_wordmarkMaterial != null) Destroy(_wordmarkMaterial);
@@ -286,6 +300,8 @@ namespace StarCartel.Presentation
             _nameAreas.Clear();
             _namePlaceholders.Clear();
             _avatars.Clear();
+            _onlineShake.Stop();
+            _onlineDrop.Stop();
             _rise.Stop();
             if (keyArt != null && keyArt.Complete) BuildScene();
             else Ui.Stretch(Ui.Panel("Background", root, Tokens.Colors.Background).rectTransform);
@@ -440,6 +456,47 @@ namespace StarCartel.Presentation
             _rise = Tween.Custom(0f, 1f, BrandHandoff.RiseDuration, Apply, Ease.OutCubic, useUnscaledTime: true).OnComplete(() => _handoff = null);
         }
 
+        private void BuildOnlineTab(RectTransform panel)
+        {
+            _onlineShake.Stop();
+            _onlineDrop.Stop();
+            var tab = DeckGraphic("Online tab", panel, CommandDeckGraphic.Shape.Tab, Tokens.Colors.Slate);
+            Ui.Place(tab.rectTransform, 278f, 0f, 200f, 46f);
+            tab.raycastTarget = true;
+            var button = tab.gameObject.AddComponent<Button>();
+            button.targetGraphic = tab;
+            var label = _style.Heading("ONLINE", tab.transform, "ONLINE", Tokens.Type.Interface(20f),
+                colour: Tokens.Colors.TextMuted);
+            Ui.Place(label.rectTransform, 50f, 7f, 140f, 32f);
+            var glyph = DeckGraphic("Online lock", tab.transform, CommandDeckGraphic.Shape.Lock, Tokens.Colors.TextMuted);
+            _onlineLock = glyph.rectTransform;
+            Ui.Place(_onlineLock, 20f, 12f, 18f, 22f);
+            _onlineNote = _style.Body("Online note", panel, "Online play is coming soon.", Tokens.Type.Interface(16f),
+                TextAlignmentOptions.TopLeft, Tokens.Colors.TextMuted);
+            Ui.Place(_onlineNote.rectTransform, 278f, 50f, panel.rect.width - 290f, _onlineNote.preferredHeight + 8f);
+            _onlineNote.gameObject.SetActive(false);
+            button.onClick.AddListener(() =>
+            {
+                _onlineShake.Stop();
+                _onlineDrop.Stop();
+                _onlineLock.anchoredPosition = new Vector2(20f, -12f);
+                _onlineNote.gameObject.SetActive(true);
+                _onlineUntil = Time.unscaledTime + 2f;
+                var home = new Vector2(20f, -12f);
+                if (!GameLaunch.Settings.ReduceMotion)
+                {
+                    _onlineShake = Tween.Custom(0f, 1f, 0.32f, k =>
+                    {
+                        if (_onlineLock != null)
+                            _onlineLock.anchoredPosition = home + Vector2.right * (Mathf.Sin(k * Mathf.PI * 8f) * 4f * (1f - k));
+                    }, useUnscaledTime: true).OnComplete(() => _onlineLock.anchoredPosition = home);
+                    _onlineDrop = Tween.UIAnchoredPositionY(_onlineNote.rectTransform, -44f, -50f, 0.15f,
+                        Ease.OutCubic, useUnscaledTime: true);
+                }
+                else _onlineNote.rectTransform.anchoredPosition = new Vector2(278f, -50f);
+            });
+        }
+
         /// <summary>
         /// The Command deck: a crew size stepper, a crew card per seat with editable name, kind and Difficulty,
         /// slanted Turn Timer keys, and the LAUNCH bar. The controls keep their existing GameSetup bindings.
@@ -453,6 +510,7 @@ namespace StarCartel.Presentation
             var mission = _style.Heading("NEW MISSION", panel, "NEW MISSION", Tokens.Type.Interface(20f), colour: Tokens.Colors.Background);
             mission.characterSpacing = 4f;
             Ui.Place(mission.rectTransform, 26f, 7f, 224f, 32f);
+            BuildOnlineTab(panel);
             Label(panel, "CREW SIZE", 36f, 76f);
             var portrait = LayoutRule.ForShape(root.rect.width, root.rect.height) == ScreenLayout.Portrait;
             var arrowSize = portrait ? 60f : 52f;
