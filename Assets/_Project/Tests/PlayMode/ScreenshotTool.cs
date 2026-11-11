@@ -590,6 +590,20 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-landscape.png", Redraw);
             touch = true;
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-portrait.png", Redraw);
+            void RedrawGrown()
+            {
+                foreach (var juice in renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>())
+                    juice.OnPointerExit(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                Redraw();
+                renderer.HandSways = false;
+                var cards = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>();
+                cards[cards.Length / 2].Resume(new CardJuice.PointerState(false, 1f, CardJuice.EnlargeDwell, 1f));
+            }
+            bool Grown() => renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>().Any(c => c.transform.localScale.x >= CardJuice.EnlargeScale - 0.01f);
+            touch = false;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-grown-landscape.png", RedrawGrown, ready: Grown);
+            touch = true;
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-grown-portrait.png", RedrawGrown, ready: Grown);
         }
 
         /// <summary>The Match Point alarm sweep and the red pod pulse, for comparison with mockup tab 12 B.</summary>
