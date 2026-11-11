@@ -295,28 +295,30 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The screen of Player 1 in the Tables in play scenario, choosing the Complete Systems of both opponents as a System Invasion does.</summary>
-        private static ScreenModel ChoosingCompleteSystems()
+        private static ScreenModel ChoosingCompleteSystems(bool confirming = false)
         {
             var seats = Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray();
             var screen = HotSeatSession.Start(TablesInPlay(), openHands: true, seats: seats).Screen;
             var targets = screen.View.Tables[P1].Concat(screen.View.Tables[P2]).Where(g => g.IsComplete)
                 .SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray();
             Assert.IsNotEmpty(targets);
+            // Confirming: the System of Player 2 is picked, yet every Complete System still lights up as pickable.
+            var picked = confirming ? screen.View.Tables[P1].Where(g => g.IsComplete).SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray() : screen.TargetedCards;
             return new ScreenModel(
                 viewer: screen.Viewer, view: screen.View, playerNames: screen.PlayerNames, difficulties: screen.Difficulties,
                 opponents: screen.Opponents, vault: screen.Vault, hand: screen.Hand, autoSort: screen.AutoSort,
                 selectableCards: screen.SelectableCards, selectedCard: screen.SelectedCard, playOptions: screen.PlayOptions,
                 selectableSystems: screen.SelectableSystems, canSelectUnassigned: screen.CanSelectUnassigned,
                 selectablePlayers: screen.SelectablePlayers, confirmation: screen.Confirmation, chosenCards: screen.ChosenCards,
-                highlightedCards: targets, targetedCards: screen.TargetedCards, targetText: screen.TargetText,
+                highlightedCards: targets, targetedCards: picked, targetText: screen.TargetText,
                 playedPile: screen.PlayedPile, moveLog: screen.MoveLog, canEndTurn: screen.CanEndTurn, canConfirm: screen.CanConfirm,
                 canAcceptAction: screen.CanAcceptAction, canRaiseShields: screen.CanRaiseShields, shieldPrompt: screen.ShieldPrompt,
-                canCancel: true, prompt: "Choose a Complete System to invade", panel: screen.Panel, panelText: screen.PanelText,
+                canCancel: true, prompt: confirming ? null : "Choose a Complete System to invade", panel: screen.Panel, panelText: screen.PanelText,
                 shieldsWindowTimeLeft: screen.ShieldsWindowTimeLeft, turnTimeLeft: screen.TurnTimeLeft,
                 eventsToPlay: new GameEvent[0], playback: PlaybackSpeed.Normal, showsHandoffScreen: false, inputLocked: false,
                 rejection: screen.Rejection, winnerScreen: screen.WinnerScreen, waitingOnAI: screen.WaitingOnAI,
                 aiStepDue: screen.AIStepDue, aiThinking: screen.AIThinking, hands: screen.Hands, dropZones: screen.DropZones,
-                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: CardChoiceSide.Opponent);
+                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: confirming ? CardChoiceSide.Neither : CardChoiceSide.Opponent);
         }
 
         [UnityTest]
@@ -343,6 +345,19 @@ namespace StarCartel.Tests
             Assert.IsTrue(_renderer.CloseNewestCommPodDrawer(), "Escape shrinks the zoomed pod.");
             Assert.IsFalse(_renderer.IsCommPodOpen(P2));
             Assert.IsFalse(_renderer.CloseNewestCommPodDrawer(), "With nothing zoomed Escape goes on to cancel the play.");
+        }
+
+        [UnityTest]
+        public IEnumerator ASystemInvasionConfirm_OpensOnlyThePickedSystemsDrawer([Values(false, true)] bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
+            _renderer.OneCommPodAtATime = portrait;
+            var drawsBefore = _renderer.DrawCount;
+            _renderer.Render(ChoosingCompleteSystems(confirming: true), false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the confirm to be drawn");
+
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer of the opponent whose Complete System was picked is open.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "The other opponent's drawer is closed, though their System is still pickable.");
         }
 
         [UnityTest]
@@ -421,8 +436,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
             _renderer.Render(session.Screen, false);
             yield return null;
-            Assert.IsTrue(_renderer.IsCommPodOpen(P1));
-            Assert.AreEqual(!portrait, _renderer.IsCommPodOpen(P2));
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "At confirm the drawer of the opponent whose Planet was picked is open.");
+            Assert.IsFalse(_renderer.IsCommPodOpen(P2), "At confirm no other drawer is open, in landscape and portrait alike.");
         }
 
         [UnityTest]

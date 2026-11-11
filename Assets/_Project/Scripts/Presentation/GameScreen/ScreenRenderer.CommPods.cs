@@ -504,6 +504,9 @@ namespace StarCartel.Presentation
         private static bool HoldsTargets(ScreenModel screen, OpponentTable table) =>
             TableCards(table.Floor.Where(c => !c.IsUnassigned).Select(c => c.Group)).Any(c => IsTarget(screen, c.InstanceId));
 
+        private static bool HoldsPicked(ScreenModel screen, OpponentTable table) =>
+            TableCards(table.Floor.Where(c => !c.IsUnassigned).Select(c => c.Group)).Any(c => screen.TargetedCards.Contains(c.InstanceId));
+
         /// <summary>The Comm Pods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
         {
@@ -524,6 +527,14 @@ namespace StarCartel.Presentation
                 wanted.IntersectWith(new[] { first });
             }
             if (!ChoosingCards(screen)) return wanted;
+            if (screen.TargetedCards.Count > 0)
+            {
+                // Every pick is made and the play waits to be confirmed: only the drawer of the opponent whose card was picked stays open.
+                var picked = screen.Opponents.Where(t => HoldsPicked(screen, t)).Select(t => t.Player).ToList();
+                if (OneCommPodAtATime && picked.Count > 1) picked.RemoveRange(1, picked.Count - 1);
+                _openedCommPods.IntersectWith(picked);
+                return new HashSet<PlayerId>(picked);
+            }
             var holding = screen.Opponents.Where(t => HoldsTargets(screen, t)).Select(t => t.Player).ToList();
             if (!OneCommPodAtATime)
             {
