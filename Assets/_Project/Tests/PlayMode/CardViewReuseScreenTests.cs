@@ -68,6 +68,41 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator APooledViewSwitchingBetweenCrystalAndOtherCards_RestoresPillVisibility()
+        {
+            yield return Open();
+            var definitions = DeckFactory.CreateDeck();
+            var crystal = definitions.First(d => d.Kind == CardKind.Money);
+            var planet = definitions.First(d => d.Kind == CardKind.Planet);
+            var action = definitions.First(d => d.Kind == CardKind.Action && d.CashValue > 0);
+            var root = new GameObject("Reuse test", typeof(RectTransform));
+            var area = (RectTransform)root.transform;
+            var parking = new GameObject("Parking", typeof(RectTransform));
+            parking.transform.SetParent(area);
+            parking.SetActive(false);
+            var template = Object.FindFirstObjectByType<CardView>();
+            var pool = new CardViewPool(template, (RectTransform)parking.transform, view => { });
+            try
+            {
+                CardView previous = null;
+                var id = 9000;
+                foreach (var definition in new[] { crystal, planet, crystal, action, crystal })
+                {
+                    var view = pool.Acquire(id++, definition, null, default, area);
+                    pool.Show(view, definition, null, default);
+                    view.PlateOnTop = true;
+                    view.PaymentValueOnTop = true;
+                    if (previous != null) Assert.AreSame(previous, view, "The released view is reused.");
+                    Assert.AreEqual(definition.Kind != CardKind.Money,
+                        view.transform.Find("CashBadge").gameObject.activeSelf, definition.Id);
+                    previous = view;
+                    pool.ParkWithin(area, parking.transform, null);
+                }
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
         public IEnumerator ACardUnchangedBetweenTwoRenders_KeepsTheSameView()
         {
             yield return Open();

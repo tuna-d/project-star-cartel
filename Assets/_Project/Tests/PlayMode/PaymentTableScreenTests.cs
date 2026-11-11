@@ -17,7 +17,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// While the viewer pays, their Table lies in one row under the Payment Ledger (Vault first, then each Planet Group,
-    /// the Unassigned Rogue Planets last), every card they can pay with carries a value badge, the hand sinks away and the
+    /// the Unassigned Rogue Planets last), non-Crystal cards with positive Cash Value keep their pill; Crystal values stay in their chip, the hand sinks away and the
     /// Vault door stays shut. When the payment ends everything returns; another player's payment leaves the Holo Floor be.
     /// </summary>
     public class PaymentTableScreenTests : PlayModeInputFixture
@@ -121,7 +121,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryPaymentCardShowsItsValueOverTheTopLeftNameBand([Values(false, true)] bool portrait)
+        public IEnumerator OnlyNonCrystalPaymentCardsShowTheirValueOverTheTopLeftNameBand([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             yield return Draw(Paying());
@@ -130,9 +130,9 @@ namespace StarCartel.Tests
             foreach (var card in column.GetComponentsInChildren<CardView>())
             {
                 var badge = card.GetComponentsInChildren<Transform>(true).Single(t => t.name == "CashBadge");
-                Assert.AreEqual(card.Definition.CashValue > 0, badge.gameObject.activeInHierarchy,
-                    card.name + " shows its value, and a card worth nothing shows no pill.");
-                if (card.Definition.CashValue == 0) continue;
+                Assert.AreEqual(card.Definition.Kind != CardKind.Money && card.Definition.CashValue > 0, badge.gameObject.activeInHierarchy,
+                    card.name + " keeps Crystal values in the chip and other positive values in the pill.");
+                if (card.Definition.Kind == CardKind.Money || card.Definition.CashValue == 0) continue;
                 var own = Bounds((RectTransform)card.transform);
                 var pill = Bounds((RectTransform)badge);
                 var scale = own.width / 200f;

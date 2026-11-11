@@ -267,7 +267,7 @@ namespace StarCartel.Tests
                     Assert.AreEqual(colour, card.transform.Find("Face/ChipSheen").GetComponent<Image>().color, "the face's sheen");
                     Assert.AreEqual(colour, card.GetComponent<Image>().color, "the border is the value colour");
                     StringAssert.StartsWith("Orbitron", value.font.name);
-                    Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf, "money uses the shared Cash Value pill");
+                    Assert.IsFalse(card.transform.Find("CashBadge").gameObject.activeSelf, "Crystal values appear only in the chip");
                     Assert.IsFalse(card.transform.Find("Face/Name").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Body").gameObject.activeSelf);
                     Assert.IsFalse(card.transform.Find("Face/Category").gameObject.activeSelf);

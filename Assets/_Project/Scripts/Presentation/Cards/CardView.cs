@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0);
+            cashBadge.SetActive(!isChip && definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -195,7 +195,7 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. A card worth nothing shows no value either way.</summary>
+        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. Crystal cards and cards worth nothing never show this pill.</summary>
         public bool PaymentValueOnTop
         {
             get => _paymentValueOnTop;
@@ -333,7 +333,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
         /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
-        /// above the Cut Gem). Its Cash Value uses the shared top-left pill. No words.
+        /// above the Cut Gem). The chip is its only value display; there is no corner pill or wording.
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {

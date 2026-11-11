@@ -264,16 +264,16 @@ namespace StarCartel.Tests
                 {
                     card.Show(definition, null);
                     var texts = card.GetComponentsInChildren<TMP_Text>(false);
-                    Assert.AreEqual(2, texts.Length, "a chip value and the shared Cash Value pill");
+                    Assert.AreEqual(1, texts.Length, "only the centre chip value");
                     foreach (var text in texts)
                     {
                         text.ForceMeshUpdate(true, true);
                         var characters = text.textInfo.characterInfo.Take(text.textInfo.characterCount).ToArray();
                         Assert.AreEqual(definition.CashValue.ToString(), string.Concat(characters
                             .Where(character => character.elementType == TMP_TextElementType.Character).Select(character => character.character)));
-                        Assert.AreEqual(text.transform.parent.name == "Chip" ? 0 : 1, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
-                            "the pill carries the Cut Gem in its text; the chip has its own emblem");
-                        Assert.AreEqual(text.transform.parent.name == "Chip" ? Color.white : CardPalette.Text, text.color, definition.Id);
+                        Assert.AreEqual(0, characters.Count(character => character.elementType == TMP_TextElementType.Sprite),
+                            "the chip has its own Cut Gem emblem");
+                        Assert.AreEqual(Color.white, text.color, definition.Id);
                     }
                     Assert.IsTrue(card.transform.Find("Face/ChipFrame").gameObject.activeSelf);
                     Assert.IsTrue(card.transform.Find("Face/Chip").gameObject.activeSelf);
