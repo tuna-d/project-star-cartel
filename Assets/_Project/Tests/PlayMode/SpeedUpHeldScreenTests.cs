@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
@@ -41,6 +42,27 @@ namespace StarCartel.Tests
             if (held) Release(_keyboard.spaceKey);
             yield return null;
             result[0] = MoveLogLines() - before;
+        }
+
+        [UnityTest]
+        public IEnumerator ATapOfSpaceThatGoesDownAndUpInsideOneFrame_StillActsAsABriefHold()
+        {
+            yield return Open();
+            var game = Object.FindFirstObjectByType<GameScreen>();
+            var session = (HotSeatSession)typeof(GameScreen).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game);
+            var player = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !player.IsPlaying && session.Screen.AIStepDue, "an AI step waiting out its pause");
+            // A long pause, so only the key can end it.
+            typeof(GameScreen).GetField("_nextAIStep", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(game, Time.unscaledTime + 600f);
+            var before = MoveLogLines();
+            for (var frame = 0; frame < 5; frame++) yield return null;
+            Assert.IsFalse(player.IsPlaying, "Control: without the key the AI step waits out its pause.");
+            Assert.AreEqual(before, MoveLogLines());
+
+            // Down and up before the Input System's next update: the action is never pressed at a poll, only pressed this frame.
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            yield return PlayModeWait.Until(() => player.IsPlaying || MoveLogLines() > before, "the AI step to run without its pause");
         }
 
         [UnityTest]

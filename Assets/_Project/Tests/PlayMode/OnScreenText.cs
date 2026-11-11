@@ -46,7 +46,8 @@ namespace StarCartel.Tests
         private static string Coverer(TMP_Text text)
         {
             var canvas = text.canvas.rootCanvas;
-            var centre = text.rectTransform.TransformPoint(text.rectTransform.rect.center);
+            // The middle of the glyphs, not of the rect: a text that fills only the start of a wide box is read where it is drawn.
+            var centre = text.transform.TransformPoint(text.textBounds.center);
             var seen = false;
             foreach (var graphic in canvas.GetComponentsInChildren<Graphic>(false))
             {

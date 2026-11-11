@@ -40,12 +40,12 @@ namespace StarCartel.Tests
         public IEnumerator Hovering_LiftsTheCardInFrontOfItsNeighbours_AndLeavingPutsItBackWhereItWas()
         {
             ExecuteEvents.Execute(_cards[0].gameObject, Pointer(), ExecuteEvents.pointerEnterHandler);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => Mathf.Abs(_cards[0].anchoredPosition.y - 6f) < 0.01f, "the hovered card to rise");
             Assert.AreEqual(6f, _cards[0].anchoredPosition.y, 0.01f, "It rises.");
             Assert.AreEqual(2, _cards[0].GetSiblingIndex(), "It lies in front of the cards that covered it.");
 
             ExecuteEvents.Execute(_cards[0].gameObject, Pointer(), ExecuteEvents.pointerExitHandler);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => _cards[0].GetSiblingIndex() == 0 && Mathf.Abs(_cards[0].anchoredPosition.y) < 0.01f, "the card to be put back");
             Assert.AreEqual(0f, _cards[0].anchoredPosition.y, 0.01f);
             for (var i = 0; i < 3; i++)
             {
@@ -58,14 +58,15 @@ namespace StarCartel.Tests
         public IEnumerator HoldingATouch_DoesTheSame_ButAQuickTapDoesNot()
         {
             ExecuteEvents.Execute(_cards[1].gameObject, Pointer(0), ExecuteEvents.pointerDownHandler);
+            // Shorter than HoldSeconds: the wait is the point, a tap that is not held long enough lifts nothing.
             yield return new WaitForSecondsRealtime(0.1f);
             Assert.AreEqual(1, _cards[1].GetSiblingIndex(), "A quick tap lifts nothing.");
-            yield return new WaitForSecondsRealtime(0.5f);
+            yield return PlayModeWait.Until(() => _cards[1].GetSiblingIndex() == 2 && _cards[1].anchoredPosition.y > 5f, "the held card to lie in front and rise");
             Assert.AreEqual(2, _cards[1].GetSiblingIndex(), "Held, it lies in front.");
             Assert.Greater(_cards[1].anchoredPosition.y, 5f);
 
             ExecuteEvents.Execute(_cards[1].gameObject, Pointer(0), ExecuteEvents.pointerUpHandler);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => _cards[1].GetSiblingIndex() == 1 && Mathf.Abs(_cards[1].anchoredPosition.y) < 0.01f, "the released card to be put back");
             Assert.AreEqual(1, _cards[1].GetSiblingIndex(), "Letting go puts it back.");
             Assert.AreEqual(0f, _cards[1].anchoredPosition.y, 0.01f);
         }

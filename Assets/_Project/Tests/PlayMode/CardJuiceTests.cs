@@ -121,11 +121,11 @@ namespace StarCartel.Tests
                 pointerId = 42
             };
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerDownHandler);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => rect.anchoredPosition.y > rest.y + 15f, "the touched card to lift");
             Assert.Greater(rect.anchoredPosition.y, rest.y + 15f);
             Assert.AreEqual(card.transform.parent.childCount - 1, card.transform.GetSiblingIndex(), "The lifted card draws above the overlapping fan.");
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerUpHandler);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() => Mathf.Abs(rect.anchoredPosition.y - rest.y) < 0.01f, "the released card to settle");
             Assert.AreEqual(rest.y, rect.anchoredPosition.y, 0.01f);
             Assert.Less(Quaternion.Angle(rotation, rect.localRotation), 0.1f, "Release returns to the same fan angle.");
         }
@@ -140,10 +140,10 @@ namespace StarCartel.Tests
             card.OnPointerEnter(data);
             card.OnPointerDown(data);
             card.OnPointerUp(data);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => card.Hover > 0.9f, "the hovered card to lift");
             Assert.Greater(card.Hover, 0.9f, "A mouse release still hovering over the card keeps it lifted.");
             card.OnPointerExit(data);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() => card.Hover <= 0.001f, "the card to settle after the pointer left");
             Assert.AreEqual(0f, card.Hover, 0.001f);
         }
 

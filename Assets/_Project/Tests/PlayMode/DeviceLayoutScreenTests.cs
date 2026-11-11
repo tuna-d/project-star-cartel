@@ -269,7 +269,7 @@ namespace StarCartel.Tests
                         Assert.AreEqual(_renderer.DropAreaOf(DropZone.PaymentArea), row, "The row is the Drop Zone for paying.");
                         var labels = row.GetComponentsInChildren<TMP_Text>();
                         Assert.IsTrue(labels.Any(t => t.text == $"Selected {0} / owes {Crystals.Format(5)}"));
-                        Assert.IsTrue(labels.Any(t => t.text == $"owes {Crystals.Format(5)}"));
+                        Assert.IsFalse(labels.Any(t => t.text == $"owes {Crystals.Format(5)}"), "The amount owed is written once, in Selected x / owes y.");
                         Assert.IsFalse(LedgerButton("UNDO").interactable);
                         var vault = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>();
                         Assert.IsNotEmpty(vault, "The Vault cards lie in the Table to pick from.");

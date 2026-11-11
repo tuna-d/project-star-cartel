@@ -43,6 +43,41 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheVaultLabel_KeepsThePlaceItHadWhenACaptionLayUnderIt([Values(false, true)] bool portrait, [Values(false, true)] bool paying)
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                size, new Rect(0, 0, size.x, size.y));
+            var session = paying ? HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true)
+                : HotSeatSession.Start(2, 7UL, openHands: true);
+            renderer.Render(session.Screen, false);
+            var vault = renderer.VaultOf(renderer.Viewer);
+            yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
+            Canvas.ForceUpdateCanvases();
+
+            // The removed line ("x · n cards" in the body font) once lay under the label; the Vault still leaves that room free
+            // where it pushed the ring up: above the foot of the safe area and, in portrait, clear of the HAND strip.
+            var probe = Ui.Text("Probe", vault, renderer.BodyFont, Tokens.Type.Label, Color.white, TextAlignmentOptions.Center,
+                Crystals.Format(0) + " · 0 cards");
+            var room = Mathf.Ceil(probe.GetPreferredValues(probe.text).y) + 4f;
+            Object.Destroy(probe.gameObject);
+            var label = GameAreas.LocalRect(layout.SafeArea, (RectTransform)vault.Find("Vault label"));
+            var oldCaption = Rect.MinMaxRect(label.xMin, label.yMin - room, label.xMax, label.yMin);
+            if (portrait || paying)
+                Assert.GreaterOrEqual(oldCaption.yMin, layout.SafeArea.rect.yMin + Tokens.Space.M - 0.5f,
+                    "The room of the removed caption stays above the foot of the safe area, as the caption did.");
+            if (portrait && !paying)
+            {
+                var strip = (RectTransform)renderer.HandOf(renderer.Viewer).Find("Hand pip strip");
+                Assert.IsFalse(oldCaption.Overlaps(GameAreas.LocalRect(layout.SafeArea, strip)),
+                    "The HAND strip stays clear of the room the caption had.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DoorTotal_IsCentredReadableAndUsesOrbitron([Values(false, true)] bool portrait)
         {
             yield return Open();

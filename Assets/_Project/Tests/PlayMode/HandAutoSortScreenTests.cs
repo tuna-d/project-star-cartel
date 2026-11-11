@@ -143,6 +143,49 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ADragAlongTheHand_ReordersItWhileEventsPlay_ButDroppingItOnAZoneDoesNotPlayIt()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            Assert.Greater(session.Screen.EventsToPlay.Count, 0, "Control: events are still to play on this screen.");
+            // The scene's own game screen answers these events with its own game; only this test listens.
+            foreach (var name in new[] { "HandCardMoved", "CardDropped" })
+                typeof(ScreenRenderer).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(renderer, null);
+            renderer.Render(session.Screen, false);
+            var moves = new System.Collections.Generic.List<(int Card, int Index)>();
+            var drops = new System.Collections.Generic.List<int>();
+            renderer.HandCardMoved += (card, index) => moves.Add((card, index));
+            renderer.CardDropped += (card, zone) => drops.Add(card);
+
+            var hand = renderer.HandOf(renderer.Viewer);
+            var cards = hand.GetComponentsInChildren<CardDrag>().OrderBy(d => ((RectTransform)d.transform).anchoredPosition.x).ToArray();
+            Assert.GreaterOrEqual(cards.Length, 2, "Every hand card can be dragged while events play.");
+            var from = cards[0];
+            var last = (RectTransform)cards[cards.Length - 1].transform;
+            Vector2 Centre(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+
+            var pointer = new PointerEventData(EventSystem.current) { position = Centre((RectTransform)from.transform), button = PointerEventData.InputButton.Left };
+            ExecuteEvents.Execute(from.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            pointer.position = Centre(last);
+            ExecuteEvents.Execute(from.gameObject, pointer, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(from.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Assert.AreEqual(1, moves.Count, "A drag along the hand moves the card while events play.");
+            Assert.AreEqual(cards.Length - 1, moves[0].Index, "It lands at the place nearest where it was let go.");
+
+            yield return null;
+            var again = hand.GetComponentsInChildren<CardDrag>().First();
+            pointer = new PointerEventData(EventSystem.current) { position = Centre((RectTransform)again.transform), button = PointerEventData.InputButton.Left };
+            ExecuteEvents.Execute(again.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            pointer.position = Centre(renderer.DropAreaOf(DropZone.PlayedPile));
+            ExecuteEvents.Execute(again.gameObject, pointer, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(again.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Assert.IsEmpty(drops, "Dropping a card on a zone plays nothing while events play.");
+            Assert.AreEqual(1, moves.Count, "Nor does it move the card in the hand.");
+        }
+
+        [UnityTest]
         public IEnumerator AutoSortButton_IsTheSameObject_AfterTheHandIsDrawnAgain()
         {
             yield return Open();

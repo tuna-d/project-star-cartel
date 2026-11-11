@@ -295,7 +295,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The screen of Player 1 in the Tables in play scenario, choosing the Complete Systems of both opponents as a System Invasion does.</summary>
-        private static ScreenModel ChoosingCompleteSystems(bool confirming = false)
+        private static ScreenModel ChoosingCompleteSystems(bool confirming = false, bool pickedOwnOnly = false)
         {
             var seats = Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray();
             var screen = HotSeatSession.Start(TablesInPlay(), openHands: true, seats: seats).Screen;
@@ -303,7 +303,8 @@ namespace StarCartel.Tests
                 .SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray();
             Assert.IsNotEmpty(targets);
             // Confirming: the System of Player 2 is picked, yet every Complete System still lights up as pickable.
-            var picked = confirming ? screen.View.Tables[P1].Where(g => g.IsComplete).SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray() : screen.TargetedCards;
+            var picked = pickedOwnOnly ? screen.View.Tables[P0].SelectMany(g => g.Cards).Take(1).Select(c => c.InstanceId).ToArray()
+                : confirming ? screen.View.Tables[P1].Where(g => g.IsComplete).SelectMany(g => g.Cards.Concat(g.AddOns)).Select(c => c.InstanceId).ToArray() : screen.TargetedCards;
             return new ScreenModel(
                 viewer: screen.Viewer, view: screen.View, playerNames: screen.PlayerNames, difficulties: screen.Difficulties,
                 opponents: screen.Opponents, vault: screen.Vault, hand: screen.Hand, autoSort: screen.AutoSort,
@@ -318,7 +319,7 @@ namespace StarCartel.Tests
                 eventsToPlay: new GameEvent[0], playback: PlaybackSpeed.Normal, showsHandoffScreen: false, inputLocked: false,
                 rejection: screen.Rejection, winnerScreen: screen.WinnerScreen, waitingOnAI: screen.WaitingOnAI,
                 aiStepDue: screen.AIStepDue, aiThinking: screen.AIThinking, hands: screen.Hands, dropZones: screen.DropZones,
-                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: confirming ? CardChoiceSide.Neither : CardChoiceSide.Opponent);
+                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: confirming || pickedOwnOnly ? CardChoiceSide.Neither : CardChoiceSide.Opponent);
         }
 
         [UnityTest]
@@ -358,6 +359,20 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer of the opponent whose Complete System was picked is open.");
             Assert.IsFalse(_renderer.IsCommPodOpen(P2), "The other opponent's drawer is closed, though their System is still pickable.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithNoPickOnAnOpponentsTable_TheOpponentsHoldingChoosableCardsKeepTheirDrawers([Values(false, true)] bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
+            _renderer.OneCommPodAtATime = portrait;
+            var drawsBefore = _renderer.DrawCount;
+            // Every pick lies on the viewer's own Table, so no opponent's drawer is the picked one to keep alone.
+            _renderer.Render(ChoosingCompleteSystems(pickedOwnOnly: true), false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the choice to be drawn");
+
+            var open = new[] { P1, P2 }.Count(_renderer.IsCommPodOpen);
+            Assert.AreEqual(portrait ? 1 : 2, open, "The drawers of the opponents holding cards to choose stay open (one at a time in portrait).");
         }
 
         [UnityTest]
@@ -654,7 +669,7 @@ namespace StarCartel.Tests
             Assert.AreEqual("2/2", group.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Amount").text);
             Assert.IsNotNull(group.Find("Complete pill"), "A Complete System carries a colour pill.");
             Assert.IsNull(group.Find("Complete glow"), "The old fill-and-outline glow is gone.");
-            Assert.IsNotNull(group.Find("Complete frame"));
+            Assert.IsNotNull(RimOf(StarSystemId.Lyra));
             CollectionAssert.AreEqual(game.ViewFor(P0).Tables[P1].Single().Cards.Concat(game.ViewFor(P0).Tables[P1].Single().AddOns).Select(c => c.ToString()),
                 group.GetComponentsInChildren<CardView>().Select(c => c.name));
         }
@@ -731,7 +746,7 @@ namespace StarCartel.Tests
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
             Assert.IsNull(group.Find("Complete glow"));
             Assert.IsNull(group.GetComponent<Outline>(), "No uGUI Outline on the group.");
-            var frame = (RectTransform)group.Find("Complete frame");
+            var frame = RimOf(StarSystemId.Lyra);
             Assert.IsNotNull(frame);
             Assert.IsNull(frame.GetComponent<Graphic>(), "The frame has no fill.");
             Assert.IsEmpty(frame.GetComponentsInChildren<Outline>(), "No uGUI Outline in the frame.");
@@ -749,8 +764,12 @@ namespace StarCartel.Tests
             Assert.IsNotNull(group.Find("Complete pill"), "The Complete label is a colour pill.");
         }
 
+        /// <summary>The rim of Player 1's Complete <paramref name="system"/> miniature, which lies in the layer over all the miniature's columns.</summary>
+        private RectTransform RimOf(StarSystemId system) => (RectTransform)_renderer.CommPodOf(P1)
+            .Find(ScreenRenderer.RimLayerName + "/" + ScreenRenderer.RimNamePrefix + _renderer.GroupAreaOf(P1, system).name);
+
         private RectTransform SheenBand(StarSystemId system) =>
-            (RectTransform)_renderer.GroupAreaOf(P1, system).Find("Complete frame/Sheen").GetChild(0);
+            (RectTransform)RimOf(system).Find("Sheen").GetChild(0);
 
         private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find("Rim glow").GetComponent<Image>();
 
@@ -764,7 +783,7 @@ namespace StarCartel.Tests
             game.Execute(new EndTurn(P0));
             yield return Show(game, OneHuman);
             var group = _renderer.GroupAreaOf(P1, StarSystemId.Lyra);
-            Assert.IsNull(group.Find("Complete frame/Comet"), "No travelling comet.");
+            Assert.IsNull(RimOf(StarSystemId.Lyra).Find("Comet"), "No travelling comet.");
             Assert.IsEmpty(group.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Comet")), "No comet panels remain.");
             var glow = RimGlow(StarSystemId.Lyra);
             var colour = CardPalette.SystemColour(StarSystemId.Lyra);
@@ -796,13 +815,13 @@ namespace StarCartel.Tests
             var game = TablesInPlay();
             yield return Show(game);
             var screen = HotSeatSession.Start(game, openHands: true).Screen;
-            var frame = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            var frame = RimOf(StarSystemId.Lyra);
             float BandX() => frame.InverseTransformPoint(Bounds(SheenBand(StarSystemId.Lyra)).center).x;
             yield return PlayModeWait.Until(() => BandX() > frame.rect.center.x, "the sheen to cross the middle of the frame", 6f);
             var before = BandX();
             var glowBefore = RimGlow(StarSystemId.Lyra).color.a;
             _renderer.Render(screen, false);
-            var rebuilt = (RectTransform)_renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            var rebuilt = RimOf(StarSystemId.Lyra);
             Assert.Less(Mathf.Abs(before - rebuilt.InverseTransformPoint(Bounds(SheenBand(StarSystemId.Lyra)).center).x), frame.rect.width * 0.1f,
                 "Rebuilding the pod preserves the sheen's phase.");
             Assert.AreEqual(glowBefore, RimGlow(StarSystemId.Lyra).color.a, 0.1f, "Rebuilding the pod preserves the breath's phase.");
@@ -816,7 +835,7 @@ namespace StarCartel.Tests
             var game = TablesInPlay();
             game.Execute(new EndTurn(P0));
             yield return Show(game, OneHuman);
-            var frame = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).Find("Complete frame");
+            var frame = RimOf(StarSystemId.Lyra);
             Assert.IsNotNull(frame, "The frame stays.");
             Assert.IsNull(frame.Find("Sheen"), "No sheen.");
             var glow = RimGlow(StarSystemId.Lyra);
@@ -828,26 +847,111 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator CompleteMiniatureFrames_FitTheirOwnColumn_AndNoNeighbourCoversThem([Values(false, true)] bool portrait)
+        public IEnumerator CompleteMiniatureFrames_FitTheirOwnColumn([Values(false, true)] bool portrait)
         {
             yield return Open(2);
             yield return UseLayout(portrait);
             var game = SixGroups();
             yield return Show(game);
-            var floor = _renderer.CommPodOf(P1).Find("Miniature Holo Floor");
-            var complete = floor.Cast<Transform>().Where(c => c.Find("Complete frame") != null).ToArray();
-            Assert.IsNotEmpty(complete);
-            foreach (var root in complete)
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var rims = pod.Find(ScreenRenderer.RimLayerName).Cast<Transform>().Select(t => (RectTransform)t).ToArray();
+            Assert.AreEqual(2, rims.Length, "Andromeda and Cassiopeia are Complete.");
+            foreach (var frame in rims)
             {
-                var frame = (RectTransform)root.Find("Complete frame");
+                var root = floor.Find(frame.name.Substring(ScreenRenderer.RimNamePrefix.Length));
                 var cards = root.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
                 var bottom = cards.Min(c => c.yMin);
                 var top = cards.Max(c => c.yMax);
                 var margin = Bounds(frame).yMax - top;
                 Assert.AreEqual(margin, bottom - Bounds(frame).yMin, 0.5f, "The frame hugs its own cards, equal margin at both ends.");
                 Assert.Less(margin, 10f * frame.lossyScale.y + 1f, "No room beyond the thin margin.");
-                foreach (var other in floor.Cast<Transform>().Where(o => o.GetSiblingIndex() > root.GetSiblingIndex() && o != root))
-                    Assert.IsNotNull(other.Find("Complete frame"), "A column drawn over this one is a Complete System too, never a plain column covering the rim.");
+            }
+        }
+
+        /// <summary>
+        /// Five players; Player 2 gets ten groups, Andromeda and Cassiopeia Complete (next to each other) and eight more, one
+        /// Planet each but two in Aquila: more than a pod of four opponents holds side by side at the smallest card size.
+        /// </summary>
+        private static Game TenGroups()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            CardDefinition Planet(string id) => definitions.First(d => d.Id == id);
+            var planets = new[]
+            {
+                "andromeda", "andromeda", "andromeda", "cassiopeia", "cassiopeia", "cassiopeia",
+                "aquila", "cygnus", "centaurus", "draco", "lyra", "orion", "pegasus", "phoenix", "aquila",
+            }.Select(n => Planet("planet." + n)).ToArray();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 100).ToArray();
+            // Five players are dealt five cards one by one, then each turn draws two: Player 2 holds cards 1, 6, 11, 16 and 21,
+            // and draws cards 27 and 28 on its first turn and ten cards later on each turn after.
+            var seat1 = new List<int> { 1, 6, 11, 16, 21 };
+            for (var turn = 0; turn < 5; turn++) { seat1.Add(27 + 10 * turn); seat1.Add(28 + 10 * turn); }
+            for (var i = 0; i < planets.Length; i++) deck[seat1[i]] = planets[i];
+            var game = Game.Create(5, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 5; turn++)
+            for (var seat = 0; seat < 5; seat++)
+            {
+                var player = new PlayerId(seat);
+                if (seat == 1)
+                {
+                    foreach (var card in game.ViewFor(player).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                    {
+                        var placed = game.Execute(new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0]));
+                        Assert.IsTrue(placed.Accepted, placed.RejectionReason);
+                    }
+                }
+                else
+                {
+                    // The others bank two cards, so the Hand limit never asks them to discard.
+                    foreach (var card in game.ViewFor(player).Hand.Take(2).ToArray())
+                        Assert.IsTrue(game.Execute(new PlayToVault(player, card.InstanceId)).Accepted);
+                }
+                Assert.IsTrue(game.Execute(new EndTurn(player, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        /// <summary>Whether <paramref name="a"/> is drawn before <paramref name="b"/>: it comes first in the hierarchy's depth-first order.</summary>
+        private static bool DrawnBefore(Transform a, Transform b)
+        {
+            List<int> Path(Transform t)
+            {
+                var path = new List<int>();
+                for (; t.parent != null; t = t.parent) path.Insert(0, t.GetSiblingIndex());
+                return path;
+            }
+            var (pathA, pathB) = (Path(a), Path(b));
+            for (var i = 0; i < Mathf.Min(pathA.Count, pathB.Count); i++)
+                if (pathA[i] != pathB[i]) return pathA[i] < pathB[i];
+            return pathA.Count < pathB.Count;
+        }
+
+        [UnityTest]
+        public IEnumerator OnACrowdedMiniature_NoColumnsCardsAreDrawnOverAnyCompleteSystemsRim()
+        {
+            yield return Open(5);
+            yield return UseLayout(false);
+            var game = TenGroups();
+            yield return Show(game);
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).OrderBy(c => c.anchoredPosition.x).ToArray();
+            Assert.AreEqual(10, columns.Length, "The scripted game gives ten groups.");
+            Assert.Less(columns[1].anchoredPosition.x - columns[0].anchoredPosition.x, columns[0].rect.width,
+                "The miniature is crowded: the two Complete Systems, side by side, overlap.");
+
+            var layer = pod.Find(ScreenRenderer.RimLayerName);
+            Assert.IsNotNull(layer, "The rims lie in a layer of their own.");
+            Assert.AreEqual(2, layer.childCount, "A rim for each Complete System.");
+            var cards = floor.GetComponentsInChildren<CardView>();
+            foreach (Transform rim in layer)
+            {
+                foreach (var card in cards)
+                    Assert.IsTrue(DrawnBefore(card.transform, rim), $"{card.name} is drawn under {rim.name}, whichever column it lies in.");
+                var own = floor.Find(rim.name.Substring(ScreenRenderer.RimNamePrefix.Length)).GetComponentsInChildren<CardView>()
+                    .Select(c => Bounds((RectTransform)c.transform));
+                foreach (var bounds in own) AssertWithin(bounds, Bounds((RectTransform)rim), $"{rim.name} surrounds its own cards.");
             }
         }
 
@@ -926,7 +1030,7 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(steps[0], columns[0].rect.width, "Six columns fit side by side before reaching the minimum scale.");
             var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
             Assert.That(scale, Is.InRange(0.22f, 0.28f), "Stacks shrink to fit within the allowed range.");
-            Assert.AreEqual(2, columns.Count(c => c.Find("Complete frame") != null), "Only Complete Systems carry a frame.");
+            Assert.AreEqual(2, pod.Find(ScreenRenderer.RimLayerName).childCount, "Only Complete Systems carry a frame.");
         }
 
         /// <summary>Five players; every opponent has Lyra 2/2 and Phoenix 2/2, so all four are at Match Point.</summary>
