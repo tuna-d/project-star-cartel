@@ -241,7 +241,7 @@ The badge at the top of the game screen that stands for one opponent: their name
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room, a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Vault Shelf**:
