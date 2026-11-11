@@ -65,7 +65,6 @@ namespace StarCartel.Presentation
         /// <summary>Lays the viewer's whole Table out in <paramref name="floor"/> for them to pick the cards they pay with.</summary>
         private void ShowPaymentTable(ScreenModel screen, RectTransform floor, ScreenLayout layout)
         {
-            _openColumn = null;
             var width = tableArea.rect.width;
             var height = tableArea.rect.height;
 
