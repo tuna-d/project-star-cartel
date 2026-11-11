@@ -17,6 +17,7 @@ namespace StarCartel.Presentation
     public sealed class CardView : MonoBehaviour
     {
         [SerializeField] private Image frame;
+        [SerializeField] private Image rim;
         [SerializeField] private Image face;
         [SerializeField] private GameObject innerFrame;
         [SerializeField] private RectTransform plate;
@@ -128,6 +129,7 @@ namespace StarCartel.Presentation
             var fullColourWithArt = look.Layout == CardLayout.FullColourAction && hasArt;
 
             frame.color = fullColourWithArt ? look.FaceColour : look.FrameColour;
+            rim.color = frame.color;
             face.color = fullColourWithArt ? CardPalette.Surface : look.FaceColour;
             innerFrame.SetActive(look.InnerFrame && filled);
 
