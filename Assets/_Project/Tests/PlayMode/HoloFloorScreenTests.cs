@@ -283,8 +283,12 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { "LYRA", "PHOENIX", "DRACO" }, columns.Select(c => TextNamed(c, "System").text));
             Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "System").color, "The name is in the Star System's colour.");
             CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
-            CollectionAssert.AreEqual(new[] { Crystals.Format(2 + CoreInfo.SpaceStationTax), Crystals.Format(2), Crystals.Format(StarSystems.Get(StarSystemId.Draco).TaxTable[0]) },
-                columns.Select(c => TaxOf(c).text));
+            Assert.AreEqual(Crystals.Format(5), TaxOf(columns[0]).text, "A Complete System with a Space Station shows its whole Tax.");
+            foreach (var column in columns.Skip(1))
+                Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Amount"),
+                    "Incomplete systems and Complete Systems without Add-ons show no heading Tax.");
+            foreach (var column in columns)
+                Assert.AreEqual(Bounds(column).center.x, Bounds((RectTransform)column.Find("Label")).center.x, 1f, "The heading stays centred.");
             Assert.IsFalse(columns.Any(c => c.Find("Label/Star") != null), "Complete labels have no star.");
             foreach (var column in columns.Take(2))
             {
@@ -301,6 +305,23 @@ namespace StarCartel.Tests
                 "One faint outline per missing Planet.");
             var lyra = columns[0].GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
             StringAssert.StartsWith("action.space-station#", lyra.Last(), "The add-on lies after the Planets.");
+        }
+
+        [UnityTest]
+        public IEnumerator ACompleteSystemWithBothAddOns_ShowsItsWholeTax([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.TablesInPlay, 3, portrait);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            Assert.IsTrue(game.Execute(new EndTurn(new PlayerId(0))).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            _renderer.Render(session.Screen, false);
+            Canvas.ForceUpdateCanvases();
+
+            var column = _renderer.FloorColumns.Single(c => c.name == "Column Lyra");
+            Assert.AreEqual(Crystals.Format(9), TaxOf(column).text,
+                "The heading includes the Space Station and Orbital Colony in the whole Tax.");
         }
 
         [UnityTest]
@@ -754,14 +775,14 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheTax_IsAnAmountWithTheCutGem()
+        public IEnumerator AnIncompleteColumn_ShowsItsPlanetCountWithoutHeadingTax()
         {
             yield return OpenWithMouse(Scenarios.TablesInPlay, 3);
 
             var column = _renderer.FloorColumns.Single();
 
             Assert.AreEqual("3/4", TextNamed(column, "Held").text);
-            Assert.AreEqual(Crystals.Format(3), TaxOf(column).text);
+            Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Amount"));
             Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("Kr") || t.text.Contains(" Cr")),
                 "Money is an amount with the Cut Gem.");
         }
