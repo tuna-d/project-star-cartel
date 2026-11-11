@@ -56,6 +56,7 @@ namespace StarCartel.Presentation
             Ui.Stretch(avatar._initial.rectTransform);
             avatar._initial.textWrappingMode = TextWrappingModes.NoWrap;
             avatar._initial.overflowMode = TextOverflowModes.Overflow;
+            avatar._initial.fontStyle = FontStyles.Bold; // the heading font at its heaviest: the heading asset is ExtraBold, bold takes it a step further
             avatar.Colour = colour;
             avatar.FitInitial();
             return avatar;
