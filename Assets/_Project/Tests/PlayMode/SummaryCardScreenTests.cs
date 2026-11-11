@@ -193,8 +193,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(tipsOn, session.Screen.SummariesToPlay.Count > 0, "The session offers the summary only with Tips on.");
 
             Renderer.OfferSummaries(session.Screen);
-            yield return null;
-            yield return null;
+            // With Tips on the card opens on a later frame; with Tips off nothing was offered, so there is nothing to wait for.
+            if (tipsOn) yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary to slide in");
 
             Assert.AreEqual(tipsOn, Renderer.SummaryCard.IsOpen, tipsOn ? "With Tips on the Action Summary slides in." : "With Tips off no card is on screen.");
             Assert.AreEqual(tipsOn, Renderer.SummaryCard.Shown != null);

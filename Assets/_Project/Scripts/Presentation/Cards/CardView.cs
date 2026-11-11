@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(_paymentValueOnTop || definition.CashValue > 0);
+            cashBadge.SetActive(definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -195,7 +195,7 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger.</summary>
+        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. A card worth nothing shows no value either way.</summary>
         public bool PaymentValueOnTop
         {
             get => _paymentValueOnTop;
@@ -203,7 +203,6 @@ namespace StarCartel.Presentation
             {
                 if (_paymentValueOnTop == value) return;
                 _paymentValueOnTop = value;
-                if (Definition != null) cashBadge.SetActive(value || Definition.CashValue > 0);
                 StackArtAndPlate();
             }
         }

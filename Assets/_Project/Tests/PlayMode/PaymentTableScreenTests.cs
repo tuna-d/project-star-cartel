@@ -130,7 +130,9 @@ namespace StarCartel.Tests
             foreach (var card in column.GetComponentsInChildren<CardView>())
             {
                 var badge = card.GetComponentsInChildren<Transform>(true).Single(t => t.name == "CashBadge");
-                Assert.IsTrue(badge.gameObject.activeInHierarchy, card.name + " shows its value, including zero.");
+                Assert.AreEqual(card.Definition.CashValue > 0, badge.gameObject.activeInHierarchy,
+                    card.name + " shows its value, and a card worth nothing shows no pill.");
+                if (card.Definition.CashValue == 0) continue;
                 var own = Bounds((RectTransform)card.transform);
                 var pill = Bounds((RectTransform)badge);
                 var scale = own.width / 200f;

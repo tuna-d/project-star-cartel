@@ -497,6 +497,8 @@ namespace StarCartel.Presentation
                 var empty = DeckGraphic("Empty seat", chair, CommandDeckGraphic.Shape.EmptySeat, Tokens.Colors.Slate);
                 Ui.Stretch(empty.rectTransform);
                 empty.raycastTarget = true;
+                // Like the stepper arrows, the seat is a shape of the Command deck: its target graphic is the deck's seat shape.
+                button.targetGraphic = empty;
                 var plus = _style.Heading("Plus", empty.transform, "+", Tokens.Type.Interface(16f), TextAlignmentOptions.Center, Tokens.Colors.Slate);
                 Ui.Stretch(plus.rectTransform);
                 _crewEmptySeats.Add(empty.gameObject);

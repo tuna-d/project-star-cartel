@@ -211,7 +211,11 @@ namespace StarCartel.Tests
 
             // Five seats: the cards shrink to their smallest size, and the initial is still readable.
             GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() =>
+            {
+                var fifth = GameObject.Find("Seat 5");
+                return fifth != null && fifth.GetComponent<CanvasGroup>().alpha >= 1f;
+            }, "the fifth crew card to finish sliding in");
             Canvas.ForceUpdateCanvases();
             Assert.IsNull(GameObject.Find("Crew seat 5").GetComponentInChildren<CommandDeckGraphic>(), "A filled seat no longer draws the dashed ring.");
             var compact = GameObject.Find("Seat 5").transform.Find("Avatar").GetComponent<PlayerAvatar>();
