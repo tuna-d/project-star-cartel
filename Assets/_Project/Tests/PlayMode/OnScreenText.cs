@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,7 +51,8 @@ namespace StarCartel.Tests
             foreach (var graphic in canvas.GetComponentsInChildren<Graphic>(false))
             {
                 if (graphic == text) { seen = true; continue; }
-                if (!seen || !graphic.isActiveAndEnabled || graphic is TMP_SubMeshUI) continue;
+                // A card's edge mesh draws only a thin band along the outline: its rect says nothing about the card's middle.
+                if (!seen || !graphic.isActiveAndEnabled || graphic is TMP_SubMeshUI || graphic is CardEdge) continue;
                 if (graphic.canvasRenderer.cull || graphic.canvasRenderer.GetInheritedAlpha() * graphic.color.a < 0.2f) continue;
                 if (graphic.transform.IsChildOf(text.transform)) continue;
                 var local = graphic.rectTransform.InverseTransformPoint(centre);

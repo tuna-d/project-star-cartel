@@ -118,7 +118,7 @@ namespace StarCartel.Tests
             var points = mesh.Points.Select((p, i) => (inset: InsetOf(p), alpha: mesh.Alphas[i])).ToArray();
             Assert.That(points.Min(t => t.inset), Is.EqualTo(Thickness - CardEdgeMesh.Lead).Within(0.001f), "it never comes near the outline");
             Assert.That(points.Where(t => t.inset <= Thickness + 0.001f).All(t => t.alpha == 1f), "solid up to the face's edge, which it hides");
-            Assert.That(points.Where(t => t.alpha == 0f).Min(t => t.inset), Is.EqualTo(Thickness + CardEdgeMesh.Cover + CardEdgeMesh.Feather).Within(0.001f),
+            Assert.That(points.Where(t => t.alpha == 0f).Min(t => t.inset), Is.EqualTo(Thickness + CardEdgeMesh.Feather).Within(0.001f),
                 "a feather wide, clear on the inside");
         }
 

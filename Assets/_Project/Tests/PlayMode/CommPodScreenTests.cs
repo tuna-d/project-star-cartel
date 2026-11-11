@@ -97,6 +97,42 @@ namespace StarCartel.Tests
             return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
         }
 
+        /// <summary>The strongest alpha drawn on the Dial's outer ring within segment <paramref name="segment"/>'s angles (0 when nothing is drawn there).</summary>
+        private static int SegmentAlpha(PlayerAvatar dial, int segment)
+        {
+            Canvas.ForceUpdateCanvases();
+            var mesh = dial.canvasRenderer.GetMesh();
+            try
+            {
+                var radius = Mathf.Min(dial.rectTransform.rect.width, dial.rectTransform.rect.height) / 2f;
+                var centre = dial.rectTransform.rect.center;
+                var vertices = mesh.vertices;
+                var colours = mesh.colors32;
+                var alpha = 0;
+                for (var i = 0; i < vertices.Length; i++)
+                {
+                    var offset = (Vector2)vertices[i] - centre;
+                    var share = offset.magnitude / radius;
+                    var degrees = (Mathf.Atan2(offset.x, offset.y) * Mathf.Rad2Deg + 360f) % 360f;
+                    if (share < 0.88f || share > 0.98f || degrees < 12f + 120f * segment || degrees > 108f + 120f * segment) continue;
+                    alpha = Mathf.Max(alpha, colours[i].a);
+                }
+                return alpha;
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        /// <summary>What a Comm Pod's Dial shows: its initial, colour and which of its segments are full.</summary>
+        private string DialOf(PlayerId player)
+        {
+            var dial = _renderer.AvatarOf(player).GetComponent<PlayerAvatar>();
+            Assert.IsNotNull(dial, "The Comm Pod's avatar is the shared Dial.");
+            return $"{dial.Initial} {dial.Colour} {string.Concat(Enumerable.Range(0, PlayerAvatar.SegmentCount).Select(i => dial.IsSegmentFull(i) ? 'F' : '-'))}";
+        }
+
         [UnityTest]
         public IEnumerator AvatarHasEightPixelsOfSpaceInsideThePill_InBothLayouts([Values(false, true)] bool portrait)
         {
@@ -221,6 +257,8 @@ namespace StarCartel.Tests
         {
             yield return Open(scenario: Scenarios.Find(Scenarios.PlanetsToTake));
             _renderer.OneCommPodAtATime = portrait;
+            _renderer.ToggleCommPod(P1);
+            var inTheOpenedDrawer = DialOf(P1);
             _renderer.ToggleCommPod(P2);
             Assert.IsTrue(_renderer.IsCommPodOpen(P2));
             var session = SceneSession();
@@ -247,9 +285,11 @@ namespace StarCartel.Tests
             _renderer.ToggleCommPod(P1);
             Assert.IsTrue(_renderer.IsCommPodOpen(P1), "Zooming a lit Comm Pod shows its Planets.");
             Assert.IsFalse(_renderer.IsCommPodOpen(P2));
+            Assert.AreEqual(inTheOpenedDrawer, DialOf(P1), "The zoomed Comm Pod shows the same Dial as the opened drawer did.");
             Redraw();
             yield return null;
             Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The zoom stays on the next redraw.");
+            Assert.AreEqual(inTheOpenedDrawer, DialOf(P1), "The zoom keeps the same Dial through a redraw.");
             _renderer.ToggleCommPod(P1);
             Assert.IsFalse(_renderer.IsCommPodOpen(P1), "Zooming the same Comm Pod again shrinks it.");
         }
@@ -582,6 +622,13 @@ namespace StarCartel.Tests
                 "The full segments are the player's Complete Systems.");
             Assert.AreEqual(ScreenRenderer.CommPodColour(P1), dial.Colour, "An earned segment is the player's colour, not the accent colour.");
             Assert.AreNotEqual(Tokens.Colors.Accent, dial.Colour);
+            var earned = Enumerable.Range(0, PlayerAvatar.SegmentCount).Single(dial.IsSegmentFull);
+            foreach (var unearned in Enumerable.Range(0, PlayerAvatar.SegmentCount).Where(i => i != earned))
+            {
+                Assert.Greater(SegmentAlpha(dial, earned), 0, "The earned segment is drawn.");
+                Assert.Greater(SegmentAlpha(dial, unearned), 0, "An unearned segment is still drawn.");
+                Assert.Less(SegmentAlpha(dial, unearned), SegmentAlpha(dial, earned) / 2, "An unearned segment is drawn clearly dimmer than the earned one.");
+            }
             Assert.IsNull(pod.Find("Sphere"));
             Assert.IsFalse(Texts(pod).Contains("SYSTEMS"));
             Assert.IsNull(pod.Find("Hand icon"));

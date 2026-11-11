@@ -334,12 +334,11 @@ namespace StarCartel.Presentation
         private void HighlightAvatar(Transform parent, RectTransform avatar, float avatarX)
         {
             const string highlightName = "Avatar highlight";
-            // Surfaces.Disc fills 0.9 of its rect, so the rects are widened to make the drawn discs the wanted size.
-            var outer = (AvatarSize + 2f * AvatarHighlightWidth) / Surfaces.DiscFill;
+            var outer = Surfaces.DiscRect(AvatarSize + 2f * AvatarHighlightWidth);
             var ring = Ui.Panel(highlightName, parent, Tokens.Colors.Accent, Surfaces.Disc);
             Ui.Place(ring.rectTransform, avatarX + (AvatarSize - outer) / 2f, AvatarPadding + (AvatarSize - outer) / 2f, outer, outer);
             var inner = Ui.Panel("Avatar backing", ring.transform, Tokens.Colors.Surface, Surfaces.Disc);
-            var inset = (outer - AvatarSize / Surfaces.DiscFill) / 2f;
+            var inset = (outer - Surfaces.DiscRect(AvatarSize)) / 2f;
             Ui.Stretch(inner.rectTransform, inset, inset, inset, inset);
             ring.rectTransform.SetSiblingIndex(avatar.GetSiblingIndex());
         }

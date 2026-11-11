@@ -57,6 +57,9 @@ namespace StarCartel.Presentation
         /// <summary>How much of its rect the <see cref="Disc"/> fills across: a disc drawn at a wanted size needs a rect this much larger.</summary>
         public const float DiscFill = 0.9f;
 
+        /// <summary>The rect side a <see cref="Disc"/> needs to be drawn <paramref name="drawnSize"/> across.</summary>
+        public static float DiscRect(float drawnSize) => drawnSize / DiscFill;
+
         /// <summary>A white disc that fades smoothly to nothing at its edge, tinted by its colour: a soft glow; stretched it is an ellipse of light.</summary>
         public static Sprite SoftGlow => _softGlow != null ? _softGlow : _softGlow = BuildShape(64, (x, y, edge) =>
             Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f));

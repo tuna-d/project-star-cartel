@@ -16,9 +16,6 @@ namespace StarCartel.Presentation
         /// <summary>How far, in card pixels, an edge fades from solid to clear.</summary>
         public const float Feather = 1.5f;
 
-        /// <summary>How far past the face's edge the rim stays solid, so the face's stairs are fully covered.</summary>
-        public const float Cover = 0f;
-
         /// <summary>How far under the face's edge the rim starts (it lies over the frame, in the same colour).</summary>
         public const float Lead = 1f;
 
@@ -48,14 +45,14 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The rim over the face's edge, which lies <paramref name="thickness"/> inside the outline: solid up to
-        /// <see cref="Cover"/> past it, then clear across <see cref="Feather"/>.
+        /// up to it, then clear across <see cref="Feather"/>.
         /// </summary>
         public static CardEdgeMesh Rim(float width, float height, float radius, float thickness)
         {
             var mesh = new CardEdgeMesh();
             var start = mesh.Loop(width, height, radius, thickness - Lead, 1f);
-            var solid = mesh.Loop(width, height, radius, thickness + Cover, 1f);
-            var clear = mesh.Loop(width, height, radius, thickness + Cover + Feather, 0f);
+            var solid = mesh.Loop(width, height, radius, thickness, 1f);
+            var clear = mesh.Loop(width, height, radius, thickness + Feather, 0f);
             mesh.Band(start, solid);
             mesh.Band(solid, clear);
             return mesh;
