@@ -575,6 +575,9 @@ namespace StarCartel.Presentation
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
                 promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f);
             GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, 30f);
+            promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
+            if (string.IsNullOrEmpty(promptText.text))
+                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }

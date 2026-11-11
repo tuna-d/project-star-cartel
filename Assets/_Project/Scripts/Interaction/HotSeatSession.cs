@@ -1511,9 +1511,8 @@ namespace StarCartel.Interaction
                 shield != null ? PromptFor(view, shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
-                    : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
-                    : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
-                    : Prompt(view, winningHint),
+                    : waitingOnAI != null ? ""
+                    : Prompt(view),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
@@ -2017,7 +2016,7 @@ namespace StarCartel.Interaction
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
-        private string Prompt(PlayerView view, WinningHint winningHint)
+        private string Prompt(PlayerView view)
         {
             var name = _names[Viewer.Index];
             switch (_step)
@@ -2037,9 +2036,7 @@ namespace StarCartel.Interaction
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
-            var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
-            if (freePlay && view.IsAtMatchPoint(Viewer))
-                return winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
+            if (view.PendingDecision != null && view.PendingDecision.Player != Viewer) return "";
             return Prompts.For(view, _names);
         }
 
