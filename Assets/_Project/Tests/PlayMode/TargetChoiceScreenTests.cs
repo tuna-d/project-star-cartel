@@ -58,6 +58,67 @@ namespace StarCartel.Tests
             .GetField("_session", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .GetValue(Object.FindFirstObjectByType<GameScreen>());
 
+        internal static ScreenModel PlayerChoice()
+        {
+            var screen = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true).Screen;
+            return new ScreenModel(
+                viewer: screen.Viewer, view: screen.View, playerNames: screen.PlayerNames, difficulties: new StarCartel.AI.Difficulty?[] { null, StarCartel.AI.Difficulty.Normal, StarCartel.AI.Difficulty.Normal },
+                opponents: screen.Opponents.Select(t => new OpponentTable(t.Player, t.Floor, t.HandSize, t.VaultTotal, t.VaultCards, t.CompleteSystems, t.Player == new PlayerId(1) ? 3 : (int?)null, false)).ToArray(), vault: screen.Vault, hand: screen.Hand, autoSort: screen.AutoSort,
+                selectableCards: screen.SelectableCards, selectedCard: screen.SelectedCard, playOptions: screen.PlayOptions,
+                selectableSystems: screen.SelectableSystems, canSelectUnassigned: screen.CanSelectUnassigned,
+                selectablePlayers: screen.Opponents.Select(t => t.Player).ToArray(), confirmation: screen.Confirmation, chosenCards: screen.ChosenCards,
+                highlightedCards: screen.HighlightedCards, targetedCards: screen.TargetedCards, targetText: screen.TargetText,
+                playedPile: screen.PlayedPile, moveLog: screen.MoveLog, canEndTurn: screen.CanEndTurn, canConfirm: screen.CanConfirm,
+                canAcceptAction: screen.CanAcceptAction, canRaiseShields: screen.CanRaiseShields, shieldPrompt: screen.ShieldPrompt,
+                canCancel: true, prompt: "Choose a player, or cancel", panel: screen.Panel, panelText: screen.PanelText,
+                shieldsWindowTimeLeft: screen.ShieldsWindowTimeLeft, turnTimeLeft: screen.TurnTimeLeft,
+                eventsToPlay: new GameEvent[0], playback: PlaybackSpeed.Normal, showsHandoffScreen: false, inputLocked: false,
+                rejection: screen.Rejection, winnerScreen: screen.WinnerScreen, waitingOnAI: screen.WaitingOnAI,
+                aiStepDue: screen.AIStepDue, aiThinking: screen.AIThinking, hands: screen.Hands, dropZones: screen.DropZones,
+                floor: screen.Floor, ledgersToPlay: screen.LedgersToPlay, ledger: screen.Ledger, choiceSide: CardChoiceSide.Opponent);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerChoiceRing_IsConcentricAndClearOfTheDial(
+            [Values(false, true)] bool portrait, [Values(false, true)] bool reduceMotion)
+        {
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            Renderer.OneCommPodAtATime = portrait;
+            Renderer.ReduceMotion = reduceMotion;
+            Renderer.Render(PlayerChoice(), false);
+            Canvas.ForceUpdateCanvases();
+            foreach (var player in new[] { Planets, Draco })
+            {
+                var dial = Renderer.AvatarOf(player);
+                var ring = Renderer.CommPodOf(player).GetComponentsInChildren<Image>()
+                    .Single(i => i.name == "Avatar highlight");
+                var centre = dial.TransformPoint(dial.rect.center);
+                Assert.Less(Vector3.Distance(centre, ring.rectTransform.TransformPoint(ring.rectTransform.rect.center)), 0.01f,
+                    "The choice ring stays centred on the Dial in playing and idle pods.");
+                // Sample the rendered sprite radially: the Dial's whole bounding circle and a visible gap stay clear.
+                var texture = ring.sprite.texture;
+                for (var degree = 0; degree < 360; degree += 5)
+                {
+                    var direction = new Vector2(Mathf.Cos(degree * Mathf.Deg2Rad), Mathf.Sin(degree * Mathf.Deg2Rad));
+                    for (var radius = 0f; radius <= 34f; radius += 1f)
+                    {
+                        var world = dial.TransformPoint(dial.rect.center + direction * radius);
+                        var local = (Vector2)ring.rectTransform.InverseTransformPoint(world) - ring.rectTransform.rect.min;
+                        var uv = local / ring.rectTransform.rect.size;
+                        Assert.Less(texture.GetPixelBilinear(uv.x, uv.y).a, 0.05f, "No backing disc or ring covers the Dial or its gap.");
+                    }
+                    var ringPoint = dial.TransformPoint(dial.rect.center + direction * 36f);
+                    var ringLocal = (Vector2)ring.rectTransform.InverseTransformPoint(ringPoint) - ring.rectTransform.rect.min;
+                    var ringUv = ringLocal / ring.rectTransform.rect.size;
+                    Assert.Greater(texture.GetPixelBilinear(ringUv.x, ringUv.y).a, 0.8f, "The teal ring is complete at every angle.");
+                }
+                Assert.IsFalse(Renderer.CommPodOf(player).GetComponentsInChildren<Image>().Any(i => i.name == "Avatar backing"),
+                    "The Dial segment gaps have no backing disc.");
+            }
+        }
+
         [UnityTest]
         public IEnumerator ChoosingAnOpponentsCard_OpensNoDrawer_LightsThePodsWithTargets_AndDimsTheOthers(
             [Values(0, 1)] int action)
