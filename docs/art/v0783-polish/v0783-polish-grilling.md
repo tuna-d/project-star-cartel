@@ -42,4 +42,4 @@ The owner's "kira" (rent) is the glossary's **Tax**.
 ## Facts found
 
 - Double Tax is offered at the confirm step, after the Star System is chosen, so the amounts on the choice buttons are never doubled.
-- v0.7.8.1 Q2 removed the gold Tax label from the Holo Floor headings, keeping it only on a Complete System with an Add-on; the Comm Pod miniatures and drawers still show Tax.
+- v0.7.8.1 Q2 removed the gold Tax label from the Holo Floor headings, keeping it only on a Complete System with an Add-on; Comm Pod drawers still show it ("3/3 · 7◆"), Comm Pod miniatures show only "held / size".
