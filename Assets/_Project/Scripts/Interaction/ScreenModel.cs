@@ -27,6 +27,27 @@ namespace StarCartel.Interaction
         Fast,
     }
 
+    /// <summary>Who pays the Tax a Tax Levy charges: every opponent (Regional) or one chosen opponent (Universal).</summary>
+    public enum TaxPayers { EveryOpponent, OneOpponent }
+
+    /// <summary>
+    /// What choosing a Star System for a Tax Levy would charge each payer: the Tax that Star System demands of its owner
+    /// now, Add-ons included, before any Double Tax (those are added later, when confirming).
+    /// </summary>
+    public sealed class SystemTaxOffer
+    {
+        public StarSystemId System { get; }
+        public int Tax { get; }
+        public TaxPayers Payers { get; }
+
+        public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers)
+        {
+            System = system;
+            Tax = tax;
+            Payers = payers;
+        }
+    }
+
     /// <summary>A Planet Group's count before and after a move awaiting confirmation.</summary>
     public sealed class ConfirmationGroup
     {
@@ -225,6 +246,12 @@ namespace StarCartel.Interaction
         /// The Star Systems to choose from for the play being made; empty unless one is being chosen.
         /// </summary>
         public IReadOnlyCollection<StarSystemId> SelectableSystems { get; }
+
+        /// <summary>
+        /// While the Star System of a Tax Levy is being chosen, one offer per entry of <see cref="SelectableSystems"/> with
+        /// what choosing it charges each payer; empty for any other choice.
+        /// </summary>
+        public IReadOnlyList<SystemTaxOffer> SystemTaxOffers { get; }
 
         /// <summary>
         /// Whether unassigned, outside every Star System, can be chosen for the Rogue Planet being moved, besides
@@ -539,8 +566,10 @@ namespace StarCartel.Interaction
             bool aiStepInstant = false,
             Tip? tip = null,
             CoachNote coach = null,
-            bool tutorialComplete = false)
+            bool tutorialComplete = false,
+            IReadOnlyList<SystemTaxOffer> systemTaxOffers = null)
         {
+            SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;
             ConfirmationGroups = confirmationGroups ?? new ConfirmationGroup[0];
