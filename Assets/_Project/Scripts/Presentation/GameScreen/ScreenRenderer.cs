@@ -54,8 +54,6 @@ namespace StarCartel.Presentation
         private const float ButtonPadding = Tokens.Space.L;
         private const float BarHeight = 68f;
 
-        /// <summary>The height of a Tax Levy's Star System button, which shows the Tax under the name.</summary>
-        private const float TwoLineButtonHeight = ButtonHeight + 12f;
         private const float BarButtonMargin = 8f;
         private const float BarBottom = 350f;
 
@@ -2288,22 +2286,33 @@ namespace StarCartel.Presentation
         {
             var who = offer.Payers == TaxPayers.EveryOpponent ? "each" : "from one opponent";
             var dim = ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted);
-            var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Interface(13f), CardPalette.Crystal, TextAlignmentOptions.Center,
+            var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Small, CardPalette.Crystal, TextAlignmentOptions.Center,
                 $"{Crystals.Format(offer.Tax)} <color=#{dim}>{who}</color>");
             tax.textWrappingMode = TextWrappingModes.NoWrap;
             tax.raycastTarget = false;
-            tax.rectTransform.anchorMin = Vector2.zero;
-            tax.rectTransform.anchorMax = new Vector2(1f, 0.46f);
-            tax.rectTransform.offsetMin = new Vector2(Tokens.Space.S, 0f);
-            tax.rectTransform.offsetMax = new Vector2(-Tokens.Space.S, 0f);
 
+            // The two lines take the height their type needs, with the button's usual margin around them and at least a
+            // little more than a one-line button, so a larger type scale or Text Size grows the button instead of clipping.
             var name = button.GetComponentInChildren<TMP_Text>();
-            name.rectTransform.anchorMin = new Vector2(0f, 0.4f);
+            var nameHeight = name.GetPreferredValues(name.text).y;
+            var taxHeight = tax.GetPreferredValues(tax.text).y;
+            var height = Mathf.Max(ButtonHeight + Tokens.Space.S, nameHeight + taxHeight + 2f * Tokens.Space.S);
+            var margin = (height - nameHeight - taxHeight) / 2f;
+
+            tax.rectTransform.anchorMin = Vector2.zero;
+            tax.rectTransform.anchorMax = new Vector2(1f, 0f);
+            tax.rectTransform.offsetMin = new Vector2(Tokens.Space.S, margin);
+            tax.rectTransform.offsetMax = new Vector2(-Tokens.Space.S, margin + taxHeight);
+
+            name.rectTransform.anchorMin = Vector2.zero;
+            name.rectTransform.anchorMax = Vector2.one;
+            name.rectTransform.offsetMin = new Vector2(name.rectTransform.offsetMin.x, margin + taxHeight);
+            name.rectTransform.offsetMax = new Vector2(name.rectTransform.offsetMax.x, -margin);
             name.verticalAlignment = VerticalAlignmentOptions.Middle;
 
             var rect = (RectTransform)button.transform;
             var width = Mathf.Max(rect.sizeDelta.x, tax.GetPreferredValues(tax.text).x + 2f * ButtonPadding);
-            rect.sizeDelta = new Vector2(width, TwoLineButtonHeight);
+            rect.sizeDelta = new Vector2(width, height);
         }
 
         /// <summary>Unassigned to choose for a Rogue Planet, in the look of a Star System button with a muted stripe.</summary>

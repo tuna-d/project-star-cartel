@@ -512,8 +512,7 @@ namespace StarCartel.Tests
             // The pointer comes down onto the back card's top strip: the card in front starts to slide away.
             var top = ScreenPoint(new Vector2(restBack.center.x, restBack.yMax - 0.1f * restBack.height));
             Hover(back, true, top);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.Until(() => Bounds((RectTransform)next.transform).y < nextRestY - 0.5f, "the card in front to start sliding away");
 
             // It rests lower on the back card, where the sliding card is on its way across: the card in front is under it now.
             var deep = ScreenPoint(new Vector2(restBack.center.x, restBack.yMax - 0.6f * restBack.height));

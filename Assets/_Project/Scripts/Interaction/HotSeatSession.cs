@@ -1249,7 +1249,7 @@ namespace StarCartel.Interaction
         /// <summary>
         /// While the Star System of a Tax Levy is being chosen, what each choice would charge: the Tax the Star System
         /// demands of the viewer now, Add-ons included and without any Double Tax, to every opponent for a Regional Tax
-        /// Levy or to one for a Universal Tax Levy. Null for any other choice.
+        /// Levy or to one for a Universal Tax Levy. Empty for any other choice.
         /// </summary>
         private IReadOnlyList<SystemTaxOffer> SystemTaxOffers(PlayerView view, PlayerId viewer)
         {

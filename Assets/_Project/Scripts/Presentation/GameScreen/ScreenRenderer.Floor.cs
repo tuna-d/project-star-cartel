@@ -25,6 +25,9 @@ namespace StarCartel.Presentation
         /// <summary>The preferred minimum card scale; the Holo Floor can go smaller when its height requires it.</summary>
         private const float FloorMinCardScale = 0.2f;
 
+        /// <summary>The smallest scale a column is ever drawn at, so a Floor with almost no height still has cards of a size.</summary>
+        private const float FloorSmallestCardScale = 0.05f;
+
         /// <summary>How far each card of a column lies below the one before, unscaled: at most this, at least its top strip.</summary>
         private const float FloorCardStep = 80f;
 
@@ -237,7 +240,7 @@ namespace StarCartel.Presentation
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
                 // A short portrait Floor must still reserve the Tax row and reflection below both rows. Readability's
                 // preferred minimum cannot force those columns outside the Floor. Payment keeps its existing minimum.
-                if (!accordion) scale = Mathf.Min(scale, byHeight);
+                if (!accordion) scale = Mathf.Max(Mathf.Min(scale, byHeight), FloorSmallestCardScale);
 
                 taxRoom *= scale;
                 stackRoom -= taxRoom;

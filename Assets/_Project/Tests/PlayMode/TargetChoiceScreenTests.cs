@@ -131,7 +131,7 @@ namespace StarCartel.Tests
             Assert.IsEmpty(session.Screen.SystemTaxOffers);
 
             Renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Any(x => x.isActiveAndEnabled), "the choice buttons");
 
             var buttons = Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Where(b => b.isActiveAndEnabled).ToArray();
             foreach (var id in session.Screen.SelectableSystems)
@@ -153,7 +153,7 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(session.Screen.SystemTaxOffers);
 
             Renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Any(x => x.isActiveAndEnabled), "the choice buttons");
 
             var buttons = Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Where(b => b.isActiveAndEnabled).ToArray();
             foreach (var offer in session.Screen.SystemTaxOffers)

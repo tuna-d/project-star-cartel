@@ -98,16 +98,30 @@ namespace StarCartel.Tests
         public IEnumerator TaxChips_ClearTheHandAndSpeedHint_InBothLayouts()
         {
             yield return Open(2);
+            yield return AssertTaxChipsClearTheHandAndSpeedHint(() => HoloFloorScreenTests.FourPlanetGroups());
+        }
+
+        [UnityTest]
+        public IEnumerator TaxChips_ClearTheHandAndSpeedHint_OnACrowdedFloor_InBothLayouts()
+        {
+            yield return Open(2);
+            yield return AssertTaxChipsClearTheHandAndSpeedHint(() => HoloFloorScreenTests.SevenPlanetGroups());
+        }
+
+        private IEnumerator AssertTaxChipsClearTheHandAndSpeedHint(System.Func<Scenario> scenario)
+        {
             foreach (var portrait in new[] { false, true })
             {
                 yield return OverlayLayout(portrait);
                 Object.FindFirstObjectByType<GameScreen>().enabled = false;
-                _renderer.Render(HotSeatSession.Start(HoloFloorScreenTests.FourPlanetGroups().CreateGame(), openHands: true).Screen, false);
+                _renderer.Render(HotSeatSession.Start(scenario().CreateGame(), openHands: true).Screen, false);
                 Canvas.ForceUpdateCanvases();
                 var hand = _renderer.HandOf(_renderer.Viewer);
                 var handTop = hand.GetComponentsInChildren<CardView>().Max(c => LocalBounds((RectTransform)c.transform, _layout.SafeArea).yMax);
                 handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
-                foreach (var chip in _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>())
+                var chips = _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>().ToArray();
+                Assert.IsNotEmpty(chips);
+                foreach (var chip in chips)
                 {
                     var bounds = LocalBounds(chip, _layout.SafeArea);
                     Assert.Greater(bounds.yMin, handTop);
