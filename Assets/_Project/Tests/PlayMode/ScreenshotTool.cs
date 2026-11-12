@@ -290,6 +290,40 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-512-pod-portrait.png", () => Show(drawer, true, true));
         }
 
+        /// <summary>The Complete System rim glow at the top and at the bottom of its breath, on the Holo Floor and on a Comm Pod miniature (ticket 522).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheRimGlow_AtTheTopAndBottomOfItsBreath()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool openDrawer)
+            {
+                renderer.ReduceMotion = false;
+                renderer.OneCommPodAtATime = false;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-high.png", () => Show(floor, false), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-low.png", () => Show(floor, false), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-high.png", () => Show(drawer, true), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-low.png", () => Show(drawer, true), ready: At(0.5f));
+        }
+
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()
