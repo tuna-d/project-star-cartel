@@ -807,6 +807,37 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompleteMiniatureRimGlow_IsABandOutsideTheFrame_AndSwingsClearlyHalfABreathApart([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            _renderer.ReduceMotion = false;
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var glow = RimGlow(StarSystemId.Lyra);
+            var frame = RimOf(StarSystemId.Lyra);
+            Assert.AreSame(Surfaces.RimGlow, glow.sprite);
+            Assert.AreEqual(Image.Type.Sliced, glow.type);
+            var frameBounds = Bounds(frame);
+            var glowBounds = Bounds((RectTransform)glow.transform);
+            Assert.GreaterOrEqual(frameBounds.xMin - glowBounds.xMin, 3f, "The band reaches past the frame on the left.");
+            Assert.GreaterOrEqual(glowBounds.xMax - frameBounds.xMax, 3f, "...right.");
+            Assert.GreaterOrEqual(glowBounds.yMax - frameBounds.yMax, 3f, "...top.");
+            Assert.GreaterOrEqual(frameBounds.yMin - glowBounds.yMin, 3f, "...bottom.");
+            Assert.Less(glowBounds.width, frameBounds.width * 1.8f, "It hugs the frame.");
+            Assert.IsNull(glow.GetComponentInParent<Mask>(), "No mask clips the band.");
+            Assert.IsNull(glow.GetComponentInParent<RectMask2D>(), "...nor a rect mask.");
+
+            yield return PlayModeWait.Until(() => glow.color.a > 0.9f * 0.97f, "the glow to reach full strength", 6f);
+            var high = glow.color.a;
+            var start = Time.unscaledTimeAsDouble;
+            yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);
+            Assert.Less(glow.color.a, high * 0.6f, "Half a breath later the glow is much dimmer.");
+            Assert.Greater(glow.color.a, high * 0.3f, "...but still visible.");
+        }
+
+        [UnityTest]
         public IEnumerator CompleteMiniatureFrame_KeepsItsPhaseAcrossPodRebuild([Values(false, true)] bool portrait)
         {
             yield return Open();
