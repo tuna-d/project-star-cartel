@@ -691,7 +691,10 @@ namespace StarCartel.Tests
             var started = Time.realtimeSinceStartup;
             while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f) yield return null;
             Release(_keyboard.spaceKey);
-            yield return null;
+            // A queue that starts as the key goes up (the deal's last step handing over) still plays out at Normal.
+            started = Time.realtimeSinceStartup;
+            do yield return null;
+            while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f);
             Assert.IsFalse(playback.IsPlaying, "The initial deal has finished before testing the timer or AI wait.");
         }
 
