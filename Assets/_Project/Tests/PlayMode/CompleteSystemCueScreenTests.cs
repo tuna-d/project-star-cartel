@@ -44,7 +44,7 @@ namespace StarCartel.Tests
 
         private static int SystemsCount(ScreenRenderer renderer) => int.Parse(renderer.SystemsCount.text.Split(' ')[1]);
 
-        private static string TaxOf(RectTransform column) => column.Find("Label/Tax/Amount").GetComponent<TMP_Text>().text;
+        private static string TaxOf(RectTransform column) => column.Find("Tax/Amount").GetComponent<TMP_Text>().text;
 
         /// <summary>The scenario's Complete Lyra carries a Space Station.</summary>
         private static readonly int LyraTaxNow = StarSystems.Get(StarSystemId.Lyra).TaxTable[1] + CoreInfo.SpaceStationTax;
@@ -151,7 +151,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.AreEqual(lit - 1, SystemsCount(_renderer), "The count is held back while the star flies.");
-            Assert.AreEqual(Crystals.Format(1), TaxOf(node), "The pill still shows the old Tax.");
+            Assert.AreEqual("TAX " + Crystals.Format(1), TaxOf(node), "The pill still shows the old Tax.");
             Assert.IsNotNull(_effects.Layer.Find("Rings"), "The rings expand from the group.");
             Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Lyra),
                 _effects.Layer.Find("Frame/Edge").GetComponent<Image>().color);
@@ -160,7 +160,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.AreEqual(lit, SystemsCount(_renderer), "The arriving star updates the banner count.");
-            Assert.AreEqual(Crystals.Format(LyraTaxNow), TaxOf(node), "The pill shows the Tax after, as the cue says.");
+            Assert.AreEqual("TAX " + Crystals.Format(LyraTaxNow), TaxOf(node), "The pill shows the Tax after, as the cue says.");
             Assert.AreEqual(drawn, TaxOf(node));
         }
 

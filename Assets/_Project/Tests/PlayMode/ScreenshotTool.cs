@@ -253,6 +253,23 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        [UnityTest]
+        public IEnumerator SavesLiveTaxChips_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            void Redraw() { renderer.ReduceMotion = true; renderer.Render(session.Screen, false); }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tax-chips-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
+        }
+
         /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
         [UnityTest]
         public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
