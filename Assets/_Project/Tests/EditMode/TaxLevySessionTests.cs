@@ -16,12 +16,17 @@ namespace StarCartel.Tests
         /// <paramref name="p0Planets"/> on their first turn and now holds <paramref name="p0Cards"/>; each other player
         /// put 5 Cr and 3 Cr in their Vault.
         /// </summary>
-        private static HotSeatSession TaxReadySession(int playerCount, CardDefinition[] p0Planets, params CardDefinition[] p0Cards)
+        private static HotSeatSession TaxReadySession(int playerCount, CardDefinition[] p0Planets, params CardDefinition[] p0Cards) =>
+            TaxReadySession(playerCount, p0Planets, null, p0Cards);
+
+        /// <summary>As above, and <paramref name="afterPlacing"/> runs on P0's first turn once the Planets are placed, to add to the Table.</summary>
+        private static HotSeatSession TaxReadySession(int playerCount, CardDefinition[] p0Planets, System.Action<Game> afterPlacing, params CardDefinition[] p0Cards)
         {
             var others = Enumerable.Range(1, playerCount - 1).Select(_ => new[] { Money5, Money3 });
             var game = GameWhere(new[] { p0Planets.Concat(p0Cards).ToArray() }.Concat(others).ToArray());
             foreach (var planet in p0Planets)
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            afterPlacing?.Invoke(game);
             GameAssert.Accepted(game, new EndTurn(P0));
             for (var p = 1; p < playerCount; p++)
             {
@@ -188,6 +193,80 @@ namespace StarCartel.Tests
             var action = ((ShieldDecision)session.Screen.View.PendingDecision).Action;
             Assert.AreEqual(P2, action.Target);
             Assert.AreEqual(3, action.Amount);
+        }
+
+        // --- the Tax each Star System choice would charge ---
+
+        [Test]
+        public void ARegionalTaxLevysStarSystemChoice_OffersEachPrintedSystemTheViewerOwnsWithItsTaxForEveryOpponent()
+        {
+            // Lyra is owned but the Regional Tax Levy does not name it.
+            var session = TaxReadySession(3, new[] { Draco, Andromeda, Lyra }, Regional);
+
+            Play(session, Regional, "Charge every opponent Tax");
+
+            CollectionAssert.AreEquivalent(new[] { "Draco 3 EveryOpponent", "Andromeda 2 EveryOpponent" },
+                session.Screen.SystemTaxOffers.Select(o => $"{o.System} {o.Tax} {o.Payers}"));
+        }
+
+        [Test]
+        public void AUniversalTaxLevysStarSystemChoice_OffersEveryStarSystemTheViewerOwnsWithItsTaxForOneOpponent()
+        {
+            var session = TaxReadySession(3, new[] { Draco, Lyra }, Universal);
+
+            Play(session, Universal, "Charge a player Tax");
+
+            CollectionAssert.AreEquivalent(new[] { "Draco 3 OneOpponent", "Lyra 1 OneOpponent" },
+                session.Screen.SystemTaxOffers.Select(o => $"{o.System} {o.Tax} {o.Payers}"));
+        }
+
+        [Test]
+        public void ACompleteSystemWithAddOns_OffersItsTotalTax()
+        {
+            var session = TaxReadySession(2, new[] { Draco, Draco },
+                game => GameAssert.Accepted(game, new PlaceAddOn(P0, InHand(game, P0, SpaceStation).InstanceId, StarSystemId.Draco)),
+                Regional, SpaceStation, Andromeda);
+            Play(session, Andromeda, "Place in Andromeda");
+            session.PlaybackFinished();
+
+            Play(session, Regional, "Charge every opponent Tax");
+
+            var draco = session.Screen.SystemTaxOffers.Single(o => o.System == StarSystemId.Draco);
+            Assert.AreEqual(8 + CoreInfo.SpaceStationTax, draco.Tax, "The Complete System's Tax (8) plus its Space Station.");
+            Assert.AreEqual(2, session.Screen.SystemTaxOffers.Single(o => o.System == StarSystemId.Andromeda).Tax);
+        }
+
+        [Test]
+        public void TheAmountOffered_LeavesOutADoubleTaxInHand()
+        {
+            var session = TaxReadySession(2, new[] { Draco, Andromeda }, Regional, DoubleTax, DoubleTax);
+
+            Play(session, Regional, "Charge every opponent Tax");
+
+            CollectionAssert.AreEquivalent(new[] { 3, 2 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+        }
+
+        [Test]
+        public void AStarSystemChoiceThatIsNotATaxLevy_OffersNoAmount()
+        {
+            var session = TaxReadySession(2, new[] { Draco, Andromeda }, Rogue);
+
+            session.SelectCard(IdOf(session, Rogue));
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in a Star System"));
+
+            CollectionAssert.IsNotEmpty(session.Screen.SelectableSystems);
+            CollectionAssert.IsEmpty(session.Screen.SystemTaxOffers);
+        }
+
+        [Test]
+        public void OnceTheStarSystemIsChosen_NoAmountsAreOffered()
+        {
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, Universal);
+            Play(session, Universal, "Charge a player Tax");
+
+            session.SelectSystem(StarSystemId.Draco);
+
+            CollectionAssert.IsEmpty(session.Screen.SystemTaxOffers);
         }
 
         // --- Double Tax ---
