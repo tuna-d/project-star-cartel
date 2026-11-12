@@ -1246,6 +1246,26 @@ namespace StarCartel.Interaction
             return $"Charge {who} {amount} ({system} Tax{doubled})";
         }
 
+        /// <summary>
+        /// While the Star System of a Tax Levy is being chosen, what each choice would charge: the Tax the Star System
+        /// demands of the viewer now, Add-ons included and without any Double Tax, to every opponent for a Regional Tax
+        /// Levy or to one for a Universal Tax Levy. Null for any other choice.
+        /// </summary>
+        private IReadOnlyList<SystemTaxOffer> SystemTaxOffers(PlayerView view, PlayerId viewer)
+        {
+            var offers = new List<SystemTaxOffer>();
+            foreach (var target in _targets)
+            {
+                if (target.System == null) continue;
+                TaxPayers payers;
+                if (target.Command is PlayTaxLevy) payers = TaxPayers.EveryOpponent;
+                else if (target.Then != null && target.Then.Count > 0 && target.Then.All(t => t.Command is PlayTaxLevy)) payers = TaxPayers.OneOpponent;
+                else continue;
+                offers.Add(new SystemTaxOffer(target.System.Value, view.Tax(viewer, target.System.Value), payers));
+            }
+            return offers;
+        }
+
         private bool BountyAgainstNothing(PlayerView view) => _step == Step.Confirming
             && _toConfirm.Command is PlayAction action && action.Target != null
             && view.Hand.First(c => c.InstanceId == action.CardId).Definition.ActionType == ActionType.Bounty
@@ -1552,7 +1572,8 @@ namespace StarCartel.Interaction
                 aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
                 coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
-                tutorialComplete: tutorialComplete && !playing);
+                tutorialComplete: tutorialComplete && !playing,
+                systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null);
 
             EndTurnIfNothingElseLeft();
         }

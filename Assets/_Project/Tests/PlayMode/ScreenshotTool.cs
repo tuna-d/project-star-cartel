@@ -1297,6 +1297,29 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-offered-portrait.png", Redraw);
         }
 
+        /// <summary>Saves the Star System choice bar of a Regional and of a Universal Tax Levy as <c>Logs/screenshot-tax-choice-regional-landscape.png</c>, <c>-universal-</c> and <c>-portrait.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTaxLevyStarSystemChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var levy in new[] { ("regional", "tax.regional.draco-andromeda"), ("universal", "tax.universal") })
+            {
+                var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == levy.Item2).InstanceId);
+                session.ChoosePlay(0);
+                void Redraw() => renderer.Render(session.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tax-choice-{levy.Item1}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tax-choice-{levy.Item1}-portrait.png", Redraw);
+            }
+        }
+
         [UnityTest]
         public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
         {

@@ -179,6 +179,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ATaxLevysStarSystemChoice_FitsBothLayouts_WithNoButtonTextCut()
+        {
+            _typeOverflows.Clear();
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                foreach (var levy in new[] { "tax.regional.draco-andromeda", "tax.universal" })
+                {
+                    var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+                    var card = session.Screen.Hand.First(c => c.Definition.Id == levy);
+                    session.SelectCard(card.InstanceId);
+                    session.ChoosePlay(0);
+                    Assert.IsNotEmpty(session.Screen.SystemTaxOffers, levy);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    AssertOverlayFits();
+                    AssertTextFits(_renderer.OverlayArea);
+                }
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
+        }
+
+        [UnityTest]
         public IEnumerator TargetChoicesAndConfirmations_FitBothLayouts_AndReportTheChosenTargets()
         {
             yield return Open();
