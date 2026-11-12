@@ -132,7 +132,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ThePodOfAnOpponentAtMatchPoint_PulsesRed_AndStandsStillWithReduceMotion([Values(false, true)] bool reduceMotion)
+        public IEnumerator ThePodOfAnOpponentAtMatchPoint_HasNoGlow([Values(false, true)] bool reduceMotion)
         {
             yield return Open();
             var session = SessionWhereTheOpponentIsAtMatchPoint();
@@ -141,20 +141,10 @@ namespace StarCartel.Tests
             yield return null;
 
             var pod = _renderer.CommPodOf(AtMatchPoint);
-            var pulse = pod.Find("Match Point pulse");
-            Assert.IsNotNull(pulse, "The Comm Pod of a player at Match Point has a red pulse.");
-            var image = pulse.GetComponent<Image>();
-            Assert.Greater(image.color.r, image.color.g * 2f, "The pulse is red.");
-            var low = 1f;
-            var high = 0f;
-            for (var waited = 0f; waited < 1.1f; waited += Time.unscaledDeltaTime)
-            {
-                low = Mathf.Min(low, image.color.a);
-                high = Mathf.Max(high, image.color.a);
-                yield return null;
-            }
-            if (reduceMotion) Assert.AreEqual(low, high, 0.001f, "Reduce Motion: the pulse is still.");
-            else Assert.Greater(high - low, 0.1f, "The pulse breathes while motion is enabled.");
+            Assert.IsNull(pod.Find("Match Point pulse"), "The Comm Pod has no red glow.");
+            Assert.IsNotNull(pod.Find("Match Point"), "The Match Point tag remains visible.");
+            var outline = pod.Find("Pill").GetComponent<Outline>();
+            Assert.Greater(outline.effectColor.r, outline.effectColor.g * 2f, "The pill outline remains red.");
         }
 
         [UnityTest]
