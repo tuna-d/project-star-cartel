@@ -128,6 +128,61 @@ namespace StarCartel.Tests
             StringAssert.Contains("doubled", BarText(), "Clicking a Double Tax adds it.");
         }
 
+        [UnityTest]
+        public IEnumerator ARegionalTaxLevysStarSystemButtons_ShowTheTaxEachChoiceWouldChargeEachOpponent()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+
+            yield return Click(ClickablePoint(Asset("tax.regional.draco-andromeda")));
+            yield return WaitSeconds(1f);
+            yield return ClickButton("Charge every opponent Tax");
+
+            AssertEveryChoiceShowsItsTax(TaxPayers.EveryOpponent, "each");
+        }
+
+        [UnityTest]
+        public IEnumerator AUniversalTaxLevysStarSystemButtons_ShowTheTaxEachChoiceWouldChargeFromOneOpponent()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+
+            yield return Click(ClickablePoint(Asset("tax.universal")));
+            yield return WaitSeconds(1f);
+            yield return ClickButton("Charge a player Tax");
+
+            AssertEveryChoiceShowsItsTax(TaxPayers.OneOpponent, "from one opponent");
+        }
+
+        /// <summary>Each Star System button reads its name above the amount its choice charges and who pays it; CANCEL stays one line.</summary>
+        private static void AssertEveryChoiceShowsItsTax(TaxPayers payers, string words)
+        {
+            var screenComponent = Object.FindFirstObjectByType<GameScreen>();
+            var session = (HotSeatSession)typeof(GameScreen).GetField("_session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(screenComponent);
+            var offers = session.Screen.SystemTaxOffers;
+            Assert.GreaterOrEqual(offers.Count, 2, "The levy names two Star Systems the viewer owns.");
+            foreach (var offer in offers)
+            {
+                Assert.AreEqual(payers, offer.Payers);
+                var name = StarSystems.Get(offer.System).Name.ToUpperInvariant();
+                var button = Button(name);
+                Assert.IsNotNull(button, $"{name} is shown.");
+                var tax = TaxLine(button);
+                Assert.IsNotNull(tax, $"{name} shows the Tax under its name.");
+                StringAssert.StartsWith(Crystals.Format(offer.Tax), tax.text, $"{name} shows its Tax now.");
+                StringAssert.Contains(words, tax.text);
+                var nameText = button.GetComponentInChildren<TMP_Text>();
+                Assert.Less(tax.rectTransform.position.y, nameText.rectTransform.position.y, "The amount is under the name.");
+                Assert.Less(tax.fontSize, nameText.fontSize, "The amount is smaller than the name.");
+            }
+            Assert.IsNull(TaxLine(Button("CANCEL")), "CANCEL stays one line.");
+        }
+
+        private static TMP_Text TaxLine(HoloButton button) =>
+            button.GetComponentsInChildren<TMP_Text>().FirstOrDefault(t => t.name == "Tax");
+
         private static readonly PlayerId Creditor = new PlayerId(0);
 
         private static IEnumerator WaitSeconds(float seconds)
