@@ -227,14 +227,17 @@ namespace StarCartel.Presentation
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var labelGap = FloorLabelGap + extraGap;
                 var taxRoom = accordion ? 0f : TaxChipHeight(labelHeight) + FloorLabelGap;
-                var stackRoom = rowHeight - labelHeight - labelGap - taxRoom;
+                var stackRoom = rowHeight - labelHeight - labelGap;
                 // With the accordion a column also has room below for the tail its cards slide to when the first is hovered:
                 // the drop, a share of a card's height, below where the last card rests.
                 var accordionTail = accordion && mostSlots > 1;
                 var drop = accordionTail ? CardHeight * PaymentAccordion.DropShare : 0f;
-                var byHeight = stackRoom / (CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                var byHeight = stackRoom / (CardHeight + drop + taxRoom + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
+
+                taxRoom *= scale;
+                stackRoom -= taxRoom;
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
                 float step;
@@ -539,14 +542,22 @@ namespace StarCartel.Presentation
             var pill = Ui.Panel("Tax", column, data.IsComplete ? gold : CardPalette.WithAlpha(gold, 0.1f), roundedSprite);
             pill.raycastTarget = false;
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
-            if (!data.IsComplete) Highlight(pill.gameObject, 1f, gold);
+            if (!data.IsComplete)
+            {
+                var border = Ui.Panel("Outline", pill.transform, gold, roundedSprite);
+                border.type = Image.Type.Sliced;
+                border.fillCenter = false;
+                border.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+                border.raycastTarget = false;
+                Ui.Stretch(border.rectTransform);
+            }
             var text = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Interface(geometry.LabelHeight * 0.62f),
                 data.IsComplete ? Tokens.Colors.Background : gold, TextAlignmentOptions.Center, "TAX " + Crystals.Format(data.Tax));
             text.raycastTarget = false;
             var width = text.GetPreferredValues(text.text).x + 2f * FloorTaxPillPadding;
             var height = TaxChipHeight(geometry.LabelHeight);
-            var shrink = Mathf.Min(1f, column.rect.width / width);
-            Ui.Place(pill.rectTransform, (column.rect.width - width * shrink) / 2f, stackHeight + FloorLabelGap, width, height);
+            var shrink = Mathf.Min(geometry.Scale, column.rect.width / width);
+            Ui.Place(pill.rectTransform, (column.rect.width - width * shrink) / 2f, stackHeight + FloorLabelGap * geometry.Scale, width, height);
             pill.rectTransform.localScale = new Vector3(shrink, shrink, 1f);
             Ui.Stretch(text.rectTransform);
             RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, text, text.text, amount => "TAX " + Crystals.Format(amount));
