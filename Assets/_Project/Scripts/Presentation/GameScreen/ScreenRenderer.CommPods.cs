@@ -53,6 +53,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (the top strip; Crystals have no Cash Value badge), and the breathing rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
+
+        /// <summary>The height of a miniature card at <see cref="MiniatureScale"/>.</summary>
+        private const float MiniatureCardHeight = CardHeight * MiniatureScale;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
 
@@ -612,7 +615,7 @@ namespace StarCartel.Presentation
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
-            var height = vaultTop + 24f + (table.VaultCards.Count > 0 ? CardHeight * MiniatureScale + 16f : 8f);
+            var height = vaultTop + 24f + (table.VaultCards.Count > 0 ? MiniatureCardHeight + 16f : 8f);
 
             var rowLeft = TopLeftIn(commPodDrawersArea, commPodsArea);
             var zoomWidth = zoomed ? 2f * ZoomPadding + table.Floor.Count * CardWidth * zoomScale + (table.Floor.Count - 1) * ZoomGap : 0f;
@@ -721,7 +724,7 @@ namespace StarCartel.Presentation
                 return;
             }
             var contentWidth = 2f * MiniPadding + CardWidth * MiniatureScale + (cards.Count - 1) * CommPodVaultStep;
-            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, CardHeight * MiniatureScale + 8f, contentWidth);
+            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, MiniatureCardHeight + 8f, contentWidth);
             for (var c = 0; c < cards.Count; c++)
             {
                 var view = AddCard(content, cards[c], MiniPadding + c * CommPodVaultStep, 4f, MiniatureScale, ClickFor(screen, cards[c]));

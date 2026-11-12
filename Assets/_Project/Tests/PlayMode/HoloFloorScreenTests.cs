@@ -318,10 +318,20 @@ namespace StarCartel.Tests
             yield return Open(FourPlanetGroups(), 2, portrait);
             Assert.AreEqual(4, _renderer.FloorColumns.Count);
             var cards = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).ToArray();
-            if (!portrait) Assert.LessOrEqual(cards[0].transform.localScale.x, 0.715f, "The chip row may require columns to shrink.");
+            if (!portrait) Assert.AreEqual(0.6607f, cards[0].transform.localScale.x, 0.002f,
+                "Below the 0.715 base scale: at 1920x1080 the Tax chip row is reserved under the cards, so the height allows 0.6607.");
             else Assert.LessOrEqual(cards[0].transform.localScale.x, 0.65f, "Portrait still shrinks to fit its two rows.");
             var strip = Bounds((RectTransform)_renderer.HandOf(new PlayerId(0)).Find("Hand pip strip"));
             Assert.GreaterOrEqual(cards.Min(c => Bounds((RectTransform)c.transform).yMin) - strip.yMax, 16f);
+        }
+
+        [UnityTest]
+        public IEnumerator AVeryShortFloor_StillDrawsItsCardsAtAPositiveScale([Values(false, true)] bool portrait)
+        {
+            yield return Open(FourPlanetGroups(), 2, portrait, landscapeHeight: 360, portraitHeight: 520);
+            var cards = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).ToArray();
+            Assert.IsNotEmpty(cards);
+            foreach (var card in cards) Assert.Greater(card.transform.localScale.x, 0f);
         }
 
         [UnityTest]
@@ -484,7 +494,7 @@ namespace StarCartel.Tests
         /// <summary>Six Planet Groups on the Table (Cassiopeia is the seventh Star System), with the Cassiopeia Planet still in the viewer's hand.</summary>
         private static Scenario SixPlanetGroupsAndCassiopeiaInHand() => SevenPlanetGroups(placeLast: false);
 
-        private static Scenario SevenPlanetGroups(bool placeLast = true)
+        internal static Scenario SevenPlanetGroups(bool placeLast = true)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
