@@ -220,7 +220,8 @@ namespace StarCartel.Presentation
             if (settle) _sunk = false;
             var targetY = _restY - (look.Sunk ? Tokens.Motion.PressDepth : 0f);
 
-            Stop();
+            // Hover/selection changes recolour the button without interrupting its spring back.
+            Stop(stopMotion: look.Sunk || settle);
             if (instant || !Application.isPlaying || !isActiveAndEnabled)
             {
                 _fill.color = look.Fill;
@@ -238,12 +239,12 @@ namespace StarCartel.Presentation
             else if (settle && !Mathf.Approximately(rect.anchoredPosition.y, targetY)) _moveTween = Tween.UIAnchoredPositionY(rect, targetY, Tokens.Motion.ReleaseDuration, Ease.OutBack, useUnscaledTime: true);
         }
 
-        private void Stop()
+        private void Stop(bool stopMotion = true)
         {
             if (_fillTween.isAlive) _fillTween.Stop();
             if (_labelTween.isAlive) _labelTween.Stop();
             if (_glowTween.isAlive) _glowTween.Stop();
-            if (_moveTween.isAlive) _moveTween.Stop();
+            if (stopMotion && _moveTween.isAlive) _moveTween.Stop();
         }
 
         protected override void OnDisable()

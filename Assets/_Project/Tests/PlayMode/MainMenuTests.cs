@@ -20,6 +20,51 @@ namespace StarCartel.Tests
         private string _playerName;
 
         [UnityTest]
+        public IEnumerator SeatKind_KeepsItsRectangleWhenSwitching([Values(false, true)] bool portrait,
+            [Values(2, 3, 5)] int players)
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Seat 2") != null, "the crew cards");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            menu.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var root = (RectTransform)menu.transform;
+            root.sizeDelta = portrait ? new Vector2(720f, 1280f) : new Vector2(1920f, 1080f);
+            root.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+            menu.Rebuild();
+            GameObject.Find("Crew seat " + players).GetComponent<Button>().onClick.Invoke();
+            yield return PlayModeWait.Until(() => GameObject.Find("Seat " + players).GetComponent<CanvasGroup>().alpha >= 1f,
+                "the crew cards to finish entering");
+            var seat = (RectTransform)GameObject.Find("Seat 2").transform;
+            var kind = (RectTransform)seat.Find("Kind");
+            var before = new Vector3[4];
+            kind.GetWorldCorners(before);
+            foreach (var label in new[] { "HUMAN", "AI" })
+            {
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(kind.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(kind.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler);
+                var pressed = Time.unscaledTime + Tokens.Motion.PressDuration;
+                yield return PlayModeWait.Until(() => Time.unscaledTime >= pressed, "the press to finish");
+                UnityEngine.EventSystems.ExecuteEvents.Execute(kind.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(kind.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(kind.gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+                var end = Time.unscaledTime + Tokens.Motion.ReleaseDuration + 0.1f;
+                yield return PlayModeWait.Until(() => Time.unscaledTime >= end, "the button release to finish");
+                Canvas.ForceUpdateCanvases();
+                Assert.AreEqual(label, kind.GetComponentInChildren<TMP_Text>().text);
+                Assert.AreEqual(label == "AI", seat.Find("Difficulty").gameObject.activeSelf);
+                var after = new Vector3[4];
+                kind.GetWorldCorners(after);
+                for (var i = 0; i < 4; i++)
+                {
+                    Assert.Less(Vector3.Distance(before[i], after[i]), 0.1f, "Switching preserves every toggle corner.");
+                    Assert.IsTrue(seat.rect.Contains(seat.InverseTransformPoint(after[i])), "The toggle stays inside its crew card.");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Header_ClearsMissionTab_AndShowsReleaseVersion([Values(false, true)] bool portrait)
         {
             var previous = Object.FindFirstObjectByType<MainMenuScreen>();

@@ -23,9 +23,13 @@ namespace StarCartel.Tests
             yield return Capture(1080, 2340, "menu-portrait.png");
             yield return Capture(1920, 1080, "menu-five-landscape.png", 5);
             yield return Capture(1080, 2340, "menu-five-portrait.png", 5);
+            yield return Capture(1920, 1080, "menu-human-landscape.png", human: true);
+            yield return Capture(1080, 2340, "menu-human-portrait.png", human: true);
+            yield return Capture(1920, 1080, "menu-five-human-landscape.png", 5, human: true);
+            yield return Capture(1080, 2340, "menu-five-human-portrait.png", 5, human: true);
         }
 
-        private static IEnumerator Capture(int width, int height, string fileName, int players = 2)
+        private static IEnumerator Capture(int width, int height, string fileName, int players = 2, bool human = false)
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = false;
@@ -47,6 +51,11 @@ namespace StarCartel.Tests
             yield return null;
             GameObject.Find("Crew seat " + players).GetComponent<Button>().onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.3f);
+            if (human)
+            {
+                GameObject.Find("Seat 2").transform.Find("Kind").GetComponent<Button>().onClick.Invoke();
+                Canvas.ForceUpdateCanvases();
+            }
             var traffic = Object.FindFirstObjectByType<SkyTraffic>();
             traffic.enabled = false;
             var fight = new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Pirate,
