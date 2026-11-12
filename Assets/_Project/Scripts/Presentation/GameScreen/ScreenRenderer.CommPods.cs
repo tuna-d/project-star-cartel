@@ -612,7 +612,7 @@ namespace StarCartel.Presentation
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
-            var height = vaultTop + 24f + MiniCardHeight + 16f;
+            var height = vaultTop + 24f + (table.VaultCards.Count > 0 ? CardHeight * MiniatureScale + 16f : 8f);
 
             var rowLeft = TopLeftIn(commPodDrawersArea, commPodsArea);
             var zoomWidth = zoomed ? 2f * ZoomPadding + table.Floor.Count * CardWidth * zoomScale + (table.Floor.Count - 1) * ZoomGap : 0f;
@@ -720,12 +720,12 @@ namespace StarCartel.Presentation
                 label.text += "  empty";
                 return;
             }
-            var contentWidth = 2f * MiniPadding + MiniCardWidth + (cards.Count - 1) * CommPodVaultStep;
-            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, MiniCardHeight + 8f, contentWidth);
+            var contentWidth = 2f * MiniPadding + CardWidth * MiniatureScale + (cards.Count - 1) * CommPodVaultStep;
+            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, CardHeight * MiniatureScale + 8f, contentWidth);
             for (var c = 0; c < cards.Count; c++)
             {
-                var card = MiniCard(content, cards[c], default, ClickFor(screen, cards[c]));
-                Ui.Place(card, MiniPadding + c * CommPodVaultStep, 4f, MiniCardWidth, MiniCardHeight);
+                var view = AddCard(content, cards[c], MiniPadding + c * CommPodVaultStep, 4f, MiniatureScale, ClickFor(screen, cards[c]));
+                var card = (RectTransform)view.transform;
                 // Hovering or holding a covered card lifts it into the row's top margin and in front of the next card.
                 if (c < cards.Count - 1) card.gameObject.AddComponent<CoveredCardLift>().Init(CommPodVaultLift, () => ReduceMotion);
             }

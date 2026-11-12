@@ -26,6 +26,27 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        [UnityTest]
+        public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.MixedVaultGame(), openHands: true).Screen;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+                if (!renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-528-vault-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-528-vault-portrait.png", Redraw);
+        }
+
         /// <summary>A Galactic Gala between payments, with the paid total and remaining debt.</summary>
         [UnityTest]
         public IEnumerator SavesAGalacticGalaMidPayment_InLandscapeAndPortrait()

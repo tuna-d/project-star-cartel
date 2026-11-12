@@ -91,6 +91,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator ScrollingAMiniatureRowCancelsTheTouchLift()
+        {
+            _cards[0].localScale = Vector3.one * 0.28f;
+            var rest = _cards[0].anchoredPosition;
+            ExecuteEvents.Execute(_cards[0].gameObject, Pointer(0), ExecuteEvents.pointerDownHandler);
+            yield return PlayModeWait.Until(() => _cards[0].anchoredPosition.y > rest.y + 5f, "the held miniature to lift");
+            ExecuteEvents.Execute(_cards[0].gameObject, Pointer(0), ExecuteEvents.beginDragHandler);
+            yield return PlayModeWait.Until(() => _cards[0].GetSiblingIndex() == 0 && _cards[0].anchoredPosition == rest, "scrolling to restore the miniature");
+            Assert.IsFalse(_cards[0].GetComponent<CoveredCardLift>().IsLifted);
+        }
+
+        [UnityTest]
         public IEnumerator HoldingATouch_DoesTheSame_ButAQuickTapDoesNot()
         {
             ExecuteEvents.Execute(_cards[1].gameObject, Pointer(0), ExecuteEvents.pointerDownHandler);
