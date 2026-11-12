@@ -95,6 +95,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaxChips_ClearTheHandAndSpeedHint_InBothLayouts()
+        {
+            yield return Open(2);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                _renderer.Render(HotSeatSession.Start(HoloFloorScreenTests.FourPlanetGroups().CreateGame(), openHands: true).Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var hand = _renderer.HandOf(_renderer.Viewer);
+                var handTop = hand.GetComponentsInChildren<CardView>().Max(c => LocalBounds((RectTransform)c.transform, _layout.SafeArea).yMax);
+                handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
+                foreach (var chip in _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>())
+                {
+                    var bounds = LocalBounds(chip, _layout.SafeArea);
+                    Assert.Greater(bounds.yMin, handTop);
+                    foreach (var hint in _renderer.GetComponentsInChildren<TMP_Text>().Where(t => t.text.Contains("Hold SPACE")))
+                        Assert.IsFalse(bounds.Overlaps(LocalBounds(hint.rectTransform, _layout.SafeArea)));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PortraitPileCaptions_StayAboveTheHand()
         {
             yield return Open();

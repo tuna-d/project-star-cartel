@@ -124,7 +124,7 @@ namespace StarCartel.Tests
         /// <summary>A point on a column's label, which opens its popover: its cards may have clicks of their own.</summary>
         private static Vector2 LabelPoint(RectTransform column) => RectTransformUtility.WorldToScreenPoint(null, column.TransformPoint(new Vector2(column.rect.center.x, column.rect.yMax - 8f)));
 
-        private static TMP_Text TaxOf(RectTransform column) => column.Find("Label/Tax/Amount").GetComponent<TMP_Text>();
+        private static TMP_Text TaxOf(RectTransform column) => column.Find("Tax/Amount").GetComponent<TMP_Text>();
 
         private static int Count(Transform root, string name) => root.GetComponentsInChildren<Image>().Count(i => i.name == name);
 
@@ -151,6 +151,27 @@ namespace StarCartel.Tests
                 g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First().InstanceId),
                 g => new EndTurn(new PlayerId(1)), Place("planet.phoenix", StarSystemId.Phoenix),
             });
+        }
+
+        [UnityTest]
+        public IEnumerator EveryGroupShowsItsLiveTaxBelowCardsAndMissingSlots([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            CollectionAssert.AreEqual(new[] { "TAX " + Crystals.Format(5), "TAX " + Crystals.Format(3), "TAX " + Crystals.Format(1) },
+                _renderer.FloorColumns.Select(c => TaxOf(c).text));
+            foreach (var column in _renderer.FloorColumns)
+            {
+                Assert.IsNull(column.Find("Label/Tax"));
+                var chip = (RectTransform)column.Find("Tax");
+                var bottom = column.GetComponentsInChildren<CardView>().Min(c => Bounds((RectTransform)c.transform).yMin);
+                var missing = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline");
+                if (missing.Any()) bottom = Mathf.Min(bottom, missing.Min(i => Bounds(i.rectTransform).yMin));
+                Assert.LessOrEqual(Bounds(chip).yMax, bottom);
+                Assert.GreaterOrEqual(Bounds(chip).yMin, Bounds(column).yMin - 0.1f);
+                Assert.AreEqual(column.Find("Complete frame") != null ? 1f : 0.1f, chip.GetComponent<Image>().color.a, 0.001f);
+            }
+            yield return Open(Scenarios.PaymentDue, 2, portrait);
+            Assert.IsTrue(_renderer.FloorColumns.All(c => c.Find("Tax") == null));
         }
 
         [UnityTest]
@@ -335,7 +356,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { "LYRA", "PHOENIX", "DRACO" }, columns.Select(c => TextNamed(c, "System").text));
             Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "System").color, "The name is in the Star System's colour.");
             CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
-            Assert.AreEqual(Crystals.Format(5), TaxOf(columns[0]).text, "A Complete System with a Space Station shows its whole Tax.");
+            Assert.AreEqual("TAX " + Crystals.Format(5), TaxOf(columns[0]).text, "A Complete System with a Space Station shows its whole Tax.");
             foreach (var column in columns.Skip(1))
                 Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Amount"),
                     "Incomplete systems and Complete Systems without Add-ons show no heading Tax.");
@@ -372,8 +393,8 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
 
             var column = _renderer.FloorColumns.Single(c => c.name == "Column Lyra");
-            Assert.AreEqual(Crystals.Format(9), TaxOf(column).text,
-                "The heading includes the Space Station and Orbital Colony in the whole Tax.");
+            Assert.AreEqual("TAX " + Crystals.Format(9), TaxOf(column).text,
+                "The chip includes the Space Station and Orbital Colony in the whole Tax.");
         }
 
         [UnityTest]
@@ -402,7 +423,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { "Column Orion", "Column Unassigned" }, columns.Select(c => c.name));
             Assert.AreEqual("UNASSIGNED", TextNamed(columns[1], "System").text);
-            Assert.IsNull(columns[1].Find("Label/Tax"), "Unassigned Rogue Planets demand no Tax.");
+            Assert.IsNull(columns[1].Find("Tax"), "Unassigned Rogue Planets demand no Tax.");
             Assert.AreEqual(1, CardsIn(columns[1]));
             Assert.AreSame(columns[1], _renderer.DropAreaOf(DropZone.OfUnassignedRoguePlanet(0)));
         }

@@ -158,6 +158,7 @@ namespace StarCartel.Tests
             var column = renderer.FloorColumns.Single(c => c.name == "Column Draco");
             yield return PlayModeWait.Until(() => PartsAlpha(column) >= 1f, "the column parts to appear");
             Assert.AreEqual(1f, PartsAlpha(column), 0.001f, "The column parts appeared with the Planet.");
+            Assert.IsNotNull(column.Find("Column parts/Tax/Amount"), "The live Tax arrives with the received Planet.");
             var planet = renderer.FindCard(watched.Planet.InstanceId);
             Assert.IsNotNull(planet);
             Assert.IsTrue(planet.transform.IsChildOf(column), "The Planet lies in its column.");
