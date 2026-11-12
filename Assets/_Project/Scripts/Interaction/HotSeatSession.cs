@@ -120,7 +120,9 @@ namespace StarCartel.Interaction
         /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
         private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
         private readonly List<PlayerId> _alertsToPlay = new List<PlayerId>();
-        private PlaybackSpeed _playback;
+
+        /// <summary>Whether the speed-up key is held, as the screen last reported (see <see cref="SetSpeedUpHeld"/>).</summary>
+        private bool _speedUpHeld;
         private string _rejection;
 
         /// <summary>The Hand limit hint the viewer last earned by pressing End Turn while it was blocked; null after their next move.</summary>
@@ -655,13 +657,14 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
-        /// turns their Auto-sort off and keeps the hand as it is. Allowed while an AI Player decides; ignored for a card
-        /// not in their hand, while the game is hidden, while events play and in the Spectator View.
+        /// turns their Auto-sort off and keeps the hand as it is. Allowed at any moment the hand is on screen, while an AI
+        /// Player decides and while events play; ignored for a card not in their hand, while the game is hidden and in the
+        /// Spectator View.
         /// During a discard, landing back inside the hand also unmarks the card, even at its original index.
         /// </summary>
         public void MoveHandCard(int cardId, int index)
         {
-            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            if (Screen.View == null || Spectating) return;
             var seat = Screen.Viewer.Index;
             var order = _handOrders[seat];
             var from = order.IndexOf(cardId);
@@ -677,12 +680,12 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The player at the screen turns their Auto-sort on or off: while it is on, their hand is kept in
-        /// <see cref="AutoSort"/>'s order, and turning it off leaves the hand as it is. Allowed while an AI Player decides;
-        /// ignored while the game is hidden, while events play and in the Spectator View.
+        /// <see cref="AutoSort"/>'s order, and turning it off leaves the hand as it is. Allowed at any moment the hand is on
+        /// screen, while an AI Player decides and while events play; ignored while the game is hidden and in the Spectator View.
         /// </summary>
         public void SetAutoSort(bool on)
         {
-            if (Screen.View == null || _eventsToPlay.Count > 0 || Spectating) return;
+            if (Screen.View == null || Spectating) return;
             var seat = Screen.Viewer.Index;
             if (_autoSorts[seat] == on) return;
             _autoSorts[seat] = on;
@@ -867,13 +870,16 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The player asks for the events playing to go faster: at <see cref="PlaybackSpeed.Fast"/> first, then skipped
-        /// to the end. The screen still reports when it has finished. Ignored when nothing plays.
+        /// The screen reports, every frame, whether the speed-up key is held. While it is, a due AI step needs no pause
+        /// (<see cref="ScreenModel.AIStepInstant"/>) and the events playing play at <see cref="PlaybackSpeed.Fast"/>, as does
+        /// every queue that starts; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
+        /// answers nothing: a question that waits for the viewer (a payment, the Shields Window, the Handoff Screen) stays
+        /// as it is. Reporting the state it already has changes nothing.
         /// </summary>
-        public void SpeedUpPlayback()
+        public void SetSpeedUpHeld(bool held)
         {
-            if (_eventsToPlay.Count == 0 || _playback == PlaybackSpeed.Skip) return;
-            _playback = _playback == PlaybackSpeed.Normal ? PlaybackSpeed.Fast : PlaybackSpeed.Skip;
+            if (held == _speedUpHeld) return;
+            _speedUpHeld = held;
             Refresh();
         }
 
@@ -987,13 +993,12 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// Adds <paramref name="events"/> to the queue to play; a queue that starts anew plays at normal speed. Every
+        /// Adds <paramref name="events"/> to the queue to play; it plays fast while the speed-up key is held. Every
         /// intent is ignored while events play, so the queue is only still playing here when the session declined
         /// shields for a Human Player right after the command that asked them.
         /// </summary>
         private void Enqueue(IReadOnlyList<GameEvent> events)
         {
-            if (_eventsToPlay.Count == 0) _playback = PlaybackSpeed.Normal;
             _eventsToPlay = _eventsToPlay.Concat(events).ToArray();
             if (events.Count > 0) _alertsToPlay.AddRange(NewMatchPointArrivals());
         }
@@ -1507,14 +1512,13 @@ namespace StarCartel.Interaction
                 shield != null ? PromptFor(view, shield) : null,
                 _step != Step.Idle || (!hidden && Inspecting),
                 hidden ? $"Pass the screen to {_names[viewer.Index]}."
-                    : aiThinking ? $"{_names[waitingOnAI.Value.Index]} is thinking…"
-                    : waitingOnAI != null ? $"Waiting for {_names[waitingOnAI.Value.Index]}..."
-                    : Prompt(view, winningHint),
+                    : waitingOnAI != null ? ""
+                    : Prompt(view),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
-                _eventsToPlay, _playback, hidden, inputLocked, _rejection,
+                _eventsToPlay, playing && _speedUpHeld ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
                 aiStepDue,
@@ -1545,7 +1549,7 @@ namespace StarCartel.Interaction
                 confirmationGroups: ConfirmationGroups(view),
                 summariesToPlay: hidden ? null : SummariesToPlay(viewer),
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
-                aiStepInstant: aiStepDue && !aiThinking && _game.LegalMoves().HasSingleOption,
+                aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
                 coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing);
@@ -2013,7 +2017,7 @@ namespace StarCartel.Interaction
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
-        private string Prompt(PlayerView view, WinningHint winningHint)
+        private string Prompt(PlayerView view)
         {
             var name = _names[Viewer.Index];
             switch (_step)
@@ -2033,9 +2037,7 @@ namespace StarCartel.Interaction
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
-            var freePlay = view.Outcome == null && view.PendingDecision == null && view.ActivePlayer == Viewer;
-            if (freePlay && view.IsAtMatchPoint(Viewer))
-                return winningHint.Exists ? Prompts.OnePlanetFromVictory : Prompts.OneSystemFromVictory;
+            if (view.PendingDecision != null && view.PendingDecision.Player != Viewer) return "";
             return Prompts.For(view, _names);
         }
 

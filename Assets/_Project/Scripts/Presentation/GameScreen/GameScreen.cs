@@ -103,6 +103,9 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+
+        /// <summary>The speed the event player was last told to play at after the speed-up key changed; the event player only hears about changes.</summary>
+        private PlaybackSpeed _playbackSpeed;
         private InputAction _pointerClick;
         private readonly Dictionary<InputControl, Vector2> _pointerPresses = new Dictionary<InputControl, Vector2>();
 
@@ -118,9 +121,9 @@ namespace StarCartel.Presentation
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
-            screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.HandCardMoved += (cardId, index) => ActOnHand(() => _session.MoveHandCard(cardId, index));
             screenRenderer.CardDropped += (cardId, zone) => Act(() => _session.DropCard(cardId, zone));
-            screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
+            screenRenderer.AutoSortToggled += on => ActOnHand(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);
@@ -194,7 +197,6 @@ namespace StarCartel.Presentation
             if (eventPlayer.IsPlaying) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
-            screenRenderer.CloseFloorPopoverOutside(position);
             screenRenderer.CancelSelectionOutside(position);
         }
 
@@ -353,6 +355,9 @@ namespace StarCartel.Presentation
                 return;
             }
             if (pauseScreen.IsPaused) return;
+            // Holding the key speeds up the AI Players and the playback; the session decides what that means.
+            // A tap that goes down and up between two frames is still a brief hold: the frame it went down counts as held.
+            _session.SetSpeedUpHeld(speedUp.IsPressed() || speedUp.WasPressedThisFrame());
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
             ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
@@ -363,10 +368,10 @@ namespace StarCartel.Presentation
             }
             if (eventPlayer.IsPlaying)
             {
-                if (speedUp.WasPressedThisFrame())
+                if (_session.Screen.Playback != _playbackSpeed)
                 {
-                    _session.SpeedUpPlayback();
-                    eventPlayer.SetSpeed(_session.Screen.Playback);
+                    _playbackSpeed = _session.Screen.Playback;
+                    eventPlayer.SetSpeed(_playbackSpeed);
                 }
                 return;
             }
@@ -377,7 +382,7 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
                 SetThinkingSignal(false);
             }
-            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || Time.unscaledTime >= _nextAIStep))
             {
                 var thinking = false;
                 Act(() => thinking = _session.BeginAIThinking());
@@ -444,6 +449,20 @@ namespace StarCartel.Presentation
             // A clicked button stays selected; a key that submits it must not repeat the intent once events have played.
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             Show();
+        }
+
+        /// <summary>
+        /// Like <see cref="Act"/> for a change of the Hand order or Auto-sort, which is also welcome while events play: the
+        /// hand alone is drawn again then, so the events carry on over it.
+        /// </summary>
+        private void ActOnHand(Action intent)
+        {
+            if (!eventPlayer.IsPlaying) { Act(intent); return; }
+            if (pauseScreen.IsPaused) return;
+            var before = _session.Screen;
+            intent();
+            if (!ReferenceEquals(before, _session.Screen)) screenRenderer.RedrawHand(_session.Screen);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
         /// <summary>Draws the screen again for a new window size, keeping the AI Player's pause where it was.</summary>

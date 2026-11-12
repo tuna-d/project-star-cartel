@@ -97,14 +97,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SkippingHiddenDraw_ClearsEveryFlight()
+        public IEnumerator SpeedingUpAHiddenDraw_ClearsEveryFlight()
         {
             yield return Open();
             yield return Finish();
             Draw();
             yield return null;
-            _playback.SetSpeed(PlaybackSpeed.Skip);
+            _playback.SetSpeed(PlaybackSpeed.Fast);
+            for (var time = 0f; _playback.IsPlaying && time < 8f; time += Time.unscaledDeltaTime) yield return null;
             yield return null;
+            Assert.IsFalse(_playback.IsPlaying);
             Assert.AreEqual(0, _flights.childCount);
         }
 

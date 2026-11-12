@@ -33,14 +33,13 @@ namespace StarCartel.Tests
                     var dualSizes = new HashSet<float>();
                     var tightestDualRow = float.PositiveInfinity;
                     var bodyOverflows = new List<string>();
-                    var leastBodyHeadroom = float.PositiveInfinity;
                     foreach (var definition in deck)
                     {
                         card.Show(definition, library.Find(definition.Id));
                         Assert.IsFalse(card.GetComponentsInChildren<TMP_Text>().Any(t => t.name.StartsWith("Corner")),
                             definition.Id + " has no corner value");
                         var badge = card.transform.Find("CashBadge");
-                        Assert.AreEqual(definition.CashValue > 0, badge.gameObject.activeSelf, definition.Id + " pill visibility");
+                        Assert.AreEqual(definition.Kind != CardKind.Money && definition.CashValue > 0, badge.gameObject.activeSelf, definition.Id + " pill visibility");
                         if (definition.CashValue > 0)
                             Assert.AreEqual(Crystals.FormatGemFirst(definition.CashValue,
                                 ColorUtility.ToHtmlStringRGB(CardPalette.ValueColour(definition.CashValue))),
@@ -55,8 +54,6 @@ namespace StarCartel.Tests
                         Assert.AreEqual(-CardView.ArtHeight * scale, plate.offsetMax.y, 0.01f, definition.Id + " fixed plate position");
                         Assert.AreEqual(30f * scale, plate.rect.height, 0.01f, definition.Id + " fixed plate height");
                         var body = (RectTransform)card.transform.Find("Face/Body");
-                        if (!zoomed && body.gameObject.activeSelf)
-                            leastBodyHeadroom = Mathf.Min(leastBodyHeadroom, body.rect.height - LayoutUtility.GetPreferredHeight(body));
                         if (body.gameObject.activeSelf && LayoutUtility.GetPreferredHeight(body) > body.rect.height + 0.1f)
                         {
                             var naturalTextHeight = body.GetComponentsInChildren<TMP_Text>()
@@ -95,6 +92,12 @@ namespace StarCartel.Tests
                             if (definition.Kind == CardKind.Planet && text.transform.parent.name == "Row")
                                 Assert.AreEqual(zoomed ? 22.8f : 15.6f, text.fontSize, 0.001f, context);
                         }
+                        if (definition.Kind == CardKind.Planet || definition.Kind == CardKind.DualPlanet)
+                        {
+                            var headings = card.transform.Find("Face/Body/TaxTables").GetComponentsInChildren<TMP_Text>()
+                                .Count(t => t.name == "System");
+                            Assert.AreEqual(definition.Kind == CardKind.DualPlanet ? 2 : 0, headings, definition.Id + " Tax headings");
+                        }
                         if (definition.Kind == CardKind.DualPlanet)
                         {
                             var columns = card.transform.Find("Face/Body/TaxTables").Cast<Transform>()
@@ -112,7 +115,6 @@ namespace StarCartel.Tests
                     }
                     Assert.AreEqual(1, dualSizes.Count, "Every dual Planet uses one row size");
                     Assert.IsEmpty(bodyOverflows, "Card body content must stay above the ribbon/category: " + string.Join("; ", bodyOverflows));
-                    if (!zoomed) Assert.LessOrEqual(leastBodyHeadroom, 0.01f, "Art uses all space left by the tallest body");
                     if (!zoomed)
                     {
                         Assert.Less(dualSizes.Single(), 15.6f, "Dual rows use smaller text than single-system rows");

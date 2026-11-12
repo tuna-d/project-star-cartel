@@ -149,7 +149,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0);
+            cashBadge.SetActive(!isChip && definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -195,7 +195,7 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. A card worth nothing shows no value either way.</summary>
+        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. Crystal cards and cards worth nothing never show this pill.</summary>
         public bool PaymentValueOnTop
         {
             get => _paymentValueOnTop;
@@ -333,7 +333,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
         /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
-        /// above the Cut Gem). Its Cash Value uses the shared top-left pill. No words.
+        /// above the Cut Gem). The chip is its only value display; there is no corner pill or wording.
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {
@@ -398,7 +398,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The Tax tables of <paramref name="systems"/> side by side. The small card writes each row as a Planet count
-        /// and its Tax, naming the systems only when there are two; the zoomed card names them and spells the rows out.
+        /// and its Tax, naming the systems only when there are two; the zoomed card spells the rows out.
         /// </summary>
         private void ShowTaxTables(IReadOnlyList<StarSystemId> systems)
         {
@@ -413,7 +413,8 @@ namespace StarCartel.Presentation
                 var column = table.gameObject.AddComponent<LayoutElement>();
                 column.minWidth = column.preferredWidth = 0f;
                 column.flexibleWidth = 1f;
-                CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                if (systems.Count > 1)
+                    CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));

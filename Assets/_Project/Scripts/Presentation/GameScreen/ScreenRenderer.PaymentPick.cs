@@ -8,21 +8,21 @@ using UnityEngine;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// Picking a card of the Table to pay with sends its "+N◆" to the Ledger row's total: a copy of the value rises from the
-    /// picked card, whether it was hovered first (mouse) or not (touch), and flies into "Selected x / owes y". With Reduce
-    /// Motion it appears at the total and fades. The flights lie over the Ledger and end themselves; they go at once when the
-    /// viewer stops paying.
+    /// Picking a card of the Table to pay with shows its "+N◆" in the viewer's Ledger row: the value, whether the card was
+    /// hovered first (mouse) or not (touch), rises beside "Selected x / owes y" and fades, always inside that row and never
+    /// over a column heading. With Reduce Motion it appears there and fades without rising. The values lie over the Ledger and
+    /// end themselves; they go at once when the viewer stops paying.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
-        private const float PickFlight = 0.5f, PickHold = 0.9f, PickRise = 24f, PickWidth = 160f, PickHeight = 44f;
+        private const float PickRiseTime = 0.6f, PickHold = 0.9f, PickRise = 10f, PickGap = 12f, PickHeight = 44f;
 
         /// <summary>The name of the "+N◆" in the air.</summary>
         internal const string PickValueName = "Pick value";
 
         private RectTransform _pickLayer;
 
-        /// <summary>The layer the picked values fly on: right over the Ledger, so they stay in view when they land in it.</summary>
+        /// <summary>The layer the picked values rise on: right over the Ledger, so they stay in view beside its total.</summary>
         private RectTransform PickLayer()
         {
             var parent = (RectTransform)tableArea.parent;
@@ -33,9 +33,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// After the screen is drawn: sends the value of every card <paramref name="screen"/> has picked that <paramref name="previous"/>
-        /// had not, while the same viewer pays in both, to the Ledger row's total.
+        /// had not, while the same viewer pays in both, rising beside the Ledger row's total.
         /// </summary>
-        private void PlayPickFlights(ScreenModel previous, ScreenModel screen)
+        private void PlayPickRises(ScreenModel previous, ScreenModel screen)
         {
             if (!screen.ViewerPays)
             {
@@ -48,40 +48,41 @@ namespace StarCartel.Presentation
             var row = screen.Ledger.RowOf(screen.Viewer);
             foreach (var card in row.Chosen.Where(c => !previous.ChosenCards.Contains(c.InstanceId)))
             {
-                var view = FindCard(card.InstanceId);
-                if (view == null) continue;
-                var rect = (RectTransform)view.transform;
-                var from = rect.TransformPoint(new Vector3(rect.rect.center.x, rect.rect.yMax + PickRise, 0f));
-                // Over the total's start, where the number it adds to is.
-                var into = total.rectTransform;
-                var to = into.TransformPoint(new Vector3(into.rect.xMin + Mathf.Min(into.rect.width / 2f, 90f), into.rect.center.y, 0f));
-                FlyValue("+" + Crystals.Format(card.Definition.CashValue), from, to);
+                RiseValue("+" + Crystals.Format(card.Definition.CashValue), total);
             }
         }
 
-        /// <summary>A "+N◆" from <paramref name="from"/> to <paramref name="to"/> (world points), gone once it has landed.</summary>
-        private void FlyValue(string text, Vector3 from, Vector3 to)
+        /// <summary>
+        /// A "+N◆" that rises a little and fades, gone once it has, beside <paramref name="total"/>: just after where its text
+        /// ends, never on the text itself, and inside the box the text has.
+        /// </summary>
+        private void RiseValue(string text, TMP_Text total)
         {
-            var label = Ui.Text(PickValueName, PickLayer(), boldFont, Tokens.Type.Lead, CardPalette.Crystal, TextAlignmentOptions.Center, text);
+            var label = Ui.Text(PickValueName, PickLayer(), boldFont, Tokens.Type.Lead, CardPalette.Crystal, TextAlignmentOptions.Left, text);
             label.raycastTarget = false;
             label.overflowMode = TextOverflowModes.Overflow;
             label.textWrappingMode = TextWrappingModes.NoWrap;
+            var width = Mathf.Ceil(label.GetPreferredValues(text).x);
             var rect = label.rectTransform;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(PickWidth, PickHeight);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = new Vector2(width, PickHeight);
             var group = label.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             var move = !ReduceMotion;
-            rect.position = move ? from : to;
-            var length = move ? PickFlight : PickHold;
+            total.ForceMeshUpdate();
+            var box = total.rectTransform;
+            var left = Mathf.Min(total.textBounds.max.x + PickGap, box.rect.xMax - width);
+            var at = box.TransformPoint(new Vector3(left, box.rect.center.y, 0f));
+            rect.position = at;
+            var rise = rect.parent.TransformVector(Vector3.up * PickRise);
+            var length = move ? PickRiseTime : PickHold;
             Tween.Custom(0f, 1f, length, k =>
             {
                 if (label == null) return;
                 if (move)
                 {
-                    rect.position = Vector3.LerpUnclamped(from, to, k * k * (3f - 2f * k));
-                    group.alpha = Mathf.Clamp01((1f - k) * 5f);
-                    rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.8f, k);
+                    rect.position = at + rise * CardReveal.Shape(k, reduceMotion: false);
+                    group.alpha = 1f - Mathf.Clamp01((k - 0.5f) / 0.5f);
                 }
                 else group.alpha = 1f - Mathf.Clamp01((k - 0.4f) / 0.6f);
             }, Ease.Linear, useUnscaledTime: true).OnComplete(() =>

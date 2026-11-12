@@ -53,6 +53,7 @@ namespace StarCartel.Tests
                 direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
             traffic.Show(fight, fight.Bursts[0].Time + 0.05f);
             yield return null;
+            GameObject.Find("Online tab").GetComponent<Button>().onClick.Invoke();
             Canvas.ForceUpdateCanvases();
 
             var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

@@ -75,7 +75,7 @@ namespace StarCartel.Tests
 
             session.EndTurn();
             session.PlaybackFinished();
-            session.SpeedUpPlayback();
+            session.SetSpeedUpHeld(true);
             session.Confirm();
             session.Cancel();
 
@@ -102,7 +102,7 @@ namespace StarCartel.Tests
             var drawn = screen.EventsToPlay.OfType<CardsDrawn>().Single();
             Assert.AreEqual(P1, drawn.Player);
             CollectionAssert.IsSubsetOf(drawn.Cards, screen.View.Hand);
-            StringAssert.StartsWith("Player 2", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
         }
 
         [Test]

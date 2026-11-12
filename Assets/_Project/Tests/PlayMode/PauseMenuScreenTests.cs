@@ -397,30 +397,6 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SkippingDuringTheDeal_RevealsTheHand_AndLeavesNoMotionRunning()
-        {
-            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            yield return Open(GameLaunch.GameScene);
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            Assert.IsTrue(playback.IsPlaying);
-            playback.SetSpeed(PlaybackSpeed.Fast);
-            yield return null;
-            playback.SetSpeed(PlaybackSpeed.Skip);
-            yield return null;
-            Assert.IsFalse(playback.IsPlaying);
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var hand = renderer.HandOf(new StarCartel.GameCore.PlayerId(0));
-            var cards = hand.GetComponentsInChildren<CardView>();
-            Assert.AreEqual(7, cards.Length, "The Starting Player has the five dealt cards and two drawn cards.");
-            Assert.IsTrue(cards.All(card => card.GetComponent<CanvasGroup>() == null
-                || card.GetComponent<CanvasGroup>().alpha == 1f));
-            yield return new WaitForSecondsRealtime(0.5f);
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
-            Assert.AreEqual(Vector3.one, renderer.TurnText.localScale);
-        }
-
-        [UnityTest]
         public IEnumerator ThePauseButton_OpensTheMenu_AndMainMenuAsksForConfirmation()
         {
             yield return Open(GameLaunch.GameScene);
@@ -710,8 +686,15 @@ namespace StarCartel.Tests
         private IEnumerator FinishPlayback()
         {
             var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var frame = 0; playback.IsPlaying && frame < 120; frame++)
-                yield return Tap(_keyboard.spaceKey);
+            // Holding Space plays the deal fast.
+            Press(_keyboard.spaceKey);
+            var started = Time.realtimeSinceStartup;
+            while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f) yield return null;
+            Release(_keyboard.spaceKey);
+            // A queue that starts as the key goes up (the deal's last step handing over) still plays out at Normal.
+            started = Time.realtimeSinceStartup;
+            do yield return null;
+            while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f);
             Assert.IsFalse(playback.IsPlaying, "The initial deal has finished before testing the timer or AI wait.");
         }
 

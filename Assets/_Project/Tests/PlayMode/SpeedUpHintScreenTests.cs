@@ -83,6 +83,35 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator AGrownHandCard_DrawsOverTheHint_AlsoAfterAHandRedraw()
+        {
+            yield return Open();
+            var session = HumanVersusAI();
+            session.EndTurn();
+            session.PlaybackFinished();
+            yield return Show(session);
+            Canvas.ForceUpdateCanvases();
+            var hand = _renderer.HandOf(_renderer.Viewer);
+            var card = hand.GetComponentsInChildren<CardJuice>().First();
+            var face = card.GetComponent<UnityEngine.UI.Image>();
+            var hint = Hint().GetComponent<UnityEngine.UI.Image>();
+            Assert.Greater(hint.depth, face.depth, "the hint draws over a resting hand card");
+
+            card.Resume(new CardJuice.PointerState(false, 1f, CardJuice.EnlargeDwell, 1f));
+            yield return PlayModeWait.Until(() => face.depth > hint.depth, "the grown card to draw over the hint");
+            Assert.Greater(face.depth, hint.depth, "the grown card draws over the hint");
+
+            _renderer.RedrawHand(session.Screen);
+            yield return PlayModeWait.Until(() => hand.GetComponentsInChildren<CardJuice>().Any(c => c.Enlarged == 1f), "the grown card to resume");
+            Canvas.ForceUpdateCanvases();
+            card = hand.GetComponentsInChildren<CardJuice>().Single(c => c.Enlarged == 1f);
+            yield return PlayModeWait.Until(() => card.GetComponent<UnityEngine.UI.Image>().depth > Hint().GetComponent<UnityEngine.UI.Image>().depth, "the resumed card to draw over the hint");
+            Assert.Greater(card.GetComponent<UnityEngine.UI.Image>().depth, Hint().GetComponent<UnityEngine.UI.Image>().depth,
+                "redrawing the hand keeps the grown card over the hint");
+            Assert.AreEqual(1, _renderer.GetComponentsInChildren<Transform>().Count(t => t.name == ScreenRenderer.SpeedUpHintName));
+        }
+
+        [UnityTest]
         public IEnumerator OnATouchScreen_ThePillNamesNoKey()
         {
             yield return Open();

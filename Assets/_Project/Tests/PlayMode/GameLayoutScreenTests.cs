@@ -148,7 +148,7 @@ namespace StarCartel.Tests
             }
         }
 
-        /// <summary>Touches the first column of the Holo Floor, which opens its popover with the cards.</summary>
+        /// <summary>Touches the first column of the Holo Floor, without opening an overlay.</summary>
         private static void OpenFirstColumn(ScreenRenderer renderer) => UnityEngine.EventSystems.ExecuteEvents.Execute(renderer.FloorColumns[0].gameObject,
             new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
 

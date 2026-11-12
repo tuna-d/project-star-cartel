@@ -7,12 +7,6 @@ namespace StarCartel.Interaction
     /// <summary>The English text the screen shows to say what the player a decision waits on is asked to do.</summary>
     public static class Prompts
     {
-        /// <summary>The banner line for a viewer at Match Point who is free to play, in place of the plays-left line.</summary>
-        public const string OneSystemFromVictory = "One system from victory";
-
-        /// <summary>The banner line for a viewer at Match Point who is free to play and can win with one more Planet (see <see cref="WinningHint"/>).</summary>
-        public const string OnePlanetFromVictory = "One Planet from victory";
-
         public static string For(PlayerView view, IReadOnlyList<string> names)
         {
             string Name(PlayerId player) => names[player.Index];
@@ -33,10 +27,7 @@ namespace StarCartel.Interaction
                     return $"{Name(received.Player)}: place your new {Notifications.PlanetName(received.Planet.Definition)} on an Unassigned Rogue Planet, or as usual.";
             }
 
-            var active = Name(view.ActivePlayer);
-            return view.PlaysLeft > 0
-                ? $"{active}: {Plays(view.PlaysLeft)} left, or end your turn."
-                : $"{active}: no plays left, end your turn.";
+            return "";
         }
 
         /// <summary>Who won a game that is over: "Ada wins!", or for a Tie "Ada and Grace tie!", "Ada, Grace and Linus tie!".</summary>
@@ -48,7 +39,5 @@ namespace StarCartel.Interaction
         }
 
         private static string Cards(int count) => count == 1 ? "1 card" : $"{count} cards";
-
-        private static string Plays(int count) => count == 1 ? "1 play" : $"{count} plays";
     }
 }

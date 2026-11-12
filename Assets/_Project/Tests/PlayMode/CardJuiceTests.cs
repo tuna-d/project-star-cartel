@@ -121,11 +121,11 @@ namespace StarCartel.Tests
                 pointerId = 42
             };
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerDownHandler);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => rect.anchoredPosition.y > rest.y + 15f, "the touched card to lift");
             Assert.Greater(rect.anchoredPosition.y, rest.y + 15f);
             Assert.AreEqual(card.transform.parent.childCount - 1, card.transform.GetSiblingIndex(), "The lifted card draws above the overlapping fan.");
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.pointerUpHandler);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() => Mathf.Abs(rect.anchoredPosition.y - rest.y) < 0.01f, "the released card to settle");
             Assert.AreEqual(rest.y, rect.anchoredPosition.y, 0.01f);
             Assert.Less(Quaternion.Angle(rotation, rect.localRotation), 0.1f, "Release returns to the same fan angle.");
         }
@@ -140,10 +140,10 @@ namespace StarCartel.Tests
             card.OnPointerEnter(data);
             card.OnPointerDown(data);
             card.OnPointerUp(data);
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return PlayModeWait.Until(() => card.Hover > 0.9f, "the hovered card to lift");
             Assert.Greater(card.Hover, 0.9f, "A mouse release still hovering over the card keeps it lifted.");
             card.OnPointerExit(data);
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() => card.Hover <= 0.001f, "the card to settle after the pointer left");
             Assert.AreEqual(0f, card.Hover, 0.001f);
         }
 
@@ -260,6 +260,52 @@ namespace StarCartel.Tests
             Set(mouse.position, new Vector2(5f, Screen.height - 5f));
             yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
             Assert.AreEqual(1f, rect.localScale.x, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator ARestingMouse_EnlargesTheCardOnlyAfterSixTenthsOfASecond()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return Open();
+            Assert.AreEqual(0.6f, CardJuice.EnlargeDwell, 0.0001f);
+            var card = MiddleHandCard();
+            card.OnPointerEnter(new PointerEventData(EventSystem.current));
+            yield return Rest(0.5f);
+            Assert.AreEqual(0f, card.Enlarged, "Half a second of rest enlarges nothing yet.");
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the card to enlarge after the rest");
+        }
+
+        [UnityTest]
+        public IEnumerator AnEnlargedCard_StaysEnlargedWhenTheHandIsDrawnAgainUnderTheMouse_AndShrinksWhenTheMouseLeaves()
+        {
+            GameLaunch.Settings.ReduceMotion = false;
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            var module = Object.FindFirstObjectByType<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var card = MiddleHandCard();
+            var id = session.Screen.Hand[session.Screen.Hand.Count / 2].InstanceId;
+            var rect = (RectTransform)card.transform;
+            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
+            yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the mouse resting on the card to enlarge it");
+
+            renderer.Render(session.Screen, false);
+            var again = renderer.FindCard(id).GetComponent<CardJuice>();
+            Assert.AreNotSame(card, again, "The hand was built again.");
+            Assert.AreEqual(1f, again.Enlarged, "The card shows enlarged at once, without a new rest.");
+            yield return Rest(0.3f);
+            Assert.AreEqual(1f, again.Enlarged, "It stays enlarged while the pointer is on it.");
+            Assert.AreEqual(1.7f, again.transform.localScale.x, 0.01f);
+
+            Set(mouse.position, new Vector2(5f, Screen.height - 5f));
+            yield return PlayModeWait.Until(() => again.Enlarged <= 0f && again.Hover <= 0.001f, "the card to shrink when the pointer leaves");
         }
 
         [UnityTest]

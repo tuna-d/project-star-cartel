@@ -1,5 +1,6 @@
 using PrimeTween;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
@@ -7,24 +8,40 @@ namespace StarCartel.Presentation
     {
         private const float CompleteFrameMargin = 3f;
         private const float CompleteFrameThickness = 1.5f;
-        private const float CometLap = 4f;
-        private const int CometSegments = 8;
-        private const float CometSegmentSpacing = 4f;
-        private const float CometSegmentSize = 4f;
+        private const float RimBreathPeriod = 2.6f;
+        private const float RimBreathLow = 0.45f;
+        private const float RimGlowOpacity = 0.55f;
+        private const float RimGlowSpread = 1.8f;
+        private const float SheenPeriod = 4f;
+        private const float SheenSweep = 1.4f;
+        private const float SheenOpacity = 0.16f;
+        private const float SheenTilt = -20f;
 
         /// <summary>
-        /// The Comet rim of a Complete System: a thin frame in the Star System's colour around the stack, no fill, with
-        /// one bright arc that travels around it every <see cref="CometLap"/> seconds. Reduce Motion leaves the still frame.
+        /// The rim of a Complete System (mockup pick R3, breathe + sheen): a thin frame in the Star System's colour around the
+        /// stack with no fill, a soft glow of the same colour behind it that breathes between <see cref="RimBreathLow"/> and full
+        /// strength every <see cref="RimBreathPeriod"/> seconds, and every <see cref="SheenPeriod"/> seconds a faint diagonal
+        /// sheen of white light that sweeps left to right across the cards, clipped to the frame. Both read the shared unscaled
+        /// clock, so rebuilding a column does not restart them. Reduce Motion leaves the still frame at full strength.
+        /// The glow ("Rim glow") is a sibling drawn first; the returned frame must be raised above the cards once they are placed,
+        /// so the sheen crosses them.
         /// </summary>
-        private void ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight, float top = 0f, float scale = 1f)
+        private RectTransform ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight, float top = 0f, float scale = 1f)
         {
             var margin = CompleteFrameMargin * scale;
             var thickness = CompleteFrameThickness * scale;
-            var segmentSize = CometSegmentSize * scale;
-            var frame = Ui.Rect("Complete frame", column);
             var w = cardWidth + 2f * margin;
             var h = stackHeight + 2f * margin;
-            Ui.Place(frame, cardLeft - margin, top - margin, w, h);
+            var left = cardLeft - margin;
+            var upper = top - margin;
+
+            var glow = Ui.Panel("Rim glow", column, CardPalette.WithAlpha(colour, RimGlowOpacity), Surfaces.SoftGlow);
+            glow.type = Image.Type.Simple;
+            glow.raycastTarget = false;
+            Ui.Place(glow.rectTransform, left + w / 2f - w * RimGlowSpread / 2f, upper + h / 2f - h * RimGlowSpread / 2f, w * RimGlowSpread, h * RimGlowSpread);
+
+            var frame = Ui.Rect("Complete frame", column);
+            Ui.Place(frame, left, upper, w, h);
             var line = CardPalette.WithAlpha(colour, 0.7f);
             void Edge(string name, float x, float y, float edgeWidth, float edgeHeight)
             {
@@ -36,40 +53,32 @@ namespace StarCartel.Presentation
             Edge("Bottom", 0f, h - thickness, w, thickness);
             Edge("Left", 0f, 0f, thickness, h);
             Edge("Right", w - thickness, 0f, thickness, h);
-            if (ReduceMotion) return;
+            if (ReduceMotion) return frame;
 
-            var comet = Ui.Stretch(Ui.Rect("Comet", frame));
-            var segments = new RectTransform[CometSegments];
-            for (var i = 0; i < segments.Length; i++)
+            var sheen = Ui.Stretch(Ui.Rect("Sheen", frame));
+            sheen.gameObject.AddComponent<RectMask2D>();
+            var bandWidth = w * 0.35f;
+            var band = Ui.Panel("Sheen band", sheen, CardPalette.WithAlpha(Color.white, SheenOpacity), Surfaces.SoftGlow);
+            band.type = Image.Type.Simple;
+            band.raycastTarget = false;
+            var bandRect = band.rectTransform;
+            bandRect.anchorMin = bandRect.anchorMax = new Vector2(0f, 0.5f);
+            bandRect.pivot = new Vector2(0.5f, 0.5f);
+            bandRect.sizeDelta = new Vector2(bandWidth, h * 2.2f);
+            bandRect.localRotation = Quaternion.Euler(0f, 0f, SheenTilt);
+
+            void AnimateRim()
             {
-                var fade = 1f - (float)i / segments.Length;
-                var segment = Ui.Panel($"Comet {i}", comet, i == 0 ? CardPalette.WithAlpha(Color.white, 0.95f) : CardPalette.WithAlpha(colour, 0.15f + 0.75f * fade));
-                segment.raycastTarget = false;
-                segments[i] = segment.rectTransform;
+                var time = Time.unscaledTimeAsDouble;
+                var breath = 0.5f + 0.5f * Mathf.Cos((float)(time % RimBreathPeriod / RimBreathPeriod) * 2f * Mathf.PI);
+                glow.color = CardPalette.WithAlpha(colour, RimGlowOpacity * Mathf.Lerp(RimBreathLow, 1f, breath));
+                // The sheen sweeps during the first SheenSweep seconds of each period and waits out of sight for the rest.
+                var sweep = Mathf.Clamp01((float)(time % SheenPeriod) / SheenSweep);
+                bandRect.anchoredPosition = new Vector2(Mathf.Lerp(-bandWidth, w + bandWidth, sweep), 0f);
             }
-            // The arc runs along the frame's centre line, clockwise from its top-left corner; the head leads, the tail follows.
-            var inset = thickness / 2f;
-            var rimW = w - 2f * inset;
-            var rimH = h - 2f * inset;
-            var perimeter = 2f * (rimW + rimH);
-            void Place()
-            {
-                var lap = (float)(Time.unscaledTimeAsDouble % CometLap / CometLap);
-                for (var i = 0; i < segments.Length; i++)
-                {
-                    var along = Mathf.Repeat(lap * perimeter - i * CometSegmentSpacing * scale, perimeter);
-                    Vector2 point;
-                    if (along < rimW) point = new Vector2(along, 0f);
-                    else if (along < rimW + rimH) point = new Vector2(rimW, along - rimW);
-                    else if (along < 2f * rimW + rimH) point = new Vector2(rimW - (along - rimW - rimH), rimH);
-                    else point = new Vector2(0f, rimH - (along - 2f * rimW - rimH));
-                    Ui.Place(segments[i], inset + point.x - segmentSize / 2f, inset + point.y - segmentSize / 2f, segmentSize, segmentSize);
-                }
-            }
-            // Rebuilding a column must not restart its arc at the top-left on every AI step.
-            Place();
-            Tween.Custom(frame, 0f, 1f, CometLap, (_, lap) => Place(), Ease.Linear, cycles: -1, useUnscaledTime: true);
+            AnimateRim();
+            Tween.Custom(frame, 0f, 1f, 1f, (_, _) => AnimateRim(), Ease.Linear, cycles: -1, useUnscaledTime: true);
+            return frame;
         }
-
     }
 }

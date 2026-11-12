@@ -6,8 +6,8 @@ using UnityEngine.EventSystems;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// A card of the Table that can pay, while the viewer pays: the pointer resting on it lifts and grows it the way a hand
-    /// card lifts, and a "+N◆" rises above it. Picking the card sends that value to the row total (see
+    /// A card of the Table that can pay, while the viewer pays: the pointer resting on it grows it the way a hand card grows
+    /// (its lift and the cards in front making way belong to the column's <see cref="PaymentAccordion"/>), and a "+N◆" rises above it. Picking the card sends that value to the row total (see
     /// <see cref="ScreenRenderer"/>); a touch has no resting pointer, so it only sees the value on pick. A card being
     /// dragged takes none of it. Decides nothing about the payment.
     /// </summary>
@@ -28,25 +28,28 @@ namespace StarCartel.Presentation
         private string _value;
         private TMP_FontAsset _font;
         private Color _colour;
-        private float _cardWidth;
+        private float _cardWidth, _cardHeight, _roomAbove;
         private RectTransform _rect;
         private TMP_Text _label;
+        private GameObject _box;
         private CanvasGroup _labelGroup;
         private bool _hovering;
         private bool _dragging;
         private float _hover;
-        private int _restSibling;
-        private Vector2 _restPosition;
         private Vector3 _restScale;
 
         /// <param name="cardWidth">The card's width in its own pixels, which the value is centred over.</param>
+        /// <param name="cardHeight">The card's height in its own pixels.</param>
+        /// <param name="roomAbove">The room, in card pixels, between the card's rest top and the bottom of its column heading. The value rises above the card when it fits there, so it never covers the heading; otherwise it lies on the card's face.</param>
         /// <param name="value">What the card is worth, as shown over it, such as "+3◆".</param>
-        public void Init(string value, TMP_FontAsset font, Color colour, float cardWidth)
+        public void Init(string value, TMP_FontAsset font, Color colour, float cardWidth, float cardHeight, float roomAbove)
         {
             _value = value;
             _font = font;
             _colour = colour;
             _cardWidth = cardWidth;
+            _cardHeight = cardHeight;
+            _roomAbove = roomAbove;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -79,25 +82,32 @@ namespace StarCartel.Presentation
             _rect = (RectTransform)transform;
             if (_hover <= 0f)
             {
-                _restPosition = _rect.anchoredPosition;
                 _restScale = _rect.localScale;
-                _restSibling = transform.GetSiblingIndex();
-                transform.SetAsLastSibling();
             }
             if (_label == null) CreateLabel();
         }
 
+        /// <summary>
+        /// The value rises above the card; where the heading of its column is too near for that (the first card of a column, or a
+        /// tight stack) it lies on the card's face instead, on a plate, so it never covers the heading.
+        /// </summary>
         private void CreateLabel()
         {
-            var text = Ui.Text(ValueName, transform, _font, ValueSize, _colour, TextAlignmentOptions.Center, _value);
+            var height = ValueSize * 1.25f;
+            var needed = height + ValueGap + Lift + _cardHeight * Growth / 2f;
+            var above = _roomAbove >= needed;
+            var box = Ui.Rect("Hover value box", transform, typeof(CanvasGroup));
+            Ui.Place(box, 0f, above ? -(height + ValueGap) : (_cardHeight - height) / 2f, _cardWidth, height);
+            _box = box.gameObject;
+            _labelGroup = box.GetComponent<CanvasGroup>();
+            _labelGroup.blocksRaycasts = false;
+            _labelGroup.alpha = 0f;
+            if (!above) Ui.Stretch(Ui.Panel("Hover value plate", box, CardPalette.WithAlpha(Tokens.Colors.Background, 0.8f)).rectTransform);
+            var text = Ui.Text(ValueName, box, _font, ValueSize, _colour, TextAlignmentOptions.Center, _value);
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            var height = ValueSize * 1.25f;
-            Ui.Place(text.rectTransform, 0f, -(height + ValueGap), _cardWidth, height);
-            _labelGroup = text.gameObject.AddComponent<CanvasGroup>();
-            _labelGroup.blocksRaycasts = false;
-            _labelGroup.alpha = 0f;
+            Ui.Stretch(text.rectTransform);
             _label = text;
         }
 
@@ -113,27 +123,25 @@ namespace StarCartel.Presentation
 
         private void Apply()
         {
-            var eased = 1f - (1f - _hover) * (1f - _hover);
-            _rect.anchoredPosition = _restPosition + new Vector2(0f, Lift * _restScale.y * eased);
+            var eased = CardReveal.Shape(_hover, reduceMotion: false);
             var grown = 1f + Growth * eased;
             _rect.localScale = new Vector3(_restScale.x * grown, _restScale.y * grown, 1f);
             if (_labelGroup != null) _labelGroup.alpha = eased;
         }
 
-        /// <summary>Puts the card back where it rests and takes the value away.</summary>
+        /// <summary>Puts the card back to its size and takes the value away.</summary>
         private void Settle()
         {
             if (_rect == null) return;
             if (_hover > 0f || _label != null)
             {
                 _hover = 0f;
-                _rect.anchoredPosition = _restPosition;
                 _rect.localScale = _restScale;
-                transform.SetSiblingIndex(_restSibling);
             }
             if (_label != null)
             {
-                Destroy(_label.gameObject);
+                Destroy(_box);
+                _box = null;
                 _label = null;
                 _labelGroup = null;
             }

@@ -183,13 +183,6 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheLedger_SaysWhatWasOwed_OnlyWhenItIsKnown()
-        {
-            Assert.AreEqual("owes " + Crystals.Format(5), Notifications.PaymentOwes(RowOf(5, C(Money5))));
-            Assert.IsNull(Notifications.PaymentOwes(RowOf(null, C(Money5))));
-        }
-
-        [Test]
         public void TheLedgerNotes_NameOverpaymentPlanetsAndNothingToPayWith()
         {
             StringAssert.Contains("Overpaid by " + Crystals.Format(2), Notifications.PaymentNotes(RowOf(3, C(Money5))));

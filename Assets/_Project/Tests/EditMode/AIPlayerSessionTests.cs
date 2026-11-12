@@ -58,7 +58,7 @@ namespace StarCartel.Tests
             Assert.IsEmpty(screen.SelectableCards);
             Assert.IsFalse(screen.CanEndTurn);
             Assert.AreEqual(DecisionPanel.None, screen.Panel);
-            Assert.AreEqual("Waiting for Vex...", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
             Assert.IsNull(screen.WinnerScreen);
         }
 

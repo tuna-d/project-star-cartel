@@ -171,6 +171,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(2, ledger.RowCount, "A row per payer.");
             Assert.IsNotNull(ledger.ViewerRow, "The payer's own row is where they pay.");
             StringAssert.Contains("waiting", ledger.StateText(1), "Player 3 waits.");
+            Assert.AreEqual(Crystals.Format(3), ledger.TotalText(1));
+            Assert.IsFalse(ledger.Root.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("owes") && t.name != "Selected"),
+                "Neither the viewer nor another payer repeats the debt under their name.");
             var paid = Text(ledger.ViewerRow, "Selected");
             Assert.AreEqual($"Selected {0} / owes {Crystals.Format(3)}", paid.text);
             Assert.IsNull(OnScreenText.WhyUnreadable(paid, (RectTransform)Object.FindFirstObjectByType<DeviceLayout>().transform),
@@ -564,7 +567,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(view.Root.Find("Played card"), "The Galactic Gala is shown large.");
             StringAssert.Contains("GALACTIC GALA", texts.Single(t => t.name == "Title").text);
             Assert.AreEqual(2, view.RowCount, "A row per payer.");
-            Assert.AreEqual(2, texts.Count(t => t.name == "Owes"), "Each payer owed the Galactic Gala's amount.");
+            Assert.IsFalse(texts.Any(t => t.text.Contains("owes")), "Payer names do not repeat the debt.");
+            Assert.AreEqual(Crystals.Format(2), view.TotalText(0), "The debt shows before the payment lands.");
             Assert.IsFalse(renderer.FloorColumns.Any(n => n.Find("Charged") != null), "A Galactic Gala charges no Planet Group.");
 
             view.Land(0, 0);

@@ -7,9 +7,6 @@ namespace StarCartel.Interaction
     /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
-        /// <summary>What a Payment Ledger row says its payer owed, such as "owes 5"; null when that is not known.</summary>
-        public static string PaymentOwes(LedgerRow row) => row.Owed == null ? null : $"owes {Crystals.Format(row.Owed.Value)}";
-
         /// <summary>The notes under a paid Payment Ledger row, one per line: nothing to pay with, overpaid (no change is given), paid with Planets.</summary>
         public static string PaymentNotes(LedgerRow row)
         {

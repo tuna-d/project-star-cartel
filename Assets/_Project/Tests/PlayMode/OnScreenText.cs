@@ -46,7 +46,8 @@ namespace StarCartel.Tests
         private static string Coverer(TMP_Text text)
         {
             var canvas = text.canvas.rootCanvas;
-            var centre = text.rectTransform.TransformPoint(text.rectTransform.rect.center);
+            // The middle of the glyphs, not of the rect: a text that fills only the start of a wide box is read where it is drawn.
+            var centre = text.transform.TransformPoint(text.textBounds.center);
             var seen = false;
             foreach (var graphic in canvas.GetComponentsInChildren<Graphic>(false))
             {
@@ -55,6 +56,8 @@ namespace StarCartel.Tests
                 if (!seen || !graphic.isActiveAndEnabled || graphic is TMP_SubMeshUI || graphic is CardEdge) continue;
                 if (graphic.canvasRenderer.cull || graphic.canvasRenderer.GetInheritedAlpha() * graphic.color.a < 0.2f) continue;
                 if (graphic.transform.IsChildOf(text.transform)) continue;
+                // A rim's soft glow and the sheen band are haze with a large rect, not a surface laid over the text.
+                if (graphic.name is "Rim glow" or "Sheen band") continue;
                 var local = graphic.rectTransform.InverseTransformPoint(centre);
                 if (!graphic.rectTransform.rect.Contains(local)) continue;
                 return $"{PathOf(graphic.transform)} (alpha {graphic.color.a:0.00})";

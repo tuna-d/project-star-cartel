@@ -45,6 +45,7 @@ namespace StarCartel.Presentation
         private const float DrawerTableHeight = 176f;
         private const float DrawerCloseWidth = 110f;
         private const float CommPodVaultStep = 40f;
+        private const float CommPodVaultLift = 4f;
         private const float CommPodOpenDuration = 0.18f;
         private const float CommPodCloseDuration = 0.12f;
         private const float CommPodZoomDuration = 0.25f;
@@ -52,7 +53,7 @@ namespace StarCartel.Presentation
         private const float MatchPointPulseLow = 0.15f;
         private const float MatchPointPulseHigh = 0.6f;
 
-        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (its Cash Value badge), and the Comet rim of a Complete System.</summary>
+        /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (the top strip; Crystals have no Cash Value badge), and the breathing rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
@@ -129,6 +130,9 @@ namespace StarCartel.Presentation
         }
 
         private const string AvatarName = "Avatar";
+        
+        /// <summary>The layer of a Comm Pod over its miniature Holo Floor that holds the Complete Systems' rims, each named <see cref="RimNamePrefix"/> and its Star System.</summary>
+        internal const string RimLayerName = "Miniature rims", RimNamePrefix = "Complete frame ";
         private const string FoldGlowName = "Fold glow";
 
         /// <summary>Whether opening a Comm Pod closes the others (a phone), instead of Comm Pods opening independently.</summary>
@@ -311,7 +315,7 @@ namespace StarCartel.Presentation
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
             if (screen.SelectablePlayers.Contains(player))
             {
-                HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
+                HighlightAvatar(avatar.rectTransform);
                 Clickable(body, () => PlayerChosen?.Invoke(player));
             }
             else
@@ -319,7 +323,7 @@ namespace StarCartel.Presentation
                 if (screen.SelectablePlayers.Count > 0) Dim(body.gameObject);
                 else if (holdsTargets)
                 {
-                    HighlightAvatar(body.transform, avatar.rectTransform, avatarX);
+                    HighlightAvatar(avatar.rectTransform);
                     if (Targeting(screen)) outline.effectColor = Tokens.Colors.Accent;
                 }
                 Clickable(body, () => ToggleCommPod(player));
@@ -327,23 +331,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The accent ring around a Comm Pod's avatar that marks a player to choose or one holding cards to choose. It is a disc
-        /// behind the Dial, wider by the highlight width on every side, with the pill's colour on top so only the ring shows
-        /// and the Dial itself is not outlined.
+        /// A transparent accent ring outside the Dial. Parenting it to the avatar keeps their centres together through
+        /// every header shift; its clear centre leaves the Dial's segment gaps untouched.
         /// </summary>
-        private void HighlightAvatar(Transform parent, RectTransform avatar, float avatarX)
+        private static void HighlightAvatar(RectTransform avatar)
         {
-            const string highlightName = "Avatar highlight";
-            var outer = Surfaces.DiscRect(AvatarSize + 2f * AvatarHighlightWidth);
-            var ring = Ui.Panel(highlightName, parent, Tokens.Colors.Accent, Surfaces.Disc);
-            Ui.Place(ring.rectTransform, avatarX + (AvatarSize - outer) / 2f, AvatarPadding + (AvatarSize - outer) / 2f, outer, outer);
-            var inner = Ui.Panel("Avatar backing", ring.transform, Tokens.Colors.Surface, Surfaces.Disc);
-            var inset = (outer - Surfaces.DiscRect(AvatarSize)) / 2f;
-            Ui.Stretch(inner.rectTransform, inset, inset, inset, inset);
-            ring.rectTransform.SetSiblingIndex(avatar.GetSiblingIndex());
+            var ring = Ui.Panel("Avatar highlight", avatar, Tokens.Colors.Accent, Surfaces.Ring);
+            // At 80 px the ring's inner radius is 35.2 px, clear of the Dial's 31 px outer segments.
+            const float margin = 8f;
+            Ui.Stretch(ring.rectTransform, -margin, -margin, -margin, -margin);
+            ring.raycastTarget = false;
         }
-
-        private const float AvatarHighlightWidth = 4f;
 
         /// <summary>
         /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn
@@ -427,7 +425,7 @@ namespace StarCartel.Presentation
             var gap = 6f;
             var labelHeight = portrait ? 16f : 20f;
             var labelGap = portrait ? 4f : 6f;
-            // Covered cards show only their Cash Value badge, so a stack is little taller than one card; the scale is as large
+            // Covered cards show only their top strip; Crystal values stay in their centre chip. A stack is little taller than one card; the scale is as large
             // as the pod's height allows, up to MiniatureScale.
             var slots = columns.Max(c => c.Stack.Count);
             var scale = Mathf.Min(MiniatureScale,
@@ -445,6 +443,7 @@ namespace StarCartel.Presentation
                 ? columnWidth + gap
                 : (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
             var left = (floor.rect.width - ((columns.Count - 1) * columnStep + columnWidth)) / 2f;
+            var rims = new List<RectTransform>();
             var labelWidth = Mathf.Min(columnWidth, columnStep - 1f);
             for (var i = 0; i < columns.Count; i++)
             {
@@ -452,7 +451,9 @@ namespace StarCartel.Presentation
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
                 Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + labelHeight);
-                if (column.IsComplete) ShowCompleteFrame(root, colour, cardLeft, cardWidth, stackHeight);
+                // Each rim wraps its own column's cards (add-ons included), not the tallest column's.
+                var ownHeight = CardHeight * scale + (column.Stack.Count - 1) * step;
+                var rim = column.IsComplete ? ShowCompleteFrame(root, colour, cardLeft, cardWidth, ownHeight) : null;
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
                     var card = column.Stack[c];
@@ -468,6 +469,11 @@ namespace StarCartel.Presentation
                     cardScope.Dispose();
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
+                }
+                if (rim != null)
+                {
+                    rim.name = RimNamePrefix + root.name;
+                    rims.Add(rim);
                 }
                 var labelLeft = (columnWidth - labelWidth) / 2f;
                 if (column.IsComplete)
@@ -491,6 +497,12 @@ namespace StarCartel.Presentation
                     RememberPlanetGroup(table.Player, column.System, column.ZoneIndex, root, column.Cards);
                 }
             }
+            // The rims lie in a layer over all the columns: overlapping neighbours, complete or not, never cover a Complete
+            // System's rim, whichever column is drawn first.
+            if (rims.Count == 0) return;
+            var layer = Ui.Rect(RimLayerName, parent);
+            Ui.Place(layer, 4f, top, width - 8f, height);
+            foreach (var rim in rims) rim.SetParent(layer, true);
         }
         private Image Art(string name, Transform parent, Sprite sprite, Color colour)
         {
@@ -503,6 +515,9 @@ namespace StarCartel.Presentation
 
         private static bool HoldsTargets(ScreenModel screen, OpponentTable table) =>
             TableCards(table.Floor.Where(c => !c.IsUnassigned).Select(c => c.Group)).Any(c => IsTarget(screen, c.InstanceId));
+
+        private static bool HoldsPicked(ScreenModel screen, OpponentTable table) =>
+            TableCards(table.Floor.Where(c => !c.IsUnassigned).Select(c => c.Group)).Any(c => screen.TargetedCards.Contains(c.InstanceId));
 
         /// <summary>The Comm Pods that should be open now: the viewer's choice, and those holding cards to choose in the play being made.</summary>
         private HashSet<PlayerId> CommPodsToShow(ScreenModel screen)
@@ -524,6 +539,19 @@ namespace StarCartel.Presentation
                 wanted.IntersectWith(new[] { first });
             }
             if (!ChoosingCards(screen)) return wanted;
+            // At the confirm step (the choice side is Neither: every pick is made) only the drawer of the opponent whose card was
+            // picked stays open. Until then, and when no pick lies on an opponent's Table, the opponents holding cards to choose
+            // keep their drawers.
+            if (screen.ChoiceSide == CardChoiceSide.Neither && screen.TargetedCards.Count > 0)
+            {
+                var picked = screen.Opponents.Where(t => HoldsPicked(screen, t)).Select(t => t.Player).ToList();
+                if (picked.Count > 0)
+                {
+                    if (OneCommPodAtATime && picked.Count > 1) picked.RemoveRange(1, picked.Count - 1);
+                    _openedCommPods.IntersectWith(picked);
+                    return new HashSet<PlayerId>(picked);
+                }
+            }
             var holding = screen.Opponents.Where(t => HoldsTargets(screen, t)).Select(t => t.Player).ToList();
             if (!OneCommPodAtATime)
             {
@@ -715,6 +743,8 @@ namespace StarCartel.Presentation
             {
                 var card = MiniCard(content, cards[c], default, ClickFor(screen, cards[c]));
                 Ui.Place(card, MiniPadding + c * CommPodVaultStep, 4f, MiniCardWidth, MiniCardHeight);
+                // Hovering or holding a covered card lifts it into the row's top margin and in front of the next card.
+                if (c < cards.Count - 1) card.gameObject.AddComponent<CoveredCardLift>().Init(CommPodVaultLift, () => ReduceMotion);
             }
         }
 
