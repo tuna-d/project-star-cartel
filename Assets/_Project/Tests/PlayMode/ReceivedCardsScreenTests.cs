@@ -45,6 +45,7 @@ namespace StarCartel.Tests
 
             public bool SawColumn;
             public float PartsAlphaWhenColumnAppeared = -1f;
+            public float TaxAlphaWhenColumnAppeared = -1f;
             public float PlanetAlphaWhenColumnAppeared = -1f;
             public bool SawPartsHiddenAfterColumn;
             public bool SawMoneyDrawnWhileVaultHidden;
@@ -109,6 +110,10 @@ namespace StarCartel.Tests
                     {
                         watched.SawColumn = true;
                         watched.PartsAlphaWhenColumnAppeared = PartsAlpha(column);
+                        var tax = TaxOf(column);
+                        Assert.IsNotNull(tax, "The arriving column brings its live Tax.");
+                        watched.TaxAlphaWhenColumnAppeared = tax.GetComponentsInParent<CanvasGroup>()
+                            .Aggregate(1f, (alpha, group) => alpha * group.alpha);
                         watched.PlanetAlphaWhenColumnAppeared = AlphaOf(drawnPlanet);
                     }
                     if (column != null && watched.SawColumn && drawnPlanet != null && AlphaOf(drawnPlanet) < 1f) watched.SawPlanetFlying = true;
@@ -141,6 +146,9 @@ namespace StarCartel.Tests
             return parts != null && parts.TryGetComponent<CanvasGroup>(out var group) ? group.alpha : 1f;
         }
 
+        private static TMP_Text TaxOf(RectTransform column) => column.GetComponentsInChildren<TMP_Text>()
+            .SingleOrDefault(t => t.name == "Amount" && t.text.StartsWith("TAX "));
+
         [UnityTest]
         public IEnumerator APlanetPaidIntoANewGroup_ShowsNoColumnWhileTheLedgerIsOpen_AndLandsWithItsColumnAfterwards([Values(false, true)] bool reduceMotion)
         {
@@ -153,12 +161,16 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, watched.HeldFramesLeaking, "No card or column part showed while the Ledger held them.");
             Assert.IsTrue(watched.SawColumn, "The column came once the Ledger closed.");
             Assert.AreEqual(0f, watched.PartsAlphaWhenColumnAppeared, "Its label, Tax and outlines were not shown before the Planet landed.");
+            Assert.AreEqual(0f, watched.TaxAlphaWhenColumnAppeared, "The Tax chip waits for the received Planet to land.");
             Assert.AreEqual(0f, watched.PlanetAlphaWhenColumnAppeared, "The Planet was not shown in its place before it landed.");
 
             var column = renderer.FloorColumns.Single(c => c.name == "Column Draco");
             yield return PlayModeWait.Until(() => PartsAlpha(column) >= 1f, "the column parts to appear");
             Assert.AreEqual(1f, PartsAlpha(column), 0.001f, "The column parts appeared with the Planet.");
-            Assert.IsNotNull(column.Find("Column parts/Tax/Amount"), "The live Tax arrives with the received Planet.");
+            var landedTax = TaxOf(column);
+            Assert.IsNotNull(landedTax, "The live Tax arrives with the received Planet.");
+            Assert.AreEqual("TAX " + Crystals.Format(3), landedTax.text, "The single Draco Planet demands 3 Cr.");
+            Assert.IsTrue(landedTax.GetComponentsInParent<CanvasGroup>().All(g => g.alpha >= 1f), "The landed Tax is visible.");
             var planet = renderer.FindCard(watched.Planet.InstanceId);
             Assert.IsNotNull(planet);
             Assert.IsTrue(planet.transform.IsChildOf(column), "The Planet lies in its column.");

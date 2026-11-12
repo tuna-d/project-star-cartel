@@ -22,7 +22,7 @@ namespace StarCartel.Presentation
         private const float FloorCardScaleLandscape = 0.55f * 1.3f;
         private const float FloorCardScalePortrait = 0.5f * 1.3f;
 
-        /// <summary>The smallest scale a floor card shrinks to, so a crowded floor stays readable rather than vanishing.</summary>
+        /// <summary>The preferred minimum card scale; the Holo Floor can go smaller when its height requires it.</summary>
         private const float FloorMinCardScale = 0.2f;
 
         /// <summary>How far each card of a column lies below the one before, unscaled: at most this, at least its top strip.</summary>
@@ -235,6 +235,9 @@ namespace StarCartel.Presentation
                 var byHeight = stackRoom / (CardHeight + drop + taxRoom + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
+                // A short portrait Floor must still reserve the Tax row and reflection below both rows. Readability's
+                // preferred minimum cannot force those columns outside the Floor. Payment keeps its existing minimum.
+                if (!accordion) scale = Mathf.Min(scale, byHeight);
 
                 taxRoom *= scale;
                 stackRoom -= taxRoom;
@@ -292,7 +295,8 @@ namespace StarCartel.Presentation
         /// <summary>
         /// One column: its standing label (the Star System's name in its colour and "held / size", with a
         /// colour pill when complete), its cards stacked so each card's top strip shows and the last shows in full, a faint
-        /// outline for each missing Planet, and a breathing rim with a sheen when complete. Centred on <paramref name="centreX"/>.
+        /// outline for each missing Planet, its live Tax below the stack, and a breathing rim with a sheen when complete.
+        /// Centred on <paramref name="centreX"/>. The payment layout leaves out missing outlines and Tax.
         /// </summary>
         private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
             bool paying = false)

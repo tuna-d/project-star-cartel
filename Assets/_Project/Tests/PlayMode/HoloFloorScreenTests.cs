@@ -547,10 +547,12 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1350, 1400, 1450)] int width)
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1500, 1550, 1600)] int width)
         {
             // Compare the same column heights: the four-slot columns may already be height-limited
             // to clear the HAND strip before width starts constraining them.
+            // At 1400 px high, reserving the Tax row leaves 93.48 px cards. Only the gaps shrink between
+            // roughly 1476 and 1766 px wide; below that range even the minimum gaps need smaller cards.
             yield return Open(SevenPlanetGroups(), 2, false, landscapeHeight: 1400);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width, landscapeHeight: 1400);
