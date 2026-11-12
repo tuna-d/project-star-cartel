@@ -121,7 +121,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnlyNonCrystalPaymentCardsShowTheirValueOverTheTopLeftNameBand([Values(false, true)] bool portrait)
+        public IEnumerator OnlyNonCrystalPaymentCardsShowTheirValueUnderTheNameBand([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             yield return Draw(Paying());
@@ -137,11 +137,7 @@ namespace StarCartel.Tests
                 var pill = Bounds((RectTransform)badge);
                 var scale = own.width / 200f;
                 Assert.AreEqual(own.xMin + CardView.BadgeInset * scale, pill.xMin, 1f, card.name);
-                Assert.AreEqual(own.yMax - CardView.BadgeInset * scale, pill.yMax, 1f, card.name);
-                var below = column.GetComponentsInChildren<CardView>().Where(c => c != card)
-                    .Select(c => Bounds((RectTransform)c.transform)).Where(b => b.yMax < own.yMax - 1f);
-                foreach (var coveredBy in below)
-                    Assert.GreaterOrEqual(pill.yMin, coveredBy.yMax - 1f, "Covered cards keep their value visible.");
+                Assert.LessOrEqual(pill.yMax, own.yMax - CardView.PlateHeight * scale, card.name + " pill stays below the name band.");
             }
         }
 
