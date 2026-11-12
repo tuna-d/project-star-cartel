@@ -4,8 +4,10 @@ using UnityEngine;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The thin inner frame line of a money card (the Crystal chip), in pixels from the bottom-left of a <c>width</c> x <c>height</c>
-    /// rectangle: one hairline a few pixels inside the card's edge all the way round.
+    /// A thin inner frame line of a card (the Crystal chip's frame, the full-colour cards' inner frame), in pixels from the
+    /// bottom-left of a <c>width</c> x <c>height</c> rectangle: one hairline all the way round. The line is a tent, clear
+    /// <see cref="Soft"/> outside and inside its middle and solid along it, because a hard-edged hairline turns into pixel stairs
+    /// when the card is tilted and the game is drawn without multisampling.
     /// </summary>
     public sealed class ChipFrameMesh
     {
@@ -13,40 +15,59 @@ namespace StarCartel.Presentation
         public const float Inset = 8f;
         public const float Line = 1.2f;
 
+        /// <summary>How far, in pixels at table size, the line's soft edge reaches out of its solid middle on each side.</summary>
+        public const float Soft = 0.75f;
+
         private readonly List<Vector2> _points = new List<Vector2>();
+        private readonly List<float> _alphas = new List<float>();
         private readonly List<int> _triangles = new List<int>();
 
         public IReadOnlyList<Vector2> Points => _points;
+
+        /// <summary>The opacity of each point, 0 to 1.</summary>
+        public IReadOnlyList<float> Alphas => _alphas;
         public IReadOnlyList<int> Triangles => _triangles;
 
-        /// <summary>The frame of a card whose face is <paramref name="width"/> x <paramref name="height"/>; <paramref name="scale"/> 1 is the table size.</summary>
-        public static ChipFrameMesh Build(float width, float height, float scale = 1f)
+        /// <summary>
+        /// The frame of a card whose face is <paramref name="width"/> x <paramref name="height"/>; <paramref name="scale"/> 1 is the
+        /// table size. <paramref name="inset"/> is where the line's soft outer edge starts, <paramref name="line"/> its thickness
+        /// between the two soft edges' solid ends (both at table size).
+        /// </summary>
+        public static ChipFrameMesh Build(float width, float height, float scale = 1f) => Build(width, height, scale, Inset - Soft, Line);
+
+        /// <inheritdoc cref="Build(float, float, float)"/>
+        public static ChipFrameMesh Build(float width, float height, float scale, float outerInset, float line)
         {
             var mesh = new ChipFrameMesh();
-            mesh.Outline(Inset * scale, Line * scale, width, height);
+            var outer = outerInset * scale;
+            var middle = outer + (Soft + line / 2f) * scale;
+            var inner = outer + (2f * Soft + line) * scale;
+            mesh.Loop(outer, 0f, width, height);
+            mesh.Loop(middle, 1f, width, height);
+            mesh.Loop(inner, 0f, width, height);
+            mesh.Ring(0);
+            mesh.Ring(4);
             return mesh;
         }
 
-        private void Outline(float inset, float thickness, float width, float height)
+        private void Loop(float inset, float alpha, float width, float height)
         {
-            var x0 = inset;
-            var y0 = inset;
-            var x1 = width - inset;
-            var y1 = height - inset;
-            Quad(x0, y1 - thickness, x1, y1);
-            Quad(x0, y0, x1, y0 + thickness);
-            Quad(x0, y0 + thickness, x0 + thickness, y1 - thickness);
-            Quad(x1 - thickness, y0 + thickness, x1, y1 - thickness);
+            _points.Add(new Vector2(inset, inset));
+            _points.Add(new Vector2(inset, height - inset));
+            _points.Add(new Vector2(width - inset, height - inset));
+            _points.Add(new Vector2(width - inset, inset));
+            for (var i = 0; i < 4; i++) _alphas.Add(alpha);
         }
 
-        private void Quad(float x0, float y0, float x1, float y1)
+        /// <summary>A strip between the loop starting at <paramref name="first"/> and the next one.</summary>
+        private void Ring(int first)
         {
-            var first = _points.Count;
-            _points.Add(new Vector2(x0, y0));
-            _points.Add(new Vector2(x0, y1));
-            _points.Add(new Vector2(x1, y1));
-            _points.Add(new Vector2(x1, y0));
-            _triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            for (var i = 0; i < 4; i++)
+            {
+                var a = first + i;
+                var b = first + (i + 1) % 4;
+                _triangles.AddRange(new[] { a, b, b + 4, a, b + 4, a + 4 });
+            }
         }
     }
 }

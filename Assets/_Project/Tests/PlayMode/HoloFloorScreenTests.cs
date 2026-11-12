@@ -253,6 +253,41 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompleteSystemRimGlow_IsABandOutsideTheFrame_AndSwingsClearlyHalfABreathApart([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            _renderer.ReduceMotion = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var column = _renderer.FloorColumns[0];
+            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var frame = (RectTransform)column.Find("Complete frame");
+            Assert.AreSame(Surfaces.RimGlow, glow.sprite, "The glow is the soft band drawn around a frame.");
+            Assert.AreEqual(Image.Type.Sliced, glow.type);
+            var glowRect = (RectTransform)glow.transform;
+            var texture = Surfaces.RimGlow.texture;
+            Assert.AreEqual(0f, texture.GetPixel(texture.width / 2, texture.height / 2).a, "The band is empty inside the frame, so it never tints the cards.");
+            Assert.Greater(texture.GetPixel(texture.width / 2, (texture.height - 16) / 2 - 3).a, 0.3f, "...and brightest right outside the frame line.");
+            var frameBounds = Bounds(frame);
+            var glowBounds = Bounds(glowRect);
+            Assert.GreaterOrEqual(frameBounds.xMin - glowBounds.xMin, 4f, "The band reaches past the frame on the left.");
+            Assert.GreaterOrEqual(glowBounds.xMax - frameBounds.xMax, 4f, "...right.");
+            Assert.GreaterOrEqual(glowBounds.yMax - frameBounds.yMax, 4f, "...top.");
+            Assert.GreaterOrEqual(frameBounds.yMin - glowBounds.yMin, 4f, "...bottom.");
+            Assert.Less(glowBounds.width, frameBounds.width * 1.6f, "It hugs the frame; it is no blob 1.8 times the column.");
+
+            // Half a breath apart the strength differs clearly: from the top of one breath to the bottom of the next.
+            var peak = 0.9f;
+            yield return PlayModeWait.Until(() => glow.color.a > peak * 0.97f, "the glow to reach full strength", 6f);
+            var high = glow.color.a;
+            var start = Time.unscaledTimeAsDouble;
+            yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);
+            var low = glow.color.a;
+            Assert.Less(low, high * 0.6f, "Half a breath later the glow is much dimmer.");
+            Assert.Greater(low, high * 0.3f, "...but still visible.");
+        }
+
+        [UnityTest]
         public IEnumerator CompleteSystemRim_IsStill_UnderReduceMotion_AndKeepsItsPhaseAcrossRebuilds()
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, false);
