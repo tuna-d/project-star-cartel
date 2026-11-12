@@ -854,7 +854,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.09 s into the Accordion (halfway), as
+        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.04 s into the Accordion (a little over halfway of its way: the curve starts fast), as
         /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
         /// </summary>
         [UnityTest]
@@ -885,7 +885,7 @@ namespace StarCartel.Tests
                 var first = column.GetComponentsInChildren<CardView>()[0];
                 UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
                     UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
-                yield return new WaitForSecondsRealtime(0.09f);
+                yield return new WaitForSecondsRealtime(0.04f);
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, name);
                 UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
