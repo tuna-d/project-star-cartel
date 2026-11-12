@@ -19,7 +19,8 @@ namespace StarCartel.Presentation
         private float _lift;
         private System.Func<bool> _reduceMotion = () => false;
         private bool _wanted, _pointerOver, _held;
-        private float _heldFor, _progress;
+        private float _heldFor;
+        private RevealMotion _motion;
         private Vector2 _rest;
         private int _restSibling;
         private bool _raised;
@@ -91,9 +92,10 @@ namespace StarCartel.Presentation
                 if (_heldFor >= HoldSeconds) Want(true);
             }
             if (!_raised) return;
-            _progress = CardReveal.Advance(_progress, _wanted ? 1f : 0f, Time.unscaledDeltaTime);
-            _rect.anchoredPosition = _rest + Vector2.up * (_lift * CardReveal.Shape(_progress, _reduceMotion()));
-            if (!_wanted && _progress <= 0f) PutBack();
+            var reduce = _reduceMotion();
+            _motion.Advance(_wanted ? 1f : 0f, Time.unscaledDeltaTime, reduce);
+            _rect.anchoredPosition = _rest + Vector2.up * (_lift * _motion.Value);
+            if (!_wanted && _motion.IsAt(0f)) PutBack();
         }
 
         private void PutBack()
@@ -107,7 +109,7 @@ namespace StarCartel.Presentation
         {
             if (_raised && _rect != null) PutBack();
             _wanted = _held = _pointerOver = false;
-            _progress = 0f;
+            _motion = default;
         }
     }
 }

@@ -55,6 +55,42 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLift_TakesTheSharedRevealTime_OnTheSharedCurve()
+        {
+            ExecuteEvents.Execute(_cards[0].gameObject, Pointer(), ExecuteEvents.pointerEnterHandler);
+            var began = Time.unscaledTime;
+            var early = -1f;
+            while (_cards[0].anchoredPosition.y < 5.999f && Time.unscaledTime - began < 2f)
+            {
+                yield return null;
+                if (early < 0f && Time.unscaledTime - began >= 0.05f) early = _cards[0].anchoredPosition.y / 6f;
+            }
+            var took = Time.unscaledTime - began;
+            Assert.AreEqual(CardReveal.Seconds, took, 0.07f, "It arrives in the shared time.");
+            Assert.Greater(early, 0.5f, "A quarter of the way through the time it is well past halfway: it starts fast.");
+        }
+
+        [UnityTest]
+        public IEnumerator ALiftLetGoOfMidWay_GoesBackFromWhereItIs_AndNeverRestartsFromRest()
+        {
+            ExecuteEvents.Execute(_cards[0].gameObject, Pointer(), ExecuteEvents.pointerEnterHandler);
+            yield return PlayModeWait.Until(() => _cards[0].anchoredPosition.y > 2f, "the card to be part-way up");
+            var before = _cards[0].anchoredPosition.y;
+
+            ExecuteEvents.Execute(_cards[0].gameObject, Pointer(), ExecuteEvents.pointerExitHandler);
+            var last = before;
+            var until = Time.unscaledTime + 2f;
+            while (_cards[0].anchoredPosition.y > 0.01f && Time.unscaledTime < until)
+            {
+                yield return null;
+                var y = _cards[0].anchoredPosition.y;
+                Assert.LessOrEqual(y, last + 1e-3f, "It only goes back: no jump up, no restart from rest.");
+                last = y;
+            }
+            Assert.AreEqual(0f, _cards[0].anchoredPosition.y, 0.01f, "And it gets back.");
+        }
+
+        [UnityTest]
         public IEnumerator HoldingATouch_DoesTheSame_ButAQuickTapDoesNot()
         {
             ExecuteEvents.Execute(_cards[1].gameObject, Pointer(0), ExecuteEvents.pointerDownHandler);

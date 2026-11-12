@@ -165,8 +165,8 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// Lets the pointer on any card of the column slide the cards in front of it down until it shows whole. A hovered card is
-        /// <see cref="CardJuice.HoverScale"/> times its size, and the cards in front slide by what it covers of them.
+        /// Lets the pointer on any card of the column slide the cards in front of it down until it shows: they drop by
+        /// <see cref="PaymentAccordion.DropShare"/> of a card's height, whatever the step between cards or the growth of a hovered card.
         /// </summary>
         private void AddAccordion(ScreenModel screen, RectTransform column, List<(CardView View, Card Card)> shown,
             Dictionary<int, RectTransform> pills, FloorGeometry geometry)
@@ -179,6 +179,8 @@ namespace StarCartel.Presentation
                 var canLift = screen.SelectableCards.Contains(card.InstanceId) && !screen.ChosenCards.Contains(card.InstanceId);
                 var index = accordion.Add((RectTransform)view.transform, canLift, pill);
                 view.gameObject.AddComponent<PaymentAccordionTrigger>().Init(accordion, index);
+                var hover = view.GetComponent<PaymentCardHover>();
+                if (hover != null) hover.Follow(accordion, index);
             }
         }
 
