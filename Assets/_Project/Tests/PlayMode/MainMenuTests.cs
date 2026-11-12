@@ -49,11 +49,41 @@ namespace StarCartel.Tests
             var panel = new Vector3[4];
             ((RectTransform)GameObject.Find("Online tab").transform).GetWorldCorners(online);
             ((RectTransform)GameObject.Find("Players").transform).GetWorldCorners(panel);
-            Assert.GreaterOrEqual(online[0].x, tab[2].x);
+            // The tab rectangles overlap by the shared slant, rather than leaving a gap.
+            Assert.AreEqual(tab[2].x - 26f, online[0].x, 0.1f);
+            foreach (var top in new[] { false, true })
+            {
+                var missionGraphic = GameObject.Find("Mission tab").GetComponent<Graphic>();
+                var onlineGraphic = GameObject.Find("Online tab").GetComponent<Graphic>();
+                var missionEdge = Edge(missionGraphic, top, Tokens.Colors.Accent, false);
+                var seamStart = Edge(onlineGraphic, top, Tokens.Colors.Background, true);
+                var seamEnd = Edge(onlineGraphic, top, Tokens.Colors.Background, false);
+                var onlineStart = Edge(onlineGraphic, top, Tokens.Colors.Slate, true);
+                Assert.AreEqual(missionEdge, seamStart, 0.1f, "The shared slant has no gap.");
+                Assert.AreEqual(4f, seamEnd - seamStart, 0.1f, "A background-coloured seam separates the tabs.");
+                Assert.AreEqual(seamEnd, onlineStart, 0.1f);
+            }
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.8.2", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.3", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+        }
+
+        private static float Edge(Graphic graphic, bool top, Color32 colour, bool left)
+        {
+            var mesh = graphic.canvasRenderer.GetMesh();
+            try
+            {
+                var vertices = mesh.vertices;
+                var colours = mesh.colors32;
+                var y = top ? vertices.Max(v => v.y) : vertices.Min(v => v.y);
+                var xs = vertices.Select((v, i) => new { v, i })
+                    .Where(p => Mathf.Abs(p.v.y - y) < 0.01f && colours[p.i].Equals(colour))
+                    .Select(p => graphic.transform.TransformPoint(p.v).x).ToArray();
+                Assert.IsNotEmpty(xs, "The tab draws the expected colour at both ends of its slant.");
+                return left ? xs.Min() : xs.Max();
+            }
+            finally { Object.DestroyImmediate(mesh); }
         }
 
         [UnityTest]

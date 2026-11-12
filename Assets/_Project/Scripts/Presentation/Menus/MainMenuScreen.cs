@@ -460,17 +460,17 @@ namespace StarCartel.Presentation
         {
             _onlineShake.Stop();
             _onlineDrop.Stop();
-            var tab = DeckGraphic("Online tab", panel, CommandDeckGraphic.Shape.Tab, Tokens.Colors.Slate);
-            Ui.Place(tab.rectTransform, 278f, 0f, 200f, 46f);
+            var tab = DeckGraphic("Online tab", panel, CommandDeckGraphic.Shape.OnlineTab, Tokens.Colors.Slate);
+            Ui.Place(tab.rectTransform, 240f, 0f, 238f, 46f);
             tab.raycastTarget = true;
             var button = tab.gameObject.AddComponent<Button>();
             button.targetGraphic = tab;
             var label = _style.Heading("ONLINE", tab.transform, "ONLINE", Tokens.Type.Interface(20f),
                 colour: Tokens.Colors.TextMuted);
-            Ui.Place(label.rectTransform, 50f, 7f, 140f, 32f);
+            Ui.Place(label.rectTransform, 76f, 7f, 140f, 32f);
             var glyph = DeckGraphic("Online lock", tab.transform, CommandDeckGraphic.Shape.Lock, Tokens.Colors.TextMuted);
             _onlineLock = glyph.rectTransform;
-            Ui.Place(_onlineLock, 20f, 12f, 18f, 22f);
+            Ui.Place(_onlineLock, 46f, 12f, 18f, 22f);
             _onlineNote = _style.Body("Online note", panel, "Online play is coming soon.", Tokens.Type.Interface(16f),
                 TextAlignmentOptions.TopLeft, Tokens.Colors.TextMuted);
             Ui.Place(_onlineNote.rectTransform, 278f, 50f, panel.rect.width - 290f, _onlineNote.preferredHeight + 8f);
@@ -479,10 +479,10 @@ namespace StarCartel.Presentation
             {
                 _onlineShake.Stop();
                 _onlineDrop.Stop();
-                _onlineLock.anchoredPosition = new Vector2(20f, -12f);
+                _onlineLock.anchoredPosition = new Vector2(46f, -12f);
                 _onlineNote.gameObject.SetActive(true);
                 _onlineUntil = Time.unscaledTime + 2f;
-                var home = new Vector2(20f, -12f);
+                var home = new Vector2(46f, -12f);
                 if (!GameLaunch.Settings.ReduceMotion)
                 {
                     _onlineShake = Tween.Custom(0f, 1f, 0.32f, k =>
