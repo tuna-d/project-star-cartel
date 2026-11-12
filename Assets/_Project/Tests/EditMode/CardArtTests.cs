@@ -286,15 +286,52 @@ namespace StarCartel.Tests
             finally { Object.DestroyImmediate(canvas); }
         }
 
+        // A hairline drawn as hard-edged quads turns into stairs when the card is tilted (the hand's fan, a drag, the zoom), and the
+        // game is drawn without multisampling. So the line is a tent: clear at its outer edges, solid along its middle.
         [Test]
-        public void ChipFrameMesh_DrawsAThinFrameLineInsideTheEdge()
+        public void ChipFrameMesh_DrawsASoftThinFrameLineInsideTheEdge()
         {
             var mesh = ChipFrameMesh.Build(200f, 280f);
 
-            Assert.AreEqual(8, mesh.Triangles.Count / 3, "one line: four sides of two triangles");
-            Assert.IsTrue(mesh.Points.All(p => p.x >= ChipFrameMesh.Inset && p.x <= 200f - ChipFrameMesh.Inset
-                && p.y >= ChipFrameMesh.Inset && p.y <= 280f - ChipFrameMesh.Inset));
+            Assert.AreEqual(16, mesh.Triangles.Count / 3, "a ring of two strips: four sides of two triangles each");
             Assert.AreEqual(0, mesh.Triangles.Count % 3);
+            Assert.AreEqual(mesh.Points.Count, mesh.Alphas.Count);
+            Assert.IsTrue(mesh.Points.All(p => p.x >= ChipFrameMesh.Inset - ChipFrameMesh.Soft - 0.001f && p.x <= 200f - ChipFrameMesh.Inset + ChipFrameMesh.Soft + 0.001f
+                && p.y >= ChipFrameMesh.Inset - ChipFrameMesh.Soft - 0.001f && p.y <= 280f - ChipFrameMesh.Inset + ChipFrameMesh.Soft + 0.001f));
+            Assert.IsTrue(mesh.Alphas.Any(a => a == 0f), "clear at the outer and inner edge");
+            Assert.IsTrue(mesh.Alphas.Any(a => a == 1f), "solid along the middle");
+            Assert.IsTrue(mesh.Alphas.All(a => a == 0f || a == 1f));
+        }
+
+        [Test]
+        public void ChipFrameMesh_CanDrawAThickerLineFlushWithTheRect_ForTheFullColourCardsInnerFrame()
+        {
+            var mesh = ChipFrameMesh.Build(100f, 150f, 1f, 0f, 2.5f);
+            Assert.AreEqual(16, mesh.Triangles.Count / 3);
+            Assert.That(mesh.Points.Min(p => p.x), Is.EqualTo(0f).Within(0.001f), "the soft edge ends at the rect");
+            Assert.That(mesh.Points.Where((p, i) => mesh.Alphas[i] == 1f).Min(p => p.x), Is.EqualTo(ChipFrameMesh.Soft + 2.5f / 2f).Within(0.001f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheFullColourCardsInnerFrame_IsOneSoftLine_NotFourHardRectangles(bool zoomed)
+        {
+            var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            var card = Object.Instantiate(AssetDatabase.LoadAssetAtPath<CardView>(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath), canvasObject.transform);
+            try
+            {
+                var inner = card.transform.Find("Face/InnerFrame");
+                Assert.IsNotNull(inner);
+                inner.gameObject.SetActive(true);
+                Assert.AreEqual(0, inner.childCount, "no hard-edged rectangles");
+                var line = inner.GetComponent<ChipFrame>();
+                Assert.IsNotNull(line, "one soft line");
+                Assert.IsFalse(line.raycastTarget);
+                line.Rebuild(UnityEngine.UI.CanvasUpdate.PreRender);
+                var colours = line.canvasRenderer.GetMesh().colors32;
+                Assert.IsTrue(colours.Any(c => c.a == 0) && colours.Any(c => c.a == 255), "soft: clear edges, solid middle");
+            }
+            finally { Object.DestroyImmediate(canvasObject); }
         }
 
         [Test]

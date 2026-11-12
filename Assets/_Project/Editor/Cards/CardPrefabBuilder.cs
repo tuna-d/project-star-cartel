@@ -82,13 +82,13 @@ namespace StarCartel.EditorTools
             chipFrame.raycastTarget = false;
             chipFrame.gameObject.SetActive(false);
 
-            // The full-colour cards' inner frame: four thin dark lines inside the edge.
-            var innerFrame = Stretch(Child("InnerFrame", face), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
-            var line = 2.5f * scale;
-            Edge(innerFrame, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -line), Vector2.zero);
-            Edge(innerFrame, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, line));
-            Edge(innerFrame, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(line, 0f));
-            Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
+            // The full-colour cards' inner frame: one thin dark line inside the edge, soft like the chip frame (a hard-edged line
+            // turns into stairs when the card is tilted). Its middle lies where the old 2.5-pixel line did.
+            var innerFrame = Stretch(Child("InnerFrame", face, typeof(ChipFrame)), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
+            var innerLine = innerFrame.GetComponent<ChipFrame>();
+            innerLine.Configure(-1.25f, 2.5f + 1f, scale);
+            innerLine.color = CardPalette.Background;
+            innerLine.raycastTarget = false;
 
             // The name plate: the card's colours across its full width, right under the illustration.
             var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup), typeof(StripEdge)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
@@ -369,18 +369,6 @@ namespace StarCartel.EditorTools
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = true;
             return strip;
-        }
-
-        private static void Edge(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
-        {
-            var edge = Child(name, parent, typeof(Image));
-            edge.anchorMin = anchorMin;
-            edge.anchorMax = anchorMax;
-            edge.offsetMin = offsetMin;
-            edge.offsetMax = offsetMax;
-            var image = edge.GetComponent<Image>();
-            image.color = CardPalette.Background;
-            image.raycastTarget = false;
         }
 
         private static RectTransform Stretch(RectTransform rect, float left, float top, float right, float bottom)
