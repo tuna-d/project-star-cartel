@@ -1080,6 +1080,7 @@ namespace StarCartel.Tests
             foreach (var opponent in opponents)
             {
                 var pod = _renderer.CommPodOf(opponent.Player);
+                Assert.IsNull(pod.Find("Match Point pulse"), "A Match Point pod has no glow.");
                 var tag = (RectTransform)pod.Find("Match Point");
                 Assert.IsNotNull(tag, $"{opponent.Player} shows the Match Point tag.");
                 var tagBounds = Bounds(tag);
