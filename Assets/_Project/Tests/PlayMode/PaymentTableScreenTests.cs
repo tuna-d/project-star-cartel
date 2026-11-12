@@ -170,12 +170,23 @@ namespace StarCartel.Tests
             Assert.Less(rogue.GetComponentInChildren<CanvasGroup>().alpha, 1f, "A Rogue Planet is greyed.");
         }
 
-        private static void Hover(CardView card, bool on)
+        /// <summary>Where a pointer lies when a test does not say: far outside every column.</summary>
+        private static readonly Vector2 Away = new Vector2(-99999f, -99999f);
+
+        /// <summary>The pointer enters or leaves <paramref name="card"/> at <paramref name="at"/>; on leaving it is now over <paramref name="over"/> (a card, or nothing).</summary>
+        private static void Hover(CardView card, bool on, Vector2? at = null, CardView over = null)
         {
-            var data = new PointerEventData(EventSystem.current);
+            var data = new PointerEventData(EventSystem.current) { position = at ?? Away, pointerCurrentRaycast = new RaycastResult { gameObject = over != null ? over.gameObject : null } };
             if (on) ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerEnterHandler);
             else ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerExitHandler);
         }
+
+        /// <summary>The pointer moves to <paramref name="at"/> while over <paramref name="card"/>.</summary>
+        private static void Move(CardView card, Vector2 at) =>
+            ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current) { position = at }, ExecuteEvents.pointerMoveHandler);
+
+        /// <summary>The screen point of a point of the canvas (the test canvas has no camera, so the screen is the canvas).</summary>
+        private Vector2 ScreenPoint(Vector2 canvasPoint) => CanvasRect.TransformPoint(canvasPoint);
 
         private static TMP_Text ValueAbove(CardView card) =>
             card.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Hover value");
@@ -379,12 +390,162 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void TheRevealCurve_StartsFast_LandsSoftly_AndTakesAboutAFifthOfASecond()
+        {
+            Assert.AreEqual(0.22f, CardReveal.Seconds, 1e-4f);
+            Assert.AreEqual(0f, CardReveal.Ease(0f), 1e-4f);
+            Assert.AreEqual(1f, CardReveal.Ease(1f), 1e-4f);
+            // cubic-bezier(.2, .8, .3, 1), the curve of the mockup's FIX cell.
+            Assert.AreEqual(0.3684f, CardReveal.Ease(0.1f), 0.01f, "Fast start.");
+            Assert.AreEqual(0.7187f, CardReveal.Ease(0.25f), 0.01f);
+            Assert.AreEqual(0.93f, CardReveal.Ease(0.5f), 0.01f);
+            Assert.AreEqual(0.9883f, CardReveal.Ease(0.75f), 0.01f);
+            Assert.AreEqual(0.9985f, CardReveal.Ease(0.9f), 0.01f, "Soft landing.");
+        }
+
+        [Test]
+        public void AMotion_ArrivesInTheSharedTime_OnTheCurve()
+        {
+            var motion = new RevealMotion();
+            Assert.AreEqual(0f, motion.Value);
+            motion.Advance(1f, CardReveal.Seconds * 0.5f, reduceMotion: false);
+            Assert.AreEqual(0.93f, motion.Value, 0.02f, "Halfway through the time it is nearly there.");
+            motion.Advance(1f, CardReveal.Seconds * 0.5f, reduceMotion: false);
+            Assert.AreEqual(1f, motion.Value, 1e-4f);
+            Assert.IsTrue(motion.IsAt(1f));
+        }
+
+        [Test]
+        public void AMotionWhoseTargetChangesMidWay_GoesOnFromWhereItIs_WithNoJumpAndNoRestartFromRest()
+        {
+            var motion = new RevealMotion();
+            motion.Advance(1f, CardReveal.Seconds * 0.25f, reduceMotion: false);
+            var before = motion.Value;
+            Assert.AreEqual(0.7187f, before, 0.02f);
+
+            motion.Advance(0f, 0f, reduceMotion: false);
+            Assert.AreEqual(before, motion.Value, 1e-5f, "The turn itself moves nothing: no jump.");
+            motion.Advance(0f, 0.01f, reduceMotion: false);
+            Assert.Less(motion.Value, before, "It heads for the new target...");
+            Assert.Greater(motion.Value, 0.1f, "...from where it was, not from rest.");
+            motion.Advance(0f, CardReveal.Seconds, reduceMotion: false);
+            Assert.AreEqual(0f, motion.Value, 1e-4f, "And arrives.");
+            Assert.IsTrue(motion.IsAt(0f));
+        }
+
+        [Test]
+        public void AMotionThatTurnsAgainAndAgain_NeverLeavesTheRange()
+        {
+            var motion = new RevealMotion();
+            for (var frame = 0; frame < 200; frame++)
+            {
+                motion.Advance(frame / 7 % 2 == 0 ? 1f : 0f, 1f / 60f, reduceMotion: false);
+                Assert.That(motion.Value, Is.InRange(0f, 1f));
+            }
+        }
+
+        [Test]
         public void ReduceMotion_MovesWithoutEasing()
         {
-            Assert.AreEqual(0.5f, CardReveal.Shape(0.5f, reduceMotion: true), 1e-5f, "Evenly.");
-            Assert.Greater(CardReveal.Shape(0.5f, reduceMotion: false), 0.5f, "Otherwise eased out.");
-            Assert.AreEqual(0f, CardReveal.Shape(0f, true));
-            Assert.AreEqual(1f, CardReveal.Shape(1f, false));
+            var motion = new RevealMotion();
+            motion.Advance(1f, CardReveal.Seconds * 0.25f, reduceMotion: true);
+            Assert.AreEqual(0.25f, motion.Value, 1e-4f, "Evenly.");
+            motion.Advance(1f, CardReveal.Seconds * 0.25f, reduceMotion: true);
+            Assert.AreEqual(0.5f, motion.Value, 1e-4f);
+            motion.Advance(0f, CardReveal.Seconds * 0.25f, reduceMotion: true);
+            Assert.AreEqual(0.25f, motion.Value, 1e-4f, "Going back is as even as going.");
+            motion.Advance(0f, CardReveal.Seconds, reduceMotion: true);
+            Assert.AreEqual(0f, motion.Value, 1e-4f);
+        }
+
+        [UnityTest]
+        public IEnumerator HoveringACoveredCard_DropsTheCardsInFrontByThreeQuartersOfACardsHeight([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            yield return Draw(session);
+
+            var checkedColumns = 0;
+            foreach (var column in StackedColumns(_renderer).ToArray())
+            {
+                var cards = column.GetComponentsInChildren<CardView>();
+                var rests = cards.Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                foreach (var h in new[] { 0, cards.Length - 2 }.Distinct())
+                {
+                    Hover(cards[h], true);
+                    yield return UntilColumnStill(column);
+                    for (var i = h + 1; i < cards.Length; i++)
+                        Assert.AreEqual(rests[i].y - 0.75f * rests[i].height, Bounds((RectTransform)cards[i].transform).y, 1f,
+                            $"{column.name}: the card in front ({cards[i].name}) of card {h} dropped by 75 % of a card's height.");
+                    for (var i = 0; i < h; i++)
+                        Assert.AreEqual(rests[i].y, Bounds((RectTransform)cards[i].transform).y, 0.5f, $"{column.name}: a card behind stays put.");
+                    Hover(cards[h], false);
+                    yield return UntilColumnStill(column);
+                    checkedColumns++;
+                }
+            }
+            Assert.Greater(checkedColumns, 0, "At least one stacked column was checked.");
+        }
+
+        /// <summary>A stacked column whose first card can pay (so the pointer shows on it), with the cards.</summary>
+        private (RectTransform Column, CardView[] Cards) PayableStack()
+        {
+            foreach (var column in StackedColumns(_renderer))
+            {
+                var cards = column.GetComponentsInChildren<CardView>();
+                if (cards[0].GetComponent<PaymentCardHover>() != null) return (column, cards);
+            }
+            Assert.Inconclusive("No stacked column whose first card can pay.");
+            return default;
+        }
+
+        [UnityTest]
+        public IEnumerator ACardSlidingUnderARestingPointer_DoesNotMoveTheHoverToIt_TheHoverMovesOnlyWhenThePointerLeavesTheCardsOwnArea([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = Paying();
+            yield return Draw(session);
+            var (column, cards) = PayableStack();
+            var back = cards[0];
+            var next = cards[1];
+            var restBack = Bounds((RectTransform)back.transform);
+            var restNext = Bounds((RectTransform)next.transform);
+            var nextRestY = restNext.y;
+            var accordion = column.GetComponent<PaymentAccordion>();
+
+            // The pointer comes down onto the back card's top strip: the card in front starts to slide away.
+            var top = ScreenPoint(new Vector2(restBack.center.x, restBack.yMax - 0.1f * restBack.height));
+            Hover(back, true, top);
+            yield return null;
+            yield return null;
+
+            // It rests lower on the back card, where the sliding card is on its way across: the card in front is under it now.
+            var deep = ScreenPoint(new Vector2(restBack.center.x, restBack.yMax - 0.6f * restBack.height));
+            Hover(back, false, deep, over: next);
+            Hover(next, true, deep);
+            Move(next, deep);
+            yield return UntilColumnStill(column);
+            Hover(next, false, deep, over: back);
+            Hover(back, true, deep);
+            yield return UntilHovered(back);
+            Assert.AreEqual(0, accordion.Hovered, "The hover stayed on the back card.");
+            Assert.IsNotNull(ValueAbove(back), "It still shows its value.");
+            Assert.AreEqual(nextRestY - 0.75f * restNext.height, Bounds((RectTransform)next.transform).y, 1f, "The card in front went all the way down.");
+
+            // The pointer leaves the back card's own area, downwards onto the card in front: now the hover moves on to it.
+            var below = ScreenPoint(new Vector2(restBack.center.x, restBack.yMin - 0.05f * restBack.height));
+            Hover(back, false, below, over: next);
+            Hover(next, true, below);
+            Move(next, below);
+            yield return UntilColumnStill(column);
+            Assert.AreEqual(1, accordion.Hovered, "The hover moved to the card in front.");
+            yield return PlayModeWait.Until(() => ValueAbove(back) == null, "the back card to let go of its value");
+
+            // Leaving the column altogether lets every card go back.
+            Hover(next, false, Away);
+            yield return UntilColumnStill(column);
+            Assert.AreEqual(nextRestY, Bounds((RectTransform)next.transform).y, 1f);
+            Assert.IsNull(ValueAbove(next));
         }
 
         [UnityTest]

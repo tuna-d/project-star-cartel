@@ -230,6 +230,69 @@ namespace StarCartel.Tests
             Assert.IsTrue(HitsCard(vaultCard), "A card that landed takes the tap.");
         }
 
+        private static void Hover(CardView card, bool on)
+        {
+            var data = new PointerEventData(EventSystem.current) { position = new Vector2(-99999f, -99999f) };
+            if (on) ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerEnterHandler);
+            else ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.pointerExitHandler);
+        }
+
+        /// <summary>
+        /// Hovers the first card of a stacked column and follows how far the second has dropped, against the time since the hover
+        /// began: (seconds, share of its way).
+        /// </summary>
+        private IEnumerator SampleTheDrop(List<(float Seconds, float Share)> samples)
+        {
+            var column = new[] { _renderer.PaymentVaultColumn }.Concat(_renderer.FloorColumns)
+                .First(c => c != null && c.GetComponentsInChildren<CardView>().Length > 1);
+            var cards = column.GetComponentsInChildren<CardView>();
+            var rest = Bounds((RectTransform)cards[1].transform).y;
+            var drop = 0.75f * Bounds((RectTransform)cards[1].transform).height;
+            Hover(cards[0], true);
+            var began = Time.unscaledTime;
+            while (Time.unscaledTime - began < CardReveal.Seconds * 1.5f)
+            {
+                yield return null;
+                samples.Add((Time.unscaledTime - began, (rest - Bounds((RectTransform)cards[1].transform).y) / drop));
+            }
+            Hover(cards[0], false);
+        }
+
+        [UnityTest]
+        public IEnumerator ReduceMotion_TheAccordionStillMoves_EvenlyAndWithoutEasing()
+        {
+            yield return Open(false);
+            var (paying, paid) = Payment();
+            yield return Draw(paid, true);
+            yield return Draw(paying, true);
+            var samples = new List<(float Seconds, float Share)>();
+            yield return SampleTheDrop(samples);
+
+            var middle = samples.Where(s => s.Seconds > 0.04f && s.Seconds < CardReveal.Seconds - 0.04f).ToArray();
+            Assume.That(middle.Length, Is.GreaterThanOrEqualTo(2), "The frame rate is high enough to sample the slide.");
+            foreach (var (seconds, share) in middle)
+                Assert.AreEqual(seconds / CardReveal.Seconds, share, 0.15f, $"At {seconds:0.000} s the card has gone evenly.");
+            Assert.AreEqual(1f, samples.Last().Share, 0.01f, "And it got all the way.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithMotion_TheAccordionStartsFastAndLandsSoftly()
+        {
+            yield return Open(false);
+            var (paying, paid) = Payment();
+            yield return Draw(paid, false);
+            yield return Draw(paying, false);
+            yield return Settle();
+            var samples = new List<(float Seconds, float Share)>();
+            yield return SampleTheDrop(samples);
+
+            var early = samples.Where(s => s.Seconds > 0.04f && s.Seconds < 0.1f).ToArray();
+            Assume.That(early.Length, Is.GreaterThanOrEqualTo(1), "The frame rate is high enough to sample the slide.");
+            foreach (var (seconds, share) in early)
+                Assert.Greater(share, seconds / CardReveal.Seconds + 0.15f, $"At {seconds:0.000} s the card is well ahead of an even slide.");
+            Assert.AreEqual(1f, samples.Last().Share, 0.01f, "And it got all the way.");
+        }
+
         private bool HitsCard(CardView card)
         {
             var rect = (RectTransform)card.transform;
