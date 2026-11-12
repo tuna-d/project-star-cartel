@@ -95,6 +95,43 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaxChips_ClearTheHandAndSpeedHint_InBothLayouts()
+        {
+            yield return Open(2);
+            yield return AssertTaxChipsClearTheHandAndSpeedHint(() => HoloFloorScreenTests.FourPlanetGroups());
+        }
+
+        [UnityTest]
+        public IEnumerator TaxChips_ClearTheHandAndSpeedHint_OnACrowdedFloor_InBothLayouts()
+        {
+            yield return Open(2);
+            yield return AssertTaxChipsClearTheHandAndSpeedHint(() => HoloFloorScreenTests.SevenPlanetGroups());
+        }
+
+        private IEnumerator AssertTaxChipsClearTheHandAndSpeedHint(System.Func<Scenario> scenario)
+        {
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                _renderer.Render(HotSeatSession.Start(scenario().CreateGame(), openHands: true).Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var hand = _renderer.HandOf(_renderer.Viewer);
+                var handTop = hand.GetComponentsInChildren<CardView>().Max(c => LocalBounds((RectTransform)c.transform, _layout.SafeArea).yMax);
+                handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
+                var chips = _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>().ToArray();
+                Assert.IsNotEmpty(chips);
+                foreach (var chip in chips)
+                {
+                    var bounds = LocalBounds(chip, _layout.SafeArea);
+                    Assert.Greater(bounds.yMin, handTop);
+                    foreach (var hint in _renderer.GetComponentsInChildren<TMP_Text>().Where(t => t.text.Contains("Hold SPACE")))
+                        Assert.IsFalse(bounds.Overlaps(LocalBounds(hint.rectTransform, _layout.SafeArea)));
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PortraitPileCaptions_StayAboveTheHand()
         {
             yield return Open();
@@ -153,6 +190,30 @@ namespace StarCartel.Tests
             AssertInsideTheSafeArea(_renderer.Ledger.Root);
             foreach (var button in _renderer.Ledger.Root.GetComponentsInChildren<Button>())
                 if (button.isActiveAndEnabled) AssertInsideTheSafeArea((RectTransform)button.transform);
+        }
+
+        [UnityTest]
+        public IEnumerator ATaxLevysStarSystemChoice_FitsBothLayouts_WithNoButtonTextCut()
+        {
+            _typeOverflows.Clear();
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                foreach (var levy in new[] { "tax.regional.draco-andromeda", "tax.universal" })
+                {
+                    var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+                    var card = session.Screen.Hand.First(c => c.Definition.Id == levy);
+                    session.SelectCard(card.InstanceId);
+                    session.ChoosePlay(0);
+                    Assert.IsNotEmpty(session.Screen.SystemTaxOffers, levy);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    AssertOverlayFits();
+                    AssertTextFits(_renderer.OverlayArea);
+                }
+            }
+            Assert.IsEmpty(string.Join("\n", _typeOverflows.Distinct()));
         }
 
         [UnityTest]

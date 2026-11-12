@@ -120,6 +120,9 @@ namespace StarCartel.Presentation
             /// <summary>A font size as the player's Text Size draws it; card faces keep their size and do not use this.</summary>
             public static float Scaled(float size) => size * UserScale;
 
+            /// <summary>A second, smaller line under a caption, such as the Tax under a Star System's name.</summary>
+            public const float Small = 13f * InterfaceScale;
+
             public const float Caption = 18f * InterfaceScale;
             public const float Label = 22f * InterfaceScale;
             public const float Body = 24f * InterfaceScale;

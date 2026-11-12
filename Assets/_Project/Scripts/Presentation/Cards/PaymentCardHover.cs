@@ -35,6 +35,8 @@ namespace StarCartel.Presentation
         private CanvasGroup _labelGroup;
         private bool _hovering;
         private bool _dragging;
+        private PaymentAccordion _accordion;
+        private int _accordionIndex;
         private float _hover;
         private Vector3 _restScale;
 
@@ -52,13 +54,26 @@ namespace StarCartel.Presentation
             _roomAbove = roomAbove;
         }
 
+        /// <summary>
+        /// Hands the decision of which card the pointer rests on to the column's <paramref name="accordion"/>, so a card sliding past
+        /// a resting pointer does not take the hover from this one. Without it the card follows the pointer's own enter and exit.
+        /// </summary>
+        public void Follow(PaymentAccordion accordion, int index)
+        {
+            _accordion = accordion;
+            _accordionIndex = index;
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (_dragging || CardDrag.AnyHeld) return;
+            if (_accordion != null || _dragging || CardDrag.AnyHeld) return;
             SetHovered(true);
         }
 
-        public void OnPointerExit(PointerEventData eventData) => SetHovered(false);
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_accordion == null) SetHovered(false);
+        }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
@@ -113,6 +128,7 @@ namespace StarCartel.Presentation
 
         private void Update()
         {
+            if (_accordion != null) SetHovered(_accordion.Hovered == _accordionIndex && !_dragging && !CardDrag.AnyHeld);
             if (_dragging || _rect == null) return;
             var target = _hovering ? 1f : 0f;
             if (Mathf.Approximately(_hover, target)) return;

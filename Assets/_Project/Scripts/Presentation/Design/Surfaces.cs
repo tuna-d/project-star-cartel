@@ -38,6 +38,7 @@ namespace StarCartel.Presentation
         private static Sprite _edgeFade;
         private static Sprite _glassSheen;
         private static Sprite _glassShadow;
+        private static Sprite _rimGlow;
 
         /// <summary>The table's backdrop: deep space, lighter in the middle, with a faint teal and violet haze.</summary>
         public static Sprite Table => _table != null ? _table : _table = BuildTable();
@@ -125,6 +126,32 @@ namespace StarCartel.Presentation
         /// of it stays clear. Place it <see cref="GlassShadowReach"/> pixels larger than the panel on every side.
         /// </summary>
         public static Sprite GlassShadow => _glassShadow != null ? _glassShadow : _glassShadow = BuildGlassShadow();
+
+        /// <summary>Pixels of the <see cref="RimGlow"/> texture on each side of its frame: set the image's pixelsPerUnitMultiplier to this over the wanted reach.</summary>
+        public const float RimGlowTextureReach = 32f;
+
+        /// <summary>
+        /// A soft white band that lies only just outside a thin rectangular frame (its middle is empty), brightest at the
+        /// frame line and fading to nothing outward: the breathing glow of a Complete System. Sliced; place it the wanted
+        /// reach larger than the frame on every side and set <c>pixelsPerUnitMultiplier = RimGlowTextureReach / reach</c>.
+        /// </summary>
+        public static Sprite RimGlow => _rimGlow != null ? _rimGlow : _rimGlow = BuildRimGlow();
+
+        private static Sprite BuildRimGlow()
+        {
+            const int reach = (int)RimGlowTextureReach;
+            const int core = 16;
+            const int s = core + 2 * reach;
+            var pixels = FillSquare(s, (x, y) =>
+            {
+                var px = Mathf.Abs(x + 0.5f - s / 2f) - core / 2f;
+                var py = Mathf.Abs(y + 0.5f - s / 2f) - core / 2f;
+                var outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude + Mathf.Min(Mathf.Max(px, py), 0f);
+                var fade = 1f - Mathf.Clamp01(outside / reach);
+                return Mathf.Pow(fade, 1.6f) * Mathf.Clamp01(outside + 0.5f);
+            });
+            return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, reach);
+        }
 
         private static Sprite BuildLedgerGlass()
         {

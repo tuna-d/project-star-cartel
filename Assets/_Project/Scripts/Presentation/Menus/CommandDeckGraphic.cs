@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
-        public enum Shape { Frame, Tab, Lock, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment }
+        public enum Shape { Frame, Tab, Lock, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment, OnlineTab }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
         private bool _selected;
@@ -23,6 +23,16 @@ namespace StarCartel.Presentation
             var w = rectTransform.rect.width;
             var h = rectTransform.rect.height;
             if (w <= 0f || h <= 0f) return;
+            if (Drawing == Shape.OnlineTab)
+            {
+                // The left edge follows the mission tab's right slant. Keep the dark cut
+                // inside this outline, so both tabs form a single strip.
+                Polygon(mesh, new[] { new Vector2(26, 0), new Vector2(30, 0),
+                    new Vector2(4, h), new Vector2(0, h) }, Tokens.Colors.Background);
+                Polygon(mesh, new[] { new Vector2(30, 0), new Vector2(w, 0),
+                    new Vector2(w - 26, h), new Vector2(4, h) }, color);
+                return;
+            }
             if (Drawing == Shape.Lock)
             {
                 Polygon(mesh, new[] { new Vector2(2, 9), new Vector2(w - 2, 9),

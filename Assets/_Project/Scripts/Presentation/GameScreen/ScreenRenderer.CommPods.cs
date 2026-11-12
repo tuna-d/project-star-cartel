@@ -50,11 +50,12 @@ namespace StarCartel.Presentation
         private const float CommPodCloseDuration = 0.12f;
         private const float CommPodZoomDuration = 0.25f;
         private const float PulseDuration = 0.9f;
-        private const float MatchPointPulseLow = 0.15f;
-        private const float MatchPointPulseHigh = 0.6f;
 
         /// <summary>The miniature Holo Floor of a Comm Pod: the card scale, how much of a covered card shows (the top strip; Crystals have no Cash Value badge), and the breathing rim of a Complete System.</summary>
         private const float MiniatureScale = 0.28f;
+
+        /// <summary>The height of a miniature card at <see cref="MiniatureScale"/>.</summary>
+        private const float MiniatureCardHeight = CardHeight * MiniatureScale;
         private const float MinimumMiniatureScale = 0.22f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
 
@@ -250,7 +251,6 @@ namespace StarCartel.Presentation
             var lit = Art("Lit", body.transform, PaymentSpark, CardPalette.WithAlpha(colour, CommPodLitAlpha));
             PlaceCommPodGlow(lit.rectTransform, pillX, pillWidth);
             lit.enabled = false;
-            if (table.IsMatchPoint) ShowMatchPointPulse(body.transform, pillX, pillWidth);
             if (table.IsActive) _activeCommPods.Add(player);
             if (playingAI)
             {
@@ -341,20 +341,6 @@ namespace StarCartel.Presentation
             const float margin = 8f;
             Ui.Stretch(ring.rectTransform, -margin, -margin, -margin, -margin);
             ring.raycastTarget = false;
-        }
-
-        /// <summary>
-        /// The red glow of a Comm Pod whose player is at Match Point: it breathes for as long as they stay there (the pod is drawn
-        /// again each time the screen is, so it lasts exactly that long). Reduce Motion leaves it lit and still.
-        /// </summary>
-        private void ShowMatchPointPulse(Transform parent, float pillX, float pillWidth)
-        {
-            var pulse = Art("Match Point pulse", parent, PaymentSpark, CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseHigh));
-            PlaceCommPodGlow(pulse.rectTransform, pillX, pillWidth);
-            pulse.raycastTarget = false;
-            if (ReduceMotion) return;
-            pulse.color = CardPalette.WithAlpha(CardPalette.Attack, MatchPointPulseLow);
-            Tween.Alpha(pulse, MatchPointPulseLow, MatchPointPulseHigh, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
         /// <summary>Places a glow so it extends past the pill by the glow margin on every side.</summary>
@@ -629,7 +615,7 @@ namespace StarCartel.Presentation
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
-            var height = vaultTop + 24f + MiniCardHeight + 16f;
+            var height = vaultTop + 24f + (table.VaultCards.Count > 0 ? MiniatureCardHeight + 16f : 8f);
 
             var rowLeft = TopLeftIn(commPodDrawersArea, commPodsArea);
             var zoomWidth = zoomed ? 2f * ZoomPadding + table.Floor.Count * CardWidth * zoomScale + (table.Floor.Count - 1) * ZoomGap : 0f;
@@ -737,12 +723,12 @@ namespace StarCartel.Presentation
                 label.text += "  empty";
                 return;
             }
-            var contentWidth = 2f * MiniPadding + MiniCardWidth + (cards.Count - 1) * CommPodVaultStep;
-            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, MiniCardHeight + 8f, contentWidth);
+            var contentWidth = 2f * MiniPadding + CardWidth * MiniatureScale + (cards.Count - 1) * CommPodVaultStep;
+            var content = HorizontalScroll(drawer, "Vault cards", 0f, top + 24f, width, MiniatureCardHeight + 8f, contentWidth);
             for (var c = 0; c < cards.Count; c++)
             {
-                var card = MiniCard(content, cards[c], default, ClickFor(screen, cards[c]));
-                Ui.Place(card, MiniPadding + c * CommPodVaultStep, 4f, MiniCardWidth, MiniCardHeight);
+                var view = AddCard(content, cards[c], MiniPadding + c * CommPodVaultStep, 4f, MiniatureScale, ClickFor(screen, cards[c]));
+                var card = (RectTransform)view.transform;
                 // Hovering or holding a covered card lifts it into the row's top margin and in front of the next card.
                 if (c < cards.Count - 1) card.gameObject.AddComponent<CoveredCardLift>().Init(CommPodVaultLift, () => ReduceMotion);
             }

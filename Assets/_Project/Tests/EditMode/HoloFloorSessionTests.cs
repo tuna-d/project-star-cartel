@@ -97,7 +97,6 @@ namespace StarCartel.Tests
             var column = FloorOf(game).Single();
 
             Assert.IsTrue(column.IsComplete);
-            Assert.IsTrue(column.HasAddOns);
             Assert.AreEqual(1, column.AddOns.Count);
             Assert.AreEqual(2 + CoreInfo.SpaceStationTax, column.Tax);
             CollectionAssert.AreEqual(new[] { 1, 2 }, column.TaxLadder);
@@ -114,7 +113,7 @@ namespace StarCartel.Tests
 
             var column = FloorOf(game).Single();
 
-            Assert.IsFalse(column.HasAddOns);
+            Assert.IsEmpty(column.AddOns);
             Assert.AreEqual(0, column.AddOnTax);
             Assert.AreEqual(2, column.Tax);
             CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, column.TaxLadder);

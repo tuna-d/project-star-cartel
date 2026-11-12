@@ -807,6 +807,37 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompleteMiniatureRimGlow_IsABandOutsideTheFrame_AndSwingsClearlyHalfABreathApart([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            _renderer.ReduceMotion = false;
+            var game = TablesInPlay();
+            game.Execute(new EndTurn(P0));
+            yield return Show(game, OneHuman);
+            var glow = RimGlow(StarSystemId.Lyra);
+            var frame = RimOf(StarSystemId.Lyra);
+            Assert.AreSame(Surfaces.RimGlow, glow.sprite);
+            Assert.AreEqual(Image.Type.Sliced, glow.type);
+            var frameBounds = Bounds(frame);
+            var glowBounds = Bounds((RectTransform)glow.transform);
+            Assert.GreaterOrEqual(frameBounds.xMin - glowBounds.xMin, 3f, "The band reaches past the frame on the left.");
+            Assert.GreaterOrEqual(glowBounds.xMax - frameBounds.xMax, 3f, "...right.");
+            Assert.GreaterOrEqual(glowBounds.yMax - frameBounds.yMax, 3f, "...top.");
+            Assert.GreaterOrEqual(frameBounds.yMin - glowBounds.yMin, 3f, "...bottom.");
+            Assert.Less(glowBounds.width, frameBounds.width * 1.8f, "It hugs the frame.");
+            Assert.IsNull(glow.GetComponentInParent<Mask>(), "No mask clips the band.");
+            Assert.IsNull(glow.GetComponentInParent<RectMask2D>(), "...nor a rect mask.");
+
+            yield return PlayModeWait.Until(() => glow.color.a > 0.9f * 0.97f, "the glow to reach full strength", 6f);
+            var high = glow.color.a;
+            var start = Time.unscaledTimeAsDouble;
+            yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);
+            Assert.Less(glow.color.a, high * 0.6f, "Half a breath later the glow is much dimmer.");
+            Assert.Greater(glow.color.a, high * 0.3f, "...but still visible.");
+        }
+
+        [UnityTest]
         public IEnumerator CompleteMiniatureFrame_KeepsItsPhaseAcrossPodRebuild([Values(false, true)] bool portrait)
         {
             yield return Open();
@@ -1080,6 +1111,7 @@ namespace StarCartel.Tests
             foreach (var opponent in opponents)
             {
                 var pod = _renderer.CommPodOf(opponent.Player);
+                Assert.IsNull(pod.Find("Match Point pulse"), "A Match Point pod has no glow.");
                 var tag = (RectTransform)pod.Find("Match Point");
                 Assert.IsNotNull(tag, $"{opponent.Player} shows the Match Point tag.");
                 var tagBounds = Bounds(tag);
@@ -1291,6 +1323,93 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(vault);
             var shown = _renderer.CommPodDrawerOf(P2).Find("Vault cards").GetComponentsInChildren<CardPointer>().Select(p => p.name).ToArray();
             CollectionAssert.AreEqual(vault, shown);
+        }
+
+        [UnityTest]
+        public IEnumerator VaultCardsAreUprightMiniatureFaces_AndTheDrawerEndsBelowThem()
+        {
+            yield return Open();
+            yield return Show(TablesInPlay());
+            _renderer.ReduceMotion = true;
+            _renderer.ToggleCommPod(P2);
+            Canvas.ForceUpdateCanvases();
+            var drawer = _renderer.CommPodDrawerOf(P2);
+            var row = drawer.Find("Vault cards");
+            var faces = row.GetComponentsInChildren<CardView>();
+            Assert.IsNotEmpty(faces, "Vault cards show their actual faces, including the Crystal chip.");
+            foreach (var face in faces)
+            {
+                var bounds = Bounds((RectTransform)face.transform);
+                Assert.Greater(bounds.height, bounds.width, "Each face is upright.");
+                Assert.AreEqual(56f, bounds.width / drawer.lossyScale.x, 0.1f, "The face is the Comm Pod miniature size.");
+            }
+            Assert.AreEqual(8f, (Bounds((RectTransform)row).yMin - Bounds(drawer).yMin) / drawer.lossyScale.y, 0.1f);
+        }
+
+        [UnityTest]
+        public IEnumerator AnEmptyVaultDrawerEndsUnderItsLabel()
+        {
+            yield return Open();
+            yield return Show(TablesInPlay());
+            _renderer.ReduceMotion = true;
+            _renderer.ToggleCommPod(P1);
+            Canvas.ForceUpdateCanvases();
+            var drawer = _renderer.CommPodDrawerOf(P1);
+            var label = (RectTransform)drawer.Find("Vault");
+            Assert.That((Bounds(label).yMin - Bounds(drawer).yMin) / drawer.lossyScale.y, Is.InRange(0f, 8.1f),
+                "An empty Vault leaves only bottom padding below its label, rather than an unused card row.");
+        }
+
+        internal static Game MixedVaultGame()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var ids = new[] { "money.1", "money.5", "action.bounty", "money.3" };
+            var deck = Enumerable.Range(0, 100).Select(i => definitions.First(d => d.Id == ids[i % ids.Length])).ToArray();
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 6; turn++)
+            {
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Take(3).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P1, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator MixedVaultFacesOverlapInValueOrder_Scroll_AndLiftWhenHoveredOrHeld([Values(-1, 0)] int pointerId)
+        {
+            yield return Open();
+            var game = MixedVaultGame();
+            yield return Show(game);
+            _renderer.ReduceMotion = true;
+            _renderer.ToggleCommPod(P1);
+            Canvas.ForceUpdateCanvases();
+            var row = _renderer.CommPodDrawerOf(P1).Find("Vault cards");
+            var scroll = row.GetComponent<ScrollRect>();
+            Assert.IsTrue(scroll.horizontal);
+            Assert.Greater(scroll.content.rect.width, ((RectTransform)row).rect.width);
+            var faces = row.GetComponentsInChildren<CardView>();
+            var ordered = game.ViewFor(P0).Vaults[P1].OrderByDescending(c => c.Definition.CashValue).ToArray();
+            CollectionAssert.AreEqual(ordered.Select(c => c.ToString()), faces.Select(f => f.name));
+            Assert.IsTrue(ordered.Any(c => c.Definition.Kind != CardKind.Money));
+            for (var i = 1; i < faces.Length; i++)
+                Assert.IsTrue(Bounds((RectTransform)faces[i - 1].transform).Overlaps(Bounds((RectTransform)faces[i].transform)));
+            var first = (RectTransform)faces[0].transform;
+            var rest = first.anchoredPosition;
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = pointerId };
+            if (pointerId < 0) ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            else ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+            yield return PlayModeWait.Until(() => first.anchoredPosition.y > rest.y + 3.9f, "the covered miniature to lift");
+            Assert.AreEqual(scroll.content.childCount - 1, first.GetSiblingIndex());
+            if (pointerId < 0) ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            else ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+            yield return PlayModeWait.Until(() => first.GetSiblingIndex() == 0 && first.anchoredPosition == rest, "the miniature to return");
+            scroll.horizontalNormalizedPosition = 1f;
+            Canvas.ForceUpdateCanvases();
+            Assert.Less(scroll.content.anchoredPosition.x, 0f, "The row can scroll to the cards at its end.");
         }
 
         [UnityTest]

@@ -120,6 +120,54 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator AStarSystemChoiceThatIsNotATaxLevy_DrawsNoAmountOnItsButtons()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Kind == CardKind.DualPlanet).InstanceId, DropZone.Table);
+            Assert.Greater(session.Screen.SelectableSystems.Count, 1);
+            Assert.IsEmpty(session.Screen.SystemTaxOffers);
+
+            Renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Any(x => x.isActiveAndEnabled), "the choice buttons");
+
+            var buttons = Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Where(b => b.isActiveAndEnabled).ToArray();
+            foreach (var id in session.Screen.SelectableSystems)
+            {
+                var button = buttons.Single(b => b.LabelText() == StarSystems.Get(id).Name.ToUpperInvariant());
+                Assert.IsFalse(button.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Tax"), "A Planet's placement shows names only, as before.");
+                Assert.AreEqual(52f, ((RectTransform)button.transform).rect.height, 0.01f, "The button keeps its one-line height.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ATaxLevysStarSystemButtons_AreTallerThanOtherChoices_AndKeepTheirColouredEdge()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
+            Assert.IsNotEmpty(session.Screen.SystemTaxOffers);
+
+            Renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Any(x => x.isActiveAndEnabled), "the choice buttons");
+
+            var buttons = Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Where(b => b.isActiveAndEnabled).ToArray();
+            foreach (var offer in session.Screen.SystemTaxOffers)
+            {
+                var button = buttons.Single(b => b.LabelText() == StarSystems.Get(offer.System).Name.ToUpperInvariant());
+                var stripe = button.GetComponentsInChildren<Image>().Single(i => i.name == "Stripe");
+                Assert.AreEqual(CardPalette.SystemColour(offer.System), stripe.color, "The coloured left edge is unchanged.");
+                Assert.Greater(((RectTransform)button.transform).rect.height, 52f);
+            }
+            var cancel = buttons.Single(b => b.LabelText() == "CANCEL");
+            Assert.AreEqual(52f, ((RectTransform)cancel.transform).rect.height, 0.01f, "CANCEL is unchanged.");
+        }
+
+        [UnityTest]
         public IEnumerator ChoosingAnOpponentsCard_OpensNoDrawer_LightsThePodsWithTargets_AndDimsTheOthers(
             [Values(0, 1)] int action)
         {

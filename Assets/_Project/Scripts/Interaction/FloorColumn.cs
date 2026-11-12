@@ -45,8 +45,6 @@ namespace StarCartel.Interaction
         /// <summary>Every card of the column in the order it is stacked: its Planets, then its add-ons.</summary>
         public IReadOnlyList<Card> Stack { get; }
 
-        public bool HasAddOns => AddOns.Count > 0;
-
         /// <summary>What the add-ons of this Planet Group add to the Tax.</summary>
         public int AddOnTax { get; }
 

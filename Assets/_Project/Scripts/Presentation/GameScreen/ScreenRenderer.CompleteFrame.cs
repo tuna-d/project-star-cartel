@@ -8,10 +8,11 @@ namespace StarCartel.Presentation
     {
         private const float CompleteFrameMargin = 3f;
         private const float CompleteFrameThickness = 1.5f;
-        private const float RimBreathPeriod = 2.6f;
+        /// <summary>Seconds of one breath of a Complete System's rim glow.</summary>
+        public const float RimBreathPeriod = 2.6f;
         private const float RimBreathLow = 0.45f;
-        private const float RimGlowOpacity = 0.55f;
-        private const float RimGlowSpread = 1.8f;
+        private const float RimGlowOpacity = 0.9f;
+        private const float RimGlowReach = 9f;
         private const float SheenPeriod = 4f;
         private const float SheenSweep = 1.4f;
         private const float SheenOpacity = 0.16f;
@@ -35,10 +36,13 @@ namespace StarCartel.Presentation
             var left = cardLeft - margin;
             var upper = top - margin;
 
-            var glow = Ui.Panel("Rim glow", column, CardPalette.WithAlpha(colour, RimGlowOpacity), Surfaces.SoftGlow);
-            glow.type = Image.Type.Simple;
+            // A soft band hugging the frame line from outside, so the cards never hide it.
+            var reach = RimGlowReach * scale;
+            var glow = Ui.Panel("Rim glow", column, CardPalette.WithAlpha(colour, RimGlowOpacity), Surfaces.RimGlow);
+            glow.type = Image.Type.Sliced;
+            glow.pixelsPerUnitMultiplier = Surfaces.RimGlowTextureReach / reach;
             glow.raycastTarget = false;
-            Ui.Place(glow.rectTransform, left + w / 2f - w * RimGlowSpread / 2f, upper + h / 2f - h * RimGlowSpread / 2f, w * RimGlowSpread, h * RimGlowSpread);
+            Ui.Place(glow.rectTransform, left - reach, upper - reach, w + 2f * reach, h + 2f * reach);
 
             var frame = Ui.Rect("Complete frame", column);
             Ui.Place(frame, left, upper, w, h);

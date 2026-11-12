@@ -26,6 +26,27 @@ namespace StarCartel.Tests
     {
         private bool _reduceMotionBefore;
 
+        [UnityTest]
+        public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.MixedVaultGame(), openHands: true).Screen;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+                if (!renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-528-vault-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-528-vault-portrait.png", Redraw);
+        }
+
         /// <summary>A Galactic Gala between payments, with the paid total and remaining debt.</summary>
         [UnityTest]
         public IEnumerator SavesAGalacticGalaMidPayment_InLandscapeAndPortrait()
@@ -253,6 +274,23 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        [UnityTest]
+        public IEnumerator SavesLiveTaxChips_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            void Redraw() { renderer.ReduceMotion = true; renderer.Render(session.Screen, false); }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tax-chips-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
+        }
+
         /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
         [UnityTest]
         public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
@@ -288,6 +326,40 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-sheen.png", () => Show(floor, false, false), ready: MidSheen);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-pod-landscape.png", () => Show(drawer, true, true));
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-512-pod-portrait.png", () => Show(drawer, true, true));
+        }
+
+        /// <summary>The Complete System rim glow at the top and at the bottom of its breath, on the Holo Floor and on a Comm Pod miniature (ticket 522).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheRimGlow_AtTheTopAndBottomOfItsBreath()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool openDrawer)
+            {
+                renderer.ReduceMotion = false;
+                renderer.OneCommPodAtATime = false;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-high.png", () => Show(floor, false), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-low.png", () => Show(floor, false), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-high.png", () => Show(drawer, true), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-low.png", () => Show(drawer, true), ready: At(0.5f));
         }
 
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
@@ -854,7 +926,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.09 s into the Accordion (halfway), as
+        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.04 s into the Accordion (a little over halfway of its way: the curve starts fast), as
         /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
         /// </summary>
         [UnityTest]
@@ -885,7 +957,7 @@ namespace StarCartel.Tests
                 var first = column.GetComponentsInChildren<CardView>()[0];
                 UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
                     UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
-                yield return new WaitForSecondsRealtime(0.09f);
+                yield return new WaitForSecondsRealtime(0.04f);
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, name);
                 UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
@@ -1278,6 +1350,29 @@ namespace StarCartel.Tests
             session.SelectSystem(GameCore.StarSystemId.Draco);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-offered-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-offered-portrait.png", Redraw);
+        }
+
+        /// <summary>Saves the Star System choice bar of a Regional and of a Universal Tax Levy as <c>Logs/screenshot-tax-choice-regional-landscape.png</c>, <c>-universal-</c> and <c>-portrait.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTaxLevyStarSystemChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var levy in new[] { ("regional", "tax.regional.draco-andromeda"), ("universal", "tax.universal") })
+            {
+                var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == levy.Item2).InstanceId);
+                session.ChoosePlay(0);
+                void Redraw() => renderer.Render(session.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tax-choice-{levy.Item1}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tax-choice-{levy.Item1}-portrait.png", Redraw);
+            }
         }
 
         [UnityTest]

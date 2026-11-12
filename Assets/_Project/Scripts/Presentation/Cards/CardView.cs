@@ -101,7 +101,6 @@ namespace StarCartel.Presentation
 
         private CardVisual _visual;
         private bool _plateOnTop;
-        private bool _paymentValueOnTop;
         private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
@@ -195,18 +194,6 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>Places the value over the name band only while this card lies under the Payment Ledger. Crystal cards and cards worth nothing never show this pill.</summary>
-        public bool PaymentValueOnTop
-        {
-            get => _paymentValueOnTop;
-            set
-            {
-                if (_paymentValueOnTop == value) return;
-                _paymentValueOnTop = value;
-                StackArtAndPlate();
-            }
-        }
-
         private float _ruleBaseSize;
 
         /// <summary>
@@ -254,7 +241,7 @@ namespace StarCartel.Presentation
             SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
             icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
-            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + (_paymentValueOnTop ? 0f : shift))) * scale;
+            cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
         }
 
         /// <summary>Lays a top-anchored strip <paramref name="top"/> below the card's top edge and <paramref name="height"/> tall (table-size pixels).</summary>
