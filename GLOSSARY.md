@@ -233,7 +233,7 @@ A place on the game screen where a dragged card can be let go to act on it: the 
 _Avoid_: Target area, slot, drop target
 
 **Holo Floor**:
-The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System and how many Planets it holds of how many, with a faint outline for each missing Planet; its Tax is written on its cards, and in the heading only for a Complete System that carries an Add-on; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System and how many Planets it holds of how many, with a faint outline for each missing Planet and, under the column, its current Tax, Add-ons included; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
 _Avoid_: Orbit Rail, orbit map, board, mat, slots
 
 **Comm Pod**:
