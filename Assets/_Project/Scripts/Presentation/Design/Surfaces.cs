@@ -153,6 +153,9 @@ namespace StarCartel.Presentation
         /// <summary>Pixels of the <see cref="RimGlow"/> texture on each side of its frame: set the image's pixelsPerUnitMultiplier to this over the wanted reach.</summary>
         public const float RimGlowTextureReach = 32f;
 
+        /// <summary>How opaque the <see cref="RimGlow"/> band is at the frame's edge, before the glow's own breath scales it.</summary>
+        private const float RimGlowEdgeStrength = 0.76f;
+
         /// <summary>
         /// A soft white band that lies only just outside a thin rectangular frame (its middle is empty), brightest at the
         /// frame line and fading to nothing outward: the breathing glow of a Complete System. Sliced; place it the wanted
@@ -170,8 +173,11 @@ namespace StarCartel.Presentation
                 var px = Mathf.Abs(x + 0.5f - s / 2f) - core / 2f;
                 var py = Mathf.Abs(y + 0.5f - s / 2f) - core / 2f;
                 var outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude + Mathf.Min(Mathf.Max(px, py), 0f);
-                var fade = 1f - Mathf.Clamp01(outside / reach);
-                return Mathf.Pow(fade, 1.6f) * Mathf.Clamp01(outside + 0.5f);
+                // Mockup falloff: about three quarters strong at the edge (as a blurred, slightly spread shadow is), easing out
+                // smoothly so the band ends exactly at its reach, where a neighbour's room begins.
+                var t = Mathf.Clamp01(outside / reach);
+                var fade = 1f - t * t * (3f - 2f * t);
+                return RimGlowEdgeStrength * fade * Mathf.Clamp01(outside + 0.5f);
             });
             return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, reach);
         }

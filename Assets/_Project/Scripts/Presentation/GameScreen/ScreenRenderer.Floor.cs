@@ -41,6 +41,9 @@ namespace StarCartel.Presentation
         private const float FloorColumnGapShare = 1f / 3f;
         private const float FloorMinColumnGap = Tokens.Space.S;
 
+        /// <summary>How far a Complete System's glow reaches out from its stack at the full card scale, before the column gap limits it.</summary>
+        private const float FloorRimReach = 10f;
+
         /// <summary>A column's reflection: its height (every row keeps this room below its columns) and its opacity.</summary>
         private const float FloorReflectionRoom = 26f, FloorReflectionOpacity = 0.16f;
 
@@ -64,7 +67,7 @@ namespace StarCartel.Presentation
         private readonly Dictionary<int, CanvasGroup> _heldColumnParts = new Dictionary<int, CanvasGroup>();
 
         /// <summary>Names of the parts of a column that come with its cards: they wait for a received card to land.</summary>
-        private static readonly string[] ColumnPartNames = { "Complete frame", "Label", "Tax", "Reflection", "Missing" };
+        private static readonly string[] ColumnPartNames = { "Rim glow", "Complete frame", "Label", "Tax", "Reflection", "Missing" };
 
         /// <summary>How long the parts of a column take to appear once a received card has landed.</summary>
         private const float ColumnPartsFade = 0.25f;
@@ -173,11 +176,14 @@ namespace StarCartel.Presentation
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
         private readonly struct FloorGeometry
         {
-            public readonly float Scale, Step, Pitch, LabelHeight, RowHeight, Top, LabelGap, TaxRoom;
+            public readonly float Scale, FullScale, Step, Pitch, Gap, LabelHeight, RowHeight, Top, LabelGap, TaxRoom;
 
-            private FloorGeometry(float scale, float step, float pitch, float labelHeight, float rowHeight, float top, float labelGap, float taxRoom)
+            private FloorGeometry(float scale, float fullScale, float step, float pitch, float gap, float labelHeight, float rowHeight, float top,
+                float labelGap, float taxRoom)
             {
                 Scale = scale;
+                FullScale = fullScale;
+                Gap = gap;
                 Step = step;
                 Pitch = pitch;
                 LabelHeight = labelHeight;
@@ -186,6 +192,12 @@ namespace StarCartel.Presentation
                 LabelGap = labelGap;
                 TaxRoom = taxRoom;
             }
+
+            /// <summary>
+            /// How far a Complete System's glow reaches: <see cref="FloorRimReach"/> at the full card scale, smaller on smaller
+            /// cards, and never past half the gap to the next column, so two glows side by side never meet.
+            /// </summary>
+            public float RimReach => Mathf.Min(FloorRimReach * Scale / FullScale, Gap / 2f);
 
             public float CardWidthScaled => CardWidth * Scale;
             public float CardHeightScaled => CardHeight * Scale;
@@ -261,7 +273,7 @@ namespace StarCartel.Presentation
                 var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step + drop * scale + taxRoom;
                 var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
-                return new FloorGeometry(scale, step, pitch, labelHeight, content, top, labelGap, taxRoom);
+                return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, taxRoom);
             }
         }
 
@@ -321,8 +333,7 @@ namespace StarCartel.Presentation
             RectTransform rim = null;
             if (column.IsComplete)
             {
-                rim = ShowCompleteFrame(rect, colour, 0f, width, stackHeight - geometry.StackTop,
-                    geometry.StackTop, geometry.Scale / MiniatureScale);
+                rim = ShowCompleteFrame(rect, colour, 0f, width, stackHeight - geometry.StackTop, geometry.RimReach, geometry.StackTop);
             }
 
             ShowColumnLabel(screen, rect, column, colour, geometry);
