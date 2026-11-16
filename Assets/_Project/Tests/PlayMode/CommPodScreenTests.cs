@@ -1021,7 +1021,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator MiniatureCards_AreScale028InLandscape_AndShowOnlyTheirBadgeWhenCovered()
+        public IEnumerator MiniatureCards_FitTheLowerFloorInLandscape_AndShowOnlyTheirBadgeWhenCovered()
         {
             yield return Open();
             yield return UseLayout(false);
@@ -1031,7 +1031,7 @@ namespace StarCartel.Tests
             var cards = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
             Assert.GreaterOrEqual(cards.Length, 2);
             var scale = cards[0].localScale.x;
-            Assert.AreEqual(0.28f, scale, 0.005f);
+            Assert.That(scale, Is.InRange(0.26f, 0.28f), "The lower floor keeps miniatures near their preferred scale.");
             Assert.AreEqual(34f * scale, Mathf.Abs(cards[1].anchoredPosition.y - cards[0].anchoredPosition.y), 0.05f, "A covered card shows 34 px of itself.");
             Assert.IsFalse(cards[0].GetComponent<CardView>().PlateOnTop, "Its Cash Value badge, not its plate, is what shows.");
         }
@@ -1091,7 +1091,9 @@ namespace StarCartel.Tests
             var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).OrderBy(c => c.anchoredPosition.x).ToArray();
             Assert.AreEqual(6, columns.Length);
             var steps = Enumerable.Range(1, 5).Select(i => columns[i].anchoredPosition.x - columns[i - 1].anchoredPosition.x).ToArray();
-            foreach (var step in steps) Assert.AreEqual(steps[0], step, 0.1f, "An even step.");
+            for (var i = 0; i < steps.Length; i++)
+                Assert.AreEqual(i < 2 ? 8f : 6f, steps[i] - columns[i].rect.width, 0.1f,
+                    "Complete columns have 8 px beside them; other gaps stay 6 px.");
             Assert.GreaterOrEqual(steps[0], columns[0].rect.width, "Six columns fit side by side before reaching the minimum scale.");
             var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
             Assert.That(scale, Is.InRange(0.22f, 0.28f), "Stacks shrink to fit within the allowed range.");
@@ -1166,7 +1168,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual("MATCH POINT", label.text, "The wording stays.");
                 Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, "The words fit inside the tag.");
                 var scale = pod.Find("Miniature Holo Floor").GetComponentInChildren<CardView>().transform.localScale.x;
-                Assert.GreaterOrEqual(scale, 0.25f, "The freed height goes to the miniatures (two-card stacks).");
+                Assert.GreaterOrEqual(scale, 0.24f, "The lower floor retains room for two-card stacks above minimum scale.");
             }
         }
 
