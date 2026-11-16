@@ -157,7 +157,10 @@ namespace StarCartel.Tests
                 Assert.Greater(bounds.yMin, LocalBounds((RectTransform)key.Find("Turn timer"), _layout.SafeArea).yMax);
                 var hand = _renderer.HandOf(_renderer.Viewer);
                 var obstacles = hand.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform)
-                    .Concat(new[] { (RectTransform)hand.Find("Hand pip strip"), _renderer.VaultOf(_renderer.Viewer) })
+                    .Concat(new[] { (RectTransform)hand.Find("Hand pip strip") })
+                    .Concat(_renderer.VaultOf(_renderer.Viewer).GetComponentsInChildren<Graphic>()
+                        .Where(g => g.color.a > 0f && (!(g is TMP_Text text) || !string.IsNullOrEmpty(text.text)))
+                        .Select(g => g.rectTransform))
                     .Concat(_renderer.FloorColumns)
                     .Concat(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<RectTransform>())
                         .Where(t => t.name == "Tax" || t.name == "Reflection"))
