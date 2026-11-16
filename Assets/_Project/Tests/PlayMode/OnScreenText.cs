@@ -57,7 +57,7 @@ namespace StarCartel.Tests
                 if (graphic.canvasRenderer.cull || graphic.canvasRenderer.GetInheritedAlpha() * graphic.color.a < 0.2f) continue;
                 if (graphic.transform.IsChildOf(text.transform)) continue;
                 // A rim's soft glow and the sheen band are haze with a large rect, not a surface laid over the text.
-                if (graphic.name is "Rim glow" or "Sheen band") continue;
+                if (graphic.name is ScreenRenderer.RimGlowName or "Sheen band") continue;
                 var local = graphic.rectTransform.InverseTransformPoint(centre);
                 if (!graphic.rectTransform.rect.Contains(local)) continue;
                 return $"{PathOf(graphic.transform)} (alpha {graphic.color.a:0.00})";

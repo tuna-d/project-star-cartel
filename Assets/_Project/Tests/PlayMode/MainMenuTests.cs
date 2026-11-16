@@ -111,7 +111,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.8.3", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.4", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         private static float Edge(Graphic graphic, bool top, Color32 colour, bool left)
@@ -141,6 +141,13 @@ namespace StarCartel.Tests
                 SceneManager.LoadScene(GameLaunch.MainMenuScene);
                 yield return PlayModeWait.Until(() => GameObject.Find("Mission tab") != null, "the menu");
                 var online = GameObject.Find("Online tab");
+                var lockObject = GameObject.Find("Online lock");
+                Assert.IsNotNull(lockObject, "ONLINE uses the smooth padlock image.");
+                var padlock = lockObject.GetComponent<Image>();
+                Assert.AreEqual(Tokens.Colors.TextMuted, padlock.color);
+                Assert.AreEqual(new Vector2(18f, 18f), padlock.rectTransform.sizeDelta, "The square padlock is drawn undistorted.");
+                Assert.AreEqual(0f, padlock.sprite.texture.GetPixelBilinear(0.5f, 0.35f).a, 0.01f,
+                    "The keyhole shows the surface behind it.");
                 Assert.IsNotNull(online, "ONLINE sits beside NEW MISSION.");
                 var count = GameObject.Find("Player count").GetComponent<TMP_Text>().text;
                 Assert.IsTrue(online.GetComponent<Button>().IsInteractable());

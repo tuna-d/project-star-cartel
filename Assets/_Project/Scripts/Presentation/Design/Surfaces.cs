@@ -24,6 +24,7 @@ namespace StarCartel.Presentation
         private static Sprite _glass;
         private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
+        private static Sprite _padlock;
         private static Sprite _disc;
         private static Sprite _softGlow;
         private static Sprite _ring;
@@ -51,6 +52,28 @@ namespace StarCartel.Presentation
 
         /// <summary>A white, dashed outline of a card's shape on a transparent ground, tinted by its colour: the place of an empty pile.</summary>
         public static Sprite DashedCardOutline => _dashedCardOutline != null ? _dashedCardOutline : _dashedCardOutline = BuildDashedCardOutline();
+
+        /// <summary>L1 Classic: a rounded body and round shackle with a transparent keyhole, shared by every locked control.</summary>
+        public static Sprite Padlock => _padlock != null ? _padlock : _padlock = BuildShape(64, PadlockCover);
+
+        // Coordinates follow the approved 16 x 16 mockup (y down). Signed distances keep all edges antialiased.
+        private static float PadlockCover(float x, float y, System.Func<float, float> edge)
+        {
+            var p = new Vector2((x + 1f) * 8f, (1f - y) * 8f);
+            float Box(Vector2 centre, Vector2 half, float radius)
+            {
+                var q = new Vector2(Mathf.Abs(p.x - centre.x), Mathf.Abs(p.y - centre.y)) - half + Vector2.one * radius;
+                return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude
+                    + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+            }
+            var body = Box(new Vector2(8f, 11.2f), new Vector2(5.8f, 4.2f), 2f);
+            var shackle = p.y < 5.2f
+                ? Mathf.Abs((p - new Vector2(8f, 5.2f)).magnitude - 3.4f) - 0.95f
+                : new Vector2(Mathf.Abs(p.x - 8f) - 3.4f, p.y - Mathf.Clamp(p.y, 5.2f, 7.4f)).magnitude - 0.95f;
+            var hole = Mathf.Min((p - new Vector2(8f, 10.4f)).magnitude - 1.35f,
+                Box(new Vector2(8f, 11.7f), new Vector2(0.65f, 1.3f), 0.5f));
+            return edge(-Mathf.Max(Mathf.Min(body, shackle), -hole) / 8f);
+        }
 
         /// <summary>A white disc on a transparent ground, tinted by its colour: a Planet, an avatar badge, a spark.</summary>
         public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(DiscFill - Mathf.Sqrt(x * x + y * y)));
@@ -130,6 +153,9 @@ namespace StarCartel.Presentation
         /// <summary>Pixels of the <see cref="RimGlow"/> texture on each side of its frame: set the image's pixelsPerUnitMultiplier to this over the wanted reach.</summary>
         public const float RimGlowTextureReach = 32f;
 
+        /// <summary>How opaque the <see cref="RimGlow"/> band is at the frame's edge, before the glow's own breath scales it.</summary>
+        private const float RimGlowEdgeStrength = 0.76f;
+
         /// <summary>
         /// A soft white band that lies only just outside a thin rectangular frame (its middle is empty), brightest at the
         /// frame line and fading to nothing outward: the breathing glow of a Complete System. Sliced; place it the wanted
@@ -147,8 +173,11 @@ namespace StarCartel.Presentation
                 var px = Mathf.Abs(x + 0.5f - s / 2f) - core / 2f;
                 var py = Mathf.Abs(y + 0.5f - s / 2f) - core / 2f;
                 var outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude + Mathf.Min(Mathf.Max(px, py), 0f);
-                var fade = 1f - Mathf.Clamp01(outside / reach);
-                return Mathf.Pow(fade, 1.6f) * Mathf.Clamp01(outside + 0.5f);
+                // Mockup falloff: about three quarters strong at the edge (as a blurred, slightly spread shadow is), easing out
+                // smoothly so the band ends exactly at its reach, where a neighbour's room begins.
+                var t = Mathf.Clamp01(outside / reach);
+                var fade = 1f - t * t * (3f - 2f * t);
+                return RimGlowEdgeStrength * fade * Mathf.Clamp01(outside + 0.5f);
             });
             return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, reach);
         }

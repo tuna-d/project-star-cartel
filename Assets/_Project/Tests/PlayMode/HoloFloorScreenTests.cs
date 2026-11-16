@@ -218,8 +218,10 @@ namespace StarCartel.Tests
             Assert.IsNotNull(frame, "The complete Lyra stack has a rim.");
             Assert.IsNull(column.Find("Complete glow"));
             var expected = CardPalette.SystemColour(StarSystemId.Lyra);
-            expected.a = 0.7f;
-            Assert.AreEqual(expected, frame.Find("Top").GetComponent<Image>().color);
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color;
+            Assert.AreEqual(expected.r, glow.r, 0.01f, "The glow is in the Star System's colour.");
+            Assert.AreEqual(expected.g, glow.g, 0.01f);
+            Assert.AreEqual(expected.b, glow.b, 0.01f);
             Assert.IsNull(frame.GetComponent<Image>(), "The rim has no fill.");
             Assert.AreEqual(0f, column.GetComponent<Image>().color.a, "An idle complete column has no accent fill.");
             Assert.IsNull(_renderer.FloorColumns[2].Find("Complete frame"), "An incomplete system has no rim.");
@@ -235,7 +237,7 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             var column = _renderer.FloorColumns[0];
             Assert.IsEmpty(column.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Comet")), "No comet panels remain.");
-            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             var band = (RectTransform)column.Find("Complete frame/Sheen").GetChild(0);
             Assert.IsNotNull(band.parent.GetComponent<RectMask2D>(), "The sheen is clipped to the frame.");
             var low = float.MaxValue;
@@ -252,39 +254,139 @@ namespace StarCartel.Tests
             Assert.Greater(xs.Max() - xs.Min(), ((RectTransform)band.parent).rect.width * 0.5f, "The sheen sweeps across the frame.");
         }
 
+        /// <summary>The rect of a column's cards: the union of its card views, the stack the rim wraps.</summary>
+        private static Rect StackBounds(RectTransform column)
+        {
+            var cards = column.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+            return Rect.MinMaxRect(cards.Min(c => c.xMin), cards.Min(c => c.yMin), cards.Max(c => c.xMax), cards.Max(c => c.yMax));
+        }
+
+        /// <summary>How far past the stack a column's glow reaches on each side, in screen units.</summary>
+        private static (float Left, float Right, float Top, float Bottom) GlowReach(RectTransform column)
+        {
+            var stack = StackBounds(column);
+            var glow = Bounds((RectTransform)column.Find(ScreenRenderer.RimGlowName));
+            return (stack.xMin - glow.xMin, glow.xMax - stack.xMax, glow.yMax - stack.yMax, stack.yMin - glow.yMin);
+        }
+
         [UnityTest]
-        public IEnumerator CompleteSystemRimGlow_IsABandOutsideTheFrame_AndSwingsClearlyHalfABreathApart([Values(false, true)] bool portrait)
+        public IEnumerator CompleteSystemRim_HasNoLine_AndItsGlowStartsAtTheStacksEdge([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
             _renderer.ReduceMotion = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
             _renderer.Render(session.Screen, false);
             var column = _renderer.FloorColumns[0];
-            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             var frame = (RectTransform)column.Find("Complete frame");
-            Assert.AreSame(Surfaces.RimGlow, glow.sprite, "The glow is the soft band drawn around a frame.");
+            Assert.AreSame(Surfaces.RimGlow, glow.sprite, "The glow is the soft band drawn around the stack.");
             Assert.AreEqual(Image.Type.Sliced, glow.type);
-            var glowRect = (RectTransform)glow.transform;
-            var texture = Surfaces.RimGlow.texture;
-            Assert.AreEqual(0f, texture.GetPixel(texture.width / 2, texture.height / 2).a, "The band is empty inside the frame, so it never tints the cards.");
-            Assert.Greater(texture.GetPixel(texture.width / 2, (texture.height - 16) / 2 - 3).a, 0.3f, "...and brightest right outside the frame line.");
+            foreach (var edge in new[] { "Top", "Bottom", "Left", "Right" }) Assert.IsNull(frame.Find(edge), $"No frame line ({edge}).");
+            Assert.IsEmpty(frame.GetComponentsInChildren<Image>().Where(i => i.name != "Sheen band"), "Nothing but the sheen is drawn in the frame.");
+            var stack = StackBounds(column);
             var frameBounds = Bounds(frame);
-            var glowBounds = Bounds(glowRect);
-            Assert.GreaterOrEqual(frameBounds.xMin - glowBounds.xMin, 4f, "The band reaches past the frame on the left.");
-            Assert.GreaterOrEqual(glowBounds.xMax - frameBounds.xMax, 4f, "...right.");
-            Assert.GreaterOrEqual(glowBounds.yMax - frameBounds.yMax, 4f, "...top.");
-            Assert.GreaterOrEqual(frameBounds.yMin - glowBounds.yMin, 4f, "...bottom.");
-            Assert.Less(glowBounds.width, frameBounds.width * 1.6f, "It hugs the frame; it is no blob 1.8 times the column.");
+            Assert.AreEqual(stack.xMin, frameBounds.xMin, 0.01f, "The frame (the sheen's clip) is exactly the stack.");
+            Assert.AreEqual(stack.xMax, frameBounds.xMax, 0.01f);
+            Assert.AreEqual(stack.yMin, frameBounds.yMin, 0.01f);
+            Assert.AreEqual(stack.yMax, frameBounds.yMax, 0.01f);
 
-            // Half a breath apart the strength differs clearly: from the top of one breath to the bottom of the next.
-            var peak = 0.9f;
-            yield return PlayModeWait.Until(() => glow.color.a > peak * 0.97f, "the glow to reach full strength", 6f);
-            var high = glow.color.a;
+            var texture = Surfaces.RimGlow.texture;
+            Assert.AreEqual(0f, texture.GetPixel(texture.width / 2, texture.height / 2).a, "The band is empty inside the stack, so it never tints the cards.");
+            Assert.Greater(texture.GetPixel(texture.width / 2, (texture.height - 16) / 2 - 3).a, 0.3f, "...and brightest right outside the stack's edge.");
+
+            // The glow reaches the same on every side: 10 px at the full card scale (the Holo Floor's largest), less on smaller cards.
+            var reach = GlowReach(column);
+            var unit = _layout.transform.lossyScale.x;
+            var fullScale = (portrait ? 0.5f : 0.55f) * 1.3f;
+            var expected = 10f * unit * column.GetComponentInChildren<CardView>().transform.localScale.x / fullScale;
+            Assert.AreEqual(expected, reach.Left, 0.05f * unit);
+            Assert.AreEqual(expected, reach.Right, 0.05f * unit);
+            Assert.AreEqual(expected, reach.Top, 0.05f * unit);
+            Assert.AreEqual(expected, reach.Bottom, 0.05f * unit);
+            Assert.LessOrEqual(reach.Left, 10f * unit + 0.05f * unit, "Never more than 10 px.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteSystemRimGlow_StaysInsideItsRoom_AndNeighboursNeverOverlap_AtTheMinimumGap()
+        {
+            yield return Open(TwoCompleteSystemsAmongFive(), 2, false, CrowdedWidth, landscapeHeight: 1400);
+            var columns = _renderer.FloorColumns;
+            var unit = _layout.transform.lossyScale.x;
+            var gap = Bounds(columns[1]).xMin - Bounds(columns[0]).xMax;
+            Assert.AreEqual(8f * unit, gap, 0.5f, "The floor is crowded: the gap is at its 8 px minimum.");
+            Assert.IsNotNull(columns[0].Find("Complete frame"));
+            Assert.IsNotNull(columns[1].Find("Complete frame"), "Two Complete Systems stand side by side.");
+            for (var i = 0; i < 2; i++)
+            {
+                var reach = GlowReach(columns[i]);
+                foreach (var side in new[] { reach.Left, reach.Right })
+                    Assert.AreEqual(4f * unit, side, 0.05f * unit, "A glow never reaches past half the gap: 4 px at the 8 px minimum.");
+            }
+            var first = Bounds((RectTransform)columns[0].Find(ScreenRenderer.RimGlowName));
+            var second = Bounds((RectTransform)columns[1].Find(ScreenRenderer.RimGlowName));
+            Assert.LessOrEqual(first.xMax, second.xMin + 0.001f, "Two adjacent Complete Systems' glows never overlap.");
+        }
+
+        [UnityTest]
+        public IEnumerator CompleteSystemRimGlow_BreathesBetweenThirtyAndSixtyPercent_EveryTwoPointSixSeconds([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            _renderer.ReduceMotion = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var glow = _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
+            Assert.AreEqual(2.6f, ScreenRenderer.RimBreathPeriod, 0.0001f);
+            var low = float.MaxValue;
+            var high = 0f;
+            var breathStart = Time.unscaledTimeAsDouble;
+            while (Time.unscaledTimeAsDouble - breathStart < ScreenRenderer.RimBreathPeriod + 0.3f)
+            {
+                low = Mathf.Min(low, glow.color.a);
+                high = Mathf.Max(high, glow.color.a);
+                yield return null;
+            }
+            Assert.GreaterOrEqual(low, 0.3f - 0.001f, "The glow never dims below 30 %.");
+            Assert.LessOrEqual(high, 0.6f + 0.001f, "...nor brightens past 60 %.");
+            Assert.Less(low, 0.34f, "It does dim to about 30 %.");
+            Assert.Greater(high, 0.56f, "...and rises to about 60 %.");
+
+            // Two moments half a breath apart differ clearly, and both lie in the range.
+            yield return PlayModeWait.Until(() => glow.color.a > 0.58f, "the glow to near the top of its breath", 6f);
+            var strong = glow.color.a;
             var start = Time.unscaledTimeAsDouble;
             yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);
-            var low = glow.color.a;
-            Assert.Less(low, high * 0.6f, "Half a breath later the glow is much dimmer.");
-            Assert.Greater(low, high * 0.3f, "...but still visible.");
+            var weak = glow.color.a;
+            Assert.That(new[] { strong, weak }, Has.All.InRange(0.3f - 0.001f, 0.6f + 0.001f));
+            Assert.Greater(strong - weak, 0.15f, "Half a breath later the glow is clearly weaker.");
+        }
+
+        [UnityTest]
+        public IEnumerator TaxChipUnderACompleteSystem_DrawsOverItsGlow([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            var column = _renderer.FloorColumns[0];
+            var glow = column.Find(ScreenRenderer.RimGlowName);
+            var chip = column.Find("Tax");
+            Assert.Less(glow.GetSiblingIndex(), chip.GetSiblingIndex(), "The Tax chip is drawn after the glow, so it lies over it.");
+            Assert.Less(Bounds((RectTransform)glow).yMin, Bounds((RectTransform)chip).yMax, "The glow does reach down to the chip.");
+        }
+
+        [UnityTest]
+        public IEnumerator PaymentLayoutRim_FollowsTheSameLook([Values(false, true)] bool portrait)
+        {
+            yield return Open(Scenarios.PaymentDue, 2, portrait);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            _renderer.Render(session.Screen, false);
+            var complete = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
+            var frame = complete.Find("Complete frame");
+            foreach (var edge in new[] { "Top", "Bottom", "Left", "Right" }) Assert.IsNull(frame.Find(edge), $"No frame line ({edge}).");
+            var reach = GlowReach(complete);
+            var unit = _layout.transform.lossyScale.x;
+            Assert.Greater(reach.Left, 0f, "The glow starts at the stack's edge and reaches out.");
+            Assert.LessOrEqual(reach.Left, 10f * unit + 0.05f * unit);
+            Assert.AreEqual(reach.Left, reach.Right, 0.05f * unit);
+            Assert.AreEqual(reach.Left, reach.Top, 0.05f * unit);
         }
 
         [UnityTest]
@@ -297,18 +399,18 @@ namespace StarCartel.Tests
             var column = _renderer.FloorColumns[0];
             Assert.IsNotNull(column.Find("Complete frame"), "The frame stays.");
             Assert.IsNull(column.Find("Complete frame/Sheen"), "No sheen.");
-            var first = column.Find("Rim glow").GetComponent<Image>().color.a;
-            Assert.Greater(first, 0f);
+            var first = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a;
+            Assert.AreEqual(0.6f, first, 0.001f, "Reduce Motion holds the glow still at 60 %.");
             for (var i = 0; i < 40; i++) yield return null;
-            Assert.AreEqual(first, column.Find("Rim glow").GetComponent<Image>().color.a, 0f, "No breath.");
+            Assert.AreEqual(first, column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a, 0f, "No breath.");
 
             _renderer.ReduceMotion = false;
             _renderer.Render(session.Screen, false);
-            var glow = _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>();
+            var glow = _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             yield return null;
             var before = glow.color.a;
             _renderer.Render(session.Screen, false);
-            Assert.AreEqual(before, _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>().color.a, 0.1f,
+            Assert.AreEqual(before, _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a, 0.1f,
                 "A rebuilt column does not restart its breath.");
         }
 
@@ -543,6 +645,33 @@ namespace StarCartel.Tests
             for (var a = 0; a < columns.Length; a++)
                 for (var b = a + 1; b < columns.Length; b++)
                     Assert.IsFalse(columns[a].Overlaps(columns[b]), $"Columns {a} and {b} overlap.");
+        }
+
+        /// <summary>The landscape width at which <see cref="TwoCompleteSystemsAmongFive"/> crowds the Holo Floor to its minimum column gap.</summary>
+        private const int CrowdedWidth = 1000;
+
+        /// <summary>Five Planet Groups: a Complete Lyra and a Complete Draco side by side, then Orion, Cygnus and Andromeda with one Planet each.</summary>
+        internal static Scenario TwoCompleteSystemsAmongFive()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var ids = new[] { "planet.lyra", "planet.lyra", "planet.draco", "planet.draco", "planet.orion", "planet.cygnus", "planet.andromeda" };
+            var systems = new[]
+            {
+                StarSystemId.Lyra, StarSystemId.Lyra, StarSystemId.Draco, StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Cygnus,
+                StarSystemId.Andromeda,
+            };
+            var seats = new[] { 0, 2, 4, 6, 8, 10, 11 };
+            for (var i = 0; i < ids.Length; i++) deck[seats[i]] = definitions.First(d => d.Id == ids[i]);
+            var viewer = new PlayerId(0);
+            System.Func<Game, Command> Place(int i) => g => new PlacePlanet(viewer,
+                g.ViewFor(viewer).Hand.First(c => c.Definition.Id == ids[i]).InstanceId, systems[i]);
+            System.Func<Game, Command> end = g => new EndTurn(viewer);
+            System.Func<Game, Command> other = g => new EndTurn(new PlayerId(1));
+            // The opponent banks two Money so that their hand is back to seven when their second turn ends.
+            System.Func<Game, Command> vault = g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.Id == "money.1").InstanceId);
+            return new Scenario("Two complete among five", "Two Complete Systems side by side on a crowded Holo Floor.", 2, deck, new System.Func<Game, Command>[]
+                { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other, Place(6) });
         }
 
         /// <summary>The widest empty space between two neighbouring columns of one row, and the narrowest.</summary>

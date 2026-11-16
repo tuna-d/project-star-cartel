@@ -27,6 +27,49 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesTheOnlinePadlock_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the ONLINE tab");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rect = (RectTransform)canvas.transform;
+            foreach (var portrait in new[] { false, true })
+            {
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                rect.sizeDelta = new Vector2(width, height);
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the rebuilt ONLINE tab");
+                SnapCanvas(canvas, width, height, "screenshot-online-" + (portrait ? "portrait" : "landscape") + ".png");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesAdjacentCompleteMiniatures_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
+            void Redraw() => renderer.Render(screen, false);
+            // The "YOUR TURN" banner fades in over the scene; wait until it is gone so it covers nothing.
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
@@ -360,6 +403,57 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-low.png", () => Show(floor, false), ready: At(0.5f));
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-high.png", () => Show(drawer, true), ready: At(0f));
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-low.png", () => Show(drawer, true), ready: At(0.5f));
+        }
+
+        /// <summary>
+        /// The Complete System rim of ticket 532: a Complete System at the low and at the high point of its breath, and a crowded
+        /// Holo Floor (columns at their 8 px minimum gap) with two Complete Systems side by side, in landscape and portrait.
+        /// Saved as <c>Logs/screenshot-532-{low,high,crowded}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheCompleteRim_AtLowAndHighBreath_AndOnACrowdedFloor()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var single = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            single.PlaybackFinished();
+            var crowded = HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true);
+            crowded.PlaybackFinished();
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = false;
+                renderer.Render(session.Screen, false);
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-high-landscape.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-low-landscape.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-high-portrait.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-low-portrait.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1000, 1400, "screenshot-532-crowded-landscape.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("landscape", renderer, layout);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-crowded-portrait.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("portrait", renderer, layout);
+        }
+
+        private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
+        {
+            var columns = renderer.FloorColumns;
+            var corners = new Vector3[4];
+            float XMin(RectTransform r) { r.GetWorldCorners(corners); return corners.Min(c => c.x); }
+            float XMax(RectTransform r) { r.GetWorldCorners(corners); return corners.Max(c => c.x); }
+            var unit = layout.transform.lossyScale.x;
+            Debug.Log($"[532] {name}: {columns.Count} columns, gap {(XMin(columns[1]) - XMax(columns[0])) / unit} px, complete: " +
+                string.Join(",", columns.Select(c => c.Find("Complete frame") != null)));
         }
 
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
@@ -1702,7 +1796,12 @@ namespace StarCartel.Tests
         /// <summary>Renders the canvas as it stands now and saves it as <paramref name="fileName"/> under Logs.</summary>
         private static void Snap(DeviceLayout layout, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
         {
-            var rect = (RectTransform)layout.GetComponent<Canvas>().transform;
+            SnapCanvas(layout.GetComponent<Canvas>(), width, height, fileName, verify);
+        }
+
+        private static void SnapCanvas(Canvas canvas, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
+        {
+            var rect = (RectTransform)canvas.transform;
             var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var cameraObject = new GameObject("Screenshot camera", typeof(Camera));
             var camera = cameraObject.GetComponent<Camera>();
@@ -1726,6 +1825,24 @@ namespace StarCartel.Tests
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, image.EncodeToPNG());
+                if (fileName.StartsWith("screenshot-online-") || fileName.StartsWith("screenshot-locked-"))
+                {
+                    var glyph = canvas.GetComponentsInChildren<Image>().First(i => i.name == "Online lock" || i.name == "Lock");
+                    var corners = new Vector3[4];
+                    glyph.rectTransform.GetWorldCorners(corners);
+                    var low = camera.WorldToScreenPoint(corners[0]);
+                    var high = camera.WorldToScreenPoint(corners[2]);
+                    var x = Mathf.Clamp(Mathf.FloorToInt(low.x) - 8, 0, width - 1);
+                    var y = Mathf.Clamp(Mathf.FloorToInt(low.y) - 8, 0, height - 1);
+                    var w = Mathf.Clamp(Mathf.CeilToInt(high.x) + 8 - x, 1, width - x);
+                    var h = Mathf.Clamp(Mathf.CeilToInt(high.y) + 8 - y, 1, height - y);
+                    var crop = new Texture2D(w * 8, h * 8, TextureFormat.RGB24, false);
+                    for (var cy = 0; cy < h * 8; cy++)
+                    for (var cx = 0; cx < w * 8; cx++) crop.SetPixel(cx, cy, image.GetPixel(x + cx / 8, y + cy / 8));
+                    crop.Apply();
+                    File.WriteAllBytes(path.Replace(".png", "-crop.png"), crop.EncodeToPNG());
+                    Object.Destroy(crop);
+                }
                 Debug.Log($"[Star Cartel] Saved screenshot {path}");
             }
             finally

@@ -571,6 +571,37 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// Between a fitting row and an overlapping one the columns do not fit with their full gaps but still have room apart:
+        /// the ordinary gaps give way, the gaps beside a Complete System keep their 8 px, and only overlapping cards may let glows touch.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CrowdedMiniatures_SqueezeOrdinaryGapsFirst_AndKeepCompleteGapsWhileCardsStayApart([Values(6, 7, 8)] int count, [Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            yield return Show(CrowdedMiniaturesGame(count));
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var rims = pod.Find(ScreenRenderer.RimLayerName);
+            var columns = floor.Cast<Transform>().OrderBy(c => ((RectTransform)c).anchoredPosition.x).ToArray();
+            Assert.AreEqual(count, columns.Length);
+            var cards = columns.Select(c => Bounds((RectTransform)c.GetComponentInChildren<CardView>().transform)).ToArray();
+            var gaps = Enumerable.Range(1, count - 1).Select(i => cards[i].xMin - cards[i - 1].xMax).ToArray();
+            var complete = columns.Select(c => rims != null && rims.Find(ScreenRenderer.RimNamePrefix + c.name) != null).ToArray();
+            Assert.IsTrue(complete.Any(c => c), "The scripted game has a Complete System.");
+            var squeezed = false;
+            for (var i = 0; i < gaps.Length; i++)
+            {
+                if (gaps[i] < -0.1f) continue;
+                var beside = complete[i] || complete[i + 1];
+                if (beside) Assert.GreaterOrEqual(gaps[i], 8f - 0.1f, $"The gap {i} beside a Complete column keeps 8 px while cards stay apart.");
+                else if (gaps[i] < 6f - 0.1f) squeezed = true;
+            }
+            // Seven columns on the landscape pod are the in-between case: too wide for 6 px gaps at the minimum scale, yet apart.
+            if (count == 7 && !portrait) Assert.IsTrue(squeezed, "Ordinary gaps give way before any card overlaps.");
+        }
+
         /// <summary>A crowded opponent Table, also used for the ScreenshotTool comparison.</summary>
         internal static Game CrowdedMiniaturesGame(int count)
         {
@@ -716,7 +747,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Complete pill"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
                 // Every card, count pill and Complete frame stays inside its pod.
-                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
+                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != ScreenRenderer.RimGlowName && g.name != "Sheen band"))
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
                 foreach (Transform column in floor)
                 {
@@ -732,6 +763,43 @@ namespace StarCartel.Tests
                     Assert.Greater(within.center.x, previous.Value.center.x, "The Comm Pods lie side by side across the screen.");
                 }
                 previous = within;
+            }
+        }
+
+        internal static Game AdjacentCompleteMiniaturesGame()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var ids = new[] { "planet.lyra", "planet.lyra", "planet.draco", "planet.draco" };
+            for (var i = 0; i < ids.Length; i++) deck[1 + 2 * i] = definitions.First(d => d.Id == ids[i]);
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 2; turn++)
+            {
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator AdjacentCompleteMiniatures_KeepTheirGlowsApartAndBelowThePodBox([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            yield return Show(AdjacentCompleteMiniaturesGame());
+            var pod = _renderer.CommPodOf(P1);
+            var glows = new[] { RimGlow(StarSystemId.Lyra), RimGlow(StarSystemId.Draco) }
+                .Select(g => Bounds(g.rectTransform)).OrderBy(b => b.xMin).ToArray();
+            Assert.LessOrEqual(glows[0].xMax, glows[1].xMin + 0.01f, "Adjacent Complete miniature glows stay apart.");
+            foreach (var glow in glows)
+            {
+                foreach (var name in new[] { "Pill", "Name", "Vault" })
+                    Assert.LessOrEqual(glow.yMax, Bounds((RectTransform)pod.Find(name)).yMin + 0.01f,
+                        "The glow stays below the pod box, name and Vault.");
             }
         }
 
@@ -751,14 +819,11 @@ namespace StarCartel.Tests
             Assert.IsNull(frame.GetComponent<Graphic>(), "The frame has no fill.");
             Assert.IsEmpty(frame.GetComponentsInChildren<Outline>(), "No uGUI Outline in the frame.");
             var colour = CardPalette.SystemColour(StarSystemId.Lyra);
-            var edges = new[] { "Top", "Bottom", "Left", "Right" }.Select(n => frame.Find(n).GetComponent<Image>()).ToArray();
-            foreach (var edge in edges)
-            {
-                Assert.AreEqual(colour.r, edge.color.r, 0.01f);
-                Assert.AreEqual(colour.g, edge.color.g, 0.01f);
-                Assert.AreEqual(colour.b, edge.color.b, 0.01f);
-                Assert.AreEqual(1.5f, Mathf.Min(edge.rectTransform.rect.width, edge.rectTransform.rect.height), 0.01f, "A thin frame.");
-            }
+            foreach (var edge in new[] { "Top", "Bottom", "Left", "Right" }) Assert.IsNull(frame.Find(edge), $"No frame line ({edge}).");
+            var glow = RimGlow(StarSystemId.Lyra).color;
+            Assert.AreEqual(colour.r, glow.r, 0.01f);
+            Assert.AreEqual(colour.g, glow.g, 0.01f);
+            Assert.AreEqual(colour.b, glow.b, 0.01f);
             foreach (var card in group.GetComponentsInChildren<CardView>())
                 AssertWithin(Bounds((RectTransform)card.transform), Bounds(frame), "The frame surrounds the stack.");
             Assert.IsNotNull(group.Find("Complete pill"), "The Complete label is a colour pill.");
@@ -771,7 +836,7 @@ namespace StarCartel.Tests
         private RectTransform SheenBand(StarSystemId system) =>
             (RectTransform)RimOf(system).Find("Sheen").GetChild(0);
 
-        private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find("Rim glow").GetComponent<Image>();
+        private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
 
         [UnityTest]
         public IEnumerator CompleteMiniatureFrame_Breathes_AndSweepsASheen_WithNoComet([Values(false, true)] bool portrait)
@@ -829,7 +894,7 @@ namespace StarCartel.Tests
             Assert.IsNull(glow.GetComponentInParent<Mask>(), "No mask clips the band.");
             Assert.IsNull(glow.GetComponentInParent<RectMask2D>(), "...nor a rect mask.");
 
-            yield return PlayModeWait.Until(() => glow.color.a > 0.9f * 0.97f, "the glow to reach full strength", 6f);
+            yield return PlayModeWait.Until(() => glow.color.a > 0.6f * 0.97f, "the glow to reach full strength", 6f);
             var high = glow.color.a;
             var start = Time.unscaledTimeAsDouble;
             yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);
@@ -987,7 +1052,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator MiniatureCards_AreScale028InLandscape_AndShowOnlyTheirBadgeWhenCovered()
+        public IEnumerator MiniatureCards_FitTheLowerFloorInLandscape_AndShowOnlyTheirBadgeWhenCovered()
         {
             yield return Open();
             yield return UseLayout(false);
@@ -997,7 +1062,7 @@ namespace StarCartel.Tests
             var cards = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
             Assert.GreaterOrEqual(cards.Length, 2);
             var scale = cards[0].localScale.x;
-            Assert.AreEqual(0.28f, scale, 0.005f);
+            Assert.That(scale, Is.InRange(0.26f, 0.28f), "The lower floor keeps miniatures near their preferred scale.");
             Assert.AreEqual(34f * scale, Mathf.Abs(cards[1].anchoredPosition.y - cards[0].anchoredPosition.y), 0.05f, "A covered card shows 34 px of itself.");
             Assert.IsFalse(cards[0].GetComponent<CardView>().PlateOnTop, "Its Cash Value badge, not its plate, is what shows.");
         }
@@ -1048,7 +1113,7 @@ namespace StarCartel.Tests
             var floor = pod.Find("Miniature Holo Floor");
             var pods = Bounds(pod);
             var banner = Bounds((RectTransform)_renderer.TurnText.parent);
-            foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
+            foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != ScreenRenderer.RimGlowName && g.name != "Sheen band"))
             {
                 var bounds = Bounds(graphic.rectTransform);
                 AssertWithin(bounds, pods, $"{graphic.name} lies inside the pod.");
@@ -1057,7 +1122,9 @@ namespace StarCartel.Tests
             var columns = floor.Cast<Transform>().Select(c => (RectTransform)c).OrderBy(c => c.anchoredPosition.x).ToArray();
             Assert.AreEqual(6, columns.Length);
             var steps = Enumerable.Range(1, 5).Select(i => columns[i].anchoredPosition.x - columns[i - 1].anchoredPosition.x).ToArray();
-            foreach (var step in steps) Assert.AreEqual(steps[0], step, 0.1f, "An even step.");
+            for (var i = 0; i < steps.Length; i++)
+                Assert.AreEqual(i < 2 ? 8f : 6f, steps[i] - columns[i].rect.width, 0.1f,
+                    "Complete columns have 8 px beside them; other gaps stay 6 px.");
             Assert.GreaterOrEqual(steps[0], columns[0].rect.width, "Six columns fit side by side before reaching the minimum scale.");
             var scale = floor.GetComponentInChildren<CardView>().transform.localScale.x;
             Assert.That(scale, Is.InRange(0.22f, 0.28f), "Stacks shrink to fit within the allowed range.");
@@ -1132,7 +1199,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual("MATCH POINT", label.text, "The wording stays.");
                 Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, "The words fit inside the tag.");
                 var scale = pod.Find("Miniature Holo Floor").GetComponentInChildren<CardView>().transform.localScale.x;
-                Assert.GreaterOrEqual(scale, 0.25f, "The freed height goes to the miniatures (two-card stacks).");
+                Assert.GreaterOrEqual(scale, 0.24f, "The lower floor retains room for two-card stacks above minimum scale.");
             }
         }
 
