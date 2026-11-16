@@ -132,6 +132,46 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator AISpeedHint_ClearsTheFloorAndControls_AboveEndTurn_InBothLayouts()
+        {
+            yield return Open(2);
+            foreach (var portrait in new[] { false, true })
+            {
+                if (portrait)
+                    yield return SimulateDevice(DevicePlatform.Mobile, 360f, 1080, 2340, new Rect(0, 0, 1080, 2340));
+                else
+                    yield return SimulateDevice(DevicePlatform.Desktop, 800f, 1920, 1080, new Rect(0, 0, 1920, 1080));
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var game = HoloFloorScreenTests.SevenPlanetGroups().CreateGame();
+                game.Execute(new EndTurn(new PlayerId(0)));
+                var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+                session.PlaybackFinished();
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var hint = _renderer.GetComponentsInChildren<RectTransform>().Single(t => t.name == ScreenRenderer.SpeedUpHintName);
+                var bounds = LocalBounds(hint, _layout.SafeArea);
+                var key = _renderer.GetComponentInChildren<ThrusterKey>().GetComponent<RectTransform>();
+                var keyBounds = LocalBounds(key, _layout.SafeArea);
+                Assert.AreEqual(keyBounds.xMax, bounds.xMax, 0.5f);
+                Assert.AreEqual(Tokens.Space.S, bounds.yMin - keyBounds.yMax, 0.5f);
+                Assert.Greater(bounds.yMin, LocalBounds((RectTransform)key.Find("Turn timer"), _layout.SafeArea).yMax);
+                var hand = _renderer.HandOf(_renderer.Viewer);
+                var obstacles = hand.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform)
+                    .Concat(new[] { (RectTransform)hand.Find("Hand pip strip") })
+                    .Concat(_renderer.VaultOf(_renderer.Viewer).GetComponentsInChildren<Graphic>()
+                        .Where(g => g.color.a > 0f && (!(g is TMP_Text text) || !string.IsNullOrEmpty(text.text)))
+                        .Select(g => g.rectTransform))
+                    .Concat(_renderer.FloorColumns)
+                    .Concat(_renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<RectTransform>())
+                        .Where(t => t.name == "Tax" || t.name == "Reflection"))
+                    .Concat(_renderer.GetComponentsInChildren<Button>().Where(b => b.name == "AutoSort" || b.LabelText() == "LOG")
+                        .Select(b => (RectTransform)b.transform));
+                foreach (var obstacle in obstacles)
+                    Assert.IsFalse(bounds.Overlaps(LocalBounds(obstacle, _layout.SafeArea)), $"Hint clears {obstacle.name} (portrait {portrait}).");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PortraitPileCaptions_StayAboveTheHand()
         {
             yield return Open();

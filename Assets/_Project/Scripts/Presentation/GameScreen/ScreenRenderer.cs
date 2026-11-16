@@ -351,9 +351,8 @@ namespace StarCartel.Presentation
         public const string SpeedUpHintName = "Speed-up hint";
 
         private const float SpeedUpHintHeight = 34f;
-        private const float SpeedUpHintBottom = 8f;
 
-        /// <summary>A small pill centred just above the hand that names how to speed an AI turn up.</summary>
+        /// <summary>A small pill above End Turn that names how to speed an AI turn up.</summary>
         private void ShowSpeedUpHint()
         {
             var pill = Ui.Panel(SpeedUpHintName, handoffArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
@@ -362,19 +361,32 @@ namespace StarCartel.Presentation
             var label = Ui.Text("Label", pill.transform, boldFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Center, SpeedUpHintText);
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + 32f;
-            // The fan reaches down to the screen's foot, so the pill stands above the HAND strip that sits on the fan's crest;
-            // in portrait the Vault's captions stand on the strip, so it clears the Vault crystal too.
-            var crest = handoffArea.InverseTransformPoint(
-                handArea.TransformPoint(new Vector3(0f, handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight)));
-            var clearOf = crest.y;
-            var crystal = IsPortrait ? vaultArea.Find(VaultBubble.CrystalName) as RectTransform : null;
-            if (crystal != null) clearOf = Mathf.Max(clearOf, GameAreas.LocalRect(handoffArea, crystal).yMax);
-            var top = handoffArea.rect.yMax - clearOf - SpeedUpHintBottom - SpeedUpHintHeight;
-            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, Mathf.Max(0f, top), width, SpeedUpHintHeight);
+            const float padding = 32f;
+            var key = GameAreas.LocalRect(handoffArea, (RectTransform)endTurnButton.transform);
+            // The pill stays right of the Vault: on a narrow portrait screen with a keyboard its words shrink to fit on one line.
+            var room = key.xMax - VaultRightEdge(key.yMax, key.yMax + Tokens.Space.S + SpeedUpHintHeight) - Tokens.Space.S;
+            var textWidth = label.GetPreferredValues(SpeedUpHintText).x;
+            if (textWidth + padding > room) label.fontSize = Mathf.Floor(label.fontSize * (room - padding) / textWidth);
+            var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + padding;
+            var height = Mathf.Max(SpeedUpHintHeight, Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).y) + Tokens.Space.S * 2f);
+            var top = handoffArea.rect.yMax - key.yMax - Tokens.Space.S - height;
+            Ui.Place(pill.rectTransform, key.xMax - handoffArea.rect.xMin - width, top, width, height);
             Ui.Stretch(label.rectTransform);
             // Keep the screen position, but draw with the hand so a raised card can cover the hint.
             pill.transform.SetParent(handArea, true);
+        }
+
+        /// <summary>The right edge, in <see cref="handoffArea"/>, of what the Vault draws between heights <paramref name="bottom"/> and <paramref name="top"/>.</summary>
+        private float VaultRightEdge(float bottom, float top)
+        {
+            var edge = float.NegativeInfinity;
+            foreach (var graphic in vaultArea.GetComponentsInChildren<Graphic>())
+            {
+                if (graphic.color.a <= 0f || (graphic is TMP_Text text && string.IsNullOrEmpty(text.text))) continue;
+                var bounds = GameAreas.LocalRect(handoffArea, graphic.rectTransform);
+                if (bounds.yMax > bottom && bounds.yMin < top) edge = Mathf.Max(edge, bounds.xMax);
+            }
+            return edge;
         }
 
         /// <summary>Clears <paramref name="area"/> of everything but <paramref name="keep"/>; the card views in it are parked to be used again, not destroyed.</summary>
