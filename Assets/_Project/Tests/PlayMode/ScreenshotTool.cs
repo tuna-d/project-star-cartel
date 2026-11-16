@@ -362,6 +362,57 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-low.png", () => Show(drawer, true), ready: At(0.5f));
         }
 
+        /// <summary>
+        /// The Complete System rim of ticket 532: a Complete System at the low and at the high point of its breath, and a crowded
+        /// Holo Floor (columns at their 8 px minimum gap) with two Complete Systems side by side, in landscape and portrait.
+        /// Saved as <c>Logs/screenshot-532-{low,high,crowded}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheCompleteRim_AtLowAndHighBreath_AndOnACrowdedFloor()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var single = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            single.PlaybackFinished();
+            var crowded = HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true);
+            crowded.PlaybackFinished();
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = false;
+                renderer.Render(session.Screen, false);
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-high-landscape.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-low-landscape.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-high-portrait.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-low-portrait.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1000, 1400, "screenshot-532-crowded-landscape.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("landscape", renderer, layout);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-crowded-portrait.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("portrait", renderer, layout);
+        }
+
+        private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
+        {
+            var columns = renderer.FloorColumns;
+            var corners = new Vector3[4];
+            float XMin(RectTransform r) { r.GetWorldCorners(corners); return corners.Min(c => c.x); }
+            float XMax(RectTransform r) { r.GetWorldCorners(corners); return corners.Max(c => c.x); }
+            var unit = layout.transform.lossyScale.x;
+            Debug.Log($"[532] {name}: {columns.Count} columns, gap {(XMin(columns[1]) - XMax(columns[0])) / unit} px, complete: " +
+                string.Join(",", columns.Select(c => c.Find("Complete frame") != null)));
+        }
+
         /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()

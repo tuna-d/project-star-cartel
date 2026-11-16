@@ -751,14 +751,11 @@ namespace StarCartel.Tests
             Assert.IsNull(frame.GetComponent<Graphic>(), "The frame has no fill.");
             Assert.IsEmpty(frame.GetComponentsInChildren<Outline>(), "No uGUI Outline in the frame.");
             var colour = CardPalette.SystemColour(StarSystemId.Lyra);
-            var edges = new[] { "Top", "Bottom", "Left", "Right" }.Select(n => frame.Find(n).GetComponent<Image>()).ToArray();
-            foreach (var edge in edges)
-            {
-                Assert.AreEqual(colour.r, edge.color.r, 0.01f);
-                Assert.AreEqual(colour.g, edge.color.g, 0.01f);
-                Assert.AreEqual(colour.b, edge.color.b, 0.01f);
-                Assert.AreEqual(1.5f, Mathf.Min(edge.rectTransform.rect.width, edge.rectTransform.rect.height), 0.01f, "A thin frame.");
-            }
+            foreach (var edge in new[] { "Top", "Bottom", "Left", "Right" }) Assert.IsNull(frame.Find(edge), $"No frame line ({edge}).");
+            var glow = RimGlow(StarSystemId.Lyra).color;
+            Assert.AreEqual(colour.r, glow.r, 0.01f);
+            Assert.AreEqual(colour.g, glow.g, 0.01f);
+            Assert.AreEqual(colour.b, glow.b, 0.01f);
             foreach (var card in group.GetComponentsInChildren<CardView>())
                 AssertWithin(Bounds((RectTransform)card.transform), Bounds(frame), "The frame surrounds the stack.");
             Assert.IsNotNull(group.Find("Complete pill"), "The Complete label is a colour pill.");
@@ -829,7 +826,7 @@ namespace StarCartel.Tests
             Assert.IsNull(glow.GetComponentInParent<Mask>(), "No mask clips the band.");
             Assert.IsNull(glow.GetComponentInParent<RectMask2D>(), "...nor a rect mask.");
 
-            yield return PlayModeWait.Until(() => glow.color.a > 0.9f * 0.97f, "the glow to reach full strength", 6f);
+            yield return PlayModeWait.Until(() => glow.color.a > 0.6f * 0.97f, "the glow to reach full strength", 6f);
             var high = glow.color.a;
             var start = Time.unscaledTimeAsDouble;
             yield return PlayModeWait.Until(() => Time.unscaledTimeAsDouble - start >= ScreenRenderer.RimBreathPeriod / 2f, "half a breath", 6f);

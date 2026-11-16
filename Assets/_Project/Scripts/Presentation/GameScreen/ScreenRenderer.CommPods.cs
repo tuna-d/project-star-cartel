@@ -57,6 +57,9 @@ namespace StarCartel.Presentation
         /// <summary>The height of a miniature card at <see cref="MiniatureScale"/>.</summary>
         private const float MiniatureCardHeight = CardHeight * MiniatureScale;
         private const float MinimumMiniatureScale = 0.22f;
+
+        /// <summary>How far a miniature's Complete System glow reaches (today's number; the miniatures' own room rule comes with their ticket).</summary>
+        private const float MiniatureRimReach = 9f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
 
 
@@ -439,7 +442,7 @@ namespace StarCartel.Presentation
                 Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + labelHeight);
                 // Each rim wraps its own column's cards (add-ons included), not the tallest column's.
                 var ownHeight = CardHeight * scale + (column.Stack.Count - 1) * step;
-                var rim = column.IsComplete ? ShowCompleteFrame(root, colour, cardLeft, cardWidth, ownHeight) : null;
+                var rim = column.IsComplete ? ShowCompleteFrame(root, colour, cardLeft, cardWidth, ownHeight, MiniatureRimReach) : null;
                 for (var c = 0; c < column.Stack.Count; c++)
                 {
                     var card = column.Stack[c];
