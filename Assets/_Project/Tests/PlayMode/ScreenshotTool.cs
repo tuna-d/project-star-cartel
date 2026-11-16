@@ -27,6 +27,22 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesAdjacentCompleteMiniatures_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
+            void Redraw() => renderer.Render(screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw);
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;

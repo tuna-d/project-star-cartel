@@ -58,8 +58,8 @@ namespace StarCartel.Presentation
         private const float MiniatureCardHeight = CardHeight * MiniatureScale;
         private const float MinimumMiniatureScale = 0.22f;
 
-        /// <summary>How far a miniature's Complete System glow reaches (today's number; the miniatures' own room rule comes with their ticket).</summary>
-        private const float MiniatureRimReach = 9f;
+        /// <summary>How far a miniature's Complete System glow reaches inside its column's room.</summary>
+        private const float MiniatureRimReach = 4f;
         private const float MiniatureReveal = CardView.BadgeInset + CardView.BadgeHeight;
 
 
@@ -399,8 +399,8 @@ namespace StarCartel.Presentation
         {
             var columns = table.Floor;
             // In portrait the floor takes all the height under the Vault row down to the pod's bottom edge.
-            var top = portrait ? PortraitFloorTop : 86f;
-            var height = portrait ? podHeight - PortraitFloorTop : 140f;
+            var top = (portrait ? PortraitFloorTop : 86f) + 4f;
+            var height = (portrait ? podHeight - PortraitFloorTop : 140f) - 4f;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
@@ -411,7 +411,9 @@ namespace StarCartel.Presentation
             var floor = Ui.Rect("Miniature Holo Floor", parent);
             Ui.Place(floor, 4f, top, width - 8f, height);
             var padding = portrait ? 2f : 4f;
-            var gap = 6f;
+            var gaps = Enumerable.Range(0, columns.Count - 1)
+                .Select(i => columns[i].IsComplete || columns[i + 1].IsComplete ? 8f : 6f).ToArray();
+            var totalGap = gaps.Sum();
             var labelHeight = portrait ? 16f : 20f;
             var labelGap = portrait ? 4f : 6f;
             // Covered cards show only their top strip; Crystal values stay in their centre chip. A stack is little taller than one card; the scale is as large
@@ -420,7 +422,7 @@ namespace StarCartel.Presentation
             var scale = Mathf.Min(MiniatureScale,
                 (height - labelHeight - labelGap - 2f * padding) / (CardHeight + (slots - 1) * MiniatureReveal));
             var room = floor.rect.width - 2f * padding;
-            var widthScale = (room - (columns.Count - 1) * gap) / columns.Count / CardWidth;
+            var widthScale = (room - totalGap) / columns.Count / CardWidth;
             scale = Mathf.Min(scale, Mathf.Clamp(widthScale, MinimumMiniatureScale, MiniatureScale));
             var cardWidth = CardWidth * scale;
             var step = MiniatureReveal * scale;
@@ -428,18 +430,18 @@ namespace StarCartel.Presentation
             var columnWidth = cardWidth;
             var cardLeft = (columnWidth - cardWidth) / 2f;
             // Only overlap at an even step after reaching the minimum scale.
-            var columnStep = columns.Count * columnWidth + (columns.Count - 1) * gap <= room
-                ? columnWidth + gap
-                : (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
-            var left = (floor.rect.width - ((columns.Count - 1) * columnStep + columnWidth)) / 2f;
+            var fits = columns.Count * columnWidth + totalGap <= room;
+            var columnStep = (room - columnWidth) / Mathf.Max(1, columns.Count - 1);
+            var left = fits ? (floor.rect.width - (columns.Count * columnWidth + totalGap)) / 2f : padding;
             var rims = new List<RectTransform>();
-            var labelWidth = Mathf.Min(columnWidth, columnStep - 1f);
+            var labelWidth = fits ? columnWidth : Mathf.Min(columnWidth, columnStep - 1f);
             for (var i = 0; i < columns.Count; i++)
             {
+                if (i > 0) left += fits ? columnWidth + gaps[i - 1] : columnStep;
                 var column = columns[i];
                 var colour = column.IsUnassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(column.System.Value);
                 var root = Ui.Rect(column.IsUnassigned ? "Unassigned" : StarSystems.Get(column.System.Value).Name, floor);
-                Ui.Place(root, left + i * columnStep, padding, columnWidth, stackHeight + labelGap + labelHeight);
+                Ui.Place(root, left, padding, columnWidth, stackHeight + labelGap + labelHeight);
                 // Each rim wraps its own column's cards (add-ons included), not the tallest column's.
                 var ownHeight = CardHeight * scale + (column.Stack.Count - 1) * step;
                 var rim = column.IsComplete ? ShowCompleteFrame(root, colour, cardLeft, cardWidth, ownHeight, MiniatureRimReach) : null;

@@ -735,6 +735,43 @@ namespace StarCartel.Tests
             }
         }
 
+        internal static Game AdjacentCompleteMiniaturesGame()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var ids = new[] { "planet.lyra", "planet.lyra", "planet.draco", "planet.draco" };
+            for (var i = 0; i < ids.Length; i++) deck[1 + 2 * i] = definitions.First(d => d.Id == ids[i]);
+            var game = Game.Create(2, deck, new Pcg32(7UL));
+            for (var turn = 0; turn < 2; turn++)
+            {
+                foreach (var card in game.ViewFor(P0).Hand.Take(2).ToArray())
+                    Assert.IsTrue(game.Execute(new PlayToVault(P0, card.InstanceId)).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P0, forced: true)).Accepted);
+                foreach (var card in game.ViewFor(P1).Hand.Where(c => c.Definition.IsPlanet).Take(3).ToArray())
+                    Assert.IsTrue(game.Execute(new PlacePlanet(P1, card.InstanceId, card.Definition.Systems[0])).Accepted);
+                Assert.IsTrue(game.Execute(new EndTurn(P1, forced: true)).Accepted);
+            }
+            return game;
+        }
+
+        [UnityTest]
+        public IEnumerator AdjacentCompleteMiniatures_KeepTheirGlowsApartAndBelowThePodBox([Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            yield return Show(AdjacentCompleteMiniaturesGame());
+            var pod = _renderer.CommPodOf(P1);
+            var glows = new[] { RimGlow(StarSystemId.Lyra), RimGlow(StarSystemId.Draco) }
+                .Select(g => Bounds(g.rectTransform)).OrderBy(b => b.xMin).ToArray();
+            Assert.LessOrEqual(glows[0].xMax, glows[1].xMin + 0.01f, "Adjacent Complete miniature glows stay apart.");
+            foreach (var glow in glows)
+            {
+                foreach (var name in new[] { "Pill", "Name", "Vault" })
+                    Assert.LessOrEqual(glow.yMax, Bounds((RectTransform)pod.Find(name)).yMin + 0.01f,
+                        "The glow stays below the pod box, name and Vault.");
+            }
+        }
+
         [UnityTest]
         public IEnumerator CompleteMiniature_HasASystemColouredFrame_WithoutFillOrOutline([Values(false, true)] bool portrait)
         {
