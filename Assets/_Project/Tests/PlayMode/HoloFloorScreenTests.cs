@@ -218,7 +218,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(frame, "The complete Lyra stack has a rim.");
             Assert.IsNull(column.Find("Complete glow"));
             var expected = CardPalette.SystemColour(StarSystemId.Lyra);
-            var glow = column.Find("Rim glow").GetComponent<Image>().color;
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color;
             Assert.AreEqual(expected.r, glow.r, 0.01f, "The glow is in the Star System's colour.");
             Assert.AreEqual(expected.g, glow.g, 0.01f);
             Assert.AreEqual(expected.b, glow.b, 0.01f);
@@ -237,7 +237,7 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             var column = _renderer.FloorColumns[0];
             Assert.IsEmpty(column.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Comet")), "No comet panels remain.");
-            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             var band = (RectTransform)column.Find("Complete frame/Sheen").GetChild(0);
             Assert.IsNotNull(band.parent.GetComponent<RectMask2D>(), "The sheen is clipped to the frame.");
             var low = float.MaxValue;
@@ -265,7 +265,7 @@ namespace StarCartel.Tests
         private static (float Left, float Right, float Top, float Bottom) GlowReach(RectTransform column)
         {
             var stack = StackBounds(column);
-            var glow = Bounds((RectTransform)column.Find("Rim glow"));
+            var glow = Bounds((RectTransform)column.Find(ScreenRenderer.RimGlowName));
             return (stack.xMin - glow.xMin, glow.xMax - stack.xMax, glow.yMax - stack.yMax, stack.yMin - glow.yMin);
         }
 
@@ -277,7 +277,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
             _renderer.Render(session.Screen, false);
             var column = _renderer.FloorColumns[0];
-            var glow = column.Find("Rim glow").GetComponent<Image>();
+            var glow = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             var frame = (RectTransform)column.Find("Complete frame");
             Assert.AreSame(Surfaces.RimGlow, glow.sprite, "The glow is the soft band drawn around the stack.");
             Assert.AreEqual(Image.Type.Sliced, glow.type);
@@ -322,8 +322,8 @@ namespace StarCartel.Tests
                 foreach (var side in new[] { reach.Left, reach.Right })
                     Assert.AreEqual(4f * unit, side, 0.05f * unit, "A glow never reaches past half the gap: 4 px at the 8 px minimum.");
             }
-            var first = Bounds((RectTransform)columns[0].Find("Rim glow"));
-            var second = Bounds((RectTransform)columns[1].Find("Rim glow"));
+            var first = Bounds((RectTransform)columns[0].Find(ScreenRenderer.RimGlowName));
+            var second = Bounds((RectTransform)columns[1].Find(ScreenRenderer.RimGlowName));
             Assert.LessOrEqual(first.xMax, second.xMin + 0.001f, "Two adjacent Complete Systems' glows never overlap.");
         }
 
@@ -334,11 +334,12 @@ namespace StarCartel.Tests
             _renderer.ReduceMotion = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
             _renderer.Render(session.Screen, false);
-            var glow = _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>();
+            var glow = _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             Assert.AreEqual(2.6f, ScreenRenderer.RimBreathPeriod, 0.0001f);
             var low = float.MaxValue;
             var high = 0f;
-            for (var waited = 0f; waited < ScreenRenderer.RimBreathPeriod + 0.3f; waited += Time.unscaledDeltaTime)
+            var breathStart = Time.unscaledTimeAsDouble;
+            while (Time.unscaledTimeAsDouble - breathStart < ScreenRenderer.RimBreathPeriod + 0.3f)
             {
                 low = Mathf.Min(low, glow.color.a);
                 high = Mathf.Max(high, glow.color.a);
@@ -364,7 +365,7 @@ namespace StarCartel.Tests
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
             var column = _renderer.FloorColumns[0];
-            var glow = column.Find("Rim glow");
+            var glow = column.Find(ScreenRenderer.RimGlowName);
             var chip = column.Find("Tax");
             Assert.Less(glow.GetSiblingIndex(), chip.GetSiblingIndex(), "The Tax chip is drawn after the glow, so it lies over it.");
             Assert.Less(Bounds((RectTransform)glow).yMin, Bounds((RectTransform)chip).yMax, "The glow does reach down to the chip.");
@@ -398,18 +399,18 @@ namespace StarCartel.Tests
             var column = _renderer.FloorColumns[0];
             Assert.IsNotNull(column.Find("Complete frame"), "The frame stays.");
             Assert.IsNull(column.Find("Complete frame/Sheen"), "No sheen.");
-            var first = column.Find("Rim glow").GetComponent<Image>().color.a;
+            var first = column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a;
             Assert.AreEqual(0.6f, first, 0.001f, "Reduce Motion holds the glow still at 60 %.");
             for (var i = 0; i < 40; i++) yield return null;
-            Assert.AreEqual(first, column.Find("Rim glow").GetComponent<Image>().color.a, 0f, "No breath.");
+            Assert.AreEqual(first, column.Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a, 0f, "No breath.");
 
             _renderer.ReduceMotion = false;
             _renderer.Render(session.Screen, false);
-            var glow = _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>();
+            var glow = _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
             yield return null;
             var before = glow.color.a;
             _renderer.Render(session.Screen, false);
-            Assert.AreEqual(before, _renderer.FloorColumns[0].Find("Rim glow").GetComponent<Image>().color.a, 0.1f,
+            Assert.AreEqual(before, _renderer.FloorColumns[0].Find(ScreenRenderer.RimGlowName).GetComponent<Image>().color.a, 0.1f,
                 "A rebuilt column does not restart its breath.");
         }
 

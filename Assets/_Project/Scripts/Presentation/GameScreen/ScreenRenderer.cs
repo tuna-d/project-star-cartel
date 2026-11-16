@@ -352,6 +352,9 @@ namespace StarCartel.Presentation
 
         private const float SpeedUpHintHeight = 34f;
 
+        /// <summary>The type tokens the speed-up hint's words may take, largest first; the last is the smallest the hint steps down to.</summary>
+        private static readonly float[] SpeedUpHintTypeSteps = { Tokens.Type.Caption, Tokens.Type.Small };
+
         /// <summary>A small pill above End Turn that names how to speed an AI turn up.</summary>
         private void ShowSpeedUpHint()
         {
@@ -363,12 +366,23 @@ namespace StarCartel.Presentation
             label.textWrappingMode = TextWrappingModes.NoWrap;
             const float padding = 32f;
             var key = GameAreas.LocalRect(handoffArea, (RectTransform)endTurnButton.transform);
-            // The pill stays right of the Vault: on a narrow portrait screen with a keyboard its words shrink to fit on one line.
+            // The pill stays right of the Vault: on a narrow portrait screen with a keyboard its words step down to the next
+            // smaller type token that fits on one line, or stay at the smallest one.
             var room = key.xMax - VaultRightEdge(key.yMax, key.yMax + Tokens.Space.S + SpeedUpHintHeight) - Tokens.Space.S;
-            var textWidth = label.GetPreferredValues(SpeedUpHintText).x;
-            if (textWidth + padding > room) label.fontSize = Mathf.Floor(label.fontSize * (room - padding) / textWidth);
-            var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + padding;
-            var height = Mathf.Max(SpeedUpHintHeight, Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).y) + Tokens.Space.S * 2f);
+            Vector2 preferred = default;
+            foreach (var token in SpeedUpHintTypeSteps)
+            {
+                label.fontSize = Tokens.Type.Scaled(token);
+                if (label.enableAutoSizing)
+                {
+                    label.fontSizeMin = token;
+                    label.fontSizeMax = label.fontSize;
+                }
+                preferred = label.GetPreferredValues(SpeedUpHintText);
+                if (preferred.x + padding <= room) break;
+            }
+            var width = Mathf.Ceil(preferred.x) + padding;
+            var height = Mathf.Max(SpeedUpHintHeight, Mathf.Ceil(preferred.y) + Tokens.Space.S * 2f);
             var top = handoffArea.rect.yMax - key.yMax - Tokens.Space.S - height;
             Ui.Place(pill.rectTransform, key.xMax - handoffArea.rect.xMin - width, top, width, height);
             Ui.Stretch(label.rectTransform);

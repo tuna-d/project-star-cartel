@@ -470,7 +470,7 @@ namespace StarCartel.Presentation
             Ui.Place(label.rectTransform, 76f, 7f, 140f, 32f);
             _onlineLock = LockGlyph.Create(tab.transform, Tokens.Colors.TextMuted, 18f);
             _onlineLock.name = "Online lock";
-            Ui.Place(_onlineLock, 46f, 12f, 18f, 22f);
+            Ui.Place(_onlineLock, 46f, 14f, 18f, 18f);
             _onlineNote = _style.Body("Online note", panel, "Online play is coming soon.", Tokens.Type.Interface(16f),
                 TextAlignmentOptions.TopLeft, Tokens.Colors.TextMuted);
             Ui.Place(_onlineNote.rectTransform, 278f, 50f, panel.rect.width - 290f, _onlineNote.preferredHeight + 8f);
