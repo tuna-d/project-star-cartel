@@ -8,6 +8,8 @@ namespace StarCartel.Presentation
     {
         /// <summary>Seconds of one breath of a Complete System's rim glow.</summary>
         public const float RimBreathPeriod = 2.6f;
+        /// <summary>The name of a Complete System's glow in its column.</summary>
+        internal const string RimGlowName = "Rim glow";
         /// <summary>The strength of a Complete System's glow at the bottom and at the top of its breath.</summary>
         private const float RimGlowLow = 0.3f, RimGlowHigh = 0.6f;
         private const float SheenPeriod = 4f;
@@ -23,7 +25,7 @@ namespace StarCartel.Presentation
         /// light sweeps left to right across the cards, clipped to the stack. Both read the shared unscaled clock, so
         /// rebuilding a column does not restart them. Reduce Motion holds the glow still at <see cref="RimGlowHigh"/>.
         /// The caller picks the reach: the Holo Floor keeps it inside half its column gap, the miniatures pass their own.
-        /// The glow ("Rim glow") is a sibling drawn first, under the cards; the returned frame (the stack's rect, which holds the
+        /// The glow (<see cref="RimGlowName"/>) is a sibling drawn first, under the cards; the returned frame (the stack's rect, which holds the
         /// sheen) must be raised above the cards once they are placed, so the sheen crosses them.
         /// </summary>
         private RectTransform ShowCompleteFrame(RectTransform column, Color colour, float cardLeft, float cardWidth, float stackHeight, float glowReach,
@@ -34,7 +36,7 @@ namespace StarCartel.Presentation
 
             // A soft band lying just outside the stack; its middle is empty, so it never tints the cards.
             var reach = Mathf.Max(glowReach, 0.01f);
-            var glow = Ui.Panel("Rim glow", column, CardPalette.WithAlpha(colour, RimGlowHigh), Surfaces.RimGlow);
+            var glow = Ui.Panel(RimGlowName, column, CardPalette.WithAlpha(colour, RimGlowHigh), Surfaces.RimGlow);
             glow.type = Image.Type.Sliced;
             glow.pixelsPerUnitMultiplier = Surfaces.RimGlowTextureReach / reach;
             glow.raycastTarget = false;

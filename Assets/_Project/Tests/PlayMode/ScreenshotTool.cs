@@ -63,8 +63,10 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var screen = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
             void Redraw() => renderer.Render(screen, false);
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw);
+            // The "YOUR TURN" banner fades in over the scene; wait until it is gone so it covers nothing.
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
         }
 
         [UnityTest]

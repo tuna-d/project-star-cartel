@@ -571,6 +571,37 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// Between a fitting row and an overlapping one the columns do not fit with their full gaps but still have room apart:
+        /// the ordinary gaps give way, the gaps beside a Complete System keep their 8 px, and only overlapping cards may let glows touch.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CrowdedMiniatures_SqueezeOrdinaryGapsFirst_AndKeepCompleteGapsWhileCardsStayApart([Values(6, 7, 8)] int count, [Values(false, true)] bool portrait)
+        {
+            yield return Open(2);
+            yield return UseLayout(portrait);
+            yield return Show(CrowdedMiniaturesGame(count));
+            var pod = _renderer.CommPodOf(P1);
+            var floor = pod.Find("Miniature Holo Floor");
+            var rims = pod.Find(ScreenRenderer.RimLayerName);
+            var columns = floor.Cast<Transform>().OrderBy(c => ((RectTransform)c).anchoredPosition.x).ToArray();
+            Assert.AreEqual(count, columns.Length);
+            var cards = columns.Select(c => Bounds((RectTransform)c.GetComponentInChildren<CardView>().transform)).ToArray();
+            var gaps = Enumerable.Range(1, count - 1).Select(i => cards[i].xMin - cards[i - 1].xMax).ToArray();
+            var complete = columns.Select(c => rims != null && rims.Find(ScreenRenderer.RimNamePrefix + c.name) != null).ToArray();
+            Assert.IsTrue(complete.Any(c => c), "The scripted game has a Complete System.");
+            var squeezed = false;
+            for (var i = 0; i < gaps.Length; i++)
+            {
+                if (gaps[i] < -0.1f) continue;
+                var beside = complete[i] || complete[i + 1];
+                if (beside) Assert.GreaterOrEqual(gaps[i], 8f - 0.1f, $"The gap {i} beside a Complete column keeps 8 px while cards stay apart.");
+                else if (gaps[i] < 6f - 0.1f) squeezed = true;
+            }
+            // Seven columns on the landscape pod are the in-between case: too wide for 6 px gaps at the minimum scale, yet apart.
+            if (count == 7 && !portrait) Assert.IsTrue(squeezed, "Ordinary gaps give way before any card overlaps.");
+        }
+
         /// <summary>A crowded opponent Table, also used for the ScreenshotTool comparison.</summary>
         internal static Game CrowdedMiniaturesGame(int count)
         {
@@ -716,7 +747,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(1, floor.GetComponentsInChildren<Image>().Count(i => i.name == "Complete pill"));
                 Assert.IsFalse(pod.GetComponentsInChildren<Image>().Any(i => i.name == "Card back"));
                 // Every card, count pill and Complete frame stays inside its pod.
-                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
+                foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != ScreenRenderer.RimGlowName && g.name != "Sheen band"))
                     AssertWithin(Bounds(graphic.rectTransform), within, $"{graphic.name} of {opponent.Player}'s miniature lies in their pod.");
                 foreach (Transform column in floor)
                 {
@@ -805,7 +836,7 @@ namespace StarCartel.Tests
         private RectTransform SheenBand(StarSystemId system) =>
             (RectTransform)RimOf(system).Find("Sheen").GetChild(0);
 
-        private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find("Rim glow").GetComponent<Image>();
+        private Image RimGlow(StarSystemId system) => _renderer.GroupAreaOf(P1, system).Find(ScreenRenderer.RimGlowName).GetComponent<Image>();
 
         [UnityTest]
         public IEnumerator CompleteMiniatureFrame_Breathes_AndSweepsASheen_WithNoComet([Values(false, true)] bool portrait)
@@ -1082,7 +1113,7 @@ namespace StarCartel.Tests
             var floor = pod.Find("Miniature Holo Floor");
             var pods = Bounds(pod);
             var banner = Bounds((RectTransform)_renderer.TurnText.parent);
-            foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != "Rim glow" && g.name != "Sheen band"))
+            foreach (var graphic in floor.GetComponentsInChildren<Graphic>().Where(g => g.name != ScreenRenderer.RimGlowName && g.name != "Sheen band"))
             {
                 var bounds = Bounds(graphic.rectTransform);
                 AssertWithin(bounds, pods, $"{graphic.name} lies inside the pod.");
