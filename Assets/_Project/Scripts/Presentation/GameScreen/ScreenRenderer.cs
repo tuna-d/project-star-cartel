@@ -351,9 +351,8 @@ namespace StarCartel.Presentation
         public const string SpeedUpHintName = "Speed-up hint";
 
         private const float SpeedUpHintHeight = 34f;
-        private const float SpeedUpHintBottom = 8f;
 
-        /// <summary>A small pill centred just above the hand that names how to speed an AI turn up.</summary>
+        /// <summary>A small pill above End Turn that names how to speed an AI turn up.</summary>
         private void ShowSpeedUpHint()
         {
             var pill = Ui.Panel(SpeedUpHintName, handoffArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.9f), roundedSprite);
@@ -363,15 +362,10 @@ namespace StarCartel.Presentation
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             var width = Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).x) + 32f;
-            // The fan reaches down to the screen's foot, so the pill stands above the HAND strip that sits on the fan's crest;
-            // in portrait the Vault's captions stand on the strip, so it clears the Vault crystal too.
-            var crest = handoffArea.InverseTransformPoint(
-                handArea.TransformPoint(new Vector3(0f, handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight)));
-            var clearOf = crest.y;
-            var crystal = IsPortrait ? vaultArea.Find(VaultBubble.CrystalName) as RectTransform : null;
-            if (crystal != null) clearOf = Mathf.Max(clearOf, GameAreas.LocalRect(handoffArea, crystal).yMax);
-            var top = handoffArea.rect.yMax - clearOf - SpeedUpHintBottom - SpeedUpHintHeight;
-            Ui.Place(pill.rectTransform, (handoffArea.rect.width - width) / 2f, Mathf.Max(0f, top), width, SpeedUpHintHeight);
+            var key = GameAreas.LocalRect(handoffArea, (RectTransform)endTurnButton.transform);
+            var height = Mathf.Max(SpeedUpHintHeight, Mathf.Ceil(label.GetPreferredValues(SpeedUpHintText).y) + Tokens.Space.S * 2f);
+            var top = handoffArea.rect.yMax - key.yMax - Tokens.Space.S - height;
+            Ui.Place(pill.rectTransform, key.xMax - handoffArea.rect.xMin - width, top, width, height);
             Ui.Stretch(label.rectTransform);
             // Keep the screen position, but draw with the hand so a raised card can cover the hint.
             pill.transform.SetParent(handArea, true);
