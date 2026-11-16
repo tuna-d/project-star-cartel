@@ -468,8 +468,8 @@ namespace StarCartel.Presentation
             var label = _style.Heading("ONLINE", tab.transform, "ONLINE", Tokens.Type.Interface(20f),
                 colour: Tokens.Colors.TextMuted);
             Ui.Place(label.rectTransform, 76f, 7f, 140f, 32f);
-            var glyph = DeckGraphic("Online lock", tab.transform, CommandDeckGraphic.Shape.Lock, Tokens.Colors.TextMuted);
-            _onlineLock = glyph.rectTransform;
+            _onlineLock = LockGlyph.Create(tab.transform, Tokens.Colors.TextMuted, 18f);
+            _onlineLock.name = "Online lock";
             Ui.Place(_onlineLock, 46f, 12f, 18f, 22f);
             _onlineNote = _style.Body("Online note", panel, "Online play is coming soon.", Tokens.Type.Interface(16f),
                 TextAlignmentOptions.TopLeft, Tokens.Colors.TextMuted);

@@ -7,7 +7,7 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
-        public enum Shape { Frame, Tab, Lock, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment, OnlineTab }
+        public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment, OnlineTab }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
         private bool _selected;
@@ -31,22 +31,6 @@ namespace StarCartel.Presentation
                     new Vector2(4, h), new Vector2(0, h) }, Tokens.Colors.Background);
                 Polygon(mesh, new[] { new Vector2(30, 0), new Vector2(w, 0),
                     new Vector2(w - 26, h), new Vector2(4, h) }, color);
-                return;
-            }
-            if (Drawing == Shape.Lock)
-            {
-                Polygon(mesh, new[] { new Vector2(2, 9), new Vector2(w - 2, 9),
-                    new Vector2(w - 2, h), new Vector2(2, h) }, color);
-                for (var i = 0; i < 16; i++)
-                {
-                    var a = Mathf.PI + i * Mathf.PI / 16f;
-                    var b = Mathf.PI + (i + 1) * Mathf.PI / 16f;
-                    var centre = new Vector2(w / 2f, 9f);
-                    Polygon(mesh, new[] { centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 6f,
-                        centre + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * 6f,
-                        centre + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * 4f,
-                        centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 4f }, color);
-                }
                 return;
             }
             if (Drawing == Shape.Table)

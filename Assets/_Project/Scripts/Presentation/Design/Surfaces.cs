@@ -24,6 +24,7 @@ namespace StarCartel.Presentation
         private static Sprite _glass;
         private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
+        private static Sprite _padlock;
         private static Sprite _disc;
         private static Sprite _softGlow;
         private static Sprite _ring;
@@ -51,6 +52,28 @@ namespace StarCartel.Presentation
 
         /// <summary>A white, dashed outline of a card's shape on a transparent ground, tinted by its colour: the place of an empty pile.</summary>
         public static Sprite DashedCardOutline => _dashedCardOutline != null ? _dashedCardOutline : _dashedCardOutline = BuildDashedCardOutline();
+
+        /// <summary>L1 Classic: a rounded body and round shackle with a transparent keyhole, shared by every locked control.</summary>
+        public static Sprite Padlock => _padlock != null ? _padlock : _padlock = BuildShape(64, PadlockCover);
+
+        // Coordinates follow the approved 16 x 16 mockup (y down). Signed distances keep all edges antialiased.
+        private static float PadlockCover(float x, float y, System.Func<float, float> edge)
+        {
+            var p = new Vector2((x + 1f) * 8f, (1f - y) * 8f);
+            float Box(Vector2 centre, Vector2 half, float radius)
+            {
+                var q = new Vector2(Mathf.Abs(p.x - centre.x), Mathf.Abs(p.y - centre.y)) - half + Vector2.one * radius;
+                return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude
+                    + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+            }
+            var body = Box(new Vector2(8f, 11.2f), new Vector2(5.8f, 4.2f), 2f);
+            var shackle = p.y < 5.2f
+                ? Mathf.Abs((p - new Vector2(8f, 5.2f)).magnitude - 3.4f) - 0.95f
+                : new Vector2(Mathf.Abs(p.x - 8f) - 3.4f, p.y - Mathf.Clamp(p.y, 5.2f, 7.4f)).magnitude - 0.95f;
+            var hole = Mathf.Min((p - new Vector2(8f, 10.4f)).magnitude - 1.35f,
+                Box(new Vector2(8f, 11.7f), new Vector2(0.65f, 1.3f), 0.5f));
+            return edge(-Mathf.Max(Mathf.Min(body, shackle), -hole) / 8f);
+        }
 
         /// <summary>A white disc on a transparent ground, tinted by its colour: a Planet, an avatar badge, a spark.</summary>
         public static Sprite Disc => _disc != null ? _disc : _disc = BuildShape(64, (x, y, edge) => edge(DiscFill - Mathf.Sqrt(x * x + y * y)));

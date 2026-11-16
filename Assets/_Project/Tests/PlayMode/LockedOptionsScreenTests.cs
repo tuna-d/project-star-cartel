@@ -40,6 +40,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(locked, "The locked entry stays on screen. Buttons: " + Buttons());
             Assert.IsFalse(locked.interactable, "A locked entry cannot be pressed.");
             Assert.IsNotNull(Button("Put in Vault"), "The Vault entry is still there.");
+            AssertPadlock(locked.transform, 16f, Tokens.Colors.DisabledButtonLabel);
             var lockTip = locked.GetComponent<LockTip>();
             Assert.IsNotNull(lockTip, "A locked entry carries a tooltip.");
             Assert.IsFalse(lockTip.IsShown, "The tooltip waits for the pointer.");
@@ -77,6 +78,7 @@ namespace StarCartel.Tests
             yield return LoadGame();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var key = renderer.GetComponentInChildren<ThrusterKey>(true);
+            AssertPadlock(key.transform, 14f, Tokens.Colors.Warning);
             Assert.IsFalse(key.ShowsLockTip, "The reason waits for the pointer.");
 
             Set(_mouse.position, Centre((RectTransform)key.transform));
@@ -95,6 +97,16 @@ namespace StarCartel.Tests
             yield return null;
             yield return null;
             Assert.IsFalse(key.ShowsLockTip, "Moving off the key hides the reason.");
+        }
+
+        private static void AssertPadlock(Transform control, float size, Color colour)
+        {
+            var glyph = control.GetComponentsInChildren<UnityEngine.UI.Image>().SingleOrDefault(i => i.name == "Lock");
+            Assert.IsNotNull(glyph, "The locked control shows a smooth padlock.");
+            Assert.AreEqual(new Vector2(size, size), glyph.rectTransform.sizeDelta);
+            Assert.AreEqual(colour, glyph.color);
+            Assert.AreEqual(0f, glyph.sprite.texture.GetPixelBilinear(0.5f, 0.35f).a, 0.01f,
+                "The keyhole is see-through.");
         }
 
         private IEnumerator LoadGame()

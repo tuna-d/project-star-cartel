@@ -27,6 +27,32 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesTheOnlinePadlock_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the ONLINE tab");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rect = (RectTransform)canvas.transform;
+            foreach (var portrait in new[] { false, true })
+            {
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                rect.sizeDelta = new Vector2(width, height);
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the rebuilt ONLINE tab");
+                SnapCanvas(canvas, width, height, "screenshot-online-" + (portrait ? "portrait" : "landscape") + ".png");
+            }
+        }
+
+
+        [UnityTest]
         public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
@@ -1702,7 +1728,12 @@ namespace StarCartel.Tests
         /// <summary>Renders the canvas as it stands now and saves it as <paramref name="fileName"/> under Logs.</summary>
         private static void Snap(DeviceLayout layout, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
         {
-            var rect = (RectTransform)layout.GetComponent<Canvas>().transform;
+            SnapCanvas(layout.GetComponent<Canvas>(), width, height, fileName, verify);
+        }
+
+        private static void SnapCanvas(Canvas canvas, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
+        {
+            var rect = (RectTransform)canvas.transform;
             var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var cameraObject = new GameObject("Screenshot camera", typeof(Camera));
             var camera = cameraObject.GetComponent<Camera>();
@@ -1726,6 +1757,24 @@ namespace StarCartel.Tests
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, image.EncodeToPNG());
+                if (fileName.StartsWith("screenshot-online-") || fileName.StartsWith("screenshot-locked-"))
+                {
+                    var glyph = canvas.GetComponentsInChildren<Image>().First(i => i.name == "Online lock" || i.name == "Lock");
+                    var corners = new Vector3[4];
+                    glyph.rectTransform.GetWorldCorners(corners);
+                    var low = camera.WorldToScreenPoint(corners[0]);
+                    var high = camera.WorldToScreenPoint(corners[2]);
+                    var x = Mathf.Clamp(Mathf.FloorToInt(low.x) - 8, 0, width - 1);
+                    var y = Mathf.Clamp(Mathf.FloorToInt(low.y) - 8, 0, height - 1);
+                    var w = Mathf.Clamp(Mathf.CeilToInt(high.x) + 8 - x, 1, width - x);
+                    var h = Mathf.Clamp(Mathf.CeilToInt(high.y) + 8 - y, 1, height - y);
+                    var crop = new Texture2D(w * 8, h * 8, TextureFormat.RGB24, false);
+                    for (var cy = 0; cy < h * 8; cy++)
+                    for (var cx = 0; cx < w * 8; cx++) crop.SetPixel(cx, cy, image.GetPixel(x + cx / 8, y + cy / 8));
+                    crop.Apply();
+                    File.WriteAllBytes(path.Replace(".png", "-crop.png"), crop.EncodeToPNG());
+                    Object.Destroy(crop);
+                }
                 Debug.Log($"[Star Cartel] Saved screenshot {path}");
             }
             finally
