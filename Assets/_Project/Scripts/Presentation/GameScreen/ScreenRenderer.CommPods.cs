@@ -424,6 +424,8 @@ namespace StarCartel.Presentation
             var room = floor.rect.width - 2f * padding;
             var widthScale = (room - totalGap) / columns.Count / CardWidth;
             scale = Mathf.Min(scale, Mathf.Clamp(widthScale, MinimumMiniatureScale, MiniatureScale));
+            // Never below the minimum: at it a full stack may use the floor's padding.
+            scale = Mathf.Max(scale, MinimumMiniatureScale);
             var cardWidth = CardWidth * scale;
             var step = MiniatureReveal * scale;
             var stackHeight = CardHeight * scale + (slots - 1) * step;
