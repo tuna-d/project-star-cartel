@@ -56,7 +56,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DuringAnAITurn_ThePillNamesTheKey_AboveTheHand()
+        public IEnumerator DuringAnAITurn_ThePillNamesTheKey_AboveEndTurn()
         {
             yield return Open();
             var session = HumanVersusAI();
@@ -69,17 +69,14 @@ namespace StarCartel.Tests
             var hint = Hint();
             Assert.IsNotNull(hint, "an AI Player is on the move");
             Assert.AreEqual("Hold SPACE to speed up", hint.GetComponentInChildren<TMP_Text>().text);
-            var canvas = (RectTransform)hint.GetComponentInParent<Canvas>().transform;
-            var corners = new Vector3[4];
-            ((RectTransform)hint).GetWorldCorners(corners);
-            var bottom = canvas.InverseTransformPoint(corners[0]).y - canvas.rect.yMin;
-            var centre = canvas.InverseTransformPoint((corners[0] + corners[2]) / 2f).x - canvas.rect.center.x;
-            var handCorners = new Vector3[4];
-            _renderer.HandOf(_renderer.Viewer).GetWorldCorners(handCorners);
-            var handTop = canvas.InverseTransformPoint(handCorners[1]).y - canvas.rect.yMin;
-            Assert.GreaterOrEqual(bottom, handTop, "clear of the hand cards, not over their lower edge");
-            Assert.Less(bottom, canvas.rect.height * 0.5f, "in the lower half of the screen");
-            Assert.Less(Mathf.Abs(centre), 2f, "centred");
+            var key = _renderer.GetComponentInChildren<ThrusterKey>();
+            var within = (RectTransform)_renderer.GetComponentInParent<Canvas>().transform;
+            var bounds = GameAreas.LocalRect(within, (RectTransform)hint);
+            var keyBounds = GameAreas.LocalRect(within, (RectTransform)key.transform);
+            Assert.AreEqual(keyBounds.xMax, bounds.xMax, 0.5f, "right edges align");
+            Assert.AreEqual(Tokens.Space.S, bounds.yMin - keyBounds.yMax, 0.5f, "a small gap above End Turn and its play pips");
+            var timer = key.transform.Find("Turn timer") as RectTransform;
+            Assert.Greater(bounds.yMin, GameAreas.LocalRect(within, timer).yMax);
         }
 
         [UnityTest]
