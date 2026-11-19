@@ -17,8 +17,11 @@ namespace StarCartel.Presentation
         private const float TipWidth = 640f;
         private const float TipPad = 20f;
 
-        /// <summary>Where a note stands: low in the middle, or clear of the Payment Ledger and the Table the viewer pays from.</summary>
-        private enum NotePlace { Low, TopLeft, BelowLedger }
+        /// <summary>The gutter a full width note keeps from the screen's sides (the Comm Pods' own margin).</summary>
+        private const float NoteGutter = 16f;
+
+        /// <summary>Where a note stands: low in the middle, top left, clear of the Payment Ledger and the Table the viewer pays from, or at the width of the screen less its gutters.</summary>
+        private enum NotePlace { Low, TopLeft, BelowLedger, FullWidth }
 
         /// <summary>Where the note's top edge lies, as a share of the overlay's height: the band between the Holo Floor's columns and the hand, which holds only outlines of missing Planets.</summary>
         private const float TipTopShare = 0.5f;
@@ -43,11 +46,12 @@ namespace StarCartel.Presentation
         /// A note low in the middle of the table: a heading in the accent colour, <paramref name="body"/> (Crystal amounts in the
         /// game's own gem) and, when <paramref name="footer"/> is given, a muted line at its foot.
         /// </summary>
-        private RectTransform ShowNote(string name, string headingText, string body, string footer, NotePlace place = NotePlace.Low)
+        private RectTransform ShowNote(string name, string headingText, string body, string footer, NotePlace place = NotePlace.Low, Func<float, float> topFor = null)
         {
             var area = overlayArea.rect;
             // Beside the opponent's Comm Pod in the top left corner, the note leaves the table below free for the payment.
             var width = Mathf.Min(TipWidth, place == NotePlace.TopLeft ? area.width / 2f - 200f : area.width - 32f);
+            if (place == NotePlace.FullWidth) width = area.width - 2f * NoteGutter;
             var textWidth = width - 2f * TipPad;
 
             var root = Ui.Rect(name, overlayArea);
@@ -75,7 +79,8 @@ namespace StarCartel.Presentation
 
             // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
             if (place == NotePlace.TopLeft) Ui.Place(root, 24f, 24f, width, height);
-            else Ui.Place(root, (area.width - width) / 2f, area.height * (place == NotePlace.BelowLedger ? 0.433f : TipTopShare), width, height);
+            else Ui.Place(root, (area.width - width) / 2f,
+                topFor != null ? topFor(height) : area.height * (place == NotePlace.BelowLedger ? 0.433f : TipTopShare), width, height);
             var words = root.childCount;
             ModalGlass.Add(root, Tokens.Colors.Accent);
             for (var i = 0; i < root.childCount - words; i++) root.GetChild(words + i).SetSiblingIndex(i);

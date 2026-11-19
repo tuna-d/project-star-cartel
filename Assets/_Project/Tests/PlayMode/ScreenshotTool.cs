@@ -586,7 +586,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// Saves the Tutorial Game's coach note at its first step and while paying, and the end panel, in both layouts. The
+        /// Saves the Tutorial Game's coach note at its first step, beside an open play menu and while paying, and the end panel, in both layouts. The
         /// Clarity mockups have no tab for the Tutorial Game, so there is no frame to set beside them.
         /// </summary>
         [UnityTest]
@@ -603,13 +603,16 @@ namespace StarCartel.Tests
             first.PlaybackFinished();
             var paying = TutorialWalkthrough.PlayToTheEnd(6);
             var done = TutorialWalkthrough.PlayToTheEnd();
+            // Step 2 with the play menu of its Money card open: the coach stands clear of the menu.
+            var menu = TutorialWalkthrough.PlayToTheEnd(1);
+            menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "money.2").InstanceId);
             void Show(HotSeatSession session)
             {
                 renderer.ReduceMotion = true;
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 renderer.Render(session.Screen, false);
             }
-            foreach (var (name, session) in new[] { ("first-step", first), ("paying", paying), ("complete", done) })
+            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("complete", done) })
             {
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));

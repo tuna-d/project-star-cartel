@@ -25,6 +25,16 @@ namespace StarCartel.Presentation
         private const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 226f;
 
+        /// <summary>The foot of the Comm Pod row in portrait, from the top of the screen.</summary>
+        public const float PortraitCommPodsBottom = PortraitCommPodsTop + PortraitCommPodsHeight;
+
+        /// <summary>The Pause button's top in portrait, from the top of the screen; the Move Log pill shares its row.</summary>
+        private const float PortraitPauseTop = 350f;
+        private const float PauseSize = 48f;
+
+        /// <summary>The foot of the row of the Pause button and the Move Log pill in portrait, from the top of the screen: the first free place under the Comm Pods.</summary>
+        public const float PortraitPauseRowBottom = PortraitPauseTop + PauseSize;
+
         /// <summary>The row above the hand: where the cards of the deck and the Played Pile start from the bottom, and their size.</summary>
         private const float PortraitPileBottom = 432f;
         private const float PortraitPileWidth = 92f;
@@ -69,7 +79,7 @@ namespace StarCartel.Presentation
             Ui.Stretch(piles);
             Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
             Top(middle, 16f, portrait ? 250f : 256f, 16f, 140f);
-            Ui.Place(pause, 16f, portrait ? 350f : 252f, 48f, 48f);
+            Ui.Place(pause, 16f, portrait ? PortraitPauseTop : 252f, PauseSize, PauseSize);
             BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
             BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 200f, 56f, 34f);
             Top(rejection, 64f, 108f, 64f, 26f);
@@ -80,7 +90,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, 350f, 88f, MoveLogHeight);
+                TopRight(moveLog, 16f, PortraitPauseTop, 88f, MoveLogHeight);
             }
             else
             {

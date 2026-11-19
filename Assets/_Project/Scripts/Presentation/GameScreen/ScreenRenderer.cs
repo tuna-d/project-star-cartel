@@ -514,9 +514,9 @@ namespace StarCartel.Presentation
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
+            ShowLedger(screen);
             ShowTip(screen);
             ShowCoach(screen);
-            ShowLedger(screen);
         }
 
         /// <summary>

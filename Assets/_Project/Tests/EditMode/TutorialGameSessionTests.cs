@@ -105,6 +105,48 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ANewStepsMessage_WaitsForVexToFinishPlaying_AndShowsOnceItIsYourMove()
+        {
+            var (session, _, lyras, _, money) = Tutorial();
+            session.SelectCard(lyras[0].InstanceId);
+            session.ChoosePlay(0);
+            session.PlaybackFinished();
+            session.SelectCard(money.InstanceId);
+            session.ChoosePlay(0);
+            session.PlaybackFinished();
+
+            session.EndTurn();
+            Assert.IsNull(session.Screen.Coach, "The End Turn events are still playing.");
+            session.PlaybackFinished();
+            Assert.AreEqual(P1, session.Screen.WaitingOnAI);
+            Assert.IsNull(session.Screen.Coach, "Vex's turn: nothing is asked of you.");
+
+            session.StepAI();
+            Assert.IsNull(session.Screen.Coach, "Vex's play is on screen.");
+            session.PlaybackFinished();
+            Assert.IsNull(session.Screen.Coach, "Vex still has its turn to end.");
+            session.StepAI();
+            session.PlaybackFinished();
+
+            Assert.AreEqual("Complete a Star System.", session.Screen.Coach.Message);
+            Assert.AreEqual(4, session.Screen.Coach.Number);
+        }
+
+        [Test]
+        public void AMetStepsNextMessage_WaitsForItsEventsToPlay()
+        {
+            var (session, _, lyras, _, _) = Tutorial();
+
+            session.SelectCard(lyras[0].InstanceId);
+            session.ChoosePlay(0);
+
+            Assert.IsNull(session.Screen.Coach, "The Planet is still arriving on the Table.");
+            Assert.IsTrue(session.Screen.InputLocked);
+            session.PlaybackFinished();
+            Assert.AreEqual("Bank some money.", session.Screen.Coach.Message);
+        }
+
+        [Test]
         public void ARealGame_HasNoCoach()
         {
             var session = HotSeatSession.Start(2, 7UL, seats: new[] { Human, AI });

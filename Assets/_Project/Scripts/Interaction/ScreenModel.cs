@@ -204,8 +204,9 @@ namespace StarCartel.Interaction
         /// <summary>
         /// In a Tutorial Game, the coach message of the current step, which allows only its own move: every other card and
         /// control is left out of <see cref="SelectableCards"/>, <see cref="DropZones"/>, <see cref="PlayOptions"/> and the
-        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game and once the Tutorial
-        /// Game is complete.
+        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game, once the Tutorial
+        /// Game is complete, and while the screen is not the Human Player's to act on: events playing or an AI Player acting.
+        /// A step that is met opens the next at once; its message waits until it is the Human Player's move.
         /// </summary>
         public CoachNote Coach { get; }
 

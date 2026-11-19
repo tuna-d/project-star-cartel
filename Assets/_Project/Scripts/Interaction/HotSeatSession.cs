@@ -1571,7 +1571,7 @@ namespace StarCartel.Interaction
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
                 aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
-                coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
+                coach: CurrentStep is TutorialStep open && !hidden && !playing && waitingOnAI == null ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing,
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null);
 
