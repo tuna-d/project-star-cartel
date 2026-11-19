@@ -13,6 +13,10 @@ MonoBehaviour:
   m_Name: Credits
   m_EditorClassIdentifier: StarCartel.Presentation::StarCartel.Presentation.CreditsData
   entries:
+  - section: DESIGN & DEVELOPMENT
+    item: Tunahan Demirel
+    authorOrSource: github.com/tuna-d
+    sourceUrl: https://github.com/tuna-d
   - section: Fonts
     item: Orbitron
     authorOrSource: 'The Orbitron Project Authors

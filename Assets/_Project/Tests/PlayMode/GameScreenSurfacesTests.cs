@@ -70,6 +70,75 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator HudBand_SitsBehindTheHudText_InFrontOfSkyTraffic_AndSizedToIt()
+        {
+            yield return Open();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var band = renderer.TurnText.parent.Find(HudBand.Name).GetComponent<Image>();
+            Assert.AreEqual(0, band.transform.GetSiblingIndex(), "Drawn before, so behind, the HUD text.");
+            Assert.AreEqual(HudBand.Opacity, band.color.a, 0.01f);
+            Assert.IsFalse(band.raycastTarget);
+            var sky = Object.FindFirstObjectByType<SkyTraffic>().GetComponentInParent<Canvas>(true);
+            Assert.Less(sky.sortingOrder, renderer.GetComponent<Canvas>().sortingOrder, "Sky Traffic stays behind the HUD and its band.");
+            foreach (var text in new[] { renderer.TurnText, (RectTransform)renderer.SystemsCount.transform })
+                Assert.IsTrue(Bounds(band.rectTransform).Contains(Bounds(text).min) && Bounds(band.rectTransform).Contains(Bounds(text).max),
+                    $"The band covers {text.name}.");
+        }
+
+        [UnityTest]
+        public IEnumerator StatusLine_NeverMeetsSystems_AndTheBandCoversBothLines([Values(false, true)] bool portrait,
+            [Values(TextSize.Percent100, TextSize.Percent130)] TextSize size)
+        {
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = size;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                yield return Open();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var canvas = renderer.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                var width = portrait ? 720 : 1920;
+                var height = portrait ? 1280 : 1080;
+                layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                    new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+                var screenRect = (RectTransform)canvas.transform;
+                screenRect.sizeDelta = new Vector2(width, height);
+                screenRect.localScale = Vector3.one;
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+                session.SelectCard(session.Screen.View.Hand.First(c => c.Definition.ActionType == ActionType.SystemInvasion).InstanceId);
+                session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label.StartsWith("Invade")));
+                renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                yield return null;
+
+                var prompt = renderer.PromptText;
+                Assert.IsNotEmpty(prompt.text);
+                var systems = Bounds((RectTransform)renderer.SystemsCount.transform);
+                var status = Bounds(prompt.rectTransform);
+                Assert.LessOrEqual(status.xMax, systems.xMin, "The status line ends before SYSTEMS.");
+                var band = Bounds(renderer.TurnText.parent.Find(HudBand.Name).GetComponent<RectTransform>());
+                Assert.IsTrue(band.Contains(status.min) && band.Contains(status.max), "The band reaches round the whole status line, wrapped or not.");
+                Assert.GreaterOrEqual(prompt.rectTransform.rect.height + 0.5f, prompt.GetPreferredValues(prompt.text, prompt.rectTransform.rect.width, float.PositiveInfinity).y,
+                    "A long status line wraps inside its box instead of running past it.");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
         public IEnumerator NearStars_Twinkle_ButStayStillUnderReduceMotion()
         {
             yield return Open();

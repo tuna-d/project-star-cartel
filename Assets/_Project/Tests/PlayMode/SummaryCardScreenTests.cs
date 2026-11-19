@@ -19,15 +19,11 @@ namespace StarCartel.Tests
     {
         private Mouse _mouse;
         private bool _reduceMotion;
-        private bool _tipsOn;
 
-        /// <summary>Every PlayMode test runs with Tips off, which also withholds the Action Summary; these tests need it.</summary>
         [SetUp]
         public void RememberSettings()
         {
             _reduceMotion = GameLaunch.Settings.ReduceMotion;
-            _tipsOn = GameLaunch.Settings.Tips.On;
-            GameLaunch.Settings.Tips.On = true;
         }
 
         [TearDown]
@@ -35,7 +31,6 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotion;
-            GameLaunch.Settings.Tips.On = _tipsOn;
         }
 
         private static ActionSummary Summary(string text, int logIndex, int cards = 2)
@@ -171,16 +166,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WithTipsOff_NoCardIsOnScreenAfterAnActionAgainstTheViewer_AndWithTipsOn_ItIs([Values(false, true)] bool tipsOn)
+        public IEnumerator WithTipsOff_TheCardFollowsTheActionSummarySetting([Values(false, true)] bool actionSummaryOn)
         {
             GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.Settings.Tips.On = tipsOn;
             yield return OpenGame();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             // Player 2, the only Human Player, was charged 5 Cr by the AI Player's Bounty and pays it.
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), new[] { "Vex", "Ada" },
                 seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
             session.Tips = GameLaunch.Settings.Tips;
+            session.ActionSummaryOn = actionSummaryOn;
             session.PlaybackFinished();
             Assert.IsTrue(session.Screen.ViewerPays);
             foreach (var id in session.Screen.SelectableCards.ToArray())
@@ -190,14 +185,13 @@ namespace StarCartel.Tests
             }
             session.Confirm();
             Assert.IsNotEmpty(session.Screen.EventsToPlay, "The payment's events are waiting to play.");
-            Assert.AreEqual(tipsOn, session.Screen.SummariesToPlay.Count > 0, "The session offers the summary only with Tips on.");
+            Assert.AreEqual(actionSummaryOn, session.Screen.SummariesToPlay.Count > 0);
 
             Renderer.OfferSummaries(session.Screen);
-            // With Tips on the card opens on a later frame; with Tips off nothing was offered, so there is nothing to wait for.
-            if (tipsOn) yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary to slide in");
+            if (actionSummaryOn) yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary to slide in");
 
-            Assert.AreEqual(tipsOn, Renderer.SummaryCard.IsOpen, tipsOn ? "With Tips on the Action Summary slides in." : "With Tips off no card is on screen.");
-            Assert.AreEqual(tipsOn, Renderer.SummaryCard.Shown != null);
+            Assert.AreEqual(actionSummaryOn, Renderer.SummaryCard.IsOpen);
+            Assert.AreEqual(actionSummaryOn, Renderer.SummaryCard.Shown != null);
         }
 
         private static Button ViewInLogButton() => Renderer.SummaryCard.Rect.GetComponentsInChildren<Button>()

@@ -89,7 +89,7 @@ namespace StarCartel.Tests
             yield return Click(mouse, (RectTransform)ButtonLabelled("TUTORIAL GAME").transform);
             yield return WaitForGameScene();
 
-            Assert.IsTrue(GameLaunch.Setup.IsTutorialGame);
+            Assert.IsNull(GameLaunch.Setup, "The tutorial is separate from the last real match.");
             yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r && r.ShowsCoach,
                 "the coach note of the first step");
             Assert.IsTrue(GameLaunch.Settings.TutorialOffered, "Starting the Tutorial Game counts as the offer taken.");
@@ -156,7 +156,8 @@ namespace StarCartel.Tests
             yield return Click(mouse, (RectTransform)ButtonLabelled("PLAY THE TUTORIAL GAME").transform);
             yield return WaitForGameScene();
 
-            Assert.IsTrue(GameLaunch.Setup.IsTutorialGame);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r && r.ShowsCoach,
+                "the coach note of the first step");
         }
 
         [UnityTest]
@@ -168,6 +169,8 @@ namespace StarCartel.Tests
 
             yield return PlayModeWait.Until(() => renderer.ShowsCoach, "the coach note");
 
+            var glass = renderer.OverlayArea.Find("Coach/Glass").GetComponent<UnityEngine.UI.Image>();
+            Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The coach uses the shared modal glass.");
             Assert.IsFalse(renderer.ShowsTip);
             Assert.IsFalse(renderer.ShowsTutorialComplete);
         }
@@ -349,6 +352,33 @@ namespace StarCartel.Tests
             Assert.AreEqual(SeatKind.AIPlayer, GameLaunch.Setup.Seats[1]);
             yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r
                 && !r.ShowsCoach && r.HandOf(r.Viewer).GetComponentsInChildren<CardView>().Length > 0, "the real match to be drawn");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayARealMatch_ReusesTheLastSetupAndTheMenuShowsItOnReturn()
+        {
+            var remembered = new GameSetup(3, playerNames: new[] { "Ada", "Vex", "Nova" }, turnTimer: 90);
+            GameLaunch.Setup = remembered;
+            GameLaunch.Settings.TutorialOffered = true;
+            yield return OpenMenu();
+            ButtonLabelled("TUTORIAL GAME").onClick.Invoke();
+            yield return WaitForGameScene();
+            yield return PlayModeWait.ForPlaybackToEnd();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var tutorial = Object.FindFirstObjectByType<ScreenRenderer>();
+            tutorial.Render(TutorialWalkthrough.PlayToTheEnd().Screen, false);
+            Canvas.ForceUpdateCanvases();
+
+            ButtonLabelled("PLAY A REAL MATCH").onClick.Invoke();
+            yield return PlayModeWait.Until(() => !ScreenFade.IsFading
+                && Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer match && match != tutorial && !match.ShowsCoach,
+                "the remembered match to open");
+            Assert.AreSame(remembered, GameLaunch.Setup);
+            GameLaunch.ToMainMenu();
+            yield return PlayModeWait.Until(() => SceneManager.GetActiveScene().name == GameLaunch.MainMenuScene && !ScreenFade.IsFading,
+                "the main menu to reopen");
+            Assert.AreEqual("3", GameObject.Find("Player count").GetComponent<TMPro.TMP_Text>().text);
+            Assert.AreEqual("Ada", GameObject.Find("Seat 1").GetComponentInChildren<TMPro.TMP_InputField>().text);
         }
 
         [UnityTest]

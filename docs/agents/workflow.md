@@ -63,15 +63,15 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    branch, and "follow `AGENTS.md`, section 'As an implement-spec subagent'"). Choose the
    model by ticket:
    - `gpt-6.1-terra`: very easy, mechanical, fully specified tickets.
-   - `gpt-6.1-sol`: default.
-   - `gpt-6-astra`: only with the repo owner's approval. Before starting, list the tickets
+   - `gpt-6.2-sol`: default.
+   - `gpt-6.2-astra`: only with the repo owner's approval. Before starting, list the tickets
      that need it with a one-sentence reason each and wait. Ask again before moving a
-     ticket to `gpt-6-astra` after it fails twice on `gpt-6.1-sol`.
+     ticket to `gpt-6.2-astra` after it fails twice on `gpt-6.2-sol`.
 5. **Claude subagents.** Give each the cheapest model that can do its job safely:
    - Light work (exploration, mechanical well-specified tickets, merges): Haiku 5.5
      (Agent tool `model: "haiku"`).
    - Default for implementers and review fixes: Sonnet 5.5.
-   - Opus only with the repo owner's approval, asked the same way as `gpt-6-astra`.
+   - Opus only with the repo owner's approval, asked the same way as `gpt-6.2-astra`.
 6. **Subagent effort.** Every subagent gets an explicit effort from this table, set on the
    call (Agent tool `effort`, Codex `options.reasoningEffort`). It never depends on the
    orchestrator's own effort. Take the first row that matches:
@@ -81,7 +81,7 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    | Retry of a ticket that failed once | `high` |
    | Ticket changes `GameCore` or `AI` (rules, game state, bot decisions) | `high` |
    | Review subagents of `/code-review` (Standards, Spec) | `high` |
-   | Any subagent on Opus or `gpt-6-astra` | `high` |
+   | Any subagent on Opus or `gpt-6.2-astra` | `high` |
    | Everything else (Presentation/Editor/PlayMode tickets, review fixes, merges, conflict resolution, mechanical tickets, exploration) | `medium` |
 
    - Effort is never below `medium`, and never `xhigh` or `max`.

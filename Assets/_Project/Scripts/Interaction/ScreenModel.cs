@@ -269,6 +269,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public string Confirmation { get; }
 
+        /// <summary>A line under the confirmation question saying what else can be done while it waits, such as "Pick another Complete System to change."; null without one.</summary>
+        public string ConfirmationHint { get; }
+
         /// <summary>The cost and expected outcome of the confirmation, when it needs explanation.</summary>
         public string ConfirmationOutcome { get; }
 
@@ -568,8 +571,10 @@ namespace StarCartel.Interaction
             Tip? tip = null,
             CoachNote coach = null,
             bool tutorialComplete = false,
-            IReadOnlyList<SystemTaxOffer> systemTaxOffers = null)
+            IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
+            string confirmationHint = null)
         {
+            ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;

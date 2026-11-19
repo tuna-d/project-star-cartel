@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using PrimeTween;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using TMPro;
@@ -243,7 +244,8 @@ namespace StarCartel.Presentation
         {
             var player = table.Player;
             var body = Ui.Panel(screen.NameOf(player), commPodsArea, Color.clear);
-            var playingAI = table.IsActive && screen.DifficultyOf(player).HasValue;
+            var difficulty = screen.DifficultyOf(player);
+            var playingAI = table.IsActive && difficulty.HasValue;
             var portrait = OneCommPodAtATime;
             Ui.Place(body.rectTransform, x, 0f, width, height);
             _commPods[player] = body.rectTransform;
@@ -296,8 +298,13 @@ namespace StarCartel.Presentation
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
-            var tagWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
-            Ui.Place(name.rectTransform, portrait ? 0f : pillX + 82f, portrait ? PortraitNameTop : 15f, portrait ? width : pillWidth - 90f - tagWidth, 24f);
+            var cornerWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
+            var nameX = portrait ? 0f : pillX + 82f;
+            var nameWidth = portrait ? width : pillWidth - 90f - cornerWidth;
+            if (difficulty.HasValue)
+                PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth, pillWidth - 90f);
+            else
+                Ui.Place(name.rectTransform, nameX, portrait ? PortraitNameTop : 15f, nameWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 13f : 16f),
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
@@ -337,6 +344,36 @@ namespace StarCartel.Presentation
                 }
                 Clickable(body, () => ToggleCommPod(player));
             }
+        }
+
+        private void PlaceCommPodNameAndDifficulty(TMP_Text name, Difficulty difficulty, bool portrait, float x, float width, float fullWidth)
+        {
+            const float padding = 4f;
+            var tag = Ui.Panel("Difficulty tag", name.transform.parent, Tokens.Colors.Surface, roundedSprite);
+            var rim = tag.gameObject.AddComponent<Outline>();
+            rim.effectColor = CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.55f);
+            rim.effectDistance = Vector2.one;
+            var label = Ui.Text("Difficulty", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.TextMuted,
+                TextAlignmentOptions.Center, difficulty.ToString().ToUpperInvariant());
+            var preferred = label.GetPreferredValues(label.text);
+            var tagWidth = Mathf.Ceil(preferred.x) + 2f * padding;
+            var tagHeight = Mathf.Max(14f, Mathf.Ceil(preferred.y));
+            var top = portrait ? PortraitNameTop : 15f;
+            var height = 24f;
+            if (!portrait && width < tagWidth + TagNameGap + name.GetPreferredValues("W…").x)
+            {
+                // On a crowded landscape row, the space below the stats is clear of the corner tag.
+                top = 62f;
+                height = 18f;
+                width = fullWidth;
+            }
+
+            var nameWidth = Mathf.Clamp(width - tagWidth - TagNameGap, 0f, Mathf.Ceil(name.GetPreferredValues(name.text).x));
+            if (portrait) x += (width - nameWidth - TagNameGap - tagWidth) / 2f;
+            name.alignment = TextAlignmentOptions.Left;
+            Ui.Place(name.rectTransform, x, top, nameWidth, height);
+            Ui.Place(tag.rectTransform, x + nameWidth + TagNameGap, top + (height - tagHeight) / 2f, tagWidth, tagHeight);
+            Ui.Stretch(label.rectTransform);
         }
 
         /// <summary>

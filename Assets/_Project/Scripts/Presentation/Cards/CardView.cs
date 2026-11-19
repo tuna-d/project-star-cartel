@@ -312,7 +312,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < cashBadgeGlow.Length; i++)
                 cashBadgeGlow[i].color = CardPalette.WithAlpha(colour, BadgeGlowAlpha[Mathf.Min(i, BadgeGlowAlpha.Length - 1)]);
             cashValue.color = CardPalette.Text;
-            cashValue.text = Crystals.FormatGemFirst(amount, ColorUtility.ToHtmlStringRGB(colour));
+            cashValue.text = Crystals.Format(amount, ColorUtility.ToHtmlStringRGB(colour));
             var width = cashValue.GetPreferredValues(cashValue.text).x;
             cashBadgeRect.sizeDelta = new Vector2(width + (BadgePadLeft + BadgePadRight) * scale, BadgeHeight * scale);
         }
