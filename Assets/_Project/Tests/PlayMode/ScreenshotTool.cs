@@ -706,7 +706,7 @@ namespace StarCartel.Tests
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
             GameLaunch.Settings.ReduceMotion = true;
-            var names = new[] { "You", "Nyra", "Korr", "Vex" };
+            var names = new[] { "Ava", "Nyra", "Korr", "Vex" };
             var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
             GameLaunch.Setup = new GameSetup(4, names, seed: 7UL, difficulties: difficulties);
             yield return PlayModeWait.OpenGameScene();
@@ -729,9 +729,10 @@ namespace StarCartel.Tests
                 zoom.Open(planet, default);
             }
 
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-difficulty-landscape.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-545-difficulty-portrait.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-cash-value.png", Enlarge);
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-difficulty-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-545-difficulty-portrait.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-cash-value.png", Enlarge, ready: BannerGone);
         }
 
         /// <summary>Seven miniature groups at the minimum scale, including a Complete System colour pill.</summary>
