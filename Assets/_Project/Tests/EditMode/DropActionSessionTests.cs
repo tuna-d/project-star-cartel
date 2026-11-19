@@ -66,20 +66,22 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void GalacticGala_ListsItsCertainMenuLabel_AndIsPlayedAtOnceLikeClickingItsEntry()
+        public void GalacticGala_DropsIntoTheSameConfirmationAsClickingItsEntry_AndPlaysOnConfirm()
         {
             var clicked = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
             var dropped = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
             var id = Id(dropped, GalacticGala);
+            Assert.AreEqual("Play Galactic Gala", PlayedPileOffer(dropped, GalacticGala).Label);
             clicked.SelectCard(Id(clicked, GalacticGala));
-            var primary = clicked.Screen.PlayOptions.First(o => o.Kind == PlayKind.Primary);
-            Assert.AreEqual(primary.Label, PlayedPileOffer(dropped, GalacticGala).Label);
-            clicked.ChoosePlay(clicked.Screen.PlayOptions.ToList().IndexOf(primary));
+            clicked.ChoosePlay(clicked.Screen.PlayOptions.ToList().FindIndex(o => o.Kind == PlayKind.Primary));
 
             dropped.DropCard(id, DropZone.PlayedPile);
 
-            Assert.IsNull(dropped.Screen.Confirmation);
-            Assert.AreEqual(clicked.Screen.View.PlaysLeft, dropped.Screen.View.PlaysLeft);
+            Assert.IsNotNull(dropped.Screen.Confirmation);
+            Assert.AreEqual(clicked.Screen.Confirmation, dropped.Screen.Confirmation);
+            Assert.AreEqual(3, dropped.Screen.View.PlaysLeft);
+            foreach (var session in new[] { clicked, dropped }) session.Confirm();
+            Assert.AreEqual(2, dropped.Screen.View.PlaysLeft);
             Assert.IsTrue(dropped.Screen.View.PlayedPile.Any(c => c.InstanceId == id));
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
         }

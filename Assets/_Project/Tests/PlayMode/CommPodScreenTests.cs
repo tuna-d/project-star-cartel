@@ -295,7 +295,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The screen of Player 1 in the Tables in play scenario, choosing the Complete Systems of both opponents as a System Invasion does.</summary>
-        private static ScreenModel ChoosingCompleteSystems(bool confirming = false, bool pickedOwnOnly = false)
+        public static ScreenModel ChoosingCompleteSystems(bool confirming = false, bool pickedOwnOnly = false)
         {
             var seats = Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray();
             var screen = HotSeatSession.Start(TablesInPlay(), openHands: true, seats: seats).Screen;
@@ -310,7 +310,8 @@ namespace StarCartel.Tests
                 opponents: screen.Opponents, vault: screen.Vault, hand: screen.Hand, autoSort: screen.AutoSort,
                 selectableCards: screen.SelectableCards, selectedCard: screen.SelectedCard, playOptions: screen.PlayOptions,
                 selectableSystems: screen.SelectableSystems, canSelectUnassigned: screen.CanSelectUnassigned,
-                selectablePlayers: screen.SelectablePlayers, confirmation: screen.Confirmation, chosenCards: screen.ChosenCards,
+                selectablePlayers: screen.SelectablePlayers, confirmation: confirming ? "Invade Player 2's Lyra" : screen.Confirmation,
+                confirmationHint: confirming ? "Pick another Complete System to change." : null, chosenCards: screen.ChosenCards,
                 highlightedCards: targets, targetedCards: picked, targetText: screen.TargetText,
                 playedPile: screen.PlayedPile, moveLog: screen.MoveLog, canEndTurn: screen.CanEndTurn, canConfirm: screen.CanConfirm,
                 canAcceptAction: screen.CanAcceptAction, canRaiseShields: screen.CanRaiseShields, shieldPrompt: screen.ShieldPrompt,
@@ -359,6 +360,29 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The drawer of the opponent whose Complete System was picked is open.");
             Assert.IsFalse(_renderer.IsCommPodOpen(P2), "The other opponent's drawer is closed, though their System is still pickable.");
+        }
+
+        [UnityTest]
+        public IEnumerator ASystemInvasionConfirmBar_NamesThePlayerAndSystem_AndItsHintStaysReadableOverTheOpenTable([Values(false, true)] bool portrait)
+        {
+            yield return Open(scenario: Scenarios.Find(Scenarios.TablesInPlay));
+            _renderer.OneCommPodAtATime = portrait;
+            var drawsBefore = _renderer.DrawCount;
+            _renderer.Render(ChoosingCompleteSystems(confirming: true), false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the confirm bar to be drawn");
+            Canvas.ForceUpdateCanvases();
+            Assert.IsTrue(_renderer.IsCommPodOpen(P1), "The opponent's Table window is open.");
+
+            var bar = _renderer.OverlayArea.Find("Bar");
+            var texts = bar.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
+            Assert.That(texts.Any(t => t == "Invade Player 2's Lyra?"), string.Join(" | ", texts));
+            var hint = bar.Find("Hint");
+            Assert.AreEqual("Pick another Complete System to change.", hint.GetComponent<TMP_Text>().text);
+            var hits = new List<RaycastResult>();
+            var rect = (RectTransform)hint;
+            var point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+            Assert.IsTrue(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(bar), "The bar lies over the Table window, so the hint can be read.");
         }
 
         [UnityTest]
