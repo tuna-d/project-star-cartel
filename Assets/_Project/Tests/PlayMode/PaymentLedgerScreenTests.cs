@@ -276,9 +276,12 @@ namespace StarCartel.Tests
             var glass = root.Find("Glass").GetComponent<UnityEngine.UI.Image>();
             Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The panel is the drawn glass sprite.");
             var texture = glass.sprite.texture;
-            Assert.AreEqual(0.87f, texture.GetPixel(texture.width / 2, 0).a, 1f / 255f, "Glass is 87% opaque at the bottom.");
-            Assert.AreEqual(0.81f, texture.GetPixel(texture.width / 2, texture.height - 1).a, 1f / 255f,
-                "The top is slightly more transparent, as in the chosen mockup.");
+            var top = texture.GetPixel(texture.width / 2, texture.height - 1);
+            var bottom = texture.GetPixel(texture.width / 2, 0);
+            Assert.AreEqual(1f, top.a * glass.canvasRenderer.GetInheritedAlpha(),
+                "The glass behind the header blocks the bright PLAYS LEFT label.");
+            Assert.AreEqual(1f, bottom.a);
+            Assert.Greater(top.b, bottom.b, "The glass keeps its colour gradient.");
             Assert.AreEqual(Color.white, glass.color, "The texture is used untinted.");
             Assert.IsNotNull(root.Find("Glass top edge"), "A bright top edge.");
             Assert.IsNotNull(root.Find("Glass sheen"), "One faint diagonal sheen.");
