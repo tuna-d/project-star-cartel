@@ -12,7 +12,8 @@ namespace StarCartel.Presentation
     /// </summary>
     public sealed class MoveLogView : MonoBehaviour
     {
-        private const float LineHeight = 30f;
+        private const float MinimumEntryHeight = 30f;
+        private const int MaxEntryLines = 2;
         private const float FadeDuration = 0.15f;
 
         [SerializeField] private ScrollRect scroll;
@@ -29,12 +30,15 @@ namespace StarCartel.Presentation
         private bool _isOpen;
         private TMP_Text _marked;
         private Color _markedColour;
+        private int _laidOutEntries;
+        private float _layoutWidth;
 
         public bool IsOpen => _isOpen;
 
         private void Awake()
         {
             bubble.onClick.AddListener(Toggle);
+            window.GetComponent<Image>().sprite = Surfaces.OpaqueGlass;
             window.gameObject.SetActive(false);
         }
 
@@ -77,7 +81,8 @@ namespace StarCartel.Presentation
                 return;
             }
             var maxScroll = Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height);
-            var centred = index * LineHeight - (scroll.viewport.rect.height - LineHeight) / 2f;
+            var entry = _lines[index].rectTransform;
+            var centred = -entry.anchoredPosition.y + (entry.rect.height - scroll.viewport.rect.height) / 2f;
             scroll.StopMovement();
             scroll.content.anchoredPosition = new Vector2(0f, Mathf.Clamp(centred, 0f, maxScroll));
             _marked = _lines[index];
@@ -104,7 +109,10 @@ namespace StarCartel.Presentation
 
         private void Update()
         {
+            var size = window.sizeDelta;
+            var follow = IsOpen && AtBottom;
             PositionWindow();
+            if (IsOpen && size != window.sizeDelta) Layout(follow);
         }
 
         private void PositionWindow()
@@ -139,7 +147,8 @@ namespace StarCartel.Presentation
                 _marked = null;
                 _entries.Clear();
                 _lines.Clear();
-                scroll.StopMovement();
+                _laidOutEntries = 0;
+                ScrollToBottom();
                 follow = true;
             }
             for (var i = _entries.Count; i < entries.Count; i++) Append(entries[i]);
@@ -177,32 +186,58 @@ namespace StarCartel.Presentation
         {
             if (_lines.Count > 0)
             {
+                _laidOutEntries = Mathf.Min(_laidOutEntries, _lines.Count - 1);
                 var older = _lines[_lines.Count - 1];
                 older.font = olderFont;
                 older.color = Tokens.Colors.TextMuted;
                 older.alpha = 1f;
             }
             _entries.Add(entry);
-            var line = Ui.Text("Entry", scroll.content, newestFont, Tokens.Type.Caption, Tokens.Colors.Text,
-                TextAlignmentOptions.Left, entry);
+            var line = Ui.Text("Entry", scroll.content, newestFont, Tokens.Type.Scaled(Tokens.Type.Caption), Tokens.Colors.Text,
+                TextAlignmentOptions.TopLeft, entry, scaled: false);
+            line.textWrappingMode = TextWrappingModes.Normal;
+            line.overflowMode = TextOverflowModes.Overflow;
+            line.maxVisibleLines = MaxEntryLines;
             var rect = line.rectTransform;
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
-            rect.offsetMin = new Vector2(0f, -_entries.Count * LineHeight);
-            rect.offsetMax = new Vector2(0f, -(_entries.Count - 1) * LineHeight);
+            rect.sizeDelta = Vector2.zero;
             _lines.Add(line);
         }
 
         private void Layout(bool follow)
         {
-            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-                Mathf.Max(scroll.viewport.rect.height, _entries.Count * LineHeight));
-            if (follow)
+            // TMP can measure the rendered lines once the window is active.
+            if (!IsOpen) return;
+            var width = scroll.viewport.rect.width;
+            if (!Mathf.Approximately(width, _layoutWidth))
             {
-                scroll.StopMovement();
-                scroll.content.anchoredPosition = new Vector2(0f,
-                    Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height));
+                _layoutWidth = width;
+                _laidOutEntries = 0;
             }
+            var nextTop = _laidOutEntries == 0 ? 0f : -_lines[_laidOutEntries - 1].rectTransform.offsetMin.y;
+            for (; _laidOutEntries < _lines.Count; _laidOutEntries++)
+            {
+                var entry = _lines[_laidOutEntries];
+                entry.ForceMeshUpdate();
+                var info = entry.textInfo;
+                var lastLine = Mathf.Min(info.lineCount, MaxEntryLines) - 1;
+                var textHeight = lastLine < 0 ? 0f : info.lineInfo[0].ascender - info.lineInfo[lastLine].descender;
+                var height = Mathf.Max(MinimumEntryHeight, Mathf.Ceil(textHeight));
+                entry.rectTransform.offsetMin = new Vector2(0f, -nextTop - height);
+                entry.rectTransform.offsetMax = new Vector2(0f, -nextTop);
+                nextTop += height;
+            }
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                Mathf.Max(scroll.viewport.rect.height, nextTop));
+            if (follow) ScrollToBottom();
+        }
+
+        private void ScrollToBottom()
+        {
+            scroll.StopMovement();
+            scroll.content.anchoredPosition = new Vector2(0f,
+                Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height));
         }
 
         private void OnDisable()

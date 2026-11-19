@@ -22,6 +22,7 @@ namespace StarCartel.Presentation
         private static Texture2D _stars;
         private static Sprite _cardBack;
         private static Sprite _glass;
+        private static Sprite _opaqueGlass;
         private static Sprite _reflection;
         private static Sprite _dashedCardOutline;
         private static Sprite _padlock;
@@ -102,7 +103,10 @@ namespace StarCartel.Presentation
             Mathf.Pow(Mathf.Clamp01((y + 1f) / 2f), 1.6f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, Mathf.Abs(x)))));
 
         /// <summary>A sliced, white-based panel sprite with a bright rim and a see-through body, tinted by the surface colour.</summary>
-        public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass();
+        public static Sprite Glass => _glass != null ? _glass : _glass = BuildGlass(0.9f);
+
+        /// <summary>The same rounded rim and shading as <see cref="Glass"/>, with a solid body.</summary>
+        public static Sprite OpaqueGlass => _opaqueGlass != null ? _opaqueGlass : _opaqueGlass = BuildGlass(1f);
 
         /// <summary>Pixels on each side of <see cref="HoloSheet"/> that stay as drawn when it is stretched: its cut corner and rim.</summary>
         public const float HoloSheetBorder = 24f;
@@ -186,9 +190,9 @@ namespace StarCartel.Presentation
         {
             const int s = 64;
             const float r = LedgerGlassRadius;
-            var top = CardPalette.WithAlpha(Tokens.Colors.GlassTop, 0.81f);
-            var middle = CardPalette.WithAlpha(Tokens.Colors.GlassMiddle, 0.85f);
-            var bottom = CardPalette.WithAlpha(Tokens.Colors.GlassBottom, 0.87f);
+            var top = Tokens.Colors.GlassTop;
+            var middle = Tokens.Colors.GlassMiddle;
+            var bottom = Tokens.Colors.GlassBottom;
             var pixels = new Color32[s * s];
             for (var y = 0; y < s; y++)
             for (var x = 0; x < s; x++)
@@ -198,7 +202,8 @@ namespace StarCartel.Presentation
                 // y = 0 is the bottom row: the band between the corners carries the gradient.
                 var t = Mathf.Clamp01(1f - (y - r) / (s - 2f * r));
                 var colour = t < 0.6f ? Color.Lerp(top, middle, t / 0.6f) : Color.Lerp(middle, bottom, (t - 0.6f) / 0.4f);
-                colour.a *= cover;
+                // Keep the fill solid so even bright HUD text cannot show through.
+                colour.a = cover;
                 pixels[y * s + x] = colour;
             }
             return WholeSprite(NewTexture(s, s, TextureWrapMode.Clamp, pixels), 100f, r);
@@ -491,7 +496,7 @@ namespace StarCartel.Presentation
             return WholeSprite(NewTexture(w, h, TextureWrapMode.Clamp, pixels));
         }
 
-        private static Sprite BuildGlass()
+        private static Sprite BuildGlass(float bodyAlpha)
         {
             const int s = GlassSize;
             var pixels = new Color32[s * s];
@@ -506,7 +511,7 @@ namespace StarCartel.Presentation
                 var edgeGlow = 1f - Mathf.SmoothStep(2f, 12f, depth);
                 var lift = Mathf.Max(rim, edgeGlow * 0.5f);
                 var brightness = Mathf.Lerp(0.9f, 1f, lift);
-                var alpha = Mathf.Lerp(0.9f, 1f, Mathf.Max(rim, edgeGlow * 0.6f)) * cover;
+                var alpha = Mathf.Lerp(bodyAlpha, 1f, Mathf.Max(rim, edgeGlow * 0.6f)) * cover;
                 var b = (byte)(brightness * 255f);
                 pixels[y * s + x] = new Color32(b, b, b, (byte)(alpha * 255f));
             }

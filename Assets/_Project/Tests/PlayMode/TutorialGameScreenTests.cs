@@ -168,6 +168,8 @@ namespace StarCartel.Tests
 
             yield return PlayModeWait.Until(() => renderer.ShowsCoach, "the coach note");
 
+            var glass = renderer.OverlayArea.Find("Coach/Glass").GetComponent<UnityEngine.UI.Image>();
+            Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The coach uses the shared modal glass.");
             Assert.IsFalse(renderer.ShowsTip);
             Assert.IsFalse(renderer.ShowsTutorialComplete);
         }

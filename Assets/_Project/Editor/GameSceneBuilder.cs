@@ -235,7 +235,9 @@ namespace StarCartel.EditorTools
                 var line = Ui.Panel("List line", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
                 Ui.Place(line.rectTransform, 19f, 12f + i * 7f, 10f, 3f);
             }
-            var background = style.Panel("Move Log window", area, catchesClicks: true);
+            var background = Ui.Panel("Move Log window", area, Tokens.Colors.Surface, style.RoundedSprite);
+            background.pixelsPerUnitMultiplier = Tokens.Radius.Panel;
+            background.raycastTarget = true;
             var window = background.rectTransform;
             window.gameObject.AddComponent<CanvasGroup>();
             Ui.Place(window, 72f, 0f, 540f, 300f);
