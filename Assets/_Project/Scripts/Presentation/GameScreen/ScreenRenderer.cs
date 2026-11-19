@@ -2058,14 +2058,14 @@ namespace StarCartel.Presentation
             Ui.Place(action.rectTransform, pad, 52f, textWidth, titleHeight);
             var top = 52f + titleHeight;
 
-            var lines = new List<(string Text, TMP_FontAsset Font, Color Colour)> { ($"on {prompt.Target}", boldFont, Tokens.Colors.Text) };
-            // Once shields were raised, the chain below already says who did what.
-            if (screen.PanelText != null && prompt.Chain.Count == 0) lines.Add((screen.PanelText, bodyFont, Tokens.Colors.TextMuted));
-            lines.AddRange(prompt.Chain.Select(line => (line, bodyFont, Tokens.Colors.TextMuted)));
-            lines.Add((prompt.Status, boldFont, prompt.ActionIsCancelled ? CardPalette.Action : Tokens.Colors.Accent));
+            var lines = new[]
+            {
+                (Text: $"on {prompt.Target}", Colour: Tokens.Colors.Text),
+                (Text: prompt.Status, Colour: prompt.ActionIsCancelled ? CardPalette.Action : Tokens.Colors.Accent),
+            };
             foreach (var line in lines)
             {
-                var text = Ui.Text("Line", root, line.Font, Tokens.Type.Body, line.Colour, TextAlignmentOptions.Left, line.Text);
+                var text = Ui.Text("Line", root, boldFont, Tokens.Type.Body, line.Colour, TextAlignmentOptions.Left, line.Text);
                 text.textWrappingMode = TextWrappingModes.Normal;
                 var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(line.Text, width - 2f * pad, float.PositiveInfinity).y);
                 Ui.Place(text.rectTransform, pad, top, width - 2f * pad, heightOfLine);
@@ -2093,7 +2093,7 @@ namespace StarCartel.Presentation
 
             var buttonWidth = (width - 2f * pad - Gap) / 2f;
             var raise = RaiseShieldsButton(screen.CanRaiseShields);
-            var letThrough = Plain("LET IT THROUGH", () => ActionAccepted?.Invoke(), buttonWidth);
+            var letThrough = Plain(prompt.ActionIsCancelled ? "LET IT GO" : "LET IT THROUGH", () => ActionAccepted?.Invoke(), buttonWidth);
             var buttons = new[] { raise, letThrough };
             for (var i = 0; i < buttons.Length; i++)
             {

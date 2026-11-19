@@ -672,7 +672,7 @@ namespace StarCartel.Tests
                 new ActionPlayed(viewer, gala),
                 new PaymentRequired(payer1, viewer, CoreInfo.GalacticGalaAmount),
                 new PaymentMade(payer1, viewer, new[] { money }),
-                new PaymentMade(payer2, viewer, new Card[0]),
+                new PaymentMade(payer2, viewer, new Card[0], heldOnlyRoguePlanets: true),
             }).Single();
 
             var view = renderer.LedgerFor(scene);
@@ -691,6 +691,8 @@ namespace StarCartel.Tests
             var stamped = StampsShown(view);
             Assert.AreEqual(1, stamped.Count, "Only the line with nothing to pay is stamped.");
             Assert.AreEqual("NOTHING TO PAY", stamped[0].text.ToUpperInvariant());
+            Assert.IsFalse(stamped[0].transform.parent.GetComponentsInChildren<TMP_Text>()
+                .Any(t => t.text.Contains("Only Rogue Planets")), "The stamp is shown without the explanation.");
             renderer.CloseLedger();
         }
 

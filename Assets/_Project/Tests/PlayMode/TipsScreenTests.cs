@@ -5,8 +5,8 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
-using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace StarCartel.Tests
@@ -17,6 +17,8 @@ namespace StarCartel.Tests
     /// </summary>
     public class TipsScreenTests : PlayModeInputFixture
     {
+        private static readonly bool[] CloseLocations = { true, false };
+
         [TearDown]
         public void Clean()
         {
@@ -37,8 +39,9 @@ namespace StarCartel.Tests
             .FirstOrDefault(t => t.gameObject.activeInHierarchy && t.name == "Tip");
 
         [UnityTest]
-        public IEnumerator ADualPlanetInHand_ShowsTheTipAsAGlassNote_ThatClosesOnAClick_AndStaysClosed()
+        public IEnumerator ADualPlanetTip_ClosesFromTheXOrTheBody([ValueSource(nameof(CloseLocations))] bool clickX)
         {
+            var mouse = InputSystem.AddDevice<Mouse>();
             yield return OpenShowcase(tipsOn: true);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
@@ -49,12 +52,23 @@ namespace StarCartel.Tests
             StringAssert.Contains("either of the two Star Systems", note.Find("Body").GetComponent<TMP_Text>().text);
             Assert.IsNotNull(note.Find("Glass"), "The note is on the shared modal glass.");
             Assert.IsTrue(GameLaunch.Settings.Tips.IsSeen(Tip.DualPlanet), "A Tip shown is seen for good.");
+            var close = note.Find("Close").GetComponent<TMP_Text>();
+            Assert.AreEqual("X", close.text);
+            Assert.IsFalse(note.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Tap to close"));
+            Assert.Greater(close.rectTransform.localPosition.x, note.Find("Title").localPosition.x);
 
-            var draws = renderer.DrawCount;
-            note.GetComponent<Button>().onClick.Invoke();
-            yield return PlayModeWait.Until(() => renderer.DrawCount > draws, "the screen to be drawn without the Tip");
+            var target = clickX ? close.rectTransform : (RectTransform)note.Find("Body");
+            var dismissed = false;
+            renderer.TipDismissed += () => dismissed = true;
+            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)));
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            Release(mouse.leftButton);
+            yield return PlayModeWait.Until(() => !renderer.ShowsTip, "the clicked Tip to close");
 
             Assert.IsFalse(renderer.ShowsTip);
+            Assert.IsTrue(dismissed, "The click dismisses the Tip.");
             Assert.IsNull(TipNote(), "Clicking the note closes it.");
         }
 

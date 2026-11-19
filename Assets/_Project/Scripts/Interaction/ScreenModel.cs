@@ -767,15 +767,14 @@ namespace StarCartel.Interaction
         public override string ToString() => Label;
     }
 
-    /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
+    /// <summary>The Shields Window prompt and the Shield Chain behind it.</summary>
     public sealed class ShieldPrompt
     {
         /// <summary>One line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is cancelled"; empty before anyone raised shields.</summary>
         public IReadOnlyList<string> Chain { get; }
 
         /// <summary>
-        /// Where the action stands if the viewer raises no shields, such as "The Bounty is cancelled unless you raise
-        /// shields." or, when they cannot raise any, "The Bounty takes effect."
+        /// What happened to the action and what the viewer can do about it.
         /// </summary>
         public string Status { get; }
 
