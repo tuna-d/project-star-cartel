@@ -150,7 +150,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual("Steal Player 2's Orion Planet", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
-            StringAssert.Contains("Click a target to change or clear it, then confirm or cancel", screen.Prompt);
+            Assert.AreEqual("Confirm the Spy Satellite", screen.Prompt);
             CollectionAssert.AreEqual(new[] { OnTable(session, P1, Orion).InstanceId }, screen.TargetedCards);
             CollectionAssert.AreEqual(new[] { OnTable(session, P2, Lyra).InstanceId }, screen.HighlightedCards,
                 "The other Planet can still be clicked instead.");
@@ -494,7 +494,30 @@ namespace StarCartel.Tests
 
             session.ClickCard(session.Screen.View.Tables[P1].Single().SpaceStation.InstanceId);
 
-            Assert.AreEqual("Invade Player 2's Complete System Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void ConfirmingAnInvasion_WithAnotherCompleteSystemToPick_CarriesTheHint_AndAShortStatusLine()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco }, new[] { Lyra, Lyra }, SystemInvasion);
+            Play(session, SystemInvasion, "Invade a Complete System");
+
+            session.ClickCard(session.Screen.View.Tables[P1].Single().Cards.First().InstanceId);
+
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Pick another Complete System to change.", session.Screen.ConfirmationHint);
+            Assert.AreEqual("Confirm the System Invasion", session.Screen.Prompt);
+        }
+
+        [Test]
+        public void ConfirmingAnInvasion_WithNothingElseToPick_HasNoHint()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco }, Nothing, SystemInvasion);
+
+            Play(session, SystemInvasion, "Invade a Complete System");
+
+            Assert.IsNull(session.Screen.ConfirmationHint);
         }
 
         [Test]
@@ -510,7 +533,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEquivalent(dracoCards, session.Screen.TargetedCards);
 
             session.ClickCard(lyraCards[1]);
-            Assert.AreEqual("Invade Player 3's Complete System Lyra", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 3's Lyra", session.Screen.Confirmation);
             CollectionAssert.AreEquivalent(lyraCards, session.Screen.TargetedCards);
             CollectionAssert.AreEquivalent(dracoCards, session.Screen.HighlightedCards);
 
@@ -529,7 +552,7 @@ namespace StarCartel.Tests
 
             Play(session, SystemInvasion, "Invade a Complete System");
 
-            Assert.AreEqual("Invade Player 2's Complete System Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
         }
 
         [Test]

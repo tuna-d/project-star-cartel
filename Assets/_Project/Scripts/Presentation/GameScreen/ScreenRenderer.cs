@@ -614,14 +614,32 @@ namespace StarCartel.Presentation
             promptText.text = screen.Notice ?? screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var systemsWidth = Mathf.Ceil(systemsText.GetPreferredValues(systemsText.text).x) + 4f;
-            var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f,
-                promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, 30f);
+            // The status line ends before SYSTEMS and wraps to a second line rather than meeting it.
+            promptText.textWrappingMode = TextWrappingModes.Normal;
+            promptText.overflowMode = TextOverflowModes.Overflow;
+            var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
+            var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, room, StatusLineMaxWidth);
+            var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, lines);
             promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
             if (string.IsNullOrEmpty(promptText.text))
                 systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
+            FitHudBand();
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
+        }
+
+        /// <summary>The widest the status line grows before it wraps to a second line.</summary>
+        private const float StatusLineMaxWidth = 520f;
+
+        /// <summary>Lays the soft band behind the turn heading, PLAYS LEFT, status line and SYSTEMS.</summary>
+        private void FitHudBand()
+        {
+            var parent = (RectTransform)turnText.rectTransform.parent;
+            var band = HudBand.In(parent);
+            var caption = playsArea.parent.Find("Plays left label");
+            HudBand.Fit(band, turnText.rectTransform, playsArea, caption != null ? (RectTransform)caption : null,
+                promptText.rectTransform, systemsText.rectTransform);
         }
 
         /// <summary>The active player and plays left, centred as one banner row, above the viewer's progress.</summary>
@@ -1622,6 +1640,7 @@ namespace StarCartel.Presentation
         public RectTransform TurnText => turnText.rectTransform;
 
         public TMP_Text SystemsCount => systemsText;
+        public TMP_Text PromptText => promptText;
 
         /// <summary>The player at the screen.</summary>
         public PlayerId Viewer => _viewer;
@@ -1726,7 +1745,7 @@ namespace StarCartel.Presentation
             if (screen.Confirmation != null)
             {
                 if (screen.ConfirmationOutcome != null) ShowOutcomeConfirmation(screen);
-                else ShowBar($"{screen.Confirmation}?", Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
+                else ShowBar($"{screen.Confirmation}?", screen.ConfirmationHint, BarBottom, Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
             else if (screen.HighlightedCards.Count > 0)
             {
@@ -2206,15 +2225,21 @@ namespace StarCartel.Presentation
         private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottom, buttons);
 
         /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
-        private void ShowBar(string text, float bottom, params Button[] buttons)
+        private void ShowBar(string text, float bottom, params Button[] buttons) => ShowBar(text, null, bottom, buttons);
+
+        /// <summary>A bar like <see cref="ShowBar(string, float, Button[])"/> with a line of <paramref name="hint"/> under its text, when there is one.</summary>
+        private void ShowBar(string text, string hint, float bottom, params Button[] buttons)
         {
             var area = overlayArea.rect;
+            var hasHint = !string.IsNullOrEmpty(hint);
+            TMP_Text hintLabel = null;
             var bar = _style.Panel("Bar", overlayArea, catchesClicks: true);
             _playControls.Add(bar.rectTransform);
             Glow(bar.gameObject);
 
             var label = Ui.Text("Label", bar.transform, boldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, text);
-            var labelWidth = label.GetPreferredValues(text).x + 8f;
+            if (hasHint) hintLabel = _style.Body("Hint", bar.transform, hint, Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.Text);
+            var labelWidth = Mathf.Max(label.GetPreferredValues(text).x, hasHint ? hintLabel.GetPreferredValues(hint).x : 0f) + 8f;
             var widths = buttons.Select(b => ((RectTransform)b.transform).sizeDelta.x).ToList();
             var heights = buttons.Select(b => Mathf.Max(ButtonHeight, ((RectTransform)b.transform).sizeDelta.y)).ToList();
             var width = 24f + labelWidth + widths.Sum(w => Gap + w) + 12f;
@@ -2226,6 +2251,13 @@ namespace StarCartel.Presentation
                 Ui.Place(label.rectTransform, 24f, 12f, width - 48f, labelHeight);
                 var column = 24f;
                 var row = 12f + labelHeight + Gap;
+                if (hasHint)
+                {
+                    hintLabel.textWrappingMode = TextWrappingModes.Normal;
+                    var wrappedHintHeight = hintLabel.GetPreferredValues(hint, width - 48f, float.PositiveInfinity).y;
+                    Ui.Place(hintLabel.rectTransform, 24f, row - Gap / 2f, width - 48f, wrappedHintHeight);
+                    row += wrappedHintHeight;
+                }
                 var rowHeight = ButtonHeight;
                 for (var i = 0; i < buttons.Length; i++)
                 {
@@ -2250,8 +2282,17 @@ namespace StarCartel.Presentation
                 return;
             }
             var barHeight = Mathf.Max(BarHeight, heights.DefaultIfEmpty(0f).Max() + 2f * BarButtonMargin);
+            var lineHeight = label.GetPreferredValues(text).y;
+            var hintHeight = hasHint ? hintLabel.GetPreferredValues(hint).y : 0f;
+            if (hasHint) barHeight = Mathf.Max(barHeight, lineHeight + hintHeight + 20f);
             Ui.Place(bar.rectTransform, Mathf.Max(8f, (area.width - width) / 2f), area.height - bottom - barHeight, width, barHeight);
-            Ui.Place(label.rectTransform, 24f, 0f, labelWidth, barHeight);
+            if (hasHint)
+            {
+                var top = (barHeight - lineHeight - hintHeight) / 2f;
+                Ui.Place(label.rectTransform, 24f, top, labelWidth, lineHeight);
+                Ui.Place(hintLabel.rectTransform, 24f, top + lineHeight, labelWidth, hintHeight);
+            }
+            else Ui.Place(label.rectTransform, 24f, 0f, labelWidth, barHeight);
 
             var x = 24f + labelWidth + Gap;
             for (var i = 0; i < buttons.Length; i++)
