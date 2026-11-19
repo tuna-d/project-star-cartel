@@ -267,8 +267,6 @@ namespace StarCartel.Tests
             Press(mouse.leftButton);
             yield return null;
             Release(mouse.leftButton);
-            yield return null;
-            yield return null;
         }
 
         private static CardView HandCard(ScreenRenderer renderer, string definitionId) =>
@@ -286,18 +284,20 @@ namespace StarCartel.Tests
 
             yield return PlayModeWait.Until(() => HandCard(renderer, "planet.draco") != null && CoachSays("STEP 1 OF"), "step 1");
             yield return Click(mouse, (RectTransform)HandCard(renderer, "planet.draco").transform);
-            yield return PlayModeWait.Until(() => FindButton("Place in") != null, "the Place menu");
-            yield return new WaitForSecondsRealtime(0.8f);
+            yield return PlayModeWait.Until(() => CanBePressed(FindButton("Place in")), "the Place menu to be ready to press");
             yield return Click(mouse, (RectTransform)FindButton("Place in").transform);
             yield return PlayModeWait.Until(() => CoachSays("STEP 2 OF"), "step 2");
 
             yield return Click(mouse, (RectTransform)HandCard(renderer, "money.2").transform);
-            yield return PlayModeWait.Until(() => FindButton("Put in Vault") != null, "the play menu");
-            yield return new WaitForSecondsRealtime(0.8f);
+            yield return PlayModeWait.Until(() => CanBePressed(FindButton("Put in Vault")), "the play menu to be ready to press");
             yield return ClickAt(mouse, (RectTransform)FindButton("Put in Vault").transform, across, down);
 
             yield return PlayModeWait.Until(() => CoachSays("STEP 3 OF"), $"step 3 after a click at ({across}, {down}) on Put in Vault.");
         }
+
+        /// <summary>Whether <paramref name="button"/> is there and takes clicks: the play menu's controls only do once the card has lifted into place.</summary>
+        private static bool CanBePressed(Button button) => button != null && button.IsInteractable()
+            && button.GetComponentsInParent<CanvasGroup>().All(g => g.blocksRaycasts);
 
         private static bool CoachSays(string text) => Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
             .Any(t => t.isActiveAndEnabled && t.text.Contains(text));

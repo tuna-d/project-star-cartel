@@ -314,7 +314,7 @@ namespace StarCartel.Presentation
             version.rectTransform.pivot = Vector2.right;
             version.rectTransform.anchoredPosition = new Vector2(-32f, 32f);
             version.rectTransform.sizeDelta = new Vector2(200f, 32f);
-            FitMenuLabel(version, Tokens.Type.Label);
+            FitMenuLabel(version, Tokens.Type.Label, width - 64f, 64f);
 
             const float panelTop = 290f;
             const float panelHeight = 760f;
@@ -420,7 +420,7 @@ namespace StarCartel.Presentation
             var tagline = Ui.Text("Tagline", root, subtitleFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, WordmarkTop + WordmarkHeight + 4f, width, 36f);
-            FitMenuLabel(tagline, Tokens.Type.Lead);
+            FitMenuLabel(tagline, Tokens.Type.Lead, width - 2f * Gap, 60f);
 
             // The hand-off is kept until the rise ends, so a rebuild while it plays (the window settling its size) starts it again
             // rather than dropping the title straight into place.
@@ -429,11 +429,23 @@ namespace StarCartel.Presentation
             else _handoff = null;
         }
 
-        private static void FitMenuLabel(TMP_Text label, float size)
+        /// <summary>The smallest a menu label autosizes to, as a share of its type size: below it the text is too small to read.</summary>
+        private const float MenuLabelMinShare = 0.6f;
+
+        /// <summary>
+        /// Makes room for a menu label's text at its token size: the box grows (wider up to <paramref name="maxWidth"/>, then taller up
+        /// to <paramref name="maxHeight"/>) as the text, the language or the Text Size setting need. Only when even the largest box
+        /// is too small does the text shrink, and then not below <see cref="MenuLabelMinShare"/> of its size, so it is never cut off.
+        /// </summary>
+        private static void FitMenuLabel(TMP_Text label, float size, float maxWidth, float maxHeight)
         {
+            var rect = label.rectTransform;
+            var width = Mathf.Min(maxWidth, Mathf.Max(rect.sizeDelta.x, label.GetPreferredValues(label.text, Mathf.Infinity, Mathf.Infinity).x));
+            var height = Mathf.Min(maxHeight, Mathf.Max(rect.sizeDelta.y, label.GetPreferredValues(label.text, width, Mathf.Infinity).y));
+            rect.sizeDelta = new Vector2(width, height);
             label.enableAutoSizing = true;
             label.fontSizeMax = Tokens.Type.Scaled(size);
-            label.fontSizeMin = 1f;
+            label.fontSizeMin = Tokens.Type.Scaled(size) * MenuLabelMinShare;
         }
 
         /// <summary>Places <paramref name="rect"/> like <see cref="Ui.Place"/> does, but pivoting on its centre so it can scale in place.</summary>

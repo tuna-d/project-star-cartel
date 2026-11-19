@@ -90,7 +90,7 @@ namespace StarCartel.Presentation
             var around = (SwapMeetShare + middle) / total;
             return Sequence.Create()
                 .ChainCallback(() => { taken.gameObject.SetActive(true); given.gameObject.SetActive(true); })
-                .Chain(Tween.Custom(0f, 1f, SwapFlightTime * scale, t =>
+                .ChainCustom(SwapFlightTime * scale, t =>
                 {
                     if (taken == null || given == null) return;
                     taken.position = SwapPosition(drawing.TakenStart, takenLanding.Position, centre, radius, 0f, t, meet, around, cue.Circles);
@@ -99,7 +99,7 @@ namespace StarCartel.Presentation
                     given.localScale = Vector3.one * SwapScale(givenLanding.Scale, t, around);
                     takenTrail?.Invoke(taken.position);
                     givenTrail?.Invoke(given.position);
-                }, Ease.Linear))
+                }, Ease.Linear)
                 .ChainCallback(() =>
                 {
                     Reveal(swapped.Taken.InstanceId);
@@ -108,7 +108,7 @@ namespace StarCartel.Presentation
                     if (given != null) Destroy(given.gameObject);
                     _effects.Play(drawing.Arrival);
                 })
-                .ChainDelay(0.5f * scale);
+                .ChainPause(0.5f * scale);
         }
 
         private static Vector3 SwapPosition(Vector3 start, Vector3 end, Vector3 centre, float radius, float side, float t,

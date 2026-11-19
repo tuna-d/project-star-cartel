@@ -46,7 +46,7 @@ namespace StarCartel.Presentation
         {
             var existing = parent.Find(Name);
             if (existing != null) return existing.GetComponent<Image>();
-            var image = Ui.Panel(Name, parent, new Color(0.039f, 0.055f, 0.102f, Opacity), Sprite());
+            var image = Ui.Panel(Name, parent, CardPalette.WithAlpha(Tokens.Colors.Background, Opacity), Sprite());
             image.transform.SetAsFirstSibling();
             var rect = image.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
@@ -59,17 +59,12 @@ namespace StarCartel.Presentation
             var parent = (RectTransform)band.rectTransform.parent;
             var min = new Vector2(float.MaxValue, float.MaxValue);
             var max = new Vector2(float.MinValue, float.MinValue);
-            var corners = new Vector3[4];
             foreach (var text in texts)
             {
                 if (text == null || !text.gameObject.activeInHierarchy) continue;
-                text.GetWorldCorners(corners);
-                foreach (var corner in corners)
-                {
-                    var local = (Vector2)parent.InverseTransformPoint(corner);
-                    min = Vector2.Min(min, local);
-                    max = Vector2.Max(max, local);
-                }
+                var box = Ui.BoundsIn(parent, text);
+                min = Vector2.Min(min, box.min);
+                max = Vector2.Max(max, box.max);
             }
             band.enabled = min.x <= max.x;
             if (!band.enabled) return;

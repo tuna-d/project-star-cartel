@@ -1214,6 +1214,13 @@ namespace StarCartel.Tests
                     AssertWithin(Bounds(difficulty.rectTransform), Bounds(pod), "Difficulty stays inside its Comm Pod.");
                     var name = (RectTransform)pod.Find("Name");
                     Assert.LessOrEqual(Bounds(name).xMax, Bounds(difficulty.rectTransform).xMin + 0.01f);
+                    // Wherever the name and tag stand (beside each other, or on the row under the stats of a crowded landscape pod),
+                    // they cover none of the pod's other content.
+                    foreach (var other in new[] { "Vault", "Hand size", "Miniature Holo Floor", "No systems", "Next", "Match Point" })
+                        foreach (var content in pod.GetComponentsInChildren<RectTransform>().Where(r => r.name == other))
+                            // A portrait name's box is 24 high over 16 px text and stands 2 px into the Vault row's box; only its tag must be clear there.
+                            foreach (var shape in portrait ? new[] { difficulty.rectTransform } : new[] { name, difficulty.rectTransform })
+                                Assert.IsFalse(Bounds(shape).Overlaps(Bounds(content)), $"Seat {seat}, {(matchPoint ? "match point" : "normal")}: {shape.name} overlaps {other}.");
                     if (!matchPoint && seat != 1) continue;
                     var corner = (RectTransform)pod.Find(matchPoint ? "Match Point" : "Next");
                     Assert.IsFalse(Bounds(difficulty.rectTransform).Overlaps(Bounds(corner)));

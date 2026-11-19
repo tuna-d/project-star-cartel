@@ -97,7 +97,7 @@ namespace StarCartel.Presentation
                     satellite.gameObject.SetActive(true);
                     planet.gameObject.SetActive(true);
                 })
-                .Chain(Tween.Custom(0f, 1f, SatelliteTripTime * scale, t =>
+                .ChainCustom(SatelliteTripTime * scale, t =>
                 {
                     if (satellite == null || planet == null || beam == null) return;
                     Vector3 at, carried;
@@ -131,7 +131,7 @@ namespace StarCartel.Presentation
                         Mathf.SmoothStep(0f, 1f, (t - SatelliteCarryShare) / (1f - SatelliteCarryShare)));
                     planet.localScale = Vector3.one * Mathf.Max(size, SmallScale);
                     trail?.Invoke(at);
-                }, Ease.Linear))
+                }, Ease.Linear)
                 .ChainCallback(() =>
                 {
                     Reveal(stolen.Card.InstanceId);
@@ -140,7 +140,7 @@ namespace StarCartel.Presentation
                     if (planet != null) Destroy(planet.gameObject);
                     _effects.Play(drawing.Arrival);
                 })
-                .ChainDelay(0.5f * scale);
+                .ChainPause(0.5f * scale);
         }
 
         /// <summary>The beam stretched from the satellite down to the Planet it lifts; it flickers unless Reduce Motion is on.</summary>

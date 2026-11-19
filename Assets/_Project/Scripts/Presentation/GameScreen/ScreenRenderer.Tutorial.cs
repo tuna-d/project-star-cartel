@@ -48,7 +48,7 @@ namespace StarCartel.Presentation
             {
                 // The Ledger holds the buttons to pay with: the note stands right under it, over the top of the Table's room.
                 place = NotePlace.BelowLedger;
-                if (Ledger != null) topFor = _ => BottomOf(Ledger.Root).y + CoachGap;
+                if (Ledger != null) topFor = _ => BottomBelowOverlayTop(Ledger.Root) + CoachGap;
             }
             else if (controls)
             {
@@ -66,14 +66,8 @@ namespace StarCartel.Presentation
 
         private const float CoachGap = 8f;
 
-        /// <summary>The bottom left corner of <paramref name="area"/>, as its distance from the overlay's left edge and top.</summary>
-        private Vector2 BottomOf(RectTransform area)
-        {
-            var corners = new Vector3[4];
-            area.GetWorldCorners(corners);
-            var corner = overlayArea.InverseTransformPoint(corners[0]);
-            return new Vector2(corner.x - overlayArea.rect.xMin, overlayArea.rect.yMax - corner.y);
-        }
+        /// <summary>How far down from the overlay's top edge <paramref name="area"/>'s bottom edge is.</summary>
+        private float BottomBelowOverlayTop(RectTransform area) => overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, area).yMin;
 
         /// <summary>Whether a play menu, a target choice, a confirm bar or a window with buttons is open over the table (what <see cref="ShowOverlay"/> draws).</summary>
         private static bool ControlsOpen(ScreenModel screen) =>
