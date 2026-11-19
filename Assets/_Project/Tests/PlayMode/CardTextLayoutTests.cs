@@ -40,9 +40,9 @@ namespace StarCartel.Tests
                             definition.Id + " has no corner value");
                         var badge = card.transform.Find("CashBadge");
                         Assert.AreEqual(definition.Kind != CardKind.Money && definition.CashValue > 0, badge.gameObject.activeSelf, definition.Id + " pill visibility");
-                        if (definition.CashValue > 0)
-                            Assert.AreEqual(Crystals.FormatGemFirst(definition.CashValue,
-                                ColorUtility.ToHtmlStringRGB(CardPalette.ValueColour(definition.CashValue))),
+                        if (badge.gameObject.activeSelf)
+                            Assert.AreEqual($"{definition.CashValue}<color=#{ColorUtility.ToHtmlStringRGB(CardPalette.ValueColour(definition.CashValue))}>" +
+                                "<sprite=\"CutGem\" name=\"cut-gem\" tint=1></color>",
                                 badge.Find("Value").GetComponent<TMP_Text>().text, definition.Id + " pill value");
                         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);
                         Canvas.ForceUpdateCanvases();

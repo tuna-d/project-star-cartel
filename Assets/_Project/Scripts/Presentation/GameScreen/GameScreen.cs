@@ -345,9 +345,10 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape dismisses the Move Log and card previews before cancelling a decision or opening Pause.
+                // Escape dismisses the Vault Shelf first, then the other open surfaces.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom() && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
+                else if (!screenRenderer.CloseVaultShelf() && !screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom()
+                    && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();

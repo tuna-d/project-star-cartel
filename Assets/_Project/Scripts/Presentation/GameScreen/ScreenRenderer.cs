@@ -453,6 +453,14 @@ namespace StarCartel.Presentation
                 1f - (bottomLeft.y + topLeft.y) / 2f / Screen.height, line / Screen.height);
         }
 
+        /// <summary>Dismisses the Vault Shelf, if open.</summary>
+        public bool CloseVaultShelf()
+        {
+            if (_vaultBubble == null || !_vaultBubble.IsOpen) return false;
+            _vaultBubble.SetOpen(false);
+            return true;
+        }
+
         /// <summary>Dismisses the Move Log window, if open.</summary>
         public bool CloseMoveLog() => moveLogView.Close();
 

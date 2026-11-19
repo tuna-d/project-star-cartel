@@ -10,8 +10,8 @@ namespace StarCartel.Interaction
         /// <summary>A Crystal amount followed by the Cut Gem sprite, inheriting its TMP text colour.</summary>
         public static string Format(int amount) => $"{amount}{Gem}";
 
-        /// <summary>The Cut Gem in its own colour (<paramref name="gemHex"/>, "RRGGBB"), then the amount in the text colour: the Cash Value badge.</summary>
-        public static string FormatGemFirst(int amount, string gemHex) => $"<color=#{gemHex}>{Gem}</color>{amount}";
+        /// <summary>A Crystal amount followed by a Cut Gem in its own colour (<paramref name="gemHex"/>, "RRGGBB").</summary>
+        public static string Format(int amount, string gemHex) => $"{amount}<color=#{gemHex}>{Gem}</color>";
 
         /// <summary>For text without TMP sprites: the symbol, or ASCII when even that glyph is unavailable.</summary>
         public static string FormatPlainText(int amount, bool useSymbol = true) => useSymbol ? $"{amount}◆" : $"{amount} Cr";
