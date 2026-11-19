@@ -11,12 +11,14 @@ namespace StarCartel.Presentation
         private readonly UiStyle _style;
         private readonly CreditsData _data;
         private readonly Action _close;
+        private readonly Action<string> _openUrl;
 
-        public CreditsPanel(UiStyle style, CreditsData data, Action close)
+        public CreditsPanel(UiStyle style, CreditsData data, Action close, Action<string> openUrl = null)
         {
             _style = style;
             _data = data;
             _close = close;
+            _openUrl = openUrl ?? Application.OpenURL;
         }
 
         public void Build(RectTransform parent)
@@ -61,13 +63,26 @@ namespace StarCartel.Presentation
                     var item = _style.Heading("Item", content, entry.item, Tokens.Type.Subheading, colour: Tokens.Colors.Text);
                     Ui.Place(item.rectTransform, 0f, top, width - 80f, 44f);
                     top += 48f;
-                    top = AddText(content, "Source", entry.authorOrSource, width - 80f, top);
-                    top = AddText(content, "Licence", entry.licence, width - 80f, top);
+                    top = string.IsNullOrEmpty(entry.sourceUrl)
+                        ? AddText(content, "Source", entry.authorOrSource, width - 80f, top)
+                        : AddLink(content, entry, width - 80f, top);
+                    if (!string.IsNullOrEmpty(entry.licence))
+                        top = AddText(content, "Licence", entry.licence, width - 80f, top);
                     top += Tokens.Space.Xl;
                 }
             }
             content.sizeDelta = new Vector2(0f, top);
             scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private float AddLink(RectTransform parent, CreditsData.Entry entry, float width, float top)
+        {
+            var link = _style.QuietButton(parent, entry.authorOrSource, () => _openUrl(entry.sourceUrl));
+            var label = link.GetComponentInChildren<TMP_Text>();
+            var preferred = label.GetPreferredValues(entry.authorOrSource);
+            var height = preferred.y + 2f * Tokens.Space.S;
+            Ui.Place((RectTransform)link.transform, 0f, top, Mathf.Min(width, preferred.x + 2f * Tokens.Space.S), height);
+            return top + height + Tokens.Space.S;
         }
 
         private float AddText(RectTransform parent, string name, string value, float width, float top)

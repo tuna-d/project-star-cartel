@@ -20,6 +20,67 @@ namespace StarCartel.Tests
         private string _playerName;
 
         [UnityTest]
+        public IEnumerator WindowedResolutionShowsTheActualSizeWhenTheSavedSizeDiffers()
+        {
+            var settings = GameLaunch.Settings;
+            var previousMode = settings.DisplayMode;
+            var previousResolution = settings.Resolution;
+            var previousPlatform = GameLaunch.Capabilities;
+            try
+            {
+                GameLaunch.Capabilities = PlatformCapabilities.Windows;
+                settings.DisplayMode = DisplayMode.Windowed;
+                settings.Resolution = new DisplayResolution(Screen.width / 2, Screen.height / 2);
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Version") != null, "the main menu to draw");
+                Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.LabelText() == "SETTINGS").onClick.Invoke();
+                var resolution = GameObject.Find("Resolution").GetComponent<TMP_Text>();
+
+                Assert.AreNotEqual(settings.Resolution.ToString(), resolution.text);
+                Assert.AreEqual(new DisplayResolution(Screen.width, Screen.height).ToString(), resolution.text);
+            }
+            finally
+            {
+                settings.DisplayMode = previousMode;
+                settings.Resolution = previousResolution;
+                GameLaunch.Capabilities = previousPlatform;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VersionAndSubtitleFitAtEveryTextSize([Values] TextSize size, [Values(false, true)] bool portrait)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = size;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Version") != null, "the main menu to draw");
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                menu.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var root = (RectTransform)menu.transform;
+                root.sizeDelta = portrait ? new Vector2(600f, 1280f) : new Vector2(1920f, 1080f);
+                root.localScale = Vector3.one;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+
+                foreach (var name in new[] { "Version", "Tagline" })
+                {
+                    var label = GameObject.Find(name).GetComponent<TMP_Text>();
+                    label.ForceMeshUpdate();
+                    Assert.IsFalse(label.isTextTruncated, $"{name} at {size} (portrait {portrait}).");
+                    Assert.AreEqual(label.text.Length, label.textInfo.characterCount, $"{name} is drawn in full.");
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SeatKind_KeepsItsRectangleWhenSwitching([Values(false, true)] bool portrait,
             [Values(2, 3, 5)] int players)
         {

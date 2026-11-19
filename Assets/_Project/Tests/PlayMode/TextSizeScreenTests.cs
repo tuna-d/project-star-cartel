@@ -170,6 +170,7 @@ namespace StarCartel.Tests
             yield return new WaitForSecondsRealtime(0.4f);
             Check(Page(), "Settings");
             AssertInside((RectTransform)Page().Find("Settings"), "Settings panel");
+            AssertActionSummaryRow((RectTransform)Page().Find("Settings"));
             Assert.IsTrue(Page().GetComponentsInChildren<TMP_Text>().Any(t => t.text == "TEXT SIZE"), "Settings offers Text Size.");
             Assert.IsTrue(Choice(Page(), "130%").Chosen, "The chosen size is marked.");
 
@@ -218,6 +219,7 @@ namespace StarCartel.Tests
             var settings = menu.GetComponentsInChildren<Image>().Single(i => i.name == "Settings").rectTransform;
             Check(settings, "main menu Settings");
             AssertInside(settings, "Settings panel", root);
+            AssertActionSummaryRow(settings);
 
             Assert.IsEmpty(string.Join("\n", _overflows.Distinct()), "Texts that do not fit at 130 %.");
         }
@@ -317,6 +319,32 @@ namespace StarCartel.Tests
             var r = Bounds(rect, within);
             if (r.xMin < bounds.xMin - 1f || r.xMax > bounds.xMax + 1f || r.yMin < bounds.yMin - 1f || r.yMax > bounds.yMax + 1f)
                 _overflows.Add($"[{what}] lies outside its area: {r} within {bounds}");
+        }
+
+        private static void AssertActionSummaryRow(RectTransform panel)
+        {
+            var labels = panel.GetComponentsInChildren<TMP_Text>();
+            Rect Row(string label)
+            {
+                var text = labels.SingleOrDefault(t => t.text == label);
+                Assert.IsNotNull(text, $"Settings shows {label}.");
+                return Bounds(text.rectTransform, panel);
+            }
+
+            var reset = Row("RESET TIPS");
+            var summary = Row("ACTION SUMMARY");
+            var display = Row("DISPLAY");
+            var resolution = Row("RESOLUTION");
+            Assert.Less(summary.center.y, reset.center.y, "Action Summary is below Reset Tips.");
+            Assert.Greater(summary.center.y, display.center.y, "Action Summary is above Display.");
+            Assert.Greater(display.center.y, resolution.center.y, "Display is above Resolution.");
+            var buttons = panel.GetComponentsInChildren<HoloButton>().Where(button =>
+            {
+                var y = Bounds((RectTransform)button.transform, panel).center.y;
+                return y > summary.yMin && y < summary.yMax;
+            }).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "ON", "OFF" }, buttons.Select(button => button.LabelText()));
+            Assert.AreEqual(GameLaunch.Settings.ActionSummaryOn ? "ON" : "OFF", buttons.Single(b => b.Chosen).LabelText());
         }
 
         private static void ClickButton(Transform root, string label)

@@ -305,6 +305,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
 
             // Player 2 pays with their 3 Cr.
             Assert.AreEqual(P1, session.Screen.Viewer);
@@ -389,6 +390,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
             session.ConfirmHandoff();
             session.PlaybackFinished();
             session.ClickCard(InVault(session, Money3));
@@ -415,6 +417,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == GalacticGala).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
             session.ConfirmHandoff();
             session.PlaybackFinished();
             session.ClickCard(InVault(session, Money3));

@@ -24,10 +24,16 @@ namespace StarCartel.Presentation
             SummaryCard.Offer(played.SummariesToPlay);
         }
 
+        /// <summary>Dismisses the current Action Summary and drops any waiting ones.</summary>
+        internal void ClearSummaries()
+        {
+            if (_summaryCard != null) _summaryCard.Clear();
+        }
+
         /// <summary>Drops the summaries of another viewer, and those of a game the Handoff Screen hides.</summary>
         private void ForgetSummariesFor(ScreenModel screen)
         {
-            if (_summaryCard != null && (screen.ShowsHandoffScreen || screen.Viewer != _viewer)) _summaryCard.Clear();
+            if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) ClearSummaries();
         }
     }
 }

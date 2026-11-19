@@ -120,6 +120,7 @@ namespace StarCartel.Tests
             Play(session, Regional, "Charge every opponent Tax");
 
             Assert.AreEqual("Charge every opponent 3<sprite=\"CutGem\" name=\"cut-gem\" tint=1> (Draco Tax)", session.Screen.Confirmation);
+            Assert.AreEqual("Confirm the Tax Levy", session.Screen.Prompt);
             Assert.IsEmpty(session.Screen.SelectableSystems);
         }
 
@@ -281,7 +282,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             CollectionAssert.AreEquivalent(new[] { IdOf(session, DoubleTax), IdOf(session, DoubleTax, 1) }, screen.SelectableCards);
             Assert.IsEmpty(screen.ChosenCards);
-            StringAssert.Contains("Double Tax", screen.Prompt);
+            StringAssert.Contains("Double Tax", screen.ConfirmationHint);
         }
 
         [Test]

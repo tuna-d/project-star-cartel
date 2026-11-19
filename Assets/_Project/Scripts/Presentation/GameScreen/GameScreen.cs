@@ -112,7 +112,7 @@ namespace StarCartel.Presentation
 
         private void Start()
         {
-            _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
+            _setup = GameLaunch.TakeGameSetup() ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
             pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
@@ -264,25 +264,32 @@ namespace StarCartel.Presentation
                     session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
+            session.ActionSummaryOn = GameLaunch.Settings.ActionSummaryOn;
             session.Tips = GameLaunch.Settings.Tips;
             FrameSpikeLog.GameStarted();
             return session;
         }
 
         /// <summary>
-        /// Stops game time while the pause menu is open. On resuming, draws the screen again with any changed Auto end turn
-        /// and Tips settings taken up, which also drops a card left mid-drag back into place; while events play it leaves them
-        /// be, and the setting is taken up once they are played.
+        /// Stops game time while the pause menu is open. On resuming, applies the Action Summary setting before playback
+        /// can offer further summaries. When idle, applies Auto end turn and Tips and draws the screen again, dropping
+        /// a card left mid-drag back into place.
         /// </summary>
         private void OnPausedChanged(bool paused)
         {
             Time.timeScale = paused ? 0f : 1f;
             // The page's spinner is for a search about to run; it must not sit there over the pause menu.
-            if (paused) SetThinkingSignal(false);
-            else Act(() =>
+            if (paused)
+            {
+                SetThinkingSignal(false);
+                return;
+            }
+
+            _session.ActionSummaryOn = GameLaunch.Settings.ActionSummaryOn;
+            if (!_session.ActionSummaryOn) screenRenderer.ClearSummaries();
+            Act(() =>
             {
                 TakeUpAutoEndTurn();
-                // Tips turned off or reset on the Settings screen from the pause menu.
                 _session.Tips = GameLaunch.Settings.Tips;
             });
         }
@@ -306,11 +313,13 @@ namespace StarCartel.Presentation
             else if (exit == PauseExit.Quit) Application.Quit();
         }
 
-        /// <summary>A real match against Vex for the same Human Player, from the Tutorial complete panel.</summary>
+        /// <summary>Resumes the remembered setup, or starts a first match against Vex for the Tutorial Game's Human Player.</summary>
         private void PlayRealMatch()
         {
             if (eventPlayer.IsPlaying) return;
-            GameLaunch.FadeToGame(new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
+            var remembered = GameLaunch.Setup;
+            GameLaunch.FadeToGame(remembered != null && !remembered.IsTutorialGame ? remembered
+                : new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
         }
 
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
