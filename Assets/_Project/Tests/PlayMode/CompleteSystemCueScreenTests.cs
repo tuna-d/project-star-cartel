@@ -165,6 +165,21 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaxUpdateWithoutAStarFlightShowsTheNewAmountImmediately()
+        {
+            yield return Open();
+            var node = _renderer.FloorColumns[0];
+            var cues = new[] { FeedbackCue.PlayTaxUpdate(Viewer, StarSystemId.Lyra, 0, 1, LyraTaxNow) };
+
+            _effects.Begin(cues);
+            Assert.AreEqual("TAX " + Crystals.Format(1), TaxOf(node));
+
+            _effects.Play(cues);
+
+            Assert.AreEqual("TAX " + Crystals.Format(LyraTaxNow), TaxOf(node));
+        }
+
+        [UnityTest]
         public IEnumerator WithReduceMotion_TheTitleOnlyFades_AndTheCounterLightsWithoutAPulse()
         {
             yield return Open();

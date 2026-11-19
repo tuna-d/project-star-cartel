@@ -115,7 +115,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.AreEqual("Player 2 raised shields against your Bounty", screen.PanelText);
             CollectionAssert.AreEqual(new[] { "Player 2 raised shields: the Bounty is cancelled" }, screen.ShieldPrompt.Chain);
-            Assert.AreEqual("The Bounty is cancelled unless you raise shields.", screen.ShieldPrompt.Status);
+            Assert.AreEqual("Player 2 raised shields against your Bounty. Raise yours to restore it, or let it go.", screen.ShieldPrompt.Status);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
         }
@@ -206,6 +206,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.SelectCard(game.ViewFor(P0).Hand.First(c => c.Definition == GalacticGala).InstanceId);
             session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>"));
+            session.Confirm();
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.AreEqual(P1, session.Screen.Viewer);

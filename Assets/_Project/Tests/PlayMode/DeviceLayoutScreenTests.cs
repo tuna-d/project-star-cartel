@@ -822,11 +822,14 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
 
             Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
+            Assert.IsTrue(OverlayButton("LET IT GO").interactable);
             var texts = WindowTexts().Select(t => t.text).ToArray();
             CollectionAssert.DoesNotContain(texts, "Not in hand");
             CollectionAssert.Contains(texts, "SHIELDS RAISED · PLAYER 2");
             CollectionAssert.Contains(texts, "BOUNTY");
             CollectionAssert.Contains(texts, "on Player 2");
+            CollectionAssert.Contains(texts, "Player 2 raised shields against your Bounty. Raise yours to restore it, or let it go.");
+            Assert.IsFalse(texts.Any(text => text.Contains("the Bounty is cancelled")));
         }
 
         [TearDown]

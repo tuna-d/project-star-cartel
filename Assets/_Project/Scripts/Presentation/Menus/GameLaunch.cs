@@ -18,8 +18,17 @@ namespace StarCartel.Presentation
         private static readonly ISettingsStore SettingsStore = new PlayerPrefsSettingsStore();
         private static Settings _settings;
 
-        /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
+        /// <summary>The last real match setup, or null before one was played; the menu opens with it.</summary>
         public static GameSetup Setup { get; internal set; }
+
+        private static GameSetup _tutorialSetup;
+
+        internal static GameSetup TakeGameSetup()
+        {
+            var setup = _tutorialSetup ?? Setup;
+            _tutorialSetup = null;
+            return setup;
+        }
 
         private static PlatformCapabilities? _capabilities;
 
@@ -75,7 +84,8 @@ namespace StarCartel.Presentation
 
         private static void Remember(GameSetup setup)
         {
-            Setup = setup;
+            _tutorialSetup = setup.IsTutorialGame ? setup : null;
+            if (!setup.IsTutorialGame) Setup = setup;
             Settings.RememberPlayerName(setup);
             Settings.Save(SettingsStore);
         }

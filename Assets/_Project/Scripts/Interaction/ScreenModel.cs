@@ -204,8 +204,9 @@ namespace StarCartel.Interaction
         /// <summary>
         /// In a Tutorial Game, the coach message of the current step, which allows only its own move: every other card and
         /// control is left out of <see cref="SelectableCards"/>, <see cref="DropZones"/>, <see cref="PlayOptions"/> and the
-        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game and once the Tutorial
-        /// Game is complete.
+        /// like, for the screen to dim. Null in a real game, while the Handoff Screen hides the game, once the Tutorial
+        /// Game is complete, and while the screen is not the Human Player's to act on: events playing or an AI Player acting.
+        /// A step that is met opens the next at once; its message waits until it is the Human Player's move.
         /// </summary>
         public CoachNote Coach { get; }
 
@@ -267,6 +268,9 @@ namespace StarCartel.Interaction
         /// amount it charges, "Charge every opponent 6 Cr (Draco Tax 3 Cr, doubled)"; null unless one is.
         /// </summary>
         public string Confirmation { get; }
+
+        /// <summary>A line under the confirmation question saying what else can be done while it waits, such as "Pick another Complete System to change."; null without one.</summary>
+        public string ConfirmationHint { get; }
 
         /// <summary>The cost and expected outcome of the confirmation, when it needs explanation.</summary>
         public string ConfirmationOutcome { get; }
@@ -567,8 +571,10 @@ namespace StarCartel.Interaction
             Tip? tip = null,
             CoachNote coach = null,
             bool tutorialComplete = false,
-            IReadOnlyList<SystemTaxOffer> systemTaxOffers = null)
+            IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
+            string confirmationHint = null)
         {
+            ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;
@@ -761,15 +767,14 @@ namespace StarCartel.Interaction
         public override string ToString() => Label;
     }
 
-    /// <summary>What the shield prompt shows besides the action played (<see cref="ScreenModel.PanelText"/>): the Shield Chain so far and where the action stands.</summary>
+    /// <summary>The Shields Window prompt and the Shield Chain behind it.</summary>
     public sealed class ShieldPrompt
     {
         /// <summary>One line per Raise Shields in order, such as "Player 2 raised shields: the Bounty is cancelled"; empty before anyone raised shields.</summary>
         public IReadOnlyList<string> Chain { get; }
 
         /// <summary>
-        /// Where the action stands if the viewer raises no shields, such as "The Bounty is cancelled unless you raise
-        /// shields." or, when they cannot raise any, "The Bounty takes effect."
+        /// What happened to the action and what the viewer can do about it.
         /// </summary>
         public string Status { get; }
 

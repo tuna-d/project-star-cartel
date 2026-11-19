@@ -8,7 +8,8 @@ namespace StarCartel.AI
     /// <summary>
     /// The Normal AI Player (ADR-0003): scores each legal move by where it leads, judged by a hand-written
     /// <see cref="Heuristic"/>, and plays the best one. It takes a winning move when it has one, keeps Raise Shields for
-    /// actions that matter, pays with and discards its least valuable cards, and moves Wildcard Planets where they help
+    /// actions that matter, pays from its Vault first (see <see cref="Lookahead.PaymentCandidates"/>) and discards its
+    /// least valuable cards, and moves Wildcard Planets where they help
     /// most. Like every AI Player, it keeps Raise Shields and System Invasion out of its Vault (see <see cref="KeptCards"/>).
     /// It decides from its Player View alone, counting the cards it has not seen, and keeps no memory between
     /// decisions; it uses no randomness, so the same view and moves always give the same decision.
@@ -66,19 +67,13 @@ namespace StarCartel.AI
             hand.First(c => c.InstanceId == cardId).Definition.ActionType == ActionType.WarpJump;
 
         /// <summary>
-        /// The cheapest payments by two measures, how much each card alone weakens the payer and cash before the table,
-        /// and paying with everything, scored by where they lead with the cards in the creditor's hands.
+        /// The ways to pay that follow the payment rule (see <see cref="Lookahead.PaymentCandidates"/>), scored by where they
+        /// lead with the cards in the creditor's hands.
         /// </summary>
         private static List<ScoredMove> Payments(Lookahead lookahead, PaymentChoice payment, PlayerId creditor)
         {
             var me = lookahead.Me;
-            var choices = new[]
-            {
-                lookahead.ChoosePayment(lookahead.Root, me, payment.Amount, false),
-                lookahead.ChoosePayment(lookahead.Root, me, payment.Amount, true),
-                payment.Cards,
-            };
-            return Distinct(choices).Select(cards =>
+            return lookahead.PaymentCandidates(lookahead.Root, me, creditor, payment.Amount).Select(cards =>
             {
                 var after = lookahead.Root.Copy();
                 lookahead.Transfer(after, me, creditor, cards);
@@ -112,9 +107,6 @@ namespace StarCartel.AI
                 return new ScoredMove(new DiscardCards(me, Ids(cards)), lookahead.Score(after));
             }).ToList();
         }
-
-        private static IEnumerable<IReadOnlyList<Card>> Distinct(IEnumerable<IReadOnlyList<Card>> choices) =>
-            choices.GroupBy(cards => string.Join(",", cards.Select(c => c.InstanceId).OrderBy(id => id))).Select(g => g.First());
 
         private static int[] Ids(IEnumerable<Card> cards) => cards.Select(c => c.InstanceId).ToArray();
     }

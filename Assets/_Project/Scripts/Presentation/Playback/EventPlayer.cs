@@ -342,7 +342,7 @@ namespace StarCartel.Presentation
             sequence.ChainCallback(() => view.ShowNotes(row));
             if (_payment.IsLastRowPlayed(ledger, row) && !ledger.IsOpen)
             {
-                sequence.ChainDelay(LedgerTiming.HoldSeconds(ledger, _feedback, _aiStepDelay));
+                sequence.ChainPause(LedgerTiming.HoldSeconds(ledger, _feedback, _aiStepDelay));
                 _payment.ReleaseAfterHold(ledger);
             }
             return sequence;

@@ -100,6 +100,44 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void StepFour_IsNotCoachedDuringVexsTurn_AndAppearsOnceYouCanAct()
+        {
+            var (session, _) = PlayThrough(stopBeforeStep: 3);
+            session.EndTurn();
+            Assert.IsNull(session.Screen.Coach, "End Turn is still resolving.");
+            session.PlaybackFinished();
+            while (session.Screen.AIStepDue)
+            {
+                Assert.IsNull(session.Screen.Coach, "Vex is playing: nothing is asked of you.");
+                session.StepAI();
+                Assert.IsNull(session.Screen.Coach);
+                session.PlaybackFinished();
+            }
+
+            Assert.IsNull(session.Screen.WaitingOnAI);
+            Assert.AreEqual(4, session.Screen.Coach.Number);
+        }
+
+        [Test]
+        public void TheLastStep_IsNotCoachedUntilRaiseShieldsHasResolved()
+        {
+            var (session, _) = PlayThrough(stopBeforeStep: 9);
+
+            session.RaiseShields();
+            Assert.IsNull(session.Screen.Coach, "Raise Shields is still resolving.");
+            session.PlaybackFinished();
+            while (session.Screen.AIStepDue)
+            {
+                Assert.IsNull(session.Screen.Coach, "Vex still has to answer.");
+                session.StepAI();
+                Assert.IsNull(session.Screen.Coach);
+                session.PlaybackFinished();
+            }
+
+            Assert.AreEqual(10, session.Screen.Coach.Number);
+        }
+
+        [Test]
         public void TheTutorialGame_IsAlwaysTheSameGame()
         {
             var first = TutorialGame.Start("Ada");

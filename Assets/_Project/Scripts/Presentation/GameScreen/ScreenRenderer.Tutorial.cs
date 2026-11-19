@@ -2,6 +2,7 @@ using System;
 using StarCartel.Interaction;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
@@ -27,16 +28,56 @@ namespace StarCartel.Presentation
         /// <summary>Whether the Tutorial complete panel is drawn.</summary>
         public bool ShowsTutorialComplete => overlayArea != null && overlayArea.Find(TutorialCompleteName) != null;
 
-        /// <summary>The coach's message of the step the Tutorial Game is on, with the step's place in the list.</summary>
+        /// <summary>
+        /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. It stands low in the
+        /// middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
+        /// pays; then it moves to where nothing is pressed: top left, or in portrait under the Comm Pods and their Pause row (a
+        /// payment: under the Payment Ledger). In portrait, low in the middle stops above the Vault and the row of the deck and
+        /// End Turn. Its glass never takes a click.
+        /// </summary>
         private void ShowCoach(ScreenModel screen)
         {
             var coach = screen.Coach;
             if (coach == null) return;
-            // While the viewer pays, the Ledger and the Table to pay from fill the middle: the note stands clear of both.
-            var place = !screen.ViewerPays ? NotePlace.Low
-                : GetComponent<DeviceLayout>() is DeviceLayout device && device.Layout == ScreenLayout.Portrait ? NotePlace.BelowLedger : NotePlace.TopLeft;
-            ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, null, place);
+            var portrait = IsPortrait;
+            var controls = ControlsOpen(screen);
+            NotePlace place;
+            Func<float, float> topFor = null;
+            if (!portrait) place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
+            else if (screen.ViewerPays)
+            {
+                // The Ledger holds the buttons to pay with: the note stands right under it, over the top of the Table's room.
+                place = NotePlace.BelowLedger;
+                if (Ledger != null) topFor = _ => BottomBelowOverlayTop(Ledger.Root) + CoachGap;
+            }
+            else if (controls)
+            {
+                place = NotePlace.FullWidth;
+                topFor = _ => GameAreas.PortraitPauseRowBottom + CoachGap;
+            }
+            else
+            {
+                place = NotePlace.Low;
+                topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare, TopLeft(vaultArea).y - CoachGap - height);
+            }
+            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, place, topFor);
+            foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
         }
+
+        private const float CoachGap = 8f;
+
+        /// <summary>How far down from the overlay's top edge <paramref name="area"/>'s bottom edge is.</summary>
+        private float BottomBelowOverlayTop(RectTransform area) => overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, area).yMin;
+
+        /// <summary>Whether a play menu, a target choice, a confirm bar or a window with buttons is open over the table (what <see cref="ShowOverlay"/> draws).</summary>
+        private static bool ControlsOpen(ScreenModel screen) =>
+            (screen.PlayOptions.Count > 0 && screen.SelectedCard != null)
+            || screen.Confirmation != null
+            || screen.HighlightedCards.Count > 0
+            || screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned
+            || screen.SelectablePlayers.Count > 0
+            || screen.Panel == DecisionPanel.Discard || screen.Panel == DecisionPanel.RoguePlanet
+            || (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction);
 
         /// <summary>The panel over the table that ends the Tutorial Game: a real match, or the main menu.</summary>
         private void ShowTutorialComplete(ScreenModel screen)

@@ -191,6 +191,7 @@ namespace StarCartel.Tests
             Assert.AreEqual("Shields raised · Player 2", prompt.Source);
             Assert.AreEqual("Bounty", prompt.Action);
             Assert.AreEqual("Player 2", prompt.Target);
+            Assert.AreEqual("Player 2 raised shields against your Bounty. Raise yours to restore it, or let it go.", prompt.Status);
         }
 
         [Test]
@@ -332,6 +333,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.AreEqual("Player 1 played Spy Satellite on you: they take your Orion Planet", screen.PanelText);
+            Assert.AreEqual("Player 1 played Spy Satellite on you, so they take your Orion Planet unless you raise shields.",
+                screen.ShieldPrompt.Status);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
             Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
@@ -410,6 +413,8 @@ namespace StarCartel.Tests
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
             Assert.AreEqual(2, screen.ShieldPrompt.Chain.Count);
+            Assert.AreEqual("Player 1 restored Spy Satellite, so they take your Orion Planet unless you raise shields.",
+                screen.ShieldPrompt.Status);
         }
 
         [Test]

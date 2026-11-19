@@ -89,7 +89,7 @@ namespace StarCartel.Tests
             yield return Click(mouse, (RectTransform)ButtonLabelled("TUTORIAL GAME").transform);
             yield return WaitForGameScene();
 
-            Assert.IsTrue(GameLaunch.Setup.IsTutorialGame);
+            Assert.IsNull(GameLaunch.Setup, "The tutorial is separate from the last real match.");
             yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r && r.ShowsCoach,
                 "the coach note of the first step");
             Assert.IsTrue(GameLaunch.Settings.TutorialOffered, "Starting the Tutorial Game counts as the offer taken.");
@@ -156,7 +156,8 @@ namespace StarCartel.Tests
             yield return Click(mouse, (RectTransform)ButtonLabelled("PLAY THE TUTORIAL GAME").transform);
             yield return WaitForGameScene();
 
-            Assert.IsTrue(GameLaunch.Setup.IsTutorialGame);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r && r.ShowsCoach,
+                "the coach note of the first step");
         }
 
         [UnityTest]
@@ -168,9 +169,141 @@ namespace StarCartel.Tests
 
             yield return PlayModeWait.Until(() => renderer.ShowsCoach, "the coach note");
 
+            var glass = renderer.OverlayArea.Find("Coach/Glass").GetComponent<UnityEngine.UI.Image>();
+            Assert.AreSame(Surfaces.LedgerGlass, glass.sprite, "The coach uses the shared modal glass.");
             Assert.IsFalse(renderer.ShowsTip);
             Assert.IsFalse(renderer.ShowsTutorialComplete);
         }
+
+        /// <summary>The card each of the ten steps plays, by definition id; null where the step presses a control (End Turn, payment, shields).</summary>
+        private static readonly string[] StepCards =
+        {
+            "planet.draco", "money.2", null, "tax.regional.draco-andromeda", "money.3", null, null, null, null, "planet.draco",
+        };
+
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTenSteps([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            renderer.HandSways = false;
+            renderer.OneCommPodAtATime = portrait;
+            var layout = renderer.GetComponent<DeviceLayout>();
+            var canvas = renderer.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var screenRect = (RectTransform)canvas.transform;
+            screenRect.sizeDelta = new Vector2(width, height);
+            screenRect.localScale = Vector3.one;
+            screenRect.position = Vector3.zero;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var covered = new System.Collections.Generic.List<string>();
+            for (var step = 1; step <= StepCards.Length; step++)
+            {
+                var session = TutorialWalkthrough.PlayToTheEnd(step - 1);
+                var states = new System.Collections.Generic.List<(string, ScreenModel)> { ("open", session.Screen) };
+                if (StepCards[step - 1] is string id)
+                {
+                    session.SelectCard(session.Screen.View.Hand.First(c => c.Definition.Id == id).InstanceId);
+                    states.Add(("menu", session.Screen));
+                    session.ChoosePlay(0);
+                    states.Add(("chosen", session.Screen));
+                    for (var i = 0; i < 2 && session.Screen.SelectableSystems.Count > 0; i++)
+                    {
+                        session.SelectSystem(session.Screen.SelectableSystems.First());
+                        states.Add(("system", session.Screen));
+                    }
+                }
+                foreach (var (name, screen) in states)
+                {
+                    var label = $"step {step}, {name}, {(portrait ? "portrait" : "landscape")}";
+                    if (name != "open" && screen.Coach == null) continue;
+                    Assert.IsNotNull(screen.Coach, label);
+                    renderer.Render(screen, false);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var note = renderer.GetComponentsInChildren<RectTransform>().First(r => r.name == "Coach");
+                    var area = Bounds(note);
+                    var pressable = renderer.GetComponentsInChildren<Selectable>().Select(b => b.transform)
+                        .Concat(renderer.GetComponentsInChildren<CardView>().Where(c => c.transform.parent.name == "Column Vault").Select(c => c.transform));
+                    foreach (var control in pressable)
+                    {
+                        // A ghost drawn for a motion takes no click.
+                        var blocked = control.GetComponentsInParent<CanvasGroup>().Any(g => !g.blocksRaycasts);
+                        if (!control.gameObject.activeInHierarchy || blocked || control.IsChildOf(note)) continue;
+                        var other = Bounds((RectTransform)control);
+                        if (other.Overlaps(area)) covered.Add($"{control.name} [{control.parent.name}] {other} lies under the coach {area}: {label}");
+                    }
+                    Assert.IsTrue(note.GetComponentsInChildren<Graphic>(true).All(g => !g.raycastTarget), $"The coach takes no click: {label}");
+                    if (portrait && screen.PlayOptions.Count > 0)
+                        Assert.LessOrEqual(area.yMax, screenRect.rect.yMax - GameAreas.PortraitCommPodsBottom + 0.5f, $"The coach is under the Comm Pods: {label}");
+                }
+            }
+            Assert.IsEmpty(covered, string.Join(System.Environment.NewLine, covered));
+        }
+
+        private IEnumerator ClickAt(Mouse mouse, RectTransform target, float x, float y)
+        {
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            var world = new Vector3(Mathf.Lerp(corners[0].x, corners[2].x, x), Mathf.Lerp(corners[0].y, corners[2].y, y), corners[0].z);
+            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, world));
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            Release(mouse.leftButton);
+        }
+
+        private static CardView HandCard(ScreenRenderer renderer, string definitionId) =>
+            renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardView>().FirstOrDefault(c => c.Definition.Id == definitionId);
+
+        [UnityTest]
+        public IEnumerator InStepTwo_AClickOnAnyPartOfPutInVault_PutsTheMoneyInTheVault([Values(0, 1, 2)] int point)
+        {
+            var (across, down) = new[] { (0.5f, 0.5f), (0.08f, 0.15f), (0.92f, 0.85f) }[point];
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            ResetInputModule();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            yield return PlayModeWait.Until(() => HandCard(renderer, "planet.draco") != null && CoachSays("STEP 1 OF"), "step 1");
+            yield return Click(mouse, (RectTransform)HandCard(renderer, "planet.draco").transform);
+            yield return PlayModeWait.Until(() => CanBePressed(FindButton("Place in")), "the Place menu to be ready to press");
+            yield return Click(mouse, (RectTransform)FindButton("Place in").transform);
+            yield return PlayModeWait.Until(() => CoachSays("STEP 2 OF"), "step 2");
+
+            yield return Click(mouse, (RectTransform)HandCard(renderer, "money.2").transform);
+            yield return PlayModeWait.Until(() => CanBePressed(FindButton("Put in Vault")), "the play menu to be ready to press");
+            yield return ClickAt(mouse, (RectTransform)FindButton("Put in Vault").transform, across, down);
+
+            yield return PlayModeWait.Until(() => CoachSays("STEP 3 OF"), $"step 3 after a click at ({across}, {down}) on Put in Vault.");
+        }
+
+        /// <summary>Whether <paramref name="button"/> is there and takes clicks: the play menu's controls only do once the card has lifted into place.</summary>
+        private static bool CanBePressed(Button button) => button != null && button.IsInteractable()
+            && button.GetComponentsInParent<CanvasGroup>().All(g => g.blocksRaycasts);
+
+        private static bool CoachSays(string text) => Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+            .Any(t => t.isActiveAndEnabled && t.text.Contains(text));
+
+        private static Button FindButton(string labelStart) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText()?.StartsWith(labelStart) == true);
 
         [UnityTest]
         public IEnumerator ARealGame_ShowsNoCoachNote()
@@ -219,6 +352,33 @@ namespace StarCartel.Tests
             Assert.AreEqual(SeatKind.AIPlayer, GameLaunch.Setup.Seats[1]);
             yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer r
                 && !r.ShowsCoach && r.HandOf(r.Viewer).GetComponentsInChildren<CardView>().Length > 0, "the real match to be drawn");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayARealMatch_ReusesTheLastSetupAndTheMenuShowsItOnReturn()
+        {
+            var remembered = new GameSetup(3, playerNames: new[] { "Ada", "Vex", "Nova" }, turnTimer: 90);
+            GameLaunch.Setup = remembered;
+            GameLaunch.Settings.TutorialOffered = true;
+            yield return OpenMenu();
+            ButtonLabelled("TUTORIAL GAME").onClick.Invoke();
+            yield return WaitForGameScene();
+            yield return PlayModeWait.ForPlaybackToEnd();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var tutorial = Object.FindFirstObjectByType<ScreenRenderer>();
+            tutorial.Render(TutorialWalkthrough.PlayToTheEnd().Screen, false);
+            Canvas.ForceUpdateCanvases();
+
+            ButtonLabelled("PLAY A REAL MATCH").onClick.Invoke();
+            yield return PlayModeWait.Until(() => !ScreenFade.IsFading
+                && Object.FindFirstObjectByType<ScreenRenderer>() is ScreenRenderer match && match != tutorial && !match.ShowsCoach,
+                "the remembered match to open");
+            Assert.AreSame(remembered, GameLaunch.Setup);
+            GameLaunch.ToMainMenu();
+            yield return PlayModeWait.Until(() => SceneManager.GetActiveScene().name == GameLaunch.MainMenuScene && !ScreenFade.IsFading,
+                "the main menu to reopen");
+            Assert.AreEqual("3", GameObject.Find("Player count").GetComponent<TMPro.TMP_Text>().text);
+            Assert.AreEqual("Ada", GameObject.Find("Seat 1").GetComponentInChildren<TMPro.TMP_InputField>().text);
         }
 
         [UnityTest]
