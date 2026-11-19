@@ -2036,8 +2036,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Shield Chain so far, a line per Raise Shields saying who raised it and whether that cancelled or restored
-        /// the action, and where the action stands. The wording never depends on whether the viewer holds a Raise Shields,
-        /// so it gives nothing of their hand away.
+        /// the action, and the question for the current responder. The wording never depends on whether the viewer
+        /// holds a Raise Shields, so it gives nothing of their hand away.
         /// </summary>
         private ShieldPrompt PromptFor(PlayerView view, ShieldDecision shield)
         {
@@ -2045,9 +2045,17 @@ namespace StarCartel.Interaction
             var card = Notifications.CardName(action.Card);
             var chain = shield.ShieldsRaisedBy.Select(player =>
                 $"{_names[player.Index]} raised shields: the {card} is {(player == action.Target ? "cancelled" : "restored")}").ToArray();
-            var standing = shield.ActionIsCancelled ? "is cancelled" : "takes effect";
-            var status = $"The {card} {standing} unless you raise shields.";
             var answeringTarget = shield.Player == action.Target;
+            string status;
+            if (!answeringTarget)
+                status = $"{_names[action.Target.Index]} raised shields against your {card}. Raise yours to restore it, or let it go.";
+            else if (action.Amount > 0)
+                status = $"The {card} takes effect unless you raise shields.";
+            else
+            {
+                var play = chain.Length == 0 ? $"played {ActionName(action)} on you" : $"restored {ActionName(action)}";
+                status = $"{_names[action.Player.Index]} {play}, so {WhatItTakes(view, action)} unless you raise shields.";
+            }
             var source = answeringTarget ? $"Incoming · {_names[action.Player.Index]}" : $"Shields raised · {_names[action.Target.Index]}";
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }

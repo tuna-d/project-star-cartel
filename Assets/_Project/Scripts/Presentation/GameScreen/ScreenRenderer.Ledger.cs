@@ -711,10 +711,10 @@ namespace StarCartel.Presentation
             var paid = Ledger.Rows[row];
             if (_totals[row] != null) _totals[row].text = Crystals.Format(paid.Total);
             if (_notes[row] != null) _notes[row].text = Notifications.PaymentNotes(paid);
-            // Shields and nothing to pay use stamps instead of state text; the Rogue Planet note still explains why.
+            // Stamps occupy the space used by the row's state and notes.
             var stamped = (paid.GaveNothing || paid.State == PayerState.Shielded) && _stamps[row] != null;
             if (_stamps[row] != null) _stamps[row].gameObject.SetActive(stamped);
-            if (stamped && _notes[row] != null) _notes[row].gameObject.SetActive(paid.HeldOnlyRoguePlanets);
+            if (_notes[row] != null) _notes[row].gameObject.SetActive(!stamped);
             if (_states[row] != null)
                 _states[row].text = stamped || (_notes[row] != null && _notes[row].text.Length > 0) ? "" : Notifications.LedgerState(paid.State);
         }

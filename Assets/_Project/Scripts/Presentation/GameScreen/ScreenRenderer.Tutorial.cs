@@ -60,7 +60,7 @@ namespace StarCartel.Presentation
                 place = NotePlace.Low;
                 topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare, TopLeft(vaultArea).y - CoachGap - height);
             }
-            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, null, place, topFor);
+            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, place, topFor);
             foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
         }
 
