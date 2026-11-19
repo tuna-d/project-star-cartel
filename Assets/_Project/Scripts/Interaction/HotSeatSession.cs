@@ -1146,7 +1146,10 @@ namespace StarCartel.Interaction
                     options.AddRange(actions.Select(p => new MenuEntry($"Draw {CoreInfo.CardsDrawnByWarpJump} cards", p)));
                     break;
                 case ActionType.GalacticGala:
-                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}", p)));
+                    // Like Bounty and the Tax Levies, it asks to confirm before it charges anyone.
+                    var gala = Crystals.Format(CoreInfo.GalacticGalaAmount);
+                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {gala}",
+                        new[] { Target.Confirm(p, $"Charge every other player {gala}") })));
                     break;
                 case ActionType.Bounty when actions.Count > 0:
                     var amount = Crystals.Format(CoreInfo.BountyAmount);
@@ -1182,7 +1185,7 @@ namespace StarCartel.Interaction
                 var owner = Locate(view, g.First().PlanetId).Owner;
                 var cards = g.Key.Cards.Concat(g.Key.AddOns);
                 return Target.Of(cards.Select(c => c.InstanceId).ToArray(), g.First(),
-                    $"Invade {_names[owner.Index]}'s Complete System {StarSystems.Get(g.Key.System).Name}");
+                    $"Invade {_names[owner.Index]}'s {StarSystems.Get(g.Key.System).Name}");
             }).ToArray();
             if (invasions.Length > 0) options.Add(new MenuEntry("Invade a Complete System", invasions));
 
@@ -1583,7 +1586,8 @@ namespace StarCartel.Interaction
                 tip: tip,
                 coach: CurrentStep is TutorialStep open && !hidden ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing,
-                systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null);
+                systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
+                confirmationHint: ConfirmationHintFor(view));
 
             EndTurnIfNothingElseLeft();
         }
@@ -2048,6 +2052,35 @@ namespace StarCartel.Interaction
             return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
         }
 
+        /// <summary>The status line while the confirm bar asks the question: "Confirm the Tax Levy", "Confirm the Galactic Gala".</summary>
+        private static string ShortConfirmation(PlayerView view, Command command)
+        {
+            switch (command)
+            {
+                case PlayTaxLevy _: return "Confirm the Tax Levy";
+                case PlaySystemInvasion _: return "Confirm the System Invasion";
+                case PlaySpySatellite _: return "Confirm the Spy Satellite";
+                case PlayPlanetSwap _: return "Confirm the Planet Swap";
+                case PlayAction action:
+                    var played = view.Hand.FirstOrDefault(c => c.InstanceId == action.CardId)?.Definition.ActionType;
+                    return played == ActionType.GalacticGala ? "Confirm the Galactic Gala"
+                        : played == ActionType.Bounty ? "Confirm the Bounty" : "Confirm the play";
+                case MovePlanet _: return "Confirm the move";
+                default: return "Confirm the play";
+            }
+        }
+
+        /// <summary>What else the player can do while the confirm bar waits: add Double Taxes, or pick another target; null without one.</summary>
+        private string ConfirmationHintFor(PlayerView view)
+        {
+            if (_step != Step.Confirming) return null;
+            if (_maxDoubleTaxes > 0 && LevyToConfirm != null) return "Click a Double Tax to add or take it off.";
+            if (_picks.Length == 0) return null;
+            if (_toConfirm.Command is PlaySystemInvasion)
+                return TargetCards.Count > 0 ? "Pick another Complete System to change." : null;
+            return "Click a target to change or clear it.";
+        }
+
         private string Prompt(PlayerView view)
         {
             var name = _names[Viewer.Index];
@@ -2060,11 +2093,7 @@ namespace StarCartel.Interaction
                     return $"{name}: {char.ToLowerInvariant(target[0])}{target.Substring(1)}, or cancel.";
                 case Step.ChoosingTarget when _targets.Any(t => t.Unassigned): return $"{name}: choose a Star System or unassigned, or cancel.";
                 case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
-                case Step.Confirming when _maxDoubleTaxes > 0 && LevyToConfirm != null:
-                    return $"{name}: {Confirmation(view)}? Click a Double Tax to add or take it off, then confirm or cancel.";
-                case Step.Confirming when _picks.Length > 0:
-                    return $"{name}: {Confirmation(view)}? Click a target to change or clear it, then confirm or cancel.";
-                case Step.Confirming: return $"{name}: {Confirmation(view)}? Confirm or cancel.";
+                case Step.Confirming: return ShortConfirmation(view, _toConfirm.Command);
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
                 return $"{name}: pay {_names[Creditor(view.PendingDecision).Index]} {Crystals.Format(payment.Amount)}, or raise shields.";
@@ -2198,6 +2227,9 @@ namespace StarCartel.Interaction
             /// <summary>Unassigned, outside every Star System, the play read as <paramref name="label"/>, such as "Make unassigned".</summary>
             public static Target ToUnassigned(Command command, string label) =>
                 new Target(null, null, null, command, label) { Unassigned = true };
+
+            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every other player 2 Cr".</summary>
+            public static Target Confirm(Command command, string label) => new Target(null, null, null, command, label);
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>
             public static Target Of(PlayerId player, Command command, string label) =>

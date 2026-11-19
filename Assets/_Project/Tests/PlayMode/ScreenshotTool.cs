@@ -1277,6 +1277,56 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the HUD band with a ship passing behind it, the System Invasion confirm bar with the opponent's Table window open
+        /// and the Galactic Gala confirm bar, as <c>Logs/screenshot-hud-band-*.png</c>, <c>screenshot-invasion-confirm-*.png</c> and
+        /// <c>screenshot-gala-confirm-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHudBandAndTheConfirmBars_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay), openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray());
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var showcase = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true);
+            showcase.SelectCard(showcase.Screen.View.Hand.First(c => c.Definition.ActionType == ActionType.GalacticGala).InstanceId);
+            showcase.ChoosePlay(showcase.Screen.PlayOptions.ToList().FindIndex(o => o.Label.StartsWith("Charge every opponent")));
+            Assert.IsNotNull(showcase.Screen.Confirmation);
+            var tables = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray());
+
+            void Band()
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(new SkyPass(1, new[] { new PlannedShip(ShipKind.Cruiser, 0f, 0f) }, 1, SkyLane.Upper, 0.2f, 0.05f), 12f);
+                traffic.enabled = false;
+                renderer.Render(tables.Screen, false);
+            }
+            void Invasion()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(CommPodScreenTests.ChoosingCompleteSystems(confirming: true), false);
+            }
+            void Gala()
+            {
+                renderer.ReduceMotion = true;
+                renderer.Render(showcase.Screen, false);
+            }
+            foreach (var (name, redraw) in new (string, System.Action)[] { ("hud-band", Band), ("invasion-confirm", Invasion), ("gala-confirm", Gala) })
+            {
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-{name}-landscape.png", redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", redraw);
+            }
+        }
+
+        /// <summary>
         /// Saves a frame of each dogfight style with bolts flying and another after the burst, and a Carrier launching two
         /// Fighters, as <c>Logs/screenshot-fight-*.png</c> (landscape) and <c>Logs/screenshot-fight-chase-portrait.png</c>. The tool
         /// plans the fights by hand and freezes them at a chosen second.
