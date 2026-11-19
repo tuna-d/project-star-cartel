@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace StarCartel.EditorTools
 {
@@ -23,6 +24,13 @@ namespace StarCartel.EditorTools
         /// <summary>Turns off Unity's own splash screen on every platform: the game opens on its own Splash scene instead.</summary>
         public static void HideUnitySplash() => PlayerSettings.SplashScreen.show = false;
 
+        public static void ApplyWindowsGraphicsApis()
+        {
+            const BuildTarget target = BuildTarget.StandaloneWindows64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+            PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 });
+        }
+
         [MenuItem("Star Cartel/Proje Ayarlarini Uygula")]
         public static void Apply()
         {
@@ -40,6 +48,7 @@ namespace StarCartel.EditorTools
             // Windows (Standalone): gelistirmede hizli build icin Mono
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, AndroidPackageName);
+            ApplyWindowsGraphicsApis();
 
             // Android: Google Play icin IL2CPP + ARM64 zorunlu
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidPackageName);

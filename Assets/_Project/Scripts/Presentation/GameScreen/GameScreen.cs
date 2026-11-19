@@ -116,7 +116,8 @@ namespace StarCartel.Presentation
             _session = StartSession(_setup);
             pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
-            Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
+            if (DeveloperTools.Available)
+                Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
             _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
@@ -248,7 +249,8 @@ namespace StarCartel.Presentation
             else
             {
                 var seed = setup.SeedFor(GameLaunch.RandomSeed());
-                Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
+                if (DeveloperTools.Available)
+                    Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
             if (DeveloperTools.Available)

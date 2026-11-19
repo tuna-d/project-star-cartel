@@ -111,7 +111,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.8.4", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.5", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         private static float Edge(Graphic graphic, bool top, Color32 colour, bool left)
