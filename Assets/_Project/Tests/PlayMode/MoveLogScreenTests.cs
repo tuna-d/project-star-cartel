@@ -56,6 +56,49 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator LongEntries_WrapAndStopAfterTwoLines()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            const string wrapped = "Vex charged Player 1 a Regional Tax Levy for the Draco and Andromeda Star Systems.";
+            var clipped = string.Join(" ", Enumerable.Repeat("Vex received a Planet from Player 1.", 12));
+            log.Show(new[] { wrapped, clipped });
+            yield return Click("LOG");
+            var scroll = log.GetComponentInChildren<ScrollRect>();
+            var entries = scroll.content.GetComponentsInChildren<TMP_Text>();
+            foreach (var entry in entries)
+            {
+                entry.ForceMeshUpdate();
+                var visible = entry.textInfo.characterInfo.Take(entry.textInfo.characterCount).Where(IsDrawn).ToArray();
+                Assert.AreEqual(1, visible.Max(c => c.lineNumber), "The visible entry ends on its second line.");
+                Assert.IsFalse(visible.Any(c => c.character == '\u2026'), "The entry has no ellipsis.");
+            }
+            Assert.That(IsDrawn(entries[0].textInfo.characterInfo[wrapped.Length - 1]), "The complete two-line entry is visible.");
+            Assert.That(IsDrawn(entries[1].textInfo.characterInfo[clipped.Length - 1]), Is.False, "Text after the second line is clipped.");
+
+            bool IsDrawn(TMP_CharacterInfo character) =>
+                character.isVisible && character.vertex_BL.position != character.vertex_TR.position;
+        }
+
+        [UnityTest]
+        public IEnumerator TheOpenWindow_HasAnOpaqueBackground()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return WaitForEventsToPlay();
+            yield return Click("LOG");
+            var scroll = Object.FindFirstObjectByType<MoveLogView>().GetComponentInChildren<ScrollRect>();
+            var background = scroll.transform.parent.GetComponent<Image>();
+            var texture = background.sprite.texture;
+            Assert.AreEqual(1f, background.canvasRenderer.GetInheritedAlpha() * background.color.a);
+            Assert.AreEqual(1f, texture.GetPixel(texture.width / 2, texture.height / 2).a);
+        }
+
+        [UnityTest]
         public IEnumerator TouchingElsewhere_ClosesTheOpenLog()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
@@ -257,7 +300,9 @@ namespace StarCartel.Tests
             var log = Object.FindFirstObjectByType<MoveLogView>();
             yield return Click("LOG");
             var scroll = log.GetComponentInChildren<ScrollRect>();
-            var entries = Enumerable.Range(1, 20).Select(i => $"Move {i}").ToList();
+            var entries = Enumerable.Range(1, 20).Select(i => i % 2 == 0
+                ? $"Move {i}: Vex charged Player 1 a Regional Tax Levy for the Draco and Andromeda Star Systems."
+                : $"Move {i}").ToList();
             log.Show(entries);
             yield return null;
             Assert.AreEqual(0f, scroll.verticalNormalizedPosition, 0.001f);

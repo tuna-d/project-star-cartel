@@ -126,6 +126,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesWrappedMoveLogEntries_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            void Redraw()
+            {
+                log.Show(new[]
+                {
+                    "Player 1 drew 2 cards.",
+                    "Vex charged Player 1 a Regional Tax Levy for the Draco and Andromeda Star Systems.",
+                    "Player 1 paid Vex 3 Crystals."
+                });
+                if (!log.IsOpen) log.Toggle();
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-543-log-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-543-log-portrait.png", Redraw);
+        }
+
+        [UnityTest]
         public IEnumerator SavesChoiceOnlyBanner_IdleAndAI()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
