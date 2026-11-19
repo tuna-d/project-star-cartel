@@ -176,17 +176,19 @@ namespace StarCartel.Presentation
             Label(area, "RESOLUTION", top);
             var left = Padding + LabelWidth;
             var width = _panelWidth - Padding - left;
-            var choices = DisplaySettings.Choices;
             var current = DisplaySettings.Current;
             var windowed = settings.DisplayMode == DisplayMode.Windowed;
-            var stepper = windowed && choices.Count > 1;
+            var choices = windowed ? DisplaySettings.Choices : Array.Empty<DisplayResolution>();
+            var stepper = choices.Count > 1 || (choices.Count == 1 && !choices[0].Equals(current));
+            void Step(int direction) =>
+                Change(() => settings.StepResolution(DisplaySettings.Choices, DisplaySettings.Current, direction), true);
 
-            var previous = _style.IconButton(area, "<", () => Change(() => settings.StepResolution(choices, current, -1), true), stepper);
+            var previous = _style.IconButton(area, "<", () => Step(-1), stepper);
             Ui.Place((RectTransform)previous.transform, left, top, ArrowWidth, RowHeight);
             var shown = Ui.Text("Resolution", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Center,
-                settings.DisplayResolutionFor(DisplaySettings.Native, current, choices).ToString());
+                (windowed ? current : DisplaySettings.Native).ToString());
             Ui.Place(shown.rectTransform, left + ArrowWidth + Gap, top, width - 2f * (ArrowWidth + Gap), RowHeight);
-            var next = _style.IconButton(area, ">", () => Change(() => settings.StepResolution(choices, current, 1), true), stepper);
+            var next = _style.IconButton(area, ">", () => Step(1), stepper);
             Ui.Place((RectTransform)next.transform, left + width - ArrowWidth, top, ArrowWidth, RowHeight);
             top += RowHeight + RowGap;
         }

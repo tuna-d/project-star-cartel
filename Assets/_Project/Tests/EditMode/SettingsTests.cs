@@ -206,14 +206,15 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void WindowedChoices_ExcludeResolutionsNotSmallerInBothDimensions()
+        public void WindowedChoices_FitInsideTheWorkAreaWithRoomForTheFrame()
         {
-            var native = new DisplayResolution(1920, 1080);
-            var available = new[] { native, new DisplayResolution(1280, 720), new DisplayResolution(1600, 900),
-                new DisplayResolution(1920, 900), new DisplayResolution(1600, 1080), new DisplayResolution(2560, 1440),
+            var workArea = new DisplayResolution(1920, 1040);
+            var frame = new DisplayResolution(16, 40);
+            var available = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1904, 1000),
+                new DisplayResolution(1905, 1000), new DisplayResolution(1904, 1001), new DisplayResolution(1920, 1080),
                 new DisplayResolution(1280, 720) };
-            CollectionAssert.AreEqual(new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900) },
-                Settings.ResolutionChoices(available, native));
+            CollectionAssert.AreEqual(new[] { new DisplayResolution(1280, 720), new DisplayResolution(1904, 1000) },
+                Settings.ResolutionChoices(available, new DisplayResolution(workArea.Width - frame.Width, workArea.Height - frame.Height)));
         }
 
         [Test]
@@ -221,7 +222,19 @@ namespace StarCartel.Tests
         {
             var native = new DisplayResolution(1920, 1080);
             var settings = new Settings { Resolution = new DisplayResolution(2560, 1440) };
-            Assert.AreEqual(native, settings.DisplayResolutionFor(native, new DisplayResolution(1280, 720), new[] { new DisplayResolution(1600, 900) }));
+            Assert.AreEqual(native, settings.DisplayResolutionFor(native, new DisplayResolution(1280, 720),
+                new[] { new DisplayResolution(1600, 900) }, new DisplayResolution(1904, 1000)));
+        }
+
+        [Test]
+        public void WindowedResolution_FallsBackToAFittingSizeWhenSavedAndCurrentAreTooLarge()
+        {
+            var native = new DisplayResolution(1920, 1080);
+            var settings = new Settings { DisplayMode = DisplayMode.Windowed, Resolution = new DisplayResolution(1600, 1024) };
+            var fitting = new DisplayResolution(1600, 900);
+            var choices = new[] { fitting, new DisplayResolution(1920, 1000) };
+
+            Assert.AreEqual(fitting, settings.DisplayResolutionFor(native, native, choices, new DisplayResolution(1904, 1000)));
         }
 
         [Test]
@@ -234,7 +247,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution, "Without a chosen one, it steps from the current resolution.");
 
             settings.StepResolution(choices, new DisplayResolution(1600, 900), -1);
-            Assert.AreEqual(new DisplayResolution(1600, 900), settings.Resolution, "A chosen resolution wins over the current one.");
+            Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution, "After a resize, stepping starts from the current size.");
         }
 
         [Test]
@@ -246,7 +259,7 @@ namespace StarCartel.Tests
             settings.StepResolution(choices, new DisplayResolution(1920, 1080), 1);
             Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution);
 
-            settings.StepResolution(choices, new DisplayResolution(1920, 1080), -1);
+            settings.StepResolution(choices, new DisplayResolution(1280, 720), -1);
             Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution);
         }
 

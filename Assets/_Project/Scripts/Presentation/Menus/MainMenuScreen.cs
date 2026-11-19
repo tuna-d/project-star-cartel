@@ -314,6 +314,7 @@ namespace StarCartel.Presentation
             version.rectTransform.pivot = Vector2.right;
             version.rectTransform.anchoredPosition = new Vector2(-32f, 32f);
             version.rectTransform.sizeDelta = new Vector2(200f, 32f);
+            FitMenuLabel(version, Tokens.Type.Label);
 
             const float panelTop = 290f;
             const float panelHeight = 760f;
@@ -419,12 +420,20 @@ namespace StarCartel.Presentation
             var tagline = Ui.Text("Tagline", root, subtitleFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
             Ui.Place(tagline.rectTransform, 0f, WordmarkTop + WordmarkHeight + 4f, width, 36f);
+            FitMenuLabel(tagline, Tokens.Type.Lead);
 
             // The hand-off is kept until the rise ends, so a rebuild while it plays (the window settling its size) starts it again
             // rather than dropping the title straight into place.
             if (_handoff is BrandHandoff.Left left && !GameLaunch.Settings.ReduceMotion)
                 Rise(markRect, left.EmblemCentre, left.EmblemSize / EmblemSize, titleRect, left.WordmarkCentre, left.WordmarkFontSize / title.fontSize);
             else _handoff = null;
+        }
+
+        private static void FitMenuLabel(TMP_Text label, float size)
+        {
+            label.enableAutoSizing = true;
+            label.fontSizeMax = Tokens.Type.Scaled(size);
+            label.fontSizeMin = 1f;
         }
 
         /// <summary>Places <paramref name="rect"/> like <see cref="Ui.Place"/> does, but pivoting on its centre so it can scale in place.</summary>

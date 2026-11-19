@@ -13,6 +13,7 @@ namespace StarCartel.Presentation
             public string section;
             public string item;
             [TextArea] public string authorOrSource;
+            public string sourceUrl;
             [TextArea] public string licence;
         }
 

@@ -248,31 +248,34 @@ namespace StarCartel.Interaction
         public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available) =>
             available.Distinct().OrderBy(r => r.Width).ThenBy(r => r.Height).ToList();
 
-        /// <summary>The supported sizes offered for a window on the given monitor.</summary>
-        public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available, DisplayResolution native) =>
-            ResolutionChoices(available.Where(r => r.Width < native.Width && r.Height < native.Height));
+        /// <summary>The supported sizes that fit the work area after allowing for the window frame.</summary>
+        public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available, DisplayResolution clientArea) =>
+            ResolutionChoices(available.Where(r => Fits(r, clientArea)));
 
-        /// <summary>The size to apply for the selected display mode. Fullscreen always uses native; a window must fit inside it.</summary>
-        public DisplayResolution DisplayResolutionFor(DisplayResolution native, DisplayResolution current, IReadOnlyList<DisplayResolution> choices)
+        /// <summary>The size to apply. Fullscreen uses the monitor size; a window must fit inside the available client area.</summary>
+        public DisplayResolution DisplayResolutionFor(DisplayResolution native, DisplayResolution current, IReadOnlyList<DisplayResolution> choices,
+            DisplayResolution clientArea)
         {
             if (DisplayMode == DisplayMode.Fullscreen) return native;
-            bool Fits(DisplayResolution size) => size.Width < native.Width && size.Height < native.Height;
-            if (Resolution.HasValue && Fits(Resolution.Value)) return Resolution.Value;
-            if (Fits(current)) return current;
-            var smaller = ResolutionChoices(choices, native);
+            if (Resolution.HasValue && Fits(Resolution.Value, clientArea)) return Resolution.Value;
+            if (Fits(current, clientArea)) return current;
+            var smaller = ResolutionChoices(choices, clientArea);
             return smaller.Count > 0 ? smaller[smaller.Count - 1]
-                : new DisplayResolution(Math.Max(1, native.Width * 4 / 5), Math.Max(1, native.Height * 4 / 5));
+                : new DisplayResolution(Math.Max(1, clientArea.Width * 4 / 5), Math.Max(1, clientArea.Height * 4 / 5));
         }
 
+        private static bool Fits(DisplayResolution size, DisplayResolution clientArea) =>
+            size.Width <= clientArea.Width && size.Height <= clientArea.Height;
+
         /// <summary>
-        /// Chooses the resolution <paramref name="step"/> places after the one showing (<see cref="Resolution"/>, or
-        /// <paramref name="current"/> when none is chosen) among <paramref name="choices"/>, wrapping around; from a
-        /// resolution that is not among them it starts at the first choice going forward or the last going back.
+        /// Chooses the resolution <paramref name="step"/> places after <paramref name="current"/>
+        /// among <paramref name="choices"/>, wrapping around. From a resolution outside the list it starts
+        /// at the first choice going forward or the last going back.
         /// </summary>
         public void StepResolution(IReadOnlyList<DisplayResolution> choices, DisplayResolution current, int step)
         {
             if (choices.Count == 0) return;
-            var index = choices.ToList().IndexOf(Resolution ?? current);
+            var index = choices.ToList().IndexOf(current);
             var next = index < 0 ? (step > 0 ? 0 : choices.Count - 1) : ((index + step) % choices.Count + choices.Count) % choices.Count;
             Resolution = choices[next];
         }
