@@ -218,6 +218,9 @@ namespace StarCartel.Presentation
             }
             var settle = _sunk && !look.Sunk;
             if (settle) _sunk = false;
+            // A button sinks from under a pointer on its top edge. Its hit area keeps that edge while it is down, so releasing
+            // there is still a click and not a release outside the button.
+            _fill.raycastPadding = _sunk ? new Vector4(0f, 0f, 0f, -Tokens.Motion.PressDepth) : Vector4.zero;
             var targetY = _restY - (look.Sunk ? Tokens.Motion.PressDepth : 0f);
 
             // Hover/selection changes recolour the button without interrupting its spring back.
@@ -253,6 +256,7 @@ namespace StarCartel.Presentation
             Stop();
             if (!_sunk) return;
             _sunk = false;
+            if (_fill != null) _fill.raycastPadding = Vector4.zero;
             var rect = (RectTransform)transform;
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, _restY);
         }
