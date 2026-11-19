@@ -168,6 +168,7 @@ namespace StarCartel.Interaction
         private bool _autoEndTurn;
 
         private TipBook _tips;
+        private bool _actionSummaryOn = true;
         private bool _isTutorialGame;
 
         /// <summary>The Tutorial Game's script; null in a real game.</summary>
@@ -232,8 +233,7 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The Tips setting and the Tips already shown (see <see cref="Settings.Tips"/>), which the Unity layer hands over and saves
         /// when a Tip shows; null for none, which shows no Tip. A game shows Tips to a Human Player at the screen only, one at a
-        /// time and each once, when the thing it explains is happening and the events playing have played. With the setting off, the
-        /// Action Summary is not offered either (see <see cref="ScreenModel.SummariesToPlay"/>).
+        /// time and each once, when the thing it explains is happening and the events playing have played.
         /// </summary>
         public TipBook Tips
         {
@@ -241,6 +241,18 @@ namespace StarCartel.Interaction
             set
             {
                 _tips = value;
+                Refresh();
+            }
+        }
+
+        /// <summary>Whether to offer the Action Summary after an action against the viewer. On by default.</summary>
+        public bool ActionSummaryOn
+        {
+            get => _actionSummaryOn;
+            set
+            {
+                if (_actionSummaryOn == value) return;
+                _actionSummaryOn = value;
                 Refresh();
             }
         }
@@ -981,14 +993,12 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The summaries of the actions against <paramref name="viewer"/> among the events to play, each pointing at its line of
-        /// their Move Log. None in the Spectator View, where no action is against the viewer, and none with the Tips setting off
-        /// (read as the Tips are, so a change from the Pause menu applies to the next action; the Move Log line is written either
-        /// way). A Tutorial Game offers them whatever the setting.
+        /// their Move Log. None in the Spectator View or with the Action Summary setting off. The Move Log records the
+        /// actions regardless of the setting.
         /// </summary>
         private IReadOnlyList<ActionSummary> SummariesToPlay(PlayerId viewer)
         {
-            if (Spectating || _eventsToPlay.Count == 0) return NoSummaries;
-            if (_tips != null && !_tips.On && !_isTutorialGame) return NoSummaries;
+            if (!_actionSummaryOn || Spectating || _eventsToPlay.Count == 0) return NoSummaries;
             return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay);
         }
 

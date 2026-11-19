@@ -52,7 +52,7 @@ namespace StarCartel.Tests
             CollectionAssert.IsEmpty(session.Screen.SummariesToPlay, "Played summaries are not offered again.");
         }
 
-        /// <summary>Plays out Vex's Bounty, pays it with the whole Vault and lets the payment's events play.</summary>
+        /// <summary>Plays out Vex's Bounty and pays it with the whole Vault.</summary>
         private static void AdaPaysTheBounty(HotSeatSession session)
         {
             UntilAdaIsAskedToPay(session);
@@ -60,60 +60,46 @@ namespace StarCartel.Tests
             session.Confirm();
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WithActionSummaryOff_APaymentTheViewerMade_OnlyAppearsInTheMoveLog(bool tipsOn)
+        {
+            var session = AdaWithMoneyAgainstVexWithABounty();
+            session.Tips = new TipBook { On = tipsOn };
+
+            UntilAdaIsAskedToPay(session);
+            session.ActionSummaryOn = false;
+            foreach (var vaultCard in session.Screen.Vault.ToArray()) session.ClickCard(vaultCard.InstanceId);
+            session.Confirm();
+
+            CollectionAssert.IsEmpty(session.Screen.SummariesToPlay);
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.MoveLog.Any(line => line.Contains("paid Vex")));
+        }
+
         [Test]
-        public void WithTipsOff_APaymentTheViewerMade_HasNoSummary_ButItsMoveLogLineIsWrittenAsBefore()
+        public void WithTipsOff_APaymentTheViewerMade_HasItsSummary()
         {
             var session = AdaWithMoneyAgainstVexWithABounty();
             session.Tips = new TipBook { On = false };
 
             AdaPaysTheBounty(session);
 
-            CollectionAssert.IsEmpty(session.Screen.SummariesToPlay);
-            session.PlaybackFinished();
-            StringAssert.Contains("paid Vex", session.Screen.MoveLog.Last(line => line.Contains("paid Vex")));
-        }
-
-        [Test]
-        public void WithTipsOn_APaymentTheViewerMade_HasItsSummary()
-        {
-            var session = AdaWithMoneyAgainstVexWithABounty();
-            session.Tips = new TipBook { On = true };
-
-            AdaPaysTheBounty(session);
-
             Assert.AreEqual(1, session.Screen.SummariesToPlay.Count);
         }
 
-        [Test]
-        public void TipsTurnedOffMidGame_TakeEffectForTheNextAction_AndTurnedOnAgain_ForTheOneAfter()
-        {
-            var book = new TipBook { On = true };
-            var session = AdaWithMoneyAgainstVexWithABounty();
-            session.Tips = book;
-            UntilAdaIsAskedToPay(session);
-            book.On = false;
-            foreach (var vaultCard in session.Screen.Vault.ToArray()) session.ClickCard(vaultCard.InstanceId);
-            session.Confirm();
-            CollectionAssert.IsEmpty(session.Screen.SummariesToPlay, "Turned off from the Pause menu, it applies to the next action.");
-
-            // The same payment again, with Tips back on.
-            book.On = true;
-            var again = AdaWithMoneyAgainstVexWithABounty();
-            again.Tips = book;
-            AdaPaysTheBounty(again);
-            Assert.AreEqual(1, again.Screen.SummariesToPlay.Count);
-        }
-
-        [Test]
-        public void InATutorialGame_TheSummaryIsOfferedWhateverTheTipsSetting()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InATutorialGame_TheSummaryFollowsItsOwnSetting(bool actionSummaryOn)
         {
             var session = AdaWithMoneyAgainstVexWithABounty();
             session.IsTutorialGame = true;
             session.Tips = new TipBook { On = false };
+            session.ActionSummaryOn = actionSummaryOn;
 
             AdaPaysTheBounty(session);
 
-            Assert.AreEqual(1, session.Screen.SummariesToPlay.Count);
+            Assert.AreEqual(actionSummaryOn ? 1 : 0, session.Screen.SummariesToPlay.Count);
         }
     }
 }

@@ -8,6 +8,32 @@ namespace StarCartel.Tests
     public class SettingsTests
     {
         [Test]
+        public void ActionSummary_DefaultsToOn_EvenWithTipsOffInAnOlderSave()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("TipsOn", "False");
+
+            var loaded = Settings.Load(store);
+            Assert.IsTrue(new Settings().ActionSummaryOn);
+            Assert.IsTrue(loaded.ActionSummaryOn);
+            Assert.IsFalse(loaded.Tips.On);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ActionSummary_LoadsBackAsSaved(bool on)
+        {
+            var store = new InMemorySettingsStore();
+            new Settings { ActionSummaryOn = !on }.Save(store);
+            var settings = Settings.Load(store);
+
+            settings.ActionSummaryOn = on;
+            settings.Save(store);
+
+            Assert.AreEqual(on, Settings.Load(store).ActionSummaryOn);
+        }
+
+        [Test]
         public void ByDefault_ThePlayerNameIsBlank()
         {
             Assert.AreEqual("", new Settings().PlayerName);
