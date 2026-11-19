@@ -22,6 +22,27 @@ namespace StarCartel.Tests
         private Keyboard _keyboard;
 
         [UnityTest]
+        public IEnumerator EscapeClosesTheVaultShelfBeforeOpeningPause()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var vault = renderer.VaultOf(renderer.Viewer);
+            yield return Click((RectTransform)vault.Find(VaultBubble.CrystalName));
+            var shelf = vault.GetComponent<VaultBubble>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            Assert.IsTrue(shelf.IsOpen);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(shelf.IsOpen);
+            Assert.IsFalse(pause.IsPaused);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(pause.IsPaused);
+        }
+
+        [UnityTest]
         public IEnumerator PauseAndItsPages_UseTheLedgerGlass()
         {
             yield return Open(GameLaunch.GameScene);

@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
@@ -698,6 +699,40 @@ namespace StarCartel.Tests
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, file);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesDifficultyTagsAndTheEnlargedCashValuePill()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Ava", "Nyra", "Korr", "Vex" };
+            var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
+            GameLaunch.Setup = new GameSetup(4, names, seed: 7UL, difficulties: difficulties);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = GameLaunch.Setup.Start(7UL).Screen;
+            var zoom = Object.FindFirstObjectByType<CardZoom>();
+            var planet = DeckFactory.CreateDeck().First(card => card.Id == "planet.orion");
+
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+            }
+
+            void Enlarge()
+            {
+                Redraw();
+                zoom.Open(planet, default);
+            }
+
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-difficulty-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-545-difficulty-portrait.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-cash-value.png", Enlarge, ready: BannerGone);
         }
 
         /// <summary>Seven miniature groups at the minimum scale, including a Complete System colour pill.</summary>

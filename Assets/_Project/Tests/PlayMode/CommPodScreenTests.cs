@@ -55,10 +55,10 @@ namespace StarCartel.Tests
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
         }
 
-        private IEnumerator Show(Game game, SeatKind[] seats = null, Difficulty[] difficulties = null)
+        private IEnumerator Show(Game game, SeatKind[] seats = null, Difficulty[] difficulties = null, string[] names = null)
         {
             var drawsBefore = _renderer.DrawCount;
-            _renderer.Render(HotSeatSession.Start(game, openHands: true, seats: seats, difficulties: difficulties).Screen, false);
+            _renderer.Render(HotSeatSession.Start(game, names, openHands: true, seats: seats, difficulties: difficulties).Screen, false);
             yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the shown game to be drawn");
             Canvas.ForceUpdateCanvases();
         }
@@ -1184,6 +1184,41 @@ namespace StarCartel.Tests
                     Assert.IsTrue(ended.Accepted, $"round {round} seat {seat}: {ended.RejectionReason}");
                 }
             return game;
+        }
+
+        [UnityTest]
+        public IEnumerator DifficultyFollowsTheAIName_AndStaysClearOfCornerTags([Values(false, true)] bool portrait)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            var seats = new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.HumanPlayer };
+            var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Normal };
+            var names = new[] { "You", new string('W', 60), "Nyra", "Vex", "Korr" };
+
+            foreach (var matchPoint in new[] { false, true })
+            {
+                yield return Show(matchPoint ? FourOpponentsAtMatchPoint() : Game.Create(5, 7UL), seats, difficulties, names);
+                for (var seat = 1; seat < 5; seat++)
+                {
+                    var pod = _renderer.CommPodOf(new PlayerId(seat));
+                    var labels = pod.GetComponentsInChildren<TMP_Text>();
+                    var difficulty = labels.SingleOrDefault(t => t.text == difficulties[seat].ToString().ToUpperInvariant());
+                    if (seats[seat] == SeatKind.HumanPlayer)
+                    {
+                        Assert.IsNull(difficulty);
+                        continue;
+                    }
+
+                    Assert.IsNotNull(difficulty);
+                    Assert.IsFalse(difficulty.isTextOverflowing);
+                    AssertWithin(Bounds(difficulty.rectTransform), Bounds(pod), "Difficulty stays inside its Comm Pod.");
+                    var name = (RectTransform)pod.Find("Name");
+                    Assert.LessOrEqual(Bounds(name).xMax, Bounds(difficulty.rectTransform).xMin + 0.01f);
+                    if (!matchPoint && seat != 1) continue;
+                    var corner = (RectTransform)pod.Find(matchPoint ? "Match Point" : "Next");
+                    Assert.IsFalse(Bounds(difficulty.rectTransform).Overlaps(Bounds(corner)));
+                }
+            }
         }
 
         [UnityTest]

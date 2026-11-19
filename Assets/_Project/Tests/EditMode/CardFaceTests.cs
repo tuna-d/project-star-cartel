@@ -278,7 +278,7 @@ namespace StarCartel.Tests
                 Assert.IsTrue(card.transform.Find("CashBadge").gameObject.activeSelf);
                 var badgeText = card.transform.Find("CashBadge/Value").GetComponent<TMP_Text>();
                 var badgeColour = CardPalette.ValueColour(Andromeda.CashValue);
-                Assert.AreEqual(Crystals.FormatGemFirst(Andromeda.CashValue, ColorUtility.ToHtmlStringRGB(badgeColour)), badgeText.text, "the gem, then the value");
+                Assert.AreEqual(Crystals.Format(Andromeda.CashValue, ColorUtility.ToHtmlStringRGB(badgeColour)), badgeText.text, "the value, then the gem");
                 Assert.AreEqual(CardPalette.Text, badgeText.color, "the value is in light text");
                 Assert.AreEqual(badgeColour, card.transform.Find("CashBadge/Border").GetComponent<Image>().color);
                 Assert.AreEqual(0.72f, card.transform.Find("CashBadge/Fill").GetComponent<Image>().color.a, 0.001f, "dark translucent glass");
