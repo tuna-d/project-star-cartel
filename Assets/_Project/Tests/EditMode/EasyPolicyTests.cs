@@ -101,11 +101,11 @@ namespace StarCartel.Tests
             var best = Decide(new NormalPolicy(), game).Candidates.Take(EasyPolicy.ChoiceCount)
                 .Select(c => Simulation.Describe(c.Command)).ToList();
 
-            var chosen = Enumerable.Range(1, 40).Select(seed => Simulation.Describe(Decide(Easy((ulong)seed), game).Command)).ToList();
+            var chosen = Enumerable.Range(1, 200).Select(seed => Simulation.Describe(Decide(Easy((ulong)seed), game).Command)).ToList();
 
             CollectionAssert.IsSubsetOf(chosen.Distinct(), best);
             Assert.Greater(chosen.Distinct().Count(), 1);
-            // The best move is played most often, about six times in ten.
+            // The best move is played most often, about five times in twelve.
             Assert.AreEqual(best[0], chosen.GroupBy(c => c).OrderByDescending(g => g.Count()).First().Key);
         }
 

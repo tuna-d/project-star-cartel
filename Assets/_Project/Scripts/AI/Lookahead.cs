@@ -19,8 +19,11 @@ namespace StarCartel.AI
         /// </summary>
         private const double MoveCost = 0.01;
 
-        /// <summary>What paying with a card off the table costs when cash goes first: more than any Vault could hold.</summary>
-        private const double TableCardCostWhenCashFirst = 1000;
+        /// <summary>
+        /// What giving a Planet that completes one of the receiver's Planet Groups costs on top of everything else: more
+        /// than any position is worth (see <see cref="Heuristic.Win"/>), so another way to pay always beats it.
+        /// </summary>
+        private const double CompletingPlanetCost = 1e6;
 
         /// <summary>How often an opponent's Raise Shields gets through when the viewer holds one to answer it with.</summary>
         private const double ShieldThroughOwnShield = 0.5;
@@ -38,7 +41,8 @@ namespace StarCartel.AI
         private readonly int _unseenShields;
 
         /// <summary>The payment each player would make of each amount, from a seat no move has changed yet.</summary>
-        private readonly Dictionary<(Holdings, int), IReadOnlyList<Card>> _payments = new Dictionary<(Holdings, int), IReadOnlyList<Card>>();
+        private readonly Dictionary<(Holdings, PlayerId, int), IReadOnlyList<Card>> _payments =
+            new Dictionary<(Holdings, PlayerId, int), IReadOnlyList<Card>>();
 
         public Position Root { get; }
         public PlayerId Me => Root.Me;
@@ -290,15 +294,15 @@ namespace StarCartel.AI
 
         /// <summary>
         /// <paramref name="payer"/> pays <paramref name="amount"/> to <paramref name="creditor"/> as the Normal policy
-        /// would (see <see cref="ChoosePayment"/>).
+        /// would (see <see cref="PaymentCandidates"/>).
         /// </summary>
         private void Pay(Position position, PlayerId payer, PlayerId creditor, int amount)
         {
             var seat = position[payer];
-            if (!_payments.TryGetValue((seat, amount), out var cards))
+            if (!_payments.TryGetValue((seat, creditor, amount), out var cards))
             {
-                cards = ChoosePayment(position, payer, amount, false);
-                _payments[(seat, amount)] = cards;
+                cards = PaymentCandidates(position, payer, creditor, amount)[0];
+                _payments[(seat, creditor, amount)] = cards;
             }
             Transfer(position, payer, creditor, cards);
         }
@@ -324,31 +328,101 @@ namespace StarCartel.AI
         }
 
         /// <summary>
-        /// The cards to pay <paramref name="amount"/> with that cost the payer least, as judged by how much each one alone
-        /// weakens them; with <paramref name="cashFirst"/>, Vault cards before anything on the table. Everything payable
-        /// when it is not enough.
+        /// The ways an AI Player pays <paramref name="amount"/> to <paramref name="creditor"/>, the one it expects to cost it
+        /// least first. All of them follow the payment rule: the Vault pays first, and Planets or add-ons are given only
+        /// when the Vault cannot cover the debt; then the Vault goes whole, and a Planet that would complete one of the
+        /// creditor's Planet Groups stays on the table unless nothing else covers the rest. With a Vault that covers the
+        /// debt, only Vault cards are weighed, by what each weakens the payer; with Planets in play, the first way also counts
+        /// what the creditor gains, and the second only what the payer loses. Everything payable when it is not enough.
         /// </summary>
-        public IReadOnlyList<Card> ChoosePayment(Position position, PlayerId payer, int amount, bool cashFirst)
+        public IReadOnlyList<IReadOnlyList<Card>> PaymentCandidates(Position position, PlayerId payer, PlayerId creditor, int amount)
         {
-            var payable = position[payer].Payable();
-            if (payable.Sum(c => c.Definition.CashValue) <= amount) return payable;
+            var seat = position[payer];
+            var vault = seat.Vault.ToList();
+            if (seat.VaultValue() >= amount)
+                return new[] { Cheapest(vault, Costs(position, payer, creditor, vault, false), amount) };
 
-            var strength = Heuristic.Strength(position, payer);
-            var costs = new double[payable.Count];
-            for (var i = 0; i < payable.Count; i++)
+            // The Vault goes whole, and the table pays what is left.
+            var table = seat.Payable().Except(vault).ToList();
+            var rest = amount - seat.VaultValue();
+            if (table.Sum(c => c.Definition.CashValue) <= rest) return new IReadOnlyList<Card>[] { vault.Concat(table).ToList() };
+
+            var afterVault = position.Copy();
+            Transfer(afterVault, payer, creditor, vault);
+            var ways = new List<IReadOnlyList<Card>>();
+            foreach (var countGain in new[] { true, false })
             {
-                var card = payable[i];
-                var inVault = position[payer].Vault.Contains(card);
-                if (cashFirst && !inVault)
-                {
-                    costs[i] = TableCardCostWhenCashFirst + card.Definition.CashValue;
-                    continue;
-                }
-                var without = position.Copy();
-                without.Edit(payer).RemovePayable(card);
-                costs[i] = strength - Heuristic.Strength(without, payer);
+                var way = (IReadOnlyList<Card>)vault.Concat(CheapestTableCards(afterVault, payer, creditor, table, rest, countGain)).ToList();
+                if (!ways.Any(w => w.Count == way.Count && w.All(way.Contains))) ways.Add(way);
             }
-            return Cheapest(payable, costs, amount);
+            return ways;
+        }
+
+        /// <summary>
+        /// The table cards worth at least <paramref name="amount"/> that cost the least, counting what the creditor gains
+        /// when <paramref name="countGain"/>, and giving no Planet that completes one of the creditor's Planet Groups when
+        /// anything else covers the debt.
+        /// </summary>
+        private IReadOnlyList<Card> CheapestTableCards(Position position, PlayerId payer, PlayerId creditor, IReadOnlyList<Card> table,
+            int amount, bool countGain)
+        {
+            var costs = Costs(position, payer, creditor, table, countGain);
+            for (var i = 0; i < table.Count; i++)
+                if (table[i].Definition.IsPlanet && CompletesAGroup(position, payer, creditor, new[] { table[i] })) costs[i] += CompletingPlanetCost;
+
+            // Planets that complete a Planet Group only together: while the cheapest cards do that in a Star System, every
+            // Planet of that system costs as much as one that completes alone, and the cheapest cards are looked for again.
+            var chosen = Cheapest(table, costs, amount);
+            for (var attempt = 0; attempt < Holdings.SystemCount; attempt++)
+            {
+                var again = false;
+                for (var s = 0; s < Holdings.SystemCount; s++)
+                {
+                    var given = chosen.Where(c => c.Definition.IsPlanet && position[payer].FindPlanet(c.InstanceId) == (StarSystemId)s).ToList();
+                    if (given.Count < 2 || !CompletesAGroup(position, payer, creditor, given)) continue;
+                    for (var i = 0; i < table.Count; i++)
+                        if (table[i].Definition.IsPlanet && position[payer].FindPlanet(table[i].InstanceId) == (StarSystemId)s && costs[i] < CompletingPlanetCost)
+                        {
+                            costs[i] += CompletingPlanetCost;
+                            again = true;
+                        }
+                }
+                if (!again) break;
+                chosen = Cheapest(table, costs, amount);
+            }
+            return chosen;
+        }
+
+        /// <summary>
+        /// What giving each of <paramref name="cards"/> alone costs the payer, as judged by how much it weakens them, and
+        /// with <paramref name="countGain"/> how much it strengthens the creditor.
+        /// </summary>
+        private double[] Costs(Position position, PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool countGain)
+        {
+            var payerBefore = Heuristic.Strength(position, payer);
+            var creditorBefore = Heuristic.Strength(position, creditor);
+            var costs = new double[cards.Count];
+            for (var i = 0; i < cards.Count; i++)
+            {
+                var after = position.Copy();
+                Transfer(after, payer, creditor, new[] { cards[i] });
+                costs[i] = payerBefore - Heuristic.Strength(after, payer);
+                if (countGain) costs[i] += Heuristic.Strength(after, creditor) - creditorBefore;
+            }
+            return costs;
+        }
+
+        /// <summary>Whether giving <paramref name="cards"/> would complete a Planet Group of the creditor's that is not complete yet.</summary>
+        private bool CompletesAGroup(Position position, PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards)
+        {
+            var after = position.Copy();
+            Transfer(after, payer, creditor, cards);
+            for (var s = 0; s < Holdings.SystemCount; s++)
+            {
+                var size = StarSystems.All[s].Size;
+                if (after[creditor].PlanetsIn(s).Count / size > position[creditor].PlanetsIn(s).Count / size) return true;
+            }
+            return false;
         }
 
         /// <summary>

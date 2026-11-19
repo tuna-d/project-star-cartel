@@ -9,20 +9,20 @@ namespace StarCartel.AI
     /// The Easy AI Player (ADR-0003): Normal with noise, so it plays like a novice rather than at random. It weighs the
     /// moves as Normal does, but ignores who is about to win, judging the opponents' threat by their average strength
     /// alone; it makes a weighted choice among its <see cref="ChoiceCount"/> best moves, though it never misses a
-    /// winning move; it spends Raise Shields at the first chance; and it decides at random whether to place a received
-    /// Planet on an Unassigned Rogue Planet. It decides from its Player View alone and keeps no
-    /// memory between decisions; its randomness comes from the seeded random source it was made with.
+    /// winning move; it spends Raise Shields at the first chance; it pays its debts as Normal does, without noise; and it
+    /// decides at random whether to place a received Planet on an Unassigned Rogue Planet. It decides from its Player
+    /// View alone and keeps no memory between decisions; its randomness comes from the seeded random source it was made with.
     /// </summary>
     public sealed class EasyPolicy : IPolicy
     {
         /// <summary>How many of its best moves it chooses among.</summary>
-        public const int ChoiceCount = 3;
+        public const int ChoiceCount = 4;
 
         /// <summary>
-        /// How often it plays its best, second best and third best move, out of ten. Set by tournament so that Normal
-        /// wins about three 2-player games in four against it.
+        /// How often it plays its best, second best, third best and fourth best move, out of twelve. Set by tournament so
+        /// that Normal wins about two 2-player games in three against it, now that Easy pays its debts as Normal does.
         /// </summary>
-        private static readonly int[] RankWeights = { 6, 3, 1 };
+        private static readonly int[] RankWeights = { 5, 3, 2, 2 };
 
         private readonly IRandom _random;
 
@@ -39,6 +39,9 @@ namespace StarCartel.AI
                 var answer = ranked[_random.NextInt(ranked.Count)];
                 return new AIDecision(answer.Command, new[] { answer }.Concat(ranked.Where(m => m != answer)).ToArray());
             }
+
+            // Paying a debt is no place for a novice's noise: it pays as Normal would (see NormalPolicy).
+            if (moves.Payment != null) return new AIDecision(ranked[0].Command, ranked.Take(NormalPolicy.CandidateCount).ToArray());
 
             var raise = ranked.FirstOrDefault(m => m.Command is PlayRaiseShields);
             if (raise != null) return new AIDecision(raise.Command, new[] { raise });
