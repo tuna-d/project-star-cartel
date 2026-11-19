@@ -112,7 +112,7 @@ namespace StarCartel.Presentation
 
         private void Start()
         {
-            _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
+            _setup = GameLaunch.TakeGameSetup() ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
             pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
@@ -311,11 +311,13 @@ namespace StarCartel.Presentation
             else if (exit == PauseExit.Quit) Application.Quit();
         }
 
-        /// <summary>A real match against Vex for the same Human Player, from the Tutorial complete panel.</summary>
+        /// <summary>Resumes the remembered setup, or starts a first match against Vex for the Tutorial Game's Human Player.</summary>
         private void PlayRealMatch()
         {
             if (eventPlayer.IsPlaying) return;
-            GameLaunch.FadeToGame(new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
+            var remembered = GameLaunch.Setup;
+            GameLaunch.FadeToGame(remembered != null && !remembered.IsTutorialGame ? remembered
+                : new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
         }
 
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
