@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -18,7 +19,8 @@ namespace StarCartel.EditorTools
         private const string OutputPath = OutputFolder + "/StarCartel.exe";
 
         private static readonly PlayerBuild Player = new PlayerBuild("Windows", BuildTarget.StandaloneWindows64,
-            BuildTargetGroup.Standalone, OutputFolder, locationPathName: OutputPath, revealPath: OutputPath, ApplyPlayerSettings);
+            BuildTargetGroup.Standalone, OutputFolder, locationPathName: OutputPath, revealPath: OutputPath,
+            ApplyPlayerSettings, RemoveBurstDebugInformation);
 
         [MenuItem("Star Cartel/Build Windows", priority = 40)]
         public static void BuildRelease() => Player.BuildFromMenu(development: false);
@@ -31,12 +33,19 @@ namespace StarCartel.EditorTools
         /// <inheritdoc cref="PlayerBuild.Build"/>
         public static bool Build(bool development) => Player.Build(development);
 
+        public static void RemoveBurstDebugInformation(string outputFolder)
+        {
+            foreach (var folder in Directory.EnumerateDirectories(outputFolder, "*_BurstDebugInformation_DoNotShip"))
+                Directory.Delete(folder, recursive: true);
+        }
+
         /// <summary>
         /// Opens full screen at the display's resolution, in a window that can be resized after Alt+Enter, since the layout
         /// is drawn for 16:9 from a 1920×1080 reference in both (ADR-0002).
         /// </summary>
         private static void ApplyPlayerSettings()
         {
+            ProjectSetup.ApplyWindowsGraphicsApis();
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.defaultScreenWidth = 1920;

@@ -821,11 +821,16 @@ namespace StarCartel.Presentation
             var player = cue.Player.Value;
             var system = cue.System.Value;
             var zone = cue.GroupIndex;
-            Run(Sequence.Create().ChainDelay(waitsForStar ? CompletionDuration * scale : 0f).ChainCallback(() =>
+            void ShowTax()
             {
                 _renderer.ShowTaxNow(cue);
                 Punch(_renderer.PlanetGroupOf(player, system, zone), scale);
-            }));
+            }
+
+            if (waitsForStar)
+                Run(Sequence.Create().ChainDelay(CompletionDuration * scale).ChainCallback(ShowTax));
+            else
+                ShowTax();
         }
 
         private static void Destroy(RectTransform root)
