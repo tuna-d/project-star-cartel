@@ -151,6 +151,7 @@ namespace StarCartel.Presentation
             if (systemsText != null) systemsText.gameObject.SetActive(!hidden);
             if (turnText != null) turnText.gameObject.SetActive(!hidden);
             if (playsArea != null) playsArea.gameObject.SetActive(!hidden);
+            if (turnText != null && turnText.rectTransform.parent.Find(HudBand.Name) is Transform band) band.gameObject.SetActive(!hidden);
         }
 
         /// <summary>

@@ -2,6 +2,8 @@
 
 Date: 2026-11-11. Source: the repo owner's notes after playing v0.7.8 (six notes, five screenshots). Mockup: `index26.html`.
 
+Starting in v0.7.8.5, Action Summary has its own setting, on by default. Tips controls the one-time hints. See [the v0.7.8.5 decision log](../v0785-polish/v0785-polish-grilling.md).
+
 ## Round 1
 
 | # | Question | Decision |

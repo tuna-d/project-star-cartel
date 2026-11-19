@@ -7,7 +7,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and Sound volume sliders, Reduce Motion, Text Size, Tips on or off with a button to show them all again, and where the platform allows it
+    /// The Settings screen, which the main menu and the pause menu both open: AI speed, Auto end turn, the Music and
+    /// Sound volume sliders, Reduce Motion, Text Size, Tips and Reset Tips, Action Summary, and where the platform allows it
     /// the display mode and resolution. Each change is saved at once, and a display change applied to the window. Built
     /// in code over a dimmed backdrop that keeps clicks from what lies behind; the screen that opens it builds it again
     /// when the window is resized.
@@ -16,9 +17,9 @@ namespace StarCartel.Presentation
     {
         private const float MaxPanelWidth = 760f;
         private const float RowHeight = Tokens.Size.Row;
-        private const float RowGap = 20f;
+        private const float RowGap = 16f;
         private const float WideLabelWidth = 250f;
-        private const float NarrowLabelWidth = 200f;
+        private const float NarrowLabelWidth = 264f;
         private const float WideGap = Tokens.Space.M;
         private const float WidePadding = Tokens.Space.Xxxl;
         private const float ArrowWidth = 64f;
@@ -60,7 +61,7 @@ namespace StarCartel.Presentation
             Ui.Backdrop(parent);
 
             var settings = _settings;
-            var rows = 8 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
+            var rows = 9 + (_platform.CanChangeDisplayMode ? 1 : 0) + (_platform.CanChooseResolution ? 1 : 0);
             var height = Padding + TitleBlock + rows * (RowHeight + RowGap) + RowGap + Tokens.Size.BigButton + Padding;
             var area = _style.CentredPanel("Settings", parent, _panelWidth, height);
 
@@ -79,6 +80,8 @@ namespace StarCartel.Presentation
                 settings.TextSize, size => settings.TextSize = size);
             Choices(area, ref top, "TIPS", new[] { (true, "ON"), (false, "OFF") }, settings.Tips.On, on => settings.Tips.On = on);
             ResetTips(area, ref top, settings);
+            Choices(area, ref top, "ACTION SUMMARY", new[] { (true, "ON"), (false, "OFF") }, settings.ActionSummaryOn,
+                on => settings.ActionSummaryOn = on);
             if (_platform.CanChangeDisplayMode)
                 Choices(area, ref top, "DISPLAY", new[] { (DisplayMode.Fullscreen, "FULLSCREEN"), (DisplayMode.Windowed, "WINDOWED") },
                     settings.DisplayMode, mode => settings.DisplayMode = mode, applyDisplay: true);
@@ -173,17 +176,19 @@ namespace StarCartel.Presentation
             Label(area, "RESOLUTION", top);
             var left = Padding + LabelWidth;
             var width = _panelWidth - Padding - left;
-            var choices = DisplaySettings.Choices;
             var current = DisplaySettings.Current;
             var windowed = settings.DisplayMode == DisplayMode.Windowed;
-            var stepper = windowed && choices.Count > 1;
+            var choices = windowed ? DisplaySettings.Choices : Array.Empty<DisplayResolution>();
+            var stepper = choices.Count > 1 || (choices.Count == 1 && !choices[0].Equals(current));
+            void Step(int direction) =>
+                Change(() => settings.StepResolution(DisplaySettings.Choices, DisplaySettings.Current, direction), true);
 
-            var previous = _style.IconButton(area, "<", () => Change(() => settings.StepResolution(choices, current, -1), true), stepper);
+            var previous = _style.IconButton(area, "<", () => Step(-1), stepper);
             Ui.Place((RectTransform)previous.transform, left, top, ArrowWidth, RowHeight);
             var shown = Ui.Text("Resolution", area, _style.BoldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Center,
-                settings.DisplayResolutionFor(DisplaySettings.Native, current, choices).ToString());
+                (windowed ? current : DisplaySettings.Native).ToString());
             Ui.Place(shown.rectTransform, left + ArrowWidth + Gap, top, width - 2f * (ArrowWidth + Gap), RowHeight);
-            var next = _style.IconButton(area, ">", () => Change(() => settings.StepResolution(choices, current, 1), true), stepper);
+            var next = _style.IconButton(area, ">", () => Step(1), stepper);
             Ui.Place((RectTransform)next.transform, left + width - ArrowWidth, top, ArrowWidth, RowHeight);
             top += RowHeight + RowGap;
         }
