@@ -173,7 +173,7 @@ A player whose decisions are made by a person at the screen.
 _Avoid_: User, local player
 
 **AI Player**:
-A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and over the Hand limit it discards cards it cannot use now first, then the smallest Crystals, then those two, and Planets only when nothing else is left. While a Planet can be placed it plays that before any Warp Jump.
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and over the Hand limit it discards cards it cannot use now first, then the smallest Crystals, then those two, and Planets only when nothing else is left. While a Planet can be placed it plays that before any Warp Jump. At every Difficulty it pays a debt from its Vault first, gives Planets only when its Vault cannot cover the debt, and never gives a Planet that would complete one of the receiver's Planet Groups while anything else would cover it.
 _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:
@@ -189,7 +189,7 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Tips, Action Summary, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
@@ -265,11 +265,11 @@ A short scripted game against one AI Player that teaches by playing, started fro
 _Avoid_: Tutorial mode, Training, Flight School, practice match
 
 **Tip**:
-A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again. Turning Tips off also turns the Action Summary off.
+A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again.
 _Avoid_: Hint, tooltip, contextual help
 
 **Action Summary**:
-The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. With the Tips setting off it is not shown, and what happened is in the Move Log only.
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. Its own setting, Action Summary, on by default, turns it off; then what happened is in the Move Log only.
 _Avoid_: Log window, toast, notification, summary card
 
 ## Hot-seat play

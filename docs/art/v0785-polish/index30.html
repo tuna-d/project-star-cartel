@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.5 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--warn:#F5A623;--red:#FF4D6D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+.grid.small{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid,.grid.small{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.pick{border-color:var(--ac)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+
+/* ---------- stage: drawn at 960 x 540 game pixels (half of 1920 x 1080), scaled to fit ---------- */
+.fit{position:relative;width:100%;overflow:hidden;border-radius:8px}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:Rajdhani;
+  background:radial-gradient(ellipse at 50% 135%,#4C2C9A 0,#24206A 22%,#0E1A3E 45%,#0A0E1A 75%),#0A0E1A}
+.stage::before{content:"";position:absolute;inset:0;background:radial-gradient(1px 1px at 12% 18%,#fff8,transparent),radial-gradient(1px 1px at 38% 9%,#fff6,transparent),radial-gradient(1px 1px at 71% 22%,#fff7,transparent),radial-gradient(1px 1px at 88% 41%,#fff5,transparent),radial-gradient(1px 1px at 22% 47%,#fff5,transparent),radial-gradient(60px 40px at 20% 30%,#3A2A7A55,transparent),radial-gradient(90px 60px at 78% 25%,#5B2B8E44,transparent)}
+.stage.l{width:960px;height:540px}
+.stage.p{width:405px;height:720px}
+.ab{position:absolute}
+.orb{font-family:Orbitron}
+/* comm pod */
+.pod{position:absolute;width:134px;height:39px;background:rgba(18,26,48,.92);border:1px solid #2E3B63;border-radius:3px;display:flex;align-items:center;gap:6px;padding:0 6px}
+.pod .av{width:27px;height:27px;border-radius:50%;border:2px solid #7C6CF0;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:12px;color:#9C8CFF;flex:none}
+.pod .nm{font-family:Orbitron;font-weight:800;font-size:10px;letter-spacing:.5px;display:flex;align-items:center;gap:4px}
+.pod .vt{font-size:8px;color:var(--mu)}
+.pod .cards{position:absolute;right:6px;bottom:6px;font-size:8px;color:var(--tx)}
+.pod .tag{position:absolute;right:4px;top:4px;font-family:Orbitron;font-size:5px;font-weight:800;letter-spacing:.5px;background:var(--ac);color:#0A0E1A;padding:1px 4px;border-radius:2px}
+.pod .tag.mp{background:var(--red);color:#fff}
+.diff{font-family:Orbitron;font-size:5.5px;font-weight:700;letter-spacing:.8px;color:var(--mu);border:1px solid #3A4870;border-radius:2px;padding:1px 3px 0;line-height:7px}
+/* hud cluster */
+.turn{font-family:Orbitron;font-weight:800;font-size:16px;letter-spacing:1px;color:var(--ac)}
+.pl{font-family:Orbitron;font-size:9px;letter-spacing:1px;color:#C9D1EA;text-align:center}
+.pl i{display:inline-block;width:7px;height:7px;margin:3px 1.5px 0;background:var(--ac);border-radius:1px}
+.pl i.off{background:transparent;border:1px solid #8C97B8}
+.status{font-size:11px;color:var(--tx);white-space:nowrap}
+.sys{font-family:Orbitron;font-weight:700;font-size:10px;letter-spacing:1px;color:#C9D1EA;white-space:nowrap}
+.band{position:absolute;background:rgba(10,14,26,.78);filter:blur(9px);border-radius:24px}
+/* hand, deck, vault */
+.hc{position:absolute;width:82px;height:118px;border-radius:5px;border:2px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 22%,#121A30),#0D1328 70%)}
+.hc b{position:absolute;left:0;right:0;top:44px;height:11px;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-size:5.5px;font-weight:800;letter-spacing:.5px;display:flex;align-items:center;justify-content:center}
+.pill{position:absolute;left:5px;top:5px;font-family:Orbitron;font-weight:800;font-size:7.5px;color:#EEF1FB;background:#0D2A2A;border:1px solid var(--ac);border-radius:6px;padding:0 4px;line-height:10px}
+.gem{display:inline-block;width:.75em;height:.62em;background:#BFF6EC;clip-path:polygon(18% 0,82% 0,100% 32%,50% 100%,0 32%);margin:0 1px;vertical-align:-.02em}
+.deck{position:absolute;width:62px;height:88px;border:1.5px solid var(--ac);border-radius:4px;background:linear-gradient(160deg,#3A2A7A,#121A30)}
+.lbl{position:absolute;font-family:Orbitron;font-size:9px;letter-spacing:1px;color:#C9D1EA;text-align:center}
+.vault{position:absolute;width:64px;height:64px;border-radius:50%;border:4px solid #1FAE96;box-shadow:0 0 12px #2FE6C455;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:18px}
+.endturn{position:absolute;width:84px;height:26px;transform:skewX(-14deg);background:linear-gradient(180deg,#1A2440,#121A30);border:1px solid #2A3760;font-family:Orbitron;font-weight:800;font-size:9px;color:#C9D1EA;display:flex;align-items:center;justify-content:center}
+.logpill{position:absolute;font-family:Orbitron;font-size:8px;font-weight:700;color:var(--ac);background:#121A30;border:1px solid #2A3760;border-radius:3px;padding:3px 7px}
+/* menus, panels */
+.menu{position:absolute;width:150px;background:#151E38;border:1px solid #2E6E68;border-radius:4px;padding:4px}
+.mb{height:24px;margin:2px 0;border-radius:2px;display:flex;align-items:center;justify-content:center;font-family:Rajdhani;font-weight:700;font-size:10.5px}
+.mb.go{background:linear-gradient(180deg,#E8B53A,#C68C1C);color:#2A1A00}
+.mb.no{background:#0F1730;color:#C9D1EA;font-family:Orbitron;font-size:9px;letter-spacing:1px}
+.mb.teal{background:var(--ac);color:#0A0E1A;font-family:Orbitron;font-size:9px;letter-spacing:1px}
+.coach{position:absolute;border:1px solid #4E7CB0;border-radius:6px;padding:7px 10px;color:var(--tx);font-size:11px;line-height:1.3}
+.coach small{display:block;font-family:Rajdhani;font-weight:700;font-size:8.5px;letter-spacing:.8px;color:var(--ac);margin-bottom:2px}
+.glass{background:linear-gradient(180deg,rgba(40,58,96,var(--a,.81)),rgba(30,44,78,var(--a2,.87)))}
+.zoomcard{position:absolute;border:3px solid var(--ac);border-radius:8px;background:linear-gradient(160deg,#1E7C6C,#0E3E3A)}
+.chip{position:absolute;border-radius:50%;border:10px dashed #CFFBF1;box-shadow:inset 0 0 0 6px #19A68E;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:#fff}
+.confirm{position:absolute;background:rgba(18,30,48,.97);border:1.5px solid #2E9C8C;border-radius:4px;display:flex;align-items:center;gap:8px;padding:0 8px}
+.confirm .q{font-weight:700;font-size:12px;flex:1;white-space:nowrap}
+.confirm .q small{display:block;font-weight:600;font-size:9.5px;color:var(--mu)}
+.confirm .bt{font-family:Orbitron;font-size:9px;letter-spacing:1px;padding:7px 12px;border-radius:2px}
+.drawer{position:absolute;background:#16304A;border:1.5px solid #2E9C8C;border-radius:5px;padding:8px 10px}
+.drawer h4{margin:0;font-family:Orbitron;font-size:12px;letter-spacing:1px;color:var(--ac)}
+.ship{position:absolute;width:96px;height:20px;background:linear-gradient(90deg,#8FA0C8,#E6ECFA 40%,#6C7AA0);clip-path:polygon(0 50%,22% 10%,70% 0,100% 40%,100% 60%,70% 100%,22% 90%);filter:drop-shadow(0 0 3px #9fd)}
+.ship::after{content:"";position:absolute;left:-40px;top:6px;width:40px;height:2px;background:linear-gradient(90deg,transparent,#7FE7FF)}
+.planetbg{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 35%,#B79CFF,#5B2B8E 55%,#1B1440)}
+.caption{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.8);padding:2px 5px;border-radius:3px;border:1px solid var(--warn)}
+
+/* ---------- small panels outside the stage ---------- */
+.mini{background:radial-gradient(ellipse at 50% 140%,#3B2A7A,#0E1A3E 55%,#0A0E1A);border-radius:8px;padding:14px;position:relative;overflow:hidden}
+.tip{position:relative;max-width:300px;margin:0 auto;border:1px solid #4E7CB0;border-radius:6px;padding:10px 12px 10px;font-size:15px;line-height:1.3}
+.tip small{display:block;font-weight:700;font-size:11px;letter-spacing:1px;color:var(--ac);margin-bottom:3px}
+.tip .tap{display:block;margin-top:6px;font-size:12px;color:var(--mu);text-align:right}
+.tip .x{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:3px;border:1px solid #3A4870;color:var(--mu);font-family:Orbitron;font-size:10px;display:flex;align-items:center;justify-content:center}
+.lrow{display:flex;align-items:center;gap:10px;background:rgba(30,44,78,.95);border:1px solid #2E3B63;border-radius:4px;padding:8px 10px;position:relative;min-height:54px}
+.lrow .who{font-family:Orbitron;font-weight:800;font-size:12px;width:62px}
+.lrow .why{font-size:13px;color:var(--mu)}
+.stamp{font-family:Orbitron;font-weight:900;font-size:13px;letter-spacing:1.5px;color:var(--mu);border:2px solid #5A6690;padding:3px 8px;transform:rotate(-6deg);border-radius:3px;background:rgba(18,26,48,.4)}
+.shields{max-width:340px;margin:0 auto;border:1px solid #4E7CB0;border-radius:6px;padding:12px;font-size:15px;line-height:1.3;text-align:center}
+.shields .ring{width:34px;height:34px;border-radius:50%;border:3px solid var(--ac);border-right-color:#2A3760;margin:0 auto 8px;font-family:Orbitron;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
+.shields .sub{color:var(--mu);font-size:14px;margin-top:4px}
+.shields .bts{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.shields .bts span{font-family:Orbitron;font-size:10px;letter-spacing:1px;padding:7px 10px;border-radius:2px;background:#0F1730;border:1px solid #2E3B63}
+.shields .bts span.on{background:var(--ac);color:#0A0E1A;border-color:var(--ac)}
+.log{max-width:340px;margin:0 auto;border-radius:6px;border:1px solid #2E3B63;overflow:hidden;position:relative}
+.log .hd{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);padding:8px 10px;border-bottom:1px solid #2E3B63}
+.log .e{font-size:13.5px;padding:5px 10px;border-bottom:1px solid #1F2A48;line-height:1.25}
+.log .e.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:28px}
+.log .e.wrap{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.log .ghost{position:absolute;right:14px;top:48px;width:84px;height:120px;border:2px solid #F2F2F2;border-radius:5px;background:linear-gradient(170deg,#2a3555,#0D1328);font-family:Orbitron;font-size:9px;color:#DDE;padding:30px 6px 0;line-height:15px}
+.cardbig{position:relative;width:120px;height:170px;margin:0 auto;border:2px solid #FF4D6D;border-radius:7px;background:linear-gradient(170deg,#3A1424,#0D1328 70%)}
+.cardbig .pill{left:7px;top:7px;font-size:12px;line-height:16px;padding:0 6px;border-radius:8px}
+.cardbig .nmb{position:absolute;left:0;right:0;top:70px;height:18px;background:#FF4D6D;color:#fff;font-family:Orbitron;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.setpanel{max-width:420px;margin:0 auto;background:#121A30;border:1px solid #2E3B63;border-radius:8px;padding:12px 16px}
+.setpanel h4{margin:0 0 8px;font-family:Orbitron;font-size:14px;letter-spacing:1.5px}
+.srow{display:flex;align-items:center;gap:8px;height:34px;border-top:1px solid #1C2644}
+.srow .k{width:150px;font-family:Orbitron;font-size:10px;letter-spacing:1px;color:#C9D1EA}
+.srow .o{font-family:Orbitron;font-size:9.5px;letter-spacing:1px;padding:5px 10px;border-radius:2px;background:#0F1730;border:1px solid #2E3B63;color:var(--mu)}
+.srow .o.on{border-color:var(--ac);color:var(--tx)}
+.srow.new{background:linear-gradient(90deg,rgba(47,230,196,.12),transparent);outline:1px dashed var(--ac);outline-offset:-1px}
+.credits{max-width:420px;margin:0 auto;background:#121A30;border:1px solid #2E3B63;border-radius:8px;padding:14px 16px;text-align:center}
+.credits h4{margin:0 0 10px;font-family:Orbitron;font-size:14px;letter-spacing:1.5px}
+.credits .role{font-family:Orbitron;font-size:9px;letter-spacing:1.5px;color:var(--ac);margin-top:10px}
+.credits .who{font-size:17px;font-weight:700}
+.credits a{color:var(--ac);font-size:14px}
+.credits .rest{color:var(--mu);font-size:13px;line-height:1.4;margin-top:10px;border-top:1px solid #1C2644;padding-top:8px}
+.timeline{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:14px;align-items:center}
+.timeline .t{font-family:Orbitron;font-size:9px;letter-spacing:1px;color:var(--mu)}
+.timeline .bar{display:flex;gap:4px}
+.timeline .bar span{flex:1;padding:6px 8px;border-radius:4px;background:#16203C;border:1px solid #26325A;font-size:13px;line-height:1.15}
+.timeline .bar span.vex{border-color:#7C6CF0}
+.timeline .bar span.bad{border-color:var(--red);background:rgba(255,77,109,.12)}
+.timeline .bar span.ok{border-color:var(--ac);background:rgba(47,230,196,.1)}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8.5 POLISH · MOCKUPS</h1>
+<p>Each decision from <code>v0785-polish-grilling.md</code> drawn next to how v0.7.8.4 shows it. Game screens are drawn at half of 1920 × 1080 (portrait at 405 × 720); they are layout sketches, not final art.</p>
+<nav>
+<a href="#coach">1 · COACH</a><a href="#timing">2 · COACH TIMING</a><a href="#diff">3 · DIFFICULTY</a><a href="#hud">4 · HUD BAND</a><a href="#opacity">5 · PANELS</a><a href="#status">6 · STATUS LINE</a><a href="#copy">7 · COPY</a><a href="#pill">8 · CASH VALUE</a><a href="#gala">9 · GALA CONFIRM</a><a href="#settings">10 · SETTINGS</a><a href="#credits">11 · CREDITS</a>
+</nav>
+</header>
+
+<section id="coach">
+<h2>1 · TUTORIAL COACH NEVER COVERS A BUTTON</h2>
+<p class="note">While a play menu, a target choice or a confirm bar is open, the coach goes top-left, where it already goes while paying (portrait: under the Comm Pods). Its glass never catches a click. Step 2 shown.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · LANDSCAPE</h3><p>The coach sits low and centred, on top of "Put in Vault"; a click on the button's middle lands on the coach and closes the menu.</p><div class="fit" data-w="960" data-h="540"><div class="stage l" id="coachToday"></div></div></div>
+  <div class="cell pick"><h3>NEW · LANDSCAPE</h3><p>Top-left at (24, 24), clear of the pause button. The menu is whole and every part of it takes the click.</p><div class="fit" data-w="960" data-h="540"><div class="stage l" id="coachNew"></div></div></div>
+  <div class="cell pick"><h3>NEW · PORTRAIT</h3><p>Under the Comm Pod row, full width less the gutters; the play menu above the hand stays clear.</p><div class="fit" data-w="405" data-h="720" style="max-width:300px;margin:0 auto"><div class="stage p" id="coachPortrait"></div></div></div>
+</div>
+</section>
+
+<section id="timing">
+<h2>2 · COACH STEP SHOWS WHEN IT IS YOUR MOVE</h2>
+<p class="note">Steps 3 → 4 of the Tutorial Game. Today the next message opens the moment End Turn is accepted. New: the coach hides while Vex plays and the next message shows once playback is done and input is the Human Player's. No "Vex is playing…" message: VEX'S TURN already says so.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY</h3><p>"Your turn again" shows under VEX'S TURN for Vex's whole turn.</p>
+  <div class="timeline">
+    <span class="t">SCREEN SAYS</span><div class="bar"><span>TUNA-D'S TURN</span><span class="vex">VEX'S TURN · 3 plays</span><span>TUNA-D'S TURN</span></div>
+    <span class="t">COACH</span><div class="bar"><span>3/10 Press END TURN</span><span class="bad">4/10 Your turn again…</span><span>4/10 Your turn again…</span></div>
+  </div></div>
+  <div class="cell pick"><h3>NEW</h3><p>The coach matches the turn on screen.</p>
+  <div class="timeline">
+    <span class="t">SCREEN SAYS</span><div class="bar"><span>TUNA-D'S TURN</span><span class="vex">VEX'S TURN · 3 plays</span><span>TUNA-D'S TURN</span></div>
+    <span class="t">COACH</span><div class="bar"><span>3/10 Press END TURN</span><span style="opacity:.45">hidden</span><span class="ok">4/10 Your turn again…</span></div>
+  </div></div>
+</div>
+</section>
+
+<section id="diff">
+<h2>3 · DIFFICULTY NEXT TO THE AI PLAYER'S NAME</h2>
+<p class="note">A small muted tag right after the name in every AI Player's Comm Pod, Normal included. It never takes the NEXT or MATCH POINT tag's corner. Drawn at 2× the game's size.</p>
+<div class="grid small">
+  <div class="cell cur"><h3>TODAY</h3><p>Name only; the menu's choice is not shown in the game.</p><div class="mini" style="height:150px"><div id="podToday" style="transform:scale(2);transform-origin:0 0;position:relative;left:16px;top:6px"></div></div></div>
+  <div class="cell pick"><h3>NEW · THREE SEATS</h3><p>EASY, NORMAL, HARD in the same muted outline; Human Players get no tag. A long name is cut before the tag, so the tag never reaches the NEXT or MATCH POINT corner.</p><div class="mini" style="height:150px"><div id="podNew" style="transform:scale(2);transform-origin:0 0;position:relative;left:16px;top:6px"></div></div></div>
+</div>
+</section>
+
+<section id="hud">
+<h2>4 · HUD TEXT STAYS READABLE OVER SKY TRAFFIC</h2>
+<p class="note">Ships already fly behind the HUD; the text has nothing behind it. Decision (a): a soft dark band behind the turn heading, PLAYS LEFT, status line and SYSTEMS. Ships keep the whole sky and pass behind the band.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY</h3><p>A Cartel ship passing behind "SYSTEMS 0 / 3" and the status line breaks them up.</p><div class="fit" data-w="960" data-h="540" data-crop="270,100,440,110"><div class="stage l" id="hudToday"></div></div></div>
+  <div class="cell pick"><h3>NEW · BAND (a)</h3><p>A 78 % band with feathered edges, only as wide as the text; the ship dims as it passes behind.</p><div class="fit" data-w="960" data-h="540" data-crop="270,100,440,110"><div class="stage l" id="hudNew"></div></div></div>
+</div>
+</section>
+
+<section id="opacity">
+<h2>5 · PANELS ARE SOLID ENOUGH TO READ</h2>
+<p class="note">Every panel showing text over the game is at least 95 % opaque (ModalGlass today 81–87 %: Payment Ledger, Shields Window, in-game How to Play, the coach). The Move Log is solid.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · PAYMENT LEDGER</h3><p>PLAYS LEFT and its dots read through the header, next to PAYABLE TO.</p><div class="fit" data-w="960" data-h="540" data-crop="180,105,600,150"><div class="stage l" id="ledToday"></div></div></div>
+  <div class="cell pick"><h3>NEW · 95 %</h3><p>The HUD behind is gone; the gradient sheen stays.</p><div class="fit" data-w="960" data-h="540" data-crop="180,105,600,150"><div class="stage l" id="ledNew"></div></div></div>
+  <div class="cell cur"><h3>TODAY · MOVE LOG</h3><p>An Orion card's edge and Tax rows show between the entries.</p><div class="mini"><div class="log" id="logToday"></div></div></div>
+  <div class="cell pick"><h3>NEW · SOLID</h3><p>One solid surface; long entries wrap to two lines (section 7).</p><div class="mini"><div class="log" id="logNew"></div></div></div>
+</div>
+</section>
+
+<section id="status">
+<h2>6 · STATUS LINE AND THE SYSTEM INVASION CONFIRM BAR</h2>
+<p class="note">The status line ends before SYSTEMS and wraps to a second line when it must. While the confirm bar asks the question it shows only the short form. During System Invasion targeting the confirm bar carries the "pick another" hint, so the opponent's Table window can no longer hide it.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · SYSTEM INVASION</h3><p>VEX'S TABLE covers the middle of the status line; the long line also runs into SYSTEMS 0 / 3.</p><div class="fit" data-w="960" data-h="540" data-crop="170,100,620,290"><div class="stage l" id="invToday"></div></div></div>
+  <div class="cell pick"><h3>NEW · SYSTEM INVASION</h3><p>Status: "Confirm the System Invasion". Bar: player, Star System and the hint.</p><div class="fit" data-w="960" data-h="540" data-crop="170,100,620,290"><div class="stage l" id="invNew"></div></div></div>
+  <div class="cell pick"><h3>NEW · NO CONFIRM BAR, LONG LINE</h3><p>A status line with nothing else asking wraps inside its width; SYSTEMS keeps its place.</p><div class="fit" data-w="960" data-h="540" data-crop="270,100,440,120"><div class="stage l" id="wrapNew"></div></div></div>
+</div>
+</section>
+
+<section id="copy">
+<h2>7 · COPY</h2>
+<div class="grid small">
+  <div class="cell cur"><h3>TODAY · TIP</h3><p>"Tap to close" on a computer.</p><div class="mini"><div class="tip glass" style="--a:.95;--a2:.97"><small>TIP</small>Pay with any mix of Vault cards and Planets. There is no change.<span class="tap">Tap to close</span></div></div></div>
+  <div class="cell pick"><h3>NEW · TIP</h3><p>An X in the corner; a click anywhere on the tip still closes it.</p><div class="mini"><div class="tip glass" style="--a:.95;--a2:.97"><span class="x">✕</span><small>TIP</small>Pay with any mix of Vault cards and Planets. There is no change.</div></div></div>
+  <div class="cell cur"><h3>TODAY · NOTHING TO PAY</h3><p>The stamp sits on its explanation.</p><div class="mini"><div class="lrow"><span class="who">NYRA</span><span class="why">Only Rogue Planets, which can't pay</span><span class="stamp" style="position:absolute;left:96px;top:12px">NOTHING TO PAY</span></div></div></div>
+  <div class="cell pick"><h3>NEW · NOTHING TO PAY</h3><p>The stamp alone.</p><div class="mini"><div class="lrow"><span class="who">NYRA</span><span class="stamp">NOTHING TO PAY</span></div></div></div>
+  <div class="cell cur"><h3>TODAY · SHIELD CHAIN</h3><p>Two lines that seem to disagree.</p><div class="mini"><div class="shields glass" style="--a:.95;--a2:.97"><div class="ring">6</div>Zael raised shields: the Universal Tax Levy is cancelled<div class="sub">The Universal Tax Levy is cancelled unless you raise shields.</div><div class="bts"><span class="on">RAISE SHIELDS</span><span>LET IT GO</span></div></div></div></div>
+  <div class="cell pick"><h3>NEW · SHIELD CHAIN</h3><p>One sentence that says what each button does.</p><div class="mini"><div class="shields glass" style="--a:.95;--a2:.97"><div class="ring">6</div>Zael raised shields against your Universal Tax Levy. Raise yours to restore it, or let it go.<div class="bts"><span class="on">RAISE SHIELDS</span><span>LET IT GO</span></div></div></div></div>
+</div>
+</section>
+
+<section id="pill">
+<h2>8 · CASH VALUE PILL: AMOUNT, THEN CUT GEM</h2>
+<p class="note">The pill writes 2◆ like every other amount in the game. Size and place stay.</p>
+<div class="grid small">
+  <div class="cell cur"><h3>TODAY</h3><p>◆2 on the pill, 2◆ in the card's own text.</p><div class="mini"><div class="cardbig"><span class="pill"><span class="gem"></span>2</span><span class="nmb">GALACTIC GALA</span></div></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>2◆ everywhere.</p><div class="mini"><div class="cardbig"><span class="pill">2<span class="gem"></span></span><span class="nmb">GALACTIC GALA</span></div></div></div>
+</div>
+</section>
+
+<section id="gala">
+<h2>9 · GALACTIC GALA ASKS TO CONFIRM</h2>
+<p class="note">Like Bounty and the Tax Levies: choosing the play opens the confirm bar instead of playing at once.</p>
+<div class="grid">
+  <div class="cell pick"><h3>NEW</h3><p>"Charge every other player 2◆?" with CONFIRM and CANCEL; the status line shows the short form.</p><div class="fit" data-w="960" data-h="540" data-crop="170,100,620,290"><div class="stage l" id="galaNew"></div></div></div>
+</div>
+</section>
+
+<section id="settings">
+<h2>10 · ACTION SUMMARY SETTING</h2>
+<p class="note">A row of its own under RESET TIPS, ON by default. TIPS no longer switches it. The panel grows by one row (eleven with DISPLAY and RESOLUTION).</p>
+<div class="grid small">
+  <div class="cell pick"><h3>NEW · SETTINGS</h3><p>The new row is outlined.</p><div class="mini"><div class="setpanel" id="settingsNew"></div></div></div>
+</div>
+</section>
+
+<section id="credits">
+<h2>11 · CREDITS NAME THE DEVELOPER</h2>
+<p class="note">The developer first; the link opens the browser. The third-party list follows as today.</p>
+<div class="grid small">
+  <div class="cell pick"><h3>NEW · CREDITS</h3><p>Top of the panel.</p><div class="mini"><div class="credits"><h4>CREDITS</h4><div class="role">DESIGN &amp; DEVELOPMENT</div><div class="who">Tunahan Demirel</div><a href="https://github.com/tuna-d">github.com/tuna-d</a><div class="rest">FONTS · Orbitron, Rajdhani<br>ANIMATION · PrimeTween<br>ENGINE · Unity<br>…</div></div></div></div>
+</div>
+</section>
+
+<script>
+const G='<span class="gem"></span>';
+const $=id=>document.getElementById(id);
+function pod(x,y,o={}){
+  return `<div class="pod" style="left:${x}px;top:${y}px"><div class="av">${o.ini||'V'}</div><div><div class="nm">${o.name||'VEX'}${o.diff?`<span class="diff">${o.diff}</span>`:''}</div><div class="vt">Vault ${o.vault??0}${G}</div></div>${o.tag?`<span class="tag ${o.tag==='MATCH POINT'?'mp':''}">${o.tag}</span>`:''}<span class="cards">${o.cards??5} cards</span></div>`;
+}
+function base(o={}){
+  let h='';
+  h+=`<div class="planetbg" style="left:800px;top:146px;width:84px;height:84px"></div>`;
+  h+=`<div class="ab" style="left:8px;top:128px;width:22px;height:22px;background:#1A2440;border-radius:3px;color:var(--ac);font-weight:900;text-align:center;line-height:22px">II</div>`;
+  h+=pod(413,11,{tag:'NEXT',cards:o.vexCards??5});
+  h+=`<div class="deck" style="left:20px;top:252px"></div><div class="lbl" style="left:20px;top:356px;width:62px">DECK<br><span style="font-family:Rajdhani;font-size:10px">94 cards</span></div>`;
+  h+=`<div class="deck" style="left:90px;top:252px;background:none;border-style:dashed;border-color:#4A5478"></div><div class="lbl" style="left:90px;top:356px;width:62px">PLAYED<br><span style="font-family:Rajdhani;font-size:10px">0 cards</span></div>`;
+  h+=`<div class="vault" style="left:856px;top:216px">${o.vault??0}</div><div class="lbl" style="left:846px;top:292px;width:84px;font-size:12px;font-weight:800">VAULT</div>`;
+  h+=`<div class="logpill" style="left:906px;top:182px">LOG</div>`;
+  h+=`<div class="endturn" style="left:864px;top:480px">END TURN ›››</div>`;
+  if(o.hand!==false){
+    const cs=['#3BD16F','#F2A23A','#8C97B8','#7C6CF0','#FF4D6D','#F07FB0','#FF4D6D'];
+    const names=['','REGIONAL TAX LEVY','WARP JUMP','','GALACTIC GALA','AQUILA','SYSTEM INVASION'];
+    const n=o.handN??5;
+    for(let i=0;i<n;i++){const x=230+i*(n>5?72:100),r=(i-(n-1)/2)*2.2;
+      h+=`<div class="hc" style="--c:${cs[i]};left:${x}px;top:${388+Math.abs(r)*2}px;transform:rotate(${r}deg)"><span class="pill">${[3,1,1,4,2,2,5][i]}${G}</span>${names[i]?`<b>${names[i]}</b>`:''}</div>`;}
+  }
+  return h;
+}
+function hud(o={}){
+  const st=o.status??'tuna-d: choose how to play the card, or cancel.';
+  return `<div class="turn ab" style="left:${o.tx??330}px;top:133px">TUNA-D'S TURN</div>
+  <div class="pl ab" style="left:514px;top:128px">PLAYS LEFT<br><i></i><i></i><i class="off"></i></div>
+  <div class="status ab" style="left:${o.sx??330}px;top:157px;${o.sw?`width:${o.sw}px;white-space:normal;line-height:13px`:''}">${st}</div>
+  <div class="sys ab" style="left:${o.yx??556}px;top:158px">SYSTEMS 0 / 3</div>`;
+}
+function menu(x,y,first){return `<div class="menu" style="left:${x}px;top:${y}px"><div class="mb go">${first}</div><div class="mb no">CANCEL</div></div>`;}
+function zoom(){return `<div class="zoomcard" style="left:260px;top:30px;width:200px;height:318px"><div class="chip" style="left:44px;top:96px;width:112px;height:112px;font-size:38px">2</div></div>`;}
+function coachBox(x,y,w,txt){return `<div class="coach glass" style="left:${x}px;top:${y}px;width:${w}px"><small>TUTORIAL GAME · STEP 2 OF 10</small>${txt}</div>`;}
+const coachTxt=`Money is kept in the Vault until you need it. Put your 2${G} Money card in the Vault.`;
+
+// 1 coach
+$('coachToday').innerHTML=base()+hud()+zoom()+menu(468,308,`Put in Vault (2${G})`)+coachBox(320,270,320,coachTxt)+`<div class="caption" style="left:470px;top:376px">click here closes the menu</div>`;
+$('coachNew').innerHTML=base()+hud()+zoom()+menu(468,308,`Put in Vault (2${G})`)+coachBox(40,24,300,coachTxt).replace('class="coach glass"','class="coach glass" ').replace('style="left:40px','style="--a:.95;--a2:.97;left:40px');
+(function(){
+  let h=`<div class="ab" style="left:0;top:0;width:405px;height:720px"></div>`;
+  h+=pod(10,10,{tag:'NEXT'});
+  h+=`<div class="coach glass" style="--a:.95;--a2:.97;left:16px;top:60px;width:373px"><small>TUTORIAL GAME · STEP 2 OF 10</small>${coachTxt}</div>`;
+  h+=`<div class="turn ab" style="left:16px;top:142px;font-size:13px">TUNA-D'S TURN</div><div class="pl ab" style="left:300px;top:138px">PLAYS LEFT<br><i></i><i></i><i class="off"></i></div>`;
+  h+=`<div class="zoomcard" style="left:110px;top:200px;width:180px;height:270px"><div class="chip" style="left:40px;top:80px;width:100px;height:100px;font-size:34px">2</div></div>`;
+  h+=menu(128,482,`Put in Vault (2${G})`);
+  const cs=['#3BD16F','#F2A23A','#8C97B8','#7C6CF0','#FF4D6D','#F07FB0'];
+  cs.forEach((c,i)=>h+=`<div class="hc" style="--c:${c};left:${20+i*52}px;top:${572+Math.abs(i-2.5)*3}px;transform:rotate(${(i-2.5)*2.5}deg)"><span class="pill">${[3,1,1,4,2,2][i]}${G}</span></div>`);
+  h+=`<div class="vault" style="left:330px;top:500px;width:54px;height:54px;font-size:15px">0</div>`;
+  h+=`<div class="endturn" style="left:300px;top:688px">END TURN ›››</div>`;
+  $('coachPortrait').innerHTML=h;
+})();
+
+// 3 difficulty
+$('podToday').innerHTML=`<div style="position:relative;height:60px">${pod(0,0,{tag:'NEXT'})}</div>`;
+$('podNew').innerHTML=`<div style="position:relative;height:60px">${pod(0,0,{name:'NYRA',ini:'N',diff:'EASY',tag:'NEXT'})}${pod(0,44,{name:'KORR',ini:'K',diff:'NORMAL',vault:9,cards:4})}${pod(140,0,{name:'VEX',diff:'HARD',tag:'MATCH POINT',vault:4,cards:2})}${pod(140,44,{name:'ZAEL',ini:'Z',diff:'NORMAL',vault:3,cards:6})}</div>`;
+document.querySelectorAll('#podToday,#podNew').forEach(e=>e.parentElement.style.height=(e.id==='podNew'?'200px':'110px'));
+
+// 4 hud band
+const hudShip=`<div class="ship" style="left:540px;top:152px"></div><div class="ship" style="left:400px;top:128px;transform:scale(.6)"></div>`;
+$('hudToday').innerHTML=base()+hudShip+hud({status:'tuna-d: play up to 2 more cards, or end your turn.'});
+$('hudNew').innerHTML=base()+hudShip+`<div class="band" style="left:316px;top:124px;width:340px;height:58px"></div>`+hud({status:'tuna-d: play up to 2 more cards, or end your turn.',sw:215});
+
+// 5 ledger opacity
+function ledger(a){
+  return base({hand:false,vault:2})+hud({status:''})+`<div class="glass ab" style="--a:${a};--a2:${a+.03};left:200px;top:122px;width:560px;height:116px;border:1px solid #F2C14E;border-radius:6px"></div>
+  <div class="ab orb" style="left:240px;top:134px;font-weight:800;font-size:13px">TAX LEVY &nbsp;Centaurus 12${G} &nbsp;DOUBLE TAX x1</div>
+  <div class="ab" style="left:548px;top:138px;font-family:Orbitron;font-size:7px;color:var(--mu)">PAYABLE TO</div>
+  <div class="ab orb" style="left:722px;top:134px;font-weight:800;font-size:13px;color:#9C8CFF">VEX</div>
+  <div class="ab" style="left:210px;top:164px;width:540px;height:66px;background:rgba(15,22,42,${a});border:1px solid #2E3B63;border-radius:3px"></div>
+  <div class="ab orb" style="left:226px;top:172px;font-weight:800;font-size:10px">TUNA-D</div>
+  <div class="ab orb" style="left:306px;top:170px;font-weight:800;font-size:12px;color:var(--gold)">Selected 0 / owes 12${G}</div>
+  <div class="ab" style="left:500px;top:202px;width:115px;height:22px;border:1px solid var(--ac);color:var(--ac);font-family:Orbitron;font-size:9px;display:flex;align-items:center;justify-content:center">RAISE SHIELDS</div>
+  <div class="ab" style="left:623px;top:202px;width:120px;height:22px;background:#6B5420;color:#EEE;font-family:Orbitron;font-size:9px;display:flex;align-items:center;justify-content:center">PAY</div>`;
+}
+// draw HUD (PLAYS LEFT) behind the panel: hud() is in base order before the panel, so its alpha shows through
+$('ledToday').innerHTML=ledger(.81);
+$('ledNew').innerHTML=ledger(.95);
+const entries=['Vex played System Invasion on your Draco.','You raised shields: the System Invasion is cancelled.','Vex raised shields: the System Invasion is restored unless you raise shields.','Nyra placed a Cassiopeia / Centaurus Dual Planet in Cassiopeia and moved it to Centaurus.'];
+$('logToday').innerHTML=`<div class="ghost">ORION<br>1 Planet 1◆<br>2 Planets 2◆<br>TAX 3◆</div><div style="position:relative;background:rgba(18,26,48,.9)"><div class="hd">MOVE LOG</div>${entries.map(e=>`<div class="e trunc">${e}</div>`).join('')}</div>`;
+$('logNew').innerHTML=`<div class="ghost">ORION<br>1 Planet 1◆<br>2 Planets 2◆<br>TAX 3◆</div><div style="position:relative;background:#121A30"><div class="hd">MOVE LOG</div>${entries.map(e=>`<div class="e wrap">${e}</div>`).join('')}</div>`;
+
+// 6 status + invasion
+function invDrawer(){return `<div class="drawer" style="left:364px;top:122px;width:232px;height:128px"><h4>VEX'S TABLE</h4><div class="ab orb" style="right:8px;top:6px;font-size:9px;background:#1A2440;padding:4px 8px">CLOSE</div>
+  <div class="ab" style="left:10px;top:30px;width:38px;height:36px;border:2px solid #FF7A45;border-radius:3px;background:#2A50C8"></div><div class="ab" style="left:52px;top:30px;width:38px;height:22px;background:#B79C3A;border-radius:3px;opacity:.7"></div>
+  <div class="ab orb" style="left:10px;top:70px;font-size:7px;background:#2A50C8;padding:1px 4px">2/2 · 8${G}</div><div class="ab" style="left:10px;top:108px;font-size:9px;color:var(--mu)">VAULT 0${G} empty</div></div>`;}
+$('invToday').innerHTML=base({handN:7})+hud({status:"tuna-d: Invade Vex's Complete System Draco? Click another target to change or clear it, then confirm or cancel.",sx:192,yx:695,tx:372})+invDrawer()+
+  `<div class="confirm" style="left:279px;top:330px;width:402px;height:36px"><span class="q">Invade Vex's Complete System Draco?</span><span class="bt" style="background:var(--ac);color:#0A0E1A">CONFIRM</span><span class="bt" style="background:#0F1730">CANCEL</span></div>`;
+$('invNew').innerHTML=base({handN:7})+`<div class="band" style="left:316px;top:124px;width:340px;height:58px"></div>`+hud({status:'tuna-d: Confirm the System Invasion',sw:215})+invDrawer()+
+  `<div class="confirm" style="left:259px;top:326px;width:442px;height:44px"><span class="q">Invade Vex's Draco?<small>Pick another Complete System to change.</small></span><span class="bt" style="background:var(--ac);color:#0A0E1A">CONFIRM</span><span class="bt" style="background:#0F1730">CANCEL</span></div>`;
+$('wrapNew').innerHTML=base()+`<div class="band" style="left:316px;top:124px;width:340px;height:72px"></div>`+hud({status:'tuna-d: choose a Planet Group for the Rogue Planet, or drop it on an empty part of the Holo Floor.',sw:215});
+
+// 9 gala confirm
+$('galaNew').innerHTML=base()+`<div class="band" style="left:316px;top:124px;width:340px;height:58px"></div>`+hud({status:'tuna-d: Confirm the Galactic Gala',sw:215})+
+  `<div class="confirm" style="left:279px;top:330px;width:402px;height:36px"><span class="q">Charge every other player 2${G}?</span><span class="bt" style="background:var(--ac);color:#0A0E1A">CONFIRM</span><span class="bt" style="background:#0F1730">CANCEL</span></div>`;
+
+// 10 settings
+const rows=[['AI SPEED',['SLOW','NORMAL','FAST'],1],['AUTO END TURN',['ON','OFF'],0],['MUSIC VOLUME',['60%'],0],['SOUND VOLUME',['80%'],0],['REDUCE MOTION',['OFF'],0],['TEXT SIZE',['100%','115%','130%'],0],['TIPS',['ON','OFF'],0],['RESET TIPS',['RESET'],-1],['ACTION SUMMARY',['ON','OFF'],0,true],['DISPLAY',['FULLSCREEN','WINDOWED'],0],['RESOLUTION',['1920 × 1080'],0]];
+$('settingsNew').innerHTML='<h4>SETTINGS</h4>'+rows.map(r=>`<div class="srow ${r[3]?'new':''}"><span class="k">${r[0]}</span>${r[1].map((o,i)=>`<span class="o ${i===r[2]?'on':''}">${o}</span>`).join('')}</div>`).join('');
+
+// fit stages to their cells
+function fit(){document.querySelectorAll('.fit').forEach(f=>{const [x,y,w,h]=(f.dataset.crop||`0,0,${f.dataset.w},${f.dataset.h}`).split(',').map(Number),s=f.clientWidth/w;f.style.height=(h*s)+'px';f.firstElementChild.style.transform=`translate(${-x*s}px,${-y*s}px) scale(${s})`;});}
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
