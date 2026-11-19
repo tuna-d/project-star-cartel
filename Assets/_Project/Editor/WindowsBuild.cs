@@ -33,6 +33,7 @@ namespace StarCartel.EditorTools
         /// <inheritdoc cref="PlayerBuild.Build"/>
         public static bool Build(bool development) => Player.Build(development);
 
+        /// <summary>Deletes the <c>*_BurstDebugInformation_DoNotShip</c> folders Burst leaves in a build's output: they are not meant to be shipped.</summary>
         public static void RemoveBurstDebugInformation(string outputFolder)
         {
             foreach (var folder in Directory.EnumerateDirectories(outputFolder, "*_BurstDebugInformation_DoNotShip"))

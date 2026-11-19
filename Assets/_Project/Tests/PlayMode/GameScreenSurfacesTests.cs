@@ -112,7 +112,9 @@ namespace StarCartel.Tests
                 session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label.StartsWith("Invade")));
                 renderer.Render(session.Screen, false);
                 Canvas.ForceUpdateCanvases();
-                yield return null;
+                // The status line's text is laid out (its mesh is built on the canvas update) before its box is measured.
+                yield return PlayModeWait.Until(() => renderer.PromptText.text.Length > 0 && renderer.PromptText.textInfo.characterCount > 0,
+                    "the status line to be laid out");
 
                 var prompt = renderer.PromptText;
                 Assert.IsNotEmpty(prompt.text);

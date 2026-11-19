@@ -15,6 +15,23 @@ namespace StarCartel.Presentation
             return (RectTransform)go.transform;
         }
 
+        private static readonly Vector3[] WorldCorners = new Vector3[4];
+
+        /// <summary>The box that <paramref name="rect"/> covers, in the local coordinates of <paramref name="space"/> (y grows upward).</summary>
+        public static UnityEngine.Rect BoundsIn(RectTransform space, RectTransform rect)
+        {
+            rect.GetWorldCorners(WorldCorners);
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            foreach (var corner in WorldCorners)
+            {
+                var local = (Vector2)space.InverseTransformPoint(corner);
+                min = Vector2.Min(min, local);
+                max = Vector2.Max(max, local);
+            }
+            return UnityEngine.Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         /// <summary>
         /// Anchors <paramref name="rect"/> to its parent's top-left corner at (<paramref name="x"/>, <paramref name="y"/>) going right and down.
         /// A text is never made shorter than its line: <see cref="Text"/> ends a line that is cut off with an ellipsis, so a

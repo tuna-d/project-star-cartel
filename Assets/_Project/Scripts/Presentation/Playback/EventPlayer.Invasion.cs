@@ -77,12 +77,12 @@ namespace StarCartel.Presentation
                 _sparks ??= new PaymentSparks(screenRenderer, flightLayer);
                 trail = _sparks.NewTrail();
             }
-            var sequence = Sequence.Create(Tween.Custom(0f, 1f, 0.65f * scale, t =>
+            var sequence = Sequence.Create().ChainCustom(0.65f * scale, t =>
             {
                 if (orbit == null) return;
                 orbit.position = Vector3.Lerp(start, end, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 80f * flightLayer.lossyScale.y);
                 trail?.Invoke(orbit.position);
-            }, Ease.InOutCubic)).ChainCallback(() =>
+            }, Ease.InOutCubic).ChainCallback(() =>
             {
                 if (drawing.DestinationGroup != null) drawing.DestinationGroup.alpha = drawing.Alpha;
                 foreach (var card in CardsOf(invaded.Group)) Reveal(card.InstanceId);
@@ -90,8 +90,8 @@ namespace StarCartel.Presentation
                 _effects.Play(drawing.Arrival);
             });
             if (!_feedback.ReduceMotion)
-                sequence.Chain(Tween.Scale(drawing.Destination, Vector3.one * 1.15f, Vector3.one, 0.18f * scale, Ease.OutBack));
-            return sequence.ChainDelay(0.75f * scale);
+                sequence.ChainCustom(0.18f * scale, t => { if (drawing.Destination != null) drawing.Destination.localScale = Vector3.LerpUnclamped(Vector3.one * 1.15f, Vector3.one, t); }, Ease.OutBack);
+            return sequence.ChainPause(0.75f * scale);
         }
 
         /// <summary>The action card shown large for a moment before it goes to the Played Pile.</summary>
@@ -108,7 +108,7 @@ namespace StarCartel.Presentation
             return Sequence.Create().ChainCallback(() => ghost.gameObject.SetActive(true))
                 .Group(Tween.Position(ghost, start, centre, 0.2f * scale, Ease.OutCubic))
                 .Group(Tween.Scale(ghost, Vector3.one * fromScale, Vector3.one * 1.6f, 0.2f * scale, Ease.OutCubic))
-                .ChainDelay(0.45f * scale)
+                .ChainPause(0.45f * scale)
                 .Chain(Tween.Position(ghost, centre, Centre(screenRenderer.PlayedPile), 0.2f * scale, Ease.InCubic))
                 .Group(Tween.Alpha(ghost.GetComponent<CanvasGroup>(), 1f, 0f, 0.2f * scale))
                 .ChainCallback(() => { Reveal(action.Card.InstanceId); if (ghost != null) Destroy(ghost.gameObject); });

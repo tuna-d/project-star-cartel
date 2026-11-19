@@ -24,6 +24,7 @@ namespace StarCartel.EditorTools
         /// <summary>Turns off Unity's own splash screen on every platform: the game opens on its own Splash scene instead.</summary>
         public static void HideUnitySplash() => PlayerSettings.SplashScreen.show = false;
 
+        /// <summary>Lists the Windows player's graphics APIs explicitly, Direct3D11 first and Direct3D12 second, so a fresh checkout gets the same list.</summary>
         public static void ApplyWindowsGraphicsApis()
         {
             const BuildTarget target = BuildTarget.StandaloneWindows64;

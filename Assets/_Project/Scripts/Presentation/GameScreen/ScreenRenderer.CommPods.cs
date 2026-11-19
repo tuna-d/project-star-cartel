@@ -302,7 +302,7 @@ namespace StarCartel.Presentation
             var nameX = portrait ? 0f : pillX + 82f;
             var nameWidth = portrait ? width : pillWidth - 90f - cornerWidth;
             if (difficulty.HasValue)
-                PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth, pillWidth - 90f);
+                PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth);
             else
                 Ui.Place(name.rectTransform, nameX, portrait ? PortraitNameTop : 15f, nameWidth, 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
@@ -346,7 +346,7 @@ namespace StarCartel.Presentation
             }
         }
 
-        private void PlaceCommPodNameAndDifficulty(TMP_Text name, Difficulty difficulty, bool portrait, float x, float width, float fullWidth)
+        private void PlaceCommPodNameAndDifficulty(TMP_Text name, Difficulty difficulty, bool portrait, float x, float width)
         {
             const float padding = 4f;
             var tag = Ui.Panel("Difficulty tag", name.transform.parent, Tokens.Colors.Surface, roundedSprite);
@@ -359,14 +359,7 @@ namespace StarCartel.Presentation
             var tagWidth = Mathf.Ceil(preferred.x) + 2f * padding;
             var tagHeight = Mathf.Max(14f, Mathf.Ceil(preferred.y));
             var top = portrait ? PortraitNameTop : 15f;
-            var height = 24f;
-            if (!portrait && width < tagWidth + TagNameGap + name.GetPreferredValues("W…").x)
-            {
-                // On a crowded landscape row, the space below the stats is clear of the corner tag.
-                top = 62f;
-                height = 18f;
-                width = fullWidth;
-            }
+            const float height = 24f;
 
             var nameWidth = Mathf.Clamp(width - tagWidth - TagNameGap, 0f, Mathf.Ceil(name.GetPreferredValues(name.text).x));
             if (portrait) x += (width - nameWidth - TagNameGap - tagWidth) / 2f;

@@ -74,9 +74,7 @@ namespace StarCartel.Tests
         public IEnumerator FirstClickAfterReturningFromAGame([Values] Style style)
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.LoadGameScene();
             GameLaunch.ToMainMenu();
             yield return PlayModeWait.Until(() => SceneManager.GetActiveScene().name == GameLaunch.MainMenuScene, "the main menu scene");
             yield return PlayModeWait.Until(() => !ScreenFade.IsFading, "the fade to the main menu to end");
