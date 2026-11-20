@@ -1491,6 +1491,24 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheOpenCommPodDrawer_HasAnOpaqueSurface([Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            yield return UseLayout(portrait);
+            _renderer.ToggleCommPod(P1);
+
+            var drawer = _renderer.CommPodDrawerOf(P1);
+            Assert.IsNotNull(drawer);
+            var surface = drawer.GetComponent<Image>();
+            yield return PlayModeWait.Until(() => surface.canvasRenderer.GetInheritedAlpha() == 1f, "the Comm Pod drawer to finish opening");
+            Canvas.ForceUpdateCanvases();
+            var texture = surface.sprite.texture;
+            var opacity = texture.GetPixel(texture.width / 2, texture.height / 2).a
+                * surface.color.a * surface.canvasRenderer.GetInheritedAlpha();
+            Assert.That(opacity, Is.GreaterThanOrEqualTo(0.95f));
+        }
+
+        [UnityTest]
         public IEnumerator AnOpenedCommPod_ListsTheCardsOfTheirVault()
         {
             yield return Open();

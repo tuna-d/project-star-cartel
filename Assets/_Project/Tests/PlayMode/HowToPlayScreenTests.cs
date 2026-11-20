@@ -22,6 +22,21 @@ namespace StarCartel.Tests
         private Keyboard _keyboard;
 
         [UnityTest]
+        public IEnumerator HowToPlayFromTheMainMenu_HasAnOpaqueSurface()
+        {
+            yield return OpenMainMenu();
+            yield return Click("HOW TO PLAY");
+
+            var surface = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Single(image => image.name == "How to Play");
+            yield return PlayModeWait.Until(() => surface.canvasRenderer.GetInheritedAlpha() == 1f, "How to Play to finish opening");
+            Canvas.ForceUpdateCanvases();
+            var texture = surface.sprite.texture;
+            var opacity = texture.GetPixel(texture.width / 2, texture.height / 2).a
+                * surface.color.a * surface.canvasRenderer.GetInheritedAlpha();
+            Assert.That(opacity, Is.GreaterThanOrEqualTo(0.95f));
+        }
+
+        [UnityTest]
         public IEnumerator TheMainMenu_HasHowToPlay_BetweenStartGameAndSettings_OpeningAtPageOne()
         {
             yield return OpenMainMenu();

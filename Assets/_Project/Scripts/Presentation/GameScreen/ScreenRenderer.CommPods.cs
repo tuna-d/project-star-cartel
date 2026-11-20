@@ -686,7 +686,7 @@ namespace StarCartel.Presentation
                 : Mathf.Clamp(TopLeftIn(commPodDrawersArea, commPod).x + (commPod.rect.width - width) / 2f, 0f, commPodDrawersArea.rect.width - width);
             var y = rowLeft.y + commPodsArea.rect.height + 4f;
 
-            var drawer = _style.Panel($"{screen.NameOf(player)} drawer", commPodDrawersArea, catchesClicks: true);
+            var drawer = _style.Panel($"{screen.NameOf(player)} drawer", commPodDrawersArea, catchesClicks: true, opaque: true);
             Glow(drawer.gameObject);
             Ui.Place(drawer.rectTransform, x, y, width, height);
             _commPodDrawers[player] = drawer.rectTransform;
