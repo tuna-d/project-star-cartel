@@ -1156,18 +1156,21 @@ namespace StarCartel.Tests
         }
 
         /// <summary>Five players; every opponent has Lyra 2/2 and Phoenix 2/2, so all four are at Match Point.</summary>
-        private static Game FourOpponentsAtMatchPoint()
+        private static Game FourOpponentsAtMatchPoint() => OpponentsAtMatchPoint(5);
+
+        /// <summary>The same game for <paramref name="players"/> players: every opponent has Lyra 2/2 and Phoenix 2/2.</summary>
+        private static Game OpponentsAtMatchPoint(int players)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 80).ToArray();
-            for (var seat = 1; seat < 5; seat++)
+            for (var seat = 1; seat < players; seat++)
             {
-                deck[seat] = deck[5 + seat] = definitions.First(d => d.Id == "planet.lyra");
-                deck[10 + seat] = deck[15 + seat] = definitions.First(d => d.Id == "planet.phoenix");
+                deck[seat] = deck[players + seat] = definitions.First(d => d.Id == "planet.lyra");
+                deck[2 * players + seat] = deck[3 * players + seat] = definitions.First(d => d.Id == "planet.phoenix");
             }
-            var game = Game.Create(5, deck, new Pcg32(7UL));
+            var game = Game.Create(players, deck, new Pcg32(7UL));
             for (var round = 0; round < 2; round++)
-                for (var seat = 0; seat < 5; seat++)
+                for (var seat = 0; seat < players; seat++)
                 {
                     var player = new PlayerId(seat);
                     // The viewer banks two cards, so the Hand limit never asks them to discard.
@@ -1266,6 +1269,51 @@ namespace StarCartel.Tests
                 Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, "The words fit inside the tag.");
                 var scale = pod.Find("Miniature Holo Floor").GetComponentInChildren<CardView>().transform.localScale.x;
                 Assert.GreaterOrEqual(scale, 0.24f, "The lower floor retains room for two-card stacks above minimum scale.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NextAndMatchPoint_SitOnATabOverThePillsTopEdge_AndLeaveTheNameWhole([Values(2, 5)] int players, [Values(false, true)] bool matchPoint)
+        {
+            yield return Open(players);
+            yield return UseLayout(false);
+            var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+            var names = Enumerable.Range(0, players).Select(i => i == 0 ? "You" : "Vex").ToArray();
+            names[players - 1] = "Zaelorian Vantab Extra Long";
+            yield return Show(matchPoint ? OpponentsAtMatchPoint(players) : Game.Create(players, 7UL), seats, difficulties, names);
+            var screen = Bounds((RectTransform)_renderer.CommPodOf(P1).GetComponentInParent<Canvas>().rootCanvas.transform);
+            var tagName = matchPoint ? "Match Point" : "Next";
+            for (var seat = 1; seat < players; seat++)
+            {
+                var pod = _renderer.CommPodOf(new PlayerId(seat));
+                var pill = Bounds((RectTransform)pod.Find("Pill"));
+                var tag = (RectTransform)pod.Find(tagName);
+                if (tag == null) { Assert.IsTrue(matchPoint || seat != 1, "The player after the viewer is next."); continue; }
+                var tagBounds = Bounds(tag);
+                Assert.That(tagBounds.center.y, Is.EqualTo(pill.yMax).Within(1.5f), $"Seat {seat}: the tag is half above the pill's top edge.");
+                Assert.LessOrEqual(tagBounds.xMax, pill.xMax + 0.1f, $"Seat {seat}: the tab stays over the pill.");
+                Assert.GreaterOrEqual(tagBounds.xMax, pill.xMax - 32f, $"Seat {seat}: the tab sits at the pill's right end.");
+                AssertWithin(tagBounds, screen, $"Seat {seat}: the tag stays on the screen.");
+                var name = (TMP_Text)pod.Find("Name").GetComponent<TMP_Text>();
+                var difficulty = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.text == "NORMAL");
+                Assert.IsFalse(tagBounds.Overlaps(Bounds(name.rectTransform)), $"Seat {seat}: the tag is clear of the name.");
+                Assert.IsFalse(tagBounds.Overlaps(Bounds(difficulty.rectTransform)), $"Seat {seat}: the tag is clear of the Difficulty tag.");
+                for (var other = 1; other < players; other++)
+                    if (other != seat)
+                        Assert.IsFalse(tagBounds.Overlaps(Bounds(_renderer.CommPodOf(new PlayerId(other)).Find("Pill") as RectTransform)), $"Seat {seat}: the tag is clear of seat {other}'s pill.");
+                if (seat == players - 1)
+                {
+                    Assert.IsTrue(name.isTextOverflowing || name.textInfo.characterCount > 0, "The long name is drawn.");
+                    Assert.LessOrEqual(Bounds(name.rectTransform).xMax, Bounds(difficulty.rectTransform).xMin + 0.01f, "A long name is cut before the Difficulty tag.");
+                }
+                else
+                {
+                    name.ForceMeshUpdate();
+                    Assert.AreEqual("VEX", name.text.ToUpperInvariant());
+                    Assert.GreaterOrEqual(name.rectTransform.rect.width, name.GetPreferredValues(name.text).x - 0.5f, $"Seat {seat}: VEX is shown whole.");
+                    Assert.IsFalse(name.isTextOverflowing, $"Seat {seat}: VEX is not cut.");
+                }
             }
         }
 
