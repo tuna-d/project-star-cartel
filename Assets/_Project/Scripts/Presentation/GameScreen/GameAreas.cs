@@ -77,8 +77,11 @@ namespace StarCartel.Presentation
 
         private const float LandscapeVaultHeight = 156f;
 
-        /// <summary>The middle band (turn heading, status line, SYSTEMS) from the top of the screen, and where its status line starts inside it.</summary>
-        private const float LandscapeMiddleTop = 256f, PortraitMiddleTop = 250f, StatusLineTop = 56f;
+        /// <summary>The middle band (turn heading, status line, SYSTEMS) from the top of the screen.</summary>
+        private const float LandscapeMiddleTop = 256f, PortraitMiddleTop = 250f;
+
+        /// <summary>Where the status line starts inside the middle band, from the band's top.</summary>
+        public const float StatusLineTop = 56f;
 
         /// <summary>The Holo Floor's top from the top of the screen at rest: its headers start <see cref="Tokens.Space.S"/> below it.</summary>
         private const float LandscapeTableTop = 352f;
@@ -173,6 +176,8 @@ namespace StarCartel.Presentation
         /// </summary>
         public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f)
         {
+            // While the viewer pays, the Floor lies under the Ledger far below the status line (landscape 566 px, portrait 800 px from the
+            // top; the line ends near 400 px even wrapped), so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
             endTurn.gameObject.SetActive(!portraitPayment || timed);

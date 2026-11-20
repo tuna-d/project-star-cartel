@@ -63,7 +63,7 @@ namespace StarCartel.Tests
             renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
             var session = TutorialWalkthrough.PlayToTheEnd(6);
             renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => renderer.Ledger != null, "the Payment Ledger to be drawn");
             Canvas.ForceUpdateCanvases();
 
             Assert.IsNotNull(renderer.Ledger, "The payment step shows the Payment Ledger.");
@@ -85,7 +85,7 @@ namespace StarCartel.Tests
             Assert.AreSame(log.gameObject, TopHit(Centre((RectTransform)log.transform)), $"A click on the LOG pill reaches it: {shape}.");
             var moveLog = Object.FindFirstObjectByType<MoveLogView>();
             Assert.IsFalse(moveLog.IsOpen);
-            yield return Click(mouse, Centre((RectTransform)log.transform));
+            yield return Click(mouse, Centre((RectTransform)log.transform), () => moveLog.IsOpen, "the Move Log to open");
             Assert.IsTrue(moveLog.IsOpen, $"Clicking the LOG pill opens the Move Log: {shape}.");
         }
 
@@ -127,15 +127,14 @@ namespace StarCartel.Tests
             return hits.Count > 0 ? hits[0].gameObject : null;
         }
 
-        private IEnumerator Click(Mouse mouse, Vector2 at)
+        private IEnumerator Click(Mouse mouse, Vector2 at, System.Func<bool> done, string what)
         {
             Set(mouse.position, at);
-            yield return null;
+            yield return PlayModeWait.Until(() => mouse.position.ReadValue() == at, "the pointer to move");
             Press(mouse.leftButton);
-            yield return null;
+            yield return PlayModeWait.Until(() => mouse.leftButton.isPressed, "the button to go down");
             Release(mouse.leftButton);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.Until(done, what);
         }
     }
 }

@@ -146,7 +146,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(session.Screen.Confirmation, "The only Complete System to invade is picked at once.");
 
             renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => renderer.PromptText.text == "Confirm the System Invasion", "the short form of the status line");
 
             Assert.AreEqual("Confirm the System Invasion", renderer.PromptText.text);
         }

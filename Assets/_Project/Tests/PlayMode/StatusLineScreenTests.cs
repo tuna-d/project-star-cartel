@@ -79,10 +79,10 @@ namespace StarCartel.Tests
 
         private IEnumerator Draw(HotSeatSession session)
         {
+            var drawsBefore = _renderer.DrawCount;
             _renderer.Render(session.Screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the screen to be drawn");
             Canvas.ForceUpdateCanvases();
-            yield return null;
         }
 
         private static Rect WorldRect(RectTransform rect)
@@ -126,6 +126,26 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(band.xMin, line.xMin + 0.5f);
             Assert.GreaterOrEqual(band.xMax, line.xMax - 0.5f);
         }
+
+        [UnityTest]
+        public IEnumerator InLandscapeAtTheLargestText_AWrappedStatusLine_LeavesTheFloorsReflectionsClearOfTheHandStrip()
+        {
+            yield return Open(portrait: false, largestText: true);
+
+            yield return Draw(ShieldChain(LongNames));
+
+            Assert.Greater(Lines(), 1, "The long name makes the status line wrap.");
+            var strip = WorldRect((RectTransform)_renderer.HandOf(_renderer.Viewer).Find("Hand pip strip"));
+            Assert.IsNotEmpty(_renderer.FloorColumns);
+            foreach (var column in _renderer.FloorColumns)
+            {
+                var reflection = WorldRect((RectTransform)column.Find("Reflection"));
+                Assert.GreaterOrEqual(reflection.yMin, strip.yMax - 0.5f, $"The reflection of {column.name} stays above the HAND strip.");
+            }
+            Assert.GreaterOrEqual(FloorBottom(), strip.yMax - 0.5f, "The Holo Floor ends above the HAND strip.");
+        }
+
+        private float FloorBottom() => WorldRect(_renderer.HoloFloor).yMin;
 
         [UnityTest]
         public IEnumerator AOneLineStatusLine_LeavesTheHoloFloorWhereItIs([Values(false, true)] bool portrait)

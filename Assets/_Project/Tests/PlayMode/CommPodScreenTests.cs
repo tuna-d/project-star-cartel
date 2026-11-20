@@ -1280,7 +1280,7 @@ namespace StarCartel.Tests
             var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
             var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
             var names = Enumerable.Range(0, players).Select(i => i == 0 ? "You" : "Vex").ToArray();
-            names[players - 1] = "Zaelorian Vantab Extra Long";
+            names[players - 1] = "Zaelorian Vantab Extra Long Commander Of The Outer Rim Fleet";
             yield return Show(matchPoint ? OpponentsAtMatchPoint(players) : Game.Create(players, 7UL), seats, difficulties, names);
             var screen = Bounds((RectTransform)_renderer.CommPodOf(P1).GetComponentInParent<Canvas>().rootCanvas.transform);
             var tagName = matchPoint ? "Match Point" : "Next";
@@ -1289,7 +1289,11 @@ namespace StarCartel.Tests
                 var pod = _renderer.CommPodOf(new PlayerId(seat));
                 var pill = Bounds((RectTransform)pod.Find("Pill"));
                 var tag = (RectTransform)pod.Find(tagName);
-                if (tag == null) { Assert.IsTrue(matchPoint || seat != 1, "The player after the viewer is next."); continue; }
+                var expectsTag = matchPoint || seat == 1;
+                Assert.AreEqual(expectsTag, tag != null, matchPoint
+                    ? $"Seat {seat}: every opponent is at Match Point and carries the tag."
+                    : $"Seat {seat}: only the player after the viewer is NEXT.");
+                if (tag == null) continue;
                 var tagBounds = Bounds(tag);
                 Assert.That(tagBounds.center.y, Is.EqualTo(pill.yMax).Within(1.5f), $"Seat {seat}: the tag is half above the pill's top edge.");
                 Assert.LessOrEqual(tagBounds.xMax, pill.xMax + 0.1f, $"Seat {seat}: the tab stays over the pill.");
@@ -1304,7 +1308,8 @@ namespace StarCartel.Tests
                         Assert.IsFalse(tagBounds.Overlaps(Bounds(_renderer.CommPodOf(new PlayerId(other)).Find("Pill") as RectTransform)), $"Seat {seat}: the tag is clear of seat {other}'s pill.");
                 if (seat == players - 1)
                 {
-                    Assert.IsTrue(name.isTextOverflowing || name.textInfo.characterCount > 0, "The long name is drawn.");
+                    name.ForceMeshUpdate();
+                    Assert.IsTrue(name.isTextTruncated, "The long name is cut with an ellipsis.");
                     Assert.LessOrEqual(Bounds(name.rectTransform).xMax, Bounds(difficulty.rectTransform).xMin + 0.01f, "A long name is cut before the Difficulty tag.");
                 }
                 else
