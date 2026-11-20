@@ -188,6 +188,40 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-489-portrait.png");
         }
 
+        /// <summary>Saves the monitor resolution and disabled arrows in Fullscreen Settings.</summary>
+        [UnityTest]
+        public IEnumerator SavesFullscreenSettings()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeCapabilities = GameLaunch.Capabilities;
+            _reduceMotionBefore = settings.ReduceMotion;
+            settings.ReduceMotion = true;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                yield return PlayModeWait.OpenGameScene();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+                pause.Open();
+                Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                    .Single(b => b.LabelText() == "SETTINGS").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("Resolution") != null, "the Fullscreen Resolution row");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, 1920, 1080, "screenshot-559-fullscreen-settings.png");
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.ReduceMotion = _reduceMotionBefore;
+                GameLaunch.Capabilities = beforeCapabilities;
+                GameLaunch.SaveSettings();
+            }
+        }
+
         /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
         [UnityTest]
         public IEnumerator SavesSmallClarityFixes_InLandscapeAndPortrait()
