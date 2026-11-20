@@ -35,6 +35,8 @@ namespace StarCartel.Presentation
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
         private const float TabInset = 16f;
+        /// <summary>The width of the dark outline that cuts the NEXT / MATCH POINT tab out of the pill's edge behind it.</summary>
+        private const float TabOutlineWidth = 1.5f;
         private const float PortraitTagGap = 6f;
         private const float PortraitNameTop = 80f;
         private const float PortraitVaultTop = 102f;
@@ -423,7 +425,7 @@ namespace StarCartel.Presentation
                 Ui.Place(tag.rectTransform, (width + pillWidth) / 2f - tagWidth - TabInset, -TagHeight / 2f, tagWidth, TagHeight);
                 var edge = tag.gameObject.AddComponent<Outline>();
                 edge.effectColor = Tokens.Colors.Background;
-                edge.effectDistance = Vector2.one * 1.5f;
+                edge.effectDistance = Vector2.one * TabOutlineWidth;
             }
             var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");

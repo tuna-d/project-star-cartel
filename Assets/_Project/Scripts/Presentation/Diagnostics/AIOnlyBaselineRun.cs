@@ -22,6 +22,7 @@ namespace StarCartel.Presentation
     public sealed class AIOnlyBaselineRun : MonoBehaviour
     {
         public const string Flag = "-ai-only-baseline";
+        /// <summary>The start of the warning PrimeTween logs when it grows its tween capacity; it must match PrimeTween's own text.</summary>
         private const string TweenGrowthWarning = "Tweens capacity has been increased from ";
 
         private enum Stage { WaitingForMenu, Playing, Done }
@@ -35,6 +36,7 @@ namespace StarCartel.Presentation
         private bool _tweenCapacityGrew;
         private int _nextProgress = 10;
 
+        // BeforeSceneLoad so the log hook is in place before PrimeTween can log in the first scene.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void StartIfAsked()
         {

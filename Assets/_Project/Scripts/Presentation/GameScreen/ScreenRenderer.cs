@@ -623,7 +623,7 @@ namespace StarCartel.Presentation
             var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, room, StatusLineMaxWidth);
             var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, lines);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, GameAreas.StatusLineTop, lines);
             promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
             // The Holo Floor's headers move down when the second line would sit on them.
             var statusHeight = string.IsNullOrEmpty(promptText.text) ? 0f : lines;
