@@ -61,9 +61,9 @@ is built in this one run: Claude subagents for `ready-for-claude`, GPT subagents
    options: {reasoningEffort}}` (effort from rule 6) and `isolation: "worktree"`. The child gets no
    history: the brief holds pointers only (ticket and spec issue numbers, the integration
    branch, and "follow `AGENTS.md`, section 'As an implement-spec subagent'"). Choose the
-   model by ticket:
-   - `gpt-6.1-terra`: very easy, mechanical, fully specified tickets.
-   - `gpt-6.2-sol`: default.
+   model by ticket. Only `gpt-6.2-sol` and `gpt-6.2-astra` are used; never a `gpt-6.1-*`
+   or older model, not even for easy tickets:
+   - `gpt-6.2-sol`: default, including very easy, mechanical tickets.
    - `gpt-6.2-astra`: only with the repo owner's approval. Before starting, list the tickets
      that need it with a one-sentence reason each and wait. Ask again before moving a
      ticket to `gpt-6.2-astra` after it fails twice on `gpt-6.2-sol`.
