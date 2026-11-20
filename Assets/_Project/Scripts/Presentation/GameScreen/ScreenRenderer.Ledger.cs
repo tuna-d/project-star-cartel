@@ -178,7 +178,9 @@ namespace StarCartel.Presentation
             var viewerRow = !playing && screen != null && screen.ViewerPays && screen.Ledger.DemandId == ledger.DemandId
                 ? ledger.RowOf(screen.Viewer) : null;
 
-            var width = portrait ? area.width - 2f * Tokens.Space.M : Mathf.Min(LedgerMaxWidth, area.width - 2f * LedgerGutter);
+            // Landscape: in a narrow window the sheet would reach over the Pause button and the Move Log pill, so it stays clear of them.
+            var landscapeSide = into != null ? LedgerGutter : Mathf.Max(LedgerGutter, GameAreas.SideControlsInset);
+            var width = portrait ? area.width - 2f * Tokens.Space.M : Mathf.Min(LedgerMaxWidth, area.width - 2f * landscapeSide);
             var hasPlayed = ledger.PlayedCard != null;
             var playedScale = portrait ? LedgerPortraitPlayedScale : LedgerPlayedScale;
             var header = portrait ? 80f : 48f;
