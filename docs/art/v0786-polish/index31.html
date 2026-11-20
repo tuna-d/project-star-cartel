@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.6 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D;--warn:#F5A623}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+.grid.wide{grid-template-columns:1fr}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.pick{border-color:var(--ac)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.mini{background:radial-gradient(ellipse at 50% 140%,#3B2A7A,#0E1A3E 55%,#0A0E1A);border-radius:8px;padding:14px;position:relative;overflow:hidden}
+.mini.scroll{overflow-x:auto}
+.gem{display:inline-block;width:.75em;height:.62em;background:#BFF6EC;clip-path:polygon(18% 0,82% 0,100% 32%,50% 100%,0 32%);margin:0 1px;vertical-align:-.02em}
+.caption{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.8);padding:2px 5px;border-radius:3px;border:1px solid var(--warn);white-space:nowrap}
+
+/* ---------- Comm Pod, drawn at half of 1920 x 1080 (pill 134 x 40 = 268 x 80 in the game) ---------- */
+.row{position:relative;height:56px}
+.pod{position:absolute;top:11px;width:134px;height:40px;background:rgba(18,26,48,.95);border:1px solid #2E3B63;border-radius:4px}
+.pod.mp{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.pod .av{position:absolute;left:4px;top:4px;width:32px;height:32px;border-radius:50%;border:2px solid #7C6CF0;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:13px;color:#9C8CFF}
+.pod .line{position:absolute;left:41px;top:7.5px;height:12px;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.pod .nm{font-family:Orbitron;font-weight:800;font-size:10px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .vt{position:absolute;left:41px;top:21px;font-size:8px;color:var(--mu)}
+.pod .cards{position:absolute;right:6px;top:23px;font-size:8px;color:var(--tx)}
+.diff{flex:none;font-family:Orbitron;font-size:5.5px;font-weight:700;letter-spacing:.8px;color:var(--mu);border:1px solid #3A4870;border-radius:2px;padding:1px 3px 0;line-height:7px;background:#121A30}
+.tag{position:absolute;font-family:Orbitron;font-size:5.5px;font-weight:800;letter-spacing:.5px;background:var(--ac);color:#0A0E1A;height:8px;line-height:8px;padding:0 4px;border-radius:2px;white-space:nowrap}
+.tag.mp{background:var(--red);color:#fff}
+.tag.corner{right:3px;top:9px}            /* v0.7.8.5: inside the name row */
+.tag.tab{right:8px;top:-4px;box-shadow:0 0 0 1.5px #0A0E1A} /* v0.7.8.6: half above the pill's top edge */
+
+/* ---------- HUD cluster, drawn at half size ---------- */
+.hud{position:relative;height:150px;width:410px;font-family:Rajdhani}
+.turn{position:absolute;font-family:Orbitron;font-weight:800;font-size:16px;letter-spacing:1px;color:#9C8CFF}
+.pl{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:1px;color:#C9D1EA;text-align:center}
+.pl i{display:inline-block;width:7px;height:7px;margin:3px 1.5px 0;background:var(--ac);border-radius:1px}
+.pl i.off{background:transparent;border:1px solid #8C97B8}
+.status{position:absolute;font-size:11px;line-height:13px;color:var(--tx)}
+.sys{position:absolute;font-family:Orbitron;font-weight:700;font-size:9px;letter-spacing:1px;color:#C9D1EA;white-space:nowrap}
+.band{position:absolute;background:rgba(10,14,26,.7);filter:blur(8px);border-radius:20px}
+.heads{position:absolute;font-family:Orbitron;font-weight:800;font-size:7.5px;letter-spacing:.5px;white-space:nowrap;display:flex;gap:16px}
+.heads b:nth-child(1){color:#C9D1EA}.heads b:nth-child(2){color:var(--gold)}.heads b:nth-child(3){color:#3FDC7A}
+.heads small{font-size:6px;color:var(--tx);margin-left:2px}
+.sheet{position:absolute;left:30px;right:30px;height:40px;background:linear-gradient(180deg,rgba(40,58,96,.95),rgba(30,44,78,.97));border:1px solid #4E7CB0;border-radius:6px 6px 0 0}
+.overlap{position:absolute;border:1.5px dashed var(--red);border-radius:3px}
+
+/* ---------- Settings panel ---------- */
+.setpanel{max-width:420px;margin:0 auto;background:#121A30;border:1px solid #2E3B63;border-radius:8px;padding:12px 16px}
+.setpanel h4{margin:0 0 8px;font-family:Orbitron;font-size:14px;letter-spacing:1.5px}
+.srow{display:flex;align-items:center;gap:8px;height:34px;border-top:1px solid #1C2644}
+.srow .k{width:130px;font-family:Orbitron;font-size:10px;letter-spacing:1px;color:#C9D1EA}
+.srow .o{font-family:Orbitron;font-size:9.5px;letter-spacing:1px;padding:5px 10px;border-radius:2px;background:#0F1730;border:1px solid #2E3B63;color:var(--mu)}
+.srow .o.on{border-color:var(--ac);color:var(--tx)}
+.srow .arr{font-family:Orbitron;font-size:13px;width:26px;height:24px;border-radius:2px;border:1px solid var(--ac);color:var(--ac);display:flex;align-items:center;justify-content:center}
+.srow .arr.off{border-color:#26304E;color:#3A4466}
+.srow .val{font-family:Orbitron;font-size:10px;letter-spacing:1px;width:110px;text-align:center}
+.srow.new{background:linear-gradient(90deg,rgba(47,230,196,.12),transparent);outline:1px dashed var(--ac);outline-offset:-1px}
+.srow .hint{font-size:12px;color:var(--mu);margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8.6 POLISH · MOCKUPS</h1>
+<p>The visual decisions from <code>v0786-polish-grilling.md</code>, each next to how v0.7.8.5 draws it. Game pieces are drawn at half of 1920 × 1080, some enlarged where noted; they are layout sketches, not final art. N-03, N-04 and N-05 apply rules already drawn in <code>index30.html</code> and are not drawn again.</p>
+<nav><a href="#tags">1 · COMM POD TAGS</a><a href="#status">2 · STATUS LINE</a><a href="#res">3 · RESOLUTION IN FULLSCREEN</a></nav>
+</header>
+
+<section id="tags">
+<h2>1 · NEXT AND MATCH POINT MOVE TO A TAB ON THE PILL'S TOP EDGE</h2>
+<p class="note">Landscape only. The tag leaves the name row and sits on the pill's top edge at its right end, half inside the pill and half above it (the pods start 16 px below the screen top, the pill 6 px further down). The name row keeps the name and the Difficulty tag. MATCH POINT keeps its colour, pulse and the pill's red outline. Portrait does not change.</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.5 · ONE OPPONENT</h3><p>Name row: 268 − 90 − 110 = 68 px for the name and NORMAL. "VEX" shrinks to "–" (N-01). Drawn at 2×.</p><div class="mini" style="height:130px"><div style="transform:scale(2);transform-origin:0 0;position:relative;left:6px" id="tOneOld"></div></div></div>
+  <div class="cell pick"><h3>NEW · ONE OPPONENT</h3><p>The tab over the top edge; the whole name row is the name's and NORMAL's. Drawn at 2×.</p><div class="mini" style="height:130px"><div style="transform:scale(2);transform-origin:0 0;position:relative;left:6px" id="tOneNew"></div></div></div>
+</div>
+<div class="grid wide">
+  <div class="cell cur"><h3>v0.7.8.5 · FOUR OPPONENTS</h3><p>A long name at Match Point is cut to "ZA…", a short one to nothing. Drawn at 1×.</p><div class="mini scroll"><div class="row" style="width:600px" id="tFourOld"></div></div></div>
+  <div class="cell pick"><h3>NEW · FOUR OPPONENTS</h3><p>Every name keeps its row; a long one is still cut with "…" before its Difficulty tag. NEXT and MATCH POINT sit at the same spot on every pod. Drawn at 1×.</p><div class="mini scroll"><div class="row" style="width:600px" id="tFourNew"></div></div></div>
+</div>
+</section>
+
+<section id="status">
+<h2>2 · STATUS LINE: SHORT FORM UNDER THE SHIELDS WINDOW, ROOM WHEN IT WRAPS</h2>
+<p class="note">While the Shields Window asks its question the status line shows the short form ("tuna-d: raise shields or let it through.", or "… or let it go." in a Shield Chain). Any status line that still wraps pushes the Holo Floor's headers down by its second line.</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.5 · SHIELDS WINDOW OPEN</h3><p>"through." wraps onto ORION 2/4 · CENTAURUS 2/3 (N-02).</p><div class="mini"><div class="hud" id="sOld"></div></div></div>
+  <div class="cell pick"><h3>NEW · SHIELDS WINDOW OPEN</h3><p>One line; the question itself is in the window.</p><div class="mini"><div class="hud" id="sShort"></div></div></div>
+  <div class="cell pick"><h3>NEW · A LONG LINE STILL WRAPS</h3><p>The headers move down by the second line; the band grows with it.</p><div class="mini"><div class="hud" id="sWrap"></div></div></div>
+</div>
+</section>
+
+<section id="res">
+<h2>3 · RESOLUTION IN FULLSCREEN</h2>
+<p class="note">Fullscreen always fills the monitor, so the row shows the monitor's size and its arrows are dimmed and take no click. The saved window size is kept and used again in Windowed.</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.5</h3><p>The arrows look active; pressing them changes nothing on screen (N-06).</p><div class="mini"><div class="setpanel" id="rOld"></div></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>Dimmed arrows; the label is the monitor's size.</p><div class="mini"><div class="setpanel" id="rNew"></div></div></div>
+</div>
+</section>
+
+<script>
+const G='<span class="gem"></span>';
+const $=id=>document.getElementById(id);
+// One Comm Pod. o.tagMode: 'corner' (v0.7.8.5) or 'tab' (new).
+function pod(x,o){
+  const corner=o.tagMode==='corner'&&o.tag;
+  const tagW=o.tag==='MATCH POINT'?52:26;           // 104 and 52 game px at half size
+  const room=134-45-(corner?tagW+3:0)-6;            // name row width after the avatar
+  const diffW=o.diff?(o.diff.length*3.8+6)+3:0;
+  const nameW=Math.max(0,room-diffW);
+  const name=o.cut??o.name;
+  return `<div class="pod ${o.tag==='MATCH POINT'?'mp':''}" style="left:${x}px">
+    <div class="av">${o.name[0]}</div>
+    <div class="line" style="width:${room}px"><span class="nm" style="max-width:${Math.max(nameW,6)}px">${name}</span>${o.diff?`<span class="diff">${o.diff}</span>`:''}</div>
+    <div class="vt">Vault ${o.vault??0}${G}</div><span class="cards">${o.cards??4} cards</span>
+    ${o.tag?`<span class="tag ${o.tagMode} ${o.tag==='MATCH POINT'?'mp':''}">${o.tag}</span>`:''}
+  </div>`;
+}
+$('tOneOld').innerHTML=`<div class="row">${pod(0,{name:'VEX',cut:'–',diff:'NORMAL',tag:'MATCH POINT',tagMode:'corner'})}</div>`;
+$('tOneNew').innerHTML=`<div class="row">${pod(0,{name:'VEX',diff:'NORMAL',tag:'MATCH POINT',tagMode:'tab'})}</div>`;
+const four=[
+  {name:'VEX',diff:'HARD',tag:'NEXT',vault:6},
+  {name:'NYRA',diff:'EASY',vault:3},
+  {name:'KORR',diff:'NORMAL',tag:'MATCH POINT',vault:10},
+  {name:'ZAELORIAN VANTAB',diff:'EASY',vault:5,cards:3},
+];
+$('tFourOld').innerHTML=four.map((p,i)=>pod(i*146,{...p,tagMode:'corner',cut:p.tag==='MATCH POINT'?'–':p.name==='ZAELORIAN VANTAB'?'ZAELO…':undefined})).join('');
+$('tFourNew').innerHTML=four.map((p,i)=>pod(i*146,{...p,tagMode:'tab',cut:p.name==='ZAELORIAN VANTAB'?'ZAELORIAN V…':undefined})).join('');
+
+function hud(o){
+  const two=!!o.second;
+  const headTop=two&&o.push?78:64;
+  let h='';
+  h+=`<div class="band" style="left:20px;top:2px;width:420px;height:${two&&o.push?84:70}px"></div>`;
+  h+=`<div class="turn" style="left:120px;top:10px">VEX'S TURN</div>`;
+  h+=`<div class="pl" style="left:290px;top:4px">PLAYS LEFT<br><i></i><i></i><i class="off"></i></div>`;
+  h+=`<div class="status" style="left:40px;top:${two?44:48}px;width:${two?262:330}px;${two?'':'white-space:nowrap'}">${o.text}${two?`<br><span style="padding-left:${o.indent||0}px">${o.second}</span>`:''}</div>`;
+  h+=`<div class="sys" style="left:332px;top:46px">SYSTEMS 0 / 3</div>`;
+  h+=`<div class="heads" style="left:70px;top:${headTop}px"><b>ORION<small>2/4</small></b><b>CENTAURUS<small>2/3</small></b><b>ANDROMEDA<small>1/3</small></b></div>`;
+  if(o.sheet) h+=`<div class="sheet" style="top:${headTop+20}px"></div>`;
+  if(o.clash) h+=`<div class="overlap" style="left:200px;top:55px;width:110px;height:20px"></div><div class="caption" style="left:196px;top:80px">N-02 · second line on the headers</div>`;
+  return h;
+}
+$('sOld').innerHTML=hud({text:"tuna-d: raise shields against Vex's action, or let it",second:'through.',indent:190,sheet:true,clash:true});
+$('sShort').innerHTML=hud({text:'tuna-d: raise shields or let it through.',sheet:true});
+$('sWrap').innerHTML=hud({text:"Zaelorian Vantab: pick a Planet to swap for one of",second:"Korr's Planets.",push:true});
+
+function settings(dim){
+  return `<h4>SETTINGS</h4>
+  <div class="srow"><span class="k">DISPLAY</span><span class="o on">FULLSCREEN</span><span class="o">WINDOWED</span></div>
+  <div class="srow ${dim?'new':''}"><span class="k">RESOLUTION</span><span class="arr ${dim?'off':''}">‹</span><span class="val">1920 × 1080</span><span class="arr ${dim?'off':''}">›</span></div>
+  <div class="srow"><span class="k">TEXT SIZE</span><span class="o">100%</span><span class="o on">115%</span><span class="o">130%</span></div>`;
+}
+$('rOld').innerHTML=settings(false);
+$('rNew').innerHTML=settings(true);
+</script>
+</body>
+</html>

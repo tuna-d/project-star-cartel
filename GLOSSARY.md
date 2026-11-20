@@ -189,7 +189,7 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Tips, Action Summary, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Tips, Action Summary, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Fullscreen always fills the monitor at its own size, so the resolution is the window's size, kept for when the game is windowed again. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
