@@ -133,6 +133,24 @@ namespace StarCartel.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator WhileTheSystemInvasionConfirmBarIsOpen_TheStatusLineShowsTheShortForm()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition.ActionType == ActionType.SystemInvasion).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label.StartsWith("Invade")));
+            // The only Complete System an opponent holds is picked at once, so the confirm bar opens with the menu entry.
+            Assert.IsNotNull(session.Screen.Confirmation, "The only Complete System to invade is picked at once.");
+
+            renderer.Render(session.Screen, false);
+            yield return null;
+
+            Assert.AreEqual("Confirm the System Invasion", renderer.PromptText.text);
+        }
+
         private static Rect Bounds(RectTransform rect)
         {
             var corners = new Vector3[4];
