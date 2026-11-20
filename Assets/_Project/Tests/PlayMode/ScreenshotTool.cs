@@ -70,6 +70,49 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
         }
 
+        /// <summary>
+        /// Saves the Shields Window open with the status line's short form, and a status line that wraps (a long name) with the
+        /// Holo Floor's headers moved down under it, as <c>Logs/screenshot-554-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShortAndWrappedStatusLine_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            ScreenModel Chain(string[] names, bool restoring)
+            {
+                var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+                var p0 = new PlayerId(0);
+                var p1 = new PlayerId(1);
+                var bounty = game.ViewFor(p0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+                Assert.IsTrue(game.Execute(new PlayAction(p0, bounty.InstanceId, p1)).Accepted);
+                if (restoring)
+                {
+                    var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+                    Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
+                }
+                return HotSeatSession.Start(game, names, openHands: true).Screen;
+            }
+
+            var shortForm = Chain(new[] { "tuna-d", "Ada", "Grace" }, restoring: false);
+            var wrapped = Chain(new[] { "Bartholomew Montgomery-Fitzgerald", "Ada", "Grace" }, restoring: true);
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-shields-window-landscape.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-shields-window-portrait.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-landscape.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-portrait.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+        }
+
         [UnityTest]
         public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
         {
