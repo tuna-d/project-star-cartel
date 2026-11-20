@@ -60,7 +60,7 @@ namespace StarCartel.Tests
                 var menu = Object.FindFirstObjectByType<MainMenuScreen>();
                 menu.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
                 var root = (RectTransform)menu.transform;
-                root.sizeDelta = portrait ? new Vector2(600f, 1280f) : new Vector2(1920f, 1080f);
+                root.sizeDelta = portrait ? new Vector2(551f, 900f) : new Vector2(1920f, 1080f);
                 root.localScale = Vector3.one;
                 menu.Rebuild();
                 Canvas.ForceUpdateCanvases();
@@ -71,7 +71,12 @@ namespace StarCartel.Tests
                     label.ForceMeshUpdate();
                     Assert.IsFalse(label.isTextTruncated, $"{name} at {size} (portrait {portrait}).");
                     Assert.AreEqual(label.text.Length, label.textInfo.characterCount, $"{name} is drawn in full.");
+                    Assert.AreEqual(label.text[label.text.Length - 1],
+                        label.textInfo.characterInfo[label.textInfo.characterCount - 1].character, $"{name} ends with its last character.");
                 }
+                var subtitle = GameObject.Find("Tagline").GetComponent<TMP_Text>();
+                var expectedLines = portrait && size == TextSize.Percent130 ? 2 : 1;
+                Assert.AreEqual(expectedLines, subtitle.textInfo.lineCount, $"The subtitle at {size} (portrait {portrait}).");
             }
             finally
             {
@@ -172,7 +177,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.8.5", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.6", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         private static float Edge(Graphic graphic, bool top, Color32 colour, bool left)

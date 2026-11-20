@@ -419,6 +419,12 @@ namespace StarCartel.Presentation
 
             var tagline = Ui.Text("Tagline", root, subtitleFont, Tokens.Type.Lead, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                 "Collect three Complete Systems to rule the galaxy.");
+            if (GameLaunch.Settings.TextSize == TextSize.Percent130)
+            {
+                tagline.textWrappingMode = TextWrappingModes.Normal;
+                // Titillium Web has a tall line box. Let TMP tighten the leading inside the 60 px band before shrinking.
+                tagline.lineSpacingAdjustment = tagline.font.faceInfo.capLine - tagline.font.faceInfo.lineHeight;
+            }
             Ui.Place(tagline.rectTransform, 0f, WordmarkTop + WordmarkHeight + 4f, width, 36f);
             FitMenuLabel(tagline, Tokens.Type.Lead, width - 2f * Gap, 60f);
 
