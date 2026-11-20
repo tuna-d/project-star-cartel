@@ -32,6 +32,19 @@ namespace StarCartel.Presentation
         private const float PortraitPauseTop = 350f;
         private const float PauseSize = 48f;
 
+        /// <summary>The Pause button's and the Move Log pill's distance from the screen's sides, and the pill's width.</summary>
+        private const float ControlsMargin = 16f;
+        private const float MoveLogWidth = 88f;
+
+        /// <summary>The air kept between a screen-wide sheet (the Payment Ledger) and the Pause button or the Move Log pill beside it.</summary>
+        private const float ControlsClearance = 8f;
+
+        /// <summary>
+        /// How far in from each side of the screen a sheet in the landscape layout stays, so it never lies over the Pause button on the
+        /// left or the Move Log pill on the right (they share the sheet's rows when the window is narrow, as a tall desktop window is).
+        /// </summary>
+        public const float SideControlsInset = ControlsMargin + MoveLogWidth + ControlsClearance;
+
         /// <summary>The foot of the row of the Pause button and the Move Log pill in portrait, from the top of the screen: the first free place under the Comm Pods.</summary>
         public const float PortraitPauseRowBottom = PortraitPauseTop + PauseSize;
 
@@ -79,7 +92,7 @@ namespace StarCartel.Presentation
             Ui.Stretch(piles);
             Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
             Top(middle, 16f, portrait ? 250f : 256f, 16f, 140f);
-            Ui.Place(pause, 16f, portrait ? PortraitPauseTop : 252f, PauseSize, PauseSize);
+            Ui.Place(pause, ControlsMargin, portrait ? PortraitPauseTop : 252f, PauseSize, PauseSize);
             BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
             BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 200f, 56f, 34f);
             Top(rejection, 64f, 108f, 64f, 26f);
@@ -90,7 +103,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, PortraitPauseTop, 88f, MoveLogHeight);
+                TopRight(moveLog, ControlsMargin, PortraitPauseTop, MoveLogWidth, MoveLogHeight);
             }
             else
             {
@@ -98,7 +111,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                TopRight(moveLog, 16f, LandscapeMoveLogTop, 88f, MoveLogHeight);
+                TopRight(moveLog, ControlsMargin, LandscapeMoveLogTop, MoveLogWidth, MoveLogHeight);
             }
             PlaceForPayment(layout, false);
         }
