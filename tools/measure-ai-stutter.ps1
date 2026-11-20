@@ -28,11 +28,14 @@ if ($Turns -gt 0) { $arguments += @("-ai-only-turns", $Turns) }
 # Quote every argument: the checkout path has spaces.
 $argLine = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
 $process = Start-Process -FilePath $exePath -ArgumentList $argLine -PassThru
-if (-not $process.WaitForExit($TimeoutMinutes * 60 * 1000)) {
+$timedOut = -not $process.WaitForExit($TimeoutMinutes * 60 * 1000)
+if ($timedOut) {
     $process.Kill()
-    Write-Host "Timed out after $TimeoutMinutes minutes; the log so far is in $log."
+    $process.WaitForExit()
 }
 
 Get-Content $log | Select-String -Pattern "^\[Frame spike" | ForEach-Object { $_.Line }
 $timings = @(Get-Content $log | Select-String -Pattern "^\[AI timing\]")
 Write-Host ("[AI timing] decisions: {0}" -f $timings.Count)
+if ($timedOut) { throw "Timed out after $TimeoutMinutes minutes; see $log." }
+if ($process.ExitCode -ne 0) { throw "AI-only baseline run exited with code $($process.ExitCode); see $log." }
