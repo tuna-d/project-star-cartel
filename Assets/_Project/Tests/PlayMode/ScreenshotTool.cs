@@ -106,6 +106,54 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
         }
 
+        /// <summary>
+        /// Saves the Shields Window open with the status line's short form, and a status line that wraps (a long name) with the
+        /// Holo Floor's headers moved down under it, as <c>Logs/screenshot-554-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShortAndWrappedStatusLine_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            // Player 1 plays a Spy Satellite on a Planet of Player 2, who is asked in the Shields Window.
+            ScreenModel Spy(string[] names)
+            {
+                var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+                var player = new PlayerId(0);
+                var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+                var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First();
+                Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
+                return HotSeatSession.Start(game, names, openHands: true).Screen;
+            }
+
+            var shortForm = Spy(new[] { "Ada", "tuna-d", "Grace" });
+            var wrapped = Spy(new[] { "Ada", "Bartholomew Montgomery-Fitzgerald", "Grace" });
+            // A status line that wraps outside the Shields Window: a Planet picked from the hand, a long name in front.
+            var picked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                new[] { "Bartholomew Montgomery-Fitzgerald", "Ada" }, openHands: true);
+            picked.ClickCard(picked.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+            var pickedScreen = picked.Screen;
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-shields-window-landscape.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-shields-window-portrait.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-landscape.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-portrait.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-headers-landscape.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-headers-portrait.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+        }
+
         [UnityTest]
         public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
         {

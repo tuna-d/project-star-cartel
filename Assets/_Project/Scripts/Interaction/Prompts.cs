@@ -20,9 +20,9 @@ namespace StarCartel.Interaction
                 case PaymentDecision payment:
                     return $"{Name(payment.Player)}: pay {Name(payment.Creditor)} {Crystals.Format(payment.Amount)}.";
                 case ShieldDecision shield when shield.ActionIsCancelled:
-                    return $"{Name(shield.Player)}: raise shields to restore your action, or let it be cancelled.";
+                    return $"{Name(shield.Player)}: raise shields or let it go.";
                 case ShieldDecision shield:
-                    return $"{Name(shield.Player)}: raise shields against {Name(shield.Action.Player)}'s action, or let it through.";
+                    return $"{Name(shield.Player)}: raise shields or let it through.";
                 case RoguePlanetDecision received:
                     return $"{Name(received.Player)}: place your new {Notifications.PlanetName(received.Planet.Definition)} on an Unassigned Rogue Planet, or as usual.";
             }
