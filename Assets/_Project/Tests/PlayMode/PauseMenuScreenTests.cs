@@ -583,6 +583,48 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator FullscreenResolution_ShowsTheMonitorWithDimmedArrows_FromBothMenus()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeResolution = settings.Resolution;
+            var savedWindowSize = new DisplayResolution(Display.main.systemWidth / 2, Display.main.systemHeight / 2);
+            var monitorSize = $"{Display.main.systemWidth} × {Display.main.systemHeight}";
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            settings.Resolution = savedWindowSize;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+
+                    var resolution = GameObject.Find("Resolution").GetComponent<TMP_Text>();
+                    Assert.AreEqual(monitorSize, resolution.text, scene);
+                    foreach (var glyph in new[] { "<", ">" })
+                    {
+                        var arrow = resolution.transform.parent.Find(glyph).GetComponent<Button>();
+                        Assert.IsFalse(arrow.IsInteractable(), $"{scene}: the {glyph} arrow is disabled.");
+                        var label = arrow.GetComponentInChildren<TMP_Text>();
+                        Assert.Less(label.color.grayscale * label.color.a, resolution.color.grayscale * 0.5f,
+                            $"{scene}: the {glyph} arrow is visibly dimmer than the resolution.");
+                        yield return Click((RectTransform)arrow.transform);
+                        Assert.AreEqual(savedWindowSize, settings.Resolution, scene);
+                        Assert.AreEqual(monitorSize, resolution.text, scene);
+                    }
+                }
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.Resolution = beforeResolution;
+                GameLaunch.SaveSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator VolumeSliders_StayInsideTheirRows_InMainMenuAndPauseSettings()
         {
             var music = GameLaunch.Settings.MusicVolume;

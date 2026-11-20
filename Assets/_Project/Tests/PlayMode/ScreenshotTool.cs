@@ -236,6 +236,40 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-489-portrait.png");
         }
 
+        /// <summary>Saves the monitor resolution and disabled arrows in Fullscreen Settings.</summary>
+        [UnityTest]
+        public IEnumerator SavesFullscreenSettings()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeCapabilities = GameLaunch.Capabilities;
+            _reduceMotionBefore = settings.ReduceMotion;
+            settings.ReduceMotion = true;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                yield return PlayModeWait.OpenGameScene();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+                pause.Open();
+                Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                    .Single(b => b.LabelText() == "SETTINGS").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("Resolution") != null, "the Fullscreen Resolution row");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, 1920, 1080, "screenshot-559-fullscreen-settings.png");
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.ReduceMotion = _reduceMotionBefore;
+                GameLaunch.Capabilities = beforeCapabilities;
+                GameLaunch.SaveSettings();
+            }
+        }
+
         /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
         [UnityTest]
         public IEnumerator SavesSmallClarityFixes_InLandscapeAndPortrait()
@@ -360,6 +394,34 @@ namespace StarCartel.Tests
                 ready: LabelsReady);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-labels-portrait.png", Redraw,
                 ready: LabelsReady);
+        }
+
+        /// <summary>#553: the Match Point tab on the Comm Pods, with one and with four opponents, as <c>Logs/screenshot-553-{one,four}-landscape.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointTab_WithOneAndFourOpponents()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            foreach (var players in new[] { 2, 5 })
+            {
+                GameLaunch.Setup = new GameSetup(players, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+                var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+                var names = new[] { "You", "Vex", "Nyra", "Korr", "Zaelorian Vantab" }.Take(players).ToArray();
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(players), names, openHands: true, seats: seats, difficulties: difficulties);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-553-{(players == 2 ? "one" : "four")}-landscape.png", Redraw,
+                    ready: () => GameObject.Find("Turn banner") == null);
+            }
         }
 
         /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
@@ -690,6 +752,8 @@ namespace StarCartel.Tests
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
             }
+            // A tall desktop window (a computer always uses the landscape layout): the Ledger keeps clear of the Pause button and the LOG pill.
+            yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
         }
 
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>

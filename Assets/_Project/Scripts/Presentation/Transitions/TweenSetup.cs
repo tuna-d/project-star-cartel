@@ -5,9 +5,10 @@ namespace StarCartel.Presentation
 {
     internal static class TweenSetup
     {
-        // Leave room for a five-player Table and overlapping card flights, Payment Ledger effects and UI transitions.
+        // The five-player AI-only baseline (seed 1, Normal) peaked at 798 live tweens.
+        // Reserve 1.5 times that peak, rounded up to the next power of two.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
-        private static void ReserveTweens() => PrimeTweenConfig.SetTweensCapacity(512);
+        private static void ReserveTweens() => PrimeTweenConfig.SetTweensCapacity(2048);
 
         // Input interrupts UI transitions (a click while a panel fades, a card dropped mid-flight), and the tween the interrupted
         // state ends then runs from the value it already shows. That is expected and the result is right, so PrimeTween's
