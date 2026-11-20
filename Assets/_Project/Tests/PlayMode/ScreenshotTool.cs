@@ -28,6 +28,42 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesThePortraitMainMenuAt130Percent()
+        {
+            const int width = 551;
+            const int height = 900;
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Tagline") != null, "the main menu subtitle");
+
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                var canvas = menu.GetComponent<Canvas>();
+                var scaler = menu.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+                canvas.renderMode = RenderMode.WorldSpace;
+                var rect = (RectTransform)canvas.transform;
+                rect.sizeDelta = new Vector2(width, height) / scale;
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                SnapCanvas(canvas, width, height, "screenshot-557-main-menu-portrait-130.png");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheOnlinePadlock_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
