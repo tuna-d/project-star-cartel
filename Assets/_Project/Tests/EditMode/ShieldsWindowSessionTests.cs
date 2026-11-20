@@ -195,6 +195,27 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void TheShieldsWindow_OfTheTarget_ShowsAShortStatusLine_WithTheNameInFront()
+        {
+            var session = SpyOnP1(Nothing, new[] { RaiseShields });
+
+            Assert.AreEqual("Player 2: raise shields or let it through.", session.Screen.Prompt);
+        }
+
+        [Test]
+        public void TheShieldsWindow_OfAShieldChain_ShowsAShortStatusLine_MatchingTheLetItGoButton()
+        {
+            var game = GameOnP0sSecondTurn(new[] { Bounty }, new[] { RaiseShields }, Money5);
+            var session = HotSeatSession.Start(game, openHands: true);
+            PlayBounty(session);
+            session.PlaybackFinished();
+            session.RaiseShields();
+            session.PlaybackFinished();
+
+            Assert.AreEqual("Player 1: raise shields or let it go.", session.Screen.Prompt);
+        }
+
+        [Test]
         public void WithoutRaiseShields_LetItThroughLetsTheActionThroughAtOnce()
         {
             var session = SpyOnP1(Nothing, Nothing);

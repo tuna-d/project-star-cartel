@@ -28,6 +28,42 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesThePortraitMainMenuAt130Percent()
+        {
+            const int width = 551;
+            const int height = 900;
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Tagline") != null, "the main menu subtitle");
+
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                var canvas = menu.GetComponent<Canvas>();
+                var scaler = menu.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+                canvas.renderMode = RenderMode.WorldSpace;
+                var rect = (RectTransform)canvas.transform;
+                rect.sizeDelta = new Vector2(width, height) / scale;
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                SnapCanvas(canvas, width, height, "screenshot-557-main-menu-portrait-130.png");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheOnlinePadlock_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
@@ -68,6 +104,54 @@ namespace StarCartel.Tests
             bool BannerGone() => GameObject.Find("Turn banner") == null;
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw, ready: BannerGone);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
+        }
+
+        /// <summary>
+        /// Saves the Shields Window open with the status line's short form, and a status line that wraps (a long name) with the
+        /// Holo Floor's headers moved down under it, as <c>Logs/screenshot-554-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShortAndWrappedStatusLine_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            // Player 1 plays a Spy Satellite on a Planet of Player 2, who is asked in the Shields Window.
+            ScreenModel Spy(string[] names)
+            {
+                var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+                var player = new PlayerId(0);
+                var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+                var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First();
+                Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
+                return HotSeatSession.Start(game, names, openHands: true).Screen;
+            }
+
+            var shortForm = Spy(new[] { "Ada", "tuna-d", "Grace" });
+            var wrapped = Spy(new[] { "Ada", "Bartholomew Montgomery-Fitzgerald", "Grace" });
+            // A status line that wraps outside the Shields Window: a Planet picked from the hand, a long name in front.
+            var picked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                new[] { "Bartholomew Montgomery-Fitzgerald", "Ada" }, openHands: true);
+            picked.ClickCard(picked.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+            var pickedScreen = picked.Screen;
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-shields-window-landscape.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-shields-window-portrait.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-landscape.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-portrait.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-headers-landscape.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-headers-portrait.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
         }
 
         [UnityTest]
@@ -186,6 +270,40 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-489-landscape.png");
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-489-portrait.png");
+        }
+
+        /// <summary>Saves the monitor resolution and disabled arrows in Fullscreen Settings.</summary>
+        [UnityTest]
+        public IEnumerator SavesFullscreenSettings()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeCapabilities = GameLaunch.Capabilities;
+            _reduceMotionBefore = settings.ReduceMotion;
+            settings.ReduceMotion = true;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                yield return PlayModeWait.OpenGameScene();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+                pause.Open();
+                Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                    .Single(b => b.LabelText() == "SETTINGS").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("Resolution") != null, "the Fullscreen Resolution row");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, 1920, 1080, "screenshot-559-fullscreen-settings.png");
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.ReduceMotion = _reduceMotionBefore;
+                GameLaunch.Capabilities = beforeCapabilities;
+                GameLaunch.SaveSettings();
+            }
         }
 
         /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
@@ -312,6 +430,34 @@ namespace StarCartel.Tests
                 ready: LabelsReady);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-labels-portrait.png", Redraw,
                 ready: LabelsReady);
+        }
+
+        /// <summary>#553: the Match Point tab on the Comm Pods, with one and with four opponents, as <c>Logs/screenshot-553-{one,four}-landscape.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointTab_WithOneAndFourOpponents()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            foreach (var players in new[] { 2, 5 })
+            {
+                GameLaunch.Setup = new GameSetup(players, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+                var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+                var names = new[] { "You", "Vex", "Nyra", "Korr", "Zaelorian Vantab" }.Take(players).ToArray();
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(players), names, openHands: true, seats: seats, difficulties: difficulties);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-553-{(players == 2 ? "one" : "four")}-landscape.png", Redraw,
+                    ready: () => GameObject.Find("Turn banner") == null);
+            }
         }
 
         /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
@@ -642,6 +788,8 @@ namespace StarCartel.Tests
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
             }
+            // A tall desktop window (a computer always uses the landscape layout): the Ledger keeps clear of the Pause button and the LOG pill.
+            yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
         }
 
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>

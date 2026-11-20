@@ -4,7 +4,6 @@ using StarCartel.AI;
 using StarCartel.Interaction;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using Debug = UnityEngine.Debug;
 
 namespace StarCartel.Presentation
 {
@@ -13,6 +12,7 @@ namespace StarCartel.Presentation
     /// the command line, a development build (or the Editor) opens the main menu, starts a game of AI Players only (the
     /// developer setting of that name: Spectator View, every hand open) at once, plays it at the AI speed the settings
     /// have, and quits when the game is over or after <c>-ai-only-turns N</c> AI turns, once the summary is written.
+    /// In a player build it exits with code 1 if PrimeTween logs a capacity increase.
     /// <para>
     /// Options: <c>-ai-only-seed N</c> (default 1), <c>-ai-only-players N</c> (2 to 5, default 3),
     /// <c>-ai-only-difficulty easy|normal|hard</c> (default normal), <c>-ai-only-turns N</c> (default: until the game ends).
@@ -22,6 +22,8 @@ namespace StarCartel.Presentation
     public sealed class AIOnlyBaselineRun : MonoBehaviour
     {
         public const string Flag = "-ai-only-baseline";
+        /// <summary>The start of the warning PrimeTween logs when it grows its tween capacity; it must match PrimeTween's own text.</summary>
+        private const string TweenGrowthWarning = "Tweens capacity has been increased from ";
 
         private enum Stage { WaitingForMenu, Playing, Done }
 
@@ -31,9 +33,11 @@ namespace StarCartel.Presentation
         private Difficulty _difficulty = Difficulties.Default;
         private int _turns;
         private bool _gameWasOn;
+        private bool _tweenCapacityGrew;
         private int _nextProgress = 10;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        // BeforeSceneLoad so the log hook is in place before PrimeTween can log in the first scene.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void StartIfAsked()
         {
             if (!DeveloperTools.Available) return;
@@ -58,8 +62,26 @@ namespace StarCartel.Presentation
         private static long IntAfter(string[] args, string name, long fallback) =>
             long.TryParse(ValueAfter(args, name), out var value) ? value : fallback;
 
+        private void OnEnable() => Application.logMessageReceived += OnLogMessage;
+
+        private void OnDisable() => Application.logMessageReceived -= OnLogMessage;
+
+        private void OnLogMessage(string message, string stackTrace, LogType type)
+        {
+            if (type == LogType.Warning && message.StartsWith(TweenGrowthWarning, StringComparison.Ordinal))
+                _tweenCapacityGrew = true;
+        }
+
         private void Update()
         {
+            if (_stage != Stage.Done && _tweenCapacityGrew)
+            {
+                _stage = Stage.Done;
+                FrameSpikeLog.Write("[Frame spike] AI-only baseline run failed: PrimeTween capacity grew.");
+                Application.Quit(1);
+                return;
+            }
+
             switch (_stage)
             {
                 case Stage.WaitingForMenu:

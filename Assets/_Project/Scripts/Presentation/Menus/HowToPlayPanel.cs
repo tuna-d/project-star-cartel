@@ -69,7 +69,7 @@ namespace StarCartel.Presentation
 
             var width = Mathf.Min(MaxPanelWidth, parent.rect.width - 64f);
             var height = Mathf.Min(MaxPanelHeight, parent.rect.height - 48f);
-            var area = _style.CentredPanel("How to Play", parent, width, height);
+            var area = _style.CentredPanel("How to Play", parent, width, height, opaque: true);
 
             var portrait = width < 1000f;
             BuildTabs(area, width, portrait);

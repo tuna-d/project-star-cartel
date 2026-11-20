@@ -28,18 +28,19 @@ namespace StarCartel.Presentation
             _inGameModals = inGameModals;
         }
 
-        /// <summary>A glass panel (see <see cref="Surfaces.Glass"/>) tinted <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
-        public Image Panel(string name, Transform parent, bool raised = false, bool catchesClicks = false)
+        /// <summary>A glass panel tinted <see cref="Tokens.Colors.Surface"/>, with a raised tint or an opaque body when requested.</summary>
+        public Image Panel(string name, Transform parent, bool raised = false, bool catchesClicks = false, bool opaque = false)
         {
-            var image = Ui.Panel(name, parent, raised ? Tokens.Colors.SurfaceRaised : Tokens.Colors.Surface, RoundedSprite);
+            var image = Ui.Panel(name, parent, raised ? Tokens.Colors.SurfaceRaised : Tokens.Colors.Surface,
+                opaque ? Surfaces.OpaqueGlass : RoundedSprite);
             image.pixelsPerUnitMultiplier = raised ? Tokens.Radius.Control : Tokens.Radius.Panel;
             image.raycastTarget = catchesClicks;
-            image.gameObject.AddComponent<GlassSkin>();
+            if (!opaque) image.gameObject.AddComponent<GlassSkin>();
             return image;
         }
 
         /// <summary>A panel of the given size in the middle of <paramref name="parent"/>, catching clicks.</summary>
-        public RectTransform CentredPanel(string name, RectTransform parent, float width, float height)
+        public RectTransform CentredPanel(string name, RectTransform parent, float width, float height, bool opaque = false)
         {
             if (_inGameModals)
             {
@@ -47,7 +48,7 @@ namespace StarCartel.Presentation
                 ModalGlass.Add(root);
                 return root;
             }
-            var panel = Panel(name, parent, catchesClicks: true);
+            var panel = Panel(name, parent, catchesClicks: true, opaque: opaque);
             return Ui.Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
         }
 

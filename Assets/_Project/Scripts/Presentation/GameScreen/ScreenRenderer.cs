@@ -531,15 +531,18 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool)? _placedFor;
+        private (ScreenLayout, bool, bool, int)? _placedFor;
+
+        /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
+        private float _statusLineHeight;
 
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight));
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -620,8 +623,15 @@ namespace StarCartel.Presentation
             var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
             var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, room, StatusLineMaxWidth);
             var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, 56f, lines);
+            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, GameAreas.StatusLineTop, lines);
             promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
+            // The Holo Floor's headers move down when the second line would sit on them.
+            var statusHeight = string.IsNullOrEmpty(promptText.text) ? 0f : lines;
+            if (!Mathf.Approximately(statusHeight, _statusLineHeight))
+            {
+                _statusLineHeight = statusHeight;
+                PlaceForPayment(screen);
+            }
             if (string.IsNullOrEmpty(promptText.text))
                 systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
             FitHudBand();

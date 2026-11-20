@@ -32,6 +32,19 @@ namespace StarCartel.Presentation
         private const float PortraitPauseTop = 350f;
         private const float PauseSize = 48f;
 
+        /// <summary>The Pause button's and the Move Log pill's distance from the screen's sides, and the pill's width.</summary>
+        private const float ControlsMargin = 16f;
+        private const float MoveLogWidth = 88f;
+
+        /// <summary>The air kept between a screen-wide sheet (the Payment Ledger) and the Pause button or the Move Log pill beside it.</summary>
+        private const float ControlsClearance = 8f;
+
+        /// <summary>
+        /// How far in from each side of the screen a sheet in the landscape layout stays, so it never lies over the Pause button on the
+        /// left or the Move Log pill on the right (they share the sheet's rows when the window is narrow, as a tall desktop window is).
+        /// </summary>
+        public const float SideControlsInset = ControlsMargin + MoveLogWidth + ControlsClearance;
+
         /// <summary>The foot of the row of the Pause button and the Move Log pill in portrait, from the top of the screen: the first free place under the Comm Pods.</summary>
         public const float PortraitPauseRowBottom = PortraitPauseTop + PauseSize;
 
@@ -64,6 +77,29 @@ namespace StarCartel.Presentation
 
         private const float LandscapeVaultHeight = 156f;
 
+        /// <summary>The middle band (turn heading, status line, SYSTEMS) from the top of the screen.</summary>
+        private const float LandscapeMiddleTop = 256f, PortraitMiddleTop = 250f;
+
+        /// <summary>Where the status line starts inside the middle band, from the band's top.</summary>
+        public const float StatusLineTop = 56f;
+
+        /// <summary>The Holo Floor's top from the top of the screen at rest: its headers start <see cref="Tokens.Space.S"/> below it.</summary>
+        private const float LandscapeTableTop = 352f;
+        private const float PortraitTableTop = PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f;
+
+        /// <summary>
+        /// How far the Holo Floor's headers must move down so a status line of <paramref name="statusLineHeight"/> (one line or
+        /// more, from the top of its place in the middle band) leaves them clear: the part of the line that reaches under
+        /// them, nothing while the line is above them.
+        /// </summary>
+        public static float StatusLineDrop(ScreenLayout layout, float statusLineHeight)
+        {
+            var portrait = layout == ScreenLayout.Portrait;
+            var statusBottom = (portrait ? PortraitMiddleTop : LandscapeMiddleTop) + StatusLineTop + statusLineHeight;
+            var headersTop = (portrait ? PortraitTableTop : LandscapeTableTop) + Tokens.Space.S;
+            return Mathf.Max(0f, statusBottom - headersTop);
+        }
+
         /// <summary>The Vault crystal in landscape: its foot above the screen bottom, which leaves <see cref="VaultClearance"/> between its top and the Move Log pill above it.</summary>
         private static readonly float LandscapeVaultBottom =
             DeviceLayout.LandscapeReference.y - (LandscapeMoveLogTop + MoveLogHeight) - LandscapeVaultHeight - VaultClearance;
@@ -78,10 +114,10 @@ namespace StarCartel.Presentation
             var portrait = layout == ScreenLayout.Portrait;
             Ui.Stretch(piles);
             Top(opponents, 16f, portrait ? PortraitCommPodsTop : 16f, 16f, PortraitCommPodsHeight);
-            Top(middle, 16f, portrait ? 250f : 256f, 16f, 140f);
-            Ui.Place(pause, 16f, portrait ? PortraitPauseTop : 252f, PauseSize, PauseSize);
+            Top(middle, 16f, portrait ? PortraitMiddleTop : LandscapeMiddleTop, 16f, 140f);
+            Ui.Place(pause, ControlsMargin, portrait ? PortraitPauseTop : 252f, PauseSize, PauseSize);
             BannerRow(turn, middle.Find("Plays") as RectTransform, portrait ? 420f : 620f, 66f, 12f, 40f);
-            BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 200f, 56f, 34f);
+            BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 200f, StatusLineTop, 34f);
             Top(rejection, 64f, 108f, 64f, 26f);
 
             if (portrait)
@@ -90,7 +126,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(PortraitPileMargin, PortraitPileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, PortraitPileBottom + 4f), new Vector2(152f, 120f));
-                TopRight(moveLog, 16f, PortraitPauseTop, 88f, MoveLogHeight);
+                TopRight(moveLog, ControlsMargin, PortraitPauseTop, MoveLogWidth, MoveLogHeight);
             }
             else
             {
@@ -98,7 +134,7 @@ namespace StarCartel.Presentation
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
                 Bottom(playedPile, Vector2.zero, new Vector2(LandscapePileMargin + LandscapePileWidth + LandscapePileGap, LandscapePileBottom), pileSize);
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-24f, 40f), new Vector2(176f, 150f));
-                TopRight(moveLog, 16f, LandscapeMoveLogTop, 88f, MoveLogHeight);
+                TopRight(moveLog, ControlsMargin, LandscapeMoveLogTop, MoveLogWidth, MoveLogHeight);
             }
             PlaceForPayment(layout, false);
         }
@@ -134,10 +170,14 @@ namespace StarCartel.Presentation
         /// Places the Holo Floor, the hand, the Vault and the rest of the screen's lower half, as usual or while the viewer
         /// pays (<paramref name="viewerPays"/>), when the Payment Ledger takes the top and the Table lies in one row (a grid in
         /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, Played Pile and End Turn gives way and
-        /// the Vault icon shrinks into the corner.
+        /// the Vault icon shrinks into the corner. A status line of <paramref name="statusLineHeight"/> that wraps down to the
+        /// Holo Floor's headers pushes them down (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in
+        /// portrait, which has no room under it, it loses that height from its top.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f)
         {
+            // While the viewer pays, the Floor lies under the Ledger far below the status line (landscape 566 px, portrait 800 px from the
+            // top; the line ends near 400 px even wrapped), so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
             endTurn.gameObject.SetActive(!portraitPayment || timed);
@@ -167,7 +207,7 @@ namespace StarCartel.Presentation
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
                 table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
-                table.offsetMax = new Vector2(-16f, -(PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f));
+                table.offsetMax = new Vector2(-16f, -(PortraitTableTop + StatusLineDrop(layout, statusLineHeight)));
                 Bottom(vault, new Vector2(0.5f, 0f), new Vector2(PortraitVaultCentreShift, rowTop - 132f), new Vector2(168f, 156f));
                 BottomStretch(hand, 16f, 6f, 16f, HandHeight);
                 return;
@@ -178,7 +218,7 @@ namespace StarCartel.Presentation
             {
                 // Move the Holo Floor up under the banner, then trim its lower room so even the
                 // tallest column's reflection clears the HAND strip. FloorGeometry fits the columns.
-                Top(table, 380f, 352f, 380f, 336f);
+                Top(table, 380f, LandscapeTableTop + StatusLineDrop(layout, statusLineHeight), 380f, 336f);
                 BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
                 return;
             }
