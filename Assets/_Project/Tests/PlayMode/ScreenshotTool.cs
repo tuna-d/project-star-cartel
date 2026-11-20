@@ -314,6 +314,34 @@ namespace StarCartel.Tests
                 ready: LabelsReady);
         }
 
+        /// <summary>#553: the Match Point tab on the Comm Pods, with one and with four opponents, as <c>Logs/screenshot-553-{one,four}-landscape.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointTab_WithOneAndFourOpponents()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            foreach (var players in new[] { 2, 5 })
+            {
+                GameLaunch.Setup = new GameSetup(players, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+                var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+                var names = new[] { "You", "Vex", "Nyra", "Korr", "Zaelorian Vantab" }.Take(players).ToArray();
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(players), names, openHands: true, seats: seats, difficulties: difficulties);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-553-{(players == 2 ? "one" : "four")}-landscape.png", Redraw,
+                    ready: () => GameObject.Find("Turn banner") == null);
+            }
+        }
+
         /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
         [UnityTest]
         public IEnumerator SavesTheClarityFloorAndCompletePills_InLandscapeAndPortrait()

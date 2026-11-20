@@ -1159,7 +1159,7 @@ namespace StarCartel.Tests
         private static Game FourOpponentsAtMatchPoint() => OpponentsAtMatchPoint(5);
 
         /// <summary>The same game for <paramref name="players"/> players: every opponent has Lyra 2/2 and Phoenix 2/2.</summary>
-        private static Game OpponentsAtMatchPoint(int players)
+        internal static Game OpponentsAtMatchPoint(int players)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 80).ToArray();
