@@ -137,7 +137,10 @@ namespace StarCartel.Presentation
                 case ButtonState.Pressed:
                     return new Look(Tokens.Colors.Pressed(fill), label, Tokens.Glow.Pressed, true);
                 case ButtonState.Disabled:
-                    return new Look(Tokens.Colors.Disabled(fill), Tokens.Colors.DisabledButtonLabel, Tokens.Glow.Rest, false);
+                    var disabledLabel = _kind == ButtonKind.Icon
+                        ? CardPalette.WithAlpha(Tokens.Colors.TextMuted, Tokens.Colors.DisabledLabelAlpha)
+                        : Tokens.Colors.DisabledButtonLabel;
+                    return new Look(Tokens.Colors.Disabled(fill), disabledLabel, Tokens.Glow.Rest, false);
                 default:
                     return new Look(fill, label, Tokens.Glow.Rest, false);
             }

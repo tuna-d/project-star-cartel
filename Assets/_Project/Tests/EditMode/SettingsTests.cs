@@ -227,6 +227,27 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void SwitchingToFullscreenAndBack_RestoresTheSavedWindowSize()
+        {
+            var store = new InMemorySettingsStore();
+            var native = new DisplayResolution(1920, 1080);
+            var clientArea = new DisplayResolution(1904, 1000);
+            var saved = new DisplayResolution(1600, 900);
+            var choices = new[] { new DisplayResolution(1280, 720), saved };
+            var settings = new Settings { DisplayMode = DisplayMode.Windowed, Resolution = saved };
+
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            Assert.AreEqual(native, settings.DisplayResolutionFor(native, saved, choices, clientArea));
+            settings.Save(store);
+
+            settings = Settings.Load(store);
+            Assert.AreEqual(DisplayMode.Fullscreen, settings.DisplayMode);
+            Assert.AreEqual(saved, settings.Resolution);
+            settings.DisplayMode = DisplayMode.Windowed;
+            Assert.AreEqual(saved, settings.DisplayResolutionFor(native, native, choices, clientArea));
+        }
+
+        [Test]
         public void WindowedResolution_FallsBackToAFittingSizeWhenSavedAndCurrentAreTooLarge()
         {
             var native = new DisplayResolution(1920, 1080);
