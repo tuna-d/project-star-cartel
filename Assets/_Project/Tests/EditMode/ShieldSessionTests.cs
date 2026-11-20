@@ -121,6 +121,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void RaisingShieldsAgainstAUniversalTaxLevy_AsksItsPlayerToRestoreItOrLetItGo()
+        {
+            var game = GameWhereOpponentsHaveBanked(new[] { Draco, Universal }, new[] { RaiseShields, Money5 });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlayTaxLevy(P0, InHand(game, P0, Universal).InstanceId, StarSystemId.Draco, P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            Raise(session);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.AreEqual("Player 2 raised shields against your Universal Tax Levy. Raise yours to restore it, or let it go.",
+                screen.ShieldPrompt.Status);
+        }
+
+        [Test]
         public void RestoringTheAction_ShowsTheWholeChainToTheTarget()
         {
             var session = BountyOnP1(new[] { RaiseShields }, new[] { RaiseShields, RaiseShields });
