@@ -34,6 +34,7 @@ namespace StarCartel.Presentation
         private const float MatchPointWidth = 104f;
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
+        private const float TabInset = 16f;
         private const float PortraitTagGap = 6f;
         private const float PortraitNameTop = 80f;
         private const float PortraitVaultTop = 102f;
@@ -298,9 +299,9 @@ namespace StarCartel.Presentation
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
-            var cornerWidth = table.IsMatchPoint ? MatchPointWidth + TagNameGap : table.IsNext ? NextWidth + TagNameGap : 0f;
+            // The NEXT and MATCH POINT tab sits on the pill's top edge, so the landscape name row holds only the name and the Difficulty tag.
             var nameX = portrait ? 0f : pillX + 82f;
-            var nameWidth = portrait ? width : pillWidth - 90f - cornerWidth;
+            var nameWidth = portrait ? width : pillWidth - 90f;
             if (difficulty.HasValue)
                 PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth);
             else
@@ -387,7 +388,7 @@ namespace StarCartel.Presentation
             Ui.Place(glow, pillX - CommPodGlowMargin, -CommPodGlowMargin, pillWidth + 2f * CommPodGlowMargin, CommPodPillHeight + 2f * CommPodGlowMargin);
 
         /// <summary>
-        /// The NEXT or MATCH POINT tag. In landscape it sits in the pill's top right corner. In portrait the pill is only the avatar, so
+        /// The NEXT or MATCH POINT tag. In landscape it is a tab at the pill's right end, half inside the pill and half above its top edge. In portrait the pill is only the avatar, so
         /// the tag sits beside it in the avatar's row, on the side with more room, and may reach into the empty margin beside the
         /// neighbouring Comm Pod's avatar; where that is narrower than the tag, its words shrink to fit.
         /// </summary>
@@ -415,7 +416,15 @@ namespace StarCartel.Presentation
                 Ui.Place(tag.rectTransform, onRight ? pillRight + PortraitTagGap : pillX - PortraitTagGap - tagWidth,
                     AvatarPadding + (AvatarSize - TagHeight) / 2f, tagWidth, TagHeight);
             }
-            else Ui.Place(tag.rectTransform, (width + pillWidth) / 2f - tagWidth - 6f, 18f, tagWidth, TagHeight);
+            else
+            {
+                // The pods start 16 px below the screen top and the pill at least 0 px further down, so half the tab fits above the pill.
+                tagWidth = Mathf.Min(tagWidth, pillWidth - 2f * TabInset);
+                Ui.Place(tag.rectTransform, (width + pillWidth) / 2f - tagWidth - TabInset, -TagHeight / 2f, tagWidth, TagHeight);
+                var edge = tag.gameObject.AddComponent<Outline>();
+                edge.effectColor = Tokens.Colors.Background;
+                edge.effectDistance = Vector2.one * 1.5f;
+            }
             var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
                 table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             text.enableAutoSizing = true;
