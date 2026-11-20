@@ -85,23 +85,24 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            ScreenModel Chain(string[] names, bool restoring)
+            // Player 1 plays a Spy Satellite on a Planet of Player 2, who is asked in the Shields Window.
+            ScreenModel Spy(string[] names)
             {
-                var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
-                var p0 = new PlayerId(0);
-                var p1 = new PlayerId(1);
-                var bounty = game.ViewFor(p0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
-                Assert.IsTrue(game.Execute(new PlayAction(p0, bounty.InstanceId, p1)).Accepted);
-                if (restoring)
-                {
-                    var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
-                    Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
-                }
+                var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+                var player = new PlayerId(0);
+                var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+                var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First();
+                Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
                 return HotSeatSession.Start(game, names, openHands: true).Screen;
             }
 
-            var shortForm = Chain(new[] { "tuna-d", "Ada", "Grace" }, restoring: false);
-            var wrapped = Chain(new[] { "Bartholomew Montgomery-Fitzgerald", "Ada", "Grace" }, restoring: true);
+            var shortForm = Spy(new[] { "Ada", "tuna-d", "Grace" });
+            var wrapped = Spy(new[] { "Ada", "Bartholomew Montgomery-Fitzgerald", "Grace" });
+            // A status line that wraps outside the Shields Window: a Planet picked from the hand, a long name in front.
+            var picked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                new[] { "Bartholomew Montgomery-Fitzgerald", "Ada" }, openHands: true);
+            picked.ClickCard(picked.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+            var pickedScreen = picked.Screen;
             bool BannerGone() => GameObject.Find("Turn banner") == null;
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-shields-window-landscape.png",
                 () => renderer.Render(shortForm, false), ready: BannerGone);
@@ -111,6 +112,10 @@ namespace StarCartel.Tests
                 () => renderer.Render(wrapped, false), ready: BannerGone);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-portrait.png",
                 () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-headers-landscape.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-headers-portrait.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
         }
 
         [UnityTest]
