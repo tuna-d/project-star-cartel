@@ -422,10 +422,17 @@ namespace StarCartel.Interaction
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
         /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, picked as the target of the play being
         /// made when it is one of <see cref="ScreenModel.HighlightedCards"/> (in place of the target picked before at
-        /// that step), unpicked when it is one of <see cref="ScreenModel.TargetedCards"/>, and selected otherwise.
+        /// that step), unpicked when it is one of <see cref="ScreenModel.TargetedCards"/>, and selected otherwise. While the viewer
+        /// answers an action (<see cref="ScreenModel.HandAnswersOnly"/>), a usable Raise Shields in hand is played as
+        /// <see cref="RaiseShields"/> does, and no other hand card reacts.
         /// </summary>
         public void ClickCard(int cardId)
         {
+            if (Screen.HandAnswersOnly && Screen.UsableSpecialCards.Contains(cardId) && Screen.Hand.Any(c => c.InstanceId == cardId))
+            {
+                RaiseShields();
+                return;
+            }
             if (_moves != null && _selectedCard != null && _selectedCard != cardId
                 && Screen.Hand.Any(c => c.InstanceId == cardId && OptionsFor(c, Screen.View).Count > 0)
                 && (!_levyInProgress || !_doubleTaxes.Any(c => c.InstanceId == cardId))

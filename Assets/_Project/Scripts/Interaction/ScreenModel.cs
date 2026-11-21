@@ -388,6 +388,19 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyCollection<int> UsableSpecialCards { get; }
 
+        /// <summary>
+        /// Whether the viewer is answering an action played on them, paying a demand (<see cref="DecisionPanel.Payment"/>) or under the
+        /// Shields Window (<see cref="DecisionPanel.Shields"/>): the only hand cards usable right then are the ones of
+        /// <see cref="UsableSpecialCards"/>, a Raise Shields that can answer, and every other hand card is dimmed and takes no click.
+        /// </summary>
+        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields;
+
+        /// <summary>
+        /// Whether the hand holds a card the viewer can play right now while they answer (see <see cref="HandAnswersOnly"/>): a Raise
+        /// Shields that can answer the action. The HAND button glows with it.
+        /// </summary>
+        public bool ShieldsPlayableFromHand => HandAnswersOnly && Hand.Any(c => UsableSpecialCards.Contains(c.InstanceId));
+
         /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
 
