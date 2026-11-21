@@ -233,7 +233,7 @@ A place on the game screen where a dragged card can be let go to act on it: the 
 _Avoid_: Target area, slot, drop target
 
 **Holo Floor**:
-The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System and how many Planets it holds of how many, with a faint outline for each missing Planet and, under the column, its current Tax, Add-ons included; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System, how many Planets it holds of how many and, beneath those, its current Tax, Add-ons included, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
 _Avoid_: Orbit Rail, orbit map, board, mat, slots
 
 **Comm Pod**:
@@ -241,7 +241,7 @@ The badge at the top of the game screen that stands for one opponent: their name
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Paid x / y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Selected x / owes y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. Meanwhile their hand waits below the screen behind a HAND button that raises it over the Table; only a card playable right then, such as Raise Shields, can be played from it. It stays open until every payer has paid.
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Vault Shelf**:
