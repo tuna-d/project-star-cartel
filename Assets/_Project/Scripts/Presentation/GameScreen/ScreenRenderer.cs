@@ -46,6 +46,9 @@ namespace StarCartel.Presentation
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
         private const float HandStripHeight = 30f;
+
+        /// <summary>The least height of the status line, one line of its type at the default Text Size; it grows with the Text Size.</summary>
+        private static float StatusLineMinHeight => Tokens.Type.Scaled(30f);
         private const float HandStripGap = 12f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
@@ -513,6 +516,8 @@ namespace StarCartel.Presentation
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _paymentDropArea = null;
+            // A hand raised for one payment does not stay raised for the next: it starts lowered.
+            if (!screen.ViewerPays) _raisedHandDemand = null;
             PlaceForPayment(screen);
             ShowMiddle(screen, view);
             ShowPiles(screen, view);
@@ -531,7 +536,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -540,9 +545,10 @@ namespace StarCartel.Presentation
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight);
+            var raised = HandRaisedFor(screen);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight));
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -570,6 +576,7 @@ namespace StarCartel.Presentation
         private void ShowHandoff(ScreenModel screen)
         {
             foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, playedPileArea }) ClearArea(area);
+            HideHandButton();
             _cards.Clear();
             _handCards.Clear();
             _commPods.Clear();
@@ -617,23 +624,64 @@ namespace StarCartel.Presentation
             promptText.text = screen.Notice ?? screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var systemsWidth = Mathf.Ceil(systemsText.GetPreferredValues(systemsText.text).x) + 4f;
-            // The status line ends before SYSTEMS and wraps to a second line rather than meeting it.
             promptText.textWrappingMode = TextWrappingModes.Normal;
             promptText.overflowMode = TextOverflowModes.Overflow;
-            var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
-            var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, room, StatusLineMaxWidth);
-            var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, GameAreas.StatusLineTop, lines);
-            promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
-            // The Holo Floor's headers move down when the second line would sit on them.
-            var statusHeight = string.IsNullOrEmpty(promptText.text) ? 0f : lines;
+            var hasStatus = !string.IsNullOrEmpty(promptText.text);
+            float statusHeight;
+            if (hasStatus)
+            {
+                // SYSTEMS stands on its own row under the PLAYS LEFT pips; the status line takes the width under the turn title,
+                // ends before that right-hand block and wraps to a second line rather than meeting it.
+                var middle = (RectTransform)promptText.rectTransform.parent;
+                var caption = (RectTransform)playsArea.parent.Find("Plays left label");
+                var pipsCentre = playsArea.anchoredPosition.x + playsArea.sizeDelta.x / 2f;
+                var blockWidth = Mathf.Max(playsArea.sizeDelta.x, caption != null ? caption.sizeDelta.x : 0f, systemsWidth);
+                var systems = systemsText.rectTransform;
+                systems.anchorMin = systems.anchorMax = new Vector2(0.5f, 1f);
+                systems.pivot = new Vector2(0f, 1f);
+                systems.sizeDelta = new Vector2(systemsWidth, systems.sizeDelta.y);
+                systems.anchoredPosition = new Vector2(pipsCentre - systemsWidth / 2f, playsArea.anchoredPosition.y - playsArea.sizeDelta.y - SystemsGap);
+                var blockLeft = pipsCentre - blockWidth / 2f;
+                var maxRight = blockLeft - StatusLineGap;
+                var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, StatusLineMaxWidth);
+                var floor = -middle.rect.width / 2f + StatusLineMargin;
+                var left = Mathf.Max(turnText.rectTransform.anchoredPosition.x, floor);
+                var top = GameAreas.StatusLineTop;
+                if (maxRight - floor < StatusLineMinWidth)
+                {
+                    // Too little room beside the block (a long title in a narrow window): the line goes under SYSTEMS instead.
+                    top = -systems.anchoredPosition.y + systems.sizeDelta.y + SystemsGap;
+                    width = Mathf.Min(width, middle.rect.width - 2f * StatusLineMargin);
+                    left = Mathf.Max(floor, Mathf.Min(left, middle.rect.width / 2f - StatusLineMargin - width));
+                }
+                else
+                {
+                    if (left + width > maxRight) left = Mathf.Max(floor, maxRight - width);
+                    width = Mathf.Min(width, maxRight - left);
+                }
+                var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, StatusLineMinHeight);
+                var rect = promptText.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.anchoredPosition = new Vector2(left, -top);
+                rect.sizeDelta = new Vector2(width, lines);
+                // The Holo Floor's headers move down when the status line, or SYSTEMS under the pips, would sit on them.
+                statusHeight = Mathf.Max(top - GameAreas.StatusLineTop + lines, -systems.anchoredPosition.y + systems.sizeDelta.y - GameAreas.StatusLineTop);
+            }
+            else
+            {
+                // Nothing asked: SYSTEMS alone, centred.
+                var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
+                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, Mathf.Min(room, StatusLineMaxWidth), systemsWidth, GameAreas.StatusLineTop, StatusLineMinHeight);
+                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
+                statusHeight = 0f;
+            }
+            promptText.gameObject.SetActive(hasStatus);
             if (!Mathf.Approximately(statusHeight, _statusLineHeight))
             {
                 _statusLineHeight = statusHeight;
                 PlaceForPayment(screen);
             }
-            if (string.IsNullOrEmpty(promptText.text))
-                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
             FitHudBand();
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
@@ -641,6 +689,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The widest the status line grows before it wraps to a second line.</summary>
         private const float StatusLineMaxWidth = 520f;
+
+        /// <summary>The air between the status line and the right-hand block (PLAYS LEFT and SYSTEMS), the block and its pips, and the screen's edge.</summary>
+        private const float StatusLineGap = 12f, SystemsGap = 4f, StatusLineMargin = 24f;
+
+        /// <summary>Beside the right-hand block the status line needs at least this width; with less it goes under SYSTEMS.</summary>
+        private const float StatusLineMinWidth = 240f;
 
         /// <summary>Lays the soft band behind the turn heading, PLAYS LEFT, status line and SYSTEMS.</summary>
         private void FitHudBand()
@@ -1208,7 +1262,7 @@ namespace StarCartel.Presentation
         {
             var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
             if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
-            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment), so it needs no dimming.
+            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment) until the HAND button raises it.
             handGroup.alpha = 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && !screen.IsSpectatorView
@@ -1225,6 +1279,8 @@ namespace StarCartel.Presentation
 
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen);
+            if (HandRaisedFor(screen)) ShowHandScrim();
+            ShowHandButton(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
@@ -1303,6 +1359,8 @@ namespace StarCartel.Presentation
                         else if (offer != null)
                         {
                             SettleHand(drag, cards, positions, from, flying: false);
+                            // A Raise Shields played from a raised hand lowers it.
+                            if (screen.HandAnswersOnly) _raisedHandDemand = null;
                             CardDropped?.Invoke(id, offer.Zone);
                         }
                         else SettleHand(drag, cards, positions, from, flying: !ReduceMotion);
@@ -1338,7 +1396,8 @@ namespace StarCartel.Presentation
                 if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
-                else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
+                // Answering an action played on the viewer, on the opponent's turn, only the usable cards are lit.
+                else if (!screen.InputLocked && !usable && (screen.HandAnswersOnly || (!opponentTurn && ClickFor(screen, hand[i]) == null))) Dim(card.gameObject);
             }
             if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
             // Last, so a hovered card draws above the cards and hint added after it.
@@ -1588,6 +1647,16 @@ namespace StarCartel.Presentation
         private Action ClickFor(ScreenModel screen, Card card)
         {
             var id = card.InstanceId;
+            // Answering an action, the one hand card that reacts is a Raise Shields that can answer; playing it lowers a raised hand.
+            if (screen.HandAnswersOnly && screen.Hand.Any(c => c.InstanceId == id))
+            {
+                if (screen.InputLocked || !screen.IsUsableWhileAnswering(id)) return null;
+                return () =>
+                {
+                    _raisedHandDemand = null;
+                    CardClicked?.Invoke(id);
+                };
+            }
             var canReplace = !screen.InputLocked && screen.SelectedCard != null && screen.SelectedCard != id
                 && screen.Hand.Any(c => c.InstanceId == id);
             return screen.SelectableCards.Contains(id) || canReplace ? () => CardClicked?.Invoke(id) : (Action)null;
@@ -2046,11 +2115,11 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
         /// at, a ring that counts the seconds down, where the action stands, and the buttons to raise shields or let it
-        /// through. Without a Raise Shields the first button is dimmed and says "Not in hand" under it.
+        /// through. A disabled Raise Shields shows the session's reason underneath.
         /// </summary>
         private void ShowShieldsWindow(ScreenModel screen)
         {
-            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, noteHeight = 24f, buttonHeight = 64f;
+            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, buttonHeight = 64f;
             var prompt = screen.ShieldPrompt;
             var area = overlayArea.rect;
             var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
@@ -2083,7 +2152,7 @@ namespace StarCartel.Presentation
             }
 
             var buttonsTop = top + Gap;
-            var height = buttonsTop + buttonHeight + 4f + noteHeight + 20f;
+            var height = buttonsTop + buttonHeight + RaiseShieldsReasonGap + RaiseShieldsReasonHeight + 20f;
             Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
 
             // The ring: a faint track and, over it, the time left, with the whole seconds in the middle.
@@ -2111,13 +2180,19 @@ namespace StarCartel.Presentation
                 rect.SetParent(root, false);
                 Ui.Place(rect, pad + i * (buttonWidth + Gap), buttonsTop, buttonWidth, buttonHeight);
             }
-            if (!screen.CanRaiseShields)
-            {
-                var note = Ui.Text("Not in hand", root, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "Not in hand");
-                note.raycastTarget = false;
-                Ui.Place(note.rectTransform, pad, buttonsTop + buttonHeight + 4f, buttonWidth, noteHeight);
-            }
+            ShowRaiseShieldsReason(screen, root, pad, buttonsTop + buttonHeight, buttonWidth);
             ShowTimeLeft(screen);
+        }
+
+        private const float RaiseShieldsReasonGap = 4f;
+        private static float RaiseShieldsReasonHeight => Tokens.Type.Scaled(24f);
+
+        private void ShowRaiseShieldsReason(ScreenModel screen, RectTransform parent, float left, float buttonBottom, float width)
+        {
+            var reason = screen.RaiseShieldsDisabledReason;
+            if (reason == null) return;
+            var note = Ui.Text(reason, parent, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, reason);
+            Ui.Place(note.rectTransform, left, buttonBottom + RaiseShieldsReasonGap, width, RaiseShieldsReasonHeight);
         }
 
         private HoloButton RaiseShieldsButton(bool enabled) =>
@@ -2371,8 +2446,11 @@ namespace StarCartel.Presentation
         {
             var who = offer.Payers == TaxPayers.EveryOpponent ? "each" : "from one opponent";
             var dim = ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted);
+            // Double Taxes chosen so far are already in the amount; the multiplier beside it says why it is larger.
+            var multiplier = offer.DoubleTaxes > 0
+                ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{offer.Multiplier}</color>" : "";
             var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Small, CardPalette.Crystal, TextAlignmentOptions.Center,
-                $"{Crystals.Format(offer.Tax)} <color=#{dim}>{who}</color>");
+                $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>");
             tax.textWrappingMode = TextWrappingModes.NoWrap;
             tax.raycastTarget = false;
 

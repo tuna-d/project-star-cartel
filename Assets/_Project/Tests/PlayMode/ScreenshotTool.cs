@@ -398,6 +398,46 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// The turn header with the longest name allowed choosing how to play a Planet card, at Text Size 115 % and 130 %, as
+        /// <c>Logs/screenshot-572-header-{115,130}-{landscape,portrait}.png</c>: SYSTEMS sits under the PLAYS LEFT pips.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnHeaderWithALongName_At115And130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            try
+            {
+                foreach (var size in new[] { TextSize.Percent115, TextSize.Percent130 })
+                {
+                    GameLaunch.Settings.TextSize = size;
+                    GameLaunch.ApplyTextSettings();
+                    GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+                    yield return PlayModeWait.OpenGameScene();
+                    Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                    var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                    var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                    var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                        new[] { "Admiral Starfall", "Ada" }, openHands: true);
+                    session.ClickCard(session.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+                    var screen = session.Screen;
+                    bool BannerGone() => GameObject.Find("Turn banner") == null;
+                    var tag = (int)size;
+                    yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-572-header-{tag}-landscape.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                    yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-572-header-{tag}-portrait.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
         [UnityTest]
         public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()
@@ -503,6 +543,33 @@ namespace StarCartel.Tests
             void Redraw() { renderer.ReduceMotion = true; renderer.Render(session.Screen, false); }
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tax-chips-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
+        }
+
+        /// <summary>#571: the Star System choice of a Universal Tax Levy with a Double Tax added, as <c>Logs/screenshot-571-double-tax-{landscape,portrait}.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheStarSystemChoiceOfAUniversalTaxLevy_WithADoubleTaxAdded()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            int InHand(string id) => session.Screen.Hand.First(c => c.Definition.Id == id).InstanceId;
+            session.SelectCard(InHand("tax.universal"));
+            session.ChoosePlay(0);
+            session.ClickCard(InHand("action.double-tax"));
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-571-double-tax-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-571-double-tax-portrait.png", Redraw);
         }
 
         /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
@@ -614,6 +681,47 @@ namespace StarCartel.Tests
             LogFloorGap("landscape", renderer, layout);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-crowded-portrait.png", () => Show(crowded), ready: At(0f));
             LogFloorGap("portrait", renderer, layout);
+        }
+
+        /// <summary>
+        /// The Holo Floor headers of ticket 569: the TAX line under each name line, with one, three and five Planet Groups, in
+        /// landscape and portrait. Saved as <c>Logs/screenshot-569-{1,3,5}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHoloFloorHeaders_WithOneThreeAndFivePlanetGroups()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.orion");
+            var viewer = new PlayerId(0);
+            var one = new Scenario("One group", "A single Planet Group.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == "planet.orion").InstanceId, StarSystemId.Orion),
+            });
+            var sessions = new[]
+            {
+                (Name: "1", Session: HotSeatSession.Start(one.CreateGame(), openHands: true)),
+                (Name: "3", Session: HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true)),
+                (Name: "5", Session: HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true)),
+            };
+            foreach (var (name, session) in sessions)
+            {
+                session.PlaybackFinished();
+                void Show()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-569-{name}-landscape.png", Show);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-569-{name}-portrait.png", Show);
+            }
         }
 
         private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
@@ -790,6 +898,32 @@ namespace StarCartel.Tests
             }
             // A tall desktop window (a computer always uses the landscape layout): the Ledger keeps clear of the Pause button and the LOG pill.
             yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheTutorialPaymentInATallWindowAt130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var paying = TutorialWalkthrough.PlayToTheEnd(6);
+                yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-568-tutorial-payment-130.png",
+                    () => renderer.Render(paying.Screen, false));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
@@ -1206,7 +1340,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
-        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the Vault, a Draco Planet Group (picked) with a Rogue Planet in it.
+        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the viewer has picked a Draco Planet and the Ledger shows where it goes.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesAPaymentTable_InLandscapeAndPortrait()
@@ -1221,12 +1355,61 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), new[] { "Nyra", "TUNA-D" }, openHands: true);
             session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
             void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
 
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
+        }
+
+        /// <summary>
+        /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
+        /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the tray and the Ledger.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentWithTheHandLoweredAndRaised_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
+            session.ChoosePlay(0);
+            if (session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(new PlayerId(1));
+            session.Confirm();
+            session.PlaybackFinished();
+            void Lowered()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.LowerRaisedHand();
+            }
+            void Raised()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.ToggleHand();
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-landscape.png", Lowered);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-raised-landscape.png", Raised);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-lowered-portrait.png", Lowered);
+
+            // No Raise Shields in hand: the HAND button keeps a plain border and no glow.
+            var plain = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-plain-landscape.png", () =>
+            {
+                renderer.Render(plain.Screen, false);
+                renderer.LowerRaisedHand();
+            });
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-raised-portrait.png", Raised);
         }
 
         /// <summary>
@@ -1837,6 +2020,54 @@ namespace StarCartel.Tests
             void RedrawWith() => renderer.Render(with.Screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
+        }
+
+        /// <summary>Saves the disabled Raise Shields reasons in a Shield Chain and a Payment Ledger.</summary>
+        [UnityTest]
+        public IEnumerator SavesRaiseShieldsDisabledReasons_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario);
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var chain = scenario.CreateGame();
+            var actor = new PlayerId(0);
+            var target = new PlayerId(1);
+            foreach (var money in chain.ViewFor(actor).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(2))
+                Assert.IsTrue(chain.Execute(new PlayToVault(actor, money.InstanceId)).Accepted);
+            var bounty = chain.ViewFor(actor).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(chain.Execute(new PlayAction(actor, bounty.InstanceId, target)).Accepted);
+            var shields = chain.ViewFor(target).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+            Assert.IsTrue(chain.Execute(new PlayRaiseShields(target, shields.InstanceId)).Accepted);
+            var restoring = HotSeatSession.Start(chain, openHands: true);
+            restoring.TimePassed(3f);
+
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var pending = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            var paying = HotSeatSession.Start(pending, new[] { "Nyra", "TUNA-D" }, openHands: true);
+            paying.ClickCard(paying.Screen.View.Tables[paying.Screen.Viewer].SelectMany(g => g.Cards)
+                .First(c => c.Definition.Id == "planet.draco").InstanceId);
+            bool LedgerReady() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+
+            foreach (var (platform, dp, width, height, suffix) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait"),
+            })
+            {
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-no-plays-left-{suffix}.png",
+                    () => renderer.Render(restoring.Screen, false));
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-not-in-hand-{suffix}.png",
+                    () => renderer.Render(paying.Screen, false), ready: LedgerReady);
+            }
         }
 
         /// <summary>Saves the SHIELDED Ledger stamp beside a payer still deciding, matching clarity mockup tab 6.</summary>

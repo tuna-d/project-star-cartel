@@ -832,6 +832,31 @@ namespace StarCartel.Tests
             Assert.IsFalse(texts.Any(text => text.Contains("the Bounty is cancelled")));
         }
 
+        [UnityTest]
+        public IEnumerator ShieldsWindow_ForATaxLevy_ShowsTheShortStatusLine_AndRaiseShieldsAndLetItGoButtons()
+        {
+            yield return Open();
+            yield return OverlayLayout(false);
+            // Player 2 raises shields against Player 1's Regional Tax Levy; Player 1 is asked to raise shields or let it go.
+            var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+            var p0 = new PlayerId(0);
+            var p1 = new PlayerId(1);
+            var levy = game.ViewFor(p0).Hand.First(c => c.Definition.Kind == CardKind.RegionalTaxLevy);
+            Assert.IsTrue(game.Execute(new PlayTaxLevy(p0, levy.InstanceId, StarSystemId.Draco, null)).Accepted);
+            var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+            Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+
+            _renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => _renderer.PromptText.text == "Player 1: raise shields or let it go.", "the Tax Levy's Shield Chain status line");
+            Canvas.ForceUpdateCanvases();
+
+            Assert.AreEqual("Player 1: raise shields or let it go.", _renderer.PromptText.text);
+            Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
+            Assert.IsTrue(OverlayButton("LET IT GO").interactable);
+        }
+
         [TearDown]
         public void Cleanup()
         {

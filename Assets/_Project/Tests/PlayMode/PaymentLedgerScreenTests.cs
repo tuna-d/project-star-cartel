@@ -88,11 +88,12 @@ namespace StarCartel.Tests
                 Assert.AreEqual(initial, avatar.Initial);
                 Assert.IsTrue(Enumerable.Range(0, PlayerAvatar.SegmentCount).All(avatar.IsSegmentFull));
             }
-            Assert.LessOrEqual(root.rect.height, portrait ? 380f : 320f, "The Ledger leaves the Table visible below it.");
             Assert.Less(ledger.ViewerRow.anchoredPosition.y * -1f,
                 ((RectTransform)root.Find("Row 0")).anchoredPosition.y * -1f, "Your pane comes before the other payers.");
             var canvas = (RectTransform)root.GetComponentInParent<Canvas>().rootCanvas.transform;
             var bounds = GameAreas.LocalRect(canvas, root);
+            var table = GameAreas.LocalRect(canvas, renderer.TableOf(session.Screen.Viewer));
+            Assert.GreaterOrEqual(bounds.yMin, table.yMax - 0.5f, "The Ledger leaves the Table visible below it.");
             Assert.GreaterOrEqual(bounds.yMax, canvas.rect.yMax - (portrait ? 405f : 255f));
             foreach (var label in root.GetComponentsInChildren<TMP_Text>().Where(t => !string.IsNullOrWhiteSpace(t.text) && !t.transform.IsChildOf(root.Find("Played card"))))
                 Assert.IsNull(OnScreenText.WhyUnreadable(label, canvas), label.name + " stays readable.");
@@ -112,6 +113,67 @@ namespace StarCartel.Tests
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<HoloButton>())
                     Assert.LessOrEqual(GameAreas.LocalRect(root, (RectTransform)button.transform).yMax, paid.yMin + 0.5f,
                         "Controls lie on their own line below the Selected line.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PaidAndSelectedCards_StartAtLeastTwelvePixelsAfterTheSharedNameColumn(
+            [Values(false, true)] bool portrait, [Values("Nyra", "ZAELORIAN VANTAB")] string viewerName)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return LoadGame();
+            yield return UseLedgerScreen(portrait);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var names = new[] { "Admiral Starfall", "TUNA-D", viewerName };
+            var session = HotSeatSession.Start(scenario, names, openHands: true);
+            session.DropCard(session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(StarSystemId.Draco);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.3").InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying, "the viewer's payment row");
+            var before = NameWidth(renderer.Ledger.ViewerRow);
+
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.4").InstanceId);
+            renderer.Render(session.Screen, false);
+            Canvas.ForceUpdateCanvases();
+            var ledger = renderer.Ledger;
+            var paid = (RectTransform)ledger.Root.Find("Row 0");
+            var own = ledger.ViewerRow;
+            Assert.AreEqual(before, NameWidth(own), 0.01f, "Adding a card leaves the name column in place.");
+            Assert.AreEqual(NameWidth(own), NameWidth(paid), 0.01f, "Both payers use the same name column.");
+            AssertGap(paid);
+            AssertGap(own);
+            var viewerLabel = Text(own, "Name");
+            var paidLabel = Text(paid, "Name");
+            viewerLabel.ForceMeshUpdate();
+            paidLabel.ForceMeshUpdate();
+            Assert.IsFalse(paidLabel.isTextTruncated, "TUNA-D fits in the column.");
+            if (viewerName == "ZAELORIAN VANTAB")
+                Assert.IsTrue(viewerLabel.textInfo.characterInfo.Take(viewerLabel.textInfo.characterCount)
+                    .Any(c => c.isVisible && c.character == '\u2026'), "The long name ends with a visible ellipsis.");
+            else
+            {
+                Assert.IsFalse(viewerLabel.isTextTruncated, "Nyra fits in the column.");
+                Assert.AreEqual(Mathf.Ceil(paidLabel.GetPreferredValues().x), NameWidth(own), 0.01f,
+                    "The shared column fits the widest payer name, TUNA-D.");
+            }
+
+            static float NameWidth(RectTransform row) => Text(row, "Name").rectTransform.rect.width;
+
+            static void AssertGap(RectTransform row)
+            {
+                var name = GameAreas.LocalRect(row, Text(row, "Name").rectTransform);
+                var cards = row.GetComponentsInChildren<CardView>();
+                Assert.IsNotEmpty(cards);
+                foreach (var card in cards)
+                    Assert.GreaterOrEqual(GameAreas.LocalRect(row, (RectTransform)card.transform).xMin - name.xMax, 11.99f);
             }
         }
 
@@ -411,16 +473,19 @@ namespace StarCartel.Tests
             Assert.IsTrue(under || beside, what + " lies under the icon, or beside it when it had to slide up.");
         }
 
-        private static IEnumerator UsePhoneScreen()
+        private static IEnumerator UsePhoneScreen() => UseLedgerScreen(true);
+
+        private static IEnumerator UseLedgerScreen(bool portrait)
         {
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var canvas = layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            const int width = 720;
-            const int height = 1280;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
             var versionBefore = layout.Version;
             var drawsBefore = Object.FindFirstObjectByType<ScreenRenderer>().DrawCount;
-            layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = layout.GetComponent<UnityEngine.UI.CanvasScaler>();
             var reference = scaler.referenceResolution;
             var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));

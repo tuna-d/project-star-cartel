@@ -437,6 +437,273 @@ namespace StarCartel.Tests
             Assert.AreEqual(0, session.Screen.View.PlaysLeft);
         }
 
+        // --- Double Tax from the first step of a Tax Levy (spec #562, ticket #571) ---
+
+        private const string DoubleTaxHint = "Click a Double Tax to add or take it off.";
+
+        /// <summary>A levy with two Star Systems to charge (and, for a Universal Tax Levy, two opponents), two Double Taxes in hand, taken to its Star System choice by clicking its menu entry or dragging it to the Drop Zone.</summary>
+        private static HotSeatSession ChoosingTheStarSystem(bool universal, bool dragged, params CardDefinition[] more)
+        {
+            var levy = universal ? Universal : Regional;
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, new[] { levy, DoubleTax, DoubleTax }.Concat(more).ToArray());
+            if (dragged) session.DropCard(IdOf(session, levy), DropZone.PlayedPile);
+            else Play(session, levy, universal ? "Charge a player Tax" : "Charge every opponent Tax");
+            return session;
+        }
+
+        private static string Cr(int amount) => Crystals.Format(amount);
+
+        [Test]
+        public void ALevyDroppedOnAnyZoneItIsOffered_WithOneStarSystemAndADoubleTaxInHand_OffersTheDoubleTaxChoiceInsteadOfSubmitting(
+            [Values] bool universal)
+        {
+            var levy = universal ? Universal : Regional;
+            var probe = TaxReadySession(2, new[] { Draco }, levy, DoubleTax);
+            var zones = probe.Screen.DropZones[IdOf(probe, levy)].Select(o => o.Zone).Where(z => !z.Equals(DropZone.Vault)).ToArray();
+            CollectionAssert.IsNotEmpty(zones);
+
+            foreach (var zone in zones)
+            {
+                var session = TaxReadySession(2, new[] { Draco }, levy, DoubleTax);
+
+                session.DropCard(IdOf(session, levy), zone);
+
+                Assert.IsNotNull(session.Screen.Confirmation, $"A drop on {zone} went past the confirm step.");
+                Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, session.Screen.View.PlaysLeft, $"A drop on {zone} played the levy at once.");
+                CollectionAssert.AreEqual(new[] { IdOf(session, DoubleTax) }, session.Screen.SelectableCards);
+            }
+        }
+
+        [Test]
+        public void WhileChoosingTheStarSystem_BothDoubleTaxesCanBeChosen_AndTheHintShowsOnTheStatusLine([Values] bool universal, [Values] bool dragged)
+        {
+            var session = ChoosingTheStarSystem(universal, dragged);
+
+            var screen = session.Screen;
+            CollectionAssert.IsNotEmpty(screen.SelectableSystems);
+            CollectionAssert.AreEquivalent(new[] { IdOf(session, DoubleTax), IdOf(session, DoubleTax, 1) }, screen.SelectableCards);
+            CollectionAssert.AreEquivalent(screen.SelectableCards, screen.UsableSpecialCards);
+            StringAssert.EndsWith(DoubleTaxHint, screen.Prompt);
+            StringAssert.Contains("choose a Star System", screen.Prompt);
+        }
+
+        [Test]
+        public void ChoosingADoubleTaxWhileChoosingTheStarSystem_DoublesTheAmountsOffered_AndClickingItAgainTakesItOff([Values] bool universal, [Values] bool dragged)
+        {
+            var session = ChoosingTheStarSystem(universal, dragged);
+            var first = IdOf(session, DoubleTax);
+            var second = IdOf(session, DoubleTax, 1);
+
+            session.ClickCard(first);
+            CollectionAssert.AreEqual(new[] { first }, session.Screen.ChosenCards);
+            CollectionAssert.AreEquivalent(new[] { 6, 4 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            session.ClickCard(second);
+            CollectionAssert.AreEquivalent(new[] { 12, 8 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            session.ClickCard(first);
+
+            CollectionAssert.AreEqual(new[] { second }, session.Screen.ChosenCards);
+            CollectionAssert.AreEquivalent(new[] { 6, 4 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            session.ClickCard(second);
+            CollectionAssert.AreEquivalent(new[] { 3, 2 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+        }
+
+        [Test]
+        public void ARegionalTaxLevy_CarriesADoubleTaxFromTheStarSystemChoiceToConfirming([Values] bool dragged)
+        {
+            var session = ChoosingTheStarSystem(universal: false, dragged);
+            var chosen = IdOf(session, DoubleTax, 1);
+            session.ClickCard(chosen);
+
+            session.SelectSystem(StarSystemId.Draco);
+
+            var screen = session.Screen;
+            CollectionAssert.AreEqual(new[] { chosen }, screen.ChosenCards);
+            Assert.AreEqual($"Charge every opponent {Cr(6)} (Draco Tax {Cr(3)}, doubled)", screen.Confirmation);
+            Assert.AreEqual(DoubleTaxHint, screen.ConfirmationHint);
+            session.Confirm();
+            var levied = session.Screen.EventsToPlay.OfType<TaxLevied>().Single();
+            CollectionAssert.AreEqual(new[] { chosen }, levied.DoubleTaxes.Select(c => c.InstanceId));
+            Assert.AreEqual(6, levied.Amount);
+        }
+
+        [Test]
+        public void AUniversalTaxLevy_CarriesDoubleTaxesFromTheStarSystemChoiceThroughTheOpponentChoiceToConfirming([Values] bool dragged)
+        {
+            var session = ChoosingTheStarSystem(universal: true, dragged);
+            var first = IdOf(session, DoubleTax);
+            var second = IdOf(session, DoubleTax, 1);
+            session.ClickCard(first);
+
+            session.SelectSystem(StarSystemId.Draco);
+
+            var screen = session.Screen;
+            CollectionAssert.AreEquivalent(new[] { P1, P2 }, screen.SelectablePlayers);
+            CollectionAssert.AreEqual(new[] { first }, screen.ChosenCards);
+            CollectionAssert.AreEquivalent(new[] { first, second }, screen.SelectableCards);
+            StringAssert.EndsWith(DoubleTaxHint, screen.Prompt);
+            session.ClickCard(second);
+            session.SelectPlayer(P2);
+
+            Assert.AreEqual($"Charge Player 3 {Cr(12)} (Draco Tax {Cr(3)}, doubled twice)", session.Screen.Confirmation);
+            session.ClickCard(first);
+            Assert.AreEqual($"Charge Player 3 {Cr(6)} (Draco Tax {Cr(3)}, doubled)", session.Screen.Confirmation);
+            session.ClickCard(first);
+            session.Confirm();
+            var levied = session.Screen.EventsToPlay.OfType<TaxLevied>().Single();
+            Assert.AreEqual(12, levied.Amount);
+            Assert.AreEqual(2, levied.DoubleTaxes.Count);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
+        }
+
+        [Test]
+        public void ADoubleTaxChosenWhileChoosingTheOpponent_IsKeptAtConfirming()
+        {
+            var session = ChoosingTheStarSystem(universal: true, dragged: false);
+            session.SelectSystem(StarSystemId.Andromeda);
+            var chosen = IdOf(session, DoubleTax);
+
+            session.ClickCard(chosen);
+            session.SelectPlayer(P1);
+
+            CollectionAssert.AreEqual(new[] { chosen }, session.Screen.ChosenCards);
+            Assert.AreEqual($"Charge Player 2 {Cr(4)} (Andromeda Tax {Cr(2)}, doubled)", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void WhileChoosing_NoMoreDoubleTaxesThanThePlaysLeftMinusOneCanBeChosen([Values] bool universal)
+        {
+            // With 2 plays left, the Tax Levy and one Double Tax use them both.
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, universal ? Universal : Regional, DoubleTax, DoubleTax, Money1);
+            session.SelectCard(IdOf(session, Money1));
+            session.ChoosePlay(0);
+            session.PlaybackFinished();
+            Play(session, universal ? Universal : Regional, universal ? "Charge a player Tax" : "Charge every opponent Tax");
+            var first = IdOf(session, DoubleTax);
+            var second = IdOf(session, DoubleTax, 1);
+
+            session.ClickCard(first);
+            session.ClickCard(second);
+
+            var screen = session.Screen;
+            CollectionAssert.AreEqual(new[] { first }, screen.ChosenCards);
+            CollectionAssert.AreEqual(new[] { first }, screen.SelectableCards);
+            CollectionAssert.AreEquivalent(new[] { 6, 4 }, screen.SystemTaxOffers.Select(o => o.Tax));
+        }
+
+        [Test]
+        public void WithOnePlayLeft_NoDoubleTaxCanBeChosen_AndNoHintShows()
+        {
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, Regional, DoubleTax, Money1, Money1);
+            for (var i = 0; i < 2; i++)
+            {
+                session.SelectCard(IdOf(session, Money1));
+                session.ChoosePlay(0);
+                session.PlaybackFinished();
+            }
+            Play(session, Regional, "Charge every opponent Tax");
+
+            session.ClickCard(IdOf(session, DoubleTax));
+
+            var screen = session.Screen;
+            Assert.IsEmpty(screen.ChosenCards);
+            Assert.IsEmpty(screen.SelectableCards);
+            StringAssert.DoesNotContain("Double Tax", screen.Prompt);
+        }
+
+        [Test]
+        public void WithoutADoubleTaxInHand_TheStatusLineShowsNoHint()
+        {
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, Regional);
+
+            Play(session, Regional, "Charge every opponent Tax");
+
+            Assert.AreEqual("Player 1: choose a Star System, or cancel.", session.Screen.Prompt);
+        }
+
+        [Test]
+        public void CancellingAtAnyStep_KeepsTheDoubleTaxesInHand_SpendsNoPlay_AndStartsFreshNextTime([Values(0, 1, 2)] int step)
+        {
+            var session = ChoosingTheStarSystem(universal: true, dragged: false);
+            session.ClickCard(IdOf(session, DoubleTax));
+            if (step >= 1) session.SelectSystem(StarSystemId.Draco);
+            if (step >= 2) session.SelectPlayer(P1);
+
+            session.Cancel();
+
+            var screen = session.Screen;
+            Assert.IsEmpty(screen.ChosenCards);
+            Assert.IsNull(screen.Confirmation);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.AreEqual(3, screen.View.Hand.Count(c => c.Definition == Universal || c.Definition == DoubleTax));
+            Play(session, Universal, "Charge a player Tax");
+            Assert.IsEmpty(session.Screen.ChosenCards);
+            CollectionAssert.AreEquivalent(new[] { 3, 2 }, session.Screen.SystemTaxOffers.Select(o => o.Tax), "Amounts are back to single.");
+        }
+
+        [Test]
+        public void ChoosingAnotherCard_WhileChoosingTheStarSystem_AbandonsTheLevyAndItsDoubleTaxes()
+        {
+            var session = ChoosingTheStarSystem(universal: false, dragged: false, Money1);
+            session.ClickCard(IdOf(session, DoubleTax));
+
+            session.ClickCard(IdOf(session, Money1));
+
+            var screen = session.Screen;
+            Assert.IsEmpty(screen.ChosenCards);
+            Assert.AreEqual(IdOf(session, Money1), screen.SelectedCard);
+            Assert.IsEmpty(screen.SelectableSystems);
+        }
+
+        // --- a Double Tax with no levy chosen ---
+
+        [Test]
+        public void ADoubleTaxClickedAlone_OffersADimmedEntryNamingTheLevy_AndLightsTheTaxLeviesInHand()
+        {
+            var session = TaxReadySession(3, new[] { Draco, Andromeda }, Regional, Universal, DoubleTax, Money1);
+
+            session.SelectCard(IdOf(session, DoubleTax));
+
+            var menu = session.Screen.PlayOptions;
+            var locked = menu.Single(o => o.IsLocked);
+            Assert.AreEqual("Play with a Tax Levy", locked.Label);
+            Assert.AreEqual("Choose a Tax Levy first", locked.LockReason);
+            Assert.AreEqual(PlayKind.Vault, menu.Last().Kind);
+            CollectionAssert.AreEquivalent(new[] { IdOf(session, Regional), IdOf(session, Universal) }, session.Screen.UsableSpecialCards);
+            session.ChoosePlay(menu.ToList().IndexOf(locked));
+            Assert.AreEqual(DoubleTax.Id, session.Screen.View.Hand.Single(c => c.InstanceId == session.Screen.SelectedCard).Definition.Id, "Choosing it does nothing.");
+            Assert.IsEmpty(session.Screen.SelectableSystems);
+        }
+
+        [Test]
+        public void ADoubleTaxClickedAlone_LightsNoLevy_OnceTheDoubleTaxMenuCloses()
+        {
+            var session = TaxReadySession(3, new[] { Draco }, Regional, DoubleTax);
+            session.SelectCard(IdOf(session, DoubleTax));
+
+            session.Cancel();
+
+            Assert.IsEmpty(session.Screen.UsableSpecialCards);
+        }
+
+        [Test]
+        public void ADoubleTaxWithOnePlayLeft_NamesTheMissingPlayAsTheReason()
+        {
+            var session = TaxReadySession(3, new[] { Draco }, Regional, DoubleTax, Money1, Money1);
+            for (var i = 0; i < 2; i++)
+            {
+                session.SelectCard(IdOf(session, Money1));
+                session.ChoosePlay(0);
+                session.PlaybackFinished();
+            }
+
+            session.SelectCard(IdOf(session, DoubleTax));
+
+            var locked = session.Screen.PlayOptions.Single(o => o.IsLocked);
+            Assert.AreEqual("Play with a Tax Levy", locked.Label);
+            Assert.AreEqual("The Tax Levy and each Double Tax use a play.", locked.LockReason);
+            Assert.IsEmpty(session.Screen.UsableSpecialCards);
+        }
+
         // --- paying ---
 
         [Test]

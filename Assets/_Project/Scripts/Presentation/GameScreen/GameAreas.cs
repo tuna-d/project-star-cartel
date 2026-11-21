@@ -36,8 +36,11 @@ namespace StarCartel.Presentation
         private const float ControlsMargin = 16f;
         private const float MoveLogWidth = 88f;
 
-        /// <summary>The air kept between a screen-wide sheet (the Payment Ledger) and the Pause button or the Move Log pill beside it.</summary>
+        /// <summary>The gap between an overlay and the Pause button or the Move Log pill beside it.</summary>
         private const float ControlsClearance = 8f;
+
+        /// <summary>The first clear position to the right of the Pause button.</summary>
+        public const float PauseSideInset = ControlsMargin + PauseSize + ControlsClearance;
 
         /// <summary>
         /// How far in from each side of the screen a sheet in the landscape layout stays, so it never lies over the Pause button on the
@@ -152,12 +155,30 @@ namespace StarCartel.Presentation
         private const float LandscapePaymentTableLeft = 330f;
         private const float LandscapePaymentTableRight = 270f;
         private const float LandscapePaymentTableTop = 566f;
-        private const float LandscapePaymentTableHeight = 464f;
+
+        /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
+        public const float HandButtonBottom = 12f;
+
+        /// <summary>The HAND button's height at the default Text Size; it grows with the player's Text Size like its label.</summary>
+        private const float HandButtonBaseHeight = 40f;
+
+        /// <summary>The HAND button's height: its label's type size grown by the player's Text Size, so the label always fits.</summary>
+        public static float HandButtonHeight => Tokens.Type.Scaled(HandButtonBaseHeight);
+
+        /// <summary>The air between the HAND button's top and the Table tray above it (and the raised hand above the button).</summary>
+        private const float HandButtonGap = 8f;
+
+        /// <summary>How far the raised hand's foot lies above the screen's: over the HAND button, which stays on top of it.</summary>
+        private static float RaisedHandBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
+
+        /// <summary>The Table tray keeps clear of the HAND button under it.</summary>
+        private static float LandscapePaymentTableHeight =>
+            DeviceLayout.LandscapeReference.y - LandscapePaymentTableTop - (HandButtonBottom + HandButtonHeight + HandButtonGap);
 
         /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
         private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
-        private const float PortraitPaymentTableBottom = 24f;
+        private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
         // Reserve END TURN's room on both sides so a wide fan narrows around the screen centre.
         private const float LandscapeHandSide = 220f;
@@ -170,11 +191,12 @@ namespace StarCartel.Presentation
         /// Places the Holo Floor, the hand, the Vault and the rest of the screen's lower half, as usual or while the viewer
         /// pays (<paramref name="viewerPays"/>), when the Payment Ledger takes the top and the Table lies in one row (a grid in
         /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, Played Pile and End Turn gives way and
-        /// the Vault icon shrinks into the corner. A status line of <paramref name="statusLineHeight"/> that wraps down to the
+        /// the Vault icon shrinks into the corner. While paying, <paramref name="handRaised"/> lifts the hand back to its place over the Table
+        /// (the viewer pressed the HAND button). A status line of <paramref name="statusLineHeight"/> that wraps down to the
         /// Holo Floor's headers pushes them down (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in
         /// portrait, which has no room under it, it loses that height from its top.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f, bool handRaised = false)
         {
             // While the viewer pays, the Floor lies under the Ledger far below the status line (landscape 566 px, portrait 800 px from the
             // top; the line ends near 400 px even wrapped), so no status line drop applies there.
@@ -198,7 +220,7 @@ namespace StarCartel.Presentation
                     table.offsetMin = new Vector2(16f, timed ? 260f : PortraitPaymentTableBottom);
                     table.offsetMax = new Vector2(-16f, -PortraitPaymentTableTop);
                     Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 24f), PortraitPaymentVaultSize);
-                    BottomStretch(hand, 16f, -SunkHandBottom, 16f, HandHeight);
+                    BottomStretch(hand, 16f, handRaised ? RaisedHandBottom : -SunkHandBottom, 16f, HandHeight);
                     return;
                 }
                 // The band between the bottom of the Comm Pods and the top of the row; the Holo Floor fills it.
@@ -224,7 +246,7 @@ namespace StarCartel.Presentation
             }
             // The Table lies in one row under the Ledger, between the piles on the left and the Vault icon on the right.
             Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop, LandscapePaymentTableRight, LandscapePaymentTableHeight);
-            BottomStretch(hand, LandscapeHandSide, -SunkHandBottom, LandscapeHandSide, HandHeight);
+            BottomStretch(hand, LandscapeHandSide, handRaised ? RaisedHandBottom : -SunkHandBottom, LandscapeHandSide, HandHeight);
         }
 
         /// <summary>The air between the Vault icon's foot and the drawer under it, and the least air between a drawer and the screen edge.</summary>

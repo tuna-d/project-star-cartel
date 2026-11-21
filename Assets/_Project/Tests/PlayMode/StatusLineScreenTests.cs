@@ -33,10 +33,13 @@ namespace StarCartel.Tests
             GameLaunch.ApplyTextSettings();
         }
 
-        private IEnumerator Open(bool portrait, bool largestText)
+        private IEnumerator Open(bool portrait, bool largestText) =>
+            Open(portrait, largestText ? TextSize.Percent130 : TextSize.Percent100);
+
+        private IEnumerator Open(bool portrait, TextSize size)
         {
             _sizeBefore = GameLaunch.Settings.TextSize;
-            GameLaunch.Settings.TextSize = largestText ? TextSize.Percent130 : TextSize.Percent100;
+            GameLaunch.Settings.TextSize = size;
             GameLaunch.ApplyTextSettings();
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
             SceneManager.LoadScene(GameLaunch.GameScene);
@@ -163,6 +166,40 @@ namespace StarCartel.Tests
             Assert.Greater(Lines(), 1);
             yield return Draw(ShieldChain(ShortNames));
             Assert.AreEqual(resting, FloorTop(), 0.01f, "The Holo Floor goes back once the status line is one line again.");
+        }
+
+        /// <summary>A Planet picked from the hand: the viewer is asked how to play it, so the status line shows.</summary>
+        private static HotSeatSession PickedPlanet(params string[] names)
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), names, openHands: true);
+            session.ClickCard(session.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+            return session;
+        }
+
+        [UnityTest]
+        public IEnumerator Systems_SitsUnderThePlaysLeftPips_ClearOfTheStatusLine_WhateverTheNameAndTextSize(
+            [Values(false, true)] bool portrait, [Values(TextSize.Percent100, TextSize.Percent115, TextSize.Percent130)] TextSize size,
+            [Values("Admiral Starfall", "tuna-d")] string name)
+        {
+            yield return Open(portrait, size);
+
+            yield return Draw(PickedPlanet(name, "Ada"));
+
+            var systems = WorldRect(_renderer.SystemsCount.rectTransform);
+            var status = WorldRect(_renderer.PromptText.rectTransform);
+            var pips = WorldRect((RectTransform)_renderer.TurnText.parent.Find("Plays"));
+            var caption = WorldRect((RectTransform)_renderer.TurnText.parent.Find("Plays left label"));
+            Assert.IsNotEmpty(_renderer.PromptText.text, "Choosing how to play the card shows a status line.");
+            Assert.LessOrEqual(systems.yMax, pips.yMin + 0.5f, "SYSTEMS is under the PLAYS LEFT pips.");
+            Assert.IsFalse(systems.Overlaps(pips), "SYSTEMS does not cover the pips.");
+            Assert.IsFalse(systems.Overlaps(caption), "SYSTEMS does not cover the PLAYS LEFT caption.");
+            Assert.IsFalse(systems.Overlaps(status), "SYSTEMS and the status line never touch.");
+            var beside = status.xMax <= Mathf.Min(systems.xMin, pips.xMin) + 0.5f;
+            var below = status.yMax <= systems.yMin + 0.5f;
+            Assert.IsTrue(beside || below, "The status line ends before the right-hand block, or sits under it when there is no room beside it.");
+            Assert.LessOrEqual(status.yMax, WorldRect(_renderer.TurnText).yMin + 0.5f, "The status line is under the turn title.");
+            var band = WorldRect((RectTransform)_renderer.TurnText.parent.Find(HudBand.Name));
+            Assert.LessOrEqual(band.yMin, Mathf.Min(systems.yMin, status.yMin) + 0.5f, "The HUD band reaches under SYSTEMS and the status line.");
         }
     }
 }

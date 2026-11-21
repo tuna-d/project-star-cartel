@@ -156,6 +156,35 @@ namespace StarCartel.Tests
             AssertEveryChoiceShowsItsTax(TaxPayers.OneOpponent, "from one opponent");
         }
 
+        [UnityTest]
+        public IEnumerator ADoubleTaxClickedWhileChoosingTheStarSystemOfAUniversalTaxLevy_DoublesTheAmountsOnTheButtons_AndCarriesToConfirming()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            yield return LoadGame();
+            yield return Click(ClickablePoint(Asset("tax.universal")));
+            yield return WaitSeconds(1f);
+            yield return ClickButton("Charge a player Tax");
+            var screenComponent = Object.FindFirstObjectByType<GameScreen>();
+            var session = (HotSeatSession)typeof(GameScreen).GetField("_session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(screenComponent);
+            var singles = session.Screen.SystemTaxOffers.ToDictionary(o => o.System, o => o.Tax);
+
+            var firstId = IdOf(Asset("action.double-tax"));
+            yield return Click(ClickablePoint(Asset("action.double-tax", only: firstId)));
+
+            Assert.IsNotNull(Button("DRACO"), "The Star System is still being chosen.");
+            foreach (var offer in session.Screen.SystemTaxOffers)
+            {
+                Assert.AreEqual(singles[offer.System] * 2, offer.Tax);
+                var tax = TaxLine(Button(StarSystems.Get(offer.System).Name.ToUpperInvariant()));
+                StringAssert.StartsWith(Crystals.Format(offer.Tax), tax.text, "The button shows the doubled amount.");
+                StringAssert.Contains("×2", tax.text);
+            }
+            yield return ClickButton("DRACO");
+            yield return ClickButton("VEX");
+            StringAssert.Contains("doubled", BarText(), "The Double Tax carried over to confirming.");
+        }
+
         /// <summary>Each Star System button reads its name above the amount its choice charges and who pays it; CANCEL stays one line.</summary>
         private static void AssertEveryChoiceShowsItsTax(TaxPayers payers, string words)
         {

@@ -32,19 +32,28 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// What choosing a Star System for a Tax Levy would charge each payer: the Tax that Star System demands of its owner
-    /// now, Add-ons included, before any Double Tax (those are added later, when confirming).
+    /// now, Add-ons included, doubled by each of the Double Taxes chosen so far.
     /// </summary>
     public sealed class SystemTaxOffer
     {
         public StarSystemId System { get; }
+
+        /// <summary>The amount charged, with the <see cref="DoubleTaxes"/> chosen so far.</summary>
         public int Tax { get; }
         public TaxPayers Payers { get; }
 
-        public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers)
+        /// <summary>How many Double Taxes the amount already includes.</summary>
+        public int DoubleTaxes { get; }
+
+        /// <summary>How many times the Tax is multiplied by the Double Taxes chosen: each one doubles it.</summary>
+        public int Multiplier => 1 << DoubleTaxes;
+
+        public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
             System = system;
             Tax = tax;
             Payers = payers;
+            DoubleTaxes = doubleTaxes;
         }
     }
 
@@ -372,12 +381,35 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool CanRaiseShields { get; }
 
+        /// <summary>Why the offered Raise Shields is disabled, or null when there is no reason to show.</summary>
+        public string RaiseShieldsDisabledReason { get; }
+
         /// <summary>
         /// The hand cards whose special use is available right now: a Raise Shields while the viewer may answer an action
         /// (<see cref="CanRaiseShields"/>), a Double Tax while a chosen levy's confirm step offers adding or removing it.
         /// Derived from the legal choices; the screen glows and hops these.
         /// </summary>
         public IReadOnlyCollection<int> UsableSpecialCards { get; }
+
+        /// <summary>
+        /// Whether the viewer is answering an action played on them, paying a demand (<see cref="DecisionPanel.Payment"/>) or under the
+        /// Shields Window (<see cref="DecisionPanel.Shields"/>): the only hand cards usable right then are the ones of
+        /// <see cref="UsableSpecialCards"/>, a Raise Shields that can answer, and every other hand card is dimmed and takes no click.
+        /// </summary>
+        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields;
+
+        /// <summary>
+        /// Whether the hand holds a card the viewer can play right now while they answer (see <see cref="HandAnswersOnly"/>): a Raise
+        /// Shields that can answer the action. The HAND button glows with it.
+        /// </summary>
+        public bool ShieldsPlayableFromHand => HandAnswersOnly && Hand.Any(c => UsableSpecialCards.Contains(c.InstanceId));
+
+        /// <summary>
+        /// Whether the hand card is usable while the viewer answers an action played on them: a Raise Shields that can answer
+        /// (see <see cref="HandAnswersOnly"/>). False for any card outside the hand.
+        /// </summary>
+        public bool IsUsableWhileAnswering(int cardId) =>
+            HandAnswersOnly && UsableSpecialCards.Contains(cardId) && Hand.Any(c => c.InstanceId == cardId);
 
         /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
@@ -572,7 +604,8 @@ namespace StarCartel.Interaction
             CoachNote coach = null,
             bool tutorialComplete = false,
             IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
-            string confirmationHint = null)
+            string confirmationHint = null,
+            string raiseShieldsDisabledReason = null)
         {
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
@@ -627,6 +660,7 @@ namespace StarCartel.Interaction
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
             CanRaiseShields = canRaiseShields;
+            RaiseShieldsDisabledReason = raiseShieldsDisabledReason;
             ShieldPrompt = shieldPrompt;
             CanCancel = canCancel;
             Prompt = prompt;

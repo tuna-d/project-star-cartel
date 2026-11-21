@@ -166,6 +166,28 @@ namespace StarCartel.Tests
             Assert.Less(rogue.GetComponentInChildren<CanvasGroup>().alpha, 1f, "A Rogue Planet is greyed.");
         }
 
+        [UnityTest]
+        public IEnumerator CantPayPill_CentresItsGlyphs([Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(portrait: false);
+                yield return Draw(Paying());
+                var draco = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
+                var rogue = CardOf(draco, "rogue.planet");
+                var pill = (RectTransform)draco.Find($"Cant pay {Id(rogue)}");
+                AssertPillTextCentred(pill, 1080f, pill.GetComponentInChildren<TMP_Text>());
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>Where a pointer lies when a test does not say: far outside every column.</summary>
         private static readonly Vector2 Away = new Vector2(-99999f, -99999f);
 
@@ -643,13 +665,16 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SelectingCards_ShowsTheOutcomeLineUnderSelected_AndNoPaidUntilPaid([Values(false, true)] bool portrait)
+        public IEnumerator SelectingCards_GrowsTheRowForTheOutcomeBelowTheProgressBar([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
+            yield return PlayModeWait.Until(() => GameObject.Find("Turn banner") == null, "the opening turn banner to clear");
             var session = Paying();
             _renderer.CardClicked += session.ClickCard;
             yield return Draw(session);
             var row = _renderer.Ledger.ViewerRow;
+            const float noNoteHeight = 132f;
+            Assert.AreEqual(noNoteHeight, row.rect.height, 0.01f, "The viewer's row keeps its compact height without a note.");
             Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Outcome"), "No outcome line before anything is selected.");
             Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.text.StartsWith("Paid")), "\"Paid\" is only shown after paying.");
 
@@ -659,7 +684,12 @@ namespace StarCartel.Tests
             var outcome = TextIn(row, "Outcome");
             Assert.AreEqual(session.Screen.PaymentOutcome, outcome.text);
             Assert.IsNull(OnScreenText.WhyUnreadable(outcome, CanvasRect), "The outcome line is readable.");
-            Assert.LessOrEqual(Bounds(outcome.rectTransform).yMax, Bounds(TextIn(row, "Selected").rectTransform).yMin + 1f, "It lies under Selected.");
+            Assert.IsTrue(outcome.textInfo.characterInfo.Take(outcome.textInfo.characterCount)
+                .Any(c => c.elementType == TMP_TextElementType.Sprite && c.isVisible), "The Crystal amount shows its icon.");
+            Assert.Greater(row.rect.height, noNoteHeight, "The row grows to fit the note.");
+            var progress = Bounds((RectTransform)row.Find("Payment progress"));
+            Assert.LessOrEqual(Bounds(outcome.rectTransform).yMax, progress.yMin, "The note lies below the progress bar.");
+            Assert.LessOrEqual(Bounds(outcome.rectTransform).yMax, Bounds(TextIn(row, "Selected").rectTransform).yMin, "It lies below Selected.");
             foreach (var button in row.GetComponentsInChildren<HoloButton>())
                 Assert.LessOrEqual(Bounds((RectTransform)button.transform).yMax, Bounds(outcome.rectTransform).yMin + 1f, "The buttons lie below it.");
             _renderer.CardClicked -= session.ClickCard;

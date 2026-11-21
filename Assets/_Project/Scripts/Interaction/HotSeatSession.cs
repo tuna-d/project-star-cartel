@@ -161,7 +161,9 @@ namespace StarCartel.Interaction
         /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
         private readonly List<int> _chosen = new List<int>();
 
-        // While a Tax Levy waits to be confirmed: the Double Taxes in hand, and how many of them the plays left allow.
+        // From the moment a Tax Levy is chosen (its Star System, its player or its confirmation is being chosen): the Double
+        // Taxes in hand, and how many of them the plays left allow. They are chosen in _chosen and carry across the steps.
+        private bool _levyInProgress;
         private IReadOnlyList<Card> _doubleTaxes = NoHandCards;
         private int _maxDoubleTaxes;
 
@@ -420,13 +422,20 @@ namespace StarCartel.Interaction
         /// The player clicks one of <see cref="ScreenModel.SelectableCards"/>: it is chosen or unchosen during a discard or
         /// payment, or as a Double Tax for a Tax Levy waiting to be confirmed, picked as the target of the play being
         /// made when it is one of <see cref="ScreenModel.HighlightedCards"/> (in place of the target picked before at
-        /// that step), unpicked when it is one of <see cref="ScreenModel.TargetedCards"/>, and selected otherwise.
+        /// that step), unpicked when it is one of <see cref="ScreenModel.TargetedCards"/>, and selected otherwise. While the viewer
+        /// answers an action (<see cref="ScreenModel.HandAnswersOnly"/>), a usable Raise Shields in hand is played as
+        /// <see cref="RaiseShields"/> does, and no other hand card reacts.
         /// </summary>
         public void ClickCard(int cardId)
         {
+            if (Screen.IsUsableWhileAnswering(cardId))
+            {
+                RaiseShields();
+                return;
+            }
             if (_moves != null && _selectedCard != null && _selectedCard != cardId
                 && Screen.Hand.Any(c => c.InstanceId == cardId && OptionsFor(c, Screen.View).Count > 0)
-                && (LevyToConfirm == null || !_doubleTaxes.Any(c => c.InstanceId == cardId))
+                && (!_levyInProgress || !_doubleTaxes.Any(c => c.InstanceId == cardId))
                 && (Choosable == null || !Choosable.Any(c => c.InstanceId == cardId)))
             {
                 Cancel();
@@ -1095,14 +1104,33 @@ namespace StarCartel.Interaction
                         : "You have no Space Station yet.");
                     break;
                 case ActionType.DoubleTax:
-                    Lock("Add to a Tax Levy", view.Hand.Any(c => c.Definition.Kind == CardKind.RegionalTaxLevy || c.Definition.Kind == CardKind.UniversalTaxLevy)
-                        ? "Add it while you charge a Tax Levy." : "You have no Tax Levy in hand.");
+                    Lock("Play with a Tax Levy", view.Hand.Any(c => c.Definition.Kind == CardKind.RegionalTaxLevy || c.Definition.Kind == CardKind.UniversalTaxLevy)
+                        ? LevyForDoubleTaxReason() : "You have no Tax Levy in hand.");
                     break;
                 case ActionType.RaiseShields:
                     Lock("Raise Shields", "Only in answer to an action played against you.");
                     break;
             }
             return locked;
+        }
+
+        /// <summary>
+        /// Why a Double Tax in hand cannot be played alone while a Tax Levy is in hand too: the one thing to do is to
+        /// choose a Tax Levy first, unless the plays left leave no room for a Double Tax beside it, or no Tax Levy can be played now.
+        /// </summary>
+        private string LevyForDoubleTaxReason()
+        {
+            var levies = _moves.Commands.OfType<PlayTaxLevy>().ToArray();
+            if (levies.Any(l => l.DoubleTaxCardIds.Count > 0)) return "Choose a Tax Levy first";
+            return levies.Length > 0 ? "The Tax Levy and each Double Tax use a play." : "No Tax Levy in hand can be played yet.";
+        }
+
+        /// <summary>The Tax Levies in hand a Double Tax could go with, while the menu of a Double Tax is open; none otherwise.</summary>
+        private IEnumerable<int> LeviesToLightForDoubleTax(PlayerView view)
+        {
+            if (_step != Step.Menu || !view.Hand.Any(c => c.InstanceId == _selectedCard && c.Definition.ActionType == ActionType.DoubleTax))
+                return NoCards;
+            return _moves.Commands.OfType<PlayTaxLevy>().Where(l => l.DoubleTaxCardIds.Count > 0).Select(l => l.CardId).Distinct().ToArray();
         }
 
         /// <summary>
@@ -1217,7 +1245,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Pick(Target target)
         {
-            if (_choosingForDrop && target.Then == null && target.Command != null)
+            if (_choosingForDrop && !CanAddDoubleTax && target.Then == null && target.Command != null)
             {
                 Submit(target.Command);
                 return;
@@ -1229,15 +1257,26 @@ namespace StarCartel.Interaction
             }
             _toConfirm = target;
             _step = Step.Confirming;
-            if (target.Command is PlayTaxLevy levy)
-            {
-                var hand = Screen.View.Hand;
-                _doubleTaxes = hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).ToArray();
-                _maxDoubleTaxes = _moves.PlaysOf(hand.First(c => c.InstanceId == levy.CardId)).OfType<PlayTaxLevy>()
-                    .Where(l => l.System == levy.System && l.Target == levy.Target)
-                    .Max(l => l.DoubleTaxCardIds.Count);
-            }
         }
+
+        /// <summary>
+        /// Once the card being played is a Tax Levy, whose Star System, player or confirmation is chosen next, takes
+        /// the Double Taxes in hand to choose from at every one of those steps, as many as the plays left allow.
+        /// </summary>
+        private void BeginLevyIfChosen()
+        {
+            if (_levyInProgress || _selectedCard == null) return;
+            var hand = Screen.View.Hand;
+            var levy = hand.FirstOrDefault(c => c.InstanceId == _selectedCard
+                && (c.Definition.Kind == CardKind.RegionalTaxLevy || c.Definition.Kind == CardKind.UniversalTaxLevy));
+            if (levy == null) return;
+            _levyInProgress = true;
+            _doubleTaxes = hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).ToArray();
+            _maxDoubleTaxes = _moves.PlaysOf(levy).OfType<PlayTaxLevy>().Select(l => l.DoubleTaxCardIds.Count).DefaultIfEmpty(0).Max();
+        }
+
+        /// <summary>Whether the Tax Levy being played can take a Double Tax from the hand, so its confirm step has a choice to offer.</summary>
+        private bool CanAddDoubleTax => _levyInProgress && _maxDoubleTaxes > 0;
 
         /// <summary>The command the play waiting to be confirmed submits: for a Tax Levy, with the Double Taxes added to it.</summary>
         private Command CommandToConfirm => LevyToConfirm is PlayTaxLevy levy
@@ -1261,8 +1300,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// While the Star System of a Tax Levy is being chosen, what each choice would charge: the Tax the Star System
-        /// demands of the viewer now, Add-ons included and without any Double Tax, to every opponent for a Regional Tax
-        /// Levy or to one for a Universal Tax Levy. Empty for any other choice.
+        /// demands of the viewer now, Add-ons included and doubled by each Double Tax chosen so far, to every opponent for
+        /// a Regional Tax Levy or to one for a Universal Tax Levy. Empty for any other choice.
         /// </summary>
         private IReadOnlyList<SystemTaxOffer> SystemTaxOffers(PlayerView view, PlayerId viewer)
         {
@@ -1274,7 +1313,7 @@ namespace StarCartel.Interaction
                 if (target.Command is PlayTaxLevy) payers = TaxPayers.EveryOpponent;
                 else if (target.Then != null && target.Then.Count > 0 && target.Then.All(t => t.Command is PlayTaxLevy)) payers = TaxPayers.OneOpponent;
                 else continue;
-                offers.Add(new SystemTaxOffer(target.System.Value, view.Tax(viewer, target.System.Value), payers));
+                offers.Add(new SystemTaxOffer(target.System.Value, view.TaxLevyAmount(viewer, target.System.Value, _chosen.Count), payers, _chosen.Count));
             }
             return offers;
         }
@@ -1318,7 +1357,7 @@ namespace StarCartel.Interaction
         /// While a Tax Levy waits to be confirmed, the Double Taxes that can be added to it or taken off: the ones added,
         /// and the others while the plays left allow more. Null otherwise.
         /// </summary>
-        private IReadOnlyList<Card> DoubleTaxesToChoose => LevyToConfirm != null
+        private IReadOnlyList<Card> DoubleTaxesToChoose => _levyInProgress && PastMenu
             ? _doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
             : null;
 
@@ -1348,6 +1387,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void ChooseTarget(IReadOnlyList<Target> targets, bool pickSingle = true)
         {
+            BeginLevyIfChosen();
             _options = NoEntries;
             _targets = targets;
             _step = Step.ChoosingTarget;
@@ -1467,6 +1507,9 @@ namespace StarCartel.Interaction
             if (_step != Step.Idle) _chosen.Clear();
             _step = Step.Idle;
             _choosingForDrop = false;
+            _levyInProgress = false;
+            _doubleTaxes = NoHandCards;
+            _maxDoubleTaxes = 0;
             _selectedCard = null;
             _options = NoEntries;
             _targets = NoTargets;
@@ -1587,7 +1630,8 @@ namespace StarCartel.Interaction
                 coach: CurrentStep is TutorialStep open && !hidden && !playing && waitingOnAI == null ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing,
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
-                confirmationHint: ConfirmationHintFor(view));
+                confirmationHint: ConfirmationHintFor(view),
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1714,10 +1758,17 @@ namespace StarCartel.Interaction
             return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
         }
 
+        private static string RaiseShieldsDisabledReason(PlayerView view, ShieldDecision shield, bool canRaiseShields)
+        {
+            if (shield == null || shield.Player != view.Viewer || canRaiseShields) return null;
+            if (!view.Hand.Any(c => c.Definition.ActionType == ActionType.RaiseShields)) return "Not in hand";
+            return view.Viewer == view.ActivePlayer && view.PlaysLeft == 0 ? "No plays left" : null;
+        }
+
         /// <summary>
         /// The hand cards whose special use is available now, from the legal moves: Raise Shields while the viewer may
-        /// answer an action; Double Tax only at a chosen levy's confirm step, while it can still be added to or
-        /// taken off that levy.
+        /// answer an action; Double Tax at every step of a chosen levy, while it can still be added to or taken off that
+        /// levy; and the Tax Levies in hand while the menu of a Double Tax with no levy chosen is open.
         /// </summary>
         private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
         {
@@ -1727,6 +1778,7 @@ namespace StarCartel.Interaction
                 usable.AddRange(view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId));
             var doubleTaxes = DoubleTaxesToChoose;
             if (doubleTaxes != null) usable.AddRange(doubleTaxes.Select(c => c.InstanceId));
+            usable.AddRange(LeviesToLightForDoubleTax(view));
             return usable;
         }
 
@@ -2078,11 +2130,16 @@ namespace StarCartel.Interaction
             }
         }
 
+        private const string DoubleTaxHint = "Click a Double Tax to add or take it off.";
+
+        /// <summary>The hint that ends the status line while a Tax Levy's Star System or player is chosen and a Double Tax can be added; nothing otherwise.</summary>
+        private string DoubleTaxNote => CanAddDoubleTax ? " " + DoubleTaxHint : "";
+
         /// <summary>What else the player can do while the confirm bar waits: add Double Taxes, or pick another target; null without one.</summary>
         private string ConfirmationHintFor(PlayerView view)
         {
             if (_step != Step.Confirming) return null;
-            if (_maxDoubleTaxes > 0 && LevyToConfirm != null) return "Click a Double Tax to add or take it off.";
+            if (CanAddDoubleTax) return DoubleTaxHint;
             if (_picks.Length == 0) return null;
             if (_toConfirm.Command is PlaySystemInvasion)
                 return TargetCards.Count > 0 ? "Pick another Complete System to change." : null;
@@ -2095,12 +2152,12 @@ namespace StarCartel.Interaction
             switch (_step)
             {
                 case Step.Menu: return $"{name}: choose how to play the card, or cancel.";
-                case Step.ChoosingTarget when _targets.Any(t => t.Player != null): return $"{name}: choose a player, or cancel.";
+                case Step.ChoosingTarget when _targets.Any(t => t.Player != null): return $"{name}: choose a player, or cancel.{DoubleTaxNote}";
                 case Step.ChoosingTarget when _targets.Any(t => t.Cards.Count > 0):
                     var target = TargetText(view);
                     return $"{name}: {char.ToLowerInvariant(target[0])}{target.Substring(1)}, or cancel.";
                 case Step.ChoosingTarget when _targets.Any(t => t.Unassigned): return $"{name}: choose a Star System or unassigned, or cancel.";
-                case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.";
+                case Step.ChoosingTarget: return $"{name}: choose a Star System, or cancel.{DoubleTaxNote}";
                 case Step.Confirming: return ShortConfirmation(view, _toConfirm.Command);
             }
             if (_moves?.PaymentOnDecline is PaymentChoice payment)
