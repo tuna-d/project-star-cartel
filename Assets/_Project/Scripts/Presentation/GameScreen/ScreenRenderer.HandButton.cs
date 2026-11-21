@@ -26,12 +26,14 @@ namespace StarCartel.Presentation
         private const float HandButtonMinWidth = 200f;
         private const float HandButtonGlowReach = 8f;
         private const float HandButtonGlowAlpha = 0.45f, HandButtonGlowLowAlpha = 0.3f;
-        private const float HandScrimAlpha = 0.6f;
+        private const float HandScrimAlpha = 0.82f;
+        private static readonly Color HandButtonPlainBorder = new Color32(58, 72, 112, 255);
+        private const string HandButtonFrameName = "Frame", HandButtonLabelName = "Label";
 
         /// <summary>The Payment Ledger demand the viewer raised the hand for; another demand (a new payment) finds it lowered.</summary>
         private int? _raisedHandDemand;
 
-        private HoloButton _handButton;
+        private Button _handButton;
         private Image _handButtonGlow;
 
         /// <summary>Whether <paramref name="screen"/>'s hand is raised: the viewer pays and pressed the HAND button for this payment.</summary>
@@ -42,7 +44,7 @@ namespace StarCartel.Presentation
         public bool IsHandRaised => HandRaisedFor(_screen);
 
         /// <summary>The HAND button; null while the viewer does not pay.</summary>
-        public HoloButton HandButton => _handButton != null && _handButton.gameObject.activeSelf ? _handButton : null;
+        public Button HandButton => _handButton != null && _handButton.gameObject.activeSelf ? _handButton : null;
 
         /// <summary>Raises the hand if it is lowered and lowers it if it is raised, while the viewer pays; otherwise does nothing.</summary>
         public void ToggleHand()
@@ -82,22 +84,17 @@ namespace StarCartel.Presentation
                 HideHandButton();
                 return;
             }
-            if (_handButton == null)
-            {
-                _handButton = _style.OutlinedButton(handArea.parent, "", Tokens.Colors.Accent, ToggleHand, true, Tokens.Type.Caption);
-                _handButton.name = HandButtonName;
-                // The glow lies behind the button (a sibling just under it), a ring round it rather than a fill, so the button's own label stays readable.
-                var glow = Ui.Panel(HandButtonGlowName, handArea.parent, CardPalette.WithAlpha(Tokens.Colors.Accent, HandButtonGlowAlpha), Surfaces.StampFrame);
-                glow.raycastTarget = false;
-                glow.gameObject.AddComponent<HintPulse>().Configure(HandButtonGlowLowAlpha);
-                _handButtonGlow = glow;
-            }
+            if (_handButton == null) CreateHandButton();
             _handButton.gameObject.SetActive(true);
             _handButtonGlow.transform.SetSiblingIndex(handArea.GetSiblingIndex() + 1);
             _handButton.transform.SetSiblingIndex(_handButtonGlow.transform.GetSiblingIndex() + 1);
-            var label = _handButton.GetComponentInChildren<TMP_Text>();
+            var label = _handButton.transform.Find(HandButtonLabelName).GetComponent<TMP_Text>();
             label.text = $"HAND {screen.HandCount}";
-            _handButtonGlow.gameObject.SetActive(screen.ShieldsPlayableFromHand);
+            // Lit (the hand holds a Raise Shields that can answer): an accent border, label and glow ring. Otherwise a plain border.
+            var lit = screen.ShieldsPlayableFromHand;
+            _handButtonGlow.gameObject.SetActive(lit);
+            _handButton.transform.Find(HandButtonFrameName).GetComponent<Image>().color = lit ? Tokens.Colors.Accent : HandButtonPlainBorder;
+            label.color = lit ? Tokens.Colors.Accent : Tokens.Colors.Text;
             var rect = (RectTransform)_handButton.transform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
             rect.sizeDelta = new Vector2(Mathf.Max(HandButtonMinWidth, label.GetPreferredValues(label.text).x + 2f * ButtonPadding), GameAreas.HandButtonHeight);
@@ -106,6 +103,37 @@ namespace StarCartel.Presentation
             glowRect.anchorMin = glowRect.anchorMax = glowRect.pivot = new Vector2(0.5f, 0f);
             glowRect.sizeDelta = rect.sizeDelta + 2f * HandButtonGlowReach * Vector2.one;
             glowRect.anchoredPosition = new Vector2(0f, GameAreas.HandButtonBottom - HandButtonGlowReach);
+        }
+
+        /// <summary>
+        /// Makes the HAND button once: a solid surface backplate (so its label reads on any background, like the HUD's pills), a border and
+        /// the label, with the glow ring lying behind it as a sibling.
+        /// </summary>
+        private void CreateHandButton()
+        {
+            var glow = Ui.Panel(HandButtonGlowName, handArea.parent, CardPalette.WithAlpha(Tokens.Colors.Accent, HandButtonGlowAlpha), Surfaces.StampFrame);
+            glow.raycastTarget = false;
+            glow.gameObject.AddComponent<HintPulse>().Configure(HandButtonGlowLowAlpha);
+            _handButtonGlow = glow;
+
+            var plate = Ui.Panel(HandButtonName, handArea.parent, Tokens.Colors.Surface, roundedSprite);
+            plate.pixelsPerUnitMultiplier = Tokens.Radius.Control;
+            plate.raycastTarget = true;
+            var button = plate.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            var colours = button.colors;
+            colours.highlightedColor = new Color(1.3f, 1.3f, 1.3f, 1f);
+            colours.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+            colours.selectedColor = Color.white;
+            button.colors = colours;
+            button.onClick.AddListener(ToggleHand);
+            var frame = Ui.Panel(HandButtonFrameName, plate.transform, HandButtonPlainBorder, Surfaces.StampFrame);
+            frame.raycastTarget = false;
+            Ui.Stretch(frame.rectTransform);
+            var text = Ui.Text(HandButtonLabelName, plate.transform, _style.HeadingFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.Center, "");
+            text.raycastTarget = false;
+            Ui.Stretch(text.rectTransform, Tokens.Space.S, 0f, Tokens.Space.S, 0f);
+            _handButton = button;
         }
 
         private void HideHandButton()

@@ -1320,6 +1320,14 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-landscape.png", Lowered);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-raised-landscape.png", Raised);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-lowered-portrait.png", Lowered);
+
+            // No Raise Shields in hand: the HAND button keeps a plain border and no glow.
+            var plain = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-plain-landscape.png", () =>
+            {
+                renderer.Render(plain.Screen, false);
+                renderer.LowerRaisedHand();
+            });
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-raised-portrait.png", Raised);
         }
 

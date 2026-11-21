@@ -184,6 +184,50 @@ namespace StarCartel.Tests
                 "The tray and the Ledger are dimmed behind the hand.");
         }
 
+        /// <summary>Where <paramref name="target"/> is drawn among everything under <paramref name="root"/>: its place in a depth-first walk, which is the drawing order of one canvas.</summary>
+        private static int DrawOrder(Transform root, Transform target)
+        {
+            var order = 0;
+            int Walk(Transform node)
+            {
+                if (node == target) return order;
+                order++;
+                foreach (Transform child in node)
+                {
+                    if (!child.gameObject.activeInHierarchy) continue;
+                    var found = Walk(child);
+                    if (found >= 0) return found;
+                }
+                return -1;
+            }
+            return Walk(root);
+        }
+
+        [UnityTest]
+        public IEnumerator TheRaisedHandsScrim_IsDrawnOverTheLedgerAndTheTray_AndCoversThem([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var session = PayingWithShields();
+            yield return Draw(session);
+            _renderer.ToggleHand();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var root = CanvasRect;
+            var scrim = _renderer.GetComponentsInChildren<Image>().Single(i => i.name == ScreenRenderer.HandScrimName).rectTransform;
+            var ledger = _renderer.Ledger.Root;
+            var tray = _renderer.GetComponentsInChildren<Image>().Single(i => i.name == "Table tray").rectTransform;
+            Assert.Greater(DrawOrder(root, scrim), DrawOrder(root, ledger), "The scrim is drawn over the Payment Ledger.");
+            Assert.Greater(DrawOrder(root, scrim), DrawOrder(root, tray), "The scrim is drawn over the Table tray.");
+            foreach (var covered in new[] { ledger, tray })
+            {
+                var inside = Bounds(covered);
+                var over = Bounds(scrim);
+                Assert.IsTrue(over.Contains(inside.min) && over.Contains(inside.max), covered.name + " lies wholly under the scrim.");
+            }
+            Assert.GreaterOrEqual(scrim.GetComponent<Image>().color.a, 0.5f, "The scrim dims clearly.");
+        }
+
         [UnityTest]
         public IEnumerator WithNoRaiseShields_EveryCardOfTheRaisedHandIsDimmedAndTakesNoClick()
         {
@@ -251,10 +295,35 @@ namespace StarCartel.Tests
             yield return Draw(without);
             Assert.IsFalse(Glows(), "No Raise Shields in hand: no glow.");
 
+            var plainFrame = FrameColour();
+            var plainLabel = LabelColour();
+
             var with = PayingWithShields();
             yield return Draw(with);
             Assert.IsTrue(Glows(), "A Raise Shields that can answer is in hand: the button glows.");
+            Assert.AreEqual(Tokens.Colors.Accent, FrameColour(), "Lit, its border is the accent colour.");
+            Assert.AreEqual(Tokens.Colors.Accent, LabelColour(), "Lit, so is its label.");
+            Assert.AreNotEqual(plainFrame, FrameColour(), "A plain border without a playable card, an accent one with it.");
+            Assert.AreNotEqual(plainLabel, LabelColour());
         }
+
+        [UnityTest]
+        public IEnumerator TheHandButtonHasASolidSurfaceBehindItsLabel([Values(false, true)] bool lit)
+        {
+            yield return Open(false);
+            var session = lit ? PayingWithShields() : PayingWithoutShields();
+            yield return Draw(session);
+
+            var plate = _renderer.HandButton.GetComponent<Image>();
+            Assert.IsNotNull(plate, "The button has a backplate.");
+            Assert.AreEqual(Tokens.Colors.Surface, plate.color, "Filled with the surface colour, like the HUD's pills.");
+            Assert.IsTrue(plate.raycastTarget);
+            Assert.AreEqual(1f, plate.color.a, "Opaque, so the planet's lines do not run through the label.");
+        }
+
+        private Color FrameColour() => _renderer.HandButton.transform.Find("Frame").GetComponent<Image>().color;
+
+        private Color LabelColour() => _renderer.HandButton.GetComponentInChildren<TMPro.TMP_Text>().color;
 
         private bool Glows() => _renderer.GetComponentsInChildren<Image>(false).Any(i => i.name == ScreenRenderer.HandButtonGlowName);
 
