@@ -664,7 +664,8 @@ namespace StarCartel.Presentation
             else
             {
                 // Nothing asked: SYSTEMS alone, centred.
-                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, 0f, systemsWidth, GameAreas.StatusLineTop, 34f);
+                var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
+                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, Mathf.Min(room, StatusLineMaxWidth), systemsWidth, GameAreas.StatusLineTop, 30f);
                 systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
                 statusHeight = 0f;
             }
