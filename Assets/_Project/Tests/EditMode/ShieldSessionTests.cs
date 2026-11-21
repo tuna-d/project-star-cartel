@@ -138,6 +138,25 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ShieldChainQuestionAgainstATaxLevy_ShowsTheShortStatusLine_AndOffersRaiseShieldsAndLetItGo()
+        {
+            var game = GameWhereOpponentsHaveBanked(new[] { Draco, Universal, RaiseShields }, new[] { RaiseShields, Money5 });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new PlayTaxLevy(P0, InHand(game, P0, Universal).InstanceId, StarSystemId.Draco, P1));
+            var session = HotSeatSession.Start(game, openHands: true);
+
+            Raise(session);
+
+            var screen = session.Screen;
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual("Player 1: raise shields or let it go.", screen.Prompt);
+            // The window's two buttons: RAISE SHIELDS (CanRaiseShields) and LET IT GO (ActionIsCancelled picks the label).
+            Assert.IsTrue(screen.ShieldPrompt.ActionIsCancelled);
+            Assert.IsTrue(screen.CanRaiseShields);
+            Assert.IsTrue(screen.CanAcceptAction);
+        }
+
+        [Test]
         public void RestoringTheAction_ShowsTheWholeChainToTheTarget()
         {
             var session = BountyOnP1(new[] { RaiseShields }, new[] { RaiseShields, RaiseShields });
