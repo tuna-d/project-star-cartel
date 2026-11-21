@@ -617,23 +617,63 @@ namespace StarCartel.Presentation
             promptText.text = screen.Notice ?? screen.Prompt;
             rejectionText.text = screen.Rejection ?? "";
             var systemsWidth = Mathf.Ceil(systemsText.GetPreferredValues(systemsText.text).x) + 4f;
-            // The status line ends before SYSTEMS and wraps to a second line rather than meeting it.
             promptText.textWrappingMode = TextWrappingModes.Normal;
             promptText.overflowMode = TextOverflowModes.Overflow;
-            var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
-            var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, room, StatusLineMaxWidth);
-            var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
-            GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, width, systemsWidth, GameAreas.StatusLineTop, lines);
-            promptText.gameObject.SetActive(!string.IsNullOrEmpty(promptText.text));
-            // The Holo Floor's headers move down when the second line would sit on them.
-            var statusHeight = string.IsNullOrEmpty(promptText.text) ? 0f : lines;
+            var hasStatus = !string.IsNullOrEmpty(promptText.text);
+            float statusHeight;
+            if (hasStatus)
+            {
+                // SYSTEMS stands on its own row under the PLAYS LEFT pips; the status line takes the width under the turn title,
+                // ends before that right-hand block and wraps to a second line rather than meeting it.
+                var middle = (RectTransform)promptText.rectTransform.parent;
+                var caption = (RectTransform)playsArea.parent.Find("Plays left label");
+                var pipsCentre = playsArea.anchoredPosition.x + playsArea.sizeDelta.x / 2f;
+                var blockWidth = Mathf.Max(playsArea.sizeDelta.x, caption != null ? caption.sizeDelta.x : 0f, systemsWidth);
+                var systems = systemsText.rectTransform;
+                systems.anchorMin = systems.anchorMax = new Vector2(0.5f, 1f);
+                systems.pivot = new Vector2(0f, 1f);
+                systems.sizeDelta = new Vector2(systemsWidth, systems.sizeDelta.y);
+                systems.anchoredPosition = new Vector2(pipsCentre - systemsWidth / 2f, playsArea.anchoredPosition.y - playsArea.sizeDelta.y - SystemsGap);
+                var blockLeft = pipsCentre - blockWidth / 2f;
+                var maxRight = blockLeft - StatusLineGap;
+                var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, StatusLineMaxWidth);
+                var floor = -middle.rect.width / 2f + StatusLineMargin;
+                var left = Mathf.Max(turnText.rectTransform.anchoredPosition.x, floor);
+                var top = GameAreas.StatusLineTop;
+                if (maxRight - floor < StatusLineMinWidth)
+                {
+                    // Too little room beside the block (a long title in a narrow window): the line goes under SYSTEMS instead.
+                    top = -systems.anchoredPosition.y + systems.sizeDelta.y + SystemsGap;
+                    width = Mathf.Min(width, middle.rect.width - 2f * StatusLineMargin);
+                    left = Mathf.Max(floor, Mathf.Min(left, middle.rect.width / 2f - StatusLineMargin - width));
+                }
+                else
+                {
+                    if (left + width > maxRight) left = Mathf.Max(floor, maxRight - width);
+                    width = Mathf.Min(width, maxRight - left);
+                }
+                var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
+                var rect = promptText.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+                rect.pivot = new Vector2(0f, 1f);
+                rect.anchoredPosition = new Vector2(left, -top);
+                rect.sizeDelta = new Vector2(width, lines);
+                // The Holo Floor's headers move down when the status line, or SYSTEMS under the pips, would sit on them.
+                statusHeight = Mathf.Max(top - GameAreas.StatusLineTop + lines, -systems.anchoredPosition.y + systems.sizeDelta.y - GameAreas.StatusLineTop);
+            }
+            else
+            {
+                // Nothing asked: SYSTEMS alone, centred.
+                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, 0f, systemsWidth, GameAreas.StatusLineTop, 34f);
+                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
+                statusHeight = 0f;
+            }
+            promptText.gameObject.SetActive(hasStatus);
             if (!Mathf.Approximately(statusHeight, _statusLineHeight))
             {
                 _statusLineHeight = statusHeight;
                 PlaceForPayment(screen);
             }
-            if (string.IsNullOrEmpty(promptText.text))
-                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
             FitHudBand();
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
@@ -641,6 +681,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The widest the status line grows before it wraps to a second line.</summary>
         private const float StatusLineMaxWidth = 520f;
+
+        /// <summary>The air between the status line and the right-hand block (PLAYS LEFT and SYSTEMS), the block and its pips, and the screen's edge.</summary>
+        private const float StatusLineGap = 12f, SystemsGap = 4f, StatusLineMargin = 24f;
+
+        /// <summary>Beside the right-hand block the status line needs at least this width; with less it goes under SYSTEMS.</summary>
+        private const float StatusLineMinWidth = 240f;
 
         /// <summary>Lays the soft band behind the turn heading, PLAYS LEFT, status line and SYSTEMS.</summary>
         private void FitHudBand()

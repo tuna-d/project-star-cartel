@@ -398,6 +398,46 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// The turn header with the longest name allowed choosing how to play a Planet card, at Text Size 115 % and 130 %, as
+        /// <c>Logs/screenshot-572-header-{115,130}-{landscape,portrait}.png</c>: SYSTEMS sits under the PLAYS LEFT pips.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnHeaderWithALongName_At115And130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            try
+            {
+                foreach (var size in new[] { TextSize.Percent115, TextSize.Percent130 })
+                {
+                    GameLaunch.Settings.TextSize = size;
+                    GameLaunch.ApplyTextSettings();
+                    GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+                    yield return PlayModeWait.OpenGameScene();
+                    Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                    var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                    var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                    var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                        new[] { "Admiral Starfall", "Ada" }, openHands: true);
+                    session.ClickCard(session.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+                    var screen = session.Screen;
+                    bool BannerGone() => GameObject.Find("Turn banner") == null;
+                    var tag = (int)size;
+                    yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-572-header-{tag}-landscape.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                    yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-572-header-{tag}-portrait.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
         [UnityTest]
         public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()
