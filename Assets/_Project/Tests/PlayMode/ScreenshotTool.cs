@@ -505,6 +505,33 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
         }
 
+        /// <summary>#571: the Star System choice of a Universal Tax Levy with a Double Tax added, as <c>Logs/screenshot-571-double-tax-{landscape,portrait}.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheStarSystemChoiceOfAUniversalTaxLevy_WithADoubleTaxAdded()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            int InHand(string id) => session.Screen.Hand.First(c => c.Definition.Id == id).InstanceId;
+            session.SelectCard(InHand("tax.universal"));
+            session.ChoosePlay(0);
+            session.ClickCard(InHand("action.double-tax"));
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-571-double-tax-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-571-double-tax-portrait.png", Redraw);
+        }
+
         /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
         [UnityTest]
         public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
@@ -1206,7 +1233,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
-        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the Vault, a Draco Planet Group (picked) with a Rogue Planet in it.
+        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the viewer has picked a Draco Planet and the Ledger shows where it goes.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesAPaymentTable_InLandscapeAndPortrait()
@@ -1221,12 +1248,13 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), new[] { "Nyra", "TUNA-D" }, openHands: true);
             session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
             void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
 
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
         }
 
         /// <summary>

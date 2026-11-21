@@ -58,6 +58,14 @@ namespace StarCartel.Presentation
         /// </summary>
         private void RiseValue(string text, TMP_Text total)
         {
+            total.ForceMeshUpdate();
+            var box = total.rectTransform;
+            var glyphRight = total.textBounds.max.x;
+            var room = box.rect.xMax - glyphRight;
+            if (room <= 0f) return;
+            var left = glyphRight + Mathf.Min(PickGap, room / 4f);
+            var at = box.TransformPoint(new Vector3(left, box.rect.center.y, 0f));
+            var right = box.TransformPoint(new Vector3(box.rect.xMax, box.rect.center.y, 0f));
             var label = Ui.Text(PickValueName, PickLayer(), boldFont, Tokens.Type.Lead, CardPalette.Crystal, TextAlignmentOptions.Left, text);
             label.raycastTarget = false;
             label.overflowMode = TextOverflowModes.Overflow;
@@ -66,13 +74,11 @@ namespace StarCartel.Presentation
             var rect = label.rectTransform;
             rect.pivot = new Vector2(0f, 0.5f);
             rect.sizeDelta = new Vector2(width, PickHeight);
+            var available = rect.parent.InverseTransformVector(right - at).x;
+            rect.localScale = Vector3.one * Mathf.Min(1f, available / width);
             var group = label.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             var move = !ReduceMotion;
-            total.ForceMeshUpdate();
-            var box = total.rectTransform;
-            var left = Mathf.Min(total.textBounds.max.x + PickGap, box.rect.xMax - width);
-            var at = box.TransformPoint(new Vector3(left, box.rect.center.y, 0f));
             rect.position = at;
             var rise = rect.parent.TransformVector(Vector3.up * PickRise);
             var length = move ? PickRiseTime : PickHold;
