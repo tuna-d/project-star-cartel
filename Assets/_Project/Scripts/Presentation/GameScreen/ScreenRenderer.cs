@@ -513,6 +513,8 @@ namespace StarCartel.Presentation
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _paymentDropArea = null;
+            // A hand raised for one payment does not stay raised for the next: it starts lowered.
+            if (!screen.ViewerPays) _raisedHandDemand = null;
             PlaceForPayment(screen);
             ShowMiddle(screen, view);
             ShowPiles(screen, view);
@@ -531,7 +533,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -540,9 +542,10 @@ namespace StarCartel.Presentation
         {
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight);
+            var raised = HandRaisedFor(screen);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight));
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -570,6 +573,7 @@ namespace StarCartel.Presentation
         private void ShowHandoff(ScreenModel screen)
         {
             foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, playedPileArea }) ClearArea(area);
+            HideHandButton();
             _cards.Clear();
             _handCards.Clear();
             _commPods.Clear();
@@ -1208,7 +1212,7 @@ namespace StarCartel.Presentation
         {
             var opponentTurn = !screen.IsSpectatorView && screen.View.ActivePlayer != screen.Viewer;
             if (!handArea.TryGetComponent<CanvasGroup>(out var handGroup)) handGroup = handArea.gameObject.AddComponent<CanvasGroup>();
-            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment), so it needs no dimming.
+            // While the viewer pays the hand sinks below the screen edge (see GameAreas.PlaceForPayment) until the HAND button raises it.
             handGroup.alpha = 1f;
             // A card held while the screen is drawn again stays, so the drag carries on; it is given new callbacks below.
             var held = _held != null && !screen.IsSpectatorView
@@ -1225,6 +1229,8 @@ namespace StarCartel.Presentation
 
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen);
+            if (HandRaisedFor(screen)) ShowHandScrim();
+            ShowHandButton(screen);
 
             var hand = screen.Hand;
             var width = handArea.rect.width;
@@ -1303,6 +1309,8 @@ namespace StarCartel.Presentation
                         else if (offer != null)
                         {
                             SettleHand(drag, cards, positions, from, flying: false);
+                            // A Raise Shields played from a raised hand lowers it.
+                            if (screen.HandAnswersOnly) _raisedHandDemand = null;
                             CardDropped?.Invoke(id, offer.Zone);
                         }
                         else SettleHand(drag, cards, positions, from, flying: !ReduceMotion);
@@ -1338,7 +1346,8 @@ namespace StarCartel.Presentation
                 if (keeps) continue;
                 if (selected) Highlight(card.gameObject, 4f, Tokens.Colors.Accent);
                 else if (chosen) Tag(card.transform, screen.Panel == DecisionPanel.Discard ? "DISCARD" : "DOUBLE");
-                else if (!opponentTurn && !screen.InputLocked && !usable && ClickFor(screen, hand[i]) == null) Dim(card.gameObject);
+                // Answering an action played on the viewer, on the opponent's turn, only the usable cards are lit.
+                else if (!screen.InputLocked && !usable && (screen.HandAnswersOnly || (!opponentTurn && ClickFor(screen, hand[i]) == null))) Dim(card.gameObject);
             }
             if (screen.ShowsSpeedUpHint) ShowSpeedUpHint();
             // Last, so a hovered card draws above the cards and hint added after it.
@@ -1588,6 +1597,16 @@ namespace StarCartel.Presentation
         private Action ClickFor(ScreenModel screen, Card card)
         {
             var id = card.InstanceId;
+            // Answering an action, the one hand card that reacts is a Raise Shields that can answer; playing it lowers a raised hand.
+            if (screen.HandAnswersOnly && screen.Hand.Any(c => c.InstanceId == id))
+            {
+                if (screen.InputLocked || !screen.UsableSpecialCards.Contains(id)) return null;
+                return () =>
+                {
+                    _raisedHandDemand = null;
+                    CardClicked?.Invoke(id);
+                };
+            }
             var canReplace = !screen.InputLocked && screen.SelectedCard != null && screen.SelectedCard != id
                 && screen.Hand.Any(c => c.InstanceId == id);
             return screen.SelectableCards.Contains(id) || canReplace ? () => CardClicked?.Invoke(id) : (Action)null;

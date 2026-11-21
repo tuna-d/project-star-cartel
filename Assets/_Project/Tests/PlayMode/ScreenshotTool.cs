@@ -1230,6 +1230,46 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
+        /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the tray and the Ledger.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentWithTheHandLoweredAndRaised_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
+            session.ChoosePlay(0);
+            if (session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(new PlayerId(1));
+            session.Confirm();
+            session.PlaybackFinished();
+            void Lowered()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.LowerRaisedHand();
+            }
+            void Raised()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.ToggleHand();
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-landscape.png", Lowered);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-raised-landscape.png", Raised);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-lowered-portrait.png", Lowered);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-raised-portrait.png", Raised);
+        }
+
+        /// <summary>
         /// Saves the payment Table with the pointer on the first card of the Draco column, 0.04 s into the Accordion (a little over halfway of its way: the curve starts fast), as
         /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
         /// </summary>

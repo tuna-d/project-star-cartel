@@ -356,9 +356,9 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape dismisses the Vault Shelf first, then the other open surfaces.
+                // Escape lowers a raised hand first, then dismisses the Vault Shelf, then the other open surfaces.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseVaultShelf() && !screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom()
+                else if (!screenRenderer.LowerRaisedHand() && !screenRenderer.CloseVaultShelf() && !screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom()
                     && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
