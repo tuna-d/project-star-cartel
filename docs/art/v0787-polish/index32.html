@@ -29,6 +29,7 @@ p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
 .cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
 .cell.cur h3{color:var(--mu)}
 .cell.opt h3{color:var(--gold)}
+.cell h3 .own{font-size:9px;color:#0A0E1A;background:var(--gold);padding:1px 5px;border-radius:2px;margin-left:6px;vertical-align:2px}
 .cell h3 .rec{font-size:9px;color:#0A0E1A;background:var(--ac);padding:1px 5px;border-radius:2px;margin-left:6px;vertical-align:2px}
 .cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
 .mini{background:radial-gradient(ellipse at 50% 140%,#3B2A7A,#0E1A3E 55%,#0A0E1A);border-radius:8px;padding:10px;position:relative;overflow:hidden}
@@ -149,16 +150,16 @@ p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
 <body>
 <header>
 <h1>v0.7.8.7 POLISH · MOCKUPS</h1>
-<p>Sections 1 and 2 are <b style="color:var(--gold)">open decisions</b>: each option is drawn so the owner can pick one. Section 3 draws the decided changes from <code>v0787-polish-grilling.md</code>, each next to how v0.7.8.6 shows it. Game pieces are drawn at half of 1920 × 1080 unless noted; they are layout sketches, not final art. The coach moving clear of the Pause and LOG column (Q10) and the Shield Chain status line test (Q13) change no layout and are not drawn.</p>
-<nav><a href="#tax">1 · TAX CHIP (PICK)</a><a href="#hand">2 · HAND WHILE PAYING (PICK)</a><a href="#tabs">3A · MENU TABS</a><a href="#ledger">3B · LEDGER ROW</a><a href="#pills">3C · FILLED PILLS</a><a href="#hud">3D · TURN HEADER</a><a href="#double">3E · DOUBLE TAX</a><a href="#shields">3F · RAISE SHIELDS</a></nav>
+<p>Sections 1 and 2 drew the options the owner picked from: <b style="color:var(--gold)">TAX (a)</b> and <b style="color:var(--gold)">hand (b)</b>. Section 3 draws the decided changes from <code>v0787-polish-grilling.md</code>, each next to how v0.7.8.6 shows it. Game pieces are drawn at half of 1920 × 1080 unless noted; they are layout sketches, not final art. The coach moving clear of the Pause and LOG column (Q10) and the Shield Chain status line test (Q13) change no layout and are not drawn.</p>
+<nav><a href="#tax">1 · TAX CHIP (A)</a><a href="#hand">2 · HAND WHILE PAYING (B)</a><a href="#tabs">3A · MENU TABS</a><a href="#ledger">3B · LEDGER ROW</a><a href="#pills">3C · FILLED PILLS</a><a href="#hud">3D · TURN HEADER</a><a href="#double">3E · DOUBLE TAX</a><a href="#shields">3F · RAISE SHIELDS</a></nav>
 </header>
 
 <section id="tax">
-<h2>1 · WHERE THE HOLO FLOOR'S TAX GOES <span class="pick">PICK ONE</span></h2>
+<h2>1 · WHERE THE HOLO FLOOR'S TAX GOES <span class="pick">PICKED: (A)</span></h2>
 <p class="note">Today the TAX chip sits under the column's last outline, squeezed between the column and its coloured glow (note 2). Every option below also applies Q14: neighbouring headers keep at least 8 px apart, and a header that does not fit its column shrinks first, then is cut with "…". Each option is drawn with 1, 3 and 5 columns; a Complete System's header and TAX are filled in its colour.</p>
 <div class="grid wide">
   <div class="cell cur"><h3>v0.7.8.6</h3><p>The chip under the outlines, then the glow. With five columns, headers run together ("PEGASUS 3/3CASSIOPEIA").</p><div class="mini scroll" id="taxCur"></div></div>
-  <div class="cell opt"><h3>(A) SECOND HEADER LINE<span class="rec">CLAUDE'S PICK</span></h3><p>"TAX 1◆" in small gold under the name. The Tax reads with its Star System; nothing sits under the column but the glow. Costs one short line above every column.</p><div class="mini scroll" id="taxA"></div></div>
+  <div class="cell opt"><h3>(A) SECOND HEADER LINE<span class="own">OWNER'S PICK</span></h3><p>"TAX 1◆" in small gold under the name. The Tax reads with its Star System; nothing sits under the column but the glow. Costs one short line above every column.</p><div class="mini scroll" id="taxA"></div></div>
   <div class="cell opt"><h3>(B) TAB ON THE COLUMN'S BOTTOM EDGE</h3><p>The chip sits on the bottom edge of the last card or outline, half inside it and half below, like the Comm Pod's NEXT tab. The glow starts right under the column, behind the chip's lower half.</p><div class="mini scroll" id="taxB"></div></div>
   <div class="cell opt"><h3>(C) BESIDE THE NAME</h3><p>One header row: "ORION 1/4 · TAX 1◆". Fine with one column; with five, every header has to shrink to make room (Q14), so names get small.</p><div class="mini scroll" id="taxC"></div></div>
   <div class="cell opt"><h3>(D) UNDER THE GLOW</h3><p>The glow sits right under the column and the chip below it with a gap. Closest to today; the chip moves toward the HAND strip, so the tallest column (Orion 4/4 with add-ons) needs the most room.</p><div class="mini scroll" id="taxD"></div></div>
@@ -166,12 +167,12 @@ p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
 </section>
 
 <section id="hand">
-<h2>2 · KEEPING THE HAND VISIBLE WHILE PAYING <span class="pick">PICK ONE</span></h2>
+<h2>2 · KEEPING THE HAND VISIBLE WHILE PAYING <span class="pick">PICKED: (B)</span></h2>
 <p class="note">Today the hand sinks below the screen edge while the viewer pays, so they cannot see it (note 7). The rule for every option (Q20): while paying and while the Shields Window is open, only cards playable right then are lit, in practice Raise Shields against an action played on the viewer, and a click on it does what the Ledger's RAISE SHIELDS button does. Every other card is dimmed and takes no click. Landscape drawn at a quarter of 1920 × 1080, portrait at a sixth of 1080 × 1920.</p>
 <div class="grid wide">
   <div class="cell cur"><h3>v0.7.8.6</h3><p>The Table tray takes the hand's place; no hand on screen.</p><div class="mini" id="handCur"></div></div>
   <div class="cell opt"><h3>(A) LOW HAND STRIP<span class="rec">CLAUDE'S PICK</span></h3><p>The tray gets a little shorter and the hand stays as a smaller strip below it, its cards half under the screen edge. Raise Shields is lit; a pointer on a card lifts it whole.</p><div class="mini" id="handA"></div></div>
-  <div class="cell opt"><h3>(B) HAND BUTTON</h3><p>The tray keeps its room. A "HAND 7" button at the bottom raises the whole hand over the tray until it is pressed again or a card is picked; Raise Shields is lit in it. Left: closed; right: open.</p><div class="mini" id="handB"></div></div>
+  <div class="cell opt"><h3>(B) HAND BUTTON<span class="own">OWNER'S PICK</span></h3><p>The tray keeps its room. A "HAND 7" button at the bottom raises the whole hand over the tray until it is pressed again or a card is picked; Raise Shields is lit in it. Left: closed; right: open.</p><div class="mini" id="handB"></div></div>
   <div class="cell opt"><h3>(C) HAND IN ITS USUAL PLACE</h3><p>The hand does not move at all; the tray shrinks to the band between the Ledger and the hand, and the Table's cards are drawn smaller there.</p><div class="mini" id="handC"></div></div>
 </div>
 </section>

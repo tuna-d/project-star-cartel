@@ -19,11 +19,11 @@ Spec: #562. Mockup: `index32.html`. Date: 2026-11-21. Sources: the owner's play 
 |---|---|---|
 | Q1 | One "v0.7.8.7 polish" spec from the owner's eight notes and QA's N-01 to N-04 and 554-2: version 0.7.8.7, mockup `index32.html`, docs in `docs/art/v0787-polish/`. Bucket B stays separate. | Yes. |
 | Q2 | Note 1: NEW MISSION and ONLINE size to their text with at least 24 px of inner padding on each side, at every Text Size. | Yes. |
-| Q3 | Note 2: four places for the TAX chip: (a) a second header line under the name, (b) a tab on the column's bottom edge, half in and half out, (c) beside the name on the header row, (d) under the glow with a gap. All four drawn in `index32.html` with 1, 3 and 5 columns. Claude's pick: (a). | Draw all four; the owner picks in the mockup. **Open.** |
+| Q3 | Note 2: four places for the TAX chip: (a) a second header line under the name, (b) a tab on the column's bottom edge, half in and half out, (c) beside the name on the header row, (d) under the glow with a gap. All four drawn in `index32.html` with 1, 3 and 5 columns. Claude's pick: (a). | Draw all four; the owner picks in the mockup. Picked **(a)** (Q21). |
 | Q4 | Note 3: the name gets a column as wide as the widest name in the Ledger, up to a cap, cut with "…" beyond it; thumbnails start at least 12 px after it. | Yes. |
 | Q5 | Notes 4 and 5 share a root: text in a filled pill is centred vertically by its glyph bounds. The ticket checks every filled pill (Comm Pod count, Complete System header, TAX chip, Difficulty tag, NEXT and MATCH POINT tab, CAN'T PAY). | Yes. |
 | Q6 | Note 6: the note gets its own line under the progress bar and the row grows to fit it. `GLOSSARY.md` follows the game: "Selected x / owes y". | Yes. `GLOSSARY.md` (Payment Ledger) updated. |
-| Q7 | Note 7: (a) a smaller, lower hand strip under the Table tray, (b) a HAND button that raises the hand over the tray, (c) the hand in its usual place with a shorter Table tray. Rule: while paying and while the Shields Window is open the hand is always visible. Drawn at 1920 × 1080 and in portrait. Claude's pick: (a). | Draw all three; the owner picks in the mockup. **Open.** |
+| Q7 | Note 7: (a) a smaller, lower hand strip under the Table tray, (b) a HAND button that raises the hand over the tray, (c) the hand in its usual place with a shorter Table tray. Rule: while paying and while the Shields Window is open the hand is always visible. Drawn at 1920 × 1080 and in portrait. Claude's pick: (a). | Draw all three; the owner picks in the mockup. Picked **(b)** (Q22). |
 | Q8 | Note 8: a Double Tax can be added from the moment a Tax Levy is chosen (Star System choice, opponent choice, confirm). The choice bar's amounts include it, and "Click a Double Tax to add or take it off." shows from the first step. | Yes. |
 | Q9 | N-01: SYSTEMS x / 3 moves under the PLAYS LEFT pips on its own row; the status line has the whole width under the turn title and never shares a row with SYSTEMS. This also clears "… or cancel. SYSTEMS 1/3" in note 8's screenshot. | Yes. |
 | Q10 | N-02: with the coach top-left, it starts to the right of the Pause and LOG column, at every Text Size and window size. | Yes. |
@@ -43,11 +43,22 @@ Spec: #562. Mockup: `index32.html`. Date: 2026-11-21. Sources: the owner's play 
 | Q19 | Q8's details: at most plays left − 1 Double Taxes, as today; cancelling the levy keeps them in hand and spends no play; a Double Tax clicked with no levy shows a dimmed "Play with a Tax Levy" entry with "Choose a Tax Levy first" and lights up the Tax Levies in hand. No new flow. | Yes. |
 | Q20 | Q7's rule, whatever the layout: while paying and under the Shields Window only cards playable right then are lit (in practice Raise Shields against an action played on the viewer); every other card is dimmed and takes no click (no Vault, no card menu). | Yes. |
 
+## Round 3 · picks in the mockup
+
+| # | Question | Decision |
+|---|---|---|
+| Q21 | Q3: which place for the TAX? | **(a)**, a second header line: "TAX x◆" in small gold under the Star System's name and count, filled in the system's colour for a Complete System. Nothing sits under the column but the glow. |
+| Q22 | Q7: how does the hand show while paying? | **(b)**, a HAND button. The Table tray keeps its room; a "HAND n" button at the bottom raises the whole hand over the tray, and pressing it again lowers it. Q20's rule holds inside the raised hand. |
+
+With (b), Q7's "the hand is always visible while paying" becomes "the hand is one click away while paying". Under the Shields Window with no payment the hand is already in its place and stays there, with Q20's dimming.
+
 ## Assumed without asking
 
 - "Playable right then" in Q20 follows the rules as they are: Raise Shields answering an action played on the viewer does not count against plays (`docs/rules.md` §Diğer), so it is lit even with no plays left.
 - The choice bar's "×2" marker in the mockup is only a sketch of "the amount includes Double Taxes"; the ticket may show it differently as long as the amount is right.
 - Q14's 8 px and Q4's 12 px are game pixels at 1920 × 1080 and scale with the screen like other spacing.
+- Q22 (HAND button): the button shows the hand size; it glows in the accent colour while the hand holds a card playable right then (Raise Shields), so a player who never opens it still learns they can shield. The raised hand dims the tray and Ledger behind it; a click on that dimmed area, Esc, or playing Raise Shields lowers it. Choosing a Table card to pay with needs the hand lowered first. The hand starts lowered at every new payment.
+- Q21 (TAX on the second header line): with Q14, the header's fit is checked on its wider line; the TAX line shrinks with the name line so the two keep one size.
 
 ## Buckets
 
