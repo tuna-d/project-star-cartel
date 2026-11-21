@@ -370,6 +370,7 @@ namespace StarCartel.Presentation
             Ui.Place(name.rectTransform, x, top, nameWidth, height);
             Ui.Place(tag.rectTransform, x + nameWidth + TagNameGap, top + (height - tagHeight) / 2f, tagWidth, tagHeight);
             Ui.Stretch(label.rectTransform);
+            Ui.CentrePillText(label, tag.rectTransform);
         }
 
         /// <summary>
@@ -435,6 +436,7 @@ namespace StarCartel.Presentation
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
+            Ui.CentrePillText(text, tag.rectTransform);
             if (!table.IsMatchPoint) return;
             var opacity = tag.gameObject.AddComponent<CanvasGroup>();
             if (!ReduceMotion)
@@ -525,9 +527,10 @@ namespace StarCartel.Presentation
                     rims.Add(rim);
                 }
                 var labelLeft = (columnWidth - labelWidth) / 2f;
+                Image pill = null;
                 if (column.IsComplete)
                 {
-                    var pill = Ui.Panel("Complete pill", root, colour, roundedSprite);
+                    pill = Ui.Panel("Complete pill", root, colour, roundedSprite);
                     Ui.Place(pill.rectTransform, labelLeft, stackHeight + labelGap, labelWidth, labelHeight);
                     pill.raycastTarget = false;
                 }
@@ -539,6 +542,7 @@ namespace StarCartel.Presentation
                 held.fontSizeMin = Tokens.Type.Interface(6f);
                 held.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(portrait ? 11f : 14f));
                 Ui.Place(held.rectTransform, labelLeft, stackHeight + labelGap, labelWidth, labelHeight);
+                if (pill != null) Ui.CentrePillText(held, pill.rectTransform);
                 if (column.IsUnassigned) RememberPlanetGroup(table.Player, null, 0, root);
                 else
                 {

@@ -516,20 +516,20 @@ namespace StarCartel.Presentation
             var height = geometry.LabelHeight;
             var size = Tokens.Type.Interface(height * 0.62f);
             var label = data.IsComplete ? CompleteLabelPill("Label", column, colour) : Ui.Rect("Label", column);
-            var parts = new List<(RectTransform Rect, float Width)>();
+            var parts = new List<(TMP_Text Text, float Width)>();
 
             var name = data.IsUnassigned ? "Unassigned" : StarSystems.Get(data.System.Value).Name + (data.Number != null ? $" #{data.Number}" : "");
             // Written in capitals rather than styled so, as its width is measured from the text itself, nothing overflows.
             name = name.ToUpperInvariant();
             var nameText = Ui.Text("System", label, headingFont, size, data.IsComplete ? Tokens.Colors.Background : colour, TextAlignmentOptions.Center, name);
-            parts.Add((nameText.rectTransform, nameText.GetPreferredValues(nameText.text).x));
+            parts.Add((nameText, nameText.GetPreferredValues(nameText.text).x));
             if (!data.IsUnassigned)
             {
                 var held = Ui.Text("Held", label, boldFont, size, data.IsComplete ? Tokens.Colors.Background : Tokens.Colors.Text, TextAlignmentOptions.Center, $"{data.Planets}/{data.Size}");
-                parts.Add((held.rectTransform, held.GetPreferredValues(held.text).x));
+                parts.Add((held, held.GetPreferredValues(held.text).x));
             }
             // Each part is as wide as its text: none is cut short, even when the Cut Gem makes a line taller than its font.
-            foreach (var text in label.GetComponentsInChildren<TMP_Text>())
+            foreach (var (text, _) in parts)
             {
                 text.raycastTarget = false;
                 text.overflowMode = TextOverflowModes.Overflow;
@@ -540,7 +540,7 @@ namespace StarCartel.Presentation
             var x = padding;
             foreach (var part in parts)
             {
-                Ui.Place(part.Rect, x, 0f, part.Width, height);
+                Ui.Place(part.Text.rectTransform, x, 0f, part.Width, height);
                 x += part.Width + FloorLabelSpacing;
             }
             // The Unassigned column's label stays inside its column; the others may use the pitch beside it.
@@ -548,6 +548,9 @@ namespace StarCartel.Presentation
             var shrink = total > room ? room / total : 1f;
             Ui.Place(label, (column.rect.width - total * shrink) / 2f, 0f, total, height);
             label.localScale = new Vector3(shrink, shrink, 1f);
+            if (data.IsComplete)
+                foreach (var part in parts)
+                    Ui.CentrePillText(part.Text, label);
         }
 
         private static float TaxChipHeight(float labelHeight) =>
@@ -578,6 +581,7 @@ namespace StarCartel.Presentation
             Ui.Place(pill.rectTransform, (column.rect.width - width * shrink) / 2f, stackHeight + FloorLabelGap * geometry.Scale, width, height);
             pill.rectTransform.localScale = new Vector3(shrink, shrink, 1f);
             Ui.Stretch(text.rectTransform);
+            Ui.CentrePillText(text, pill.rectTransform);
             RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, text, text.text, amount => "TAX " + Crystals.Format(amount));
         }
 

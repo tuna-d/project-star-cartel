@@ -528,6 +528,30 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompleteSystemHeaderAndTax_CentreTheirGlyphsInThePills(
+            [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(FourPlanetGroups(), 2, portrait: false);
+                var column = _renderer.FloorColumns.First(c => c.name == "Column Lyra");
+                var header = (RectTransform)column.Find("Label");
+                Assert.IsNotNull(header.GetComponent<Image>(), "The Complete System has a filled header.");
+                AssertPillTextCentred(header, 1080f, header.GetComponentsInChildren<TMP_Text>());
+                var tax = TaxOf(column);
+                AssertPillTextCentred((RectTransform)tax.transform.parent, 1080f, tax);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ACompleteSystemWithBothAddOns_ShowsItsWholeTax([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.TablesInPlay, 3, portrait);

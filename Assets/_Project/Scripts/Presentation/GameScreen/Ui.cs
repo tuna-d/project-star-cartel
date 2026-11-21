@@ -116,6 +116,18 @@ namespace StarCartel.Presentation
             return tmp;
         }
 
+        /// <summary>Centres the glyphs vertically on the pill after their layout boxes have been placed.</summary>
+        public static void CentrePillText(TMP_Text text, RectTransform pill)
+        {
+            var rect = text.rectTransform;
+            var centre = rect.InverseTransformPoint(pill.TransformPoint(pill.rect.center)).y;
+            var offset = centre - rect.rect.center.y;
+            var margin = text.margin;
+            // Equal and opposite margins move the midline without changing the height available to auto-sizing.
+            text.margin = new Vector4(margin.x, -offset, margin.z, offset);
+            text.verticalAlignment = VerticalAlignmentOptions.Geometry;
+        }
+
         /// <summary>A rounded button with a centred label; <paramref name="clicked"/> runs on click while it is interactable.</summary>
         public static Button Button(string name, Transform parent, TMP_FontAsset font, float fontSize, string label,
             Color colour, Color labelColour, Sprite sprite, UnityEngine.Events.UnityAction clicked, bool interactable = true)

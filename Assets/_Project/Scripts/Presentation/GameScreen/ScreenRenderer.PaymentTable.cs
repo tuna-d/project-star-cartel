@@ -223,6 +223,7 @@ namespace StarCartel.Presentation
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
+            Ui.CentrePillText(text, pill.rectTransform);
             return pill.rectTransform;
         }
     }

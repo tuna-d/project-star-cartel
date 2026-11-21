@@ -166,6 +166,28 @@ namespace StarCartel.Tests
             Assert.Less(rogue.GetComponentInChildren<CanvasGroup>().alpha, 1f, "A Rogue Planet is greyed.");
         }
 
+        [UnityTest]
+        public IEnumerator CantPayPill_CentresItsGlyphs([Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(portrait: false);
+                yield return Draw(Paying());
+                var draco = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
+                var rogue = CardOf(draco, "rogue.planet");
+                var pill = (RectTransform)draco.Find($"Cant pay {Id(rogue)}");
+                AssertPillTextCentred(pill, 1080f, pill.GetComponentInChildren<TMP_Text>());
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>Where a pointer lies when a test does not say: far outside every column.</summary>
         private static readonly Vector2 Away = new Vector2(-99999f, -99999f);
 

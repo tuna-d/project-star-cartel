@@ -2,6 +2,8 @@ using System;
 using System.Reflection;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -20,6 +22,34 @@ namespace StarCartel.Tests
     /// </summary>
     public abstract class PlayModeInputFixture : InputTestFixture
     {
+        protected static void AssertPillTextCentred(RectTransform pill, float screenHeight, params TMP_Text[] labels)
+        {
+            var bottom = float.PositiveInfinity;
+            var top = float.NegativeInfinity;
+            var canvas = (RectTransform)pill.GetComponentInParent<Canvas>().rootCanvas.transform;
+            foreach (var label in labels)
+            {
+                label.ForceMeshUpdate();
+                var info = label.textInfo;
+                var visible = false;
+                for (var i = 0; i < info.characterCount; i++)
+                {
+                    var glyph = info.characterInfo[i];
+                    if (!glyph.isVisible) continue;
+                    visible = true;
+                    var vertices = info.meshInfo[glyph.materialReferenceIndex].vertices;
+                    var low = label.transform.TransformPoint(vertices[glyph.vertexIndex]);
+                    var high = label.transform.TransformPoint(vertices[glyph.vertexIndex + 1]);
+                    bottom = Mathf.Min(bottom, canvas.InverseTransformPoint(low).y);
+                    top = Mathf.Max(top, canvas.InverseTransformPoint(high).y);
+                }
+                Assert.IsTrue(visible, $"'{label.text}' has visible glyphs.");
+            }
+            var centre = canvas.InverseTransformPoint(pill.TransformPoint(pill.rect.center)).y;
+            var offsetInPixels = ((bottom + top) / 2f - centre) * screenHeight / canvas.rect.height;
+            Assert.That(offsetInPixels, Is.EqualTo(0f).Within(1f), $"{pill.name} glyph centre offset in screen pixels");
+        }
+
         public override void Setup()
         {
             var realInputTime = RealInputTime();
