@@ -175,6 +175,8 @@ namespace StarCartel.Tests
             Assert.AreEqual(with.ShieldsWindowTimeLeft, without.ShieldsWindowTimeLeft);
             Assert.IsTrue(with.CanRaiseShields);
             Assert.IsFalse(without.CanRaiseShields);
+            Assert.IsNull(with.RaiseShieldsDisabledReason);
+            Assert.AreEqual("Not in hand", without.RaiseShieldsDisabledReason);
         }
 
         [Test]

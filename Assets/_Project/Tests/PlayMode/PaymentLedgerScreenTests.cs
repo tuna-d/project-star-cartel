@@ -88,11 +88,12 @@ namespace StarCartel.Tests
                 Assert.AreEqual(initial, avatar.Initial);
                 Assert.IsTrue(Enumerable.Range(0, PlayerAvatar.SegmentCount).All(avatar.IsSegmentFull));
             }
-            Assert.LessOrEqual(root.rect.height, portrait ? 380f : 320f, "The Ledger leaves the Table visible below it.");
             Assert.Less(ledger.ViewerRow.anchoredPosition.y * -1f,
                 ((RectTransform)root.Find("Row 0")).anchoredPosition.y * -1f, "Your pane comes before the other payers.");
             var canvas = (RectTransform)root.GetComponentInParent<Canvas>().rootCanvas.transform;
             var bounds = GameAreas.LocalRect(canvas, root);
+            var table = GameAreas.LocalRect(canvas, renderer.TableOf(session.Screen.Viewer));
+            Assert.GreaterOrEqual(bounds.yMin, table.yMax - 0.5f, "The Ledger leaves the Table visible below it.");
             Assert.GreaterOrEqual(bounds.yMax, canvas.rect.yMax - (portrait ? 405f : 255f));
             foreach (var label in root.GetComponentsInChildren<TMP_Text>().Where(t => !string.IsNullOrWhiteSpace(t.text) && !t.transform.IsChildOf(root.Find("Played card"))))
                 Assert.IsNull(OnScreenText.WhyUnreadable(label, canvas), label.name + " stays readable.");

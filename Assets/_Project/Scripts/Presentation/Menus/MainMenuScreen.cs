@@ -486,44 +486,59 @@ namespace StarCartel.Presentation
             _rise = Tween.Custom(0f, 1f, BrandHandoff.RiseDuration, Apply, Ease.OutCubic, useUnscaledTime: true).OnComplete(() => _handoff = null);
         }
 
-        private void BuildOnlineTab(RectTransform panel)
+        private const float TabHeight = 46f;
+        private const float TabPadding = 26f;
+
+        private static float PlaceTabLabel(TMP_Text label, float left)
+        {
+            label.enableAutoSizing = false;
+            var width = Mathf.Ceil(label.preferredWidth);
+            Ui.Place(label.rectTransform, left, 0f, width, TabHeight);
+            // Reserve the full slant so the padding holds throughout the label's height.
+            return left + width + TabPadding + CommandDeckGraphic.TabSlant;
+        }
+
+        private void BuildOnlineTab(RectTransform panel, float left)
         {
             _onlineShake.Stop();
             _onlineDrop.Stop();
+            const float lockSize = 18f;
+            const float lockLeft = CommandDeckGraphic.TabSlant + CommandDeckGraphic.TabSeam + TabPadding;
+            var lockHome = new Vector2(lockLeft, -(TabHeight - lockSize) / 2f);
             var tab = DeckGraphic("Online tab", panel, CommandDeckGraphic.Shape.OnlineTab, Tokens.Colors.Slate);
-            Ui.Place(tab.rectTransform, 240f, 0f, 238f, 46f);
             tab.raycastTarget = true;
             var button = tab.gameObject.AddComponent<Button>();
             button.targetGraphic = tab;
             var label = _style.Heading("ONLINE", tab.transform, "ONLINE", Tokens.Type.Interface(20f),
                 colour: Tokens.Colors.TextMuted);
-            Ui.Place(label.rectTransform, 76f, 7f, 140f, 32f);
-            _onlineLock = LockGlyph.Create(tab.transform, Tokens.Colors.TextMuted, 18f);
+            var width = PlaceTabLabel(label, lockLeft + lockSize + Gap);
+            Ui.Place(tab.rectTransform, left, 0f, width, TabHeight);
+            _onlineLock = LockGlyph.Create(tab.transform, Tokens.Colors.TextMuted, lockSize);
             _onlineLock.name = "Online lock";
-            Ui.Place(_onlineLock, 46f, 14f, 18f, 18f);
+            Ui.Place(_onlineLock, lockHome.x, -lockHome.y, lockSize, lockSize);
+            var noteLeft = left + 38f;
             _onlineNote = _style.Body("Online note", panel, "Online play is coming soon.", Tokens.Type.Interface(16f),
                 TextAlignmentOptions.TopLeft, Tokens.Colors.TextMuted);
-            Ui.Place(_onlineNote.rectTransform, 278f, 50f, panel.rect.width - 290f, _onlineNote.preferredHeight + 8f);
+            Ui.Place(_onlineNote.rectTransform, noteLeft, 50f, panel.rect.width - noteLeft - Gap, _onlineNote.preferredHeight + 8f);
             _onlineNote.gameObject.SetActive(false);
             button.onClick.AddListener(() =>
             {
                 _onlineShake.Stop();
                 _onlineDrop.Stop();
-                _onlineLock.anchoredPosition = new Vector2(46f, -12f);
+                _onlineLock.anchoredPosition = lockHome;
                 _onlineNote.gameObject.SetActive(true);
                 _onlineUntil = Time.unscaledTime + 2f;
-                var home = new Vector2(46f, -12f);
                 if (!GameLaunch.Settings.ReduceMotion)
                 {
                     _onlineShake = Tween.Custom(0f, 1f, 0.32f, k =>
                     {
                         if (_onlineLock != null)
-                            _onlineLock.anchoredPosition = home + Vector2.right * (Mathf.Sin(k * Mathf.PI * 8f) * 4f * (1f - k));
-                    }, useUnscaledTime: true).OnComplete(() => _onlineLock.anchoredPosition = home);
+                            _onlineLock.anchoredPosition = lockHome + Vector2.right * (Mathf.Sin(k * Mathf.PI * 8f) * 4f * (1f - k));
+                    }, useUnscaledTime: true).OnComplete(() => _onlineLock.anchoredPosition = lockHome);
                     _onlineDrop = Tween.UIAnchoredPositionY(_onlineNote.rectTransform, -44f, -50f, 0.15f,
                         Ease.OutCubic, useUnscaledTime: true);
                 }
-                else _onlineNote.rectTransform.anchoredPosition = new Vector2(278f, -50f);
+                else _onlineNote.rectTransform.anchoredPosition = new Vector2(noteLeft, -50f);
             });
         }
 
@@ -536,11 +551,11 @@ namespace StarCartel.Presentation
             _crewPanel = panel;
             var width = panel.rect.width;
             var tab = DeckGraphic("Mission tab", panel, CommandDeckGraphic.Shape.Tab, Tokens.Colors.Accent);
-            Ui.Place(tab.rectTransform, 0f, 0f, 266f, 46f);
             var mission = _style.Heading("NEW MISSION", panel, "NEW MISSION", Tokens.Type.Interface(20f), colour: Tokens.Colors.Background);
             mission.characterSpacing = 4f;
-            Ui.Place(mission.rectTransform, 26f, 7f, 224f, 32f);
-            BuildOnlineTab(panel);
+            var missionWidth = PlaceTabLabel(mission, TabPadding);
+            Ui.Place(tab.rectTransform, 0f, 0f, missionWidth, TabHeight);
+            BuildOnlineTab(panel, missionWidth - CommandDeckGraphic.TabSlant);
             Label(panel, "CREW SIZE", 36f, 76f);
             var portrait = LayoutRule.ForShape(root.rect.width, root.rect.height) == ScreenLayout.Portrait;
             var arrowSize = portrait ? 60f : 52f;

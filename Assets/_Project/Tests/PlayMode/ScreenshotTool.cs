@@ -860,6 +860,32 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
         }
 
+        [UnityTest]
+        public IEnumerator SavesTheTutorialPaymentInATallWindowAt130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var paying = TutorialWalkthrough.PlayToTheEnd(6);
+                yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-568-tutorial-payment-130.png",
+                    () => renderer.Render(paying.Screen, false));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()
@@ -1906,6 +1932,54 @@ namespace StarCartel.Tests
             void RedrawWith() => renderer.Render(with.Screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
+        }
+
+        /// <summary>Saves the disabled Raise Shields reasons in a Shield Chain and a Payment Ledger.</summary>
+        [UnityTest]
+        public IEnumerator SavesRaiseShieldsDisabledReasons_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario);
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var chain = scenario.CreateGame();
+            var actor = new PlayerId(0);
+            var target = new PlayerId(1);
+            foreach (var money in chain.ViewFor(actor).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(2))
+                Assert.IsTrue(chain.Execute(new PlayToVault(actor, money.InstanceId)).Accepted);
+            var bounty = chain.ViewFor(actor).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(chain.Execute(new PlayAction(actor, bounty.InstanceId, target)).Accepted);
+            var shields = chain.ViewFor(target).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+            Assert.IsTrue(chain.Execute(new PlayRaiseShields(target, shields.InstanceId)).Accepted);
+            var restoring = HotSeatSession.Start(chain, openHands: true);
+            restoring.TimePassed(3f);
+
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var pending = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            var paying = HotSeatSession.Start(pending, new[] { "Nyra", "TUNA-D" }, openHands: true);
+            paying.ClickCard(paying.Screen.View.Tables[paying.Screen.Viewer].SelectMany(g => g.Cards)
+                .First(c => c.Definition.Id == "planet.draco").InstanceId);
+            bool LedgerReady() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+
+            foreach (var (platform, dp, width, height, suffix) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait"),
+            })
+            {
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-no-plays-left-{suffix}.png",
+                    () => renderer.Render(restoring.Screen, false));
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-not-in-hand-{suffix}.png",
+                    () => renderer.Render(paying.Screen, false), ready: LedgerReady);
+            }
         }
 
         /// <summary>Saves the SHIELDED Ledger stamp beside a payer still deciding, matching clarity mockup tab 6.</summary>
