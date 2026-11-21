@@ -565,7 +565,7 @@ namespace StarCartel.Presentation
                 nameText.overflowMode = TextOverflowModes.Ellipsis;
                 total = available;
             }
-            if (taxWidth > available)
+            if (taxText != null && taxWidth > available)
             {
                 taxText.overflowMode = TextOverflowModes.Ellipsis;
                 taxWidth = available;
