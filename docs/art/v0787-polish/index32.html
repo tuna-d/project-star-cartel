@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.7 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D;--warn:#F5A623}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+section>h2 .pick{font-size:11px;color:#0A0E1A;background:var(--gold);padding:2px 7px;border-radius:3px;margin-left:8px;vertical-align:2px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+.grid.wide{grid-template-columns:1fr}
+.grid.lg{grid-template-columns:repeat(auto-fill,minmax(580px,1fr))}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.pick{border-color:var(--ac)}
+.cell.opt{border-color:var(--gold)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell.opt h3{color:var(--gold)}
+.cell h3 .rec{font-size:9px;color:#0A0E1A;background:var(--ac);padding:1px 5px;border-radius:2px;margin-left:6px;vertical-align:2px}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.mini{background:radial-gradient(ellipse at 50% 140%,#3B2A7A,#0E1A3E 55%,#0A0E1A);border-radius:8px;padding:10px;position:relative;overflow:hidden}
+.mini.scroll{overflow-x:auto}
+.stage{position:relative;margin:0 auto}
+.gem{display:inline-block;width:.75em;height:.62em;background:#BFF6EC;clip-path:polygon(18% 0,82% 0,100% 32%,50% 100%,0 32%);margin:0 1px;vertical-align:-.02em}
+.gem.dk{background:#0A0E1A}
+.gem.gd{background:var(--gold)}
+.caption{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.85);padding:2px 5px;border-radius:3px;border:1px solid var(--warn);white-space:nowrap;z-index:9}
+.overlap{position:absolute;border:1.5px dashed var(--red);border-radius:3px;z-index:8;pointer-events:none}
+.sub{font-family:Orbitron;font-size:9px;letter-spacing:1px;color:var(--mu);margin:8px 0 4px}
+
+/* ---------- Holo Floor columns (half of 1920 x 1080) ---------- */
+.col{position:absolute}
+.hd{position:absolute;left:50%;transform:translateX(-50%);font-family:Orbitron;font-weight:800;font-size:10px;letter-spacing:.5px;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.hd small{font-size:.78em;color:var(--tx);margin-left:2px;font-weight:700}
+.hd .tx{color:var(--gold);font-size:.78em;font-weight:700}
+.hd.full{border-radius:2px;color:#0A0E1A;padding:0 3px}
+.hd.full small{color:#0A0E1A}
+.hd2{position:absolute;left:50%;transform:translateX(-50%);font-family:Orbitron;font-weight:700;font-size:7.5px;letter-spacing:.5px;color:var(--gold);white-space:nowrap}
+.hd2.full{color:#0A0E1A;border-radius:2px;padding:0 3px}
+.card{position:absolute;width:50px;height:64px;border-radius:3px;background:linear-gradient(180deg,#1B2342,#121933);border:1.5px solid #EEF1FB;overflow:hidden}
+.card b{position:absolute;left:0;right:0;top:0;height:7px}
+.card i{position:absolute;left:5px;top:12px;width:12px;height:7px;border-radius:4px;background:#2E8F6E}
+.card u{position:absolute;left:8px;right:8px;bottom:8px;height:12px;border-top:1px solid #33406A;border-bottom:1px solid #33406A}
+.slot{position:absolute;width:50px;height:18px;border:1px dashed #8C97B8;border-top:none;border-radius:0 0 3px 3px;opacity:.75}
+.glow{position:absolute;width:74px;height:16px;border-radius:50%;filter:blur(5px);opacity:.55}
+.chip{position:absolute;left:50%;transform:translateX(-50%);font-family:Orbitron;font-weight:700;font-size:6.5px;letter-spacing:.4px;line-height:9px;height:11px;padding:1px 4px 0;border:1px solid var(--gold);color:var(--gold);background:#1E1A0E;border-radius:2px;white-space:nowrap}
+.chip.full{color:#0A0E1A;border-color:transparent}
+
+/* ---------- Whole screens for the hand while paying ---------- */
+.scr{position:relative;background:radial-gradient(ellipse at 50% 120%,#3B2A7A 0,#1A1F4A 35%,#0B1230 70%,#080C1C);border:1px solid #26304E;border-radius:6px;overflow:hidden;margin:0 auto}
+.scr .pod{position:absolute;background:rgba(18,26,48,.95);border:1px solid #2E3B63;border-radius:2px}
+.scr .ledger{position:absolute;background:linear-gradient(180deg,#3A4A78,#283660);border:1px solid #6A7FC0;border-radius:4px}
+.scr .ledger .t{position:absolute;left:6px;top:3px;font-family:Orbitron;font-weight:800;font-size:7px;letter-spacing:.5px;white-space:nowrap}
+.scr .ledger .rw{position:absolute;left:4px;right:4px;height:14px;background:rgba(14,20,40,.55);border:1px solid #4A5A88;border-radius:2px}
+.scr .tray{position:absolute;background:rgba(16,22,44,.62);border-radius:4px}
+.scr .tray .cap{position:absolute;left:6px;top:3px;font-family:Orbitron;font-weight:700;font-size:5.5px;letter-spacing:.5px;color:var(--ac);white-space:nowrap}
+.tc{position:absolute;border-radius:2px;border:1px solid #EEF1FB;background:linear-gradient(180deg,#1B2342,#121933)}
+.tc b{position:absolute;left:0;right:0;top:0;height:16%}
+.hc{position:absolute;border-radius:3px;border:1.5px solid;background:linear-gradient(180deg,#1B2342,#121933);overflow:hidden;transform-origin:50% 100%}
+.hc b{position:absolute;left:0;right:0;top:38%;height:13%}
+.hc span{position:absolute;left:0;right:0;top:54%;text-align:center;font-family:Orbitron;font-weight:700;font-size:4.5px;letter-spacing:.3px;color:var(--tx);white-space:nowrap}
+.hc.dim{filter:grayscale(.7) brightness(.45)}
+.hc.lit{box-shadow:0 0 0 1.5px var(--ac),0 0 10px var(--ac)}
+.lbl{position:absolute;font-family:Orbitron;font-weight:700;font-size:5.5px;letter-spacing:.5px;white-space:nowrap}
+.btn{position:absolute;font-family:Orbitron;font-weight:800;font-size:6px;letter-spacing:.6px;border:1px solid var(--ac);color:var(--ac);background:rgba(10,14,26,.85);border-radius:3px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.scrim{position:absolute;inset:0;background:rgba(6,9,20,.55)}
+
+/* ---------- Main menu tab ---------- */
+.tabs{position:relative;height:42px;width:430px}
+.tab{position:absolute;top:0;height:34px;display:flex;align-items:center;font-family:Orbitron;font-weight:700;font-size:20px;letter-spacing:1.5px;white-space:nowrap;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.tab.on{background:var(--ac);color:#0A0E1A}
+.tab.off{background:#26304E;color:#9AA6C8;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.tabline{position:absolute;left:0;right:0;top:34px;height:2px;background:var(--ac)}
+
+/* ---------- Payment Ledger rows (at about 0.55 of 1920 x 1080) ---------- */
+.ledg{position:relative;width:520px;background:linear-gradient(180deg,#3A4A78,#2B3966);border:1px solid #6A7FC0;border-radius:8px;padding:8px}
+.lrow{position:relative;background:rgba(30,40,70,.7);border:1px solid #4A5A88;border-radius:3px;margin-top:6px;display:flex;align-items:flex-start;padding:5px 6px;gap:0}
+.lrow .av{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-size:7px;font-weight:900;margin-right:4px;margin-top:2px}
+.lrow .nm{flex:none;font-family:Orbitron;font-weight:800;font-size:12px;letter-spacing:.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb{flex:none;width:16px;height:22px;border-radius:2px;border:1px solid #9FB0E0;background:linear-gradient(180deg,#22305A,#141B36);margin-right:3px;position:relative}
+.thumb b{position:absolute;left:0;right:0;top:0;height:4px}
+.lrow .mid{flex:1;min-width:0;position:relative}
+.lrow .amt{flex:none;font-family:Orbitron;font-weight:800;font-size:10px;margin-left:6px;margin-top:2px}
+.lrow .small{font-size:9px;color:var(--mu);line-height:10px}
+.head{font-family:Orbitron;font-weight:800;font-size:15px;letter-spacing:.5px;color:#3FDC7A;line-height:17px;white-space:nowrap}
+.bar{height:2px;background:#3FDC7A;border-radius:1px;margin-top:2px}
+.nt{font-size:9.5px;color:var(--warn);line-height:11px;white-space:nowrap}
+.lbtns{display:flex;gap:6px;justify-content:flex-end;margin-top:4px;align-items:center}
+.lb{font-family:Orbitron;font-weight:800;font-size:8.5px;letter-spacing:.5px;padding:3px 7px;border-radius:2px;white-space:nowrap}
+.lb.undo{color:var(--tx)}
+.lb.rs{border:1px solid var(--ac);color:var(--ac)}
+.lb.rs.off{border-color:#33406A;color:#4A5578}
+.lb.pay{background:var(--gold);color:#0A0E1A;padding:3px 18px}
+.why{font-size:9px;color:var(--mu);text-align:center;margin-top:1px}
+
+/* ---------- Filled pills (3x) ---------- */
+.pills{display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding:8px 4px}
+.pill{font-family:Orbitron;font-weight:800;letter-spacing:1px;border-radius:5px;display:inline-flex;justify-content:center;white-space:nowrap}
+.pill.low{align-items:flex-end;padding-bottom:0}
+.pill.mid{align-items:center}
+.base{position:relative}
+.base::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;border-top:1px dashed rgba(255,255,255,.35)}
+
+/* ---------- Turn header (half size) ---------- */
+.hud{position:relative;height:118px;width:430px}
+.turn{position:absolute;font-family:Orbitron;font-weight:800;font-size:15px;letter-spacing:1px;color:var(--ac);white-space:nowrap}
+.pl{position:absolute;font-family:Orbitron;font-size:8px;letter-spacing:1px;color:#C9D1EA;text-align:center;white-space:nowrap}
+.pl i{display:inline-block;width:7px;height:7px;margin:3px 1.5px 0;background:var(--ac);border-radius:1px}
+.pl i.off{background:transparent;border:1px solid #8C97B8}
+.status{position:absolute;font-size:11px;line-height:13px;color:var(--tx)}
+.sys{position:absolute;font-family:Orbitron;font-weight:700;font-size:9px;letter-spacing:1px;color:#C9D1EA;white-space:nowrap}
+.band{position:absolute;background:rgba(10,14,26,.7);filter:blur(8px);border-radius:20px}
+
+/* ---------- Star System choice bar (half size) ---------- */
+.choice{position:relative;width:860px;height:40px;background:rgba(14,22,40,.95);border:1px solid #2E6E68;border-radius:4px;display:flex;align-items:center;gap:4px;padding:0 6px}
+.choice .q{font-family:Orbitron;font-weight:800;font-size:11px;letter-spacing:.5px;white-space:nowrap;margin-right:4px}
+.sopt{height:30px;padding:2px 8px;background:#1B2440;border-left:3px solid;display:flex;flex-direction:column;justify-content:center;white-space:nowrap}
+.sopt .n{font-family:Orbitron;font-weight:800;font-size:10px;letter-spacing:.8px}
+.sopt .a{font-size:9px;color:var(--mu)}
+.sopt .a .gem{background:var(--gold)}
+.sopt .x2{font-family:Orbitron;font-size:7px;color:#0A0E1A;background:var(--ac);border-radius:2px;padding:0 3px;margin-left:3px}
+.cancel{margin-left:auto;font-family:Orbitron;font-weight:800;font-size:10px;letter-spacing:.8px;padding:7px 10px;background:#1B2440}
+.hrow{position:relative;height:100px;margin-top:8px}
+.menu{position:absolute;background:#121A30;border:1px solid #2E3B63;border-radius:4px;padding:4px;width:150px;z-index:5}
+.menu div{font-family:Orbitron;font-size:7.5px;letter-spacing:.5px;padding:5px 6px;border-radius:2px;color:var(--tx);white-space:nowrap}
+.menu div.offm{color:#4A5578}
+.menu div small{display:block;font-family:Rajdhani;font-size:9px;letter-spacing:0;color:var(--mu);margin-top:1px}
+
+/* ---------- Shield Chain window ---------- */
+.shw{width:420px;background:#121A30;border:1px solid #2E3B63;border-radius:6px;padding:10px 12px}
+.shw .q{font-size:13px;line-height:15px;margin-bottom:8px}
+.shw .bs{display:flex;gap:10px;justify-content:center}
+.shw .bs>div{display:flex;flex-direction:column;align-items:center}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8.7 POLISH · MOCKUPS</h1>
+<p>Sections 1 and 2 are <b style="color:var(--gold)">open decisions</b>: each option is drawn so the owner can pick one. Section 3 draws the decided changes from <code>v0787-polish-grilling.md</code>, each next to how v0.7.8.6 shows it. Game pieces are drawn at half of 1920 × 1080 unless noted; they are layout sketches, not final art. The coach moving clear of the Pause and LOG column (Q10) and the Shield Chain status line test (Q13) change no layout and are not drawn.</p>
+<nav><a href="#tax">1 · TAX CHIP (PICK)</a><a href="#hand">2 · HAND WHILE PAYING (PICK)</a><a href="#tabs">3A · MENU TABS</a><a href="#ledger">3B · LEDGER ROW</a><a href="#pills">3C · FILLED PILLS</a><a href="#hud">3D · TURN HEADER</a><a href="#double">3E · DOUBLE TAX</a><a href="#shields">3F · RAISE SHIELDS</a></nav>
+</header>
+
+<section id="tax">
+<h2>1 · WHERE THE HOLO FLOOR'S TAX GOES <span class="pick">PICK ONE</span></h2>
+<p class="note">Today the TAX chip sits under the column's last outline, squeezed between the column and its coloured glow (note 2). Every option below also applies Q14: neighbouring headers keep at least 8 px apart, and a header that does not fit its column shrinks first, then is cut with "…". Each option is drawn with 1, 3 and 5 columns; a Complete System's header and TAX are filled in its colour.</p>
+<div class="grid wide">
+  <div class="cell cur"><h3>v0.7.8.6</h3><p>The chip under the outlines, then the glow. With five columns, headers run together ("PEGASUS 3/3CASSIOPEIA").</p><div class="mini scroll" id="taxCur"></div></div>
+  <div class="cell opt"><h3>(A) SECOND HEADER LINE<span class="rec">CLAUDE'S PICK</span></h3><p>"TAX 1◆" in small gold under the name. The Tax reads with its Star System; nothing sits under the column but the glow. Costs one short line above every column.</p><div class="mini scroll" id="taxA"></div></div>
+  <div class="cell opt"><h3>(B) TAB ON THE COLUMN'S BOTTOM EDGE</h3><p>The chip sits on the bottom edge of the last card or outline, half inside it and half below, like the Comm Pod's NEXT tab. The glow starts right under the column, behind the chip's lower half.</p><div class="mini scroll" id="taxB"></div></div>
+  <div class="cell opt"><h3>(C) BESIDE THE NAME</h3><p>One header row: "ORION 1/4 · TAX 1◆". Fine with one column; with five, every header has to shrink to make room (Q14), so names get small.</p><div class="mini scroll" id="taxC"></div></div>
+  <div class="cell opt"><h3>(D) UNDER THE GLOW</h3><p>The glow sits right under the column and the chip below it with a gap. Closest to today; the chip moves toward the HAND strip, so the tallest column (Orion 4/4 with add-ons) needs the most room.</p><div class="mini scroll" id="taxD"></div></div>
+</div>
+</section>
+
+<section id="hand">
+<h2>2 · KEEPING THE HAND VISIBLE WHILE PAYING <span class="pick">PICK ONE</span></h2>
+<p class="note">Today the hand sinks below the screen edge while the viewer pays, so they cannot see it (note 7). The rule for every option (Q20): while paying and while the Shields Window is open, only cards playable right then are lit, in practice Raise Shields against an action played on the viewer, and a click on it does what the Ledger's RAISE SHIELDS button does. Every other card is dimmed and takes no click. Landscape drawn at a quarter of 1920 × 1080, portrait at a sixth of 1080 × 1920.</p>
+<div class="grid wide">
+  <div class="cell cur"><h3>v0.7.8.6</h3><p>The Table tray takes the hand's place; no hand on screen.</p><div class="mini" id="handCur"></div></div>
+  <div class="cell opt"><h3>(A) LOW HAND STRIP<span class="rec">CLAUDE'S PICK</span></h3><p>The tray gets a little shorter and the hand stays as a smaller strip below it, its cards half under the screen edge. Raise Shields is lit; a pointer on a card lifts it whole.</p><div class="mini" id="handA"></div></div>
+  <div class="cell opt"><h3>(B) HAND BUTTON</h3><p>The tray keeps its room. A "HAND 7" button at the bottom raises the whole hand over the tray until it is pressed again or a card is picked; Raise Shields is lit in it. Left: closed; right: open.</p><div class="mini" id="handB"></div></div>
+  <div class="cell opt"><h3>(C) HAND IN ITS USUAL PLACE</h3><p>The hand does not move at all; the tray shrinks to the band between the Ledger and the hand, and the Table's cards are drawn smaller there.</p><div class="mini" id="handC"></div></div>
+</div>
+</section>
+
+<section id="tabs">
+<h2>3A · MAIN MENU TABS (Q2)</h2>
+<p class="note">NEW MISSION and ONLINE size to their text with at least 24 px of inner padding on each side, at every Text Size. Drawn at full size.</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.6</h3><p>The "N" touches the tab's slanted right edge (note 1).</p><div class="mini"><div class="tabs" id="tabCur"></div></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>24 px clear of both edges; ONLINE follows the same rule.</p><div class="mini"><div class="tabs" id="tabNew"></div></div></div>
+</div>
+</section>
+
+<section id="ledger">
+<h2>3B · PAYMENT LEDGER ROW (Q4, Q6)</h2>
+<p class="note">The name gets a column as wide as the widest name in the Ledger (up to a cap, then "…"), and the card thumbnails start at least 12 px after it. In the viewer's row the note gets its own line under the bar and the row grows to fit it. Drawn at about 0.55 of 1920 × 1080.</p>
+<div class="grid lg">
+  <div class="cell cur"><h3>v0.7.8.6</h3><p>Thumbnails touch the names (note 3); "1 Planet goes to Nyra" runs into "Selected 2 / owes 2" (note 6).</p><div class="mini scroll"><div class="ledg" id="ledCur"></div></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>A name column, a 12 px gap, and the note on its own line.</p><div class="mini scroll"><div class="ledg" id="ledNew"></div></div></div>
+</div>
+</section>
+
+<section id="pills">
+<h2>3C · TEXT CENTRED IN FILLED PILLS (Q5)</h2>
+<p class="note">Notes 4 and 5 share a root: Orbitron in a filled pill sits on its bottom edge. Text in every filled pill is centred by its glyph bounds (Comm Pod count, Complete System header, TAX chip, Difficulty tag, NEXT and MATCH POINT tab, CAN'T PAY). Drawn at 3× of half size; the dashed line is the pill's middle.</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.6</h3><p>The text's middle sits below the pill's middle.</p><div class="mini"><div class="pills" id="pillCur"></div></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>The text's middle is the pill's middle.</p><div class="mini"><div class="pills" id="pillNew"></div></div></div>
+</div>
+</section>
+
+<section id="hud">
+<h2>3D · TURN HEADER: SYSTEMS UNDER PLAYS LEFT (Q9, N-01)</h2>
+<p class="note">SYSTEMS x / 3 moves to its own row under the PLAYS LEFT pips. The status line has the whole width under the turn title and never shares a row with SYSTEMS. Drawn with the longest name allowed, "Admiral Starfall", and with the short "tuna-d".</p>
+<div class="grid">
+  <div class="cell cur"><h3>v0.7.8.6 · LONG NAME</h3><p>The wrapped status line pushes SYSTEMS onto the pips (N-01).</p><div class="mini"><div class="hud" id="hudCur"></div></div></div>
+  <div class="cell cur"><h3>v0.7.8.6 · SHORT NAME</h3><p>Status line and SYSTEMS share a row, with no room between (note 8's screenshot).</p><div class="mini"><div class="hud" id="hudCur2"></div></div></div>
+  <div class="cell pick"><h3>NEW · LONG NAME</h3><p>SYSTEMS under the pips; the status line wraps under the title.</p><div class="mini"><div class="hud" id="hudNew"></div></div></div>
+  <div class="cell pick"><h3>NEW · SHORT NAME</h3><p>Same blocks; the status line fits one line.</p><div class="mini"><div class="hud" id="hudNew2"></div></div></div>
+</div>
+</section>
+
+<section id="double">
+<h2>3E · DOUBLE TAX FROM THE FIRST STEP OF A TAX LEVY (Q8, Q19)</h2>
+<p class="note">A Double Tax can be added or taken off from the moment a Tax Levy is chosen: while choosing the Star System, the opponent, and at the confirm step. The amounts on offer include it. At most plays left − 1 can be added; cancelling the levy keeps them in hand and spends no play. Drawn at half size, Universal Tax Levy, 3 plays left.</p>
+<div class="grid wide">
+  <div class="cell cur"><h3>v0.7.8.6 · CHOOSING THE STAR SYSTEM</h3><p>The Double Tax is dimmed until the opponent is chosen (note 8); single amounts.</p><div class="mini scroll" id="dtCur"></div></div>
+  <div class="cell pick"><h3>NEW · CHOOSING THE STAR SYSTEM, ONE DOUBLE TAX ADDED</h3><p>The Double Tax is lit and lifted once added; every amount is doubled; the hint is on the status line from the first step. Clicking it again takes it off.</p><div class="mini scroll" id="dtNew"></div></div>
+  <div class="cell pick"><h3>NEW · DOUBLE TAX CLICKED WITH NO LEVY CHOSEN (Q19)</h3><p>Its card menu has a dimmed "Play with a Tax Levy" with the reason, and the Tax Levies in hand light up. Nothing else changes.</p><div class="mini scroll" id="dtAlone"></div></div>
+</div>
+</section>
+
+<section id="shields">
+<h2>3F · RAISE SHIELDS' DISABLED REASONS (Q11, Q12)</h2>
+<p class="note">A disabled Raise Shields names the real reason, first "Not in hand", then "No plays left". In the Payment Ledger it is dimmed with no card in hand, as in the Shields Window.</p>
+<div class="grid lg">
+  <div class="cell cur"><h3>v0.7.8.6 · SHIELD CHAIN, CARD IN HAND, NO PLAYS</h3><p>"Not in hand" while the card is in hand (N-03).</p><div class="mini"><div class="shw" id="shCur"></div></div></div>
+  <div class="cell pick"><h3>NEW · SHIELD CHAIN, CARD IN HAND, NO PLAYS</h3><p>"No plays left".</p><div class="mini"><div class="shw" id="shNew"></div></div></div>
+  <div class="cell cur"><h3>v0.7.8.6 · LEDGER, NO CARD IN HAND</h3><p>RAISE SHIELDS looks active and does nothing (N-04).</p><div class="mini scroll"><div class="ledg" id="lsCur"></div></div></div>
+  <div class="cell pick"><h3>NEW · LEDGER, NO CARD IN HAND</h3><p>Dimmed, takes no click, "Not in hand" under it.</p><div class="mini scroll"><div class="ledg" id="lsNew"></div></div></div>
+</div>
+</section>
+
+<script>
+const G='<span class="gem"></span>', GD='<span class="gem dk"></span>', GG='<span class="gem gd"></span>';
+const $=id=>document.getElementById(id);
+const SYS={ORION:'#F1F4FA',ANDROMEDA:'#2ECC71',CASSIOPEIA:'#D63AF9',CENTAURUS:'#FFD43B',PEGASUS:'#FF8C2B',AQUILA:'#FF7EB6',CYGNUS:'#4CC9F0',DRACO:'#4361EE',LYRA:'#A0683A',PHOENIX:'#B5E61D'};
+
+/* ---------- 1 · Holo Floor ---------- */
+const ONE=[{s:'ORION',have:1,of:4,tax:1}];
+const THREE=[{s:'PEGASUS',have:3,of:3,tax:5},{s:'CASSIOPEIA',have:1,of:3,tax:2},{s:'LYRA',have:1,of:2,tax:1}];
+const FIVE=[{s:'PEGASUS',have:3,of:3,tax:5},{s:'CASSIOPEIA',have:1,of:3,tax:2},{s:'LYRA',have:1,of:2,tax:1},{s:'PHOENIX',have:1,of:2,tax:1},{s:'DRACO',have:1,of:2,tax:3}];
+const PITCH=73, CW=50, STEP=18, CH=64;
+
+function column(c,mode,x,fit){
+  const col=SYS[c.s], full=c.have===c.of;
+  const stackH=CH+(c.have-1)*STEP+(c.of-c.have)*STEP;
+  const top=mode==='a'?34:22;
+  let h='';
+  const count=`<small>${c.have}/${c.of}</small>`;
+  const taxTxt=`TAX ${c.tax}${full?GD:GG}`;
+  const headStyle=full?`background:${col};`:`color:${col};`;
+  const max=fit?PITCH-4:999;
+  if(mode==='c') h+=`<div class="hd ${full?'full':''}" data-fit="${max}" style="top:${top-16}px;${headStyle}">${c.s}${count}<span class="tx" style="${full?'color:#0A0E1A':''}"> · ${taxTxt}</span></div>`;
+  else h+=`<div class="hd ${full?'full':''}" data-fit="${max}" style="top:${(mode==='a'?top-28:top-16)}px;${headStyle}">${c.s}${count}</div>`;
+  if(mode==='a') h+=`<div class="hd2 ${full?'full':''}" style="top:${top-13}px;${full?`background:${col};`:''}">${taxTxt}</div>`;
+  for(let i=0;i<c.have;i++) h+=`<div class="card" style="left:${-CW/2}px;top:${top+i*STEP}px"><b style="background:${col}"></b><i></i><u></u></div>`;
+  for(let i=0;i<c.of-c.have;i++) h+=`<div class="slot" style="left:${-CW/2}px;top:${top+CH+(c.have-1)*STEP+i*STEP}px"></div>`;
+  const bottom=top+stackH;
+  const chip=(y,extra='')=>`<div class="chip ${full?'full':''}" style="top:${y}px;${full?`background:${col};`:''}${extra}">${taxTxt}</div>`;
+  const glow=y=>`<div class="glow" style="left:${-37}px;top:${y}px;background:radial-gradient(${col},transparent 70%)"></div>`;
+  if(mode==='cur'){h+=chip(bottom+3);h+=glow(bottom+14);}
+  else if(mode==='b'){h+=glow(bottom-2);h+=chip(bottom-6,'box-shadow:0 0 0 1.5px #0A0E1A;z-index:2');}
+  else if(mode==='d'){h+=glow(bottom);h+=chip(bottom+20);}
+  else h+=glow(bottom);
+  return `<div class="col" style="left:${x}px;top:0">${h}</div>`;
+}
+function floor(cols,mode,fit){
+  const w=Math.max(150,cols.length*PITCH);
+  const x0=w/2-(cols.length-1)*PITCH/2;
+  return `<div class="stage" style="width:${w}px;height:196px">${cols.map((c,i)=>column(c,mode,x0+i*PITCH,fit)).join('')}</div>`;
+}
+function floorRow(mode,fit){
+  return `<div style="display:flex;gap:22px;align-items:flex-start;min-width:780px">
+    <div><div class="sub">1 COLUMN</div>${floor(ONE,mode,fit)}</div>
+    <div><div class="sub">3 COLUMNS</div>${floor(THREE,mode,fit)}</div>
+    <div><div class="sub">5 COLUMNS</div>${floor(FIVE,mode,fit)}</div></div>`;
+}
+$('taxCur').innerHTML=floorRow('cur',false);
+$('taxA').innerHTML=floorRow('a',true);
+$('taxB').innerHTML=floorRow('b',true);
+$('taxC').innerHTML=floorRow('c',true);
+$('taxD').innerHTML=floorRow('d',true);
+// Q14: a header shrinks to its column (8 px = 4 px here from each neighbour), then is cut with "…".
+// Measured once Orbitron has loaded, or the widths are the fallback font's.
+document.fonts.ready.then(()=>document.querySelectorAll('.hd[data-fit]').forEach(el=>{
+  const max=+el.dataset.fit; if(max>900) return;
+  let fs=10;
+  while(el.getBoundingClientRect().width>max&&fs>6.5){fs-=.25;el.style.fontSize=fs+'px';}
+  if(el.getBoundingClientRect().width>max){el.style.maxWidth=max+'px';}
+}));
+// Mark where today's five headers touch.
+(function(){
+  const stage=$('taxCur').querySelectorAll('.stage')[2];
+  stage.insertAdjacentHTML('beforeend',`<div class="overlap" style="left:${stage.offsetWidth/2-2*PITCH+18}px;top:2px;width:74px;height:14px"></div><div class="caption" style="left:${stage.offsetWidth/2-2*PITCH+10}px;top:-2px;transform:translateY(-100%)">Q14</div>`);
+  const one=$('taxCur').querySelectorAll('.stage')[0];
+  one.insertAdjacentHTML('beforeend',`<div class="caption" style="left:${one.offsetWidth/2+30}px;top:156px">note 2 · chip between column and glow</div>`);
+})();
+
+/* ---------- 2 · Hand while paying ---------- */
+const HAND=[['CASSIOPEIA','#D63AF9'],['AQUILA','#FF7EB6'],['LYRA','#A0683A'],['CYGNUS','#4CC9F0'],['RAISE SHIELDS','#2FE6C4'],['BOUNTY','#FF4D6D'],['UNIVERSAL TAX','#F2C14E']];
+function handRow(w,y,cw,ch,opts={}){
+  const n=HAND.length, spread=Math.min(cw*.82,(w*.7)/n);
+  const x0=w/2-(n-1)*spread/2;
+  return HAND.map((c,i)=>{
+    const lit=opts.rule&&c[0]==='RAISE SHIELDS', dim=opts.rule&&!lit;
+    const rot=(i-(n-1)/2)*2.2, dy=Math.abs(i-(n-1)/2)*1.2;
+    return `<div class="hc ${dim?'dim':''} ${lit?'lit':''}" style="left:${x0+i*spread-cw/2}px;top:${y+dy-(lit&&opts.lift?ch*.18:0)}px;width:${cw}px;height:${ch}px;border-color:${c[1]};transform:rotate(${rot}deg);z-index:${lit?3:1}"><b style="background:${c[1]}"></b><span style="font-size:${Math.max(3.5,cw/12)}px">${c[0]}</span></div>`;
+  }).join('');
+}
+function tableCards(x,y,w,h,scale){
+  const cw=26*scale, chh=36*scale, cols=[['#FF4D6D',1],['#FF8C2B',2],['#D63AF9',1],['#A0683A',1]];
+  const pitch=Math.min(cw+14*scale,(w-20)/cols.length), x0=x+w/2-(cols.length-1)*pitch/2;
+  return cols.map((c,i)=>{let s='';for(let k=0;k<c[1];k++)s+=`<div class="tc" style="left:${x0+i*pitch-cw/2}px;top:${y+k*9*scale}px;width:${cw}px;height:${chh}px;border-color:${c[0]}"><b style="background:${c[0]}"></b></div>`;return s;}).join('');
+}
+function landscape(o){
+  const W=480,H=270;
+  let s='';
+  for(let i=0;i<4;i++) s+=`<div class="pod" style="left:${30+i*118}px;top:6px;width:66px;height:20px"></div>`;
+  s+=`<div class="btn" style="left:5px;top:64px;width:12px;height:14px;font-size:7px">II</div><div class="btn" style="left:454px;top:90px;width:20px;height:10px;font-size:4.5px">LOG</div>`;
+  s+=`<div class="ledger" style="left:128px;top:${o.ledgerTop??58}px;width:224px;height:76px"><div class="t">GALACTIC GALA 2${G} each <span style="color:#FF7EB6;float:right;margin-left:40px">NYRA</span></div>
+      <div class="rw" style="top:14px;height:22px;border-color:var(--ac)"><span class="lbl" style="left:4px;top:3px;color:var(--gold)">TUNA-D · Selected 0 / owes 2</span><span class="lbl" style="right:44px;top:12px;color:var(--ac);border:1px solid var(--ac);padding:0 2px;font-size:4.5px">RAISE SHIELDS</span><span class="lbl" style="right:4px;top:12px;background:var(--gold);color:#0A0E1A;padding:0 8px;font-size:4.5px">PAY</span></div>
+      <div class="rw" style="top:40px;width:104px"></div><div class="rw" style="top:40px;left:116px"></div><div class="rw" style="top:58px;width:104px"></div></div>`;
+  const tt=o.trayTop??142, th=o.trayH??115;
+  s+=`<div class="tray" style="left:83px;top:${tt}px;width:330px;height:${th}px"><span class="cap">YOUR TABLE · TAP TO PAY</span></div>`;
+  s+=tableCards(83,tt+18,330,th,o.tableScale??1);
+  s+=`<div class="lbl" style="left:420px;top:${H-18}px;color:#9AA6C8;border:1px solid #33406A;padding:2px 4px">END TURN</div>`;
+  if(o.hand) s+=o.hand(W,H);
+  return `<div class="scr" style="width:${W}px;height:${H}px">${s}</div>`;
+}
+function portrait(o){
+  const W=180,H=320;
+  let s='';
+  for(let i=0;i<4;i++) s+=`<div class="pod" style="left:${6+i*43}px;top:6px;width:38px;height:18px"></div>`;
+  s+=`<div class="btn" style="left:6px;top:30px;width:12px;height:11px;font-size:6px">II</div><div class="btn" style="left:150px;top:30px;width:24px;height:11px;font-size:4.5px">LOG</div>`;
+  s+=`<div class="ledger" style="left:6px;top:46px;width:168px;height:62px"><div class="t" style="font-size:5.5px">GALACTIC GALA 2${G}</div><div class="rw" style="top:12px;height:20px;border-color:var(--ac)"></div><div class="rw" style="top:36px;width:78px"></div><div class="rw" style="top:36px;left:84px"></div></div>`;
+  const tt=o.trayTop??114, th=o.trayH??196;
+  s+=`<div class="tray" style="left:6px;top:${tt}px;width:168px;height:${th}px"><span class="cap" style="font-size:4.5px">YOUR TABLE · TAP TO PAY</span></div>`;
+  s+=tableCards(6,tt+14,168,th,o.tableScale??.8);
+  if(o.hand) s+=o.hand(W,H);
+  return `<div class="scr" style="width:${W}px;height:${H}px">${s}</div>`;
+}
+function pair(l,p){return `<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:center">${l}${p}</div>`;}
+$('handCur').innerHTML=pair(landscape({}),portrait({}));
+$('handA').innerHTML=pair(
+  landscape({trayH:92,hand:(W,H)=>handRow(W,H-38,36,50,{rule:true,lift:true})}),
+  portrait({trayH:156,hand:(W,H)=>handRow(W,H-30,22,32,{rule:true,lift:true})}));
+$('handB').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:flex-start">`+
+  landscape({hand:(W,H)=>`<div class="btn" style="left:${W/2-24}px;top:${H-16}px;width:48px;height:12px">HAND ▲ 7</div>`})+
+  landscape({hand:(W,H)=>`<div class="scrim"></div>`+handRow(W,H-92,46,66,{rule:true})+`<div class="btn" style="left:${W/2-24}px;top:${H-16}px;width:48px;height:12px">HAND ▼</div>`})+
+  portrait({hand:(W,H)=>`<div class="btn" style="left:${W/2-22}px;top:${H-14}px;width:44px;height:11px;font-size:5px">HAND ▲ 7</div>`})+
+  portrait({hand:(W,H)=>`<div class="scrim"></div>`+handRow(W,H-80,26,38,{rule:true})+`<div class="btn" style="left:${W/2-22}px;top:${H-14}px;width:44px;height:11px;font-size:5px">HAND ▼</div>`})+`</div>`;
+$('handC').innerHTML=pair(
+  landscape({trayTop:138,trayH:46,tableScale:.55,hand:(W,H)=>handRow(W,H-84,46,66,{rule:true,lift:true})}),
+  portrait({trayH:136,tableScale:.6,hand:(W,H)=>handRow(W,H-62,26,38,{rule:true,lift:true})}));
+
+/* ---------- 3A · Menu tabs ---------- */
+function tabs(pad){
+  const ctx=document.createElement('canvas').getContext('2d');ctx.font='700 20px Orbitron';
+  const w1=Math.ceil(ctx.measureText('NEW MISSION').width+20*1.5*.5)+pad*2+14;
+  const w2=Math.ceil(ctx.measureText('🔒 ONLINE').width)+pad*2+28;
+  return `<div class="tab on" style="left:0;width:${w1}px;padding-left:${pad}px">NEW MISSION</div>
+    <div class="tab off" style="left:${w1-10}px;width:${w2}px;padding-left:${pad+14}px">🔒 ONLINE</div><div class="tabline"></div>`;
+}
+$('tabCur').innerHTML=tabs(10).replace('style="left:0;width:','style="left:0;width:').replace(/width:(\d+)px;padding-left:10px">NEW/, (m,w)=>`width:${+w-26}px;padding-left:10px">NEW`);
+$('tabCur').insertAdjacentHTML('beforeend','<div class="overlap" style="left:150px;top:2px;width:40px;height:30px"></div>');
+$('tabNew').innerHTML=tabs(24);
+
+/* ---------- 3B · Ledger row ---------- */
+const PAYERS=[['TUNA-D','#2FE6C4'],['KORR','#FF8C5A'],['ZAEL','#B5E61D'],['VEX','#7C6CF0']];
+function thumbs(cols){return cols.map(c=>`<div class="thumb"><b style="background:${c}"></b></div>`).join('');}
+function ledger(isNew,o={}){
+  const nameW=isNew?64:null, gap=isNew?'margin-left:6px;':'';
+  const name=(p)=>`<div class="av" style="border-color:${p[1]};color:${p[1]}">${p[0][0]}</div><div class="nm" style="${nameW?`width:${nameW}px;`:''}">${p[0]}</div>`;
+  let h=`<div style="font-family:Orbitron;font-weight:800;font-size:15px;letter-spacing:.5px">TAX LEVY <span style="color:#4CC9F0">Cygnus</span> 2${G} each <span style="float:right;color:#FF7EB6">NYRA</span></div>`;
+  const rs=o.noCard?`<div><div class="lb rs ${isNew?'off':''}">RAISE SHIELDS</div>${isNew?'<div class="why">Not in hand</div>':''}</div>`:`<div class="lb rs">RAISE SHIELDS</div>`;
+  if(o.noCard){
+    h+=`<div class="lrow" style="border-color:var(--ac)">${name(PAYERS[0])}<div class="mid" style="${isNew?'margin-left:6px':''}"><div class="head" style="color:var(--gold)">Selected 0 / owes 2${GG}</div><div class="bar" style="background:#33406A"></div><div class="lbtns" style="align-items:flex-start"><div class="lb undo" style="opacity:.3">UNDO</div>${rs}<div class="lb pay" style="opacity:.6">PAY</div></div></div></div>`;
+    return h;
+  }
+  const noteCur=`<div class="nt" style="position:absolute;left:0;top:13px">1 Planet goes to Nyra</div>`;
+  h+=`<div class="lrow" style="border-color:var(--ac)">${name(PAYERS[0])}<div style="display:flex;${gap}">${thumbs(['#4CC9F0'])}</div>
+    <div class="mid" style="margin-left:${isNew?6:2}px"><div class="head">Selected 2 / owes 2${G}</div>${isNew?'':noteCur}<div class="bar" style="${isNew?'':'margin-top:6px'}"></div>${isNew?'<div class="nt" style="margin-top:3px">1 Planet goes to Nyra</div>':''}
+    <div class="lbtns"><div class="lb undo">UNDO</div><div class="lb rs">RAISE SHIELDS</div><div class="lb pay">PAY 2${GD}</div></div></div></div>`;
+  h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 6px">`;
+  h+=`<div class="lrow">${name(PAYERS[1])}<div style="display:flex;${gap}">${thumbs(['#2FE6C4','#D63AF9'])}</div><div class="mid small" style="margin-left:4px">Overpaid by 2${G}, no change<br>Paid with a Planet</div><div class="amt">4${G}</div></div>`;
+  h+=`<div class="lrow">${name(PAYERS[2])}<div style="display:flex;${gap}">${thumbs(['#2FE6C4'])}</div><div class="mid small" style="margin-left:4px;text-align:center">paid</div><div class="amt">2${G}</div></div>`;
+  h+=`<div class="lrow">${name(PAYERS[3])}<div class="mid small" style="margin-left:${isNew?6:4}px">waiting…</div><div class="amt">2${G}</div></div></div>`;
+  return h;
+}
+$('ledCur').innerHTML=ledger(false);
+$('ledCur').insertAdjacentHTML('beforeend','<div class="overlap" style="left:62px;top:36px;width:24px;height:30px"></div><div class="overlap" style="left:100px;top:46px;width:150px;height:16px"></div>');
+$('ledNew').innerHTML=ledger(true);
+
+/* ---------- 3C · Filled pills ---------- */
+function pills(mode){
+  const p=(txt,bg,fg,fs,h,w)=>`<span class="base"><span class="pill ${mode}" style="background:${bg};color:${fg};font-size:${fs}px;height:${h}px;min-width:${w}px;padding:0 8px;${mode==='low'?`line-height:${h*1.35}px;align-items:flex-start`:`line-height:1`}">${txt}</span></span>`;
+  return p('2/2','#4361EE','#EEF1FB',24,30,72)+p('ANDROMEDA <small style="font-size:.8em">3/3</small>','#2ECC71','#0A0E1A',22,32,0)+p('NEXT','#2FE6C4','#0A0E1A',16,24,0);
+}
+$('pillCur').innerHTML=pills('low');
+$('pillNew').innerHTML=pills('mid');
+
+/* ---------- 3D · Turn header ---------- */
+function hud(o){
+  let h=`<div class="band" style="left:10px;top:2px;width:410px;height:${o.bandH||84}px"></div>`;
+  h+=`<div class="turn" style="left:${o.titleX}px;top:12px;font-size:${o.titleFs||15}px">${o.title}</div>`;
+  h+=`<div class="pl" style="left:${o.plX}px;top:6px">PLAYS LEFT<br><i></i><i></i><i></i></div>`;
+  h+=`<div class="status" style="left:${o.stX}px;top:${o.stY}px;width:${o.stW}px">${o.status}</div>`;
+  h+=`<div class="sys" style="left:${o.sysX}px;top:${o.sysY}px">SYSTEMS 0 / 3</div>`;
+  if(o.clash) h+=`<div class="overlap" style="left:${o.sysX-4}px;top:${o.sysY-4}px;width:96px;height:18px"></div><div class="caption" style="left:${o.sysX-10}px;top:${o.sysY+18}px">N-01 · SYSTEMS on the pips</div>`;
+  return h;
+}
+$('hudCur').innerHTML=hud({title:"ADMIRAL STARFALL'S TURN",titleX:30,titleFs:13,plX:300,status:'Admiral Starfall: choose how to play the card, or<br>cancel.',stX:30,stY:38,stW:260,sysX:300,sysY:20,clash:true});
+$('hudCur2').innerHTML=hud({title:"TUNA-D'S TURN",titleX:110,plX:300,status:'tuna-d: choose a Star System, or cancel.',stX:80,stY:40,stW:240,sysX:290,sysY:42,clash:false})
+  +`<div class="overlap" style="left:268px;top:38px;width:40px;height:16px"></div>`;
+$('hudNew').innerHTML=hud({title:"ADMIRAL STARFALL'S TURN",titleX:24,titleFs:13,plX:322,status:'Admiral Starfall: choose how to play the card, or cancel.',stX:24,stY:34,stW:270,sysX:312,sysY:34,bandH:64});
+$('hudNew2').innerHTML=hud({title:"TUNA-D'S TURN",titleX:60,plX:322,status:'tuna-d: choose a Star System, or cancel.',stX:60,stY:36,stW:240,sysX:312,sysY:34,bandH:60});
+
+/* ---------- 3E · Double Tax ---------- */
+const CHOICES=[['CASSIOPEIA',2],['PEGASUS',5],['DRACO',3],['LYRA',1],['PHOENIX',1]];
+function choiceBar(times){
+  return `<div class="choice"><span class="q">Choose a Star System</span>${CHOICES.map(c=>`<div class="sopt" style="border-color:${SYS[c[0]]}"><span class="n">${c[0]}</span><span class="a">${c[1]*Math.pow(2,times)}${G} from one opponent${times?`<span class="x2">×${Math.pow(2,times)}</span>`:''}</span></div>`).join('')}<div class="cancel">CANCEL</div></div>`;
+}
+const DTHAND=[['RAISE SHIELDS','#2FE6C4'],['ORION','#F1F4FA'],['CASSIOPEIA','#D63AF9'],['CYGNUS','#4CC9F0'],['DOUBLE TAX','#FF4D6D'],['UNIVERSAL TAX','#F2C14E'],['UNIVERSAL TAX','#F2C14E']];
+function dtHand(state){
+  const cw=56,ch=78,sp=60,x0=430-(DTHAND.length-1)*sp/2;
+  return DTHAND.map((c,i)=>{
+    let cls='',up=0;
+    const isDT=c[0]==='DOUBLE TAX', isLevy=c[0]==='UNIVERSAL TAX';
+    if(state==='cur'){ if(i===5){cls='lit';up=14;} else cls='dim'; }
+    if(state==='new'){ if(i===5){cls='lit';up=14;} else if(isDT){cls='lit';up=14;} else cls='dim'; }
+    if(state==='alone'){ if(isDT){up=14;} else if(isLevy){cls='lit';} }
+    return `<div class="hc ${cls}" style="left:${x0+i*sp-cw/2}px;top:${16-up}px;width:${cw}px;height:${ch}px;border-color:${c[1]}"><b style="background:${c[1]}"></b><span style="font-size:5px">${c[0]}</span></div>`;
+  }).join('');
+}
+function status(t){return `<div style="font-size:12px;margin:0 0 6px 4px">${t}</div>`;}
+$('dtCur').innerHTML=`<div style="min-width:880px">${status('tuna-d: choose a Star System, or cancel.')}${choiceBar(0)}<div class="hrow">${dtHand('cur')}</div></div>`;
+$('dtCur').insertAdjacentHTML('beforeend',`<div class="caption" style="left:${470}px;top:${150}px">note 8 · Double Tax dimmed</div>`);
+$('dtNew').innerHTML=`<div style="min-width:880px">${status('tuna-d: choose a Star System, or cancel. <span style="color:var(--ac)">Click a Double Tax to add or take it off.</span>')}${choiceBar(1)}<div class="hrow">${dtHand('new')}</div></div>`;
+$('dtAlone').innerHTML=`<div style="min-width:880px;position:relative">${status('tuna-d: play up to 3 cards, then end your turn.')}<div class="hrow" style="height:150px;margin-top:60px">${dtHand('alone')}
+  <div class="menu" style="left:${430-30+0}px;top:-62px"><div>Put in Vault (1${G})</div><div class="offm">Play with a Tax Levy<small>Choose a Tax Levy first</small></div><div>Cancel</div></div></div></div>`;
+
+/* ---------- 3F · Raise Shields ---------- */
+function shield(reason){
+  return `<div class="q">Vex raised shields against your Regional Tax Levy. Raise yours to restore it, or let it go.</div>
+  <div class="bs"><div><div class="lb rs off" style="font-size:10px;padding:6px 12px">RAISE SHIELDS</div><div class="why" style="font-size:11px;${reason==='Not in hand'?'color:var(--red)':''}">${reason}</div></div><div><div class="lb" style="font-size:10px;padding:6px 18px;background:var(--gold);color:#0A0E1A">LET IT GO</div></div></div>
+  <div style="font-size:11px;color:var(--mu);margin-top:8px;text-align:center">Plays left: 0 · Raise Shields in hand: 1</div>`;
+}
+$('shCur').innerHTML=shield('Not in hand');
+$('shNew').innerHTML=shield('No plays left');
+$('lsCur').innerHTML=ledger(false,{noCard:true});
+$('lsNew').innerHTML=ledger(true,{noCard:true});
+</script>
+</body>
+</html>
