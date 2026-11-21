@@ -2371,8 +2371,11 @@ namespace StarCartel.Presentation
         {
             var who = offer.Payers == TaxPayers.EveryOpponent ? "each" : "from one opponent";
             var dim = ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted);
+            // Double Taxes chosen so far are already in the amount; the multiplier beside it says why it is larger.
+            var multiplier = offer.DoubleTaxes > 0
+                ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{1 << offer.DoubleTaxes}</color>" : "";
             var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Small, CardPalette.Crystal, TextAlignmentOptions.Center,
-                $"{Crystals.Format(offer.Tax)} <color=#{dim}>{who}</color>");
+                $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>");
             tax.textWrappingMode = TextWrappingModes.NoWrap;
             tax.raycastTarget = false;
 

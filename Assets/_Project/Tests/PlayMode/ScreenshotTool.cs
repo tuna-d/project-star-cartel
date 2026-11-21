@@ -505,6 +505,33 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
         }
 
+        /// <summary>#571: the Star System choice of a Universal Tax Levy with a Double Tax added, as <c>Logs/screenshot-571-double-tax-{landscape,portrait}.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheStarSystemChoiceOfAUniversalTaxLevy_WithADoubleTaxAdded()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            int InHand(string id) => session.Screen.Hand.First(c => c.Definition.Id == id).InstanceId;
+            session.SelectCard(InHand("tax.universal"));
+            session.ChoosePlay(0);
+            session.ClickCard(InHand("action.double-tax"));
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-571-double-tax-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-571-double-tax-portrait.png", Redraw);
+        }
+
         /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
         [UnityTest]
         public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()

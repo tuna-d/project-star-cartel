@@ -119,7 +119,7 @@ namespace StarCartel.Tests
             yield return Locked("An Orbital Colony with no Space Station", OrbitalColony, new[] { Lyra, Lyra }, new[] { Phoenix },
                 "Place on a Space Station", "You have no Space Station yet.");
             yield return Locked("A Double Tax with no Tax Levy in hand", DoubleTax, new[] { Orion }, new[] { Phoenix },
-                "Add to a Tax Levy", "You have no Tax Levy in hand.");
+                "Play with a Tax Levy", "You have no Tax Levy in hand.");
             yield return Locked("A Raise Shields on your own turn", RaiseShields, new[] { Orion }, new[] { Phoenix },
                 "Raise Shields", "Only in answer to an action played against you.");
         }
