@@ -177,7 +177,63 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.8.6", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.8.7", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator TabLabelsClearTheirEdgesAtEveryTextSize([Values] TextSize size, [Values(false, true)] bool portrait)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = size;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Mission tab") != null, "the main menu tabs");
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                menu.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var root = (RectTransform)menu.transform;
+                root.sizeDelta = portrait ? new Vector2(551f, 900f) : new Vector2(1920f, 1080f);
+                root.localScale = Vector3.one;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+
+                AssertTabLabelPadding("NEW MISSION", "Mission tab", Tokens.Colors.Accent);
+                AssertTabLabelPadding("ONLINE", "Online tab", Tokens.Colors.Slate);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        private static void AssertTabLabelPadding(string text, string tabName, Color32 colour)
+        {
+            var tab = GameObject.Find(tabName).GetComponent<Graphic>();
+            var corners = new Vector3[4];
+            tab.rectTransform.GetWorldCorners(corners);
+            var bottomLeft = Edge(tab, false, colour, true);
+            var topLeft = Edge(tab, true, colour, true);
+            var bottomRight = Edge(tab, false, colour, false);
+            var topRight = Edge(tab, true, colour, false);
+            var label = GameObject.Find(text).GetComponent<TMP_Text>();
+            label.ForceMeshUpdate();
+            Assert.AreEqual(text, label.GetParsedText());
+            Assert.AreEqual(1, label.textInfo.lineCount, text);
+            Assert.IsFalse(label.isTextTruncated, text);
+            foreach (var glyph in label.textInfo.characterInfo.Take(label.textInfo.characterCount).Where(g => g.isVisible))
+            {
+                foreach (var vertex in new[] { glyph.bottomLeft, glyph.topLeft, glyph.topRight, glyph.bottomRight })
+                {
+                    var point = label.transform.TransformPoint(vertex);
+                    var height = Mathf.InverseLerp(corners[0].y, corners[1].y, point.y);
+                    var left = Mathf.Lerp(bottomLeft, topLeft, height);
+                    var right = Mathf.Lerp(bottomRight, topRight, height);
+                    Assert.GreaterOrEqual(point.x - left, 24f, $"{text} clears its left edge.");
+                    Assert.GreaterOrEqual(right - point.x, 24f, $"{text} clears its right edge.");
+                }
+            }
         }
 
         private static float Edge(Graphic graphic, bool top, Color32 colour, bool left)
