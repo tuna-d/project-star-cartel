@@ -31,7 +31,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. It stands low in the
         /// middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
-        /// pays; then it moves to where nothing is pressed: top left, or in portrait under the Comm Pods and their Pause row (a
+        /// pays; then it moves to where nothing is pressed: top left beside Pause, or in portrait under the Comm Pods and their Pause row (a
         /// payment: under the Payment Ledger). In portrait, low in the middle stops above the Vault and the row of the deck and
         /// End Turn. Its glass never takes a click.
         /// </summary>
