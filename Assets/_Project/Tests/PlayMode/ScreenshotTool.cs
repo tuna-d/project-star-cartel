@@ -819,6 +819,32 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
         }
 
+        [UnityTest]
+        public IEnumerator SavesTheTutorialPaymentInATallWindowAt130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var paying = TutorialWalkthrough.PlayToTheEnd(6);
+                yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-568-tutorial-payment-130.png",
+                    () => renderer.Render(paying.Screen, false));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()

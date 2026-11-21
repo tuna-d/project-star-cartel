@@ -36,8 +36,11 @@ namespace StarCartel.Presentation
         private const float ControlsMargin = 16f;
         private const float MoveLogWidth = 88f;
 
-        /// <summary>The air kept between a screen-wide sheet (the Payment Ledger) and the Pause button or the Move Log pill beside it.</summary>
+        /// <summary>The gap between an overlay and the Pause button or the Move Log pill beside it.</summary>
         private const float ControlsClearance = 8f;
+
+        /// <summary>The first clear position to the right of the Pause button.</summary>
+        public const float PauseSideInset = ControlsMargin + PauseSize + ControlsClearance;
 
         /// <summary>
         /// How far in from each side of the screen a sheet in the landscape layout stays, so it never lies over the Pause button on the

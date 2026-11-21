@@ -189,6 +189,66 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheCoach_LeavesPauseAndLogVisible(
+            [Values(false, true)] bool tallWindow,
+            [Values(TextSize.Percent100, TextSize.Percent115, TextSize.Percent130)] TextSize textSize)
+        {
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                renderer.ReduceMotion = true;
+                renderer.HandSways = false;
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var canvas = renderer.GetComponent<Canvas>();
+                var window = tallWindow ? new Vector2Int(551, 900) : new Vector2Int(1920, 1080);
+                canvas.renderMode = RenderMode.WorldSpace;
+                layout.Simulate(DevicePlatform.Desktop, Mathf.Min(window.x, window.y), window, new Rect(0f, 0f, window.x, window.y));
+                var scaler = renderer.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(window.x / reference.x), Mathf.Log(window.y / reference.y), scaler.matchWidthOrHeight));
+                var root = (RectTransform)canvas.transform;
+                root.sizeDelta = (Vector2)window / scale;
+                root.localScale = Vector3.one;
+                Canvas.ForceUpdateCanvases();
+
+                var menu = TutorialWalkthrough.PlayToTheEnd(0);
+                menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "planet.draco").InstanceId);
+                Assert.That(menu.Screen.PlayOptions, Is.Not.Empty);
+                var paying = TutorialWalkthrough.PlayToTheEnd(6);
+                Assert.That(paying.Screen.ViewerPays, Is.True);
+                var pause = (RectTransform)layout.GetComponentsInChildren<Button>().Single(b => b.name == "Pause").transform;
+                var log = (RectTransform)ButtonLabelled("LOG").transform;
+
+                foreach (var screen in new[] { menu.Screen, paying.Screen })
+                {
+                    var previous = renderer.OverlayArea.Find("Coach");
+                    renderer.Render(screen, false);
+                    yield return PlayModeWait.Until(() => renderer.OverlayArea.Find("Coach") is RectTransform note && note != previous,
+                        "the coach for the new step to be drawn");
+                    Canvas.ForceUpdateCanvases();
+                    var coach = (RectTransform)renderer.OverlayArea.Find("Coach");
+                    var area = Bounds(coach);
+                    var label = $"step {screen.Coach.Number}, {window.x} × {window.y}, {textSize}";
+                    Assert.That(area.xMin, Is.GreaterThanOrEqualTo(Bounds(pause).xMax), $"The coach starts to the right of Pause: {label}");
+                    Assert.That(area.Overlaps(Bounds(log)), Is.False, $"The coach leaves the LOG pill visible: {label}");
+                    Assert.That(coach.GetComponentsInChildren<Graphic>(true).All(g => !g.raycastTarget), Is.True,
+                        $"The coach passes clicks through: {label}");
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTenSteps([Values(false, true)] bool portrait)
         {
             GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
