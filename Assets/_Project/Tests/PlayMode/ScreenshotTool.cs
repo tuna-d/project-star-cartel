@@ -683,6 +683,47 @@ namespace StarCartel.Tests
             LogFloorGap("portrait", renderer, layout);
         }
 
+        /// <summary>
+        /// The Holo Floor headers of ticket 569: the TAX line under each name line, with one, three and five Planet Groups, in
+        /// landscape and portrait. Saved as <c>Logs/screenshot-569-{1,3,5}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHoloFloorHeaders_WithOneThreeAndFivePlanetGroups()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.orion");
+            var viewer = new PlayerId(0);
+            var one = new Scenario("One group", "A single Planet Group.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == "planet.orion").InstanceId, StarSystemId.Orion),
+            });
+            var sessions = new[]
+            {
+                (Name: "1", Session: HotSeatSession.Start(one.CreateGame(), openHands: true)),
+                (Name: "3", Session: HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true)),
+                (Name: "5", Session: HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true)),
+            };
+            foreach (var (name, session) in sessions)
+            {
+                session.PlaybackFinished();
+                void Show()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-569-{name}-landscape.png", Show);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-569-{name}-portrait.png", Show);
+            }
+        }
+
         private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
         {
             var columns = renderer.FloorColumns;

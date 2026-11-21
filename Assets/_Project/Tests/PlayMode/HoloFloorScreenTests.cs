@@ -162,13 +162,17 @@ namespace StarCartel.Tests
             foreach (var column in _renderer.FloorColumns)
             {
                 Assert.IsNull(column.Find("Label/Tax"));
-                var chip = (RectTransform)column.Find("Tax");
-                var bottom = column.GetComponentsInChildren<CardView>().Min(c => Bounds((RectTransform)c.transform).yMin);
-                var missing = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline");
-                if (missing.Any()) bottom = Mathf.Min(bottom, missing.Min(i => Bounds(i.rectTransform).yMin));
-                Assert.LessOrEqual(Bounds(chip).yMax, bottom);
-                Assert.GreaterOrEqual(Bounds(chip).yMin, Bounds(column).yMin - 0.1f);
-                Assert.AreEqual(column.Find("Complete frame") != null ? 1f : 0.1f, chip.GetComponent<Image>().color.a, 0.001f);
+                var line = (RectTransform)column.Find("Tax");
+                var name = Bounds((RectTransform)column.Find("Label"));
+                var cards = column.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                var outline = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline")
+                    .Select(i => Bounds(i.rectTransform)).ToArray();
+                var top = Mathf.Max(cards.Max(r => r.yMax), outline.Any() ? outline.Max(r => r.yMax) : float.MinValue);
+                Assert.LessOrEqual(Bounds(line).yMax, name.yMin + 0.1f, "The TAX line sits under the name line.");
+                Assert.GreaterOrEqual(Bounds(line).yMin, top - 0.1f, "The TAX line is above the cards, not below the column.");
+                var bottom = Mathf.Min(cards.Min(r => r.yMin), outline.Any() ? outline.Min(r => r.yMin) : float.MaxValue);
+                Assert.AreEqual(bottom, Bounds(column).yMin, 0.1f, "Nothing is drawn between the column and its glow: no chip below the stack.");
+                Assert.AreEqual(column.Find("Complete frame") != null ? 1f : 0.1f, line.GetComponent<Image>().color.a, 0.001f);
             }
             yield return Open(Scenarios.PaymentDue, 2, portrait);
             Assert.IsTrue(_renderer.FloorColumns.All(c => c.Find("Tax") == null));
@@ -361,14 +365,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TaxChipUnderACompleteSystem_DrawsOverItsGlow([Values(false, true)] bool portrait)
+        public IEnumerator ACompleteSystemsTwoHeaderLines_AreFilledInItsColour([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
-            var column = _renderer.FloorColumns[0];
-            var glow = column.Find(ScreenRenderer.RimGlowName);
-            var chip = column.Find("Tax");
-            Assert.Less(glow.GetSiblingIndex(), chip.GetSiblingIndex(), "The Tax chip is drawn after the glow, so it lies over it.");
-            Assert.Less(Bounds((RectTransform)glow).yMin, Bounds((RectTransform)chip).yMax, "The glow does reach down to the chip.");
+            var complete = _renderer.FloorColumns.First(c => c.Find("Complete frame") != null);
+            var system = StarSystems.All.First(d => complete.name == "Column " + d.Id).Id;
+            Assert.AreEqual(CardPalette.SystemColour(system), complete.Find("Label").GetComponent<Image>().color);
+            Assert.AreEqual(CardPalette.SystemColour(system), complete.Find("Tax").GetComponent<Image>().color);
         }
 
         [UnityTest]
@@ -1054,6 +1057,89 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>The box of a column's header: its name line and its TAX line.</summary>
+        private static Rect HeaderBounds(RectTransform column)
+        {
+            var label = Bounds((RectTransform)column.Find("Label"));
+            var tax = column.Find("Tax");
+            if (tax == null) return label;
+            var line = Bounds((RectTransform)tax);
+            return Rect.MinMaxRect(Mathf.Min(label.xMin, line.xMin), Mathf.Min(label.yMin, line.yMin), Mathf.Max(label.xMax, line.xMax), Mathf.Max(label.yMax, line.yMax));
+        }
+
+        private void AssertHeadersNeverTouch()
+        {
+            var columns = _renderer.FloorColumns.Where(c => c.Find("Label") != null).ToArray();
+            var minimum = 8f * _layout.transform.lossyScale.x - 0.5f;
+            for (var a = 0; a < columns.Length; a++)
+                for (var b = a + 1; b < columns.Length; b++)
+                {
+                    var first = HeaderBounds(columns[a]);
+                    var second = HeaderBounds(columns[b]);
+                    if (first.yMax < second.yMin || second.yMax < first.yMin) continue;
+                    var gap = Mathf.Max(second.xMin - first.xMax, first.xMin - second.xMax);
+                    Assert.GreaterOrEqual(gap, minimum, $"Headers {a} and {b} come closer than 8 px.");
+                }
+            foreach (var column in columns)
+            {
+                var line = column.Find("Tax");
+                if (line != null) Assert.AreEqual(column.Find("Label").lossyScale.x, line.lossyScale.x, 0.0001f, "Both lines share one size.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FiveHeaders_NeverTouch_AtBothTextSizes_OnAFullAndACrowdedFloor(
+            [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize, [Values(1920, CrowdedWidth)] int width)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(TwoCompleteSystemsAmongFive(), 2, portrait: false, width);
+                Assert.AreEqual(5, _renderer.FloorColumns.Count);
+                AssertHeadersNeverTouch();
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AHeaderThatCannotFitAtItsSmallestSize_IsCutWithAnEllipsis_AndHeadersStillNeverTouch()
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(TwoCompleteSystemsAmongFive(), 2, false, 700, landscapeHeight: 1400);
+                var names = _renderer.FloorColumns.Select(c => TextNamed(c, "System")).ToArray();
+                Assert.IsTrue(names.Any(t => t.overflowMode == TextOverflowModes.Ellipsis && t.GetPreferredValues(t.text).x > t.rectTransform.rect.width + 0.1f),
+                    "A name that does not fit even at the smallest size is cut with an ellipsis.");
+                AssertHeadersNeverTouch();
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheTallestColumn_AndItsReflection_ClearTheHandStrip([Values(false, true)] bool portrait)
+        {
+            yield return Open(FourPlanetGroups(), 2, portrait);
+            var strip = Bounds((RectTransform)_renderer.HandOf(new PlayerId(0)).Find("Hand pip strip"));
+            foreach (var column in _renderer.FloorColumns)
+            {
+                var reflection = Bounds((RectTransform)column.Find("Reflection"));
+                Assert.GreaterOrEqual(reflection.yMin, strip.yMax - 0.5f, "The column's reflection clears the HAND strip.");
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheUnassignedLabel_FitsInsideItsColumn([Values(false, true)] bool portrait)
         {
@@ -1073,7 +1159,7 @@ namespace StarCartel.Tests
 
             var screen = (RectTransform)_layout.transform;
             foreach (var column in _renderer.FloorColumns)
-                foreach (var text in column.Find("Label").GetComponentsInChildren<TMP_Text>())
+                foreach (var text in column.Find("Label").GetComponentsInChildren<TMP_Text>().Concat(column.Find("Tax").GetComponentsInChildren<TMP_Text>()))
                     Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{column.name}/{text.name}");
         }
     }
