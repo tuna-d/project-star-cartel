@@ -32,19 +32,25 @@ namespace StarCartel.Interaction
 
     /// <summary>
     /// What choosing a Star System for a Tax Levy would charge each payer: the Tax that Star System demands of its owner
-    /// now, Add-ons included, before any Double Tax (those are added later, when confirming).
+    /// now, Add-ons included, doubled by each of the Double Taxes chosen so far.
     /// </summary>
     public sealed class SystemTaxOffer
     {
         public StarSystemId System { get; }
+
+        /// <summary>The amount charged, with the <see cref="DoubleTaxes"/> chosen so far.</summary>
         public int Tax { get; }
         public TaxPayers Payers { get; }
 
-        public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers)
+        /// <summary>How many Double Taxes the amount already includes.</summary>
+        public int DoubleTaxes { get; }
+
+        public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
             System = system;
             Tax = tax;
             Payers = payers;
+            DoubleTaxes = doubleTaxes;
         }
     }
 
