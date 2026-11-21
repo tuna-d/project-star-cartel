@@ -53,7 +53,13 @@ namespace StarCartel.Presentation
         /// <summary>The TAX line under a header's name line: its height as a share of the name line's, and the air between the two lines.</summary>
         private const float FloorTaxLineShare = 0.72f, FloorHeaderLineGap = 2f;
 
-        /// <summary>The smallest a header shrinks to (as a share of its full size) before its name is cut with "â€¦".</summary>
+        /// <summary>The name line's type size as a share of its line height.</summary>
+        private const float FloorNameTypeShare = 0.62f;
+
+        /// <summary>The share of a line's height the TAX line's type fills, so its type is <see cref="FloorTaxLineShare"/> over this of the name's.</summary>
+        private const float FloorTaxTypeFill = 0.8f;
+
+        /// <summary>The smallest a header shrinks to (as a share of its full size) before its name is cut with "…".</summary>
         private const float FloorMinHeaderScale = 0.5f;
 
         private readonly List<RectTransform> _floorColumns = new List<RectTransform>();
@@ -514,12 +520,12 @@ namespace StarCartel.Presentation
         /// Its name line: a colour pill when complete, the Star System's name in its colour and "held / size"; the Unassigned
         /// Rogue Planets' column reads "Unassigned". Under it (outside the payment layout) the TAX line: the group's live Tax,
         /// Add-ons included, in gold, a colour pill when complete. Both lines shrink together when the room is too narrow;
-        /// below <see cref="FloorMinHeaderScale"/> the name is cut with "â€¦" instead.
+        /// below <see cref="FloorMinHeaderScale"/> the name is cut with "…" instead.
         /// </summary>
         private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry, bool withTax)
         {
             var height = geometry.LabelHeight;
-            var size = Tokens.Type.Interface(height * 0.62f);
+            var size = Tokens.Type.Interface(height * FloorNameTypeShare);
             var label = data.IsComplete ? CompleteLabelPill("Label", column, colour) : Ui.Rect("Label", column);
             var parts = new List<(TMP_Text Text, float Width)>();
 
@@ -560,7 +566,7 @@ namespace StarCartel.Presentation
             var available = room / shrink;
             if (total > available)
             {
-                // Even at the smallest size the name does not fit: it is cut with "â€¦" and the rest of the line keeps its width.
+                // Even at the smallest size the name does not fit: it is cut with "…" and the rest of the line keeps its width.
                 parts[0] = (nameText, Mathf.Max(0f, parts[0].Width - (total - available)));
                 nameText.overflowMode = TextOverflowModes.Ellipsis;
                 total = available;
@@ -610,7 +616,7 @@ namespace StarCartel.Presentation
                 border.raycastTarget = false;
                 Ui.Stretch(border.rectTransform);
             }
-            text = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Interface(geometry.LabelHeight * 0.62f * FloorTaxLineShare / 0.8f),
+            text = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Interface(geometry.LabelHeight * FloorNameTypeShare * FloorTaxLineShare / FloorTaxTypeFill),
                 data.IsComplete ? Tokens.Colors.Background : gold, TextAlignmentOptions.Center, "TAX " + Crystals.Format(data.Tax));
             text.raycastTarget = false;
             text.overflowMode = TextOverflowModes.Overflow;

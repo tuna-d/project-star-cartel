@@ -156,23 +156,29 @@ namespace StarCartel.Presentation
         private const float LandscapePaymentTableRight = 270f;
         private const float LandscapePaymentTableTop = 566f;
 
-        /// <summary>The height and the foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
-        public const float HandButtonHeight = 40f, HandButtonBottom = 12f;
+        /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
+        public const float HandButtonBottom = 12f;
+
+        /// <summary>The HAND button's height at the default Text Size; it grows with the player's Text Size like its label.</summary>
+        private const float HandButtonBaseHeight = 40f;
+
+        /// <summary>The HAND button's height: its label's type size grown by the player's Text Size, so the label always fits.</summary>
+        public static float HandButtonHeight => Tokens.Type.Scaled(HandButtonBaseHeight);
 
         /// <summary>The air between the HAND button's top and the Table tray above it (and the raised hand above the button).</summary>
         private const float HandButtonGap = 8f;
 
         /// <summary>How far the raised hand's foot lies above the screen's: over the HAND button, which stays on top of it.</summary>
-        private const float RaisedHandBottom = HandButtonBottom + HandButtonHeight + HandButtonGap;
+        private static float RaisedHandBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
         /// <summary>The Table tray keeps clear of the HAND button under it.</summary>
-        private static readonly float LandscapePaymentTableHeight =
+        private static float LandscapePaymentTableHeight =>
             DeviceLayout.LandscapeReference.y - LandscapePaymentTableTop - (HandButtonBottom + HandButtonHeight + HandButtonGap);
 
         /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
         private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
-        private const float PortraitPaymentTableBottom = HandButtonBottom + HandButtonHeight + HandButtonGap;
+        private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
         // Reserve END TURN's room on both sides so a wide fan narrows around the screen centre.
         private const float LandscapeHandSide = 220f;

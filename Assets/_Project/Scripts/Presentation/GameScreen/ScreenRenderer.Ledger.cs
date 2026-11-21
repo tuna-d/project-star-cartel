@@ -39,7 +39,22 @@ namespace StarCartel.Presentation
         private const float LedgerUndoWidth = 100f, LedgerShieldsWidth = 230f, LedgerPayWidth = 240f;
         private const float LedgerButtonHeight = 44f;
         private const float LedgerViewerEdge = 16f;
-        private const float LedgerProgressTop = 69f, LedgerProgressHeight = 6f;
+        private const float LedgerProgressHeight = 6f;
+
+        /// <summary>The viewer row's "Selected x / owes y" line: its top, and its height at the default Text Size.</summary>
+        private const float LedgerSelectedTop = 14f, LedgerSelectedBaseHeight = 32f;
+
+        /// <summary>The air between the "Selected" line and the progress bar under it.</summary>
+        private const float LedgerSelectedGap = 23f;
+
+        /// <summary>The "Selected" line's height: it grows with the player's Text Size like its type.</summary>
+        private static float LedgerSelectedHeight => Tokens.Type.Scaled(LedgerSelectedBaseHeight);
+
+        /// <summary>Where the payment progress bar lies: under the "Selected" line, which the Text Size makes taller.</summary>
+        private static float LedgerProgressTop => LedgerSelectedTop + LedgerSelectedHeight + LedgerSelectedGap;
+
+        /// <summary>The widest a payer pill grows in landscape, and the share of it the payer's name may take.</summary>
+        private const float LedgerPillMaxWidth = 560f, LedgerNameShare = 0.42f;
         private const float LedgerOutcomeGap = 6f;
         private const float LedgerSwatch = 36f;
         private const float LedgerPayerInset = 12f;
@@ -194,11 +209,11 @@ namespace StarCartel.Presentation
             var pillLines = Mathf.CeilToInt((float)otherCount / columns);
             var innerWidth = width - 2f * LedgerPadding;
             var pillWidth = (innerWidth - (columns - 1) * LedgerRowGap) / columns;
-            if (!portrait) pillWidth = Mathf.Min(560f, pillWidth);
+            if (!portrait) pillWidth = Mathf.Min(LedgerPillMaxWidth, pillWidth);
             var root = Ui.Rect("Payment Ledger", layer);
             var names = ledger.Rows.Select(row => CreatePayerName(screen, row.Payer, root)).ToArray();
             // Leave room for the cards, state and total even in the narrowest row.
-            var nameCap = Mathf.Clamp(pillWidth * 0.42f - LedgerNameLeft, 24f, LedgerNameWidthCap);
+            var nameCap = Mathf.Clamp(pillWidth * LedgerNameShare - LedgerNameLeft, 24f, LedgerNameWidthCap);
             var widestName = names.Select(name => name.GetPreferredValues().x).DefaultIfEmpty().Max();
             var nameRight = LedgerNameLeft + Mathf.Min(nameCap, Mathf.Ceil(widestName));
             var cardLeft = nameRight + LedgerNameCardGap;
@@ -428,7 +443,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name,
-        /// the cards picked so far as small cards each with a Ã— that takes it back (nothing, no empty slots, until
+        /// the cards picked so far as small cards each with a × that takes it back (nothing, no empty slots, until
         /// something is picked) and "Selected x / owes y" over a wide bar, gold until the picks cover the debt and green after.
         /// Bottom, right-aligned 16 px apart: Undo, Raise Shields when it is offered and Pay, the largest, dimmed until
         /// the picks cover the debt or every payable card is picked. Dropping a card on the row picks it.
@@ -445,7 +460,7 @@ namespace StarCartel.Presentation
             _playControls.Add(rect);
             view.ViewerRow = rect;
 
-            const float edge = LedgerViewerEdge, gap = 16f, topTier = 14f, cardTop = 6f;
+            const float edge = LedgerViewerEdge, gap = 16f, topTier = LedgerSelectedTop, cardTop = 6f;
             ShowPayer(row.Payer, rect, topTier, name, nameRight);
 
             // The picked cards sit between the name and "Selected"; with none, "Selected" starts at once.
@@ -486,7 +501,7 @@ namespace StarCartel.Presentation
             selected.enableAutoSizing = true;
             selected.fontSizeMin = Tokens.Type.Caption;
             selected.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Lead);
-            Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, 32f);
+            Ui.Place(selected.rectTransform, paidLeft, topTier, paidWidth, LedgerSelectedHeight);
             var track = Ui.Panel("Payment progress", rect, CardPalette.Hex("#2A3354"), roundedSprite);
             Ui.Place(track.rectTransform, paidLeft, LedgerProgressTop, paidWidth, LedgerProgressHeight);
             var fill = Ui.Panel("Paid amount", track.transform, paidColour, roundedSprite);
@@ -518,7 +533,7 @@ namespace StarCartel.Presentation
             view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
         }
 
-        /// <summary>The Ã— at the top right of a picked card in the viewer's row, which takes that card back.</summary>
+        /// <summary>The × at the top right of a picked card in the viewer's row, which takes that card back.</summary>
         private void ShowTakeBack(RectTransform row, float cardRight, float cardTop, int cardId)
         {
             const float size = 22f;
@@ -678,7 +693,7 @@ namespace StarCartel.Presentation
         /// <summary>The notes shown for row <paramref name="row"/> (overpaid, Planets, nothing to pay with); empty until its cards have landed.</summary>
         public string NoteText(int row) => _notes[row] != null ? _notes[row].text : "";
 
-        /// <summary>Where the payer of row <paramref name="row"/> stands, as its State label says ("waitingâ€¦", "paid"â€¦).</summary>
+        /// <summary>Where the payer of row <paramref name="row"/> stands, as its State label says ("waiting…", "paid"…).</summary>
         public string StateText(int row) => _states[row] != null ? _states[row].text : "";
 
         /// <summary>The place for the <paramref name="index"/>th card of row <paramref name="row"/>.</summary>

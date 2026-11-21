@@ -428,7 +428,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public void ClickCard(int cardId)
         {
-            if (Screen.HandAnswersOnly && Screen.UsableSpecialCards.Contains(cardId) && Screen.Hand.Any(c => c.InstanceId == cardId))
+            if (Screen.IsUsableWhileAnswering(cardId))
             {
                 RaiseShields();
                 return;
@@ -1245,7 +1245,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Pick(Target target)
         {
-            if (_choosingForDrop && target.Then == null && target.Command != null)
+            if (_choosingForDrop && !CanAddDoubleTax && target.Then == null && target.Command != null)
             {
                 Submit(target.Command);
                 return;
@@ -1274,6 +1274,9 @@ namespace StarCartel.Interaction
             _doubleTaxes = hand.Where(c => c.Definition.ActionType == ActionType.DoubleTax).ToArray();
             _maxDoubleTaxes = _moves.PlaysOf(levy).OfType<PlayTaxLevy>().Select(l => l.DoubleTaxCardIds.Count).DefaultIfEmpty(0).Max();
         }
+
+        /// <summary>Whether the Tax Levy being played can take a Double Tax from the hand, so its confirm step has a choice to offer.</summary>
+        private bool CanAddDoubleTax => _levyInProgress && _maxDoubleTaxes > 0;
 
         /// <summary>The command the play waiting to be confirmed submits: for a Tax Levy, with the Double Taxes added to it.</summary>
         private Command CommandToConfirm => LevyToConfirm is PlayTaxLevy levy
@@ -1355,7 +1358,7 @@ namespace StarCartel.Interaction
         /// and the others while the plays left allow more. Null otherwise.
         /// </summary>
         private IReadOnlyList<Card> DoubleTaxesToChoose => _levyInProgress && PastMenu
-            ?_doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
+            ? _doubleTaxes.Where(c => _chosen.Contains(c.InstanceId) || _chosen.Count < _maxDoubleTaxes).ToArray()
             : null;
 
         /// <summary>The cards the open discard prompt or Payment Ledger chooses from, or the Double Taxes a Tax Levy can take; null without either.</summary>
@@ -2130,13 +2133,13 @@ namespace StarCartel.Interaction
         private const string DoubleTaxHint = "Click a Double Tax to add or take it off.";
 
         /// <summary>The hint that ends the status line while a Tax Levy's Star System or player is chosen and a Double Tax can be added; nothing otherwise.</summary>
-        private string DoubleTaxNote => _levyInProgress && _maxDoubleTaxes > 0 ? " " + DoubleTaxHint : "";
+        private string DoubleTaxNote => CanAddDoubleTax ? " " + DoubleTaxHint : "";
 
         /// <summary>What else the player can do while the confirm bar waits: add Double Taxes, or pick another target; null without one.</summary>
         private string ConfirmationHintFor(PlayerView view)
         {
             if (_step != Step.Confirming) return null;
-            if (_maxDoubleTaxes > 0 && LevyToConfirm != null) return DoubleTaxHint;
+            if (CanAddDoubleTax) return DoubleTaxHint;
             if (_picks.Length == 0) return null;
             if (_toConfirm.Command is PlaySystemInvasion)
                 return TargetCards.Count > 0 ? "Pick another Complete System to change." : null;

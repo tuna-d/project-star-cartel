@@ -46,6 +46,9 @@ namespace StarCartel.Presentation
         // The Auto-sort control keeps a full touch target beside the hand.
         private const float AutoSortSize = 56f;
         private const float HandStripHeight = 30f;
+
+        /// <summary>The least height of the status line, one line of its type at the default Text Size; it grows with the Text Size.</summary>
+        private static float StatusLineMinHeight => Tokens.Type.Scaled(30f);
         private const float HandStripGap = 12f;
         private const float MenuWidth = 300f;
         private const float ButtonHeight = 52f;
@@ -656,7 +659,7 @@ namespace StarCartel.Presentation
                     if (left + width > maxRight) left = Mathf.Max(floor, maxRight - width);
                     width = Mathf.Min(width, maxRight - left);
                 }
-                var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, 30f);
+                var lines = Mathf.Max(promptText.GetPreferredValues(promptText.text, width, float.PositiveInfinity).y, StatusLineMinHeight);
                 var rect = promptText.rectTransform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
                 rect.pivot = new Vector2(0f, 1f);
@@ -669,7 +672,7 @@ namespace StarCartel.Presentation
             {
                 // Nothing asked: SYSTEMS alone, centred.
                 var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
-                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, Mathf.Min(room, StatusLineMaxWidth), systemsWidth, GameAreas.StatusLineTop, 30f);
+                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, Mathf.Min(room, StatusLineMaxWidth), systemsWidth, GameAreas.StatusLineTop, StatusLineMinHeight);
                 systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
                 statusHeight = 0f;
             }
@@ -1647,7 +1650,7 @@ namespace StarCartel.Presentation
             // Answering an action, the one hand card that reacts is a Raise Shields that can answer; playing it lowers a raised hand.
             if (screen.HandAnswersOnly && screen.Hand.Any(c => c.InstanceId == id))
             {
-                if (screen.InputLocked || !screen.UsableSpecialCards.Contains(id)) return null;
+                if (screen.InputLocked || !screen.IsUsableWhileAnswering(id)) return null;
                 return () =>
                 {
                     _raisedHandDemand = null;
@@ -2445,7 +2448,7 @@ namespace StarCartel.Presentation
             var dim = ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted);
             // Double Taxes chosen so far are already in the amount; the multiplier beside it says why it is larger.
             var multiplier = offer.DoubleTaxes > 0
-                ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{1 << offer.DoubleTaxes}</color>" : "";
+                ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{offer.Multiplier}</color>" : "";
             var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Small, CardPalette.Crystal, TextAlignmentOptions.Center,
                 $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>");
             tax.textWrappingMode = TextWrappingModes.NoWrap;

@@ -454,6 +454,27 @@ namespace StarCartel.Tests
         private static string Cr(int amount) => Crystals.Format(amount);
 
         [Test]
+        public void ALevyDroppedOnAnyZoneItIsOffered_WithOneStarSystemAndADoubleTaxInHand_OffersTheDoubleTaxChoiceInsteadOfSubmitting(
+            [Values] bool universal)
+        {
+            var levy = universal ? Universal : Regional;
+            var probe = TaxReadySession(2, new[] { Draco }, levy, DoubleTax);
+            var zones = probe.Screen.DropZones[IdOf(probe, levy)].Select(o => o.Zone).Where(z => !z.Equals(DropZone.Vault)).ToArray();
+            CollectionAssert.IsNotEmpty(zones);
+
+            foreach (var zone in zones)
+            {
+                var session = TaxReadySession(2, new[] { Draco }, levy, DoubleTax);
+
+                session.DropCard(IdOf(session, levy), zone);
+
+                Assert.IsNotNull(session.Screen.Confirmation, $"A drop on {zone} went past the confirm step.");
+                Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, session.Screen.View.PlaysLeft, $"A drop on {zone} played the levy at once.");
+                CollectionAssert.AreEqual(new[] { IdOf(session, DoubleTax) }, session.Screen.SelectableCards);
+            }
+        }
+
+        [Test]
         public void WhileChoosingTheStarSystem_BothDoubleTaxesCanBeChosen_AndTheHintShowsOnTheStatusLine([Values] bool universal, [Values] bool dragged)
         {
             var session = ChoosingTheStarSystem(universal, dragged);
