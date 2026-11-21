@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -87,6 +88,42 @@ namespace StarCartel.Tests
             Assert.IsFalse(moveLog.IsOpen);
             yield return Click(mouse, Centre((RectTransform)log.transform), () => moveLog.IsOpen, "the Move Log to open");
             Assert.IsTrue(moveLog.IsOpen, $"Clicking the LOG pill opens the Move Log: {shape}.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutRaiseShieldsInHand_TheLedgerDisablesTheButtonAndShowsWhy(
+            [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var scenario = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            GameLaunch.Setup = new GameSetup(scenario);
+            yield return PlayModeWait.OpenGameScene();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var (platform, dp, width, height) = Window(shape);
+            yield return UseWindow(layout, platform, dp, width, height);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(scenario, openHands: true);
+            session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards)
+                .First(c => c.Definition.Id == "planet.draco").InstanceId);
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null, "the viewer's Ledger row to be drawn");
+            Canvas.ForceUpdateCanvases();
+
+            var ledger = renderer.Ledger.Root;
+            var shields = ledger.GetComponentsInChildren<Button>().Single(b => b.name == "RAISE SHIELDS");
+            Assert.IsFalse(shields.IsInteractable());
+            var reason = ledger.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text == "Not in hand");
+            Assert.IsNotNull(reason, "The Ledger explains why Raise Shields is disabled.");
+            var note = ledger.GetComponentsInChildren<TMP_Text>().Single(t => t.text == session.Screen.PaymentOutcome);
+            var buttonBounds = GameAreas.LocalRect(ledger, (RectTransform)shields.transform);
+            var reasonBounds = GameAreas.LocalRect(ledger, reason.rectTransform);
+            Assert.LessOrEqual(reasonBounds.yMax, buttonBounds.yMin, "The reason sits under Raise Shields.");
+            Assert.GreaterOrEqual(reasonBounds.yMin, GameAreas.LocalRect(ledger, renderer.Ledger.ViewerRow).yMin - 0.5f);
+            Assert.GreaterOrEqual(GameAreas.LocalRect(ledger, note.rectTransform).yMin, buttonBounds.yMax,
+                "The Planet note has its own room above the controls.");
         }
 
         private static T FindIn<T>(ScreenRenderer renderer, string name) where T : Component =>

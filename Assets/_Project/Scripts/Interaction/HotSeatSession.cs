@@ -1620,7 +1620,8 @@ namespace StarCartel.Interaction
                 coach: CurrentStep is TutorialStep open && !hidden && !playing && waitingOnAI == null ? new CoachNote(open.Coach, _tutorialStep + 1, _tutorial.Steps.Count) : null,
                 tutorialComplete: tutorialComplete && !playing,
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
-                confirmationHint: ConfirmationHintFor(view));
+                confirmationHint: ConfirmationHintFor(view),
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1745,6 +1746,13 @@ namespace StarCartel.Interaction
             if (outcome.Ending == GameEnding.ThreeCompleteSystems) return $"with {count}";
             // Every winner of a Tie holds as many Complete Systems and as much in the Vault.
             return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
+        }
+
+        private static string RaiseShieldsDisabledReason(PlayerView view, ShieldDecision shield, bool canRaiseShields)
+        {
+            if (shield == null || shield.Player != view.Viewer || canRaiseShields) return null;
+            if (!view.Hand.Any(c => c.Definition.ActionType == ActionType.RaiseShields)) return "Not in hand";
+            return view.Viewer == view.ActivePlayer && view.PlaysLeft == 0 ? "No plays left" : null;
         }
 
         /// <summary>
