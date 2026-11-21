@@ -1190,6 +1190,42 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator FilledCommPodPills_CentreTheirGlyphs(
+            [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(2);
+                yield return UseLayout(portrait: false);
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var seats = new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer };
+                var difficulties = new[] { Difficulty.Normal, Difficulty.Hard };
+
+                yield return Show(Game.Create(2, 7UL), seats, difficulties);
+                var pod = _renderer.CommPodOf(P1);
+                var next = (RectTransform)pod.Find("Next");
+                AssertPillTextCentred(next, 1080f, next.GetComponentInChildren<TMP_Text>());
+                var difficulty = pod.GetComponentsInChildren<TMP_Text>().Single(t => t.text == "HARD");
+                AssertPillTextCentred((RectTransform)difficulty.transform.parent, 1080f, difficulty);
+
+                yield return Show(OpponentsAtMatchPoint(2), seats, difficulties);
+                pod = _renderer.CommPodOf(P1);
+                var matchPoint = (RectTransform)pod.Find("Match Point");
+                AssertPillTextCentred(matchPoint, 1080f, matchPoint.GetComponentInChildren<TMP_Text>());
+                var group = pod.Find("Miniature Holo Floor/Lyra");
+                AssertPillTextCentred((RectTransform)group.Find("Complete pill"), 1080f, group.Find("Amount").GetComponent<TMP_Text>());
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DifficultyFollowsTheAIName_AndStaysClearOfCornerTags([Values(false, true)] bool portrait)
         {
             yield return Open(5);
