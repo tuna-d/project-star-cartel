@@ -45,6 +45,9 @@ namespace StarCartel.Interaction
         /// <summary>How many Double Taxes the amount already includes.</summary>
         public int DoubleTaxes { get; }
 
+        /// <summary>How many times the Tax is multiplied by the Double Taxes chosen: each one doubles it.</summary>
+        public int Multiplier => 1 << DoubleTaxes;
+
         public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
             System = system;
@@ -400,6 +403,13 @@ namespace StarCartel.Interaction
         /// Shields that can answer the action. The HAND button glows with it.
         /// </summary>
         public bool ShieldsPlayableFromHand => HandAnswersOnly && Hand.Any(c => UsableSpecialCards.Contains(c.InstanceId));
+
+        /// <summary>
+        /// Whether the hand card is usable while the viewer answers an action played on them: a Raise Shields that can answer
+        /// (see <see cref="HandAnswersOnly"/>). False for any card outside the hand.
+        /// </summary>
+        public bool IsUsableWhileAnswering(int cardId) =>
+            HandAnswersOnly && UsableSpecialCards.Contains(cardId) && Hand.Any(c => c.InstanceId == cardId);
 
         /// <summary>The Shield Chain the viewer is to answer, as the Shields Window or the payment shows it; null outside one.</summary>
         public ShieldPrompt ShieldPrompt { get; }
