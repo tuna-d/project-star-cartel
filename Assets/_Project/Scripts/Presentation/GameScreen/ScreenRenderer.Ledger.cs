@@ -496,8 +496,9 @@ namespace StarCartel.Presentation
             var undo = Quiet("UNDO", () => Undone?.Invoke(), LedgerUndoWidth, screen.ChosenCards.Count > 0);
             var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), LedgerPayWidth, screen.CanConfirm);
             if (screen.CanConfirm) ShowPayAmount(pay, row.ChosenTotal);
+            var shieldsColour = screen.CanRaiseShields ? CardPalette.Shield : Tokens.Colors.TextMuted;
             var shields = screen.ShieldPrompt != null
-                ? Outlined("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), LedgerShieldsWidth, screen.CanRaiseShields) : null;
+                ? Outlined("RAISE SHIELDS", shieldsColour, () => ShieldsRaised?.Invoke(), LedgerShieldsWidth, screen.CanRaiseShields) : null;
             var buttons = shields != null ? new[] { undo, shields, pay } : new[] { undo, pay };
             var widths = buttons.Select(b => b == pay ? LedgerPayWidth : b == shields ? LedgerShieldsWidth : LedgerUndoWidth).ToArray();
             var room = width - 2f * edge - (buttons.Length - 1) * gap;
