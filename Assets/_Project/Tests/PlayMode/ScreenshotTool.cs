@@ -1206,7 +1206,7 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
-        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the Vault, a Draco Planet Group (picked) with a Rogue Planet in it.
+        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the viewer has picked a Draco Planet and the Ledger shows where it goes.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesAPaymentTable_InLandscapeAndPortrait()
@@ -1221,12 +1221,13 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), new[] { "Nyra", "TUNA-D" }, openHands: true);
             session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
             void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
 
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
         }
 
         /// <summary>
