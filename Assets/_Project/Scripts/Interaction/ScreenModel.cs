@@ -372,6 +372,9 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool CanRaiseShields { get; }
 
+        /// <summary>Why the offered Raise Shields is disabled, or null when there is no reason to show.</summary>
+        public string RaiseShieldsDisabledReason { get; }
+
         /// <summary>
         /// The hand cards whose special use is available right now: a Raise Shields while the viewer may answer an action
         /// (<see cref="CanRaiseShields"/>), a Double Tax while a chosen levy's confirm step offers adding or removing it.
@@ -572,7 +575,8 @@ namespace StarCartel.Interaction
             CoachNote coach = null,
             bool tutorialComplete = false,
             IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
-            string confirmationHint = null)
+            string confirmationHint = null,
+            string raiseShieldsDisabledReason = null)
         {
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
@@ -627,6 +631,7 @@ namespace StarCartel.Interaction
             CanConfirm = canConfirm;
             CanAcceptAction = canAcceptAction;
             CanRaiseShields = canRaiseShields;
+            RaiseShieldsDisabledReason = raiseShieldsDisabledReason;
             ShieldPrompt = shieldPrompt;
             CanCancel = canCancel;
             Prompt = prompt;

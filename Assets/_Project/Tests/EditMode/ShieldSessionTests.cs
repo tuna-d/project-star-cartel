@@ -190,20 +190,27 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, events.OfType<PaymentMade>().Single().Payer);
         }
 
-        [Test]
-        public void ThePlayerOfTheAction_WithNoPlaysLeft_IsAskedAllTheSame_ButCannotRestoreIt()
+        [TestCase(true, "No plays left")]
+        [TestCase(false, "Not in hand")]
+        public void ThePlayerOfTheAction_WithNoPlaysLeft_IsAskedAllTheSame_ButCannotRestoreIt(bool holdsShields, string reason)
         {
-            var game = GameWhereOpponentsHaveBanked(new[] { Bounty, RaiseShields, Money1, Money2 }, new[] { RaiseShields });
+            var hand = holdsShields ? new[] { Bounty, RaiseShields, Money1, Money2 } : new[] { Bounty, Money1, Money2 };
+            var game = GameWhereOpponentsHaveBanked(hand, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money1).InstanceId));
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money2).InstanceId));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             var session = HotSeatSession.Start(game, openHands: true);
 
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
+            Assert.IsTrue(session.Screen.CanRaiseShields, "Answering an incoming action uses no play.");
+            Assert.IsNull(session.Screen.RaiseShieldsDisabledReason);
             session.RaiseShields();
             session.PlaybackFinished();
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.IsFalse(session.Screen.CanRaiseShields);
+            Assert.AreEqual(reason, session.Screen.RaiseShieldsDisabledReason);
             session.AcceptAction();
 
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionCancelled>());

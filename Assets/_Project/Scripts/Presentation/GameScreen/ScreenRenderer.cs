@@ -2046,11 +2046,11 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
         /// at, a ring that counts the seconds down, where the action stands, and the buttons to raise shields or let it
-        /// through. Without a Raise Shields the first button is dimmed and says "Not in hand" under it.
+        /// through. A disabled Raise Shields shows the session's reason underneath.
         /// </summary>
         private void ShowShieldsWindow(ScreenModel screen)
         {
-            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, noteHeight = 24f, buttonHeight = 64f;
+            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, buttonHeight = 64f;
             var prompt = screen.ShieldPrompt;
             var area = overlayArea.rect;
             var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
@@ -2083,7 +2083,7 @@ namespace StarCartel.Presentation
             }
 
             var buttonsTop = top + Gap;
-            var height = buttonsTop + buttonHeight + 4f + noteHeight + 20f;
+            var height = buttonsTop + buttonHeight + RaiseShieldsReasonGap + RaiseShieldsReasonHeight + 20f;
             Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
 
             // The ring: a faint track and, over it, the time left, with the whole seconds in the middle.
@@ -2111,13 +2111,19 @@ namespace StarCartel.Presentation
                 rect.SetParent(root, false);
                 Ui.Place(rect, pad + i * (buttonWidth + Gap), buttonsTop, buttonWidth, buttonHeight);
             }
-            if (!screen.CanRaiseShields)
-            {
-                var note = Ui.Text("Not in hand", root, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "Not in hand");
-                note.raycastTarget = false;
-                Ui.Place(note.rectTransform, pad, buttonsTop + buttonHeight + 4f, buttonWidth, noteHeight);
-            }
+            ShowRaiseShieldsReason(screen, root, pad, buttonsTop + buttonHeight, buttonWidth);
             ShowTimeLeft(screen);
+        }
+
+        private const float RaiseShieldsReasonGap = 4f;
+        private static float RaiseShieldsReasonHeight => Tokens.Type.Scaled(24f);
+
+        private void ShowRaiseShieldsReason(ScreenModel screen, RectTransform parent, float left, float buttonBottom, float width)
+        {
+            var reason = screen.RaiseShieldsDisabledReason;
+            if (reason == null) return;
+            var note = Ui.Text(reason, parent, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, reason);
+            Ui.Place(note.rectTransform, left, buttonBottom + RaiseShieldsReasonGap, width, RaiseShieldsReasonHeight);
         }
 
         private HoloButton RaiseShieldsButton(bool enabled) =>

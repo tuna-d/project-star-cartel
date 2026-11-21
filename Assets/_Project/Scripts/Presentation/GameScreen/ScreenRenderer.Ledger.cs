@@ -206,7 +206,8 @@ namespace StarCartel.Presentation
             var outcomeWidth = innerWidth - cardLeft - LedgerViewerEdge;
             var outcomeHeight = outcome != null
                 ? Mathf.Ceil(outcome.GetPreferredValues(outcome.text, outcomeWidth, float.PositiveInfinity).y) : 0f;
-            var viewerHeight = LedgerViewerRowHeight + (outcome != null ? outcomeHeight + 2f * LedgerOutcomeGap : 0f);
+            var viewerHeight = LedgerViewerRowHeight + (outcome != null ? outcomeHeight + 2f * LedgerOutcomeGap : 0f)
+                + LedgerShieldsReasonRoom(screen);
             var height = 2f * LedgerPadding + header + LedgerRowGap + LedgerHeaderGap
                 + (viewerRow != null ? viewerHeight + (otherCount > 0 ? LedgerRowGap : 0f) : 0f)
                 + pillLines * LedgerRowHeight + Mathf.Max(0, pillLines - 1) * LedgerRowGap;
@@ -422,6 +423,9 @@ namespace StarCartel.Presentation
             return line;
         }
 
+        private static float LedgerShieldsReasonRoom(ScreenModel screen) =>
+            screen?.RaiseShieldsDisabledReason != null ? RaiseShieldsReasonGap + RaiseShieldsReasonHeight : 0f;
+
         /// <summary>
         /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name,
         /// the cards picked so far as small cards each with a × that takes it back (nothing, no empty slots, until
@@ -499,12 +503,15 @@ namespace StarCartel.Presentation
             var room = width - 2f * edge - (buttons.Length - 1) * gap;
             var shrink = Mathf.Min(1f, room / widths.Sum());
             var buttonX = width - edge;
+            var buttonsTop = height - LedgerButtonHeight - 12f - LedgerShieldsReasonRoom(screen);
             for (var i = buttons.Length - 1; i >= 0; i--)
             {
                 var buttonWidth = widths[i] * shrink;
                 buttonX -= buttonWidth;
                 buttons[i].transform.SetParent(rect, false);
-                Ui.Place((RectTransform)buttons[i].transform, buttonX, height - LedgerButtonHeight - 12f, buttonWidth, LedgerButtonHeight);
+                Ui.Place((RectTransform)buttons[i].transform, buttonX, buttonsTop, buttonWidth, LedgerButtonHeight);
+                if (buttons[i] == shields)
+                    ShowRaiseShieldsReason(screen, rect, buttonX, buttonsTop + LedgerButtonHeight, buttonWidth);
                 buttonX -= gap;
             }
             view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
