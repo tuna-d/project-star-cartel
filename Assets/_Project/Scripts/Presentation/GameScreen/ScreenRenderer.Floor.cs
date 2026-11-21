@@ -50,6 +50,12 @@ namespace StarCartel.Presentation
         private const float FloorLabelSpacing = 6f;
         private const float FloorTaxPillPadding = 8f;
 
+        /// <summary>The TAX line under a header's name line: its height as a share of the name line's, and the air between the two lines.</summary>
+        private const float FloorTaxLineShare = 0.72f, FloorHeaderLineGap = 2f;
+
+        /// <summary>The smallest a header shrinks to (as a share of its full size) before its name is cut with "…".</summary>
+        private const float FloorMinHeaderScale = 0.5f;
+
         private readonly List<RectTransform> _floorColumns = new List<RectTransform>();
         private RectTransform _floor;
         private RectTransform _floorSurface;
@@ -176,10 +182,10 @@ namespace StarCartel.Presentation
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
         private readonly struct FloorGeometry
         {
-            public readonly float Scale, FullScale, Step, Pitch, Gap, LabelHeight, RowHeight, Top, LabelGap, TaxRoom;
+            public readonly float Scale, FullScale, Step, Pitch, Gap, LabelHeight, RowHeight, Top, LabelGap, TaxLineHeight;
 
             private FloorGeometry(float scale, float fullScale, float step, float pitch, float gap, float labelHeight, float rowHeight, float top,
-                float labelGap, float taxRoom)
+                float labelGap, float taxLineHeight)
             {
                 Scale = scale;
                 FullScale = fullScale;
@@ -190,7 +196,7 @@ namespace StarCartel.Presentation
                 RowHeight = rowHeight;
                 Top = top;
                 LabelGap = labelGap;
-                TaxRoom = taxRoom;
+                TaxLineHeight = taxLineHeight;
             }
 
             /// <summary>
@@ -205,8 +211,8 @@ namespace StarCartel.Presentation
             /// <summary>How far the cards in front of a hovered card slide down in the payment layout: a share of a card's height in this column's scale.</summary>
             public float AccordionShift => CardHeightScaled * PaymentAccordion.DropShare;
 
-            /// <summary>Where the cards of a column start, below its label.</summary>
-            public float StackTop => LabelHeight + LabelGap;
+            /// <summary>Where the cards of a column start, below its header (the name line and, outside the payment layout, the TAX line).</summary>
+            public float StackTop => LabelHeight + TaxLineHeight + LabelGap;
 
             /// <summary>The height of a column of <paramref name="slots"/> cards and outlines, label included.</summary>
             public float ColumnHeight(int slots) => StackTop + CardHeightScaled + Mathf.Max(0, slots - 1) * Step;
@@ -241,21 +247,19 @@ namespace StarCartel.Presentation
 
                 var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var labelGap = FloorLabelGap + extraGap;
-                var taxRoom = accordion ? 0f : TaxChipHeight(labelHeight) + FloorLabelGap;
-                var stackRoom = rowHeight - labelHeight - labelGap;
+                var taxLine = accordion ? 0f : TaxLineHeightFor(labelHeight) + FloorHeaderLineGap;
+                var stackRoom = rowHeight - labelHeight - taxLine - labelGap;
                 // With the accordion a column also has room below for the tail its cards slide to when the first is hovered:
                 // the drop, a share of a card's height, below where the last card rests.
                 var accordionTail = accordion && mostSlots > 1;
                 var drop = accordionTail ? CardHeight * PaymentAccordion.DropShare : 0f;
-                var byHeight = stackRoom / (CardHeight + drop + taxRoom + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                var byHeight = stackRoom / (CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
-                // A short portrait Floor must still reserve the Tax row and reflection below both rows. Readability's
+                // A short portrait Floor must still reserve the header and reflection of both rows. Readability's
                 // preferred minimum cannot force those columns outside the Floor. Payment keeps its existing minimum.
                 if (!accordion) scale = Mathf.Max(Mathf.Min(scale, byHeight), FloorSmallestCardScale);
 
-                taxRoom *= scale;
-                stackRoom -= taxRoom;
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
                 float step;
@@ -270,10 +274,10 @@ namespace StarCartel.Presentation
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
-                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step + drop * scale + taxRoom;
+                var content = labelHeight + taxLine + labelGap + CardHeight * scale + (mostSlots - 1) * step + drop * scale;
                 var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
-                return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, taxRoom);
+                return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, taxLine);
             }
         }
 
@@ -323,7 +327,7 @@ namespace StarCartel.Presentation
             var slots = paying ? Mathf.Max(1, column.Stack.Count) : FloorGeometry.SlotsOf(column);
             var width = geometry.CardWidthScaled;
             var stackHeight = geometry.ColumnHeight(slots);
-            var height = stackHeight + (!paying && !unassigned ? geometry.TaxRoom : 0f);
+            var height = stackHeight;
 
             var back = Ui.Panel(unassigned ? "Column Unassigned" : $"Column {system}", floor, Color.clear, roundedSprite);
             var rect = back.rectTransform;
@@ -336,8 +340,7 @@ namespace StarCartel.Presentation
                 rim = ShowCompleteFrame(rect, colour, 0f, width, stackHeight - geometry.StackTop, geometry.RimReach, geometry.StackTop);
             }
 
-            ShowColumnLabel(screen, rect, column, colour, geometry);
-            if (!paying && !unassigned) ShowTaxChip(screen, rect, column, geometry, stackHeight);
+            ShowColumnLabel(screen, rect, column, colour, geometry, withTax: !paying && !unassigned);
 
             // Its faint reflection in the glass, just under the last card or outline.
             var reflection = Ui.Panel("Reflection", rect, CardPalette.WithAlpha(colour, FloorReflectionOpacity), Surfaces.Reflection);
@@ -507,11 +510,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The standing label over a column, centred on it and allowed the column's pitch: a colour pill when complete, the
-        /// Star System's name in its colour and "held / size"; the Unassigned Rogue Planets' column reads
-        /// "Unassigned". Shrinks as a whole when the pitch is too narrow for it.
+        /// The standing header over a column, centred on it and allowed the column's pitch less the least gap between two headers.
+        /// Its name line: a colour pill when complete, the Star System's name in its colour and "held / size"; the Unassigned
+        /// Rogue Planets' column reads "Unassigned". Under it (outside the payment layout) the TAX line: the group's live Tax,
+        /// Add-ons included, in gold, a colour pill when complete. Both lines shrink together when the room is too narrow;
+        /// below <see cref="FloorMinHeaderScale"/> the name is cut with "…" instead.
         /// </summary>
-        private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry)
+        private void ShowColumnLabel(ScreenModel screen, RectTransform column, FloorColumn data, Color colour, FloorGeometry geometry, bool withTax)
         {
             var height = geometry.LabelHeight;
             var size = Tokens.Type.Interface(height * 0.62f);
@@ -537,30 +542,63 @@ namespace StarCartel.Presentation
 
             var padding = data.IsComplete ? FloorTaxPillPadding : 0f;
             var total = parts.Sum(p => p.Width) + (parts.Count - 1) * FloorLabelSpacing + 2f * padding;
+
+            RectTransform taxPill = null;
+            TMP_Text taxText = null;
+            var taxWidth = 0f;
+            if (withTax)
+            {
+                taxPill = CreateTaxLine(screen, column, data, geometry, out taxText);
+                taxWidth = taxText.GetPreferredValues(taxText.text).x + 2f * FloorTaxPillPadding;
+            }
+
+            // The Unassigned column's label stays inside its column; the others may use the pitch beside it.
+            var room = data.IsUnassigned ? column.rect.width - 2f * FloorLabelSpacing : Mathf.Max(column.rect.width, geometry.Pitch - FloorMinColumnGap);
+            // The fit is checked on the wider of the two lines, and both lines take the same size.
+            var widest = Mathf.Max(total, taxWidth);
+            var shrink = widest > room ? Mathf.Max(room / widest, FloorMinHeaderScale) : 1f;
+            var available = room / shrink;
+            if (total > available)
+            {
+                // Even at the smallest size the name does not fit: it is cut with "…" and the rest of the line keeps its width.
+                parts[0] = (nameText, Mathf.Max(0f, parts[0].Width - (total - available)));
+                nameText.overflowMode = TextOverflowModes.Ellipsis;
+                total = available;
+            }
+            if (taxWidth > available)
+            {
+                taxText.overflowMode = TextOverflowModes.Ellipsis;
+                taxWidth = available;
+            }
+
             var x = padding;
             foreach (var part in parts)
             {
                 Ui.Place(part.Text.rectTransform, x, 0f, part.Width, height);
                 x += part.Width + FloorLabelSpacing;
             }
-            // The Unassigned column's label stays inside its column; the others may use the pitch beside it.
-            var room = data.IsUnassigned ? column.rect.width - 2f * FloorLabelSpacing : Mathf.Max(column.rect.width, geometry.Pitch - FloorMinColumnGap);
-            var shrink = total > room ? room / total : 1f;
             Ui.Place(label, (column.rect.width - total * shrink) / 2f, 0f, total, height);
             label.localScale = new Vector3(shrink, shrink, 1f);
             if (data.IsComplete)
                 foreach (var part in parts)
                     Ui.CentrePillText(part.Text, label);
+
+            if (taxPill == null) return;
+            var lineHeight = TaxLineHeightFor(height);
+            Ui.Place(taxPill, (column.rect.width - taxWidth * shrink) / 2f, (height + FloorHeaderLineGap) * shrink, taxWidth, lineHeight);
+            taxPill.localScale = new Vector3(shrink, shrink, 1f);
+            Ui.Stretch(taxText.rectTransform);
+            Ui.CentrePillText(taxText, taxPill);
         }
 
-        private static float TaxChipHeight(float labelHeight) =>
-            Mathf.Max(labelHeight, Tokens.Type.Interface(labelHeight * 0.62f) * 1.6f);
+        private static float TaxLineHeightFor(float labelHeight) => labelHeight * FloorTaxLineShare;
 
-        /// <summary>The group's live Tax, including Add-ons, below its last card or missing outline.</summary>
-        private void ShowTaxChip(ScreenModel screen, RectTransform column, FloorColumn data, FloorGeometry geometry, float stackHeight)
+        /// <summary>The group's live Tax line, including Add-ons: gold text in an outlined pill, or a Star System colour fill when complete.</summary>
+        private RectTransform CreateTaxLine(ScreenModel screen, RectTransform column, FloorColumn data, FloorGeometry geometry, out TMP_Text text)
         {
             var gold = CardPalette.Crystal;
-            var pill = Ui.Panel("Tax", column, data.IsComplete ? gold : CardPalette.WithAlpha(gold, 0.1f), roundedSprite);
+            var colour = CardPalette.SystemColour(data.System.Value);
+            var pill = Ui.Panel("Tax", column, data.IsComplete ? colour : CardPalette.WithAlpha(gold, 0.1f), roundedSprite);
             pill.raycastTarget = false;
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             if (!data.IsComplete)
@@ -572,17 +610,12 @@ namespace StarCartel.Presentation
                 border.raycastTarget = false;
                 Ui.Stretch(border.rectTransform);
             }
-            var text = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Interface(geometry.LabelHeight * 0.62f),
+            text = Ui.Text("Amount", pill.transform, boldFont, Tokens.Type.Interface(geometry.LabelHeight * 0.62f * FloorTaxLineShare / 0.8f),
                 data.IsComplete ? Tokens.Colors.Background : gold, TextAlignmentOptions.Center, "TAX " + Crystals.Format(data.Tax));
             text.raycastTarget = false;
-            var width = text.GetPreferredValues(text.text).x + 2f * FloorTaxPillPadding;
-            var height = TaxChipHeight(geometry.LabelHeight);
-            var shrink = Mathf.Min(geometry.Scale, column.rect.width / width);
-            Ui.Place(pill.rectTransform, (column.rect.width - width * shrink) / 2f, stackHeight + FloorLabelGap * geometry.Scale, width, height);
-            pill.rectTransform.localScale = new Vector3(shrink, shrink, 1f);
-            Ui.Stretch(text.rectTransform);
-            Ui.CentrePillText(text, pill.rectTransform);
+            text.overflowMode = TextOverflowModes.Overflow;
             RememberTaxLabel(screen.Viewer, data.System.Value, data.ZoneIndex, text, text.text, amount => "TAX " + Crystals.Format(amount));
+            return pill.rectTransform;
         }
 
         /// <summary>The shared Complete System label: a Star System colour fill behind dark text.</summary>
