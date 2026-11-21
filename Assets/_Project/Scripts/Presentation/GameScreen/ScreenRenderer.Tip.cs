@@ -82,7 +82,7 @@ namespace StarCartel.Presentation
 
             var height = bodyTop + bodyHeight + 14f;
             // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
-            if (place == NotePlace.TopLeft) Ui.Place(root, 24f, 24f, width, height);
+            if (place == NotePlace.TopLeft) Ui.Place(root, GameAreas.PauseSideInset, 24f, width, height);
             else Ui.Place(root, (area.width - width) / 2f,
                 topFor != null ? topFor(height) : area.height * (place == NotePlace.BelowLedger ? 0.433f : TipTopShare), width, height);
             var words = root.childCount;

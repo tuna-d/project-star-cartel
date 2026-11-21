@@ -7,6 +7,9 @@ namespace StarCartel.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CommandDeckGraphic : MaskableGraphic
     {
+        internal const float TabSlant = 26f;
+        internal const float TabSeam = 4f;
+
         public enum Shape { Frame, Tab, Key, Launch, Tile, Card, Table, Previous, Next, EmptySeat, Segment, OnlineTab }
         public Shape Drawing { get; set; }
         public int Seats { get; set; }
@@ -27,10 +30,10 @@ namespace StarCartel.Presentation
             {
                 // The left edge follows the mission tab's right slant. Keep the dark cut
                 // inside this outline, so both tabs form a single strip.
-                Polygon(mesh, new[] { new Vector2(26, 0), new Vector2(30, 0),
-                    new Vector2(4, h), new Vector2(0, h) }, Tokens.Colors.Background);
-                Polygon(mesh, new[] { new Vector2(30, 0), new Vector2(w, 0),
-                    new Vector2(w - 26, h), new Vector2(4, h) }, color);
+                Polygon(mesh, new[] { new Vector2(TabSlant, 0), new Vector2(TabSlant + TabSeam, 0),
+                    new Vector2(TabSeam, h), new Vector2(0, h) }, Tokens.Colors.Background);
+                Polygon(mesh, new[] { new Vector2(TabSlant + TabSeam, 0), new Vector2(w, 0),
+                    new Vector2(w - TabSlant, h), new Vector2(TabSeam, h) }, color);
                 return;
             }
             if (Drawing == Shape.Table)
@@ -87,7 +90,7 @@ namespace StarCartel.Presentation
             switch (Drawing)
             {
                 case Shape.Tab:
-                    points = new[] { new Vector2(0, 0), new Vector2(w, 0), new Vector2(w - 26, h), new Vector2(0, h) };
+                    points = new[] { new Vector2(0, 0), new Vector2(w, 0), new Vector2(w - TabSlant, h), new Vector2(0, h) };
                     break;
                 case Shape.Key:
                     points = new[] { new Vector2(12, 0), new Vector2(w, 0), new Vector2(w - 12, h), new Vector2(0, h) };
