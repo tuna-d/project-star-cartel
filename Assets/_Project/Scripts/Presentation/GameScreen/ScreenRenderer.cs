@@ -1970,6 +1970,18 @@ namespace StarCartel.Presentation
             var note = _style.Body("Note", root, winner.Note, alignment: TextAlignmentOptions.Center);
             Ui.Place(note.rectTransform, 0f, WinnerNoteTop, area.width, NoteHeight);
 
+            var systemsTop = WinnerSystemsTop;
+            if (winner.WinningMove != null)
+            {
+                var line = _style.Body("Winning move", root, winner.WinningMove,
+                    alignment: TextAlignmentOptions.Center, colour: Tokens.Colors.Accent);
+                var lineWidth = area.width - 2f * SummaryMargin;
+                var lineTop = WinnerNoteTop + Mathf.Max(NoteHeight, note.preferredHeight);
+                var lineHeight = Mathf.Ceil(line.GetPreferredValues(line.text, lineWidth, Mathf.Infinity).y);
+                Ui.Place(line.rectTransform, SummaryMargin, lineTop, lineWidth, lineHeight);
+                systemsTop = Mathf.Max(systemsTop, lineTop + lineHeight + Gap);
+            }
+
             // Reserve every summary row and the buttons before fitting the systems into the remaining room.
             var summaryBottom = area.height - WinnerButtonsBottom - Gap;
             var systemsLimit = summaryBottom - (winner.Summary.Count + 1) * SummaryMinRowHeight - Gap;
@@ -1987,10 +1999,10 @@ namespace StarCartel.Presentation
                 systemsHeight = winner.Winners.Count * (ChipHeight + 2f * Gap) - 2f * Gap;
             }
             var systemsScale = Mathf.Min(1f, (area.width - 2f * SummaryMargin) / systems.rect.width,
-                Mathf.Max(0f, systemsLimit - WinnerSystemsTop) / systemsHeight);
-            Ui.Place(systems, (area.width - systems.rect.width * systemsScale) / 2f, WinnerSystemsTop, systems.rect.width, systemsHeight);
+                Mathf.Max(0f, systemsLimit - systemsTop) / systemsHeight);
+            Ui.Place(systems, (area.width - systems.rect.width * systemsScale) / 2f, systemsTop, systems.rect.width, systemsHeight);
             systems.localScale = Vector3.one * systemsScale;
-            ShowGameSummary(screen, root, WinnerSystemsTop + systemsHeight * systemsScale + Gap, summaryBottom);
+            ShowGameSummary(screen, root, systemsTop + systemsHeight * systemsScale + Gap, summaryBottom);
 
             var playAgain = _style.PrimaryButton(root, "PLAY AGAIN", () => PlayAgainChosen?.Invoke(), size: Tokens.Type.Label);
             playAgain.name = "PlayAgain";

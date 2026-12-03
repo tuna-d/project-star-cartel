@@ -917,8 +917,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> CompleteSystems { get; }
 
+        /// <summary>How the winning move completed the game, if known.</summary>
+        public string WinningMove { get; }
+
         public WinnerScreen(IReadOnlyList<PlayerId> winners, GameEnding ending, string title, string note,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems, IReadOnlyList<WinnerSummaryRow> summary)
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems, IReadOnlyList<WinnerSummaryRow> summary,
+            string winningMove = null)
         {
             Winners = winners;
             Ending = ending;
@@ -926,6 +930,7 @@ namespace StarCartel.Interaction
             Note = note;
             CompleteSystems = completeSystems;
             Summary = summary;
+            WinningMove = winningMove;
         }
     }
 }
