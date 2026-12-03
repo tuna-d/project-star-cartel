@@ -78,7 +78,8 @@ namespace StarCartel.Tests
 
             var labels = card.Rect.GetComponentsInChildren<TMP_Text>();
             var headline = labels.Single(label => label.text == summary.Text);
-            var detail = labels.Single(label => label.text == summary.BeforeAfter);
+            // The card glues each arrow to its figures with no-break spaces, so compare with plain spaces.
+            var detail = labels.Single(label => label.text.Replace('\u00A0', ' ') == summary.BeforeAfter);
             detail.ForceMeshUpdate();
             Assert.IsFalse(detail.isTextTruncated, "The full change is visible.");
             var detailBox = BoxIn(card.Rect, detail.rectTransform);
