@@ -1315,6 +1315,27 @@ namespace StarCartel.Interaction
                 else continue;
                 offers.Add(new SystemTaxOffer(target.System.Value, view.TaxLevyAmount(viewer, target.System.Value, _chosen.Count), payers, _chosen.Count));
             }
+            return offers.OrderByDescending(offer => offer.Tax).ThenBy(offer => offer.System).ToArray();
+        }
+
+        private IReadOnlyList<PlayerPaymentOffer> PlayerPaymentOffers(PlayerView view)
+        {
+            var offers = new List<PlayerPaymentOffer>();
+            var isBounty = view.Hand.Any(c => c.InstanceId == _selectedCard && c.Definition.ActionType == ActionType.Bounty);
+            foreach (var target in _targets)
+            {
+                if (!(target.Player is PlayerId player)) continue;
+                int owed;
+                if (target.Command is PlayTaxLevy levy)
+                    owed = view.TaxLevyAmount(levy.Player, levy.System, _chosen.Count);
+                else if (isBounty && target.Command is PlayAction)
+                    owed = CoreInfo.BountyAmount;
+                else
+                    continue;
+
+                var tableValue = _game.PayableCards(player).Sum(c => c.Definition.CashValue);
+                offers.Add(new PlayerPaymentOffer(player, owed, Math.Min(owed, tableValue)));
+            }
             return offers;
         }
 
@@ -1631,7 +1652,8 @@ namespace StarCartel.Interaction
                 tutorialComplete: tutorialComplete && !playing,
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
                 confirmationHint: ConfirmationHintFor(view),
-                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields));
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
+                playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null);
 
             EndTurnIfNothingElseLeft();
         }
