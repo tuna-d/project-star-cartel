@@ -550,7 +550,8 @@ namespace StarCartel.Tests
                     var planet = session.Screen.View.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.cassiopeia");
                     session.SelectCard(Hand(session, "action.spy-satellite"));
                     session.ChoosePlay(0);
-                    session.ClickCard(planet.InstanceId);
+                    // Vex has one Planet to steal, so the play picks it by itself; clicking it again would clear it.
+                    if (!session.Screen.TargetedCards.Contains(planet.InstanceId)) session.ClickCard(planet.InstanceId);
                     if (session.Screen.Confirmation != null) session.Confirm();
                     session.PlaybackFinished();
                     PlayOut(session);
