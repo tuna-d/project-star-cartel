@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using StarCartel.AI;
 using StarCartel.GameCore;
 
@@ -116,6 +117,8 @@ namespace StarCartel.Interaction
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+        // An event can wait for a different viewer's Handoff Screen. Keep its line with the event until it is released.
+        private readonly ConditionalWeakTable<GameEvent, string> _beforeAfterLines = new ConditionalWeakTable<GameEvent, string>();
         private readonly List<GameEvent> _planetReceipts = new();
         private string _winningMove;
 
@@ -958,6 +961,7 @@ namespace StarCartel.Interaction
             var accepted = true;
             foreach (var command in commands)
             {
+                var before = Spectating ? null : TableFigures.Of(_game.ViewFor(command.Player));
                 var result = _game.Execute(command);
                 _rejection = result.RejectionReason;
                 if (!result.Accepted)
@@ -965,6 +969,7 @@ namespace StarCartel.Interaction
                     accepted = false;
                     break;
                 }
+                if (before != null) RecordBeforeAfter(result.Events, before, command.Player);
                 events.AddRange(result.Events);
             }
             if (events.Count > 0)
@@ -977,6 +982,27 @@ namespace StarCartel.Interaction
             }
             Refresh();
             return accepted;
+        }
+
+        private void RecordBeforeAfter(IReadOnlyList<GameEvent> events, TableFigures before, PlayerId commandPlayer)
+        {
+            TableFigures after = null;
+            foreach (var gameEvent in events)
+            {
+                PlayerId? target = gameEvent switch
+                {
+                    PaymentMade payment => payment.Payer,
+                    PlanetStolen stolen => stolen.Victim,
+                    PlanetsSwapped swapped => swapped.Opponent,
+                    SystemInvaded invaded => invaded.Victim,
+                    _ => (PlayerId?)null
+                };
+                if (target == null) continue;
+
+                after ??= TableFigures.Of(_game.ViewFor(commandPlayer));
+                var line = new MovePhrasing(target, _names).BeforeAfter(gameEvent.SeenBy(target.Value), before, after);
+                if (line != null) _beforeAfterLines.Add(gameEvent, line);
+            }
         }
 
         /// <summary>
@@ -1050,7 +1076,8 @@ namespace StarCartel.Interaction
         private IReadOnlyList<ActionSummary> SummariesToPlay(PlayerId viewer)
         {
             if (!_actionSummaryOn || Spectating || _eventsToPlay.Count == 0) return NoSummaries;
-            return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay);
+            return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay,
+                gameEvent => _beforeAfterLines.TryGetValue(gameEvent, out var line) ? line : null);
         }
 
         /// <summary>

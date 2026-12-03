@@ -983,24 +983,30 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Saves the What just happened side card under the LOG pill as <c>Logs/screenshot-summary-card-landscape.png</c> and
-        /// <c>Logs/screenshot-summary-card-portrait.png</c>: Vex charged Player 1 with a Bounty and took two Planets.
+        /// <c>Logs/screenshot-summary-card-portrait.png</c>: paying Vex's Bounty changes the viewer's Vault and Draco.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesTheSummaryCard_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
             GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            var names = new[] { "Vex", "Player 1" };
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), names,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var deck = GameCore.DeckFactory.CreateDeck();
-            var planets = new[] { "planet.cygnus", "planet.lyra" }
-                .Select((id, i) => new GameCore.Card(900 + i, deck.First(d => d.Id == id))).ToArray();
-            var summary = new ActionSummary(new GameCore.TurnStarted(new GameCore.PlayerId(1)), new GameCore.PlayerId(1),
-                $"Vex charged you {Crystals.Format(5)} (Bounty) · Vault empty, you gave Cygnus and Lyra.", planets, 0);
+            var session = GameLaunch.Setup.Start(7UL);
+            foreach (var id in session.Screen.SelectableCards.ToArray())
+            {
+                session.ClickCard(id);
+                if (session.Screen.CanConfirm) break;
+            }
+            session.Confirm();
+            var summary = session.Screen.SummariesToPlay.Single();
+            Assert.IsNotEmpty(summary.BeforeAfter);
+            session.PlaybackFinished();
 
             foreach (var (platform, dp, width, height, file) in new[]
             {
@@ -1009,10 +1015,12 @@ namespace StarCartel.Tests
             })
             {
                 yield return Prepare(layout, platform, dp, width, height);
-                renderer.SummaryCard.SetNames(new[] { "Player 1", "Vex", "Nyra", "Korr" });
+                renderer.Render(session.Screen, false);
                 renderer.SummaryCard.Clear();
                 renderer.SummaryCard.Offer(new[] { summary });
-                yield return new WaitForSecondsRealtime(0.6f);
+                var group = renderer.SummaryCard.GetComponent<CanvasGroup>();
+                yield return PlayModeWait.Until(() => renderer.SummaryCard.Shown == summary && group.alpha == 1f,
+                    "the Action Summary to appear");
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, file);
             }
