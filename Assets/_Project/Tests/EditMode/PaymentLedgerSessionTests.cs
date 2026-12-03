@@ -293,6 +293,75 @@ namespace StarCartel.Tests
             Assert.IsFalse(session.Screen.CanConfirm);
         }
 
+        // --- the Vault as Value Stacks ---
+
+        private static HotSeatSession PayingFromACrowdedVault()
+        {
+            // A turn allows three plays, so three Vault cards: two of one value, one of another.
+            var vault = new[] { Money1, Money5, Money1 };
+            var session = Session(Nothing, new[] { Bounty }, new[] { vault });
+            Charge(session, Bounty, P1);
+            return session;
+        }
+
+        [Test]
+        public void VaultStacks_GroupTheVaultByCashValue_HighestFirst()
+        {
+            var session = PayingFromACrowdedVault();
+
+            var stacks = session.Screen.VaultStacks;
+
+            CollectionAssert.AreEqual(new[] { 5, 1 }, stacks.Select(s => s.CashValue));
+            CollectionAssert.AreEqual(new[] { 1, 2 }, stacks.Select(s => s.Count));
+            CollectionAssert.AreEqual(new[] { 0, 0 }, stacks.Select(s => s.Picked));
+            Assert.AreEqual(session.Screen.Vault.Count, stacks.Sum(s => s.Cards.Count), "Every Vault card is in exactly one stack.");
+            foreach (var stack in stacks) Assert.IsTrue(stack.Cards.All(c => c.Definition.CashValue == stack.CashValue));
+        }
+
+        [Test]
+        public void VaultStacks_CountPickedCards_AsTheyArePickedAndPutBack()
+        {
+            var session = PayingFromACrowdedVault();
+            var ones = session.Screen.VaultStacks.Single(s => s.CashValue == 1);
+            var first = ones.TopUnpicked;
+            Assert.IsNotNull(first);
+
+            session.ClickCard(first.InstanceId);
+            var picked = session.Screen.VaultStacks.Single(s => s.CashValue == 1);
+            Assert.AreEqual(1, picked.Picked);
+            Assert.AreEqual(2, picked.Count, "Picking leaves the card in its stack.");
+            Assert.AreNotEqual(first.InstanceId, picked.TopUnpicked.InstanceId, "The next click takes the next card.");
+            Assert.AreEqual(first.InstanceId, picked.TopPicked.InstanceId);
+
+            session.ClickCard(picked.TopUnpicked.InstanceId);
+            Assert.AreEqual(2, session.Screen.VaultStacks.Single(s => s.CashValue == 1).Picked);
+            Assert.IsNull(session.Screen.VaultStacks.Single(s => s.CashValue == 1).TopUnpicked, "Every card of the stack is picked.");
+            Assert.AreEqual(0, session.Screen.VaultStacks.Single(s => s.CashValue == 5).Picked, "Other stacks are untouched.");
+
+            session.ClickCard(session.Screen.VaultStacks.Single(s => s.CashValue == 1).TopPicked.InstanceId);
+            Assert.AreEqual(1, session.Screen.VaultStacks.Single(s => s.CashValue == 1).Picked, "A click on a picked card puts it back.");
+        }
+
+        [Test]
+        public void VaultStacks_AllPicked_HaveNoTopUnpicked_AndFollowAutoPick()
+        {
+            var session = PayingFromACrowdedVault();
+            session.AutoPickPayment();
+
+            var stacks = session.Screen.VaultStacks;
+            Assert.AreEqual(session.Screen.ChosenCards.Count, stacks.Sum(s => s.Picked), "The picked counts follow whatever selected the cards.");
+            var five = stacks.Single(s => s.CashValue == 5);
+            Assert.AreEqual(1, five.Picked);
+            Assert.IsNull(five.TopUnpicked);
+        }
+
+        [Test]
+        public void VaultStacks_AreEmptyWithoutAVault()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money1 } });
+            Assert.IsEmpty(session.Screen.VaultStacks, "Nobody pays yet; the viewer's Vault is empty.");
+        }
+
         [Test]
         public void OnlyTheViewersOwnPayingRow_HoldsChosenCards()
         {
