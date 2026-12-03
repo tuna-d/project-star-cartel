@@ -338,6 +338,7 @@ namespace StarCartel.Presentation
             Lights.Clear();
             var previous = _screen;
             ForgetSummariesFor(screen);
+            ShowTurnRecap(screen);
             _screen = screen;
             _playControls.Clear();
             _shieldsWindowRing = null;

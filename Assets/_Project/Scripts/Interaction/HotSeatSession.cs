@@ -167,6 +167,12 @@ namespace StarCartel.Interaction
 
         /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
         private readonly (int Played, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
+
+        /// <summary>Whether each player closed the Turn Recap of their current turn, by a click, its × or their first play; reset when their next turn starts.</summary>
+        private readonly bool[] _recapClosed;
+
+        /// <summary>Each player's Turn Recap and how many events it was phrased from, so Refresh phrases again only when more have played.</summary>
+        private readonly (int Played, TurnRecap Recap)[] _turnRecaps;
         private readonly PlayedPileOwners _playedPileOwners = new PlayedPileOwners();
 
         /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
@@ -358,6 +364,8 @@ namespace StarCartel.Interaction
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
             _lastMoveTags = new (int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
+            _recapClosed = new bool[game.PlayerCount];
+            _turnRecaps = new (int, TurnRecap)[game.PlayerCount];
             _eventsToPlay = NoEvents;
             // A game started at a payment (a scenario) did not show the demand being played, but who owes what is known.
             _payments.Resume(game.PendingDecision, ActionsToResolve);
@@ -970,6 +978,7 @@ namespace StarCartel.Interaction
                     break;
                 }
                 if (before != null) RecordBeforeAfter(result.Events, before, command.Player);
+                _recapClosed[command.Player.Index] = true;
                 events.AddRange(result.Events);
             }
             if (events.Count > 0)
@@ -1013,6 +1022,7 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             RecordWinningMove(events);
+            foreach (var started in events.OfType<TurnStarted>()) _recapClosed[started.Player.Index] = false;
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
@@ -1063,6 +1073,40 @@ namespace StarCartel.Interaction
             var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen.Take(played));
             _lastMoveTags[viewer.Index] = (played, tags);
             return tags;
+        }
+
+        /// <summary>
+        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves among the events that have played since the viewer's
+        /// previous turn ended (or since the game started), once the viewer's turn has started and until they close it or
+        /// play. Null when none moved, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        private TurnRecap TurnRecapFor(PlayerId viewer)
+        {
+            if (!_actionSummaryOn || Spectating || _isTutorialGame || IsAI(viewer) || _game.Outcome != null
+                || _recapClosed[viewer.Index] || _game.ActivePlayer != viewer)
+                return null;
+
+            var seen = _seenEvents[viewer.Index];
+            var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
+            var cached = _turnRecaps[viewer.Index];
+            if (cached.Played == played && played > 0) return cached.Recap;
+
+            var since = 0;
+            for (var i = played - 1; i >= 0 && since == 0; i--)
+                if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
+            var slice = seen.Skip(since).Take(played - since).ToArray();
+            var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names).MovesOf(slice), viewer) : null;
+            _turnRecaps[viewer.Index] = (played, recap);
+            return recap;
+        }
+
+        /// <summary>The viewer closes the Turn Recap, by a click on it or its ×; it stays closed until their next turn starts.</summary>
+        public void DismissTurnRecap()
+        {
+            if (Screen.TurnRecap == null) return;
+            _recapClosed[Screen.Viewer.Index] = true;
+            Refresh();
         }
 
         /// <summary>How many of the last lines of every Move Log belong to the events still to play.</summary>
@@ -1723,7 +1767,8 @@ namespace StarCartel.Interaction
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
                 confirmationHint: ConfirmationHintFor(view),
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
-                playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null);
+                playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
+                turnRecap: hidden ? null : TurnRecapFor(viewer));
 
             EndTurnIfNothingElseLeft();
         }
