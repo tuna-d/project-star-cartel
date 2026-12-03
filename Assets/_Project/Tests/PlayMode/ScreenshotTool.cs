@@ -1969,6 +1969,29 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesTheWinningMoveOnTheWinnerScreen()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.OneMoveFromWinning);
+            GameLaunch.Setup = new GameSetup(scenario, new[] { "Korr", "Nyra" }, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+
+            var session = HotSeatSession.Start(scenario, new[] { "Korr", "Nyra" }, openHands: true);
+            var draco = session.Screen.View.Hand.Single(c => c.Definition.Id == "planet.draco");
+            session.SelectCard(draco.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in Draco"));
+            session.PlaybackFinished();
+            Assert.AreEqual("You completed Draco", session.Screen.WinnerScreen.WinningMove);
+
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-584-winner-line-landscape.png", Redraw);
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
