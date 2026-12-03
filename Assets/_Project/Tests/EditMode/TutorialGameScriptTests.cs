@@ -46,7 +46,8 @@ namespace StarCartel.Tests
             session.SelectCard(Hand(session, "action.spy-satellite"));
             Assert.AreEqual(1, session.Screen.PlayOptions.Count(o => !o.IsLocked), "The step opens exactly one play of its card.");
             session.ChoosePlay(0);
-            session.ClickCard(planet);
+            // Vex has one Planet to steal, so the play picks it by itself and waits to be confirmed; clicking it would clear it.
+            if (!session.Screen.TargetedCards.Contains(planet)) session.ClickCard(planet);
             if (session.Screen.CanConfirm && session.Screen.Confirmation != null) session.Confirm();
             session.PlaybackFinished();
             PlayOut(session);
