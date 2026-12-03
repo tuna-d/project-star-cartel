@@ -214,6 +214,9 @@ namespace StarCartel.Presentation
         /// <summary>Undo was clicked in the Payment Ledger: every card chosen so far goes back.</summary>
         public event Action Undone;
 
+        /// <summary>Auto-Pick was clicked in the viewer's Payment Ledger row.</summary>
+        public event Action PaymentAutoPicked;
+
         /// <summary>The player continued from the Shields Window, raising no shields.</summary>
         public event Action ActionAccepted;
 

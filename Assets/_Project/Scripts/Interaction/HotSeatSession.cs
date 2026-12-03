@@ -675,6 +675,17 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
+        /// <summary>Replaces the viewer's payment selection with Auto-Pick. The viewer can edit it before paying.</summary>
+        public void AutoPickPayment()
+        {
+            if (!Screen.CanAutoPickPayment) return;
+            _chosen.Clear();
+            _chosen.AddRange(AutoPickedCards(PaymentToMake));
+            Refresh();
+        }
+
+        private int[] AutoPickedCards(PaymentChoice payment) => Ids(payment.AutoPick(Screen.View.Vaults[Screen.Viewer]));
+
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
@@ -844,7 +855,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Turn Timer ran out for the Human Player a decision waits on: what they are asked is answered for them. A
-        /// discard drops the rightmost cards of their hand order, a payment is the cheapest that covers the debt (letting
+        /// discard drops the rightmost cards of their hand order, a payment uses Auto-Pick (letting
         /// the demand through first, when it is still to be answered), a question to restore their own action is
         /// declined, a received Planet is placed as usual, and otherwise their turn ends. A turn whose time has run out goes on being answered so, once each
         /// answer has played, until it ends.
@@ -854,9 +865,9 @@ namespace StarCartel.Interaction
             var player = Screen.Viewer;
             if (_moves.Discard is DiscardChoice discard)
                 Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
-            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, Ids(payment.Cheapest())));
+            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, AutoPickedCards(payment)));
             else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
-                Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
+                Submit(new DeclineShields(player), new PayDebt(player, AutoPickedCards(onDecline)));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
             else Submit(new EndTurn(player, forced: true));

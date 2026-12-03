@@ -132,6 +132,7 @@ namespace StarCartel.Presentation
             screenRenderer.Confirmed += () => Act(_session.Confirm);
             screenRenderer.Cancelled += () => Act(_session.Cancel);
             screenRenderer.Undone += () => Act(_session.UnchooseAll);
+            screenRenderer.PaymentAutoPicked += () => Act(_session.AutoPickPayment);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.TipDismissed += () => Act(_session.DismissTip);

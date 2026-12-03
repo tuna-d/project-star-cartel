@@ -1365,6 +1365,37 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the viewer's Payment Ledger after Auto-Pick, with the recommended card chosen and Raise Shields
+        /// still available, as <c>Logs/screenshot-577-auto-pick-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAutoPickInThePaymentLedger_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var game = scenario.CreateGame();
+            var bounty = game.ViewFor(new PlayerId(0)).Hand.Single(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(game.Execute(new PlayAction(new PlayerId(0), bounty.InstanceId, new PlayerId(1))).Accepted);
+            var session = HotSeatSession.Start(game, new[] { "Vex", "Nyra", "Korr" }, openHands: true);
+            Assert.IsTrue(session.Screen.CanAutoPickPayment);
+            session.AutoPickPayment();
+            Assert.IsTrue(session.Screen.CanConfirm);
+            Assert.IsTrue(session.Screen.CanRaiseShields);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-577-auto-pick-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-577-auto-pick-portrait.png", Redraw, ready: Ready);
+        }
+
+        /// <summary>
         /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
         /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the tray and the Ledger.
         /// </summary>

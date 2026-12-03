@@ -236,6 +236,9 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>Whether the viewer has cards they can choose for Auto-Pick in their Payment Ledger row.</summary>
+        public bool CanAutoPickPayment => ViewerPays && SelectableCards.Count > 0;
+
         /// <summary>
         /// While the viewer pays and has chosen cards, the line saying where they go and what is overpaid (see
         /// <see cref="Notifications.PaymentOutcome"/>); null otherwise.
