@@ -99,7 +99,7 @@ namespace StarCartel.Tests
             card.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
 
         [UnityTest]
-        public IEnumerator WhileTheViewerPays_TheVaultThenThePlanetGroupsLieInOneRowUnderTheLedger([Values(false, true)] bool portrait)
+        public IEnumerator WhileTheViewerPays_TheVaultStacksLieOverTheRowOfPlanetGroupsUnderTheLedger([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var session = Paying();
@@ -107,7 +107,7 @@ namespace StarCartel.Tests
 
             var vault = _renderer.PaymentVaultColumn;
             Assert.IsNotNull(vault, "The Vault is the first column of the laid-out Table.");
-            Assert.AreEqual(session.Screen.Vault.Count, vault.GetComponentsInChildren<CardView>().Length, "Every Vault card lies in it.");
+            Assert.AreEqual(session.Screen.Vault.Count, vault.GetComponentsInChildren<CardView>().Length, "Every Vault card lies in its stacks.");
             var draco = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
             var ledger = Bounds(_renderer.Ledger.Root);
             foreach (var column in new[] { vault, draco })
@@ -116,8 +116,7 @@ namespace StarCartel.Tests
                 Assert.LessOrEqual(bounds.yMax, ledger.yMin + 1f, column.name + " lies under the Ledger, not over the Table.");
                 Assert.GreaterOrEqual(bounds.yMin, CanvasRect.rect.yMin - 1f, column.name + " is on screen.");
             }
-            Assert.Less(Bounds(vault).xMax, Bounds(draco).xMin + 1f, "The Vault comes first, left of the Planet Groups.");
-            Assert.AreEqual(Bounds(vault).yMax, Bounds(draco).yMax, 1f, "They share one row.");
+            Assert.GreaterOrEqual(Bounds((RectTransform)vault.Find("Stack 3")).yMin, Bounds(draco).yMax - 1f, "The Vault's stacks lie over the Planet Groups, in a row of their own.");
         }
 
         [UnityTest]
@@ -260,7 +259,7 @@ namespace StarCartel.Tests
             Assert.AreEqual("+" + Crystals.Format(value), label.text);
             Assert.IsTrue(Bounds(rect).Contains(Bounds(label.rectTransform).center),
                 "The first card of a column lies right under the column heading: the value lies on the card, not above it.");
-            Assert.IsFalse(Bounds(label.rectTransform).Overlaps(Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label"))),
+            Assert.IsFalse(Bounds(label.rectTransform).Overlaps(Bounds((RectTransform)_renderer.PaymentVaultStacks[0].Find("Label"))),
                 "It never lies over the column heading.");
             Assert.Greater(Bounds(rect).yMax, restTop, "The card is lifted.");
 
@@ -647,7 +646,7 @@ namespace StarCartel.Tests
             // The first card of a column lies right under its heading: the value must not come up over it.
             yield return TapAndDraw(session, _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().First());
             var row = Bounds(_renderer.Ledger.ViewerRow);
-            var heading = Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label"));
+            var heading = Bounds((RectTransform)_renderer.PaymentVaultStacks[0].Find("Label"));
             var total = GlyphBounds(TextIn(_renderer.Ledger.ViewerRow, "Selected"));
             var seen = 0;
             // Every frame from the first one the value exists to the last: it never lies over the text it adds to.
@@ -714,7 +713,7 @@ namespace StarCartel.Tests
             var picked = _renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>().Single(c => c.name == vaultName);
             Assert.Greater(((RectTransform)picked.transform).anchoredPosition.y, restY, "A picked card lifts.");
             Assert.IsNotNull(picked.transform.Find("Chosen check"), "A picked card turns teal and shows its check.");
-            Assert.LessOrEqual(Bounds((RectTransform)picked.transform).yMax, Bounds((RectTransform)_renderer.PaymentVaultColumn.Find("Label")).yMin + 1f,
+            Assert.LessOrEqual(Bounds((RectTransform)picked.transform).yMax, Bounds((RectTransform)_renderer.PaymentVaultStacks[0].Find("Label")).yMin + 1f,
                 "The lifted card leaves its column header readable.");
             Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
                 .Any(t => t.text == $"Selected {value} / owes {Crystals.Format(5)}"), "Its value counts into Selected.");

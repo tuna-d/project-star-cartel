@@ -136,6 +136,15 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Card> Vault { get; }
 
         /// <summary>
+        /// The <see cref="Vault"/> grouped into Value Stacks, one per Cash Value from the highest, each with how many of its
+        /// cards are in <see cref="ChosenCards"/>. At most as many stacks as there are Cash Values, whatever the Vault holds;
+        /// empty while the Vault is. The screen draws these while the viewer pays.
+        /// </summary>
+        public IReadOnlyList<VaultStack> VaultStacks => _vaultStacks ??= VaultStack.Of(Vault, ChosenCards);
+
+        private IReadOnlyList<VaultStack> _vaultStacks;
+
+        /// <summary>
         /// The <see cref="Viewer"/>'s hand in the order they arranged it, new cards on the right; empty while the Handoff
         /// Screen hides the game.
         /// </summary>
