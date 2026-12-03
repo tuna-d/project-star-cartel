@@ -141,7 +141,7 @@ namespace StarCartel.Tests
             var payment = Scenarios.Find(Scenarios.PaymentDue);
             var demand = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
                 payment.Script.Take(payment.Script.Count - 1).ToArray());
-            GameLaunch.Setup = new GameSetup(demand, openHands: true);
+            GameLaunch.Setup = new GameSetup(demand, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             yield return PlayModeWait.OpenGameScene();
             var mouse = InputSystem.AddDevice<Mouse>();
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
