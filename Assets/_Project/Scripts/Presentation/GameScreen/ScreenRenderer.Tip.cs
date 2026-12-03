@@ -17,6 +17,9 @@ namespace StarCartel.Presentation
         private const float TipWidth = 640f;
         private const float TipPad = 20f;
 
+        /// <summary>The top and foot padding of a note that has little room (see <see cref="ShowNote"/>).</summary>
+        private const float TightPad = 8f;
+
         /// <summary>The gutter a full width note keeps from the screen's sides (the Comm Pods' own margin).</summary>
         private const float NoteGutter = 16f;
 
@@ -46,9 +49,8 @@ namespace StarCartel.Presentation
         /// A glass note with an accent heading, <paramref name="body"/> (with Crystal gems), and an optional close mark.
         /// </summary>
         private RectTransform ShowNote(string name, string headingText, string body, NotePlace place = NotePlace.Low,
-            Func<float, float> topFor = null, bool showClose = false)
+            Func<float, float> topFor = null, bool showClose = false, float roomFor = float.PositiveInfinity)
         {
-            const float headingTop = 14f;
             var area = overlayArea.rect;
             // Beside the opponent's Comm Pod in the top left corner, the note leaves the table below free for the payment.
             var width = Mathf.Min(TipWidth, place == NotePlace.TopLeft ? area.width / 2f - 200f : area.width - 32f);
@@ -58,29 +60,44 @@ namespace StarCartel.Presentation
             var root = Ui.Rect(name, overlayArea);
             var headingWidth = textWidth;
             var closeHeight = 0f;
+            RectTransform closeRect = null;
+            float closeWidth = 0f;
             if (showClose)
             {
                 var close = Ui.Text("Close", root, boldFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Right, "X");
                 var closeSize = close.GetPreferredValues();
-                var closeWidth = Mathf.Ceil(closeSize.x);
+                closeWidth = Mathf.Ceil(closeSize.x);
                 closeHeight = Mathf.Ceil(closeSize.y);
-                Ui.Place(close.rectTransform, width - TipPad - closeWidth, headingTop, closeWidth, closeHeight);
+                closeRect = close.rectTransform;
                 headingWidth -= closeWidth + TipPad;
             }
 
             var heading = Ui.Text("Title", root, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, headingText);
             heading.raycastTarget = false;
             var headingHeight = Mathf.Ceil(heading.GetPreferredValues(heading.text, headingWidth, float.PositiveInfinity).y);
-            Ui.Place(heading.rectTransform, TipPad, headingTop, headingWidth, headingHeight);
-            var bodyTop = headingTop + Mathf.Max(headingHeight, closeHeight) + 6f;
 
             var text = Ui.Text("Body", root, bodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, Crystals.ToTmp(body));
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;
             var bodyHeight = Mathf.Ceil(text.GetPreferredValues(text.text, textWidth, float.PositiveInfinity).y);
+
+            // A note taller than the room it has to stand in (a long coach step in portrait, between the Pause row and the Vault) trims its padding.
+            var headingTop = 14f;
+            var headingGap = 6f;
+            var footPad = 14f;
+            var natural = headingTop + Mathf.Max(headingHeight, closeHeight) + headingGap + bodyHeight + footPad;
+            if (natural > roomFor)
+            {
+                headingTop = TightPad;
+                headingGap = 2f;
+                footPad = TightPad;
+            }
+            if (closeRect != null) Ui.Place(closeRect, width - TipPad - closeWidth, headingTop, closeWidth, closeHeight);
+            Ui.Place(heading.rectTransform, TipPad, headingTop, headingWidth, headingHeight);
+            var bodyTop = headingTop + Mathf.Max(headingHeight, closeHeight) + headingGap;
             Ui.Place(text.rectTransform, TipPad, bodyTop, textWidth, bodyHeight);
 
-            var height = bodyTop + bodyHeight + 14f;
+            var height = bodyTop + bodyHeight + footPad;
             // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
             if (place == NotePlace.TopLeft) Ui.Place(root, GameAreas.PauseSideInset, 24f, width, height);
             else Ui.Place(root, (area.width - width) / 2f,
