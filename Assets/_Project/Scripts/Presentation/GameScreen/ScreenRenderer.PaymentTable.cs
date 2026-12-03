@@ -53,14 +53,19 @@ namespace StarCartel.Presentation
 
         /// <summary>The caption's band above the columns (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
+
+        /// <summary>In landscape, the room at each end of the stacks' label line for the caption and the Vault total, at the largest Text Size.</summary>
+        private const float PaymentCaptionReserve = 320f;
         private const float CantPayHeight = 36f, CantPayWidth = 124f, CantPayInset = 4f;
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
 
         /// <summary>How far the cards of a Value Stack step down (card pixels), how many steps a stack cascades at most, and the share of the tray the stack row takes when the Table has Planets too.</summary>
-        private const float PaymentStackStep = 26f;
-        private const int PaymentStackDepth = 6;
-        private const float PaymentStackShareLandscape = 0.44f, PaymentStackSharePortrait = 0.34f;
+        private const float PaymentStackStep = 22f;
+        private const int PaymentStackDepth = 4;
+
+        /// <summary>How much larger than a Value Stack's card a Planet card is drawn when the tray is too short for both at their best: the Planet Groups are what the viewer reads longest.</summary>
+        private const float PaymentPlanetOverStack = 1.3f;
 
         private readonly List<RectTransform> _paymentStacks = new List<RectTransform>();
         private RectTransform _paymentVaultColumn;
@@ -90,10 +95,12 @@ namespace StarCartel.Presentation
             var columns = screen.Floor;
             if (stacks.Count == 0 && columns.Count == 0) return;
             // Two rows: the Vault as Value Stacks on top, the Planet Groups under them, each scaled by its own row.
-            var room = height - PaymentCaptionBand;
-            var stackRow = stacks.Count == 0 ? 0f
-                : columns.Count == 0 ? room
-                : room * (layout == ScreenLayout.Portrait ? PaymentStackSharePortrait : PaymentStackShareLandscape);
+            // In landscape the caption and the Vault total stand at the two ends of the stacks' label line, which is wide enough for all three,
+            // so the stacks start at the top of the tray; a phone's narrower tray keeps the caption a line of its own.
+            var head = stacks.Count > 0 && layout != ScreenLayout.Portrait ? 0f : PaymentCaptionBand;
+            var room = height - head;
+            var mostSlots = columns.Count == 0 ? 1 : columns.Max(c => Mathf.Max(1, c.Stack.Count));
+            var stackRow = stacks.Count == 0 ? 0f : columns.Count == 0 ? room : SplitPaymentRows(floor, stacks, columns.Count, mostSlots, layout, width, room);
             var planetRow = room - stackRow;
 
             if (stacks.Count > 0)
@@ -103,16 +110,15 @@ namespace StarCartel.Presentation
                 held.characterSpacing = 3f;
                 held.raycastTarget = false;
                 Ui.Place(held.rectTransform, 2f * FloorPadding + 4f, FloorPadding, width - 4f * FloorPadding, PaymentCaptionBand - FloorPadding);
-                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, PaymentCaptionBand, stackRow);
+                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, head, stackRow);
             }
             if (columns.Count == 0) return;
-            var mostSlots = columns.Max(c => Mathf.Max(1, c.Stack.Count));
             var geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, width, planetRow);
             for (var i = 0; i < columns.Count; i++)
             {
                 var cell = PaymentTableGrid.CellOf(i, columns.Count, layout);
                 var centreX = width / 2f + (cell.Column - (cell.Columns - 1) / 2f) * geometry.Pitch;
-                var top = PaymentCaptionBand + stackRow + geometry.RowTop(cell.Row);
+                var top = head + stackRow + geometry.RowTop(cell.Row);
                 _floorColumns.Add(ShowColumn(screen, floor, columns[i], geometry, centreX, top, paying: true));
             }
         }
@@ -133,13 +139,10 @@ namespace StarCartel.Presentation
             var count = stacks.Count;
             var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
 
-            var maxScale = portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape;
             // The room under a stack for "N picked" is as tall as that text at the type scale.
             var fontSize = labelHeight * FloorNameTypeShare;
             var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
-            var byHeight = (rowHeight - 2f * FloorPadding - labelHeight - labelGap - pickedLine) / (CardHeight + deepest * PaymentStackStep);
-            var byWidth = (width - 2f * FloorPadding - (count - 1) * FloorMinColumnGap) / (CardWidth * count);
-            var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorSmallestCardScale, maxScale);
+            var scale = StackScale(stacks, layout, width, rowHeight, pickedLine);
             var cardWidth = CardWidth * scale;
             var gap = count > 1 ? Mathf.Clamp((width - 2f * FloorPadding - count * cardWidth) / (count - 1), FloorMinColumnGap, cardWidth / 3f) : 0f;
             var pitch = cardWidth + gap;
@@ -169,6 +172,10 @@ namespace StarCartel.Presentation
 
                 var picked = stack.Cards.Where(c => screen.ChosenCards.Contains(c.InstanceId));
                 var order = picked.Concat(stack.Cards.Where(c => !screen.ChosenCards.Contains(c.InstanceId))).ToList();
+                // The pointer on any unpicked card of the stack lifts its top one (the card a click picks) and shows its value.
+                var accordion = column.gameObject.AddComponent<PaymentAccordion>();
+                accordion.Init(0f, CardJuice.HoverLift * scale, () => ReduceMotion);
+                var topIndex = stack.Picked < stack.Count ? order.Count - 1 : -1;
                 for (var c = 0; c < order.Count; c++)
                 {
                     var card = order[c];
@@ -178,6 +185,10 @@ namespace StarCartel.Presentation
                     var click = ClickFor(screen, isPicked || stack.TopUnpicked == null ? card : stack.TopUnpicked);
                     var view = AddCard(column, card, 0f, y, scale, click, plateOnTop: true);
                     MarkPaymentCard(screen, view, card, (y - labelHeight) / scale);
+                    var index = accordion.Add((RectTransform)view.transform, c == topIndex && screen.SelectableCards.Contains(card.InstanceId));
+                    view.gameObject.AddComponent<PaymentAccordionTrigger>().Init(accordion, isPicked || topIndex < 0 ? index : topIndex);
+                    var hover = view.GetComponent<PaymentCardHover>();
+                    if (hover != null) hover.Follow(accordion, index);
                 }
                 if (stack.Picked == 0) continue;
                 var pickedText = Ui.Text("Picked", column, boldFont, fontSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, $"{stack.Picked} picked");
@@ -187,6 +198,51 @@ namespace StarCartel.Presentation
             }
             return row.rectTransform;
         }
+
+        /// <summary>The scale the cards of the Value Stacks are drawn at in a row of <paramref name="rowHeight"/>: the largest at which the deepest stack fits its height and all of them fit the width.</summary>
+        private static float StackScale(IReadOnlyList<VaultStack> stacks, ScreenLayout layout, float width, float rowHeight, float pickedLine)
+        {
+            var portrait = layout == ScreenLayout.Portrait;
+            var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
+            var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
+            var maxScale = portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape;
+            // Landscape: the row sits at the tray's top and under it lies the Planet row, whose own padding is the air between them.
+            var padding = portrait ? 2f * FloorPadding : FloorPadding;
+            var byHeight = (rowHeight - padding - labelHeight - FloorLabelGap - ChosenLift - pickedLine) / (CardHeight + deepest * PaymentStackStep);
+            // The caption and the Vault total stand on the label line at the two ends in landscape; the stacks leave them their room.
+            var room = portrait ? width : width - 2f * PaymentCaptionReserve;
+            var byWidth = (room - 2f * FloorPadding - (stacks.Count - 1) * FloorMinColumnGap) / (CardWidth * stacks.Count);
+            return Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorSmallestCardScale, maxScale);
+        }
+
+        /// <summary>
+        /// How much of the tray's <paramref name="room"/> (under its caption) the row of Value Stacks takes: the least that still draws a
+        /// Planet card <see cref="PaymentPlanetOverStack"/> times the size of a stack's, so that neither row is squeezed to nothing by the other
+        /// and the Planet Groups never shrink with the Vault. Found by bisection: more room for the stacks only ever grows them and shrinks the Planets.
+        /// </summary>
+        private float SplitPaymentRows(RectTransform floor, IReadOnlyList<VaultStack> stacks, int columns, int mostSlots, ScreenLayout layout, float width, float room)
+        {
+            var portrait = layout == ScreenLayout.Portrait;
+            var fontSize = (portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape) * FloorNameTypeShare;
+            var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
+            float Gap(float stackRow) => StackScale(stacks, layout, width, stackRow, pickedLine) * PaymentPlanetOverStack
+                - FloorGeometry.ForPayment(layout, columns, mostSlots, width, room - stackRow).Scale;
+            float low = 0f, high = room;
+            for (var i = 0; i < 24; i++)
+            {
+                var middle = (low + high) / 2f;
+                if (Gap(middle) < 0f) low = middle;
+                else high = middle;
+            }
+            return high;
+        }
+
+        /// <summary>
+        /// The scale the Table's columns had when the Vault lay in the tray as one more column beside the <paramref name="groups"/> Planet Groups,
+        /// cascading all of its <paramref name="vaultCards"/>: the size a crowded Vault used to leave every Planet Group at.
+        /// </summary>
+        internal static float VaultColumnTrayScale(ScreenLayout layout, int groups, int vaultCards, float width, float trayHeight) =>
+            FloorGeometry.ForPayment(layout, groups + 1, vaultCards, width, trayHeight - PaymentCaptionBand).Scale;
 
         /// <summary>The height one line of <paramref name="sample"/> needs in <paramref name="font"/> at <paramref name="fontSize"/>, as the type scale draws it.</summary>
         private static float MeasuredHeight(TMP_FontAsset font, float fontSize, Transform parent, string sample)

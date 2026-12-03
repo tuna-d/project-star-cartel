@@ -215,7 +215,7 @@ namespace StarCartel.Presentation
 
             var textBottom = PlaceLine("Summary", summary.Text, Tokens.Colors.Text, Padding);
             if (!string.IsNullOrEmpty(summary.BeforeAfter))
-                textBottom = PlaceLine("Before and after", summary.BeforeAfter, Tokens.Colors.Accent, textBottom + LineGap);
+                textBottom = PlaceLine("Before and after", KeepChangesWhole(summary.BeforeAfter), Tokens.Colors.Accent, textBottom + LineGap);
 
             var contentBottom = Mathf.Max(Padding + AvatarSize, textBottom);
             var thumbTop = contentBottom + RowGap;
@@ -248,5 +248,11 @@ namespace StarCartel.Presentation
             _rect.sizeDelta = new Vector2(Width, height);
             Ui.Place((RectTransform)button.transform, Width - Padding - 150f, height - Padding - ButtonHeight, 150f, ButtonHeight);
         }
+
+        /// <summary>
+        /// Glues each arrow to the figures on both sides, so a wrapped before/after line never leaves "2/2 →" at the end of
+        /// one line and "0/2" on the next. Only the spaces around the arrow change: those inside the gem's TMP tag stay.
+        /// </summary>
+        private static string KeepChangesWhole(string line) => line.Replace(" → ", "\u00A0→\u00A0");
     }
 }

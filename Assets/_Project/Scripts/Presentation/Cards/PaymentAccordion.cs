@@ -22,6 +22,13 @@ namespace StarCartel.Presentation
         /// <summary>How far the cards in front of a hovered card slide down, as a share of a card's height (at the column's scale).</summary>
         public const float DropShare = 0.75f;
 
+        /// <summary>
+        /// The share of a card's height a column of the Table keeps free below its last card for the cards that slide down: less than they
+        /// slide by, since the slide only lasts while the pointer rests on the column's first card and may reach into the tray's margin
+        /// (where the column's reflection lies), so the cards above the stacks can be drawn larger.
+        /// </summary>
+        public const float ReservedShare = 0.5f;
+
         private sealed class Slot
         {
             public RectTransform Rect;

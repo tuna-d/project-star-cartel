@@ -38,9 +38,16 @@ namespace StarCartel.Presentation
         /// <summary>The width of the dark outline that cuts the NEXT / MATCH POINT tab out of the pill's edge behind it.</summary>
         private const float TabOutlineWidth = 1.5f;
         private const float PortraitTagGap = 6f;
+        /// <summary>
+        /// The rows of a portrait pod under its pill, from the pod's top: the name starts under the Last Move Tag, which reaches
+        /// <see cref="PortraitLastMoveTagHeight"/> / 2 below the pill; the Vault row follows, and the miniature floor under it, clear of
+        /// the Vault row by the reach of a Complete System's glow, keeps the height two-card stacks need above the minimum scale.
+        /// </summary>
         private const float PortraitNameTop = 88f;
-        private const float PortraitVaultTop = 110f;
-        private const float PortraitFloorTop = 130f;
+        private const float PortraitNameHeight = 20f;
+        private const float PortraitVaultTop = PortraitNameTop + PortraitNameHeight;
+        private const float PortraitVaultHeight = 16f;
+        private const float PortraitFloorTop = PortraitVaultTop + PortraitVaultHeight + 4f;
 
         /// <summary>
         /// The Last Move Tag: how far it reaches inside its pill's right of the avatar, and the room around its text.
@@ -50,10 +57,19 @@ namespace StarCartel.Presentation
         private const float LastMoveTagInset = 12f;
         /// <summary>The room around a Last Move Tag's text: on each side, and above and below; the tag is as tall and wide as its text and this.</summary>
         private const float LastMoveTagPaddingX = 6f;
-        private const float LastMoveTagPaddingY = 2f;
+        private const float LastMoveTagPaddingY = 1f;
         /// <summary>Where the texts of a Comm Pod start, right of its avatar.</summary>
         private const float CommPodTextLeft = AvatarPadding + AvatarSize + 10f;
         private const float PortraitLastMoveTagMaxWidth = 150f;
+
+        /// <summary>
+        /// A portrait Last Move Tag is as tall as the pill's padding under the avatar is wide, twice less a pixel, so the half of it
+        /// inside the pill stays clear of the avatar; its words shrink to fit it, as those of the NEXT and MATCH POINT tags do.
+        /// </summary>
+        private const float PortraitLastMoveTagHeight = 2f * AvatarPadding - 1f;
+
+        /// <summary>The room between a Last Move Tag and the miniature floor under it in landscape.</summary>
+        private const float LastMoveTagFloorGap = 1f;
         internal const string LastMoveTagName = "Last Move Tag";
         private const float PlayingPodLift = 6f;
 
@@ -75,9 +91,6 @@ namespace StarCartel.Presentation
         /// <summary>The height of a miniature card at <see cref="MiniatureScale"/>.</summary>
         private const float MiniatureCardHeight = CardHeight * MiniatureScale;
         private const float MinimumMiniatureScale = 0.22f;
-
-        /// <summary>How far the miniature Holo Floor sits below its top, and how much shorter it is for it.</summary>
-        private const float MiniatureFloorDrop = 4f;
 
         /// <summary>The gap between two miniature columns, and between one beside a Complete System (whose glow reaches into it).</summary>
         private const float MiniatureGap = 6f, MiniatureCompleteGap = 8f;
@@ -321,21 +334,22 @@ namespace StarCartel.Presentation
             if (difficulty.HasValue)
                 PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth);
             else
-                Ui.Place(name.rectTransform, nameX, portrait ? PortraitNameTop : 15f, nameWidth, 24f);
+                Ui.Place(name.rectTransform, nameX, portrait ? PortraitNameTop : 15f, nameWidth, portrait ? PortraitNameHeight : 24f);
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
-            var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 13f : 16f),
+            var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 12f : 16f),
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
             Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + CommPodTextLeft, portrait ? PortraitVaultTop : 42f,
-                portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
+                portrait ? width / 2f - 6f : pillWidth - 166f, portrait ? PortraitVaultHeight : 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
             var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
             var handTop = portrait ? PortraitVaultTop + 4f : 46f;
-            var hand = Ui.Text("Hand size", body.transform, bodyFont, Tokens.Type.Interface(14f), Tokens.Colors.Text, TextAlignmentOptions.Left,
+            var handSize = portrait ? 12f : 14f;
+            var hand = Ui.Text("Hand size", body.transform, bodyFont, Tokens.Type.Interface(handSize), Tokens.Colors.Text, TextAlignmentOptions.Left,
                 table.HandSize == 1 ? "1 card" : $"{table.HandSize} cards");
             hand.enableAutoSizing = true;
             hand.fontSizeMin = Tokens.Type.Interface(10f);
-            hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(14f));
-            Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
+            hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(handSize));
+            Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, portrait ? PortraitVaultHeight : 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
             ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait);
             // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
@@ -377,7 +391,7 @@ namespace StarCartel.Presentation
             var tagWidth = Mathf.Ceil(preferred.x) + 2f * padding;
             var tagHeight = Mathf.Max(14f, Mathf.Ceil(preferred.y));
             var top = portrait ? PortraitNameTop : 15f;
-            const float height = 24f;
+            var height = portrait ? PortraitNameHeight : 24f;
 
             var nameWidth = Mathf.Clamp(width - tagWidth - TagNameGap, 0f, Mathf.Ceil(name.GetPreferredValues(name.text).x));
             if (portrait) x += (width - nameWidth - TagNameGap - tagWidth) / 2f;
@@ -471,29 +485,52 @@ namespace StarCartel.Presentation
             var rim = tag.gameObject.AddComponent<Outline>();
             rim.effectColor = CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.7f);
             rim.effectDistance = Vector2.one;
-            var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Small, Tokens.Colors.Text, TextAlignmentOptions.Center, table.LastMoveTag);
+            var size = portrait ? Tokens.Type.Interface(11f) : Tokens.Type.Small;
+            var text = Ui.Text("Label", tag.transform, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center, table.LastMoveTag);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
+            if (portrait)
+            {
+                // The pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words.
+                text.enableAutoSizing = true;
+                text.fontSizeMin = Tokens.Type.Interface(7f);
+                text.fontSizeMax = Tokens.Type.Scaled(size);
+            }
 
-            // The tag is as large as its text at the type scale; a tag longer than the room is cut with an ellipsis.
+            // In landscape the tag is as large as its text at the type scale (the miniature floor below keeps clear of the same
+            // height); a tag longer than the room is cut with an ellipsis.
             var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - CommPodTextLeft - LastMoveTagInset;
             var preferred = text.GetPreferredValues(text.text);
             var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);
-            var height = Mathf.Ceil(preferred.y) + 2f * LastMoveTagPaddingY;
+            var height = portrait ? PortraitLastMoveTagHeight : LastMoveTagHeight();
             var left = portrait ? (width - tagWidth) / 2f : pillX + CommPodTextLeft;
             Ui.Place(tag.rectTransform, left, CommPodPillHeight - height / 2f, tagWidth, height);
             Ui.CentrePillText(text, tag.rectTransform);
         }
 
+        /// <summary>The height of a landscape Last Move Tag: one line of its words at the type scale and the room around it.</summary>
+        private float LastMoveTagHeight()
+        {
+            var face = boldFont.faceInfo;
+            return Mathf.Ceil(face.lineHeight / face.pointSize * Tokens.Type.Scaled(Tokens.Type.Small)) + 2f * LastMoveTagPaddingY;
+        }
+
+        /// <summary>
+        /// Where the miniature floor of a landscape pod starts: under the lower half of a Last Move Tag, which is centred on the foot of the
+        /// pill, whether the pill is lifted or not.
+        /// </summary>
+        private float LandscapeFloorTop() =>
+            Mathf.Ceil(CommPodPillHeight + PlayingPodLift + LastMoveTagHeight() / 2f + LastMoveTagFloorGap);
+
         /// <summary>The opponent's public Table drawn from the same columns as the viewer's Holo Floor.</summary>
         private void ShowCommPodFloor(OpponentTable table, Transform parent, float width, float podHeight, bool portrait)
         {
             var columns = table.Floor;
-            // In portrait the floor takes all the height under the Vault row down to the pod's bottom edge.
-            var top = (portrait ? PortraitFloorTop : 86f) + MiniatureFloorDrop;
-            var height = (portrait ? podHeight - PortraitFloorTop : 140f) - MiniatureFloorDrop;
+            // The floor takes all the height under the Vault row (in landscape under the Last Move Tag) down to the pod's bottom edge.
+            var top = portrait ? PortraitFloorTop : LandscapeFloorTop();
+            var height = podHeight - top;
             if (columns.Count == 0)
             {
                 var none = Ui.Text("No systems", parent, bodyFont, Tokens.Type.Interface(portrait ? 11f : 16f), Tokens.Colors.TextMuted,
@@ -508,7 +545,7 @@ namespace StarCartel.Presentation
                 .Select(i => columns[i].IsComplete || columns[i + 1].IsComplete ? MiniatureCompleteGap : MiniatureGap).ToArray();
             var totalGap = gaps.Sum();
             var labelHeight = portrait ? 16f : 20f;
-            var labelGap = portrait ? 4f : 6f;
+            var labelGap = portrait ? 2f : 6f;
             // Covered cards show only their top strip; Crystal values stay in their centre chip. A stack is little taller than one card; the scale is as large
             // as the pod's height allows, up to MiniatureScale. At the minimum a full stack may use the floor's bottom padding, but
             // never reaches past the floor; below that the scale shrinks under the minimum.

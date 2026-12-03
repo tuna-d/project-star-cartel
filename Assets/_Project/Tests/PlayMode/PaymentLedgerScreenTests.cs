@@ -378,8 +378,10 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(Bounds(Find("UNDO")).yMax, Bounds(Text(row, "Selected")).yMin + 0.5f, "The buttons lie below the Selected line.");
             Assert.AreEqual(Bounds(row).xMax - 16f, Bounds(Find("PAY")).xMax, 0.6f, "PAY sits 16 px from the right edge.");
             Assert.GreaterOrEqual(Bounds(Find("PAY")).width, Bounds(Find("UNDO")).width, "PAY is the largest.");
-            var left = Find("RAISE SHIELDS") != null ? Find("RAISE SHIELDS") : Find("PAY");
-            Assert.AreEqual(Bounds(Find("UNDO")).xMax + 16f, Bounds(left).xMin, 0.6f, "16 px gap.");
+            var inOrder = new[] { "UNDO", "AUTO-PICK", "RAISE SHIELDS", "PAY" }.Select(Find).Where(b => b != null).ToArray();
+            Assert.GreaterOrEqual(inOrder.Length, 3, "UNDO, AUTO-PICK and PAY are always in the row.");
+            for (var i = 1; i < inOrder.Length; i++)
+                Assert.AreEqual(Bounds(inOrder[i - 1]).xMax + 16f, Bounds(inOrder[i]).xMin, 0.6f, $"16 px gap before {inOrder[i].LabelText()}.");
 
             // Partly paid: a small card with a ×, the bar partly filled and still gold, UNDO lit, PAY still dimmed.
             yield return Click(ClickablePoint(Asset("money.3")));
