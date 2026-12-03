@@ -49,7 +49,8 @@ namespace StarCartel.Tests
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : 1920;
-            var height = portrait ? 1280 : 1080;
+            // A phone as tall as today's are (1080 x 2340, as the screenshot tool draws it): two rows of Planet Groups under the stacks need the room.
+            var height = portrait ? 1560 : 1080;
             var layoutVersion = _layout.Version;
             var draws = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
@@ -179,10 +180,11 @@ namespace StarCartel.Tests
 
             var planet = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).First();
             var planetScale = Bounds((RectTransform)planet.transform).width / 200f;
-            // Today's tray, with the 15 Vault cards cascading in a column of their own: every column's scale is set by that column.
+            // The old tray, with the 15 Vault cards cascading in a column of their own: that column set the scale of every column.
             var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
-            var today = (tray.height - 34f - 28f) / (280f + 14f * CardView.PlateOnTopReveal);
+            var today = ScreenRenderer.VaultColumnTrayScale(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, 6, 15, tray.width, tray.height);
             Assert.Greater(planetScale, today * 1.25f, "The Planet Groups are clearly larger than the crowded Vault would leave them.");
+            Assert.GreaterOrEqual(planetScale, portrait ? 0.3f : 0.33f, "The Planet Groups are drawn at a readable size.");
             foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
             foreach (var stack in _renderer.PaymentVaultStacks)
                 Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(Bounds(stack)), $"{card.name} does not overlap {stack.name}.");
