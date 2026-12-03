@@ -826,6 +826,33 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves the crowded hand in two rows and a small portrait hand's larger arc: a 9-card hand in landscape as
+        /// <c>Logs/screenshot-579-hand-9-landscape.png</c>, a 10-card and a 4-card hand in portrait as
+        /// <c>Logs/screenshot-579-hand-10-portrait.png</c> and <c>Logs/screenshot-579-hand-4-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTwoRowHand_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var showcase = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
+            ScreenModel WithCards(int count) => ScreenModels.WithHand(showcase,
+                DeckFactory.CreateDeck().Take(count).Select((d, i) => new Card(1000 + i, d)).ToArray());
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-579-hand-9-landscape.png",
+                () => renderer.Render(WithCards(9), false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-579-hand-10-portrait.png",
+                () => renderer.Render(WithCards(10), false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-579-hand-4-portrait.png",
+                () => renderer.Render(WithCards(4), false), ready: BannerGone);
+        }
+
+        /// <summary>
         /// Saves a Tip (the Dual Planet one) over the staged game screen as <c>Logs/screenshot-tip-landscape.png</c> and
         /// <c>Logs/screenshot-tip-portrait.png</c>.
         /// </summary>

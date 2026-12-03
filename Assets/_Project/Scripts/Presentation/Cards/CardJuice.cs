@@ -46,6 +46,9 @@ namespace StarCartel.Presentation
         private System.Func<bool> _handSways = () => true;
         private float _phase;
         private Quaternion _fanRotation;
+
+        /// <summary>The size the card has in the hand, as a multiple of a full-size card: a card of a crowded hand's two rows is drawn smaller, and hovers and enlarges from that size.</summary>
+        private float _baseScale = 1f;
         private int _restSibling;
         private bool _hovering;
         private bool _pointerInside;
@@ -133,6 +136,7 @@ namespace StarCartel.Presentation
             _handSways = handSways;
             _phase = phase;
             _fanRotation = transform.localRotation;
+            _baseScale = transform.localScale.x;
         }
 
         /// <summary>The tip of a card in degrees <paramref name="seconds"/> into the sway, offset by <paramref name="phase"/> turns.</summary>
@@ -267,7 +271,7 @@ namespace StarCartel.Presentation
             var rect = (RectTransform)transform;
             var fan = _fanRotation * Quaternion.Euler(0f, 0f, sway + HoverTilt * hover);
             rect.localRotation = Quaternion.Slerp(fan, Quaternion.identity, Enlarged);
-            var scale = Mathf.Lerp(1f + (HoverScale - 1f) * hover, EnlargeScale, Enlarged);
+            var scale = Mathf.Lerp(1f + (HoverScale - 1f) * hover, EnlargeScale, Enlarged) * _baseScale;
             rect.localScale = new Vector3(scale, scale, 1f);
             var offset = Vector2.Lerp(new Vector2(0f, HoverLift * hover + Hop), EnlargedOffset(rect), Enlarged);
             if ((offset - _appliedOffset).sqrMagnitude > 1e-6f)
@@ -285,7 +289,7 @@ namespace StarCartel.Presentation
         {
             var size = rect.rect.size;
             var bottom = new Vector3((0.5f - rect.pivot.x) * size.x, -rect.pivot.y * size.y, 0f);
-            return (Vector2)(_fanRotation * bottom) - EnlargeScale * (Vector2)bottom;
+            return _baseScale * ((Vector2)(_fanRotation * bottom) - EnlargeScale * (Vector2)bottom);
         }
     }
 }

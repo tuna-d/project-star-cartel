@@ -60,6 +60,23 @@ namespace StarCartel.Presentation
         private const float BarButtonMargin = 8f;
         private const float BarBottom = 350f;
 
+        /// <summary>How far a portrait screen's bar reaches down into the hand area's top, over the room the HAND readout leaves there.</summary>
+        private const float PortraitBarSink = 36f;
+
+        /// <summary>
+        /// How far above the screen's foot the bar of the step a play or decision is at lies: a fixed height in landscape, where the hand has
+        /// its fixed place, and in portrait over the top of the taller hand area, so it never lies over the cards.
+        /// </summary>
+        private float BarBottomNow
+        {
+            get
+            {
+                if (!IsPortrait) return BarBottom;
+                var hand = GameAreas.LocalRect(overlayArea, handArea);
+                return hand.yMax - overlayArea.rect.yMin - PortraitBarSink;
+            }
+        }
+
         /// <summary>How large the selected card is drawn beside its play menu, as a share of the zoomed card.</summary>
         private const float SelectedCardScale = 0.85f;
 
@@ -1133,9 +1150,8 @@ namespace StarCartel.Presentation
                 var foot = safe.rect.yMin + Tokens.Space.M;
                 if (IsPortrait && !paying)
                 {
-                    // Leave the HAND strip its full height below the Vault label (and the room reserved under it).
-                    var handCrest = handArea.rect.yMax + FanDip + HandStripGap + HandStripHeight;
-                    foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handCrest))).y + Tokens.Space.M;
+                    // Keep the Vault label above the hand area, whose top holds the room for the HAND readout (the bar's, too).
+                    foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handArea.rect.yMax))).y + Tokens.Space.M;
                 }
                 // The ring and its label keep the place they had with the caption that used to lie under the label: its room stays reserved.
                 var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin - VaultCaptionRoom();
@@ -1245,12 +1261,12 @@ namespace StarCartel.Presentation
             return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
         }
 
-        /// <summary>Where the top-left pivot of a card goes so its centre lands on (<paramref name="centreX"/>, <paramref name="centreY"/>) once it is tilted by <paramref name="angle"/>.</summary>
-        private static Vector2 FanPivot(float centreX, float centreY, float angle)
+        /// <summary>Where the top-left pivot of a card drawn at <paramref name="scale"/> goes so its centre lands on (<paramref name="centreX"/>, <paramref name="centreY"/>) once it is tilted by <paramref name="angle"/>.</summary>
+        private static Vector2 FanPivot(float centreX, float centreY, float angle, float scale = 1f)
         {
             var sin = Mathf.Sin(angle * Mathf.Deg2Rad);
             var cos = Mathf.Cos(angle * Mathf.Deg2Rad);
-            var half = new Vector2(CardWidth / 2f, CardHeight / 2f);
+            var half = new Vector2(CardWidth / 2f, CardHeight / 2f) * scale;
             return new Vector2(centreX - (half.x * cos + half.y * sin), centreY - (half.y * cos - half.x * sin));
         }
 
@@ -1280,17 +1296,17 @@ namespace StarCartel.Presentation
             if (toggleKept != null) toggleKept.transform.SetParent(transform, false);
             ClearArea(handArea, held != null ? held.transform : null);
 
+            var hand = screen.Hand;
+            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait);
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
-            ShowHandPipStrip(screen);
+            ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();
             ShowHandButton(screen);
 
-            var hand = screen.Hand;
-            var width = handArea.rect.width;
-            var step = hand.Count > 1 ? Mathf.Min(CardWidth * FanStepShare, Mathf.Max(0f, width - CardWidth - FanEdgeReserve) / (hand.Count - 1)) : 0f;
-            var start = (width - (step * (hand.Count - 1) + CardWidth)) / 2f;
             var cards = new RectTransform[hand.Count];
             var positions = new Vector2[hand.Count];
+            // Where each place of the hand lies at rest, as an anchored position; a card of two rows moves on into the place of its new neighbour.
+            var slots = plan.Origins.Select(o => new Vector2(o.x, -o.y)).ToArray();
             // Usable special cards, in hand order: they glow, and hop in turn.
             var usableInHand = hand.Where(c => screen.UsableSpecialCards.Contains(c.InstanceId)).Select(c => c.InstanceId).ToList();
             _handCards.Clear();
@@ -1300,21 +1316,19 @@ namespace StarCartel.Presentation
                 var id = hand[i].InstanceId;
                 var selected = screen.SelectedCard == id;
                 var chosen = screen.ChosenCards.Contains(id);
-                // Reserve the rotated corners and hover growth at both ends, even for a full deck.
-                var offset = width > CardWidth ? (start + i * step + CardWidth / 2f - width / 2f) / ((width - CardWidth) / 2f) : 0f;
                 var winning = screen.WinningHint.CompletingCardIds.Contains(id);
-                var halfSpan = Mathf.Max(0f, (width - CardWidth) / 2f);
-                var (angle, y) = FanArc(offset * halfSpan, halfSpan);
-                y -= selected || chosen || winning ? Raised : 0f;
+                var angle = plan.Angles[i];
+                var pivot = plan.Origins[i];
+                // A selected, chosen or winning card stands out of its place, along the card's own up.
+                if (selected || chosen || winning) pivot.y -= Raised;
                 var keeps = held != null && id == _heldId;
-                var pivot = FanPivot(start + i * step + CardWidth / 2f, y + CardHeight / 2f, angle);
                 CardView card;
                 if (keeps)
                 {
                     card = held.GetComponent<CardView>();
                     _cards[id] = card;
                 }
-                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, 1f, ClickFor(screen, hand[i]));
+                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, plan.Scale, ClickFor(screen, hand[i]));
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
                 if (keeps)
@@ -1345,8 +1359,7 @@ namespace StarCartel.Presentation
                     var drag = keeps ? held : card.gameObject.AddComponent<CardDrag>();
                     IReadOnlyList<DropOffer> offers = null;
                     if (screen.EventsToPlay.Count == 0) screen.DropZones.TryGetValue(id, out offers);
-                    int LandingIndex(Vector2 position) =>
-                        step > 0f ? Mathf.Clamp(Mathf.RoundToInt((position.x - start) / step), 0, hand.Count - 1) : 0;
+                    int LandingIndex(Vector2 position) => LandingIndexOf(plan, position);
                     drag.Init(dropped =>
                     {
                         var overHand = IsOverHand(dropped.ScreenPoint);
@@ -1357,7 +1370,7 @@ namespace StarCartel.Presentation
                         {
                             var index = LandingIndex(dropped.Position);
                             SettleHand(drag, cards, positions, from, flying: false);
-                            if (step > 0f) HandCardMoved?.Invoke(id, index);
+                            if (hand.Count > 1) HandCardMoved?.Invoke(id, index);
                         }
                         else if (offer != null)
                         {
@@ -1371,11 +1384,11 @@ namespace StarCartel.Presentation
                     {
                         // Out of the hand the card is about to be played, not moved: the other cards stay in their places.
                         var overHand = IsOverHand(dragged.ScreenPoint);
-                        var index = overHand && step > 0f ? LandingIndex(dragged.Position) : from;
+                        var index = overHand && hand.Count > 1 ? LandingIndex(dragged.Position) : from;
                         if (index != previewIndex)
                         {
                             previewIndex = index;
-                            PreviewHandMove(cards, positions, from, index);
+                            PreviewHandMove(cards, positions, from, index, plan.TwoRows ? slots : null);
                         }
                         var over = overHand ? null : Lights.OfferAt(offers, dragged.ScreenPoint);
                         drag.SetOverDropZone(over != null);
@@ -1408,7 +1421,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>The hand readout follows the fan's crest, behind cards that lift out of it.</summary>
-        private void ShowHandPipStrip(ScreenModel screen)
+        private void ShowHandPipStrip(ScreenModel screen, float top)
         {
             const float height = HandStripHeight, pipWidth = 11f, pipHeight = 16f, pipStep = 14f;
             const float padding = 18f, headingWidth = 64f, countWidth = 48f, gap = HandStripGap;
@@ -1417,7 +1430,7 @@ namespace StarCartel.Presentation
             var pipsWidth = places * pipStep - (pipStep - pipWidth);
             var width = padding * 2f + headingWidth + countWidth + gap * 2f + pipsWidth;
             var strip = Ui.Panel("Hand pip strip", handArea, CardPalette.WithAlpha(Tokens.Colors.Background, 0.95f), roundedSprite);
-            Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, -FanDip - gap - height, width, height);
+            Ui.Place(strip.rectTransform, (handArea.rect.width - width) / 2f, top, width, height);
             Highlight(strip.gameObject, 1f, new Color32(42, 55, 96, 255));
             var heading = Ui.Text("Heading", strip.transform, _style.HeadingFont, Tokens.Type.Interface(15f), Tokens.Colors.TextMuted, TextAlignmentOptions.Center, "HAND");
             heading.characterSpacing = 2f;
@@ -1619,7 +1632,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>Slides the other cards to the slots they would occupy after the existing hand move.</summary>
-        private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to)
+        private void PreviewHandMove(RectTransform[] cards, Vector2[] positions, int from, int to, Vector2[] rowSlots)
         {
             StopHandSlide();
             _handSlide = Sequence.Create();
@@ -1629,7 +1642,8 @@ namespace StarCartel.Presentation
                 var slot = i;
                 if (from < to && i > from && i <= to) slot--;
                 else if (to < from && i >= to && i < from) slot++;
-                var target = new Vector2(positions[slot].x, positions[i].y);
+                // An arc keeps each card's own height and tilt; in two rows a card moves on into the row of the place it takes.
+                var target = rowSlots != null ? rowSlots[slot] : new Vector2(positions[slot].x, positions[i].y);
                 _handSlide.Insert(0f, Tween.UIAnchoredPosition(cards[i], cards[i].anchoredPosition,
                     target, HandSlideDuration, Ease.OutCubic));
             }
@@ -1827,7 +1841,7 @@ namespace StarCartel.Presentation
             if (screen.Confirmation != null)
             {
                 if (screen.ConfirmationOutcome != null) ShowOutcomeConfirmation(screen);
-                else ShowBar($"{screen.Confirmation}?", screen.ConfirmationHint, BarBottom, Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
+                else ShowBar($"{screen.Confirmation}?", screen.ConfirmationHint, BarBottomNow, Primary("CONFIRM", () => Confirmed?.Invoke(), screen.CanConfirm), CancelButton());
             }
             else if (screen.HighlightedCards.Count > 0)
             {
@@ -2324,7 +2338,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
-        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottom, buttons);
+        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottomNow, buttons);
 
         /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
         private void ShowBar(string text, float bottom, params Button[] buttons) => ShowBar(text, null, bottom, buttons);

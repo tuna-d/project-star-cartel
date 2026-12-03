@@ -75,9 +75,12 @@ namespace StarCartel.Tests
                 Assert.AreEqual(Bounds(hand).center.x, Bounds(strip).center.x, 0.5f);
                 Assert.IsTrue(_layout.SafeArea.rect.width >= strip.rect.width);
                 if (count == 0) continue;
-                var middle = hand.GetComponentsInChildren<CardView>().OrderBy(c => Bounds((RectTransform)c.transform).center.x).ElementAt(count / 2);
+                // The topmost card: the middle of an arc's crest, or a card of a crowded hand's back row.
+                var middle = hand.GetComponentsInChildren<CardView>()
+                    .OrderByDescending(c => Bounds((RectTransform)c.transform).yMax)
+                    .ThenBy(c => Mathf.Abs(Bounds((RectTransform)c.transform).center.x - Bounds(hand).center.x)).First();
                 Assert.Greater(Bounds(strip).yMin, Bounds((RectTransform)middle.transform).yMax,
-                    "The strip rests just above the middle of the hand's arc.");
+                    "The strip rests just above the top of the hand's arc or back row.");
                 Assert.Less(Bounds(strip).yMin - Bounds((RectTransform)middle.transform).yMax, 28f);
                 Assert.Greater(middle.transform.GetSiblingIndex(), strip.GetSiblingIndex(), "Cards draw over the strip when lifted.");
                 if (count == 7)
