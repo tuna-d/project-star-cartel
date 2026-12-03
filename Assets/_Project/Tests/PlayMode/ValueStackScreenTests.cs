@@ -184,7 +184,10 @@ namespace StarCartel.Tests
             var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
             var today = ScreenRenderer.VaultColumnTrayScale(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, 6, 15, tray.width, tray.height);
             Assert.Greater(planetScale, today * 1.25f, "The Planet Groups are clearly larger than the crowded Vault would leave them.");
-            Assert.GreaterOrEqual(planetScale, portrait ? 0.3f : 0.33f, "The Planet Groups are drawn at a readable size.");
+            // The tray is only 454 px tall in landscape (1080 p), so these are close to what its height allows; they were 0.33 and 0.25 before the caption shared the stacks' label line.
+            Assert.GreaterOrEqual(planetScale, portrait ? 0.33f : 0.37f, "The Planet Groups are drawn at a readable size.");
+            var stackScale = Bounds((RectTransform)_renderer.PaymentVaultStacks[0].GetComponentInChildren<CardView>().transform).width / 200f;
+            Assert.GreaterOrEqual(stackScale, portrait ? 0.27f : 0.29f, "The Value Stacks are drawn at a readable size.");
             foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
             foreach (var stack in _renderer.PaymentVaultStacks)
                 Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(Bounds(stack)), $"{card.name} does not overlap {stack.name}.");

@@ -53,6 +53,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The caption's band above the columns (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
+
+        /// <summary>In landscape, the room at each end of the stacks' label line for the caption and the Vault total, at the largest Text Size.</summary>
+        private const float PaymentCaptionReserve = 320f;
         private const float CantPayHeight = 36f, CantPayWidth = 124f, CantPayInset = 4f;
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
@@ -92,7 +95,10 @@ namespace StarCartel.Presentation
             var columns = screen.Floor;
             if (stacks.Count == 0 && columns.Count == 0) return;
             // Two rows: the Vault as Value Stacks on top, the Planet Groups under them, each scaled by its own row.
-            var room = height - PaymentCaptionBand;
+            // In landscape the caption and the Vault total stand at the two ends of the stacks' label line, which is wide enough for all three,
+            // so the stacks start at the top of the tray; a phone's narrower tray keeps the caption a line of its own.
+            var head = stacks.Count > 0 && layout != ScreenLayout.Portrait ? 0f : PaymentCaptionBand;
+            var room = height - head;
             var mostSlots = columns.Count == 0 ? 1 : columns.Max(c => Mathf.Max(1, c.Stack.Count));
             var stackRow = stacks.Count == 0 ? 0f : columns.Count == 0 ? room : SplitPaymentRows(floor, stacks, columns.Count, mostSlots, layout, width, room);
             var planetRow = room - stackRow;
@@ -104,7 +110,7 @@ namespace StarCartel.Presentation
                 held.characterSpacing = 3f;
                 held.raycastTarget = false;
                 Ui.Place(held.rectTransform, 2f * FloorPadding + 4f, FloorPadding, width - 4f * FloorPadding, PaymentCaptionBand - FloorPadding);
-                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, PaymentCaptionBand, stackRow);
+                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, head, stackRow);
             }
             if (columns.Count == 0) return;
             var geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, width, planetRow);
@@ -112,7 +118,7 @@ namespace StarCartel.Presentation
             {
                 var cell = PaymentTableGrid.CellOf(i, columns.Count, layout);
                 var centreX = width / 2f + (cell.Column - (cell.Columns - 1) / 2f) * geometry.Pitch;
-                var top = PaymentCaptionBand + stackRow + geometry.RowTop(cell.Row);
+                var top = head + stackRow + geometry.RowTop(cell.Row);
                 _floorColumns.Add(ShowColumn(screen, floor, columns[i], geometry, centreX, top, paying: true));
             }
         }
@@ -200,8 +206,12 @@ namespace StarCartel.Presentation
             var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
             var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
             var maxScale = portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape;
-            var byHeight = (rowHeight - 2f * FloorPadding - labelHeight - FloorLabelGap - ChosenLift - pickedLine) / (CardHeight + deepest * PaymentStackStep);
-            var byWidth = (width - 2f * FloorPadding - (stacks.Count - 1) * FloorMinColumnGap) / (CardWidth * stacks.Count);
+            // Landscape: the row sits at the tray's top and under it lies the Planet row, whose own padding is the air between them.
+            var padding = portrait ? 2f * FloorPadding : FloorPadding;
+            var byHeight = (rowHeight - padding - labelHeight - FloorLabelGap - ChosenLift - pickedLine) / (CardHeight + deepest * PaymentStackStep);
+            // The caption and the Vault total stand on the label line at the two ends in landscape; the stacks leave them their room.
+            var room = portrait ? width : width - 2f * PaymentCaptionReserve;
+            var byWidth = (room - 2f * FloorPadding - (stacks.Count - 1) * FloorMinColumnGap) / (CardWidth * stacks.Count);
             return Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorSmallestCardScale, maxScale);
         }
 
