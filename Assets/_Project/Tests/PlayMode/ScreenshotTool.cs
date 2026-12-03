@@ -1057,6 +1057,26 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-player-choice-portrait.png", Redraw);
         }
 
+        [UnityTest]
+        public IEnumerator SavesTheBountyPlayerChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ActionsToPlay);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario, openHands: true);
+            session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.bounty").InstanceId);
+            session.ChoosePlay(0);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-bounty-choice-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-bounty-choice-portrait.png", Redraw);
+        }
+
         /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
         [UnityTest]
         public IEnumerator SavesTheTargetingZoom_InLandscapeAndPortrait()

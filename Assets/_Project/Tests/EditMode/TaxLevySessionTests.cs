@@ -83,6 +83,37 @@ namespace StarCartel.Tests
 
         // --- choosing the Star System and the player ---
 
+        [TestCase(false, 5)]
+        [TestCase(true, 6)]
+        public void PlayerOffersShowWhatEachTargetCanPayFromPublicCards(bool tax, int owed)
+        {
+            var game = GameWhere(new[] { Bounty, Universal, Draco, DoubleTax },
+                new[] { Money5, Money3 }, new[] { Lyra, Money2, RaiseShields }, new[] { RaiseShields });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money5).InstanceId));
+            GameAssert.Accepted(game, new PlayToVault(P1, InHand(game, P1, Money3).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            GameAssert.Accepted(game, new PlacePlanet(P2, InHand(game, P2, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlayToVault(P2, InHand(game, P2, Money2).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P2));
+            GameAssert.Accepted(game, new EndTurn(new PlayerId(3)));
+            var session = HotSeatSession.Start(game);
+            session.ConfirmHandoff();
+
+            Play(session, tax ? Universal : Bounty, tax ? "Charge a player Tax" : $"Charge a player {Crystals.Format(5)}");
+            if (tax)
+            {
+                CollectionAssert.AreEqual(new[] { 3, 3, 0 }, session.Screen.PlayerPaymentOffers.Select(o => o.Payable));
+                session.ClickCard(IdOf(session, DoubleTax));
+            }
+
+            var offers = session.Screen.PlayerPaymentOffers;
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, offers.Select(o => o.Player.Index));
+            CollectionAssert.AreEqual(new[] { owed, owed, owed }, offers.Select(o => o.Owed));
+            CollectionAssert.AreEqual(new[] { owed, 3, 0 }, offers.Select(o => o.Payable));
+        }
+
         [Test]
         public void ChargingTax_OffersTheStarSystemsTheLevyCanCharge()
         {
@@ -197,6 +228,16 @@ namespace StarCartel.Tests
         }
 
         // --- the Tax each Star System choice would charge ---
+
+        [Test]
+        public void TaxOffersPutTheHighestTaxFirstAndKeepStarSystemOrderForTies()
+        {
+            var session = TaxReadySession(2, new[] { Lyra, Draco, Orion }, Universal);
+            Play(session, Universal, "Charge a player Tax");
+
+            CollectionAssert.AreEqual(new[] { StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Lyra },
+                session.Screen.SystemTaxOffers.Select(o => o.System));
+        }
 
         [Test]
         public void ARegionalTaxLevysStarSystemChoice_OffersEachPrintedSystemTheViewerOwnsWithItsTaxForEveryOpponent()
