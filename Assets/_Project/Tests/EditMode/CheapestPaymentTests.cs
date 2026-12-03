@@ -5,7 +5,7 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>The cheapest payment that covers a debt (<see cref="PaymentChoice.Cheapest"/>), which a Turn Timer that runs out makes.</summary>
+    /// <summary>The cheapest covering payment and the Vault-first Auto-Pick payment.</summary>
     public class CheapestPaymentTests
     {
         /// <summary>A card of each definition, numbered from 1 in order.</summary>
@@ -51,6 +51,50 @@ namespace StarCartel.Tests
 
             Assert.IsTrue(payment.Accepts(cheapest));
             Assert.AreEqual(6, cheapest.Sum(c => c.Definition.CashValue));
+        }
+
+        [Test]
+        public void AutoPick_UsesTheVaultEvenWhenAPlanetWouldBeCheaper()
+        {
+            AssertAutoPick(2, 1, new[] { 1 }, Money5, Orion);
+        }
+
+        [Test]
+        public void AutoPick_UsesTheSmallestCoveringVaultTotal_ThenTheFewestCards()
+        {
+            AssertAutoPick(5, 3, new[] { 2, 3 }, OrbitalColony, Money3, Money2);
+            AssertAutoPick(5, 3, new[] { 3 }, Money3, Money2, Money5);
+        }
+
+        [Test]
+        public void AutoPick_UsesTheWholeShortVault_ThenTheSmallestCoveringTableTotal()
+        {
+            AssertAutoPick(5, 2, new[] { 1, 2, 4, 5 }, Money1, Money1, Draco, Orion, Lyra);
+        }
+
+        [Test]
+        public void AutoPick_AtTheSameTableTotal_KeepsPlanets_ThenUsesFewerCards()
+        {
+            AssertAutoPick(5, 1, new[] { 1, 3 }, Money1, Draco, OrbitalColony);
+            AssertAutoPick(5, 1, new[] { 1, 4 }, Money1, Orion, Phoenix, Draco);
+        }
+
+        [Test]
+        public void AutoPick_UsesEverythingWhenShort()
+        {
+            AssertAutoPick(10, 1, new[] { 1, 2, 3 }, Money2, Orion, SpaceStation);
+            AssertAutoPick(10, 0, new int[0]);
+        }
+
+        private static void AssertAutoPick(int amount, int vaultCount, int[] expected, params CardDefinition[] definitions)
+        {
+            var cards = Cards(definitions);
+            var payment = new PaymentChoice(cards, amount);
+
+            var selected = payment.AutoPick(cards.Take(vaultCount).ToArray());
+
+            CollectionAssert.AreEquivalent(expected, selected.Select(c => c.InstanceId));
+            Assert.IsTrue(payment.Accepts(selected));
         }
     }
 }

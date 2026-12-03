@@ -148,13 +148,12 @@ namespace StarCartel.Tests
         // --- a payment on another player's turn ---
 
         [Test]
-        public void APaymentOnAnotherPlayersTurn_GetsHalfTheTime_ThenTheCheapestCoveringPaymentIsMade()
+        public void APaymentOnAnotherPlayersTurn_GetsHalfTheTime_ThenAutoPickPaysFromTheVault()
         {
-            var game = GameOnP0sSecondTurn(new[] { Bounty }, Nothing, Money3, Money2);
+            var game = GameOnP0sSecondTurn(new[] { Bounty }, Nothing, Money3, Money3);
+            GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
+            GameAssert.Accepted(game, new DeclineShields(P1));
             var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: Minute);
-            session.TimePassed(10f);
-            PlayBounty(session);
-            session.PlaybackFinished();
             Assert.AreEqual(P1, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
             Assert.AreEqual(Minute / 2, session.Screen.TurnTimeLeft);
@@ -163,20 +162,17 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
             session.TimePassed(0.5f);
 
-            // The 3 and the 2 cover the 5 owed; the Orion Planet stays.
+            // The two 3s cover the 5 owed, even though paying with Orion would be exact.
             var paid = session.Screen.EventsToPlay.OfType<PaymentMade>().Single();
-            CollectionAssert.AreEquivalent(new[] { Money3, Money2 }, paid.Cards.Select(c => c.Definition));
-            session.PlaybackFinished();
-            // P0's own turn stood still meanwhile.
-            Assert.AreEqual(P0, session.Screen.Viewer);
-            Assert.AreEqual(50, session.Screen.TurnTimeLeft);
+            CollectionAssert.AreEquivalent(new[] { Money3, Money3 }, paid.Cards.Select(c => c.Definition));
         }
 
         [Test]
         public void APaymentBesideRaiseShields_LetsTheDemandThroughAndPays_WhenItsTimeRunsOut()
         {
-            var game = GameOnP0sSecondTurn(new[] { Bounty }, new[] { RaiseShields }, Money5);
+            var game = GameOnP0sSecondTurn(new[] { Bounty }, new[] { RaiseShields }, Money3, Money3);
             var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: Minute);
+            session.TimePassed(10f);
             PlayBounty(session);
             session.PlaybackFinished();
             Assert.IsTrue(session.Screen.CanRaiseShields);
@@ -187,7 +183,11 @@ namespace StarCartel.Tests
             var events = session.Screen.EventsToPlay;
             Assert.IsNull(session.Screen.Rejection);
             Assert.IsNotEmpty(events.OfType<ActionAccepted>());
-            CollectionAssert.AreEqual(new[] { Money5 }, events.OfType<PaymentMade>().Single().Cards.Select(c => c.Definition));
+            CollectionAssert.AreEqual(new[] { Money3, Money3 }, events.OfType<PaymentMade>().Single().Cards.Select(c => c.Definition));
+            session.PlaybackFinished();
+            // P0's own turn stood still meanwhile.
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.AreEqual(50, session.Screen.TurnTimeLeft);
         }
 
         [Test]

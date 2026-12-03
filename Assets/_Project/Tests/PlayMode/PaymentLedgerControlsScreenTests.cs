@@ -23,15 +23,21 @@ namespace StarCartel.Tests
     public class PaymentLedgerControlsScreenTests : PlayModeInputFixture
     {
         private bool _reduceMotionBefore;
+        private bool _tipsBefore;
 
         [SetUp]
-        public void RememberSettings() => _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+        public void RememberSettings()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            _tipsBefore = GameLaunch.Settings.Tips.On;
+        }
 
         [TearDown]
         public void ForgetSetup()
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+            GameLaunch.Settings.Tips.On = _tipsBefore;
         }
 
         public enum WindowShape { Wide, TallDesktop, Phone }
@@ -124,6 +130,47 @@ namespace StarCartel.Tests
             Assert.GreaterOrEqual(reasonBounds.yMin, GameAreas.LocalRect(ledger, renderer.Ledger.ViewerRow).yMin - 0.5f);
             Assert.GreaterOrEqual(GameAreas.LocalRect(ledger, note.rectTransform).yMin, buttonBounds.yMax,
                 "The Planet note has its own room above the controls.");
+        }
+
+        [UnityTest]
+        public IEnumerator AutoPickInTheViewersLedgerRow_SelectsCards_AndPaySettlesTheDebt(
+            [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Settings.Tips.On = false;
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var demand = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            GameLaunch.Setup = new GameSetup(demand, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var (platform, dp, width, height) = Window(shape);
+            yield return UseWindow(Object.FindFirstObjectByType<DeviceLayout>(), platform, dp, width, height);
+            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying,
+                "the viewer's Ledger row to be ready");
+
+            var row = renderer.Ledger.ViewerRow;
+            var buttons = row.GetComponentsInChildren<Button>().ToDictionary(b => b.name);
+            var autoPick = (RectTransform)buttons["AUTO-PICK"].transform;
+            var bounds = GameAreas.LocalRect(row, autoPick);
+            Assert.GreaterOrEqual(bounds.xMin, GameAreas.LocalRect(row, (RectTransform)buttons["UNDO"].transform).xMax);
+            Assert.LessOrEqual(bounds.xMax, GameAreas.LocalRect(row, (RectTransform)buttons["RAISE SHIELDS"].transform).xMin);
+            Assert.IsFalse(buttons["PAY"].IsInteractable(), "The viewer has not picked any cards yet.");
+            Assert.AreSame(autoPick.gameObject, TopHit(Centre(autoPick)));
+
+            yield return Click(mouse, Centre(autoPick), () => renderer.Ledger?.Ledger.Rows.Single().ChosenTotal == 7,
+                "the Vault card and Draco to be selected");
+            Assert.IsNotNull(renderer.Ledger.ViewerRow, "Auto-Pick leaves the payment open.");
+            var pay = renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>().Single(b => b.name == "PAY");
+            Assert.IsTrue(pay.IsInteractable());
+
+            yield return Click(mouse, Centre((RectTransform)pay.transform),
+                () => renderer.Ledger?.Ledger.Rows.Single().State == PayerState.Paid, "the selected cards to be paid");
+            Assert.AreEqual(7, renderer.Ledger.Ledger.Rows.Single().Total);
         }
 
         private static T FindIn<T>(ScreenRenderer renderer, string name) where T : Component =>
