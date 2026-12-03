@@ -205,7 +205,7 @@ A setting, off by default: while it is on, the screen leaves out its shakes, fla
 _Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
-A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the cheapest payment that covers the debt is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
+A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the Auto-Pick payment is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
 _Avoid_: Clock, time limit, chess clock
 
 **Shields Window**:
@@ -221,7 +221,7 @@ The seven cards a player may keep at the end of their turn. While they still hav
 _Avoid_: Max hand, card cap
 
 **Hand order**:
-The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. When the hand is crowded (8 cards or more in landscape, 6 or more in portrait) it is shown in two rows, the odd card in the front row, and the order reads left to right along the back row, then the front row; dragging between the rows reorders it the same way. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
 _Avoid_: Sorting, hand layout
 
 **Auto-sort**:
@@ -237,12 +237,20 @@ The dark glass floor in the middle of the game screen where the viewer's own Tab
 _Avoid_: Orbit Rail, orbit map, board, mat, slots
 
 **Comm Pod**:
-The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value and a small Holo Floor of their Planet Groups, each with its Tax. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
+The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value, a small Holo Floor of their Planet Groups, each with its Tax, and the Last Move Tag of their latest move. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Selected x / owes y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. Meanwhile their hand waits below the screen behind a HAND button that raises it over the Table; only a card playable right then, such as Raise Shields, can be played from it. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Selected x / owes y", Undo, Auto-Pick, Raise Shields and Pay, and the viewer's whole Table is laid out under it in two rows: the Vault as Value Stacks on top, the Planet Groups and Unassigned Rogue Planets below, each card with its value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. Meanwhile their hand waits below the screen behind a HAND button that raises it over the Table; only a card playable right then, such as Raise Shields, can be played from it. It stays open until every payer has paid.
 _Avoid_: Payment panel, payment box, bill, invoice
+
+**Auto-Pick**:
+The button in the viewer's Payment Ledger row that replaces the cards chosen so far with the payment that settles the debt with the least overpay, from the Vault first: while the Vault alone covers the debt it gives no Planet, choosing the smallest covering Vault total and then the fewest cards; when the Vault is short it gives the whole Vault and the cheapest Planets that cover the rest; when the Table is worth less than the debt, everything. It does not pay; the viewer can still change the choice before Pay. A Turn Timer that runs out during a payment makes this payment.
+_Avoid_: Auto-pay, quick pay, best pay
+
+**Value Stack**:
+One pile of the viewer's Vault cards of one Cash Value, laid out while they pay, labelled with the value and how many there are ("2◆ ×4") and how many are picked. The Vault shows as at most six of them, highest value first, however many cards it holds. A click on a stack picks its top card; a click on a picked card puts it back.
+_Avoid_: Money pile, denomination, chip
 
 **Vault Shelf**:
 The row the viewer's Vault cards slide out onto, under the Vault icon, when the viewer opens their Vault to look at it; it folds back when closed. Not used for paying: during a payment the Vault cards are laid out with the Table under the Payment Ledger.
@@ -261,7 +269,7 @@ The rules explained page by page with real cards, the digital form of the four r
 _Avoid_: Tutorial (that is the Tutorial Game), rulebook, help
 
 **Tutorial Game**:
-A short scripted game against one AI Player that teaches by playing, started from the main menu and suggested on first launch. The deck is dealt in a fixed order and the opponent's moves are fixed, so every Tutorial Game is the same: a coach message asks for one move at a time (place a Planet, put money in the Vault, charge a Tax, pay, raise shields, complete a Star System) and only that move can be made. It ends at the first Complete System, not at three, and counts toward no Stats.
+A short scripted game against one AI Player that teaches by playing, started from the main menu and suggested on first launch. The deck is dealt in a fixed order and the opponent's moves are fixed, so every Tutorial Game is the same: a coach message asks for one move at a time, twelve in all (place a Planet, put money in the Vault, charge a Tax, pay, raise shields, place a Dual Planet, steal a Planet with a Spy Satellite, complete a Star System) and only that move can be made. It ends at the first Complete System, not at three, and counts toward no Stats. Its last screen points to How to Play's Reference tab for the other cards.
 _Avoid_: Tutorial mode, Training, Flight School, practice match
 
 **Tip**:
@@ -269,8 +277,16 @@ A short hint shown once, the first time something happens to a Human Player in a
 _Avoid_: Hint, tooltip, contextual help
 
 **Action Summary**:
-The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. Its own setting, Action Summary, on by default, turns it off; then what happened is in the Move Log only.
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, a line with what it changed before and after ("Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3"), the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. Its own setting, Action Summary, on by default, turns it off, together with the Turn Recap; then what happened is in the Move Log only.
 _Avoid_: Log window, toast, notification, summary card
+
+**Turn Recap**:
+The panel titled "SINCE YOUR TURN" that opens under the LOG pill when a Human Player's turn starts and opponents have moved since that player's previous turn: one short line per move, oldest first, every opponent move including those against the viewer ("Vex · Bounty → you · you paid 3◆", "Nyra · placed Orion"), at most five, then "+N more · VIEW IN LOG". It opens after any Action Summary cards, shows only what the viewer may see, and closes on a click, its × or the viewer's first play. The Action Summary setting turns it off; it never shows in the Spectator View, and in hot-seat each Human Player gets their own after the Handoff Screen.
+_Avoid_: Recap screen, catch-up, digest, since-last-turn
+
+**Last Move Tag**:
+The small tag on the bottom edge of a Comm Pod naming that player's latest move: the card and its target ("BOUNTY → YOU", "SPY SATELLITE → KORR") or, without a target, what it did ("PLANET · ORION", "VAULT +3◆", "WARP JUMP", "TAX LEVY · DRACO"). It stays until that player's next turn starts, so the acting player's tag is empty until they play.
+_Avoid_: Last action label, status chip, activity badge
 
 ## Hot-seat play
 
