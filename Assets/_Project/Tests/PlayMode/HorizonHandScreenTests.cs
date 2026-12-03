@@ -229,7 +229,8 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(2, 7UL, openHands: true);
             session.PlaybackFinished();
             var definition = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
-            foreach (var count in new[] { 3, 5, 7, 9, 12 })
+            // A hand lies on one arc up to 7 cards in landscape and 5 in portrait; a more crowded one lies in two rows (TwoRowHandScreenTests).
+            foreach (var count in portrait ? new[] { 3, 4, 5 } : new[] { 3, 5, 7 })
             {
                 var hand = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
                 _renderer.Render(ScreenModels.WithHand(session.Screen, hand), false);

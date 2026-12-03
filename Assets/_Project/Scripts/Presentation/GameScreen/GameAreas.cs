@@ -52,22 +52,24 @@ namespace StarCartel.Presentation
         public const float PortraitPauseRowBottom = PortraitPauseTop + PauseSize;
 
         /// <summary>
-        /// The share of a portrait screen's height the hand area takes from the bottom, about 40 %: room for the HAND readout and two rows
-        /// of cards, or a larger arc. It is a share, so a taller phone gives the screen above and the hand each their part of the extra
-        /// height; 38 % is what leaves the Holo Floor its room on the shortest phone (720 × 1280).
+        /// Where a portrait hand area's top lies: <see cref="PortraitHandTopShare"/> of the screen's height plus <see cref="PortraitHandTopOffset"/>
+        /// (the offset is negative). That is about the bottom 40 % of a tall phone (38 % of 720 × 1560) and less of the shortest
+        /// one (30 % of 720 × 1280), where the Holo Floor of two rows of columns, which lies between the Comm Pods and the row of piles
+        /// above the hand, would shrink its columns to a few pixels and its labels with them. The hand area has room for the HAND readout
+        /// and two rows of cards, or a larger arc.
         /// </summary>
-        public const float PortraitHandShare = 0.38f;
+        public const float PortraitHandTopShare = 0.75f, PortraitHandTopOffset = -572f;
 
         /// <summary>
-        /// The share the hand area takes while the viewer has raised it with the HAND button: a little less, so its top stays under the
-        /// Payment Ledger's foot on the shortest phone (<see cref="PortraitLedgerTop"/> plus the Ledger's height is 784 px from the top of 1280).
+        /// The share the hand area takes while the viewer has raised it with the HAND button: its bottom lies higher, so its top is capped
+        /// to stay under the Payment Ledger's foot on the shortest phone (<see cref="PortraitLedgerTop"/> plus the Ledger's height is 784 px from the top of 1280).
         /// </summary>
         private const float PortraitRaisedHandShare = 0.36f;
 
         /// <summary>The row above the hand: how far its foot lies over the hand area's top, and its size.</summary>
-        private const float PortraitPileRise = 44f;
+        private const float PortraitPileRise = 40f;
         private const float PortraitPileWidth = 92f;
-        private const float PortraitPileHeight = 130f;
+        private const float PortraitPileHeight = 128f;
         private const float PortraitPileMargin = 24f;
         private const float PortraitPileGap = 34f;
 
@@ -237,19 +239,19 @@ namespace StarCartel.Presentation
                     table.offsetMin = new Vector2(16f, timed ? 260f : PortraitPaymentTableBottom);
                     table.offsetMax = new Vector2(-16f, -PortraitPaymentTableTop);
                     Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 24f), PortraitPaymentVaultSize);
-                    PortraitHand(handRaised ? RaisedHandBottom : HandHome, handRaised ? PortraitRaisedHandShare : PortraitHandShare, !handRaised);
+                    PortraitHand(handRaised ? RaisedHandBottom : HandHome, !handRaised, handRaised);
                     return;
                 }
                 // The band between the bottom of the Comm Pods and the top of the row of piles; the Holo Floor fills it. The row, the
                 // Holo Floor and everything above sit on the hand area's top, so the hand keeps its share of the screen.
                 var rowTop = PortraitPileRise + PortraitPileHeight;
-                table.anchorMin = new Vector2(0f, PortraitHandShare);
+                table.anchorMin = new Vector2(0f, PortraitHandTopShare);
                 table.anchorMax = Vector2.one;
                 table.pivot = new Vector2(0.5f, 0.5f);
-                table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap);
+                table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap + PortraitHandTopOffset);
                 table.offsetMax = new Vector2(-16f, -(PortraitTableTop + StatusLineDrop(layout, statusLineHeight)));
                 AboveHand(vault, 0.5f, PortraitVaultCentreShift, rowTop - 132f, new Vector2(168f, 156f));
-                PortraitHand(HandHome, PortraitHandShare, false);
+                PortraitHand(HandHome, false);
                 return;
             }
 
@@ -340,16 +342,17 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The portrait hand area: from <paramref name="bottom"/> above the screen's foot up to <paramref name="share"/> of the screen's
-        /// height, or, <paramref name="sunk"/>, lying right under the screen's foot as tall as that share, off the screen.
+        /// The portrait hand area: from <paramref name="bottom"/> above the screen's foot up to where <see cref="PortraitHandTopShare"/> puts its
+        /// top (a raised hand, lifted by the HAND button, is capped at <see cref="PortraitRaisedHandShare"/> of the height), or,
+        /// <paramref name="sunk"/>, lying right under the screen's foot as tall as at home, off the screen. <paramref name="raised"/>: the viewer lifted it with the HAND button.
         /// </summary>
-        private void PortraitHand(float bottom, float share, bool sunk)
+        private void PortraitHand(float bottom, bool sunk, bool raised = false)
         {
             hand.pivot = new Vector2(0.5f, 0f);
-            hand.anchorMin = new Vector2(0f, sunk ? -PortraitHandShare : 0f);
-            hand.anchorMax = new Vector2(1f, sunk ? 0f : share);
+            hand.anchorMin = new Vector2(0f, sunk ? -PortraitHandTopShare : 0f);
+            hand.anchorMax = new Vector2(1f, sunk ? 0f : raised ? PortraitRaisedHandShare : PortraitHandTopShare);
             hand.offsetMin = new Vector2(16f, sunk ? HandHome - SunkHandClearance : bottom);
-            hand.offsetMax = new Vector2(-16f, sunk ? -SunkHandClearance : 0f);
+            hand.offsetMax = new Vector2(-16f, sunk ? PortraitHandTopOffset - SunkHandClearance : raised ? 0f : PortraitHandTopOffset);
         }
 
         /// <summary>
@@ -358,9 +361,9 @@ namespace StarCartel.Presentation
         /// </summary>
         private static void AboveHand(RectTransform rect, float anchorX, float x, float rise, Vector2 size)
         {
-            rect.anchorMin = rect.anchorMax = new Vector2(anchorX, PortraitHandShare);
+            rect.anchorMin = rect.anchorMax = new Vector2(anchorX, PortraitHandTopShare);
             rect.pivot = new Vector2(anchorX, 0f);
-            rect.anchoredPosition = new Vector2(x, rise);
+            rect.anchoredPosition = new Vector2(x, rise + PortraitHandTopOffset);
             rect.sizeDelta = size;
         }
 
