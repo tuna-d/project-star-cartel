@@ -288,7 +288,7 @@ namespace StarCartel.Tests
                 var smallHandSpacing = cards[1].anchoredPosition.x - cards[0].anchoredPosition.x;
                 var fullDeck = DeckFactory.CreateDeck().Select((definition, id) => new Card(id, definition)).ToArray();
                 Assert.AreEqual(106, fullDeck.Length, "Use the real playable deck bound, not the end-turn limit.");
-                renderer.Render(WithHand(session.Screen, fullDeck), false);
+                renderer.Render(ScreenModels.WithHand(session.Screen, fullDeck), false);
                 yield return null;
                 Assert.IsEmpty(hand.GetComponentsInChildren<ScrollRect>(), "The whole fan fits without scrolling.");
                 var fullHand = hand.GetComponentsInChildren<CardView>();
@@ -390,54 +390,6 @@ namespace StarCartel.Tests
             Assert.That(stats.text, Does.Contain($"Vault {Crystals.Format(3)}"), "Receipt counts up to the paid Cash Value.");
         }
 
-        private static ScreenModel WithHand(ScreenModel screen, System.Collections.Generic.IReadOnlyList<Card> hand) =>
-            new ScreenModel(
-                viewer: screen.Viewer,
-                view: screen.View,
-                playerNames: screen.PlayerNames,
-                difficulties: screen.Difficulties,
-                opponents: screen.Opponents,
-                vault: screen.Vault,
-                hand: hand,
-                autoSort: screen.AutoSort,
-                selectableCards: screen.SelectableCards,
-                selectedCard: screen.SelectedCard,
-                playOptions: screen.PlayOptions,
-                selectableSystems: screen.SelectableSystems,
-                canSelectUnassigned: screen.CanSelectUnassigned,
-                selectablePlayers: screen.SelectablePlayers,
-                confirmation: screen.Confirmation,
-                chosenCards: screen.ChosenCards,
-                highlightedCards: screen.HighlightedCards,
-                targetedCards: screen.TargetedCards,
-                targetText: screen.TargetText,
-                playedPile: screen.PlayedPile,
-                moveLog: screen.MoveLog,
-                canEndTurn: screen.CanEndTurn,
-                canConfirm: screen.CanConfirm,
-                canAcceptAction: screen.CanAcceptAction,
-                canRaiseShields: screen.CanRaiseShields,
-                shieldPrompt: screen.ShieldPrompt,
-                canCancel: screen.CanCancel,
-                prompt: screen.Prompt,
-                panel: screen.Panel,
-                panelText: screen.PanelText,
-                shieldsWindowTimeLeft: screen.ShieldsWindowTimeLeft,
-                turnTimeLeft: screen.TurnTimeLeft,
-                eventsToPlay: new GameEvent[0],
-                playback: PlaybackSpeed.Normal,
-                showsHandoffScreen: screen.ShowsHandoffScreen,
-                inputLocked: screen.InputLocked,
-                rejection: screen.Rejection,
-                winnerScreen: screen.WinnerScreen,
-                waitingOnAI: screen.WaitingOnAI,
-                aiStepDue: screen.AIStepDue,
-                aiThinking: screen.AIThinking,
-                hands: screen.Hands,
-                dropZones: screen.DropZones,
-                floor: screen.Floor,
-                ledgersToPlay: screen.LedgersToPlay,
-                ledger: screen.Ledger);
 
         private static IEnumerator Open()
         {

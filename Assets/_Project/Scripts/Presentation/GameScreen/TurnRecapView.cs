@@ -30,13 +30,13 @@ namespace StarCartel.Presentation
         private const float RowGap = 8f;
         private const float CloseSize = 28f;
 
+        /// <summary>The margin <see cref="Ui.Button"/> keeps between its label and its edges.</summary>
+        private const float ButtonMargin = 8f;
+
         private RectTransform _rect;
         private CanvasGroup _group;
         private RectTransform _moveLog;
-        private TMP_FontAsset _headingFont;
-        private TMP_FontAsset _bodyFont;
-        private TMP_FontAsset _boldFont;
-        private Sprite _roundedSprite;
+        private UiStyle _style;
         private Func<PlayerId, Color> _colourOf;
         private Action _viewInLog;
         private Func<bool> _blocked;
@@ -58,22 +58,19 @@ namespace StarCartel.Presentation
         public RectTransform Rect => _rect;
 
         /// <summary>
-        /// A panel under the LOG pill <paramref name="moveLog"/>, in its parent, drawn with the fonts given. <paramref name="blocked"/>
+        /// A panel under the LOG pill <paramref name="moveLog"/>, in its parent, drawn in <paramref name="style"/>. <paramref name="blocked"/>
         /// says whether the Action Summary card has something to show, which the panel waits for; <paramref name="viewInLog"/>
         /// opens the Move Log.
         /// </summary>
-        public static TurnRecapView Build(RectTransform moveLog, TMP_FontAsset headingFont, TMP_FontAsset bodyFont,
-            TMP_FontAsset boldFont, Sprite roundedSprite, Func<PlayerId, Color> colourOf, Action viewInLog, Func<bool> blocked)
+        public static TurnRecapView Build(RectTransform moveLog, UiStyle style, Func<PlayerId, Color> colourOf, Action viewInLog,
+            Func<bool> blocked)
         {
             var rect = Ui.Rect("Turn recap", moveLog.parent, typeof(CanvasGroup), typeof(TurnRecapView));
             var view = rect.GetComponent<TurnRecapView>();
             view._rect = rect;
             view._group = rect.GetComponent<CanvasGroup>();
             view._moveLog = moveLog;
-            view._headingFont = headingFont;
-            view._bodyFont = bodyFont;
-            view._boldFont = boldFont;
-            view._roundedSprite = roundedSprite;
+            view._style = style;
             view._colourOf = colourOf;
             view._viewInLog = viewInLog;
             view._blocked = blocked;
@@ -136,6 +133,9 @@ namespace StarCartel.Presentation
             _rect.anchoredPosition = new Vector2(-Margin, y);
         }
 
+        /// <summary>The height <paramref name="text"/> needs at <paramref name="width"/>, wrapped; measured once by the caller.</summary>
+        private static float PreferredHeight(TMP_Text text, float width) => text.GetPreferredValues(text.text, width, 0f).y;
+
         private void Draw(TurnRecap recap)
         {
             _drawn = recap;
@@ -150,46 +150,54 @@ namespace StarCartel.Presentation
             var textWidth = Width - textLeft - Padding;
             var top = Padding;
 
-            var title = Ui.Text("Title", _rect, _boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, TurnRecap.Title);
+            // The close mark and the title row grow with the type.
+            var close = Ui.Button("Close", _rect, _style.BoldFont, Tokens.Type.Caption, CloseLabel, Color.clear, Tokens.Colors.TextMuted,
+                _style.RoundedSprite, Dismiss);
+            var closeSize = Mathf.Max(CloseSize, Mathf.Ceil(PreferredHeight(close.GetComponentInChildren<TMP_Text>(), CloseSize)));
+            var title = Ui.Text("Title", _rect, _style.BoldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, TurnRecap.Title);
             title.raycastTarget = false;
-            Ui.Place(title.rectTransform, Padding, top, Width - 2f * Padding - CloseSize, CloseSize);
-            top += CloseSize + RowGap;
+            var titleWidth = Width - 2f * Padding - closeSize;
+            var titleHeight = Mathf.Ceil(PreferredHeight(title, titleWidth));
+            var titleRow = Mathf.Max(closeSize, titleHeight);
+            Ui.Place(title.rectTransform, Padding, top + (titleRow - titleHeight) / 2f, titleWidth, titleHeight);
+            Ui.Place((RectTransform)close.transform, Width - Padding - closeSize, top + (titleRow - closeSize) / 2f, closeSize, closeSize);
+            top += titleRow + RowGap;
 
             for (var i = 0; i < recap.Lines.Count; i++)
             {
                 var player = recap.Players[i];
                 var name = _names != null && player.Index < _names.Count ? _names[player.Index] : "?";
                 var colour = _colourOf(player);
-                var text = Ui.Text("Line", _rect, _bodyFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
+                var text = Ui.Text("Line", _rect, _style.BodyFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
                     Crystals.ToTmp(recap.Lines[i]));
                 text.textWrappingMode = TextWrappingModes.Normal;
                 text.enableAutoSizing = false;
                 text.raycastTarget = false;
-                var height = Mathf.Max(AvatarSize, Mathf.Ceil(text.GetPreferredValues(text.text, textWidth, 0f).y));
-                var avatar = PlayerAvatar.Create("Avatar", _rect, _headingFont, colour, PlayerAvatar.InitialOf(name), AvatarSize);
+                var textHeight = Mathf.Ceil(PreferredHeight(text, textWidth));
+                var height = Mathf.Max(AvatarSize, textHeight);
+                var avatar = PlayerAvatar.Create("Avatar", _rect, _style.HeadingFont, colour, PlayerAvatar.InitialOf(name), AvatarSize);
                 avatar.raycastTarget = false;
                 Ui.Place(avatar.rectTransform, Padding, top, AvatarSize, AvatarSize);
-                var textHeight = Mathf.Ceil(text.GetPreferredValues(text.text, textWidth, 0f).y);
                 Ui.Place(text.rectTransform, textLeft, top + (height - textHeight) / 2f, textWidth, textHeight);
                 top += height + RowGap;
             }
 
             if (recap.MoreText != null)
             {
-                var more = Ui.Button("View in log", _rect, _boldFont, Tokens.Type.Caption * 0.85f, recap.MoreText,
-                    CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), Tokens.Colors.Accent, _roundedSprite, () =>
+                var more = Ui.Button("View in log", _rect, _style.BoldFont, Tokens.Type.Caption, recap.MoreText,
+                    CardPalette.WithAlpha(Tokens.Colors.Accent, 0.16f), Tokens.Colors.Accent, _style.RoundedSprite, () =>
                     {
                         _viewInLog();
                         Dismiss();
                     });
-                Ui.Place((RectTransform)more.transform, Padding, top, Width - 2f * Padding, 34f);
-                top += 34f + RowGap;
+                // The label has the button's width less its own margins; the button is as tall as the label and a gap above and below.
+                var moreHeight = Mathf.Ceil(PreferredHeight(more.GetComponentInChildren<TMP_Text>(), Width - 2f * Padding - 2f * ButtonMargin)) + 2f * RowGap;
+                Ui.Place((RectTransform)more.transform, Padding, top, Width - 2f * Padding, moreHeight);
+                top += moreHeight + RowGap;
             }
 
             _rect.sizeDelta = new Vector2(Width, top - RowGap + Padding);
-            var close = Ui.Button("Close", _rect, _boldFont, Tokens.Type.Caption, CloseLabel, Color.clear, Tokens.Colors.TextMuted,
-                _roundedSprite, Dismiss);
-            Ui.Place((RectTransform)close.transform, Width - Padding - CloseSize, Padding, CloseSize, CloseSize);
+            close.transform.SetAsLastSibling();
             if (!_rect.TryGetComponent<Button>(out var panel)) panel = _rect.gameObject.AddComponent<Button>();
             panel.transition = Selectable.Transition.None;
             panel.onClick.RemoveAllListeners();

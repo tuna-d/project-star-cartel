@@ -194,7 +194,7 @@ namespace StarCartel.Presentation
         internal static (float Min, float Max) CardStepRange(bool revealingPlates)
         {
             var max = revealingPlates ? Mathf.Max(FloorCardStep, CardView.PlateOnTopReveal) : FloorCardStep;
-            return (Mathf.Min(revealingPlates ? CardView.PlateOnTopReveal : FloorCardStep, max), max);
+            return (revealingPlates ? CardView.PlateOnTopReveal : FloorCardStep, max);
         }
 
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>

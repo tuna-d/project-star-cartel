@@ -43,13 +43,16 @@ namespace StarCartel.Presentation
         private const float PortraitFloorTop = 130f;
 
         /// <summary>
-        /// The Last Move Tag: its height in landscape and in portrait, and how far it reaches inside its pill's right of the avatar.
+        /// The Last Move Tag: how far it reaches inside its pill's right of the avatar, and the room around its text.
         /// It is centred on the pill's bottom edge, so half of it lies inside the pill; in portrait the name below the pill starts
         /// under it.
         /// </summary>
-        private const float LastMoveTagHeight = 18f;
-        private const float PortraitLastMoveTagHeight = 14f;
         private const float LastMoveTagInset = 12f;
+        /// <summary>The room around a Last Move Tag's text: on each side, and above and below; the tag is as tall and wide as its text and this.</summary>
+        private const float LastMoveTagPaddingX = 6f;
+        private const float LastMoveTagPaddingY = 2f;
+        /// <summary>Where the texts of a Comm Pod start, right of its avatar.</summary>
+        private const float CommPodTextLeft = AvatarPadding + AvatarSize + 10f;
         private const float PortraitLastMoveTagMaxWidth = 150f;
         internal const string LastMoveTagName = "Last Move Tag";
         private const float PlayingPodLift = 6f;
@@ -313,7 +316,7 @@ namespace StarCartel.Presentation
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.alignment = portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             // The NEXT and MATCH POINT tab sits on the pill's top edge, so the landscape name row holds only the name and the Difficulty tag.
-            var nameX = portrait ? 0f : pillX + 82f;
+            var nameX = portrait ? 0f : pillX + CommPodTextLeft;
             var nameWidth = portrait ? width : pillWidth - 90f;
             if (difficulty.HasValue)
                 PlaceCommPodNameAndDifficulty(name, difficulty.Value, portrait, nameX, nameWidth);
@@ -322,7 +325,7 @@ namespace StarCartel.Presentation
             string Stats(int vault) => $"Vault {Crystals.Format(vault)}";
             var stats = _style.Body("Vault", body.transform, Stats(table.VaultTotal), Tokens.Type.Interface(portrait ? 13f : 16f),
                 portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
-            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + 82f, portrait ? PortraitVaultTop : 42f,
+            Ui.Place(stats.rectTransform, portrait ? width / 2f + 2f : pillX + CommPodTextLeft, portrait ? PortraitVaultTop : 42f,
                 portrait ? width / 2f - 6f : pillWidth - 166f, 20f);
             _vaultReadouts[player] = new VaultReadout(stats, Stats, table.VaultTotal);
             var handX = portrait ? width / 2f - 70f : pillX + pillWidth - 78f;
@@ -463,26 +466,23 @@ namespace StarCartel.Presentation
         private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait)
         {
             if (string.IsNullOrEmpty(table.LastMoveTag)) return;
-            var height = portrait ? PortraitLastMoveTagHeight : LastMoveTagHeight;
             var tag = Ui.Panel(LastMoveTagName, parent, Tokens.Colors.Surface, roundedSprite);
             tag.raycastTarget = false;
             var rim = tag.gameObject.AddComponent<Outline>();
             rim.effectColor = CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.7f);
             rim.effectDistance = Vector2.one;
-            var fontSize = Tokens.Type.Interface(portrait ? 10f : 11f);
-            var text = Ui.Text("Label", tag.transform, boldFont, fontSize, Tokens.Colors.Text, TextAlignmentOptions.Center, table.LastMoveTag);
+            var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Small, Tokens.Colors.Text, TextAlignmentOptions.Center, table.LastMoveTag);
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Overflow;
-            text.enableAutoSizing = true;
-            text.fontSizeMin = Tokens.Type.Interface(6f);
-            text.fontSizeMax = Tokens.Type.Scaled(fontSize);
+            text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
 
-            const float padding = 6f;
-            var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - 82f - LastMoveTagInset;
-            var tagWidth = Mathf.Min(room, Mathf.Ceil(text.GetPreferredValues(text.text).x) + 2f * padding);
-            var left = portrait ? (width - tagWidth) / 2f : pillX + 82f;
+            // The tag is as large as its text at the type scale; a tag longer than the room is cut with an ellipsis.
+            var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - CommPodTextLeft - LastMoveTagInset;
+            var preferred = text.GetPreferredValues(text.text);
+            var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);
+            var height = Mathf.Ceil(preferred.y) + 2f * LastMoveTagPaddingY;
+            var left = portrait ? (width - tagWidth) / 2f : pillX + CommPodTextLeft;
             Ui.Place(tag.rectTransform, left, CommPodPillHeight - height / 2f, tagWidth, height);
             Ui.CentrePillText(text, tag.rectTransform);
         }

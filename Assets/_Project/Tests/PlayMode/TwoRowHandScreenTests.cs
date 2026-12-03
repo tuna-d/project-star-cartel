@@ -8,7 +8,6 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -38,12 +37,7 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            yield return PlayModeWait.OpenGameScene();
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             _renderer.ReduceMotion = true;
             _renderer.HandSways = false;
@@ -52,6 +46,8 @@ namespace StarCartel.Tests
             canvas.renderMode = RenderMode.WorldSpace;
             if (width == 0) width = portrait ? 720 : 1920;
             if (height == 0) height = portrait ? 1280 : 1080;
+            var layoutVersion = _layout.Version;
+            var draws = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
@@ -61,8 +57,9 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(layoutVersion, draws);
+            // From here on the test draws the screens; the game screen would draw its own over them.
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
             Canvas.ForceUpdateCanvases();
             // The disabled game screen's own session would answer a drag too; the screens drawn here are not its.
             foreach (var name in new[] { nameof(ScreenRenderer.HandCardMoved), nameof(ScreenRenderer.CardDropped), nameof(ScreenRenderer.CardClicked) })
@@ -83,8 +80,9 @@ namespace StarCartel.Tests
 
         private IEnumerator Draw(ScreenModel screen)
         {
+            var drawsBefore = _renderer.DrawCount;
             _renderer.Render(screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the screen to be drawn");
             Canvas.ForceUpdateCanvases();
         }
 
@@ -192,11 +190,11 @@ namespace StarCartel.Tests
                 var card = (RectTransform)views[index].transform;
                 var rest = Bounds(card).yMax;
                 ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-                yield return new WaitForSecondsRealtime(0.45f);
+                yield return PlayModeWait.Until(() => Bounds(card).yMax > rest + CardJuice.HoverLift / 2f, $"card {index} to lift");
                 Assert.Greater(Bounds(card).yMax, rest + CardJuice.HoverLift / 2f, $"Card {index} lifts.");
                 Assert.AreEqual(card.parent.childCount - 1, card.GetSiblingIndex(), "A hovered card is drawn over both rows.");
                 ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
-                yield return new WaitForSecondsRealtime(0.3f);
+                yield return PlayModeWait.Until(() => Bounds(card).yMax < rest + 1f, $"card {index} to settle back");
             }
         }
 
@@ -331,26 +329,11 @@ namespace StarCartel.Tests
     /// <summary>Test help: a <see cref="ScreenModel"/> as it is, with another hand.</summary>
     internal static class ScreenModels
     {
-        public static ScreenModel WithHand(ScreenModel s, Card[] hand) => new ScreenModel(
-            s.Viewer, s.View, s.PlayerNames, s.Difficulties, s.Opponents, s.Vault, hand, s.AutoSort,
-            s.SelectableCards, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
-            s.SelectablePlayers, s.Confirmation, s.ChosenCards, s.HighlightedCards, s.TargetedCards,
-            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
-            s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
-            s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
-            s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
+        public static ScreenModel WithHand(ScreenModel s, IReadOnlyList<Card> hand) => s.With(hand: hand);
 
         /// <summary>A <see cref="ScreenModel"/> as it is, with another Table: <paramref name="view"/>, the viewer's <paramref name="vault"/> and Planet Group <paramref name="floor"/>, with <paramref name="chosen"/> picked.</summary>
         public static ScreenModel WithTable(ScreenModel s, PlayerView view, IReadOnlyList<Card> vault, IReadOnlyList<FloorColumn> floor,
-            IReadOnlyCollection<int> selectable, IReadOnlyList<int> chosen) => new ScreenModel(
-            s.Viewer, view, s.PlayerNames, s.Difficulties, s.Opponents, vault, s.Hand, s.AutoSort,
-            selectable, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
-            s.SelectablePlayers, s.Confirmation, chosen, s.HighlightedCards, s.TargetedCards,
-            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
-            s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
-            s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
-            s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
+            IReadOnlyCollection<int> selectable, IReadOnlyList<int> chosen) =>
+            s.With(view: view, vault: vault, floor: floor, selectableCards: selectable, chosenCards: chosen);
     }
 }

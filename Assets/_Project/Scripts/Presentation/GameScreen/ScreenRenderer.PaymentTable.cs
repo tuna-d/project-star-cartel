@@ -57,8 +57,8 @@ namespace StarCartel.Presentation
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
 
-        /// <summary>How far the cards of a Value Stack step down (card pixels), how many steps a stack cascades at most, the room under it for "N picked", and the share of the tray the stack row takes when the Table has Planets too.</summary>
-        private const float PaymentStackStep = 26f, PaymentPickedLine = 22f;
+        /// <summary>How far the cards of a Value Stack step down (card pixels), how many steps a stack cascades at most, and the share of the tray the stack row takes when the Table has Planets too.</summary>
+        private const float PaymentStackStep = 26f;
         private const int PaymentStackDepth = 6;
         private const float PaymentStackShareLandscape = 0.44f, PaymentStackSharePortrait = 0.34f;
 
@@ -134,27 +134,29 @@ namespace StarCartel.Presentation
             var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
 
             var maxScale = portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape;
-            var byHeight = (rowHeight - 2f * FloorPadding - labelHeight - labelGap - PaymentPickedLine) / (CardHeight + deepest * PaymentStackStep);
+            // The room under a stack for "N picked" is as tall as that text at the type scale.
+            var fontSize = labelHeight * FloorNameTypeShare;
+            var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
+            var byHeight = (rowHeight - 2f * FloorPadding - labelHeight - labelGap - pickedLine) / (CardHeight + deepest * PaymentStackStep);
             var byWidth = (width - 2f * FloorPadding - (count - 1) * FloorMinColumnGap) / (CardWidth * count);
             var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorSmallestCardScale, maxScale);
             var cardWidth = CardWidth * scale;
             var gap = count > 1 ? Mathf.Clamp((width - 2f * FloorPadding - count * cardWidth) / (count - 1), FloorMinColumnGap, cardWidth / 3f) : 0f;
             var pitch = cardWidth + gap;
             var step = PaymentStackStep * scale;
-            var used = labelHeight + labelGap + CardHeight * scale + deepest * step + PaymentPickedLine;
+            var used = labelHeight + labelGap + CardHeight * scale + deepest * step + pickedLine;
             var firstY = Mathf.Max(FloorPadding, (rowHeight - used) / 2f);
 
             var row = Ui.Panel("Column Vault", floor, Color.clear, roundedSprite);
             row.raycastTarget = false;
             Ui.Place(row.rectTransform, 0f, top, width, rowHeight);
-            var fontSize = labelHeight * FloorNameTypeShare;
             for (var i = 0; i < count; i++)
             {
                 var stack = stacks[i];
                 var depth = Mathf.Min(stack.Count - 1, PaymentStackDepth) * step;
                 var column = Ui.Rect($"Stack {stack.CashValue}", row.rectTransform);
                 Ui.Place(column, width / 2f + (i - (count - 1) / 2f) * pitch - cardWidth / 2f, firstY, cardWidth,
-                    labelHeight + labelGap + CardHeight * scale + depth + PaymentPickedLine);
+                    labelHeight + labelGap + CardHeight * scale + depth + pickedLine);
                 _paymentStacks.Add(column);
 
                 var label = Ui.Text("Label", column, headingFont, fontSize, CardPalette.Crystal, TextAlignmentOptions.Center,
@@ -181,9 +183,20 @@ namespace StarCartel.Presentation
                 var pickedText = Ui.Text("Picked", column, boldFont, fontSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, $"{stack.Picked} picked");
                 pickedText.raycastTarget = false;
                 pickedText.overflowMode = TextOverflowModes.Overflow;
-                Ui.Place(pickedText.rectTransform, (cardWidth - pitch) / 2f, labelHeight + labelGap + CardHeight * scale + depth, pitch, PaymentPickedLine);
+                Ui.Place(pickedText.rectTransform, (cardWidth - pitch) / 2f, labelHeight + labelGap + CardHeight * scale + depth, pitch, pickedLine);
             }
             return row.rectTransform;
+        }
+
+        /// <summary>The height one line of <paramref name="sample"/> needs in <paramref name="font"/> at <paramref name="fontSize"/>, as the type scale draws it.</summary>
+        private static float MeasuredHeight(TMP_FontAsset font, float fontSize, Transform parent, string sample)
+        {
+            var text = Ui.Text("Measure", parent, font, fontSize, Color.clear, TextAlignmentOptions.Center, sample);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            var height = text.GetPreferredValues(sample).y;
+            text.gameObject.SetActive(false);
+            Destroy(text.gameObject);
+            return height;
         }
 
         /// <summary>The cards of one column in a cascade, each marked for the payment, with "CAN'T PAY" over those that cannot pay.</summary>

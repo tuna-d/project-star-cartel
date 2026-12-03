@@ -1428,7 +1428,7 @@ namespace StarCartel.Interaction
                 else continue;
                 offers.Add(new SystemTaxOffer(target.System.Value, view.TaxLevyAmount(viewer, target.System.Value, _chosen.Count), payers, _chosen.Count));
             }
-            return offers.OrderByDescending(offer => offer.Tax).ThenBy(offer => offer.System).ToArray();
+            return offers.OrderByDescending(offer => offer.Tax).ToArray();
         }
 
         private IReadOnlyList<PlayerPaymentOffer> PlayerPaymentOffers(PlayerView view)
@@ -1872,55 +1872,24 @@ namespace StarCartel.Interaction
                 .ToArray();
         }
 
-        /// <summary>Keeps public transfer events while the receiver decides where to place a received Planet.</summary>
+        /// <summary>
+        /// Remembers the line that tells how the game was won when this batch of events ends it, and keeps the public transfer
+        /// events (steals, swaps, payments) while the receiver decides where to place a received Planet, so that line can name them.
+        /// </summary>
         private void RecordWinningMove(IReadOnlyList<GameEvent> events)
         {
             if (events.LastOrDefault() is GameEnded ended && ended.Outcome.Ending == GameEnding.ThreeCompleteSystems)
-                _winningMove = DescribeWinningMove(ended.Outcome.Winners[0], events);
+            {
+                var winner = ended.Outcome.Winners[0];
+                // The result model shows the winner's Table, but the line speaks to the person who was at the screen.
+                PlayerId? viewer = Spectating ? null : _atScreen ?? Screen.Viewer;
+                _winningMove = new MovePhrasing(viewer, _names).WinningMove(winner, events, _planetReceipts,
+                    _game.ViewFor(winner).CountedCompleteSystems(winner));
+            }
             if (_game.PendingDecision is RoguePlanetDecision && _game.Outcome == null)
                 _planetReceipts.AddRange(events.Where(e => e is PlanetStolen || e is PlanetsSwapped || e is PaymentMade));
             else
                 _planetReceipts.Clear();
-        }
-
-        private string DescribeWinningMove(PlayerId winner, IReadOnlyList<GameEvent> events)
-        {
-            // The result model shows the winner's Table, but the line speaks to the person who was at the screen.
-            PlayerId? viewer = Spectating ? null : _atScreen ?? Screen.Viewer;
-            var subject = winner == viewer ? "You" : _names[winner.Index];
-            string Possessive(PlayerId player) => player == viewer ? "your" : $"{_names[player.Index]}'s";
-            string Completed(StarSystemId system) => $"{subject} completed {Notifications.System(system)}";
-            string WonWith(string action, PlayerId target, StarSystemId system) =>
-                $"{subject} won with {action} on {Possessive(target)} {Notifications.System(system)}";
-
-            var assignment = events.OfType<RoguePlanetAssigned>().LastOrDefault(e => e.Player == winner);
-            var received = assignment?.ReceivedPlanet;
-            var complete = _game.ViewFor(winner).CountedCompleteSystems(winner);
-            foreach (var gameEvent in _planetReceipts.Concat(events).Reverse())
-            {
-                switch (gameEvent)
-                {
-                    case PlanetStolen steal when steal.Player == winner && (received == null || steal.Card == received):
-                        return WonWith("Spy Satellite", steal.Victim, steal.System);
-                    case PlanetsSwapped swap when swap.Player == winner && (received == null || swap.Taken == received):
-                        return WonWith("Planet Swap", swap.Opponent, swap.TakenFrom);
-                    case PlanetsSwapped swap when swap.Opponent == winner && (received == null || swap.Given == received):
-                        return WonWith("Planet Swap", swap.Player, swap.GivenFrom);
-                    case SystemInvaded invasion when invasion.Player == winner:
-                        return WonWith("System Invasion", invasion.Victim, invasion.Group.System);
-                    case PaymentMade payment when payment.Creditor == winner:
-                        var group = complete.FirstOrDefault(g => received != null
-                            ? payment.Cards.Contains(received) && g.Cards.Contains(received)
-                            : g.Cards.Any(payment.Cards.Contains));
-                        if (group != null) return $"{Completed(group.System)} with {Possessive(payment.Payer)} payment";
-                        break;
-                    case PlanetMoved move when move.Player == winner && move.To.HasValue:
-                        return Completed(move.To.Value);
-                    case PlanetPlaced placement when placement.Player == winner && placement.System.HasValue:
-                        return Completed(placement.System.Value);
-                }
-            }
-            return assignment != null ? Completed(assignment.System) : null;
         }
 
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>
