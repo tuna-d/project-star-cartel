@@ -40,9 +40,9 @@ namespace StarCartel.Presentation
     }
 
     /// <summary>
-    /// The viewer's Table while they pay: instead of the Holo Floor, its cards (the Vault first, then each Planet Group as a
-    /// cascade under a header, the Unassigned Rogue Planets last) lie in one row under the Payment Ledger, in a four-column
-    /// grid in portrait. A card that can pay carries no badge: the pointer resting on it lifts it and shows its "+N◆" above
+    /// The viewer's Table while they pay: instead of the Holo Floor, its cards lie in two rows under the Payment Ledger: the
+    /// Vault as a row of Value Stacks, one per Cash Value (see <see cref="ShowVaultStacks"/>), and under it each Planet Group as a
+    /// cascade under a header, the Unassigned Rogue Planets last (a four-column grid in portrait), scaled by their own row. A card that can pay carries no badge: the pointer resting on it lifts it and shows its "+N◆" above
     /// it (and slides the cards in front of a covered card down, see <see cref="PaymentAccordion"/>), and picking it makes that "+N◆" rise beside the Ledger row's total (see <see cref="PlayPickRises"/>). A Rogue Planet is
     /// greyed with "CAN'T PAY", and a picked card lifts and turns teal. Draws what <see cref="ScreenModel"/> states and decides nothing.
     /// </summary>
@@ -57,9 +57,18 @@ namespace StarCartel.Presentation
 
         private static readonly Color PaymentTrayColour = CardPalette.WithAlpha(CardPalette.Hex("#10162C"), 0.62f);
 
+        /// <summary>How far the cards of a Value Stack step down (card pixels), how many steps a stack cascades at most, the room under it for "N picked", and the share of the tray the stack row takes when the Table has Planets too.</summary>
+        private const float PaymentStackStep = 26f, PaymentPickedLine = 22f;
+        private const int PaymentStackDepth = 6;
+        private const float PaymentStackShareLandscape = 0.44f, PaymentStackSharePortrait = 0.34f;
+
+        private readonly List<RectTransform> _paymentStacks = new List<RectTransform>();
         private RectTransform _paymentVaultColumn;
 
-        /// <summary>The Vault's column in the Table laid out under the Payment Ledger; null while the viewer does not pay.</summary>
+        /// <summary>The Value Stacks of the Vault laid out under the Payment Ledger, from the highest Cash Value; empty while the viewer does not pay.</summary>
+        public IReadOnlyList<RectTransform> PaymentVaultStacks => _paymentStacks;
+
+        /// <summary>The row of Value Stacks in the Table laid out under the Payment Ledger; null while the viewer does not pay or the Vault is empty.</summary>
         public RectTransform PaymentVaultColumn => _paymentVaultColumn != null ? _paymentVaultColumn : null;
 
         /// <summary>Lays the viewer's whole Table out in <paramref name="floor"/> for them to pick the cards they pay with.</summary>
@@ -77,69 +86,104 @@ namespace StarCartel.Presentation
             caption.raycastTarget = false;
             Ui.Place(caption.rectTransform, 2f * FloorPadding + 4f, FloorPadding, width - 4f * FloorPadding, PaymentCaptionBand - FloorPadding);
 
-            var vault = screen.Vault;
+            var stacks = screen.VaultStacks;
             var columns = screen.Floor;
-            var cells = columns.Count + (vault.Count > 0 ? 1 : 0);
-            if (cells == 0) return;
-            var mostSlots = Mathf.Max(vault.Count, columns.Count == 0 ? 1 : columns.Max(c => Mathf.Max(1, c.Stack.Count)));
-            var geometry = FloorGeometry.ForPayment(layout, cells, mostSlots, width, height - PaymentCaptionBand);
-            var first = vault.Count > 0 ? 0 : -1;
-            for (var i = 0; i < cells; i++)
+            if (stacks.Count == 0 && columns.Count == 0) return;
+            // Two rows: the Vault as Value Stacks on top, the Planet Groups under them, each scaled by its own row.
+            var room = height - PaymentCaptionBand;
+            var stackRow = stacks.Count == 0 ? 0f
+                : columns.Count == 0 ? room
+                : room * (layout == ScreenLayout.Portrait ? PaymentStackSharePortrait : PaymentStackShareLandscape);
+            var planetRow = room - stackRow;
+
+            if (stacks.Count > 0)
             {
-                var cell = PaymentTableGrid.CellOf(i, cells, layout);
+                var held = Ui.Text("Vault total", floor, boldFont, Tokens.Type.Caption, CardPalette.Crystal, TextAlignmentOptions.Right,
+                    "VAULT " + Crystals.Format(stacks.Sum(s => s.CashValue * s.Count)));
+                held.characterSpacing = 3f;
+                held.raycastTarget = false;
+                Ui.Place(held.rectTransform, 2f * FloorPadding + 4f, FloorPadding, width - 4f * FloorPadding, PaymentCaptionBand - FloorPadding);
+                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, PaymentCaptionBand, stackRow);
+            }
+            if (columns.Count == 0) return;
+            var mostSlots = columns.Max(c => Mathf.Max(1, c.Stack.Count));
+            var geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, width, planetRow);
+            for (var i = 0; i < columns.Count; i++)
+            {
+                var cell = PaymentTableGrid.CellOf(i, columns.Count, layout);
                 var centreX = width / 2f + (cell.Column - (cell.Columns - 1) / 2f) * geometry.Pitch;
-                var top = PaymentCaptionBand + geometry.RowTop(cell.Row);
-                if (i == first)
-                {
-                    _paymentVaultColumn = ShowVaultColumn(screen, floor, geometry, centreX, top);
-                    continue;
-                }
-                var column = columns[i - (first + 1)];
-                _floorColumns.Add(ShowColumn(screen, floor, column, geometry, centreX, top, paying: true));
+                var top = PaymentCaptionBand + stackRow + geometry.RowTop(cell.Row);
+                _floorColumns.Add(ShowColumn(screen, floor, columns[i], geometry, centreX, top, paying: true));
             }
         }
 
-        /// <summary>The Vault as the Table's first column: "VAULT" and its total over its cards, highest first.</summary>
-        private RectTransform ShowVaultColumn(ScreenModel screen, RectTransform floor, FloorGeometry geometry, float centreX, float top)
+        /// <summary>
+        /// The Vault as one row of Value Stacks, a stack per Cash Value from the highest, each labelled with its value and count
+        /// (value, a multiplication sign and the count) with its
+        /// cards cascading under the label (picked ones behind, lifted and teal, then the others, the last one whole) and "N picked"
+        /// under it when it has any. A click on an unpicked card picks the stack's top unpicked card, a click on a picked card puts it back.
+        /// All stacks share one scale and stay in one row, in portrait too. Returns the row, "Column Vault".
+        /// </summary>
+        private RectTransform ShowVaultStacks(ScreenModel screen, RectTransform floor, IReadOnlyList<VaultStack> stacks, ScreenLayout layout,
+            float width, float top, float rowHeight)
         {
-            var cards = screen.Vault;
-            var width = geometry.CardWidthScaled;
-            var height = geometry.ColumnHeight(Mathf.Max(1, cards.Count));
-            var back = Ui.Panel("Column Vault", floor, Color.clear, roundedSprite);
-            back.raycastTarget = false;
-            var rect = back.rectTransform;
-            Ui.Place(rect, centreX - width / 2f, top, width, height);
+            var portrait = layout == ScreenLayout.Portrait;
+            var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
+            var labelGap = FloorLabelGap + ChosenLift;
+            var count = stacks.Count;
+            var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
 
-            var size = geometry.LabelHeight * 0.62f;
-            var label = Ui.Rect("Label", rect);
-            var name = Ui.Text("System", label, headingFont, size, CardPalette.Crystal, TextAlignmentOptions.Center, "VAULT");
-            var total = Ui.Text("Held", label, boldFont, size, Tokens.Colors.Text, TextAlignmentOptions.Center,
-                Crystals.Format(cards.Sum(c => c.Definition.CashValue)));
-            var parts = new[] { name, total };
-            foreach (var text in parts)
+            var maxScale = portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape;
+            var byHeight = (rowHeight - 2f * FloorPadding - labelHeight - labelGap - PaymentPickedLine) / (CardHeight + deepest * PaymentStackStep);
+            var byWidth = (width - 2f * FloorPadding - (count - 1) * FloorMinColumnGap) / (CardWidth * count);
+            var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorSmallestCardScale, maxScale);
+            var cardWidth = CardWidth * scale;
+            var gap = count > 1 ? Mathf.Clamp((width - 2f * FloorPadding - count * cardWidth) / (count - 1), FloorMinColumnGap, cardWidth / 3f) : 0f;
+            var pitch = cardWidth + gap;
+            var step = PaymentStackStep * scale;
+            var used = labelHeight + labelGap + CardHeight * scale + deepest * step + PaymentPickedLine;
+            var firstY = Mathf.Max(FloorPadding, (rowHeight - used) / 2f);
+
+            var row = Ui.Panel("Column Vault", floor, Color.clear, roundedSprite);
+            row.raycastTarget = false;
+            Ui.Place(row.rectTransform, 0f, top, width, rowHeight);
+            var fontSize = labelHeight * FloorNameTypeShare;
+            for (var i = 0; i < count; i++)
             {
-                text.raycastTarget = false;
-                text.overflowMode = TextOverflowModes.Overflow;
-            }
-            var widths = parts.Select(p => p.GetPreferredValues(p.text).x).ToArray();
-            var spread = widths.Sum() + FloorLabelSpacing;
-            var x = 0f;
-            for (var p = 0; p < parts.Length; p++)
-            {
-                Ui.Place(parts[p].rectTransform, x, 0f, widths[p], geometry.LabelHeight);
-                x += widths[p] + FloorLabelSpacing;
-            }
-            var shrink = Mathf.Min(1f, Mathf.Max(width, geometry.Pitch - FloorMinColumnGap) / spread);
-            Ui.Place(label, (width - spread * shrink) / 2f, 0f, spread, geometry.LabelHeight);
-            label.localScale = new Vector3(shrink, shrink, 1f);
+                var stack = stacks[i];
+                var depth = Mathf.Min(stack.Count - 1, PaymentStackDepth) * step;
+                var column = Ui.Rect($"Stack {stack.CashValue}", row.rectTransform);
+                Ui.Place(column, width / 2f + (i - (count - 1) / 2f) * pitch - cardWidth / 2f, firstY, cardWidth,
+                    labelHeight + labelGap + CardHeight * scale + depth + PaymentPickedLine);
+                _paymentStacks.Add(column);
 
-            var reflection = Ui.Panel("Reflection", rect, CardPalette.WithAlpha(CardPalette.Crystal, FloorReflectionOpacity), Surfaces.Reflection);
-            reflection.type = Image.Type.Simple;
-            reflection.raycastTarget = false;
-            Ui.Place(reflection.rectTransform, 0f, height, width, FloorReflectionRoom);
+                var label = Ui.Text("Label", column, headingFont, fontSize, CardPalette.Crystal, TextAlignmentOptions.Center,
+                    $"{Crystals.Format(stack.CashValue)} \u00D7{stack.Count}");
+                label.raycastTarget = false;
+                label.overflowMode = TextOverflowModes.Overflow;
+                var shrink = Mathf.Min(1f, pitch / Mathf.Max(1f, label.GetPreferredValues(label.text).x));
+                Ui.Place(label.rectTransform, (cardWidth - pitch) / 2f, 0f, pitch, labelHeight);
+                label.rectTransform.localScale = new Vector3(shrink, shrink, 1f);
 
-            ShowPaymentCards(screen, rect, cards, geometry, _ => default);
-            return rect;
+                var picked = stack.Cards.Where(c => screen.ChosenCards.Contains(c.InstanceId));
+                var order = picked.Concat(stack.Cards.Where(c => !screen.ChosenCards.Contains(c.InstanceId))).ToList();
+                for (var c = 0; c < order.Count; c++)
+                {
+                    var card = order[c];
+                    var y = labelHeight + labelGap + Mathf.Min(c, PaymentStackDepth) * step;
+                    var isPicked = screen.ChosenCards.Contains(card.InstanceId);
+                    // Any unpicked card of a stack picks the stack's top one; a picked card puts itself back.
+                    var click = ClickFor(screen, isPicked || stack.TopUnpicked == null ? card : stack.TopUnpicked);
+                    var view = AddCard(column, card, 0f, y, scale, click, plateOnTop: true);
+                    MarkPaymentCard(screen, view, card, (y - labelHeight) / scale);
+                }
+                if (stack.Picked == 0) continue;
+                var pickedText = Ui.Text("Picked", column, boldFont, fontSize, Tokens.Colors.Accent, TextAlignmentOptions.Center, $"{stack.Picked} picked");
+                pickedText.raycastTarget = false;
+                pickedText.overflowMode = TextOverflowModes.Overflow;
+                Ui.Place(pickedText.rectTransform, (cardWidth - pitch) / 2f, labelHeight + labelGap + CardHeight * scale + depth, pitch, PaymentPickedLine);
+            }
+            return row.rectTransform;
         }
 
         /// <summary>The cards of one column in a cascade, each marked for the payment, with "CAN'T PAY" over those that cannot pay.</summary>

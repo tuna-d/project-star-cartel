@@ -826,6 +826,34 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves paying from a crowded Vault (15 cards, six Planet Groups) as Value Stacks over the Planet row, with two 1-Crystal
+        /// cards picked: <c>Logs/screenshot-578-crowded-vault-landscape.png</c> and <c>Logs/screenshot-578-crowded-vault-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesPayingFromACrowdedVault_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var cards = ValueStackScreenTests.Crowded().Vault.Where(c => c.Definition.CashValue == 1).Take(2).Select(c => c.InstanceId).ToArray();
+            var screen = ValueStackScreenTests.Crowded(cards);
+            IEnumerator CaptureTable(DevicePlatform platform, float dp, int width, int height, string fileName)
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(screen, false);
+                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, fileName);
+            }
+            yield return CaptureTable(DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-578-crowded-vault-landscape.png");
+            yield return CaptureTable(DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-578-crowded-vault-portrait.png");
+        }
+
+        /// <summary>
         /// Saves the crowded hand in two rows and a small portrait hand's larger arc: a 9-card hand in landscape as
         /// <c>Logs/screenshot-579-hand-9-landscape.png</c>, a 10-card and a 4-card hand in portrait as
         /// <c>Logs/screenshot-579-hand-10-portrait.png</c> and <c>Logs/screenshot-579-hand-4-portrait.png</c>.

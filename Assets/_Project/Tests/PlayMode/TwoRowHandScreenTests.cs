@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -339,5 +340,17 @@ namespace StarCartel.Tests
             s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
             s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
             s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
+
+        /// <summary>A <see cref="ScreenModel"/> as it is, with another Table: <paramref name="view"/>, the viewer's <paramref name="vault"/> and Planet Group <paramref name="floor"/>, with <paramref name="chosen"/> picked.</summary>
+        public static ScreenModel WithTable(ScreenModel s, PlayerView view, IReadOnlyList<Card> vault, IReadOnlyList<FloorColumn> floor,
+            IReadOnlyCollection<int> selectable, IReadOnlyList<int> chosen) => new ScreenModel(
+            s.Viewer, view, s.PlayerNames, s.Difficulties, s.Opponents, vault, s.Hand, s.AutoSort,
+            selectable, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
+            s.SelectablePlayers, s.Confirmation, chosen, s.HighlightedCards, s.TargetedCards,
+            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
+            s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
+            s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
+            s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
+            s.DropZones, floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
     }
 }

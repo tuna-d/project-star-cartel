@@ -147,6 +147,7 @@ namespace StarCartel.Presentation
             ClearArea(tableArea);
             _floorColumns.Clear();
             _paymentVaultColumn = null;
+            _paymentStacks.Clear();
             _heldColumnParts.Clear();
 
             var floor = Ui.Rect("Holo Floor", tableArea);
@@ -183,6 +184,17 @@ namespace StarCartel.Presentation
                 }
             }
 
+        }
+
+        /// <summary>
+        /// The least and the greatest step between the cards of a column, in card pixels. The Table laid out for a payment
+        /// (<paramref name="revealingPlates"/>) steps by the reveal of a name plate on top; the Holo Floor by <see cref="FloorCardStep"/>.
+        /// The least never exceeds the greatest.
+        /// </summary>
+        internal static (float Min, float Max) CardStepRange(bool revealingPlates)
+        {
+            var max = revealingPlates ? Mathf.Max(FloorCardStep, CardView.PlateOnTopReveal) : FloorCardStep;
+            return (Mathf.Min(revealingPlates ? CardView.PlateOnTopReveal : FloorCardStep, max), max);
         }
 
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
@@ -270,7 +282,11 @@ namespace StarCartel.Presentation
                 // The cards spread as far as the room allows, never so close that a top strip hides.
                 float step;
                 if (mostSlots <= 1) step = 0f;
-                else step = Mathf.Clamp((stackRoom / scale - CardHeight - drop) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale;
+                else
+                {
+                    var range = CardStepRange(accordion);
+                    step = Mathf.Clamp((stackRoom / scale - CardHeight - drop) / (mostSlots - 1), range.Min, range.Max) * scale;
+                }
                 // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
                 // before the cards do, which is why the scale above only reckons with the minimum gap.
                 var columnWidth = CardWidth * scale;
