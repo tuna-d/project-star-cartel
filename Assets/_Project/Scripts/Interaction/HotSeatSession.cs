@@ -116,6 +116,8 @@ namespace StarCartel.Interaction
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+        private readonly List<GameEvent> _planetReceipts = new();
+        private string _winningMove;
 
         /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
         private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
@@ -903,8 +905,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The screen reports, every frame, whether the speed-up key is held. While it is, a due AI step needs no pause
-        /// (<see cref="ScreenModel.AIStepInstant"/>) and the events playing play at <see cref="PlaybackSpeed.Fast"/>, as does
-        /// every queue that starts; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
+        /// (<see cref="ScreenModel.AIStepInstant"/>) and playback runs at <see cref="PlaybackSpeed.Fast"/>
+        /// except for the winning move; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
         /// answers nothing: a question that waits for the viewer (a payment, the Shields Window, the Handoff Screen) stays
         /// as it is. Reporting the state it already has changes nothing.
         /// </summary>
@@ -976,6 +978,7 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
+            RecordWinningMove(events);
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
@@ -1626,7 +1629,8 @@ namespace StarCartel.Interaction
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
-                _eventsToPlay, playing && _speedUpHeld ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
+                _eventsToPlay, playing && _speedUpHeld && _game.Outcome?.Ending != GameEnding.ThreeCompleteSystems
+                    ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
                 aiStepDue,
@@ -1767,6 +1771,57 @@ namespace StarCartel.Interaction
                 .ToArray();
         }
 
+        /// <summary>Keeps public transfer events while the receiver decides where to place a received Planet.</summary>
+        private void RecordWinningMove(IReadOnlyList<GameEvent> events)
+        {
+            if (events.LastOrDefault() is GameEnded ended && ended.Outcome.Ending == GameEnding.ThreeCompleteSystems)
+                _winningMove = DescribeWinningMove(ended.Outcome.Winners[0], events);
+            if (_game.PendingDecision is RoguePlanetDecision && _game.Outcome == null)
+                _planetReceipts.AddRange(events.Where(e => e is PlanetStolen || e is PlanetsSwapped || e is PaymentMade));
+            else
+                _planetReceipts.Clear();
+        }
+
+        private string DescribeWinningMove(PlayerId winner, IReadOnlyList<GameEvent> events)
+        {
+            // The result model shows the winner's Table, but the line speaks to the person who was at the screen.
+            PlayerId? viewer = Spectating ? null : _atScreen ?? Screen.Viewer;
+            var subject = winner == viewer ? "You" : _names[winner.Index];
+            string Possessive(PlayerId player) => player == viewer ? "your" : $"{_names[player.Index]}'s";
+            string Completed(StarSystemId system) => $"{subject} completed {Notifications.System(system)}";
+            string WonWith(string action, PlayerId target, StarSystemId system) =>
+                $"{subject} won with {action} on {Possessive(target)} {Notifications.System(system)}";
+
+            var assignment = events.OfType<RoguePlanetAssigned>().LastOrDefault(e => e.Player == winner);
+            var received = assignment?.ReceivedPlanet;
+            var complete = _game.ViewFor(winner).CountedCompleteSystems(winner);
+            foreach (var gameEvent in _planetReceipts.Concat(events).Reverse())
+            {
+                switch (gameEvent)
+                {
+                    case PlanetStolen steal when steal.Player == winner && (received == null || steal.Card == received):
+                        return WonWith("Spy Satellite", steal.Victim, steal.System);
+                    case PlanetsSwapped swap when swap.Player == winner && (received == null || swap.Taken == received):
+                        return WonWith("Planet Swap", swap.Opponent, swap.TakenFrom);
+                    case PlanetsSwapped swap when swap.Opponent == winner && (received == null || swap.Given == received):
+                        return WonWith("Planet Swap", swap.Player, swap.GivenFrom);
+                    case SystemInvaded invasion when invasion.Player == winner:
+                        return WonWith("System Invasion", invasion.Victim, invasion.Group.System);
+                    case PaymentMade payment when payment.Creditor == winner:
+                        var group = complete.FirstOrDefault(g => received != null
+                            ? payment.Cards.Contains(received) && g.Cards.Contains(received)
+                            : g.Cards.Any(payment.Cards.Contains));
+                        if (group != null) return $"{Completed(group.System)} with {Possessive(payment.Payer)} payment";
+                        break;
+                    case PlanetMoved move when move.Player == winner && move.To.HasValue:
+                        return Completed(move.To.Value);
+                    case PlanetPlaced placement when placement.Player == winner && placement.System.HasValue:
+                        return Completed(placement.System.Value);
+                }
+            }
+            return assignment != null ? Completed(assignment.System) : null;
+        }
+
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>
         private WinnerScreen WinnerScreenFor(PlayerView view)
         {
@@ -1776,7 +1831,7 @@ namespace StarCartel.Interaction
             var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
             return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
                 WinnerNote(view, outcome, completeSystems), completeSystems,
-                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray());
+                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray(), _winningMove);
         }
 
         /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>
