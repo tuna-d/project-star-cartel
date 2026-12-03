@@ -139,8 +139,8 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
             GameAssert.Accepted(game, new EndTurn(P1));
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Phoenix).InstanceId, StarSystemId.Phoenix));
-            var planet = onRogue ? Rogue : Draco;
-            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId,
+            var setupPlanet = onRogue ? Rogue : Draco;
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, setupPlanet).InstanceId,
                 onRogue ? null : StarSystemId.Draco));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             GameAssert.Accepted(game, new DeclineShields(P1));
