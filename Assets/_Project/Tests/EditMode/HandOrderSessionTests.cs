@@ -248,6 +248,60 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(p1Arranged, HandIds(session).Take(p1Arranged.Length));
         }
 
+        private static HotSeatSession CrowdedHand()
+        {
+            var game = Scenarios.Find(Scenarios.OverTheHandLimit).CreateGame();
+            return HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+        }
+
+        [Test]
+        public void ACrowdedHand_ReadsAlongTheBackRowAndThenTheFrontRow()
+        {
+            var session = CrowdedHand();
+            var ids = HandIds(session);
+            Assert.AreEqual(9, ids.Length);
+            Assert.IsTrue(HandRows.IsTwoRows(ids.Length, ScreenLayout.Landscape));
+
+            var back = Enumerable.Range(0, HandRows.BackCount(ids.Length)).Select(c => ids[HandRows.IndexOf(ids.Length, HandRows.Back, c)]);
+            var front = Enumerable.Range(0, HandRows.FrontCount(ids.Length)).Select(c => ids[HandRows.IndexOf(ids.Length, HandRows.Front, c)]);
+
+            CollectionAssert.AreEqual(ids.Take(4), back);
+            CollectionAssert.AreEqual(ids.Skip(4), front);
+        }
+
+        [Test]
+        public void DraggingACardFromTheBackRowToTheFrontRow_ReordersTheHand()
+        {
+            var session = CrowdedHand();
+            var before = HandIds(session);
+            var count = before.Length;
+
+            // The second card of the back row is let go on the first slot of the front row.
+            var from = HandRows.IndexOf(count, HandRows.Back, 1);
+            var to = HandRows.IndexOf(count, HandRows.Front, 0);
+            session.MoveHandCard(before[from], to);
+
+            var after = HandIds(session);
+            CollectionAssert.AreEqual(Moved(before, from, to), after);
+            Assert.AreEqual(before[from], after[HandRows.IndexOf(count, HandRows.Front, 0)], "It now leads the front row.");
+        }
+
+        [Test]
+        public void DraggingACardFromTheFrontRowToTheBackRow_ReordersTheHand()
+        {
+            var session = CrowdedHand();
+            var before = HandIds(session);
+            var count = before.Length;
+
+            var from = HandRows.IndexOf(count, HandRows.Front, 3);
+            var to = HandRows.IndexOf(count, HandRows.Back, 0);
+            session.MoveHandCard(before[from], to);
+
+            var after = HandIds(session);
+            CollectionAssert.AreEqual(Moved(before, from, to), after);
+            Assert.AreEqual(before[from], after[0], "It now leads the back row.");
+        }
+
         [Test]
         public void WhileTheHandoffScreenHidesTheGame_NoHandIsShown_AndMovingIsIgnored()
         {
