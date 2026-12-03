@@ -146,6 +146,7 @@ namespace StarCartel.Presentation
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
             screenRenderer.RealMatchChosen += PlayRealMatch;
+            screenRenderer.ReferenceChosen += pauseScreen.OpenHowToPlayReference;
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;

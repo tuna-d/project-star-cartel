@@ -8,7 +8,8 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The Tutorial Game: a two-player game against Vex over a deck dealt in a fixed order, a coach that asks the Human
     /// Player for one move at a time, and an opponent whose moves are scripted. Place a Planet, put money in the Vault,
-    /// charge a Tax, pay a Tax, raise shields, complete a Star System; the game ends there, at the first Complete System.
+    /// charge a Tax, pay a Tax, raise shields, place a Dual Planet, steal a Planet with a Spy Satellite, complete a Star System;
+    /// the game ends there, at the first Complete System.
     /// </summary>
     /// <remarks>
     /// GameCore only sees the stacked deck and ordinary commands. Cards are named by their place in the deck (their
@@ -23,9 +24,11 @@ namespace StarCartel.Interaction
         private static readonly PlayerId Vex = new PlayerId(1);
 
         // The deck, top first. Two players are dealt five cards each in turn (even places to you, odd to Vex), then every
-        // turn draws two: you at 10-11, Vex at 12-13, you at 14-15, Vex 16-17, you 18-19, Vex 20-21, you 22-23.
+        // turn draws two: you at 10-11, Vex at 12-13, you at 14-15, Vex 16-17, you 18-19, Vex 20-21, you 22-23. Your last
+        // turn plays three cards, all drawn by then: the Dual Planet (22) and the Spy Satellite (23) arrive on it, the
+        // second Draco a turn earlier (19) so it can wait for the finale.
         private const int YourDraco = 0, YourRegionalTaxLevy = 4, YourMoney3 = 2, YourMoney2 = 6;
-        private const int YourRaiseShields = 18, YourSecondDraco = 22;
+        private const int YourRaiseShields = 18, YourSecondDraco = 19, YourDualPlanet = 22, YourSpySatellite = 23;
         private const int VexCassiopeia = 1, VexMoney3 = 3, VexRegionalTaxLevy = 5, VexUniversalTaxLevy = 7;
 
         private static readonly string[] Opening =
@@ -33,8 +36,8 @@ namespace StarCartel.Interaction
             "planet.draco", "planet.cassiopeia", "money.3", "money.3", "tax.regional.draco-andromeda",
             "tax.regional.cassiopeia-centaurus", "money.2", "tax.universal", "action.warp-jump", "money.2",
             "money.4", "action.galactic-gala", "money.1", "planet.aquila", "money.4", "action.warp-jump",
-            "money.1", "action.bounty", "action.raise-shields", "money.5", "money.1", "action.warp-jump",
-            "planet.draco", "money.1",
+            "money.1", "action.bounty", "action.raise-shields", "planet.draco", "money.1", "action.warp-jump",
+            "dual.andromeda-orion", "action.spy-satellite",
         };
 
         /// <summary>The deck in the order it is drawn: the cards the lesson needs first, then every other card of the real deck.</summary>
@@ -92,7 +95,11 @@ namespace StarCartel.Interaction
                     c => c is EndTurn),
                 new TutorialStep("Vex charges you another Tax! Play Raise Shields to cancel it.",
                     c => c is PlayRaiseShields s && s.CardId == YourRaiseShields),
-                new TutorialStep("Your second Draco has arrived. Place it next to the first to complete the Draco Star System.",
+                new TutorialStep("A Dual Planet has arrived: it fits two Star Systems. Place it and choose Andromeda.",
+                    c => c is PlacePlanet p && p.CardId == YourDualPlanet && p.System == StarSystemId.Andromeda && !p.OnUnassignedRoguePlanet),
+                new TutorialStep("A Spy Satellite lets you steal a Planet from a Star System that is not complete. Play it on Vex's Cassiopeia.",
+                    c => c is PlaySpySatellite s && s.CardId == YourSpySatellite && s.PlanetId == VexCassiopeia),
+                new TutorialStep("Now place your second Draco next to the first to complete the Draco Star System.",
                     c => c is PlacePlanet p && p.CardId == YourSecondDraco,
                     goal: view => view.CountedCompleteSystems(You).Count == 1),
             };
@@ -112,6 +119,8 @@ namespace StarCartel.Interaction
                 _ => new PlayTaxLevy(Vex, VexUniversalTaxLevy, StarSystemId.Cassiopeia, You),
                 _ => new DeclineShields(Vex),
                 _ => new EndTurn(Vex),
+                // Your Spy Satellite: it lets the Planet go.
+                _ => new DeclineShields(Vex),
             };
             return new TutorialScript(steps, vexMoves);
         }
