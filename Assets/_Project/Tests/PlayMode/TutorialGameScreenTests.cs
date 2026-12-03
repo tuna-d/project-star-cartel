@@ -175,10 +175,11 @@ namespace StarCartel.Tests
             Assert.IsFalse(renderer.ShowsTutorialComplete);
         }
 
-        /// <summary>The card each of the ten steps plays, by definition id; null where the step presses a control (End Turn, payment, shields).</summary>
+        /// <summary>The card each of the twelve steps plays, by definition id; null where the step presses a control (End Turn, payment, shields).</summary>
         private static readonly string[] StepCards =
         {
-            "planet.draco", "money.2", null, "tax.regional.draco-andromeda", "money.3", null, null, null, null, "planet.draco",
+            "planet.draco", "money.2", null, "tax.regional.draco-andromeda", "money.3", null, null, null, null,
+            "dual.andromeda-orion", "action.spy-satellite", "planet.draco",
         };
 
         private static Rect Bounds(RectTransform rect)
@@ -249,7 +250,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTenSteps([Values(false, true)] bool portrait)
+        public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTwelveSteps([Values(false, true)] bool portrait)
         {
             GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
             yield return PlayModeWait.OpenGameScene();
@@ -391,6 +392,34 @@ namespace StarCartel.Tests
             Assert.IsFalse(renderer.ShowsCoach);
             Assert.IsNotNull(ButtonLabelled("PLAY A REAL MATCH"));
             Assert.IsNotNull(ButtonLabelled("MAIN MENU"));
+            Assert.IsNotNull(ButtonLabelled("Every card: How to Play → Reference"));
+        }
+
+        [UnityTest]
+        public IEnumerator TheReferenceLink_OpensHowToPlayOnItsReferenceTab_AndClosingReturnsToTheEndPanel()
+        {
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            renderer.Render(TutorialWalkthrough.PlayToTheEnd().Screen, false);
+            Canvas.ForceUpdateCanvases();
+
+            ButtonLabelled("Every card: How to Play → Reference").onClick.Invoke();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsTrue(pause.IsPaused, "How to Play is open over the game.");
+            Assert.AreEqual(HowToPlayTab.Reference, pause.HowToPlayTab);
+
+            pause.Back();
+            yield return null;
+
+            Assert.IsFalse(pause.IsPaused);
+            Assert.IsTrue(renderer.ShowsTutorialComplete, "Closing How to Play returns to the Tutorial complete panel.");
+            Assert.IsNotNull(ButtonLabelled("PLAY A REAL MATCH"));
+            Assert.IsNotNull(ButtonLabelled("MAIN MENU"));
         }
 
         [UnityTest]
@@ -512,6 +541,17 @@ namespace StarCartel.Tests
                 () =>
                 {
                     session.RaiseShields();
+                    session.PlaybackFinished();
+                    PlayOut(session);
+                },
+                () => Play(session, "dual.andromeda-orion"),
+                () =>
+                {
+                    var planet = session.Screen.View.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.cassiopeia");
+                    session.SelectCard(Hand(session, "action.spy-satellite"));
+                    session.ChoosePlay(0);
+                    session.ClickCard(planet.InstanceId);
+                    if (session.Screen.Confirmation != null) session.Confirm();
                     session.PlaybackFinished();
                     PlayOut(session);
                 },

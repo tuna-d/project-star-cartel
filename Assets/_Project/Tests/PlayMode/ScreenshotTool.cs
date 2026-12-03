@@ -885,13 +885,18 @@ namespace StarCartel.Tests
             // Step 2 with the play menu of its Money card open: the coach stands clear of the menu.
             var menu = TutorialWalkthrough.PlayToTheEnd(1);
             menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "money.2").InstanceId);
+            // Steps 10 and 11 with the play menu of their card open: the Dual Planet's Star System choice, the Spy Satellite's play.
+            var dual = TutorialWalkthrough.PlayToTheEnd(9);
+            dual.SelectCard(dual.Screen.View.Hand.First(c => c.Definition.Id == "dual.andromeda-orion").InstanceId);
+            var spy = TutorialWalkthrough.PlayToTheEnd(10);
+            spy.SelectCard(spy.Screen.View.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
             void Show(HotSeatSession session)
             {
                 renderer.ReduceMotion = true;
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 renderer.Render(session.Screen, false);
             }
-            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("complete", done) })
+            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("step10", dual), ("step11", spy), ("complete", done) })
             {
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
